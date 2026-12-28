@@ -52,7 +52,7 @@ async function openUpload(page) {
  */
 async function openEdit(page, id) {
   await page.tap(`.document-row[data-id="${id}"] [data-action="menu"]`);
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="edit"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="edit"]')).click();
   await settle();
   return page.openDialog();
 }
@@ -291,7 +291,7 @@ async function askToDelete(page) {
   const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
   /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
   await settle();
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="delete"]')).click();
   await settle(20);
 }
 
@@ -749,6 +749,8 @@ function sharingBrowser({ canShareAtClick = true, shareResult = async () => {}, 
     share: (/** @type {unknown} */ data) => { shared.push(data); return shareResult(); },
   };
   const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
+    // The head of the PDF is read next to it (#1511); these cases are about the file to share.
+    if (url.endsWith('/preview')) return { ok: true, status: 200, body: null };
     fetched.push({ url, init });
     if (fetchFails) return { ok: false, status: 500, blob: async () => null };
     return { ok: true, status: 200, blob: async () => ({ size: 3 }) };
@@ -900,6 +902,46 @@ test('Betrachter: das eingebettete PDF ohne fremde Leiste, der neue Tab mit', as
     assert.equal(frame.getAttribute('title'), 'Police Hausrat', 'der Rahmen nennt das Dokument');
     const tab = /** @type {FakeEl} */ (panel.querySelector('a.document-viewer__action[target="_blank"]'));
     assert.equal(tab.getAttribute('href'), '/api/v1/documents/1/preview', 'der Tab behaelt die Leiste des Browsers');
+  });
+});
+
+test('#1511: the built-in viewer cannot show the file - the dialog says so instead of an empty stage', async () => {
+  const bytes = (/** @type {string[]} */ ...parts) => new Response(new ReadableStream({
+    start(c) { for (const part of parts) c.enqueue(new TextEncoder().encode(part)); c.close(); },
+  }), { status: 200 });
+  const cases = /** @type {[string, () => Promise<Response>, boolean][]} */ ([
+    ['a PDF', async () => bytes('%PDF-1.7\n'), true],
+    ['a PDF whose signature arrives late and in two pieces', async () => bytes(' '.repeat(900), '%PD', 'F-1.4'), true],
+    ['another file with the ending .pdf', async () => bytes('PK\u0003\u0004 a zip'), false],
+    ['an empty file', async () => bytes(), false],
+    ['a file the storage has lost', async () => new Response('{"error":"gone"}', { status: 404 }), false],
+    ['too many requests: nothing is known either', async () => new Response('{}', { status: 429 }), true],
+    ['no connection: nothing is known about the file', async () => { throw new TypeError('offline'); }, true],
+  ]);
+  for (const [name, answer, stays] of cases) {
+    const fetch = async () => answer();
+    await withDocuments({ globals: { fetch, navigator: { pdfViewerEnabled: true } } }, async (page) => {
+      const { panel } = await openViewer(page);
+      assert.equal(Boolean(panel.querySelector('iframe.document-viewer__pdf')), stays, name);
+      const card = panel.querySelector('.document-viewer__unsupported[role="alert"]');
+      assert.equal(/documents\.viewerPdfFallbackHint/.test(String(card?.textContent ?? '')), !stays, name);
+    });
+  }
+});
+
+test('#1511: a dialog closed before the answer stays as it is, and the request ends with it', async () => {
+  /** @type {any} */
+  let init;
+  /** @type {(res: Response) => void} */
+  let answer = () => {};
+  const fetch = (/** @type {string} */ _url, /** @type {any} */ options) => { init = options; return new Promise((resolve) => { answer = resolve; }); };
+  await withDocuments({ globals: { fetch, navigator: { pdfViewerEnabled: true } } }, async (page) => {
+    const { panel } = await openViewer(page);
+    page.opened.at(-1).onClose();
+    assert.equal(init.signal.aborted, true);
+    answer(new Response('{}', { status: 404 }));
+    await settle(20);
+    assert.ok(panel.querySelector('iframe.document-viewer__pdf'));
   });
 });
 
@@ -1329,7 +1371,7 @@ test('Hochladen im Ordner: der Ordner der Ansicht ist vorgewaehlt, Unterordner b
     const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
     /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
     await settle();
-    /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="subfolder"]')).click();
+    /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="subfolder"]')).click();
     await settle();
     const { panel } = page.openDialog();
     assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-folder-parent')).value, '10', 'der neue Ordner haengt unter dem gewaehlten');

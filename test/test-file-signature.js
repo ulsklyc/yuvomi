@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contentMatchesMime, hasSignature, dataUrlContentMatches } from '../server/utils/file-signature.js';
 import { readDataUrlFile } from '../server/utils/data-url-file.js';
+import { ODT, ODS, ODP, DOCX, XLSX, zip, openDocument, officeOpenXml, dataUrl as fileUrl } from './opendocument-fixtures.js';
 
 // Echte Dateiköpfe, so kurz wie möglich - der Rest der Datei spielt keine Rolle.
 const HEADS = {
@@ -28,6 +29,9 @@ const HEADS = {
     Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]),
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
     Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]),
+  [ODT]: openDocument(ODT),
+  [ODS]: openDocument(ODS),
+  [ODP]: openDocument(ODP),
 };
 
 test('echte Köpfe werden als ihr eigener Typ erkannt', () => {
@@ -201,4 +205,77 @@ test('readDataUrlFile: der geteilte Leser prueft Form, Typ, Leere, Grenze und In
   assert.deepEqual({ ...file, buffer: [...file.buffer] }, { mime: 'application/pdf', base64: pdf.toString('base64'), size: 8, buffer: [...pdf] });
   // Text ohne Signatur passiert (siehe oben), die Grenze gilt inklusive.
   assert.equal(readDataUrlFile(url('text/plain', Buffer.alloc(16, 0x61)), limits).fault, null);
+});
+
+// --------------------------------------------------------
+// OpenDocument (#3797)
+// --------------------------------------------------------
+
+const ALLOWED = new Set([ODT, ODS, ODP, DOCX, XLSX]);
+const faultOf = (/** @type {string} */ type, /** @type {Buffer} */ bytes, /** @type {string | undefined} */ name, maxBytes = 1 << 20) =>
+  readDataUrlFile(fileUrl(type, bytes), { allowed: ALLOWED, maxBytes, name }).fault;
+
+test('OpenDocument: a ZIP, a DOCX or another kind renamed to it is refused, and the reverse', () => {
+  const plain = zip([{ name: 'notes.txt', data: 'made up' }]);
+  assert.equal(faultOf(ODT, plain, 'notes.odt'), 'content');
+  assert.equal(faultOf(ODT, officeOpenXml(), 'letter.odt'), 'content');
+  assert.equal(faultOf(ODS, openDocument(ODT), 'letter.ods'), 'content');
+  assert.equal(faultOf(DOCX, openDocument(ODT), 'letter.docx'), 'content');
+  assert.equal(faultOf(XLSX, openDocument(ODS), 'sheet.xlsx'), 'content');
+  assert.equal(faultOf(DOCX, officeOpenXml(), 'letter.docx'), null);
+});
+
+test('OpenDocument: the mimetype entry has to be first, stored, exact and complete', () => {
+  const content = { name: 'content.xml', data: 'made up' };
+  const broken = {
+    compressed: zip([{ name: 'mimetype', data: ODT, deflate: true }, content]),
+    'not first': zip([content, { name: 'mimetype', data: ODT }]),
+    longer: zip([{ name: 'mimetype', data: `${ODT}\n` }, content]),
+    template: openDocument(`${ODT}-template`),
+    'another name': zip([{ name: 'mimetypes', data: ODT }]),
+    'cut off': openDocument(ODT).subarray(0, 60),
+    'ends with the type': openDocument(ODT).subarray(0, 38 + ODT.length),
+    'header only': openDocument(ODT).subarray(0, 4),
+  };
+  for (const [label, bytes] of Object.entries(broken)) {
+    assert.equal(faultOf(ODT, bytes, 'letter.odt'), 'content', label);
+  }
+});
+
+test('OpenDocument: a password-protected file keeps its readable mimetype entry and is accepted', () => {
+  const locked = zip([
+    { name: 'mimetype', data: ODT },
+    { name: 'content.xml', data: Buffer.alloc(64, 0xa7) },
+    { name: 'META-INF/manifest.xml', data: '<manifest:encryption-data/>', deflate: true },
+  ]);
+  assert.equal(faultOf(ODT, locked, 'secret.odt'), null);
+});
+
+test('OpenDocument: a browser that names no type is answered by the file name and the content', () => {
+  for (const sent of ['', 'application/octet-stream', 'application/zip', 'application/x-zip-compressed']) {
+    for (const [ext, type] of [['odt', ODT], ['ods', ODS], ['odp', ODP]]) {
+      const read = readDataUrlFile(fileUrl(sent, openDocument(type)), { allowed: ALLOWED, maxBytes: 1 << 20, name: `Familie.${ext.toUpperCase()}` });
+      assert.equal(read.fault, null, `${sent} ${ext}`);
+      assert.equal(read.file.mime, type);
+    }
+  }
+  const unnamed = 'application/octet-stream';
+  assert.equal(faultOf(unnamed, zip([{ name: 'a', data: 'a' }]), 'a.odt'), 'content');
+  assert.equal(faultOf(unnamed, officeOpenXml(), 'a.odt'), 'content');
+  assert.equal(faultOf(unnamed, openDocument(ODT), 'a.zip'), 'type');
+  assert.equal(faultOf(unnamed, openDocument(ODT), undefined), 'type');
+  assert.equal(faultOf('', openDocument(ODT), 'a.zip'), 'shape');
+});
+
+test('OpenDocument: templates and flat XML stay refused, and the size limit holds', () => {
+  const unnamed = 'application/octet-stream';
+  for (const name of ['a.ott', 'a.ots', 'a.otp', 'a.fodt']) {
+    assert.equal(faultOf(unnamed, openDocument(`${ODT}-template`), name), 'type', name);
+  }
+  assert.equal(faultOf(`${ODT}-template`, openDocument(`${ODT}-template`), 'a.ott'), 'type');
+  assert.equal(faultOf('application/vnd.oasis.opendocument.text-flat-xml', Buffer.from('<office:document/>'), 'a.fodt'), 'type');
+  assert.equal(faultOf(ODT, Buffer.from('<?xml version="1.0"?><office:document/>'), 'a.odt'), 'content');
+  const bytes = openDocument(ODT);
+  assert.equal(faultOf(ODT, bytes, 'a.odt', bytes.length), null);
+  assert.equal(faultOf(ODT, bytes, 'a.odt', bytes.length - 1), 'size');
 });

@@ -275,3 +275,21 @@ test('a hidden tab is no target of the arrow keys, Home or End', () => {
   container.dispatch('keydown', keydown('End'));
   assert.equal(document.activeElement, buttons[2]);
 });
+
+test('#565: a tab out of sight is brought in by the scroll position of its own bar, no ancestor moves', () => {
+  // scrollIntoView() also scrolls an overflow:hidden ancestor, and nothing scrolls that one back.
+  const { container, buttons } = makeTablist();
+  container.clientWidth = 100;
+  container.scrollWidth = 400;
+  let asked = 0;
+  buttons.forEach((button, i) => {
+    button.getBoundingClientRect = () => ({ left: i * 100 - container.scrollLeft, right: (i + 1) * 100 - container.scrollLeft, top: 0, bottom: 20 });
+    button.scrollIntoView = () => { asked += 1; };
+  });
+  wireTablist(container, { activeId: 'overview', onChange: () => {} });
+  const start = container.scrollLeft;
+  assert.ok(start >= 300, `the last tab is in sight from the start: ${start}`);
+  container.dispatch('click', { target: buttons[0] });
+  assert.ok(container.scrollLeft < start, 'and a choice brings the first one back');
+  assert.equal(asked, 0);
+});

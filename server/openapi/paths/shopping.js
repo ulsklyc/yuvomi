@@ -9,6 +9,7 @@ const LIST_NOT_FOUND = apiError('The list does not exist.');
 const ITEM_NOT_FOUND = apiError('The item does not exist.');
 const CATEGORY_NOT_FOUND = apiError('The category does not exist.');
 const STORE_NOT_FOUND = apiError('The shop does not exist.');
+const USUAL_NOT_FOUND = apiError('The usual ingredient does not exist.');
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 8). Das Schema traegt Typ und
@@ -53,6 +54,7 @@ const listId = () => idParam('listId', 'List ID, plain decimal digits.');
 const itemId = () => idParam('itemId', 'Item ID, plain decimal digits.');
 const catId = () => idParam('catId', 'Category ID, plain decimal digits.');
 const storeId = () => idParam('id', 'Shop ID, plain decimal digits; `0` is the route\'s 400 `Invalid store ID.`.');
+const usualId = () => idParam('id', 'Usual ingredient ID, plain decimal digits.');
 
 /** Die Antworten einer Operation des Client-Vertrags: Erfolg mit Schema, dazu die Absagen. */
 function typed(status, name, refusals = {}) {
@@ -98,6 +100,32 @@ function shoppingSetupPaths() {
         summary: 'Remove a shop', tag: 'Shopping', params: [storeId()], stateChanging: true,
         description: 'Prices recorded against it keep their value and lose only the shop reference: what was once paid stays true even when the shop leaves the list. 404 with `reason: "shopping_store_not_found"` when the shop is already gone.',
         responses: answers({ 204: { description: 'Removed' }, 404: STORE_NOT_FOUND }),
+      }),
+    },
+    '/api/v1/shopping/usual-ingredients': {
+      get: op({
+        summary: 'List ingredient names usually at home',
+        tag: 'Shopping',
+        description: 'Household-wide ingredient names kept off shopping lists by default (#3792). Keyed by trimmed, whitespace-collapsed, lower-cased name so mirrored recipe syncs preserve them.',
+        responses: answers({ 200: { description: 'Successful response' } }),
+      }),
+      post: op({
+        summary: 'Mark an ingredient name as usually at home',
+        tag: 'Shopping',
+        stateChanging: true,
+        requestBody: NAME_BODY,
+        description: 'Body: { name }. Keyed by trimmed, whitespace-collapsed, lower-cased name. Marking a name that is already marked returns the existing row with 200.',
+        responses: answers({ 200: { description: 'Already marked' }, 201: { description: 'Created' } }),
+      }),
+    },
+    '/api/v1/shopping/usual-ingredients/{id}': {
+      delete: op({
+        summary: 'Remove a usual ingredient mark',
+        tag: 'Shopping',
+        params: [usualId()],
+        stateChanging: true,
+        description: 'Removes the household mark so future transfers include this ingredient again. 404 with `reason: "shopping_usual_ingredient_not_found"` when it is already gone.',
+        responses: answers({ 204: { description: 'Removed' }, 404: USUAL_NOT_FOUND }),
       }),
     },
     '/api/v1/shopping/categories/{catId}': {
@@ -392,8 +420,9 @@ function shoppingListPaths() {
           to: DAY,
           preview: { type: 'boolean', description: 'With `true` nothing is written. Up to v2.93 the text `"true"` ran the real import; it is a 400 now.' },
           exclude: { type: 'array', maxItems: MAX_SHOPPING_ITEMS, items: { type: 'string', maxLength: 200 }, description: 'Names of ingredients to leave out (#3792), compared like the names on the list. They stay open in the meal plan.' },
+          include: { type: 'array', maxItems: MAX_SHOPPING_ITEMS, items: { type: 'string', maxLength: 200 }, description: 'Names of usually-at-home ingredients to include for this one transfer (#3792). `exclude` wins if a name appears in both.' },
         }, ['from', 'to']),
-        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - gets the amount of the ingredient added: the same unit is summed, anything else is joined (`2 + 1 pieces`). It is counted in `updated` and named in `updated_items` (`id`, `before`, `after`). An ingredient without an amount, or whose joined amount would exceed 100 characters, leaves the item as it is and is counted in `skipped`. Rows of one name in one transfer become one item. Transfers from a recipe or the pantry do not add amounts, they skip. Meals planned from a recipe are included. ' + 'Body: { from, to, preview?, exclude? }. With `preview: true` nothing is written - `items` names every merged ingredient, the excluded ones too, as `{ name, quantity, outcome }` with `outcome` one of `added`, `updated`, `skipped`; the rest only counts (`added` new items, `updated` raised amounts, `skipped` already on the list), for the "X ingredients from Y meals" line in the import dialog; meals planned from a recipe are read from it there instead of being copied. The import answers `added_ids`, `updated_items` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. Marks the imported ingredients as transferred, which is meal-plan data, so it requires write access to the `meals` module in addition to `shopping` - a credential scoped to the shopping list alone is refused with 403, for the preview as well.' + HANDOVER_LIMIT_NOTE,
+        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - gets the amount of the ingredient added: the same unit is summed, anything else is joined (`2 + 1 pieces`). It is counted in `updated` and named in `updated_items` (`id`, `before`, `after`). An ingredient without an amount, or whose joined amount would exceed 100 characters, leaves the item as it is and is counted in `skipped`. Rows of one name in one transfer become one item. Transfers from a recipe or the pantry do not add amounts, they skip. Meals planned from a recipe are included. Ingredient names marked as usually at home are left out by default unless listed in `include`; when at least one is left out, `usual_skipped` carries their count, in the preview too. ' + 'Body: { from, to, preview?, exclude?, include? }. With `preview: true` nothing is written - `items` names every merged ingredient, the excluded and usual ones too, as `{ name, quantity, outcome, usual? }` with `outcome` one of `added`, `updated`, `skipped` and `usual: true` only when the name is marked as usually at home; the rest only counts (`added` new items, `updated` raised amounts, `skipped` already on the list), for the "X ingredients from Y meals" line in the import dialog; meals planned from a recipe are read from it there instead of being copied. The import answers `added_ids`, `updated_items` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. Marks the imported ingredients as transferred, which is meal-plan data, so it requires write access to the `meals` module in addition to `shopping` - a credential scoped to the shopping list alone is refused with 403, for the preview as well.' + HANDOVER_LIMIT_NOTE,
         responses: answers({ 200: { description: 'Successful response' }, 403: { $ref: '#/components/responses/Forbidden' }, 404: LIST_NOT_FOUND }),
       }),
     },
@@ -426,5 +455,6 @@ const CASE_REASONS = {
       + '`smtp_unconfigured` (422, email is not set up for this instance)',
   },
   '/api/v1/shopping/items/{itemId}': { delete: '`shopping_item_not_found` (404, the item does not exist - deleted)' },
+  '/api/v1/shopping/usual-ingredients/{id}': { delete: '`shopping_usual_ingredient_not_found` (404, the usual ingredient does not exist - already removed)' },
   '/api/v1/shopping/items/undo-transfer': { post: `${MEALS_WRITE_REQUIRED}, when the undo touches meal ingredients` },
 };

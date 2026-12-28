@@ -499,6 +499,7 @@
 /* Kueche (R24): die Metazeile des Vorrats (Menge, Status, MHD, Ort) und die
    Zutatenzahl der Rezeptkachel unter dem Essensplan */
 .pantry-row__meta,
+.pantry-step__option-meta,
 .recipe-sidebar__card-meta,
 /* Kalender, Kontakte, Geburtstage */
 .agenda-event__meta,
@@ -692,19 +693,26 @@
 .note-md-ol { list-style: decimal; }
 .note-md-ul li,
 .note-md-ol li { margin-block: var(--space-0h); }
+/* A nested list belongs to its item: no block gap of its own. */
+li > .note-md-ul,
+li > .note-md-ol { margin-block: 0; }
 
 /* Checkliste: eigene Box statt Listenpunkt */
 .note-md-checklist {
   list-style: none;
   padding-inline-start: 0;
 }
+/* Box | text; a nested list stands below, in the text column, so each level
+ * starts where the words of its parent start. */
 .note-md-check {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
 }
+.note-md-check > .note-md-ul,
+.note-md-check > .note-md-ol { grid-column: 2; }
 .note-md-box {
-  flex: 0 0 auto;
   position: relative;
   top: 0.15em;
   width: 1em;
@@ -747,22 +755,24 @@ button.note-md-box:focus-visible {
 }
 
 /* Der Text tritt weich zurueck statt hart zu springen; das line-through selbst
- * ist nicht animierbar und bleibt der Schnitt im Moment des Hakens. */
-.note-md-check > span:last-child {
+ * ist nicht animierbar und bleibt der Schnitt im Moment des Hakens. Nur das
+ * EIGENE Kaestchen und der EIGENE Text (`>`): die Punkte darunter haben ihren
+ * eigenen Zustand (#3794). */
+.note-md-check > .note-md-box + span {
   transition: opacity var(--transition-fast);
 }
-.note-md-check.is-checked > span:last-child {
+.note-md-check.is-checked > .note-md-box + span {
   text-decoration: line-through;
   opacity: 0.65;
 }
-.note-md-check.is-checked .note-md-box {
+.note-md-check.is-checked > .note-md-box {
   background: var(--color-success);
   border-color: var(--color-success);
   /* Die Quittung des Tipps (#704) startet der Handler (acknowledgeCheck in
    * utils/tactile.ts), nicht diese Zustandsregel: hier lief sie bei jedem Zeichnen
    * einer Notiz an jedem schon gesetzten Haken (R18, Guard test:motion). */
 }
-.note-md-check.is-checked .note-md-box::after {
+.note-md-check.is-checked > .note-md-box::after {
   content: '';
   position: absolute;
   inset-inline-start: 0.3em;
@@ -794,6 +804,23 @@ button.note-md-box:focus-visible {
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
+}
+
+/* Code block: the lines wrap instead of scrolling, so the preview of a card can
+ * count and cut them, and a phone shows them whole. */
+.note-md-pre {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.note-md-pre code {
+  font: inherit;
+  overflow-wrap: anywhere;
 }
 
 .note-md-link {

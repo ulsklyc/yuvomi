@@ -11,6 +11,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { setPermissions } from '../public/permissions.ts';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
 import { settle, until } from './overview-harness/stage.js';
 import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
@@ -541,6 +543,100 @@ test('#3014: without write access to Shopping there is no action for a new categ
   });
 });
 
+/** @param {Record<string, 'write' | 'read' | 'none'>} modules */
+const rights = (modules) => setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+
+test('#3923: write access taken away while the form is open asks no name', async () => {
+  await withNewChoice({ answers: ['Attic'] }, async ({ page, create, asked }) => {
+    rights(READ);
+    await create('location');
+    await create('category');
+    assert.deepEqual(asked, []);
+    assert.deepEqual(page.bodies, []);
+  });
+});
+
+test('#3923: write access taken away while the name is asked creates nothing', async () => {
+  /** @type {['location' | 'category', Record<string, 'write' | 'read' | 'none'>][]} */
+  const cases = [['location', READ], ['category', READ], ['category', NO_SHOPPING]];
+  for (const [kind, modules] of cases) {
+    await withNewChoice({ answers: [] }, async ({ page, field, create }) => {
+      const before = field(kind).value;
+      /** @type {any} */ (globalThis).__promptModal = async () => { rights(modules); return 'Attic'; };
+      await create(kind);
+      assert.deepEqual(page.bodies, [], `${kind} ${JSON.stringify(modules)}`);
+      assert.equal(field(kind).value, before);
+    });
+  }
+});
+
+const places = (/** @type {any} */ page, /** @type {string[]} */ ...names) => {
+  names.forEach((name, i) => page.state.locations.push({ id: 20 + i, name, icon: 'tag', sort_order: 9 }));
+};
+
+test('#3923: names compare like the server, which folds only A-Z', async () => {
+  await withNewChoice({ answers: ['\u00e4pfel', '\u00c4PFEL'], post: created(9) }, async ({ page, field, create }) => {
+    places(page, '\u00c4pfel');
+    await create('location');
+    assert.deepEqual(page.bodies, [['POST', '/pantry/locations', { name: '\u00e4pfel' }]], 'two names for the server');
+    await create('location');
+    assert.equal(page.bodies.length, 1);
+    assert.equal(field('location').value, '20');
+  });
+});
+
+/** The locale a child run of this file has to be in; unset in the suite itself. */
+const LOCALE = process.env.PANTRY_TEST_LOCALE;
+
+test('#3923 device locale: ASCII I matches, also after a 409; a translated label keeps the locale', { skip: !LOCALE }, async () => {
+  const device = Intl.Collator().resolvedOptions().locale;
+  assert.equal(device, LOCALE?.slice(0, 5).replace('_', '-'), 'the process runs under the locale');
+  // Node's V8 lower-cases a call without a locale as English whatever the process
+  // locale is; the specification (and Firefox and Safari) takes the device's.
+  const lower = String.prototype.toLocaleLowerCase;
+  String.prototype.toLocaleLowerCase = function (locales) { return lower.call(this, locales ?? device); };
+  assert.equal('I'.toLocaleLowerCase(), '\u0131');
+  await withNewChoice({ answers: ['INCI', 'KILIM', 'i\u00e7ecekler'], post: conflict }, async ({ page, field, create }) => {
+    places(page, 'inci');
+    await create('location');
+    assert.equal(field('location').value, '20');
+    assert.deepEqual(page.bodies, []);
+
+    const g = /** @type {any} */ (globalThis);
+    const read = g.__apiStub.get;
+    g.__apiStub.get = async (/** @type {string} */ path) => {
+      const res = await read(path);
+      if (path === '/pantry') res.locations.push({ id: 30, name: 'kilim', icon: 'tag', sort_order: 9 });
+      return res;
+    };
+    await create('location');
+    assert.equal(field('location').value, '30');
+
+    // The label a Turkish app language shows for this default category.
+    g.__categoryLabel = (/** @type {string} */ name) => (name === 'Getr\u00e4nke' ? '\u0130\u00e7ecekler' : name);
+    try {
+      page.state.categories.push({ id: 40, name: 'Getr\u00e4nke', icon: 'tag', sort_order: 9 });
+      await create('category');
+    } finally {
+      delete g.__categoryLabel;
+    }
+    assert.equal(field('category').value, 'Getr\u00e4nke');
+    assert.equal(page.toasts.length, 0);
+  });
+});
+
+for (const locale of ['tr_TR.UTF-8', 'az_AZ.UTF-8']) {
+  test(`#3923: names on a ${locale} device`, { skip: Boolean(LOCALE) }, () => {
+    /** @type {NodeJS.ProcessEnv} */
+    const env = { ...process.env, LANG: locale, LC_ALL: locale, PANTRY_TEST_LOCALE: locale };
+    delete env.NODE_TEST_CONTEXT;
+    const run = spawnSync(process.execPath, ['--loader', './test/test-browser-loader.mjs', '--test', '--test-reporter=tap',
+      '--test-name-pattern=#3923 device locale', 'test/test-pantry-page.js'], { env, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /^# pass 1$/m, run.stdout);
+  });
+}
+
 test('#3339/9: der erste Abruf einer Seite klaert, was die vorige offen liess', async () => {
   await withPantry(FULL, async (page) => {
     const { pantryMod, unknownStock } = await import('../public/pages/pantry/state.ts');
@@ -638,5 +734,90 @@ test('#3842: Rueckgaengig zeigt die Charge wieder, auch wenn die Liste im Fenste
     assert.deepEqual(rowIds(page), [], 'im Fenster zaehlt sie nicht als Treffer');
     page.undos[0].restore();
     assert.deepEqual(rowIds(page), ['1'], 'ohne neuen Tastendruck');
+  });
+});
+
+// --------------------------------------------------------
+// Purchase date (#2883). The harness clock stands on 2026-10-08.
+// --------------------------------------------------------
+const bought = (/** @type {number} */ id, /** @type {string | null} */ purchased_on, /** @type {Record<string, unknown>} */ over = {}) =>
+  batchRow({ id, name: `Item ${id}`, product_id: id, category: 'Sonstiges', purchased_on, ...over });
+const AGES = {
+  items: [bought(1, '2026-10-08'), bought(2, '2026-10-07'), bought(3, '2026-10-03'), bought(4, null), bought(5, '2026-10-10')],
+  products: [1, 2, 3, 4, 5].map((id) => productRow({ id, name: `Item ${id}`, category: 'Sonstiges' })),
+};
+
+test('#2883: a row says when its batch was bought, an undated row says nothing', async () => {
+  await withPantry(AGES, (page) => {
+    const said = (/** @type {number} */ id) => page.container.querySelector(`.pantry-row[data-id="${id}"] .pantry-row__bought`)?.textContent.trim() ?? null;
+    assert.equal(said(1), 'pantry.boughtToday');
+    assert.equal(said(2), 'pantry.boughtYesterday');
+    assert.equal(said(3), 'pantry.boughtDays{"count":5}');
+    assert.equal(said(4), null);
+    // A day ahead of the household (it moved west since) reads as today.
+    assert.equal(said(5), 'pantry.boughtToday');
+  });
+});
+
+test('#2883: an empty batch keeps its date in the data but does not show it', () => {
+  const css = sheet('pantry.css');
+  const row = elementOf('<div class="pantry-row pantry-row--out"><span class="pantry-row__bought">x</span></div>', '.pantry-row__bought');
+  assert.equal(css.value(row, 'display', { env: PHONE }), 'none');
+});
+
+test('#2883: the form sends the purchase date and refuses a future one', async () => {
+  await withPantry(AGES, async (page) => {
+    await page.tap('.pantry-row[data-id="3"] [data-action="edit"]');
+    const { panel } = page.openDialog();
+    const field = /** @type {any} */ (panel.querySelector('#pantry-purchased'));
+    assert.equal(field.getAttribute('value'), '2026-10-03');
+    assert.equal(field.getAttribute('max'), '2026-10-08');
+    field.value = '2026-10-09';
+    const save = /** @type {any} */ (panel.querySelector('#pantry-save'));
+    save.click();
+    await settle(20);
+    assert.equal(page.bodies.length, 0, 'a future date is not sent');
+    // The real picker holds no value for typed text it refuses (past `max`, or
+    // unreadable): that must not be saved as "no date".
+    const text = page.doc.createElement('input');
+    text.className = 'ydp__input';
+    field.append(text);
+    for (const typed of ['2026-10-09', 'gestern']) {
+      field.value = '';
+      text.value = typed;
+      save.click();
+      await settle(20);
+      assert.equal(page.bodies.length, 0, `"${typed}" is not sent`);
+    }
+    text.value = '';
+    field.value = '2026-10-02';
+    save.click();
+    await settle(20);
+    assert.equal(page.bodies.at(-1)?.[2].purchased_on, '2026-10-02');
+  });
+});
+
+test('#2883: an edit that leaves the date alone does not send it, an emptied field sends null', async () => {
+  for (const { typed, sent } of [{ typed: '2026-10-03', sent: undefined }, { typed: '', sent: null }]) {
+    await withPantry(AGES, async (page) => {
+      await page.tap('.pantry-row[data-id="3"] [data-action="edit"]');
+      const { panel } = page.openDialog();
+      /** @type {any} */ (panel.querySelector('#pantry-purchased')).value = typed;
+      /** @type {any} */ (panel.querySelector('#pantry-save')).click();
+      await settle(20);
+      assert.equal(page.bodies.at(-1)?.[2].purchased_on, sent);
+    });
+  }
+});
+
+test('#2883: a read-only member sees the purchase date and cannot edit it', async () => {
+  await withPantry({ ...AGES, modules: READ }, async (page) => {
+    await page.tap('.pantry-row[data-id="3"] [data-action="details"]');
+    const config = page.opened.at(-1);
+    const body = page.doc.createElement('div');
+    config.mount(body);
+    assert.match(body.textContent, /pantry\.purchasedLabel/);
+    assert.match(body.textContent, /03\.10\.2026|10\/03\/2026|2026-10-03|3\.10\./);
+    assert.ok(!body.querySelector('#pantry-purchased'));
   });
 });

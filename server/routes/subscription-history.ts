@@ -3,8 +3,9 @@
  * Purpose: preview and book the payments that were due before the subscription
  *          was entered. The server computes the due dates and the amounts; a
  *          request only says per date whether it is paid, still open or left out.
- * Depends on: routes/subscriptions.js (the row, the write rule, the account and
- *          currency of a booking), services/subscription-history.js.
+ * Depends on: routes/subscription-helpers.ts (the row, the write rule, the account and
+ *          currency of a booking), routes/subscriptions.js (the rate of a booking),
+ *          services/subscription-history.ts.
  */
 
 // @ts-expect-error express 5 ships no type declarations (TS7016)
@@ -13,9 +14,10 @@ import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import {
-  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, fetchBookingRates, loadSubscription,
-  mayEditSub, subscriptionGone, syncReminder,
-} from './subscriptions.js';
+  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, loadSubscription, mayEditSub, subscriptionGone, syncReminder,
+  type Request as ActingRequest,
+} from './subscription-helpers.ts';
+import { fetchBookingRates } from './subscriptions.js';
 import { convertAmount, occurrencesRemaining, parseDateKey } from '../services/subscriptions.js';
 import { subscriptionBudgetTitle } from '../services/subscription-budget-projection.js';
 import {
@@ -26,11 +28,11 @@ import { todayKey } from '../utils/timezone.js';
 const router = express.Router();
 
 /** What the two routes read of the request; the body has passed validateRequest(). */
-type Request = {
+type Request = ActingRequest & {
   params: { id: string };
   body: {
     from: string; to: string; amount: number;
-    currency?: string; booking_currency?: string; account_id?: number | null;
+    currency: string; booking_currency?: string; account_id?: number | null;
     rows?: { date: string; status: 'paid' | 'pending' | 'skip' }[];
   };
 };
@@ -60,6 +62,8 @@ function historyContext(req: Request, res: Response, rates: Rates | null): Conte
     res.status(409).json({ error: 'This subscription is not booked as an expense.', code: 409, reason: 'subscriptions_history_not_booked' });
     return null;
   }
+  // The price was typed in this currency; read in another one it would be another price.
+  if (req.body.currency !== row.currency) { changed(res); return null; }
   const { from, to } = req.body;
   const price = Number(req.body.amount);
   try { parseDateKey(from); parseDateKey(to); } catch { res.status(400).json({ error: 'Date is invalid.', code: 400 }); return null; }
@@ -123,8 +127,7 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   if (!context) return;
   // Bis hierher nach dem letzten await nichts: pruefen und schreiben in einem Schritt.
   const { row, currency, amount, list } = context;
-  if (req.body.currency !== row.currency || req.body.booking_currency !== currency
-    || req.body.account_id !== bookingAccountId(row)) return changed(res);
+  if (req.body.booking_currency !== currency || req.body.account_id !== bookingAccountId(row)) return changed(res);
   const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice.status]));
   const dates = new Set(list.map((item) => item.date));
   if (choices.size !== (req.body.rows ?? []).length || [...choices.keys()].some((date) => !dates.has(date))

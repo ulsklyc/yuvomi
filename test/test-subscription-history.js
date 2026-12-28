@@ -65,7 +65,7 @@ async function create(/** @type {Record<string, unknown>} */ fields = {}) {
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return res.body.data;
 }
-const RANGE = { from: '2025-01-01', to: '2025-04-30', amount: 23.99 };
+const RANGE = { from: '2025-01-01', to: '2025-04-30', amount: 23.99, currency: 'EUR' };
 const preview = (/** @type {number} */ id, /** @type {object} */ range = {}) => call('POST', `/${id}/history/preview`, { ...RANGE, ...range });
 /** What the dialog sends: the preview, every row paid unless `choose` says otherwise. */
 async function payload(/** @type {number} */ id, /** @type {object} */ range = {}, /** @type {Record<string, string>} */ choose = {}) {
@@ -108,6 +108,16 @@ test('the due dates run backwards from the next payment, on its rhythm', () => {
   assert.equal(dates('2030-01-01', 'daily', 1, '2028-01-01', '2029-12-31'), null, 'too many');
   assert.equal(dates('2030-01-01', 'daily', 1, '1900-01-01', '1900-01-10')?.length, 10, 'a short range long ago');
   assert.deepEqual(dates('9999-01-02', 'weekly', 1, '2026-01-01', '2026-01-14')?.length, 2, 'a next payment far ahead');
+});
+
+test('a next payment far ahead costs no long walk, on every rhythm', () => {
+  for (const cycle of ['daily', 'weekly', 'monthly', 'yearly']) {
+    const started = performance.now();
+    const dates = pastDueDates({ next_payment_date: '9999-12-31', billing_cycle: cycle, cycle_interval: 1 }, '2020-02-01', '2021-02-28');
+    assert.ok(performance.now() - started < 500, cycle);
+    if (cycle === 'monthly') assert.deepEqual(dates?.slice(0, 3), ['2020-02-29', '2020-03-31', '2020-04-30']);
+    if (cycle === 'yearly') assert.deepEqual(dates, ['2020-12-31']);
+  }
 });
 
 test('preview writes nothing and names each due date', async () => {
@@ -170,6 +180,26 @@ test('an unlinked entry of the same name on the day is left out unless chosen', 
   assert.equal((await add(id)).body.data.created, 3);
 });
 
+test('a payment recorded on another day is not offered as missing: a February, a moved next payment', async () => {
+  const record = (/** @type {number} */ id, /** @type {string} */ day) => {
+    const entry = db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, owner_id) VALUES ('Paid', -5, 'subscriptions', ?, ?, ?)").run(day, ADA, ADA).lastInsertRowid;
+    db.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)').run(id, day, entry);
+  };
+  const shown = async (/** @type {number} */ id) => (await preview(id)).body.data.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`);
+  // Renewed from the 31st: February made it the 28th for good.
+  const february = await create({ name: 'February', next_payment_date: '2025-04-28' });
+  for (const day of ['2025-01-31', '2025-02-28', '2025-03-28']) record(february.id, day);
+  assert.deepEqual(await shown(february.id), ['2025-01-28 similar', '2025-02-28 existing', '2025-03-28 existing']);
+  assert.equal((await add(february.id)).body.data.created, 0);
+  // Payments on the 15th, then the next one moved to the 20th.
+  const moved = await create({ name: 'Moved', next_payment_date: '2025-04-20' });
+  for (const day of ['2025-02-15', '2025-03-15']) record(moved.id, day);
+  assert.deepEqual(await shown(moved.id), ['2025-01-20 new', '2025-02-20 similar', '2025-03-20 similar']);
+  // One recorded just outside the range still stands for the row inside it.
+  assert.deepEqual((await preview(moved.id, { from: '2025-02-18', to: '2025-02-25' })).body.data.rows.map((/** @type {any} */ r) => r.status), ['similar']);
+  assert.equal((await add(moved.id)).body.data.created, 1);
+});
+
 test('the request only chooses per row: another date, a missing one or another currency is refused', async () => {
   const { id } = await create();
   const body = await payload(id);
@@ -182,6 +212,18 @@ test('the request only chooses per row: another date, a missing one or another c
   assert.equal((await call('POST', `/${id}/history`, { ...body, currency: 'USD' })).status, 409);
   assert.equal((await call('POST', `/${id}/history`, { ...body, rows: [{ date: '2025-01-15', status: 'gift' }] })).status, 400);
   assert.equal(past().length, 0);
+});
+
+test('a price entered in a currency the subscription no longer has is refused before anything is converted', async () => {
+  const { id } = await create();
+  let asked = 0;
+  _setRatesForTest(async () => { asked += 1; return { rates: { USD: 0.5, EUR: 1 }, source: 'test', fetchedAt: null }; });
+  db.prepare("UPDATE budget_subscriptions SET currency = 'USD' WHERE id = ?").run(id);
+  const res = await preview(id, { amount: 10 });
+  assert.deepEqual([res.status, res.body.reason, asked], [409, 'subscriptions_history_changed', 0], '10 EUR are not 10 USD');
+  assert.equal((await preview(id, { amount: 10, currency: 'USD' })).status, 200);
+  const { currency: _left, ...bare } = RANGE;
+  assert.equal((await call('POST', `/${id}/history/preview`, bare)).status, 400, 'a price without its currency says nothing');
 });
 
 test('only the past of the household, and a range it can hold', async () => {
@@ -263,14 +305,15 @@ test('a private subscription gives private entries of its owner; a second member
 
 test('another currency: converted with the current rate, and never without one', async () => {
   const { id } = await create({ currency: 'USD' });
+  const usd = { currency: 'USD' };
   _setRatesForTest(async () => ({ rates: {}, source: 'none', fetchedAt: null }));
-  const none = await preview(id);
+  const none = await preview(id, usd);
   assert.equal(none.status, 409);
   assert.equal(none.body.reason, 'subscriptions_no_exchange_rate');
   _setRatesForTest(async () => ({ rates: { USD: 0.5, EUR: 1 }, source: 'test', fetchedAt: null }));
-  const res = await preview(id, { amount: 10 });
+  const res = await preview(id, { ...usd, amount: 10 });
   assert.deepEqual([res.body.data.amount, res.body.data.currency, res.body.data.booking_currency], [5, 'USD', 'EUR']);
-  assert.equal((await add(id, { amount: 10 })).body.data.created, 4);
+  assert.equal((await add(id, { ...usd, amount: 10 })).body.data.created, 4);
   assert.ok(entries().filter((e) => e.date < '2029-01-01').every((e) => e.amount === -5 && e.title === 'Radio (USD)'));
 });
 
@@ -287,4 +330,14 @@ test('on an account: its currency and id; archived, the entries go without it', 
   assert.equal(res.body.data.account_archived, true);
   assert.equal((await add(id)).status, 200);
   assert.equal(entries().find((e) => e.date === '2025-02-15').account_id, null);
+});
+
+test('on an account: a paid one lowers its balance, one still open does not, as the dialog says', async () => {
+  const { listAccounts } = await import('../server/routes/budget/helpers.js');
+  const account = Number(db.prepare("INSERT INTO budget_accounts (name, currency, starting_balance, created_by) VALUES ('Giro', 'EUR', 100, ?)").run(ADA).lastInsertRowid);
+  const { id } = await create({ account_id: account });
+  const balance = () => listAccounts().find((/** @type {any} */ a) => a.id === account)?.current_balance;
+  assert.equal(balance(), 100);
+  assert.equal((await add(id, { amount: 10 }, { '2025-02-15': 'pending', '2025-03-15': 'skip', '2025-04-15': 'skip' })).body.data.created, 2);
+  assert.equal(balance(), 90);
 });

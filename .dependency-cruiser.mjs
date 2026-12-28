@@ -88,6 +88,10 @@ export const SHARED_MODULES = [
   // route which line may change a tick; two copies would draw a box that answers 409, or let
   // a line without a box be rewritten through the route.
   'markdown-checklist',
+  // #2676: when a planned meal is (its own start and duration, else the default of its
+  // type). The server orders the overview with it, the pages draw the time; two copies
+  // would order a day one way and label it another.
+  'meal-time',
   // #1942: whether a medication is past its last day of intake. The reminder run and the start
   // page stop its doses with it, the health page marks it as ended; two copies would remind of
   // a dose the page no longer lists. A comparison of two calendar keys only.
@@ -101,6 +105,9 @@ export const SHARED_MODULES = [
   // Notes category identity must match in the API and the duplicate-name picker; a pure
   // Unicode normalization.
   'note-category-name',
+  // #3797: the OpenDocument types, and the type of an upload the browser could not name. The
+  // folder-upload plan must accept exactly what the upload route does.
+  'opendocument',
   'pantry-units',
   // #1688: cookability counts and status from confirmed pantry matches only. The server computes
   // it on GET /recipes, POST /recipes and PUT /recipes/:id; the UI recomputes after editing a
@@ -112,6 +119,9 @@ export const SHARED_MODULES = [
   // looking for the split would try.
   'quick-link-url',
   'recipe-meal-types',
+  // #3790: the recipe mirror matches a provider label against the name the page shows for a
+  // built-in shopping category.
+  'shopping-category-keys',
   // #1713: the server moves a routine on and the tasks tab ranks it by the same interval.
   'routine',
   // #620: the format of the sync target id. The server validates exactly what the event modal
@@ -162,6 +172,10 @@ export default {
     //   whether they can see the task and whether Tasks is denied to them
     //   (resolvePermissions, own spelling; moves to authorize() in phase 2).
     //   Held by test:tasks-routes.
+    // - server/routes/calendar/crud/comments.ts: the @-mention push of an event comment
+    //   goes only to a member who reads the thread of the row the comment is stored on
+    //   (eventThread) and whom authorize() lets receive Calendar. Held by
+    //   test:event-comments.
     // - server/routes/push.js: the test push goes to the requester themself, with the
     //   text they sent. Held by test:push.
     // - server/services/admin-notices.js: a failed scheduled backup notifies only
@@ -187,6 +201,7 @@ export default {
       severity: 'error',
       from: {
         pathNot: [
+          '^server/routes/calendar/crud/comments\\.[jt]s$',
           '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
           '^server/services/admin-notices\\.[jt]s$',
@@ -288,6 +303,27 @@ export default {
       severity: 'error',
       from: { path: '^public/pages/([^/]+)/' },
       to: { path: '^public/pages/[^/]+/', pathNot: ['^public/pages/$1/', '^public/pages/[^/]+/index\\.ts$'] },
+    },
+    {
+      name: 'modal-private',
+      comment: 'The shared dialog is reached through components/modal/index.ts (phase 4, R3, criterion K6). Six parts are '
+        + 'open to single callers as well: backdrop, footer, dirty, dock, advanced-section, and lifecycle for the router '
+        + '(modal-lifecycle-router-only). The rule sees files, not names: an open part may still export a name meant for '
+        + 'the folder alone. test:modal-utils holds the names at the door.',
+      severity: 'error',
+      from: { pathNot: '^public/components/modal/' },
+      to: {
+        path: '^public/components/modal/',
+        pathNot: '^public/components/modal/(index|backdrop|footer|dirty|dock|advanced-section|lifecycle)\\.ts$',
+      },
+    },
+    {
+      name: 'modal-lifecycle-router-only',
+      comment: 'Only the router ties dialogs to a page and leaves them on a route change. A page asks its context: '
+        + 'captureModalContext().isOpen() from the door (phase 4, R3).',
+      severity: 'error',
+      from: { pathNot: ['^public/components/modal/', '^public/router\\.ts$', '^public/shell/router/'] },
+      to: { path: '^public/components/modal/lifecycle\\.ts$' },
     },
     {
       name: 'app-not-to-facade-shim',

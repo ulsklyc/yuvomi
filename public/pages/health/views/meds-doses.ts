@@ -11,7 +11,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { nowDateTimeValue, zonedDateKey } from '/shared/timezone.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
@@ -553,7 +553,7 @@ export function medLogHistoryMarkup() {
   } else if (history.loaded && history.next) {
     foot = html`<button type="button" class="btn btn--secondary health-medlog__more" data-medlog-older>${t('health.meds.log.showOlder')}</button>`;
   } else if (history.loaded && !shown.length) {
-    foot = html`<p class="health-medlog__note">${t('health.meds.log.empty')}</p>`;
+    foot = html`${foreign(cardEmptyRowHtml(t('health.meds.log.empty')))}`;
   }
 
   return html`

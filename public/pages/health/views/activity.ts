@@ -278,7 +278,7 @@ export function activityBarPath(x: number, y: number, width: number, bottom: num
 
 function activityLogMarkup(rows: ActivityRow[]) {
   if (!rows.length) {
-    return html`${foreign(emptyHintHTML(t('health.activity.noEntries')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.activity.noEntries'), { className: 'card-empty-row--surface' }))}`;
   }
   const own = canEditFor(activity.personId, activity.meId);
   return html`

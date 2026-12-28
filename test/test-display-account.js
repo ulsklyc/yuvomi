@@ -922,6 +922,9 @@ test('ein Display sieht die Verwaltungsdaten der Sync-Konten NICHT', async () =>
 
   // Vorbedingung: die Sitzung sieht die Felder sehr wohl - sonst waere die
   // Probe unten auch dann gruen, wenn die Route gar nichts mehr liefert.
+  // How the last run failed belongs to the administration too (#3530), in both directions.
+  db.prepare(`UPDATE caldav_accounts SET last_sync_error_reason = 'remote_auth_failed', last_sync_error_at = '2026-01-01T00:00:00Z',
+    last_reminders_error_reason = 'remote_auth_failed', last_reminders_error_at = '2026-01-01T00:00:00Z'`).run();
   const alsMensch = await admin('GET', '/calendar/caldav/status');
   assert.equal(alsMensch.status, 200);
   const kontoMensch = alsMensch.body.data.accounts.find((a) => a.name === 'Fastmail');
@@ -934,6 +937,13 @@ test('ein Display sieht die Verwaltungsdaten der Sync-Konten NICHT', async () =>
   assert.ok(konto, 'das Konto steht weiterhin in der Liste');
   assert.equal(konto.caldavUrl, undefined, 'die Server-Adresse fehlt');
   assert.equal(konto.username, undefined, 'der Benutzername fehlt');
+  const reminders = '/calendar/caldav/reminders/status';
+  const own = (/** @type {any} */ answer) => answer.body.data.accounts.find((/** @type {any} */ a) => a.name === 'Fastmail');
+  for (const seen of [kontoMensch, own(await admin('GET', reminders))]) assert.equal(seen.lastErrorReason, 'remote_auth_failed');
+  for (const seen of [konto, own(await asDisplay(token)('GET', reminders))]) {
+    assert.ok(seen);
+    assert.deepEqual(Object.keys(seen).filter((key) => key.startsWith('lastError')), []);
+  }
 
   // UND DIE BEIDEN ANDEREN ANBINDUNGEN AUCH. Google und Apple liefern den
   // Fehlertext des letzten Laufs mit; der kommt vom Gegenueber und traegt

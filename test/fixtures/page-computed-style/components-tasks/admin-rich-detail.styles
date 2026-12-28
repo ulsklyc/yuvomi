@@ -1112,6 +1112,18 @@ main#component-root
       padding-left: max(32px, 50% - 640px)
       flex-direction: column
       flex-grow: 1
+      div#tasks-due-row.page-chip-row.tasks-due-row
+        display: none
+        box-sizing: border-box
+        min-height: 64px
+        padding-top: 8px
+        padding-bottom: 8px
+        overflow-x: auto
+        overflow-y: hidden
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
       div#tasks-reorder-announce.sr-only
         position: absolute
         box-sizing: border-box
@@ -12858,13 +12870,13 @@ main#component-root
                           padding-left: 0px
                           list-style-type: none
                           li.note-md-check
-                            display: flex
+                            display: grid
                             box-sizing: border-box
                             margin-top: 2px
                             margin-bottom: 2px
                             align-items: baseline
-                            row-gap: 8px
                             column-gap: 8px
+                            grid-template-columns: auto minmax(0px, 1fr)
                             button.note-md-box
                               display: block
                               position: relative
@@ -12891,7 +12903,6 @@ main#component-root
                               border-bottom-right-radius: 9999px
                               border-bottom-left-radius: 9999px
                               background-color: rgba(0, 0, 0, 0)
-                              flex-shrink: 0
                               appearance: none
                               text-align: center
                               cursor: pointer
@@ -12918,13 +12929,13 @@ main#component-root
                               min-width: auto
                               min-height: auto
                           li.is-checked.note-md-check
-                            display: flex
+                            display: grid
                             box-sizing: border-box
                             margin-top: 2px
                             margin-bottom: 2px
                             align-items: baseline
-                            row-gap: 8px
                             column-gap: 8px
+                            grid-template-columns: auto minmax(0px, 1fr)
                             button.note-md-box
                               display: block
                               position: relative
@@ -12951,7 +12962,6 @@ main#component-root
                               border-bottom-right-radius: 9999px
                               border-bottom-left-radius: 9999px
                               background-color: rgb(30, 123, 53)
-                              flex-shrink: 0
                               appearance: none
                               text-align: center
                               cursor: pointer

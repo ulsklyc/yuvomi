@@ -3,9 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
-import { html, nothing } from 'lit-html';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
@@ -40,29 +39,17 @@ export function openDocumentMenu(doc: FamilyDocument, anchorBtn: HTMLElement) {
   // waere das Dokument ohne Maus nicht zu oeffnen (Codex-Review zu PR #754).
   const eye = anchorBtn.closest('[role="toolbar"]')?.querySelector('[data-action="view"]');
   const viewShown = eye?.getClientRects().length! > 0;
-  openContextMenu(anchorBtn, html`
-    ${viewShown ? nothing : html`
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="view">
-      <i data-lucide="eye" aria-hidden="true"></i><span>${t('documents.viewAction')}</span>
-    </button>`}
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="edit">
-      <i data-lucide="pencil" aria-hidden="true"></i><span>${t('common.edit')}</span>
-    </button>
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="move">
-      <i data-lucide="folder-input" aria-hidden="true"></i><span>${t('documents.moveAction')}</span>
-    </button>
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="archive">
-      <i data-lucide="${archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i><span>${archived ? t('documents.restoreAction') : t('documents.archiveAction')}</span>
-    </button>
-    ${canPushDms ? html`
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="push-dms">
-      <i data-lucide="upload" aria-hidden="true"></i><span>${t('documents.pushToDms')}</span>
-    </button>` : nothing}
-    <div class="popover-menu__separator" role="separator"></div>
-    <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
-      <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('common.delete')}</span>
-    </button>
-  `, (action: string) => runDocumentAction(action, doc));
+  openContextMenu(anchorBtn, [
+    ...(viewShown ? [] : [{ action: 'view', icon: 'eye', label: t('documents.viewAction') }]),
+    { action: 'edit', icon: 'pencil', label: t('common.edit') },
+    { action: 'move', icon: 'folder-input', label: t('documents.moveAction') },
+    archived
+      ? { action: 'archive', icon: 'archive-restore', label: t('documents.restoreAction') }
+      : { action: 'archive', icon: 'archive', label: t('documents.archiveAction') },
+    ...(canPushDms ? [{ action: 'push-dms', icon: 'upload', label: t('documents.pushToDms') }] : []),
+    { separator: true },
+    { action: 'delete', icon: 'trash-2', label: t('common.delete'), danger: true },
+  ], (action) => runDocumentAction(action, doc));
 }
 
 /** Ein Tipp im Auswahlmodus: das Dokument in die Auswahl oder heraus. */

@@ -34,39 +34,72 @@ export type HistoryRow = { date: string; status: 'new' | 'existing' | 'similar' 
 const MAX_HISTORY_ROWS = 400;
 export const EARLIEST_HISTORY_DATE = '1900-01-01';
 
-/**
- * The due dates from `from` to `to` (both included) that lie before the next
- * payment, oldest first. Each is counted from the next payment itself, not from
- * its neighbour: a 31st stays the 31st after a February.
- * Null when there are more than MAX_HISTORY_ROWS.
- */
-export function pastDueDates(
-  subscription: Pick<HistorySubscription, 'next_payment_date' | 'billing_cycle' | 'cycle_interval'>, from: string, to: string,
+/** Days in one step of a cycle; a step is never longer than this, so a jump never goes too far. */
+const STEP_DAYS: Record<string, number> = { daily: 1, weekly: 7, monthly: 31, yearly: 366 };
+
+/** The days of the rhythm before the next payment, oldest first; null when there are more than `limit`. */
+function dueDates(
+  subscription: Pick<HistorySubscription, 'next_payment_date' | 'billing_cycle' | 'cycle_interval'>, from: string, to: string, limit: number,
 ): string[] | null {
   const { next_payment_date: next, billing_cycle: cycle } = subscription;
   const interval = Number(subscription.cycle_interval);
   // Refuses an unknown cycle or interval, as a renewal does.
   addBillingCycle(next, cycle, interval);
   const dates: string[] = [];
-  // Days and weeks are steps of one length: those after `to` are jumped over, so
-  // a next payment typed far ahead is no long loop.
-  const days = cycle === 'daily' ? 1 : cycle === 'weekly' ? 7 : 0;
-  const first = days ? Math.max(1, Math.floor((Date.parse(next) - Date.parse(to)) / (days * interval * 86_400_000))) : 1;
+  // The steps after `to` are jumped over, so a next payment typed far ahead is no long loop.
+  const first = Math.max(1, Math.floor((Date.parse(next) - Date.parse(to)) / (STEP_DAYS[cycle] * interval * 86_400_000)));
   for (let step = first; ; step += 1) {
     const date = addCycle(next, cycle, -interval * step);
     if (date < from) break;
     if (date > to) continue;
     dates.push(date);
-    if (dates.length > MAX_HISTORY_ROWS) return null;
+    if (dates.length > limit) return null;
   }
   return dates.reverse();
 }
 
 /**
- * What each due date is: `existing` has its booking already, or was counted
- * while nothing was booked (#3788), and is never booked again; `similar` is an unlinked subscriptions entry of the same name on that
+ * The due dates from `from` to `to` (both included) that lie before the next
+ * payment, oldest first. Each is counted from the next payment itself, not from
+ * its neighbour: a 31st stays the 31st after a February.
+ * Null when there are more than MAX_HISTORY_ROWS.
+ */
+export const pastDueDates = (
+  subscription: Pick<HistorySubscription, 'next_payment_date' | 'billing_cycle' | 'cycle_interval'>, from: string, to: string,
+): string[] | null => dueDates(subscription, from, to, MAX_HISTORY_ROWS);
+
+/**
+ * The due dates that a payment recorded on another day stands for: somebody
+ * moved the next payment, or renewals went from the 31st over February to the
+ * 28th. Counted back from the next payment, the days no longer meet the recorded
+ * ones, and each of them would be offered as a payment that is missing.
+ */
+function shiftedPayments(database: Database, subscription: HistorySubscription, from: string, to: string): Set<string> {
+  const { next_payment_date: next, billing_cycle: cycle } = subscription;
+  const interval = Number(subscription.cycle_interval);
+  // One cycle more on both sides: a payment there can be the one of the first or last row.
+  const start = addCycle(from, cycle, -interval);
+  const end = addCycle(to, cycle, interval);
+  const recorded = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? AND due_date BETWEEN ? AND ? ORDER BY due_date')
+    .all(subscription.id, start, end) as { due_date: string }[];
+  const grid = [...dueDates(subscription, start, end, MAX_HISTORY_ROWS * 2) ?? [], next];
+  const shifted = new Set<string>();
+  const distance = (date: string, day: string) => Math.abs(Date.parse(date) - Date.parse(day));
+  let at = 0;
+  // Both lists are in order, so the nearest day only ever moves forward.
+  for (const { due_date: day } of recorded) {
+    while (at + 1 < grid.length && distance(grid[at + 1], day) < distance(grid[at], day)) at += 1;
+    if (grid[at] !== day) shifted.add(grid[at]);
+  }
+  return shifted;
+}
+
+/**
+ * What each due date is: `existing` has its booking already and is never booked
+ * again; `similar` has an unlinked subscriptions entry of the same name on that
  * day (a payment from before bookings were recorded, or of a deleted
- * subscription), left out unless the person says otherwise; `new` otherwise.
+ * subscription) or is the nearest one to a payment recorded on another day
+ * (shiftedPayments), left out unless the person says otherwise; `new` otherwise.
  */
 export function historyRows(
   database: Database, subscription: HistorySubscription, dates: string[], { viewer, mode }: { viewer: number; mode: string },
@@ -87,11 +120,12 @@ export function historyRows(
       AND NOT EXISTS (SELECT 1 FROM subscription_payments p WHERE p.budget_entry_id = b.id)
       AND NOT EXISTS (SELECT 1 FROM budget_subscriptions s WHERE s.budget_entry_id = b.id)${readable}
   `);
+  const shifted = dates.length ? shiftedPayments(database, subscription, dates[0], dates[dates.length - 1]) : new Set<string>();
   const names = [subscription.name, `${subscription.name} (${subscription.currency})`];
   const owner = subscription.owner_id ?? subscription.created_by;
   return dates.map((date) => {
     if (booked.has(date)) return { date, status: 'existing' };
-    const found = similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
+    const found = shifted.has(date) || similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
     return { date, status: found ? 'similar' : 'new' };
   });
 }

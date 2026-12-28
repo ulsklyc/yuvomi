@@ -38,6 +38,7 @@ const { default: remindersRouter } = await import('../server/routes/reminders.js
 const { default: healthRouter } = await import('../server/routes/health.js');
 const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { callTool } = await import('../server/mcp/tools.js');
+const { handleMcpRequest } = await import('../server/mcp/protocol.js');
 const { processDueNotifications } = await import('../server/services/notifications.js');
 const {
   applyDefaultAssigneesToExisting,
@@ -336,6 +337,37 @@ test('MCP create_event laeuft durch denselben Weg wie POST', async () => {
     title: 'Ganztag vom LLM', all_day: true, start_datetime: '2026-09-21T23:00:00-05:00',
   });
   assert.equal(allDay.start_datetime, '2026-09-21');
+});
+
+test('MCP create_event rejects end_datetime before start_datetime with isError (#4021)', async () => {
+  const actor = { kind: 'session', userId: ADMIN, role: 'admin' };
+  /** @param {Record<string, unknown>} args @returns {Promise<any>} */
+  const callMcp = (args) => handleMcpRequest(
+    db, actor,
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_event', arguments: args } },
+    () => {},
+  );
+  const timed = await callMcp({
+    title: 'EBS MCP timed', start_datetime: '2027-03-11T15:00', end_datetime: '2027-03-11T14:00',
+  });
+  assert.equal(timed.result.isError, true);
+  assert.match(timed.result.content[0].text, /end_datetime/i);
+  assert.match(timed.result.content[0].text, /calendar_end_before_start/);
+
+  const allDay = await callMcp({
+    title: 'EBS MCP all-day', start_datetime: '2027-03-12', end_datetime: '2027-03-11', all_day: true,
+  });
+  assert.equal(allDay.result.isError, true);
+  assert.match(allDay.result.content[0].text, /end_datetime/i);
+  assert.match(allDay.result.content[0].text, /calendar_end_before_start/);
+
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE title LIKE 'EBS MCP%'").get().c, 0);
+
+  const equal = await callMcp({
+    title: 'EBS MCP equal', start_datetime: '2027-03-11T15:00', end_datetime: '2027-03-11T15:00',
+  });
+  assert.equal(equal.result.isError, false, equal.result.content?.[0]?.text);
+  db.prepare("DELETE FROM calendar_events WHERE title LIKE 'EBS MCP%'").run();
 });
 
 /** Die Vorkommen einer Serie im Fenster als Wanduhrzeit der Haushaltszone. */

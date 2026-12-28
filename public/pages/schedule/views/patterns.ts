@@ -46,7 +46,7 @@ export function dayRowFieldsHtml(shiftTypeId: number | string | null, fieldValue
 
 export function dayRowHtml(position: number, shiftTypeId: number | string | null, writable: boolean, fieldValues: Record<string, string> = {}): Markup {
   const remove = writable ? html`${foreign(rowActionHtml({ icon: 'x', action: 'remove-pattern-day-row', label: t('schedule.removeCycleDayShift', { day: position + 1 }) }))}` : nothing;
-  return html`<div class="schedule-day-row" data-day-row><div class="schedule-day-row__main"><select class="form-input" data-day="${position}" ?disabled=${!writable}>${typeOptions(shiftTypeId)}</select>${remove}</div>${dayRowFieldsHtml(shiftTypeId, fieldValues, writable)}</div>`;
+  return html`<div class="schedule-day-row" data-day-row><div class="schedule-day-row__main"><select class="form-input" data-day="${position}" aria-labelledby="schedule-day-label-${position}" ?disabled=${!writable}>${typeOptions(shiftTypeId)}</select>${remove}</div>${dayRowFieldsHtml(shiftTypeId, fieldValues, writable)}</div>`;
 }
 
 /** Die Zeilen eines Zyklustags aus den gespeicherten Tagen, je Position. */
@@ -67,9 +67,11 @@ function patternDaysByPosition(pattern: SchedulePattern): Map<number, PatternCla
  * Start oder Zykluslaenge sich aendern, ohne die Zeilen neu zu bauen. */
 export function dayGroupHtml(position: number, classes: PatternClass[] | null | undefined, writable: boolean, { anchor, cycleLength, validFrom, validUntil }: CycleWindow): Markup {
   const rows = (classes ?? [{ shiftTypeId: null, fieldValues: {} }]).map((day) => dayRowHtml(position, day.shiftTypeId, writable, day.fieldValues));
-  const add = writable ? html`<button type="button" class="btn btn--secondary" data-action="add-pattern-day-row" data-position="${position}">${t('common.add')}</button>` : nothing;
+  // ONE ROW, ONE PLUS (#1773): a full "Add" under every day stood there seven times
+  // over and weighed more than the shifts. The day in its name tells them apart.
+  const add = writable ? foreign(rowActionHtml({ icon: 'plus', action: 'add-pattern-day-row', label: t('schedule.addCycleDayShift', { day: position + 1 }), attrs: { 'data-position': position } })) : nothing;
   const label = cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, position + 1);
-  return html`<div class="form-field schedule-day-group" data-day-group="${position}"><span class="form-label" data-day-group-label>${label}</span><div class="schedule-day-rows">${rows}</div>${add}</div>`;
+  return html`<div class="form-field schedule-day-group" data-day-group="${position}"><div class="schedule-day-group__head"><span class="form-label" id="schedule-day-label-${position}" data-day-group-label>${label}</span>${add}</div><div class="schedule-day-rows">${rows}</div></div>`;
 }
 
 export function patternDaysEditorHtml(pattern: SchedulePattern, writable: boolean): Markup {

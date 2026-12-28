@@ -2,7 +2,7 @@
  * Module: account sheet, profile card
  * Purpose: picture (upload, crop, Gravatar), name, colour and contact details of the own
  *          account: the card and its events.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts,
  *          /utils/color-picker.ts, /utils/birth-date.ts, /utils/media-picker.ts, ./common.ts.
  */
 import { html, nothing } from 'lit-html';

@@ -762,9 +762,9 @@
  * Listenleiste steht im __center-Slot des Einkaufskopfs, die Kontakt-Chips im
  * Port, und Kontakte kappt seine Reihe in contacts.css. Wer hier ein Element
  * eintraegt, das anderswo horizontal polstert, kappt es stattdessen in seiner
- * eigenen Datei und rechnet das Polster ein. Guard: `die Lesemass-Liste kappt
- * kein selbstpolsterndes Element` in test/test-frontend-audit.js - er liest
- * beide Seiten aus dem Stylesheet und findet die Ueberschneidung von allein. */
+ * eigenen Datei und rechnet das Polster ein. Guard: "#758" in
+ * test/test-page-frame.js - er fragt jedes gezeichnete Element am Lesemass
+ * nach seinem Polster. */
 .page-measure--narrow :is(
   .rewards-tabs,
   /* Die Karten der Hauswirtschaft, deren Zeilen per Bleed an ihrer Kante

@@ -20,7 +20,7 @@ import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
@@ -442,7 +442,7 @@ function bindEvents(container: HTMLElement) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearError(errorEl);
-    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
     if (reportFieldErrors(constraintErrors(form))) return;
     const input = container.querySelector<HTMLInputElement>('#display-name')!;
     const name = input.value.trim();

@@ -106,6 +106,48 @@ test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine S
   });
 });
 
+// ── Gruppen der Zutaten (#2822) ─────────────────────────────────────────────
+
+test('#2822, #4004: die Gruppe steht als Ueberschrift ueber ihrer eigenen Liste statt in einem li; Markup bleibt Text; ohne Gruppen bleibt es eine ul', async () => {
+  const lines = (/** @type {(string|null)[]} */ titles) => titles.map((title, i) => ingredient(i + 1, `z${i + 1}`, { quantity: '100 g', group_title: title }));
+  const structure = (/** @type {any} */ root) => [...at(root, '.recipe-detail__ingredients').children].map((el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'h4') return [tag, el.textContent];
+    if (tag === 'ul') return [tag, el.getAttribute('role'), el.getAttribute('aria-labelledby'), all(el, 'li').map((li) => at(li, '.recipe-detail__ingredient-name').textContent)];
+    return [tag, at(el, '.recipe-detail__ingredient-name').textContent];
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { servings: 2, ingredients: lines(['Teig', null, '<b>Füllung</b>']) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'div');
+    const [h1, , h2] = [...wrap.children];
+    assert.ok(h1.id && h2.id && h1.id !== h2.id, 'jede Gruppierung bekommt eine eigene ID');
+    assert.deepEqual(structure(pane()), [
+      ['h4', 'Teig'], ['ul', 'list', h1.id, ['z1', 'z2']],
+      ['h4', '<b>Füllung</b>'], ['ul', 'list', h2.id, ['z3']],
+    ]);
+    assert.equal(all(pane(), 'li').length, 3, 'nur Zutaten sind Listeneintraege, keine Ueberschrift');
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'eine Ueberschrift zaehlt nicht als Zutat');
+    assert.equal(all(pane(), 'li h4').length, 0, 'keine Ueberschrift steckt in einem li');
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Sosse', { ingredients: lines([null, null, 'Sauce', null]) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'div');
+    const [, h, ] = [...wrap.children];
+    assert.deepEqual(structure(pane()), [
+      ['ul', 'list', null, ['z1', 'z2']],
+      ['h4', 'Sauce'], ['ul', 'list', h.id, ['z3', 'z4']],
+    ]);
+    assert.equal(all(pane(), 'li').length, 4);
+    assert.equal(all(pane(), 'h4').length, 1);
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { ingredients: lines([null, '  ']) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'ul');
+    assert.deepEqual(structure(pane()), [['li', 'z1'], ['li', 'z2']]);
+    assert.equal(pane().querySelector('h4'), null);
+  });
+});
+
 // ── Zubereitung (#1751) ─────────────────────────────────────────────────────
 
 test('#1751: die Zubereitung steht als eigener Abschnitt direkt unter den Zutaten; leer gibt es keinen', async () => {
@@ -418,6 +460,9 @@ test('#1507: jedes Feld einer Zutat nennt seine Zeile, auch nach Hinzufuegen und
   await withRecipes({}, async ({ tap, pane, openDialog }) => {
     await tap('#recipes-detail-edit', pane());
     const { panel } = await openDialog();
+    const first = all(panel, '.ingredient-row')[0];
+    assert.deepEqual(all(first, '.ingredient-row__label').map((el) => el.textContent), ['meals.ingredientNamePlaceholder', 'meals.ingredientQtyPlaceholder', 'meals.ingredientCategoryLabel'], 'written out, not only in the placeholder');
+    assert.equal(all(first, '.ingredient-row__qty')[0].getAttribute('placeholder'), 'meals.ingredientQtyExample', 'the quantity shows how to write one');
     const names = (/** @type {string} */ part) => all(panel, `.ingredient-row__${part}`).map((el) => el.getAttribute('aria-label'));
     const places = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => `meals.ingredientNamePlaceholder ${i + 1}`);
     assert.deepEqual(names('name'), places(3));
@@ -798,4 +843,278 @@ test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die
   const before = hooksNow();
   await assert.rejects(withContacts({ preset: { get query() { throw new Error('broken'); } } }, () => assert.fail('laeuft')), /broken/);
   assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
+});
+
+// ── Nährwerte je Portion und „Als gegessen erfassen" (#1327) ────────────────
+
+const LOG = '[data-action="log-eaten"]';
+const fed = (over = {}) => recipeRow(12, 'Curry', {
+  servings: 4, ingredients: [ingredient(1, 'Salz')], nutrition_energy_kcal: 650, nutrition_sugar_g: 0, ...over,
+});
+/** Ich bin 1 und betreue 2; 3 gehört nicht dazu. */
+const PEOPLE = {
+  '/family/members': { data: [{ id: 2, display_name: 'Bo' }, { id: 3, display_name: 'Cy' }, { id: 1, display_name: 'Ada' }] },
+  '/health/caregivers/me': { data: [] },
+  'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+};
+/** @param {any} panel @param {string} key */
+const nutritionField = (panel, key) => at(panel, `[data-nutrition="${key}"]`);
+
+test('#1327: das Detail nennt nur die angegebenen Werte, die 0 gehört dazu', async () => {
+  await withRecipes({ recipes: [fed()] }, ({ pane }) => {
+    assert.deepEqual(all(pane(), '.recipe-detail__nutrient').map((el) => el.dataset.nutrient), ['energy_kcal', 'sugar_g']);
+    assert.match(at(pane(), '[data-nutrient="sugar_g"] dd').textContent, /^0(?!\d)/);
+    assert.ok(pane().querySelector(LOG));
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Curry', { servings: 4, ingredients: [ingredient(1, 'Salz')] })] }, ({ pane }) => {
+    assert.equal(pane().querySelector('.recipe-detail__nutrition'), null);
+    assert.equal(pane().querySelector(LOG), null);
+  });
+});
+
+test('#1327: ohne Gesundheitsmodul oder Schreibrecht steht der Knopf nicht und nichts wird geschrieben', async () => {
+  const cases = [{ disabled: ['health'] }, { access: { health: 'read' } }, { access: { health: 'none' } }];
+  for (const options of cases) {
+    await withRecipes({ recipes: [fed()], ...(/** @type {any} */ (options)) }, async ({ pane, recipes, state, opened, asked }) => {
+      assert.equal(pane().querySelector(LOG), null, JSON.stringify(options));
+      await recipes.SPLIT_ACTIONS['log-eaten'](state.recipes[0], /** @type {any} */ (null));
+      assert.equal(opened.length, 0, JSON.stringify(options));
+      assert.deepEqual(asked.filter((path) => path.includes('health')), []);
+    });
+  }
+});
+
+test('#1327: ohne Portionenzahl fragt die Seite danach, statt zu rechnen', async () => {
+  await withRecipes({ recipes: [fed({ servings: null })] }, async ({ pane, tap, opened, toasts }) => {
+    await tap(LOG, pane());
+    assert.equal(opened.length, 0);
+    assert.deepEqual(toasts, [['recipes.logNeedsServings', 'warning']]);
+  });
+});
+
+test('#1329: ein gespiegeltes Rezept ohne Portionenzahl verweist an die Quelle, hier laesst es sich nicht bearbeiten', async () => {
+  for (const [source, name] of [['mealie', 'recipes.sourceMealie'], ['tandoor', 'recipes.sourceTandoor']]) {
+    await withRecipes({ recipes: [fed({ servings: null, source })] }, async ({ pane, tap, opened, toasts }) => {
+      await tap(LOG, pane());
+      assert.equal(opened.length, 0);
+      assert.deepEqual(toasts, [[`recipes.logNeedsServingsSource{"provider":"${name}"}`, 'warning']]);
+    });
+  }
+});
+
+test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich ohne user_id', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person'), null, 'ohne Betreute keine Wahl');
+    at(panel, '#log-portions').value = '1,5';
+    at(panel, '#log-date').value = '2026-12-01';
+    const confirm = at(panel, '#log-confirm');
+    const click = () => confirm.dispatchEvent({ type: 'click', target: confirm, currentTarget: confirm, bubbles: true, preventDefault() {}, stopPropagation() {} });
+    click();
+    click();
+    await settle();
+    const posts = asked.filter((path) => path.startsWith('POST'));
+    assert.deepEqual(posts, ['POST /health/nutrition/entries/from-recipe']);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1.5, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#1327: ohne gültiges Datum wird nichts erfasst, auch nicht still für heute', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    // Das Datumsfeld meldet ein geleertes und ein unlesbares Datum gleich: als ''.
+    at(panel, '#log-date').value = '';
+    await tap('#log-confirm', panel);
+    assert.deepEqual(asked.filter((path) => path.startsWith('POST')), []);
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.equal(/** @type {any} */ (bodies.at(-1)).consumed_at, '2026-12-01T12:00');
+  });
+});
+
+test('#1329: verliert ein gespiegeltes Rezept seine Portionen, waehrend der Dialog offen ist, verweist die Absage an die Quelle', async () => {
+  const refuse = () => { throw Object.assign(new Error('x'), { status: 400, data: { reason: 'health_nutrition_recipe_no_servings' } }); };
+  const answers = { ...PEOPLE, 'POST /health/nutrition/entries/from-recipe': refuse };
+  for (const [source, sentence] of [['mealie', 'recipes.logNeedsServingsSource{"provider":"recipes.sourceMealie"}'], ['native', 'recipes.logNeedsServings']]) {
+    await withRecipes({ recipes: [fed({ source })], answers }, async ({ pane, tap, openDialog, toasts }) => {
+      await tap(LOG, pane());
+      const { panel } = await openDialog();
+      at(panel, '#log-date').value = '2026-12-01';
+      await tap('#log-confirm', panel);
+      assert.deepEqual(toasts.map(([text]) => text), [sentence]);
+    });
+  }
+});
+
+test('#1327: zur Wahl stehen ich und wen ich betreue, sonst niemand', async () => {
+  const answers = { ...PEOPLE, '/health/caregivers/me': { data: [2] } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.deepEqual(all(panel, '#log-person option').map((el) => el.textContent).sort(), ['Ada', 'Bo']);
+  });
+});
+
+test('#3980: fehlt die eigene Person in /family/members, steht ich trotzdem zur Wahl und user_id geht mit', async () => {
+  const answers = {
+    '/family/members': { data: [{ id: 2, display_name: 'Bo' }, { id: 3, display_name: 'Cy' }] },
+    '/health/caregivers/me': { data: [2] },
+    'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person-error'), null);
+    const select = at(panel, '#log-person');
+    const options = all(panel, '#log-person option');
+    assert.deepEqual(options.map((el) => el.value), ['1', '2']);
+    assert.equal(options[0].textContent, 'recipes.logPersonSelf');
+    assert.equal(options[1].textContent, 'Bo');
+    select.value = '2';
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.equal(/** @type {any} */ (bodies.at(-1)).user_id, 2);
+  });
+});
+
+test('#3980: ohne eigenen Eintrag nutzt die Wahl display_name aus dem Seitenkontext ohne Duplikat', async () => {
+  const mod = await import('../public/pages/recipes/index.ts');
+  const answers = {
+    '/family/members': { data: [{ id: 2, display_name: 'Bo' }] },
+    '/health/caregivers/me': { data: [2] },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ container, tap, openDialog }) => {
+    const controller = new AbortController();
+    try {
+      await mod.render(/** @type {any} */ (container), { user: { id: 1, display_name: 'Ada' }, signal: controller.signal });
+      await settle();
+      const pane = at(container, '#recipes-detail');
+      await tap(LOG, pane);
+      const { panel } = await openDialog();
+      assert.deepEqual(all(panel, '#log-person option').map((el) => [el.value, el.textContent]), [['1', 'Ada'], ['2', 'Bo']]);
+    } finally {
+      controller.abort();
+    }
+  });
+});
+
+test('#3980: scheitert /health/caregivers/me, warnt der Dialog statt die Wahl still zu verbergen', async () => {
+  const answers = {
+    '/family/members': { data: [{ id: 2, display_name: 'Bo' }, { id: 1, display_name: 'Ada' }] },
+    '/health/caregivers/me': () => { throw new Error('caregivers down'); },
+    'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    const notice = at(panel, '#log-person-error');
+    assert.equal(notice.getAttribute('role'), 'alert');
+    assert.equal(notice.textContent, 'recipes.logPeopleLoadError');
+    assert.equal(at(panel, '#log-confirm').getAttribute('aria-describedby'), 'log-person-error', 'der Knopf sagt es auch');
+    assert.equal(panel.querySelector('#log-person'), null);
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#3980: scheitert /family/members, warnt der Dialog und speichert ohne ungueltige user_id', async () => {
+  const answers = {
+    '/family/members': () => { throw new Error('members down'); },
+    '/health/caregivers/me': { data: [2] },
+    'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    const notice = at(panel, '#log-person-error');
+    assert.equal(notice.getAttribute('role'), 'alert');
+    assert.equal(notice.textContent, 'recipes.logPeopleLoadError');
+    assert.equal(panel.querySelector('#log-person'), null);
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#3980: wer niemanden betreut, liest keine Warnung, wenn nur /family/members scheitert', async () => {
+  const answers = {
+    '/family/members': () => { throw new Error('members down'); },
+    '/health/caregivers/me': { data: [] },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person-error')?.textContent ?? null, null);
+    assert.equal(all(panel, '#log-person').length, 0);
+  });
+});
+
+test('#3980: scheitern beide Personen-Anfragen, warnt der Dialog und erfasst fuer mich', async () => {
+  const answers = {
+    '/family/members': () => { throw new Error('members down'); },
+    '/health/caregivers/me': () => { throw new Error('caregivers down'); },
+    'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    const notice = at(panel, '#log-person-error');
+    assert.equal(notice.getAttribute('role'), 'alert');
+    assert.equal(notice.textContent, 'recipes.logPeopleLoadError');
+    assert.equal(panel.querySelector('#log-person'), null);
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#3980: wird die Seite verlassen bevor loadPeople antwortet, oeffnet kein Dialog', async () => {
+  /** @type {(value: unknown) => void} */
+  let resolveMembers = () => {};
+  /** @type {(value: unknown) => void} */
+  let resolveCare = () => {};
+  const answers = {
+    '/family/members': () => new Promise((resolve) => { resolveMembers = resolve; }),
+    '/health/caregivers/me': () => new Promise((resolve) => { resolveCare = resolve; }),
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ container, pane, tap, opened }) => {
+    const pending = tap(LOG, pane());
+    container.remove();
+    resolveMembers({ data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] });
+    resolveCare({ data: [2] });
+    await pending;
+    assert.equal(opened.length, 0);
+  });
+});
+
+test('#1327: das Formular liest Dezimalkomma, leer bleibt null und 0 bleibt 0', async () => {
+  const answers = { 'PUT /recipes/12': { data: fed() } };
+  await withRecipes({ recipes: [fed({ nutrition_salt_g: 0.125 })], answers }, async ({ recipes, state, openDialog, bodies }) => {
+    recipes.openRecipeModal('edit', state.recipes[0]);
+    const { panel } = await openDialog();
+    assert.equal(nutritionField(panel, 'energy_kcal').value, '650');
+    assert.equal(nutritionField(panel, 'sugar_g').value, '0');
+    assert.equal(nutritionField(panel, 'fat_g').value, '');
+    // In der Schreibweise der Region (der Stub ist de), damit Speichern sie wieder liest.
+    assert.equal(nutritionField(panel, 'salt_g').value, '0,125');
+    nutritionField(panel, 'protein_g').value = '12,5';
+    await recipes.saveRecipe(panel, 'edit', state.recipes[0], /** @type {any} */ ({ close() {}, isOpen: () => true }));
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual(Object.fromEntries(Object.entries(body).filter(([key]) => key.startsWith('nutrition_'))), {
+      nutrition_energy_kcal: 650, nutrition_fat_g: null, nutrition_saturated_fat_g: null, nutrition_carbs_g: null,
+      nutrition_sugar_g: 0, nutrition_protein_g: 12.5, nutrition_salt_g: 0.125, nutrition_fiber_g: null,
+    });
+  });
+});
+
+test('#1327: Duplizieren nimmt die Werte mit, 0 und nicht angegeben unverändert', async () => {
+  const answers = { 'POST /recipes': { data: fed({ id: 40 }) } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ recipes, state, bodies }) => {
+    await recipes.duplicateRecipe(state.recipes[0]);
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual([body.nutrition_energy_kcal, body.nutrition_sugar_g, body.nutrition_fat_g], [650, 0, null]);
+  });
 });

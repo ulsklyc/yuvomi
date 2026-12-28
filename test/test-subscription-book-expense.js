@@ -1,7 +1,7 @@
 /**
  * Test: a subscription that is active but not booked as an expense (#3788)
  * Module: server/routes/subscriptions.js (POST, PUT, renew, undo, the hourly
- *         run), routes/subscription-history.ts, migration 307
+ *         run), routes/subscription-history.ts, migration 327
  *
  * `enabled` says the subscription runs: overview, reminder, renewal.
  * `book_expense` says its payments are written into the budget. With it off
@@ -96,9 +96,9 @@ test.afterEach(() => {
   db.prepare('DELETE FROM budget_accounts').run();
 });
 
-test('migration 307: every stored subscription keeps booking, paused and completed ones too', () => {
+test('migration 327: every stored subscription keeps booking, paused and completed ones too', () => {
   const version = MIGRATIONS.find((m) => m.description.includes('#3788'))?.version ?? 0;
-  assert.equal(version, 307);
+  assert.equal(version, 327);
   const old = new Database(join(tempDir('yuvomi-bookexpense-'), 'db.sqlite'));
   migrate(old, MIGRATIONS.filter((m) => m.version < version));
   const owner = old.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'member')").run().lastInsertRowid;
@@ -254,10 +254,10 @@ test('account moved, its currency changed, archived, household currency changed:
 
 test('earlier payments are refused while nothing is booked', async () => {
   const sub = await create();
-  const range = { from: '2025-01-01', to: '2025-04-30', amount: 10 };
+  const range = { from: '2025-01-01', to: '2025-04-30', amount: 10, currency: 'EUR' };
   for (const route of ['history/preview', 'history']) {
     const res = await call('POST', `/subscriptions/${sub.id}/${route}`, route === 'history'
-      ? { ...range, currency: 'EUR', booking_currency: 'EUR', account_id: null, rows: [{ date: '2025-01-15', status: 'paid' }] } : range);
+      ? { ...range, booking_currency: 'EUR', account_id: null, rows: [{ date: '2025-01-15', status: 'paid' }] } : range);
     assert.equal(res.status, 409, route);
     assert.equal(res.body.reason, 'subscriptions_history_not_booked');
   }
@@ -286,7 +286,7 @@ test('booked again: a payment counted without booking is not offered or counted 
   const third = await renew(sub.id);
   assert.equal((await undo(sub.id, third)).status, 200);
   await put(sub.id, { book_expense: true });
-  const range = { from: '2025-09-01', to: '2025-11-30', amount: 10 };
+  const range = { from: '2025-09-01', to: '2025-11-30', amount: 10, currency: 'EUR' };
   const preview = (await call('POST', `/subscriptions/${sub.id}/history/preview`, range)).body.data;
   assert.deepEqual(preview.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`),
     ['2025-09-15 existing', '2025-10-15 existing']);

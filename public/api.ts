@@ -14,6 +14,7 @@ import { adoptDeviceChoices, dropDeviceChoices, endSessionChoices } from '/utils
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
+import { peekModules } from '/shell/modules.ts';
 
 const API_BASE = '/api/v1';
 
@@ -233,7 +234,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
   }
 
   if (stateChanging) {
-    notifyWrite(path);
+    notifyWrite(path, response.headers.get('X-Live-Receipt'));
     notifyCountedMutation(path);
   }
 
@@ -291,13 +292,13 @@ const WRITE_EVENT = 'yuvomi:write';
  * (pages/dashboard.js, `takeOverviewMemo`) - aber nicht, wenn dazwischen
  * irgendwo etwas geaendert wurde. Ein Ereignis am window statt eines Exports:
  * die API-Schicht kennt ihre Leser nicht. */
-function notifyWrite(path: string) {
+function notifyWrite(path: string, receipt: string | null) {
   // Anmelden aendert keine Daten - es beginnt nur eine Sitzung (dieselben
   // zwei Pfade, die auch kein `auth:expired` ausloesen).
   const base = path.split('?')[0];
   if (base === '/auth/login' || base === '/auth/2fa/verify') return;
   try {
-    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path } }));
+    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path, receipt } }));
   } catch { /* ein Leser darf keinen Schreibvorgang scheitern lassen */ }
 }
 
@@ -306,7 +307,7 @@ function notifyCountedMutation(path: string) {
   if (!COUNTED_PATHS.some((prefix) => base === prefix || base.startsWith(`${prefix}/`))) return;
   // Still und entkoppelt: die API-Schicht kennt den Router nicht, und ein
   // fehlender Zaehler darf keinen Schreibvorgang scheitern lassen.
-  try { window.yuvomi?.invalidateModuleCounts?.(); } catch { /* siehe oben */ }
+  try { peekModules()?.invalidateModuleCounts(); } catch { /* siehe oben */ }
 }
 
 /**
@@ -523,6 +524,11 @@ const auth = {
   markOnboardingSeen: () => api.post('/auth/onboarding-seen', {}),
   deleteUser: async (id: Id) => {
     const res = await api.delete(`/auth/users/${id}`);
+    await auth.me().catch(() => {});
+    return res;
+  },
+  reactivateUser: async (id: Id) => {
+    const res = await api.post(`/auth/users/${id}/reactivate`, {});
     await auth.me().catch(() => {});
     return res;
   },

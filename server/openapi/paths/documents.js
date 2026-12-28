@@ -385,7 +385,7 @@ function documentsListPaths() {
           name: text('The document name.'),
           original_name: text('The file name of the upload.'),
           description: optionalText('Free text.'),
-          content_data: { type: 'string', description: 'The file as a base64 data URL (`data:<type>;base64,...`). Its grammar, type, size and signature are the route\'s checks, with their own `reason`.' },
+          content_data: { type: 'string', description: 'The file as a base64 data URL (`data:<type>;base64,...`). Accepted: PDF, PNG, JPEG, WebP, plain text, CSV, Word, Excel and OpenDocument (ODT, ODS, ODP). A generic type (`application/octet-stream`, `application/zip` or none) is read as OpenDocument when `original_name` ends in `.odt`, `.ods` or `.odp`. Its grammar, type, size and signature are the route\'s checks, with their own `reason`.' },
           category: { ...CATEGORY, default: 'other', description: 'Without it `other`. Up to v2.93 an unknown value became `other` silently; it is a 400 now.' },
           visibility: { ...VISIBILITY, default: 'family', description: 'Without it `family`. Up to v2.93 an unknown value became `family` - visible to the whole household - silently; it is a 400 now.' },
           status: { ...STATUS, description: 'Not read on upload: a new document is `active`.' },
@@ -705,7 +705,8 @@ function documentsThumbnailPaths() {
         summary: 'Fetch the thumbnail of a document',
         tag: 'Documents',
         params: [documentId()],
-        description: 'Subject to the same visibility rules as the document itself. Only a document linked from a DMS has one.',
+        description: 'Subject to the same visibility rules as the document itself. A document linked from a DMS or stored in Google Drive has one, taken from that service without reading the file; local and WebDAV documents have none. '
+          + 'Every answer is `no-store`.',
         responses: {
           200: { description: 'The image bytes', content: { 'image/*': { schema: { type: 'string', format: 'binary' } } } },
           400: BAD_REQUEST,
@@ -714,6 +715,7 @@ function documentsThumbnailPaths() {
           415: { description: 'The document has no thumbnail' },
           500: SERVER_ERROR,
           502: { description: 'The thumbnail could not be loaded' },
+          503: { description: 'A restore is running' },
         },
       }),
     },

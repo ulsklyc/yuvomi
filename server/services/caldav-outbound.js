@@ -148,9 +148,11 @@ function applyMove(conn, eventId, source, calendarUrl, destCal, objectUrl, accou
     selected?.calendar_name || known?.name || calendarDisplayName(destCal.displayName, calendarUrl),
     selected ? selected.calendar_color : (known?.color ?? null),
   );
-  conn.prepare(
-    'UPDATE calendar_events SET calendar_ref_id = ?, external_object_url = ? WHERE id = ?'
-  ).run(calRefId, objectUrl, eventId);
+  // One object holds the series and its changed occurrences: every row of it moved along (#4059).
+  const event = conn.prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId);
+  if (!event) return;
+  const move = conn.prepare('UPDATE calendar_events SET calendar_ref_id = ?, external_object_url = ? WHERE id = ?');
+  for (const row of [event, ...outbound.rowsOfSameObject(conn, event)]) move.run(calRefId, objectUrl, row.id);
 }
 
 /**

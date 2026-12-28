@@ -14,11 +14,13 @@ process.env.DB_PATH = ':memory:';
 
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const db = await import('../server/db.js');
 const sync = await import('../server/services/recipe-provider-sync.js');
 const { _setAdapterFactory } = await import('../server/services/recipe-providers/index.js');
 const { assignPantryProduct } = await import('../server/services/pantry-products.js');
+const { handOverToShoppingList } = await import('../server/services/kitchen-handover.js');
 const conn = db.get();
 
 const OWNER = conn.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner','Owner','x','member')`).run().lastInsertRowid;
@@ -178,6 +180,67 @@ test('sync(): servings des Adapters landet in recipes.servings, bei Insert und U
   assert.equal(servingsNow(), 3);
   await run('2026-01-03T00:00:00Z', null);
   assert.equal(servingsNow(), null);
+});
+
+// #1329: die Naehrwerte der Quelle. `null` je Wert heisst "nicht angegeben" und leert
+// ihn; fehlt die ganze Angabe, bleibt der letzte bekannte Stand stehen.
+test('sync(): nutrition des Adapters landet in den acht Spalten, ohne Angabe bleibt der letzte Stand (#1329)', async () => {
+  const accountId = newAccount('Naehrwerte');
+  const columns = ['energy_kcal', 'fat_g', 'saturated_fat_g', 'carbs_g', 'sugar_g', 'protein_g', 'salt_g', 'fiber_g'];
+  const stored = () => conn.prepare(`SELECT ${columns.map((c) => `nutrition_${c} AS ${c}`).join(', ')} FROM recipes WHERE provider_account_id = ?`).get(accountId);
+  let day = 0;
+  const run = async (/** @type {object} */ extra) => {
+    const updatedAt = `2026-01-0${++day}T00:00:00Z`;
+    _setAdapterFactory(fakeAdapter([{ id: 'uuid-lasagna', ref: 'lasagna', updatedAt }], { lasagna: {
+      id: 'uuid-lasagna', updatedAt, slug: 'lasagna', title: 'Lasagna', notes: null, hasImage: false, servings: 6, ingredients: [], ...extra,
+    } }));
+    await sync.sync();
+  };
+  const full = { energy_kcal: 307, fat_g: 18, saturated_fat_g: 9, carbs_g: 18, sugar_g: 10, protein_g: 20, salt_g: 1.44, fiber_g: 0 };
+  await run({ nutrition: full });
+  assert.deepEqual(stored(), full, 'beim Anlegen');
+  await run({ nutrition: { ...full, energy_kcal: 310, sugar_g: null } });
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'beim Aktualisieren, ein geleerter Wert ist leer');
+  await run({ nutrition: Object.fromEntries(columns.map((c) => [c, null])) });
+  assert.deepEqual(stored(), Object.fromEntries(columns.map((c) => [c, null])), 'bei der Quelle ganz geleert');
+  await run({ nutrition: { ...full, energy_kcal: 310, sugar_g: null } });
+  await run({ nutrition: null });
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'keine Angabe');
+  await run({});
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'ein Adapter ohne das Feld (Tandoor)');
+});
+
+test('sync(): ein vor #1329 gespiegeltes, bei Mealie unveraendertes Rezept bekommt die Naehrwerte im naechsten Lauf, danach kein Abruf mehr', async (t) => {
+  const recipe = await labelledMealie(t, [null]);
+  await sync.sync();
+  const { stamp } = /** @type {{ stamp: string }} */ (conn.prepare("SELECT provider_updated_at AS stamp FROM recipes WHERE provider_recipe_id = 'uuid-l'").get());
+  assert.match(stamp, /#f\d+#c/);
+  conn.prepare("UPDATE recipes SET provider_updated_at = ? WHERE provider_recipe_id = 'uuid-l'").run(stamp.replace(/#f\d+/, '#f6'));
+  recipe.nutrition = { calories: '307', sodiumContent: '577' };
+  const row = () => conn.prepare("SELECT nutrition_energy_kcal AS energy, nutrition_salt_g AS salt, nutrition_fat_g AS fat FROM recipes WHERE provider_recipe_id = 'uuid-l'").get();
+  assert.deepEqual(row(), { energy: null, salt: null, fat: null });
+  await sync.sync();
+  assert.deepEqual(row(), { energy: 307, salt: 1.44, fat: null });
+  assert.equal(recipe.fetched, 2);
+  await sync.sync();
+  assert.equal(recipe.fetched, 2, 'unveraendert, also kein Abruf');
+});
+
+test('sync(): Gruppen der Zutaten landen an ihrer ersten Zutat; ein aelterer Spiegel holt sie im naechsten Lauf nach (#2822)', async (t) => {
+  const recipe = await labelledMealie(t, [null, null, null]);
+  await sync.sync();
+  const { id, stamp } = /** @type {{ id: number, stamp: string }} */ (conn.prepare("SELECT id, provider_updated_at AS stamp FROM recipes WHERE provider_recipe_id = 'uuid-l' ORDER BY id DESC").get());
+  const groups = () => conn.prepare('SELECT name, group_title AS title FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id').all(id).map((/** @type {any} */ r) => [r.name, r.title]);
+  assert.deepEqual(groups(), [['item-0', null], ['item-1', null], ['item-2', null]]);
+  conn.prepare('UPDATE recipes SET provider_updated_at = ? WHERE id = ?').run(stamp.replace(/#f\d+/, '#f7'), id);
+  recipe.titles = ['Dough', null, 'Filling'];
+  await sync.sync();
+  assert.deepEqual(groups(), [['item-0', 'Dough'], ['item-1', null], ['item-2', 'Filling']]);
+  recipe.titles = [];
+  recipe.updatedAt = '2026-01-02T00:00:00Z';
+  await sync.sync();
+  assert.deepEqual(groups(), [['item-0', null], ['item-1', null], ['item-2', null]], 'bei der Quelle entfernt');
+  assert.equal(recipe.fetched, 3);
 });
 
 test('sync(): unveränderte updatedAt, aber geänderte external_url → recipe_url wird trotzdem neu gebaut, ohne getRecipe erneut aufzurufen', async () => {
@@ -1025,4 +1088,166 @@ test('Konto waehrend der Detailabrufe geloescht: "Jetzt synchronisieren" meldet 
   detailGone.resolve(recipeDetail('r'));
   await assert.rejects(runOne, (/** @type {any} */ err) => /not found/i.test(err.message) && !String(err.code).startsWith('SQLITE'));
   assert.equal(mirroredRecipes(goneId).length, 0);
+});
+
+// --------------------------------------------------------
+// #3790: ein Label mit dem Namen einer Einkaufskategorie
+// --------------------------------------------------------
+
+/**
+ * Mealie mit echtem Adapter gegen einen lokalen Server: ein Rezept, je Label eine
+ * Zutat `item-<n>`. `recipe.labels` und `recipe.updatedAt` sind zwischen den
+ * Laeufen aenderbar, `fetched` zaehlt die Detailabrufe.
+ */
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {(string|null)[]} labels
+ */
+async function labelledMealie(t, labels) {
+  const recipe = {
+    labels, updatedAt: '2026-01-01T00:00:00Z', fetched: 0, nutrition: /** @type {object|undefined} */ (undefined),
+    titles: /** @type {(string|null)[]} */ ([]),
+    ingredients: () => /** @type {{ name: string, quantity: string|null, category: string }[]} */ ([]),
+    categories: () => recipe.ingredients().map((i) => i.category),
+  };
+  const server = http.createServer((req, res) => {
+    const url = String(req.url);
+    /** @type {object} */
+    let body = { groupSlug: 'home' };
+    if (url.startsWith('/api/recipes?')) {
+      body = { items: [{ id: 'uuid-l', slug: 'l', updatedAt: recipe.updatedAt }], total_pages: 1 };
+    } else if (url === '/api/recipes/l') {
+      recipe.fetched++;
+      body = {
+        id: 'uuid-l', slug: 'l', name: 'Labels', updatedAt: recipe.updatedAt, nutrition: recipe.nutrition,
+        recipeIngredient: recipe.labels.map((name, i) => ({ title: recipe.titles[i], food: { name: `item-${i}`, label: name && { name } } })),
+      };
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const before = process.env.RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK;
+  process.env.RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK = 'true';
+  t.after(() => {
+    server.close();
+    if (before === undefined) delete process.env.RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK;
+    else process.env.RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK = before;
+  });
+  const accountId = newAccount('Labels');
+  conn.prepare('UPDATE recipe_provider_accounts SET base_url = ? WHERE id = ?')
+    .run(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`, accountId);
+  recipe.ingredients = () => ingredientsFor(accountId, 'uuid-l');
+  return recipe;
+}
+
+/** Eigene Kategorien und Sprache nur fuer diesen Test; danach wieder der Ausgangsstand. */
+function household(/** @type {import('node:test').TestContext} */ t, { language = '', categories = /** @type {string[]} */ ([]) } = {}) {
+  const rows = /** @type {any[]} */ (conn.prepare('SELECT * FROM shopping_categories').all());
+  t.after(() => {
+    conn.prepare('DELETE FROM shopping_categories').run();
+    const restore = conn.prepare('INSERT INTO shopping_categories (id, name, icon, sort_order, created_at) VALUES (?, ?, ?, ?, ?)');
+    for (const r of rows) restore.run(r.id, r.name, r.icon, r.sort_order, r.created_at);
+    conn.prepare("DELETE FROM sync_config WHERE key = 'language'").run();
+  });
+  if (language) conn.prepare("INSERT INTO sync_config (key, value) VALUES ('language', ?)").run(language);
+  categories.forEach(addCategory);
+}
+
+function addCategory(/** @type {string} */ name) {
+  conn.prepare("INSERT INTO shopping_categories (name, icon, sort_order) SELECT ?, 'tag', MAX(sort_order) + 1 FROM shopping_categories").run(name);
+}
+
+const categoryNames = () => conn.prepare('SELECT name FROM shopping_categories ORDER BY sort_order').all().map((/** @type {any} */ r) => r.name);
+
+test('Label mit dem Namen einer Kategorie: Schreibung und Randleerzeichen egal, sonst wie bisher, nie eine neue Kategorie (#3790)', async (t) => {
+  household(t, { categories: ['Asia', ' Gewürze ', 'Öle', 'Straße', 'Brot'] });
+  const before = categoryNames();
+  const mealie = await labelledMealie(t, ['  asIA ', 'GEWÜRZE', 'öle', 'STRASSE', 'Brot', 'Exotisch', null]);
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Asia', ' Gewürze ', 'Öle', 'Straße', 'Brot', 'Sonstiges', 'Sonstiges']);
+  assert.deepEqual(categoryNames(), before);
+});
+
+test('Eingebaute Kategorie: Label trifft den gespeicherten Namen und den, den der Haushalt liest (#3790)', async (t) => {
+  household(t, { language: 'en' });
+  const mealie = await labelledMealie(t, ['fruit & vegetables', 'Backwaren', 'Frutta e verdura']);
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Obst & Gemüse', 'Backwaren', 'Sonstiges']);
+});
+
+test('Umbenannte eingebaute Kategorie: nur der neue Name trifft, eine gleichnamige eigene geht der Uebersetzung vor (#3790)', async (t) => {
+  household(t, { language: 'en', categories: ['Dairy'] });
+  conn.prepare("UPDATE shopping_categories SET name = 'Loaves' WHERE name = 'Backwaren'").run();
+  const mealie = await labelledMealie(t, ['loaves', 'Bakery', 'Dairy']);
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Loaves', 'Sonstiges', 'Dairy']);
+});
+
+test('Zwei Kategorien, die sich nur in der Schreibung unterscheiden: die genaue gewinnt, sonst die erste der Liste (#3790)', async (t) => {
+  household(t, { categories: ['Öko', 'öko'] });
+  const mealie = await labelledMealie(t, ['öko', 'Öko', 'ÖKO']);
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['öko', 'Öko', 'Öko']);
+});
+
+test('Neue Kategorie: der naechste Lauf holt das unveraenderte Rezept, die Einkaufsliste bleibt, danach Ruhe (#3790)', async (t) => {
+  household(t);
+  const mealie = await labelledMealie(t, ['Asia']);
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Sonstiges']);
+  const list = Number(conn.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('L', ?)").run(OWNER).lastInsertRowid);
+  const handOver = () => handOverToShoppingList(conn, list, mealie.ingredients());
+  const onList = () => conn.prepare('SELECT category FROM shopping_items WHERE list_id = ? ORDER BY id').all(list).map((/** @type {any} */ r) => r.category);
+  handOver();
+
+  addCategory('Asia');
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Asia']);
+  assert.deepEqual(onList(), ['Sonstiges'], 'was schon auf der Liste steht, bleibt');
+  conn.prepare('DELETE FROM shopping_items WHERE list_id = ?').run(list);
+  handOver();
+  assert.deepEqual(onList(), ['Asia']);
+
+  await sync.sync();
+  assert.equal(mealie.fetched, 2, 'ohne Aenderung kein weiterer Abruf');
+});
+
+test('Kategorie umbenannt oder geloescht: ein Lauf nimmt das nicht zurueck (#3790)', async (t) => {
+  household(t, { categories: ['Asia', 'Weg'] });
+  const mealie = await labelledMealie(t, ['Asia', 'Weg']);
+  await sync.sync();
+  // Was routes/shopping/categories.ts beim Umbenennen und Loeschen tut.
+  const move = (/** @type {string} */ from, /** @type {string} */ to) => conn.prepare('UPDATE recipe_ingredients SET category = ? WHERE category = ?').run(to, from);
+  conn.prepare("UPDATE shopping_categories SET name = 'Fernost' WHERE name = 'Asia'").run();
+  move('Asia', 'Fernost');
+  conn.prepare("DELETE FROM shopping_categories WHERE name = 'Weg'").run();
+  move('Weg', 'Obst & Gemüse');
+  await sync.sync();
+  assert.equal(mealie.fetched, 2);
+  assert.deepEqual(mealie.categories(), ['Fernost', 'Obst & Gemüse']);
+
+  // Aendert sich das Rezept bei Mealie, wird wie bisher neu geraten.
+  mealie.updatedAt = '2026-02-01T00:00:00Z';
+  await sync.sync();
+  assert.deepEqual(mealie.categories(), ['Sonstiges', 'Sonstiges']);
+});
+
+test('Kategorie waehrend der Detailabrufe geloescht: ihr Name kommt nicht zurueck (#3790)', async (t) => {
+  household(t, { categories: ['Kurz'] });
+  const accountId = newAccount('LabelRennen');
+  _setAdapterFactory(() => ({
+    ...fakeAdapter([{ id: 'uuid-k', ref: 'k', updatedAt: '2026-01-01T00:00:00Z' }], {})(),
+    mirrorFormat: 6,
+    matchesLabels: true,
+    getRecipe: async () => {
+      conn.prepare("DELETE FROM shopping_categories WHERE name = 'Kurz'").run();
+      return {
+        id: 'uuid-k', updatedAt: '2026-01-01T00:00:00Z', slug: 'k', title: 'K', hasImage: false,
+        ingredients: [{ name: 'x', quantity: null, category: 'Sonstiges', label: 'Kurz' }],
+      };
+    },
+  }));
+  await sync.sync();
+  assert.deepEqual(ingredientsFor(accountId, 'uuid-k').map((/** @type {any} */ i) => i.category), ['Sonstiges']);
 });
