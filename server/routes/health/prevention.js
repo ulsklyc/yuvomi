@@ -277,9 +277,13 @@ router.delete('/prevention/records/:id', validateRequest(), (req, res) => {
 // --------------------------------------------------------
 // GET /prevention/due?user_id= - die abgeleitete Liste
 // --------------------------------------------------------
-router.get('/prevention/due', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : viewer;
+/**
+ * The rows of GET /prevention/due; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function listPreventionDue(viewer, query) {
+  const personId = query.user_id ? parseInt(query.user_id, 10) : viewer;
 
   const today = todayKey(db.get(), new Date());
   let items = computeDueForUser(db.get(), personId, today);
@@ -292,7 +296,11 @@ router.get('/prevention/due', validateRequest(), (req, res) => {
   // Query pro Eintrag noetig.
   items = readableRows(db.get(), items, viewer, personId);
 
-  res.json({ data: items });
+  return items;
+}
+
+router.get('/prevention/due', validateRequest(), (req, res) => {
+  res.json({ data: listPreventionDue(viewerId(req), req.query) });
 });
 
 export default router;

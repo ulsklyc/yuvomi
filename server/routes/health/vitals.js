@@ -29,12 +29,13 @@ const router = express.Router();
  * `to` when one of them is given, and `unit_counts` over ALL readings of the
  * filter (the page shows the unit used most). Every query carries the same
  * visibility clause, so neither a row nor a count tells more than the list.
+ * Also read by GET /summary (summary.ts).
  *
  * @param {number} viewer
  * @param {{ user_id?: any, type?: unknown, from?: unknown, to?: unknown, latest?: unknown }} query  as GET /vitals takes it
  * @returns {{ data: any[], unit_counts?: any[] }}
  */
-function listVitals(viewer, { user_id, type, from, to, latest }) {
+export function listVitals(viewer, { user_id, type, from, to, latest }) {
   const personId = user_id ? parseInt(user_id, 10) : null;
   const clause = careAwareClause('v', viewer, personId);
   let where = clause.sql;

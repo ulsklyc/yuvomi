@@ -528,6 +528,27 @@ test('/login fragt die Anmeldewege einmal, vor dem Zeichnen, und endet nie ohne 
   }
 });
 
+test('/login nach einer SSO-Absage: jeder Grund hat seinen eigenen Satz, in jeder Sprache', async () => {
+  // Bis #654 lief jeder `oidc_`-Fehler in die Sammelmeldung. Wer sie liest, sucht den Fehler
+  // bei seinem Passwort - hier fehlt das Konto, oder die Adresse benennt keines eindeutig
+  // (GHSA-6pmj-w42g-g6qv), und ein neuer Versuch endet genauso.
+  for (const [reason, key] of [
+    ['oidc_signup_disabled', 'ssoNoAccount'],
+    ['oidc_sign_in_blocked', 'accountCannotSignIn'],
+    ['oidc_email_ambiguous', 'ssoEmailAmbiguous'],
+    ['oidc_link_required', 'ssoLinkRequired'],
+    ['oidc_failed', 'ssoError'],
+  ]) {
+    await on(login, { search: `?error=${reason}`, answer: bothWays }, ({ $ }) => {
+      const alert = $('[role="alert"]');
+      assert.ok(visible(alert), `${reason}: die Meldung steht da`);
+      assert.equal(alert.textContent.trim(), `login.${key}`, reason);
+    });
+    for (const { file, dict } of locales) assert.ok(String(dict.login?.[key] ?? '').length > 0, `${file}: login.${key} fehlt`);
+  }
+  await on(login, { search: '?error=irgendwas' }, ({ $ }) => assert.ok(!visible($('[role="alert"]')), 'ein fremder Wert meldet nichts'));
+});
+
 test('/login: nur die Absage "Passwort-Anmeldung abgeschaltet" zeichnet neu, jede andere 403 sagt ihren Grund', async () => {
   const refusal = (/** @type {string | undefined} */ reason) => {
     let asked = 0;
