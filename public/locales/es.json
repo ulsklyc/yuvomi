@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Introduce primero el servidor SMTP y la dirección del remitente.",
         "testFailedAuth": "El servidor rechazó el usuario o la contraseña.",
         "testFailedConnection": "No se puede contactar con el servidor en este host y puerto.",
+        "testFailedNoGreeting": "Se contactó con el servidor, pero no envió ningún saludo. Comprueba que el puerto corresponda al cifrado.",
+        "testFailedStalled": "Se contactó con el servidor, pero en el paso {{step}} dejó de responder o cerró la conexión.",
         "testFailedTls": "La conexión cifrada falló. Revisa el cifrado y el puerto.",
         "testFailedRejected": "El servidor no aceptó el correo de prueba. Revisa la dirección del remitente.",
         "testFailedUnknown": "No se pudo enviar el correo de prueba.",

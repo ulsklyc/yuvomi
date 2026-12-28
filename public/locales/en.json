@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Enter the SMTP host and sender address first.",
         "testFailedAuth": "The server rejected the username or password.",
         "testFailedConnection": "The server cannot be reached at this host and port.",
+        "testFailedNoGreeting": "The server was reached but sent no greeting. Check that the port matches the encryption.",
+        "testFailedStalled": "The server was reached, but at the {{step}} step it stopped replying or closed the connection.",
         "testFailedTls": "The encrypted connection failed. Check the encryption and the port.",
         "testFailedRejected": "The server did not accept the test email. Check the sender address.",
         "testFailedUnknown": "The test email could not be sent.",

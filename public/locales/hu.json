@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Először add meg az SMTP-kiszolgálót és a feladó címét.",
         "testFailedAuth": "A kiszolgáló elutasította a felhasználónevet vagy a jelszót.",
         "testFailedConnection": "A kiszolgáló nem érhető el ezen a címen és porton.",
+        "testFailedNoGreeting": "A kiszolgálót elértük, de nem küldött üdvözlést. Ellenőrizd, hogy a port illik-e a titkosításhoz.",
+        "testFailedStalled": "A kiszolgálót elértük, de a(z) {{step}} lépésnél nem válaszolt tovább, vagy bontotta a kapcsolatot.",
         "testFailedTls": "A titkosított kapcsolat nem jött létre. Ellenőrizd a titkosítást és a portot.",
         "testFailedRejected": "A kiszolgáló nem fogadta el a tesztlevelet. Ellenőrizd a feladó címét.",
         "testFailedUnknown": "A tesztlevelet nem sikerült elküldeni.",

@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Önce SMTP sunucusunu ve gönderen adresini gir.",
         "testFailedAuth": "Sunucu kullanıcı adını veya şifreyi reddetti.",
         "testFailedConnection": "Sunucuya bu ana bilgisayar ve port üzerinden ulaşılamıyor.",
+        "testFailedNoGreeting": "Sunucuya ulaşıldı ama karşılama mesajı göndermedi. Portun şifrelemeyle uyumlu olduğunu kontrol et.",
+        "testFailedStalled": "Sunucuya ulaşıldı, ancak {{step}} adımında yanıt vermeyi bıraktı veya bağlantıyı kapattı.",
         "testFailedTls": "Şifreli bağlantı kurulamadı. Şifrelemeyi ve portu kontrol et.",
         "testFailedRejected": "Sunucu test e-postasını kabul etmedi. Gönderen adresini kontrol et.",
         "testFailedUnknown": "Test e-postası gönderilemedi.",

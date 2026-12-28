@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Saisis d’abord l’hôte SMTP et l’adresse d’expéditeur.",
         "testFailedAuth": "Le serveur a refusé le nom d’utilisateur ou le mot de passe.",
         "testFailedConnection": "Le serveur est injoignable à cet hôte et ce port.",
+        "testFailedNoGreeting": "Le serveur a été joint mais n'a envoyé aucun message d'accueil. Vérifie que le port correspond au chiffrement.",
+        "testFailedStalled": "Le serveur a été joint, mais à l'étape {{step}} il a cessé de répondre ou a fermé la connexion.",
         "testFailedTls": "La connexion chiffrée a échoué. Vérifie le chiffrement et le port.",
         "testFailedRejected": "Le serveur n’a pas accepté l’e-mail de test. Vérifie l’adresse d’expéditeur.",
         "testFailedUnknown": "L’e-mail de test n’a pas pu être envoyé.",

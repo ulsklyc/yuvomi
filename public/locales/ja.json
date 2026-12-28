@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "先に SMTP ホストと送信元アドレスを入力してください。",
         "testFailedAuth": "サーバーがユーザー名またはパスワードを拒否しました。",
         "testFailedConnection": "このホストとポートではサーバーに接続できません。",
+        "testFailedNoGreeting": "サーバーには到達しましたが、応答の挨拶がありませんでした。ポートと暗号化方式が合っているか確認してください。",
+        "testFailedStalled": "サーバーには到達しましたが、{{step}} の段階で応答が止まったか、接続が閉じられました。",
         "testFailedTls": "暗号化接続を確立できませんでした。暗号化方式とポートを確認してください。",
         "testFailedRejected": "サーバーがテストメールを受け付けませんでした。送信元アドレスを確認してください。",
         "testFailedUnknown": "テストメールを送信できませんでした。",

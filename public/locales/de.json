@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Trage zuerst SMTP-Host und Absender-Adresse ein.",
         "testFailedAuth": "Der Server hat Benutzername oder Passwort abgelehnt.",
         "testFailedConnection": "Der Server ist unter diesem Host und Port nicht erreichbar.",
+        "testFailedNoGreeting": "Der Server wurde erreicht, hat aber keine Begrüßung gesendet. Prüfe, ob der Port zur Verschlüsselung passt.",
+        "testFailedStalled": "Der Server wurde erreicht, hat aber beim Schritt {{step}} nicht mehr geantwortet oder die Verbindung geschlossen.",
         "testFailedTls": "Die verschlüsselte Verbindung kam nicht zustande. Prüfe Verschlüsselung und Port.",
         "testFailedRejected": "Der Server hat die Testmail nicht angenommen. Prüfe die Absender-Adresse.",
         "testFailedUnknown": "Die Testmail konnte nicht gesendet werden.",

@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Introduz primeiro o anfitrião SMTP e o endereço do remetente.",
         "testFailedAuth": "O servidor recusou o utilizador ou a palavra-passe.",
         "testFailedConnection": "O servidor não está acessível neste anfitrião e porta.",
+        "testFailedNoGreeting": "O servidor foi contactado, mas não enviou a saudação. Verifica se a porta corresponde à encriptação.",
+        "testFailedStalled": "O servidor foi contactado, mas no passo {{step}} deixou de responder ou fechou a ligação.",
         "testFailedTls": "A ligação encriptada falhou. Verifica a encriptação e a porta.",
         "testFailedRejected": "O servidor não aceitou o e-mail de teste. Verifica o endereço do remetente.",
         "testFailedUnknown": "Não foi possível enviar o e-mail de teste.",

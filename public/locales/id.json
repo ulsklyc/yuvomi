@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Masukkan dulu host SMTP dan alamat pengirim.",
         "testFailedAuth": "Server menolak nama pengguna atau kata sandi.",
         "testFailedConnection": "Server tidak dapat dijangkau di host dan port ini.",
+        "testFailedNoGreeting": "Server berhasil dijangkau, tetapi tidak mengirim salam pembuka. Periksa apakah port sesuai dengan enkripsi.",
+        "testFailedStalled": "Server berhasil dijangkau, tetapi pada langkah {{step}} server berhenti membalas atau menutup koneksi.",
         "testFailedTls": "Koneksi terenkripsi gagal. Periksa enkripsi dan port.",
         "testFailedRejected": "Server tidak menerima email uji. Periksa alamat pengirim.",
         "testFailedUnknown": "Email uji tidak dapat dikirim.",

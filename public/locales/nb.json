@@ -5227,6 +5227,8 @@
         "testFailedNotConfigured": "Skriv først inn SMTP-vert og avsenderadresse.",
         "testFailedAuth": "Serveren avviste brukernavnet eller passordet.",
         "testFailedConnection": "Serveren kan ikke nås på denne verten og porten.",
+        "testFailedNoGreeting": "Serveren ble nådd, men sendte ingen velkomstmelding. Sjekk at porten passer til krypteringen.",
+        "testFailedStalled": "Serveren ble nådd, men ved steget {{step}} sluttet den å svare eller lukket tilkoblingen.",
         "testFailedTls": "Den krypterte tilkoblingen mislyktes. Sjekk kryptering og port.",
         "testFailedRejected": "Serveren godtok ikke testmeldingen. Sjekk avsenderadressen.",
         "testFailedUnknown": "Testmeldingen kunne ikke sendes.",
