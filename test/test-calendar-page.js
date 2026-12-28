@@ -1069,3 +1069,18 @@ test('the two questions before saving a series leave the editor open', async () 
   });
   assert.deepEqual(asked, [['calendar.overrideOrphanConfirmTitle{"count":2}', false], ['calendar.editWholeSeriesOnlyTitle', false]]);
 });
+
+test('Enter on an empty day of the month hands the focus to its hint, not to the "Day" tab (R20 D6)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    page.press(cell(page, '2026-09-10'), 'Enter');
+    await page.quiet();
+    assert.equal(page.state.view, 'day');
+    assert.equal(/** @type {any} */ (page.doc.activeElement)?.id, 'day-empty-hint');
+    assert.equal(page.at('#day-empty-hint').getAttribute('tabindex'), '-1', 'it can take the focus');
+  });
+  await withCalendar({ view: 'month', width: DESKTOP, events: [SWIM] }, async (page) => {
+    page.press(cell(page, TODAY), 'Enter');
+    await page.quiet();
+    assert.match(/** @type {any} */ (page.doc.activeElement)?.textContent ?? '', /Schwimmen/, 'with an entry the entry');
+  });
+});

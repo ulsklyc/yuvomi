@@ -1607,6 +1607,73 @@ test('overtimeInfo() counts a 22:00-06:00 shift as a full 8 hours (480 min), not
   assert.equal(atTarget.excessMinutes, 0);
 });
 
+// Dass die Ueberstunden-Karte der Auswertung mit dem Schalter verschwindet, misst
+// test-schedule-page.js an der gezeichneten Seite (echte Anfragen, echtes Markup). Hier:
+// das Einstellungsblatt selbst, das die Werte holt und speichert (settings/pages/personal-schedule.ts).
+test('the weekly-hours target is a per-user preference, fetched and saved through /schedule/preferences', async () => {
+  const { stage, installGlobals } = await import('./overview-harness/stage.js');
+  const settingsLeaf = await import('../public/settings/pages/personal-schedule.ts');
+  const s = stage({ globals: { HTMLElement: class {}, Element: class {}, customElements: { define() {}, get() {} } }, yuvomi: { showToast() {} } });
+  /** @type {string[]} */
+  const gets = [];
+  /** @type {Array<[string, unknown]>} */
+  const puts = [];
+  const restore = installGlobals({
+    __apiStub: {
+      get: async (/** @type {string} */ path) => { gets.push(path); return { data: { weeklyHours: 25, overtimeEnabled: true, reminderOffsetMinutes: null } }; },
+      put: async (/** @type {string} */ path, /** @type {unknown} */ body) => { puts.push([path, body]); return { data: body }; },
+    },
+  });
+  try {
+    s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"><div></div></main>');
+    const container = /** @type {any} */ (s.doc.querySelector('#main-content > div'));
+    await settingsLeaf.render(container, { user: /** @type {any} */ (ADMIN) });
+    assert.deepEqual(gets, ['/schedule/preferences'], 'die eigenen Wochenstunden kommen von dort, nicht von einem anderen Pfad');
+    const hours = container.querySelector('#schedule-weekly-hours');
+    assert.equal(hours.value, '25', 'der geholte Wert steht im Feld, nicht die Vorgabe 40');
+    hours.value = '30';
+    hours.dispatchEvent({ type: 'change' });
+    await Promise.all(hours.lastDispatch ?? []);
+    assert.deepEqual(puts, [['/schedule/preferences', { weeklyHours: 30 }]], 'eine Aenderung des Feldes speichert genau dorthin');
+  } finally {
+    restore();
+    s.restore();
+  }
+});
+
+// Ob die Karte verschwindet, misst test-schedule-page.js an der Seite; hier: der Schalter des
+// Blatts selbst sperrt das Feld sofort (S-25-Muster) und speichert seinen eigenen Zustand.
+test('an "overtime tracking" toggle exists separate from the weekly-hours number, and turning it off locks the field at once and saves through /schedule/preferences (S-24)', async () => {
+  const { stage, installGlobals } = await import('./overview-harness/stage.js');
+  const settingsLeaf = await import('../public/settings/pages/personal-schedule.ts');
+  const s = stage({ globals: { HTMLElement: class {}, Element: class {}, customElements: { define() {}, get() {} } }, yuvomi: { showToast() {} } });
+  /** @type {Array<[string, unknown]>} */
+  const puts = [];
+  const restore = installGlobals({
+    __apiStub: {
+      get: async () => ({ data: { weeklyHours: 33, overtimeEnabled: true, reminderOffsetMinutes: null } }),
+      put: async (/** @type {string} */ path, /** @type {unknown} */ body) => { puts.push([path, body]); return { data: body }; },
+    },
+  });
+  try {
+    s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"><div></div></main>');
+    const container = /** @type {any} */ (s.doc.querySelector('#main-content > div'));
+    await settingsLeaf.render(container, { user: /** @type {any} */ (ADMIN) });
+    const toggle = container.querySelector('#schedule-overtime-toggle');
+    const hours = container.querySelector('#schedule-weekly-hours');
+    assert.equal(toggle.checked, true);
+    assert.equal(hours.disabled, false, 'an zeigt das Feld offen');
+    toggle.checked = false;
+    toggle.dispatchEvent({ type: 'change' });
+    assert.equal(hours.disabled, true, 'das Feld sperrt sofort, nicht erst nach der Antwort');
+    await Promise.all(toggle.lastDispatch ?? []);
+    assert.deepEqual(puts, [['/schedule/preferences', { overtimeEnabled: false }]], 'der Schalter speichert seinen eigenen Zustand, nicht die Wochenstunden');
+  } finally {
+    restore();
+    s.restore();
+  }
+});
+
 // R23 D14: Zeitbloecke sind die Vorgabe, die kompakten Chips eine bewusste Wahl.
 test('der Kalender oeffnet mit Schichten als Bloecken, nur wer Chips gewaehlt hat, behaelt sie', async () => {
   const { stage, installGlobals, frozenDate } = await import('./overview-harness/stage.js');

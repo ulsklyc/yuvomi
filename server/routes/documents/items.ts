@@ -64,6 +64,9 @@ const ALLOWED_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
 ]);
 
 
@@ -253,8 +256,8 @@ const DATA_URL_REFUSALS = {
  * @returns {{ file: import('../../utils/data-url-file.js').DataUrlFile, error?: undefined, reason?: undefined }
  *   | { file?: undefined, error: string, reason?: string }}
  */
-function parseDataUrl(dataUrl: unknown): { file?: any; error?: string; reason?: string } {
-  const read = readDataUrlFile(String(dataUrl || ''), { allowed: ALLOWED_MIME, maxBytes: MAX_FILE_BYTES });
+function parseDataUrl(dataUrl: unknown, name: unknown): { file?: any; error?: string; reason?: string } {
+  const read = readDataUrlFile(String(dataUrl || ''), { allowed: ALLOWED_MIME, maxBytes: MAX_FILE_BYTES, name });
   return read.fault === null ? { file: read.file } : DATA_URL_REFUSALS[read.fault];
 }
 
@@ -500,7 +503,7 @@ function registerDocumentListCreateRoutes(router: any) {
         return deletionInProgress(res);
       }
       if (selectedFolderMissing(selectedFolderId)) return selectedFolderGone(res);
-      const parsed = parseDataUrl(req.body.content_data);
+      const parsed = parseDataUrl(req.body.content_data, req.body.original_name);
       if (!parsed.file) {
         return res.status(400).json({ error: parsed.error, code: 400, ...(parsed.reason ? { reason: parsed.reason } : {}) });
       }

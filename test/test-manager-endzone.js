@@ -383,10 +383,10 @@ test('Familie: die eigene Zeile hat Layout zuruecksetzen im Mehr-Menue, der Grif
   assert.deepEqual(menuItems(row).map((x) => x.action), ['reset-member-layout']);
   assert.match(row, /data-edit-user="1"/, 'auch die eigene Zeile oeffnet per Tipp');
   assert.ok(row.indexOf('popover-menu__trigger') < row.indexOf('settings-member__drag'), 'das Mehr-Menue steht vor dem Griff');
-  // Ehemalig: kein Bearbeiten, kein Layout-Zuruecksetzen, der Platzhalter des Griffs am Ende.
+  // Ehemalig: kein Bearbeiten, kein Layout-Zuruecksetzen, aber Reaktivieren und Entfernen, der Platzhalter des Griffs am Ende.
   const former = markupOf(memberRow(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true }));
   assert.deepEqual(endzone(former), ['more']);
-  assert.deepEqual(menuItems(former).map((x) => x.action), ['remove-member']);
+  assert.deepEqual(menuItems(former).map((x) => x.action), ['reactivate-member', 'remove-member']);
   assert.doesNotMatch(former, /data-edit-user/, 'Ehemalige lassen sich nicht bearbeiten');
   assert.ok(former.indexOf('popover-menu__trigger') < former.indexOf('settings-member__drag--none'));
 });

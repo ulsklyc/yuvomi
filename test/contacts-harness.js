@@ -166,7 +166,7 @@ export async function renderContacts({
   const toasts = [];
   /** @type {unknown[]} */
   const faded = [];
-  /** @type {Array<{ commit: () => Promise<void> }>} */
+  /** @type {Array<{ commit: (o: { keepalive?: boolean }) => Promise<void> }>} */
   const undos = [];
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
@@ -182,14 +182,14 @@ export async function renderContacts({
     __openDetailView: (/** @type {unknown} */ opts) => { sheets.push(opts); },
     __reportFieldError: (/** @type {unknown} */ el, /** @type {string} */ message) => { fieldErrors.push([el, message]); },
     __scrollFadeStub: (/** @type {unknown} */ el) => { faded.push(el); },
-    __undoStub: (/** @type {{ commit: () => Promise<void> }} */ opts) => { undos.push(opts); },
+    __undoStub: (/** @type {{ commit: (o: { keepalive?: boolean }) => Promise<void> }} */ opts) => { undos.push(opts); },
   });
   const yuvomi = (s.window.yuvomi ??= {});
   const savedToast = yuvomi.showToast;
   yuvomi.showToast = (/** @type {string} */ message, /** @type {string} */ type) => { toasts.push([message, type]); return true; };
   const controller = new AbortController();
   const restore = async () => {
-    for (const undo of undos.splice(0)) await undo.commit();
+    for (const undo of undos.splice(0)) await undo.commit({});
     controller.abort();
     if (pageState && pageStart) Object.assign(pageState, { ...pageStart, selected: new Set() });
     if (savedToast === undefined) delete yuvomi.showToast;

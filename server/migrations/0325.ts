@@ -1,5 +1,5 @@
 export default {
-  version: 324,
+  version: 325,
   description: 'Meal plan: revocable read-only ICS feed (#1759)',
   // The personal-token pattern of the other feeds (migrations 61, 144, 176, 205):
   // the meal plan belongs to the household, so the feed content is household-wide,
