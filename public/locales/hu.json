@@ -1675,6 +1675,7 @@
         "intervalWeekly": "Hetente",
         "intervalYearly": "Éves",
         "seriesEndDateLabel": "Véget ér (nem kötelező)",
+        "seriesEndBeforeStartDay": "Ez a sorozat ekkor kezdődik: {{date}}. Válaszd ezt a napot vagy egy későbbit.",
         "confirmFirstLabel": "Csak megerősítés után könyvelje",
         "confirmFirstHint": "Minden létrehozott tétel a megerősítésedre vár. Addig szerepel a listában, de egyetlen összegbe sem számít bele - megerősítéskor az összeg és a dátum módosítható.",
         "confirmFirstHintSingle": "Ez a tétel a megerősítésedre vár. Addig megjelenik a listában, de egyetlen összegbe sem számít bele - megerősítéskor módosíthatod az összeget és a dátumot.",
