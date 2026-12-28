@@ -198,9 +198,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
-- **An imported monthly series can be cut or shortened** (#3921). For a rule that names both a weekday
-  with a position and the last day of the month, "this and following" was refused. It keeps its dates.
-  A repeat count above 9999 is stored as 9999.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
