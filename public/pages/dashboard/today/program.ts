@@ -114,7 +114,8 @@ const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 // morning → from the first, afternoon → from noon, evening → from 18:00), by the
 // real start of each meal (#2676). A meal without an own time counts for its period,
 // but no longer than until one with an own time starts; one with an own time counts
-// until its end, and as the last one of the day as long as its slot lasts. Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
+// until its end, and as the last one of the day as long as its slot lasts. Of two
+// with own times that overlap, the one that started later counts (#4067). Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
 // an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
@@ -137,7 +138,10 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
   };
   const slotLasts = (m: OverviewMeal) =>
     now < periodEnd(Math.max(mealTime(m).startMinute, mealTime({ meal_type: m.meal_type }).startMinute));
-  const found = day.find((m) => until(m) > now) ?? day.findLast(slotLasts);
+  const running = day.filter((m) => mealTime(m).own && mealTime(m).startMinute <= now && mealTime(m).endMinute > now);
+  const latestStart = Math.max(...running.map((m) => mealTime(m).startMinute));
+  const found = running.find((m) => mealTime(m).startMinute === latestStart)
+    ?? day.find((m) => until(m) > now) ?? day.findLast(slotLasts);
   return found ? { meal: found, mealType: found.meal_type } : { meal: null, mealType: targetType };
 }
 

@@ -2591,6 +2591,21 @@ for (const [day, clock, expected] of /** @type {[string, string, string | null][
   }));
 }
 
+/* Zwei eigene Zeiten, die sich ueberschneiden (#4067): ab ihrem Beginn steht die
+ * spaetere da; endet sie zuerst, laeuft die fruehere noch und kommt zurueck. */
+for (const [dinnerMinutes, clock, expected] of /** @type {[number, string, string][]} */ ([
+  [60, '17:15', 'Snack'], [60, '17:30', 'Dinner'], [60, '18:15', 'Dinner'], [60, '18:35', 'Dinner'],
+  [30, '17:45', 'Dinner'], [30, '18:15', 'Snack'],
+])) {
+  test(`#4067: zwei eigene Zeiten ueberschneiden sich (Abendessen ${dinnerMinutes} Minuten, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', () => {
+    const todayMeals = [
+      { id: 1, meal_type: 'snack', title: 'Snack', start_time: '16:00', duration_minutes: 150 },
+      { id: 2, meal_type: 'dinner', title: 'Dinner', start_time: '17:30', duration_minutes: dinnerMinutes },
+    ];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title, expected);
+  }));
+}
+
 test('#2676: die Zeile an der Wand bleibt bis zum Ende der Mahlzeit und bis zur naechsten in echter Zeit', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   // Mittagessen 14:00-15:45, Snack 15:00: die Suppe bleibt bis 15:45.
   const meals = [
