@@ -1048,6 +1048,8 @@ test('R18: die Menge einer Zutat steht in ihrer eigenen rechtsbuendigen Spalte',
   const rules = [...eachRule(css)];
   const body = (sel, at = (r) => r.at.length === 0) => rules.filter((r) => r.selector.trim() === sel && at(r)).map((r) => r.body).join(';');
   assert.match(body('.recipe-detail__ingredient-quantity'), /text-align:\s*end/, 'rechtsbuendig');
+  assert.match(body('.recipe-detail__ingredient'), /grid-column:\s*1 \/ -1/, 'auch ohne Subgrid belegt eine Zutat die ganze Zeile ihrer Gruppe (#4004)');
+  assert.match(body('.recipe-detail__ingredient-group-title'), /grid-column:\s*1 \/ -1/, 'die Ueberschrift steht nicht in der Mengenspalte');
   assert.match(body('.recipe-detail__ingredient'), /font-variant-numeric:\s*tabular-nums/, 'tabellarisch');
   assert.match(body('.recipe-detail__ingredient'), /grid-template-columns:\s*minmax\(var\(--space-12\), max-content\) minmax\(0, 1fr\) fit-content\(45%\)/);
   const sub = (r) => r.at.some((a) => /@supports\s*\(grid-template-columns:\s*subgrid\)/.test(a));

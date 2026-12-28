@@ -435,6 +435,8 @@
  * Fussnote. Grau standen sie gleichrangig mit den Notizen und leiser als die
  * Zuordnungs-Knoepfe daneben (Re-Critique 2026-09-27, A4). */
 .recipe-detail__ingredient {
+  /* Auch ohne Subgrid: die Gruppe ist dann selbst dreispaltig (#4004). */
+  grid-column: 1 / -1;
   font-size: var(--type-body);
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
@@ -510,7 +512,6 @@
   }
 
   .recipe-detail__ingredient {
-    grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
 }
