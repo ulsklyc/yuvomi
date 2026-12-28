@@ -921,7 +921,27 @@
         "summaryTotal": "Total",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "aproximadament {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "toPantryStepMode": "Tria les entrades una per una",
+        "toPantryStepProgress": "Article {{current}} de {{total}}",
+        "toPantryStepSearch": "Cerca a totes les entrades del rebost",
+        "toPantryStepCreateNew": "Crea una entrada nova",
+        "toPantryStepCreateNewHint": "Afegeix una entrada a part al rebost, sense fusionar-la",
+        "toPantryStepNoMatches": "No s'ha trobat cap entrada coincident al rebost.",
+        "toPantryStepNoExpiry": "Sense data de consum preferent",
+        "toPantryStepBook": "Afegeix la quantitat",
+        "toPantryStepSkip": "Omet",
+        "toPantryStepUnitMismatch": "Unitat diferent",
+        "toPantryStepUnitMismatchError": "L'entrada triada fa servir {{targetUnit}}, no {{entryUnit}}. Canvia la unitat o crea una entrada nova.",
+        "toPantryStepSplitStatus": "Afegit: {{placed}} · Pendent: {{remaining}}",
+        "toPantryStepMidSplitTitle": "Quantitat pendent de col·locar",
+        "toPantryStepMidSplitBody": "Quantitat de «{{name}}» encara pendent de col·locar: {{remaining}}. L'article de la llista de la compra es manté sencer fins que acabis.",
+        "toPantryStepMidSplitCreateNew": "Crea una entrada nova amb la resta",
+        "toPantryStepMidSplitClose": "Tanca sense col·locar la resta",
+        "toPantryStepMidSplitKeep": "Continua col·locant",
+        "toPantryStepBestBefore": "Consum preferent (opcional)",
+        "toPantryStepExactMatch": "Coincidència exacta",
+        "toPantryStepStillListed": "«{{name}}» ja és al rebost, però no s'ha pogut suprimir de la llista de la compra. Suprimeix l'article de la llista, o es tornarà a afegir."
     },
     "meals": {
         "ingredientCount_one": "{{count}} ingredient",
@@ -4143,7 +4163,12 @@
         "contactSuggestValue": "Hi ha un contacte amb el mateix nom que no està enllaçat.",
         "linkContact": "Enllaça",
         "linkedToast": "S'ha enllaçat amb el contacte.",
-        "errorContactLinked": "Aquest contacte ja està enllaçat amb un altre aniversari."
+        "errorContactLinked": "Aquest contacte ja està enllaçat amb un altre aniversari.",
+        "onlyMine": "Només els meus",
+        "onlyMineEmptyTitle": "No tens cap aniversari assignat",
+        "onlyMineReset": "Mostra tots els aniversaris",
+        "peopleForLabel": "Interessa a",
+        "peopleForHint": "Tothom el continua veient. Es fa servir per filtrar aquí i al calendari. Deixa-ho buit perquè sigui per a tothom."
     },
     "recipes": {
         "mealTypeNone": "Cap àpat",
