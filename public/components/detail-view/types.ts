@@ -2,9 +2,9 @@
  * Module: types of the shared read view (phase 4, R3)
  * Purpose: the options a caller passes and the state the parts share. Types only: the parts import them
  *          with `import type`, nothing of this file is left at run time.
- * Dependencies: /components/modal.js (type of the focus note)
+ * Dependencies: /components/dialog-focus.ts (type of the focus note)
  */
-import type { rememberFocus } from '/components/modal.js';
+import type { rememberFocus } from '/components/dialog-focus.ts';
 
 /** Schliesst DIESE Ansicht: das Blatt, das Popover oder das Abmelden der Spalte. */
 export type DetailClose = (options?: { force?: boolean; fokus?: boolean }) => Promise<unknown>;
@@ -15,6 +15,14 @@ interface DetailActionContext {
   button: HTMLButtonElement;
 }
 
+/** Eine Folgeaktion am Ende einer Zeile. */
+export interface DetailRowAction {
+  id?: string;
+  label: string;
+  icon?: string;
+  onClick: (context: { button: HTMLButtonElement }) => unknown;
+}
+
 /** Eine Metazeile, siehe rowMarkup (rows.ts). `hidden` nimmt sie aus der Ansicht. */
 export interface DetailRow {
   icon?: string;
@@ -23,12 +31,7 @@ export interface DetailRow {
   node?: HTMLElement | null;
   multiline?: boolean;
   hidden?: boolean;
-  action?: {
-    id?: string;
-    label: string;
-    icon?: string;
-    onClick: (context: { button: HTMLButtonElement }) => unknown;
-  } | null;
+  action?: DetailRowAction | DetailRowAction[] | null;
 }
 
 /** Eine benannte Gruppe von Metazeilen, siehe rows.ts. */

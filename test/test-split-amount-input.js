@@ -685,7 +685,7 @@ test('Hin- und Rueckweg am Rand des Zahlenraums: unveraendert speichern zieht ke
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Speicherweg der Seite reicht den Kontext
 // von VOR der Anfrage hinein, und den Fokus traegt er nur zurueck, wenn es sein
 // Dialog war, der zuging. Gefahren wird je Weg der echte submit-Lauscher; die

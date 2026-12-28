@@ -1409,6 +1409,34 @@ test('Buchungslauf: das Konto eines Beteiligten ist geloescht - die Serie pausie
   assert.deepEqual(autoPausen(mitIhm), [{ actor_id: null, title: 'Mit geloeschtem Konto', reason: 'not_a_member' }]);
 });
 
+test('#3783: a deactivated account gets no new shares - the series pauses and says why, the balances stay', async () => {
+  const gid = await serienGruppe('Lauf-Ehemalig');
+  const former = mkUser('ehemalig3783');
+  assert.equal((await call('POST', `/groups/${gid}/members`, { actor: { id: OWNER, role: 'member' }, body: { user_id: former, role: 'guest' } })).status, 201);
+  const shares = await serieIn(gid, { title: 'Shares', participants: [OWNER, former] });
+  const pays = await serieIn(gid, { title: 'Pays', payer_id: former, participants: [OWNER] });
+  const without = await serieIn(gid, { title: 'Without', participants: [OWNER, MEM] });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 3, paused: 0, failed: 0 });
+  const balance = () => db.prepare('SELECT COUNT(*) AS n, SUM(amount_minor) AS sum FROM expense_ledger_entries WHERE group_id = ? AND user_id = ?').get(gid, former);
+  const before = balance();
+  assert.ok(before.n > 0);
+
+  // What deactivating leaves: the row in the group stays (#1381).
+  db.prepare("UPDATE users SET deactivated_at = '2026-03-20T00:00:00Z' WHERE id = ?").run(former);
+  const reasons = Object.fromEntries((await serienListe(gid)).map((/** @type {any} */ row) => [row.title, row.blocked_reason]));
+  assert.deepEqual(reasons, { Shares: 'former_member', Pays: 'former_member', Without: null });
+
+  assert.deepEqual(serienLauf(db, '2026-04-10'), { generated: 1, paused: 2, failed: 0 });
+  assert.deepEqual([shares, pays, without].map(gebucht), [1, 1, 2]);
+  for (const [id, title] of [[shares, 'Shares'], [pays, 'Pays']]) assert.deepEqual(autoPausen(id), [{ actor_id: null, title, reason: 'former_member' }]);
+  assert.deepEqual(balance(), before);
+
+  // Taking the person out of the split books it again.
+  const actor = { id: OWNER, role: 'member' };
+  assert.equal((await call('PUT', `/recurring/${shares}`, { actor, body: { participants: [OWNER, MEM] } })).status, 200);
+  assert.equal((await serienListe(gid)).find((/** @type {any} */ row) => row.id === shares).blocked_reason, null);
+});
+
 // Die Gegenrichtung: pausiert wird nur, was die SERIE unbuchbar macht. Ein
 // Fehler im Code ist keiner davon - er darf nicht als "Serie kaputt" enden und
 // damit eine gesunde Serie still abschalten.

@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -97,7 +99,7 @@ export function openSettlementModal() {
         if (readOnly()) return;
         if (samePerson()) { syncSameHint(); payeeSel.focus(); return; }
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(form))) return;
         const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
         data.amount = decimalString(String(data.amount ?? ''));
@@ -112,7 +114,7 @@ export function openSettlementModal() {
           { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await refreshDashboard();
         await loadGroupData();

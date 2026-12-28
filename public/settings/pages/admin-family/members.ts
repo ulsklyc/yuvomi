@@ -1,13 +1,14 @@
 /**
  * Module: family sheet, list of members
  * Purpose: one row per account and what its menu does: edit, reset the layout, remove.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/member-layout-reset.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/member-layout-reset.ts,
  *          /utils/lit-draw.ts, /utils/row-action.ts, ./member-dialogs.ts, ./order.ts.
  */
 import { html, nothing } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
@@ -119,7 +120,10 @@ async function removeMember(id: number, { users, renderMembers }: Household) {
     if (res?.outcome === 'deactivated') {
       // Role and time as the server has set them; the next read brings its own.
       if (idx !== -1) users[idx] = { ...users[idx], role: 'member', deactivated_at: new Date().toISOString() };
-      showToast(t('settings.memberDeactivatedToast', { name }), 'default');
+      // The tasks stay assigned: the message says how many are to be handed over (#3783).
+      const said = [t('settings.memberDeactivatedToast', { name })];
+      if (res.open_tasks) said.push(t('settings.memberDeactivatedOpenTasks', { number: res.open_tasks }));
+      showToast(said.join(' '), 'default');
     } else {
       if (idx !== -1) users.splice(idx, 1);
       showToast(t('settings.memberDeletedToast', { name }), 'default');

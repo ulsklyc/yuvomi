@@ -22,7 +22,7 @@ import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
 import { isSsoOnlyAccount, OIDC_PASSWORD_SENTINEL, ssoProvider } from '../../services/oidc.js';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
-import { applyChildStartPermissions } from '../../authorize/index.ts';
+import { applyChildStartPermissions, taskReader, taskVisibleWhere } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
 import { gateRefusalNow } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -557,6 +557,20 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
   });
 }
 
+/**
+ * How many open tasks are still assigned to `userId`, as far as the caller sees
+ * them: nobody else hands them over after a deactivation (#3783).
+ */
+function openTasksOf(req: any, userId: number): number {
+  const reader = taskReader(req);
+  const row = db.get().prepare(`
+    SELECT COUNT(*) AS n FROM tasks t
+    JOIN task_assignments ta ON ta.task_id = t.id AND ta.user_id = @userId
+    WHERE t.status != 'done' AND t.archived_at IS NULL AND ${taskVisibleWhere(reader, 't')}
+  `).get({ userId, me: reader.userId }) as { n: number };
+  return row.n;
+}
+
 export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
   /**
    * DELETE /api/v1/auth/users/:id
@@ -568,7 +582,8 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
    *   - Sonst wird es geloescht wie bisher.
    *
    * Die Antwort bleibt 200 `{ ok: true }` und sagt zusaetzlich, was geschah.
-   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }] }
+   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }], open_tasks?: number }
+   * `open_tasks` only after deactivating (#3783).
    */
   targetRouter.delete('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
     try {
@@ -607,6 +622,7 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
         log.info('User deactivated instead of deleted', {
           userId, traces: result.traces.map((trace) => `${trace.table}.${trace.column}:${trace.rows}`),
         });
+        return res.json({ ok: true, outcome: result.outcome, traces: result.traces, open_tasks: openTasksOf(req, userId) });
       }
 
       res.json({ ok: true, outcome: result.outcome, traces: result.traces });

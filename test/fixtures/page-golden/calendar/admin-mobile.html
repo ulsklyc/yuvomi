@@ -3,6 +3,7 @@
 # GET /api/v1/calendar/calendars 200
 # GET /api/v1/calendar/holidays?from=2026-03-11&to=2026-04-10 200
 # GET /api/v1/calendar?from=2026-03-10&to=2026-04-11 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/documents/meta/options 200
 # GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
@@ -47,6 +48,9 @@
               Woche
             </span>
             <span class="cal-toolbar__view-menu-sizer">
+              Blöcke
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
               Tag
             </span>
             <span class="cal-toolbar__view-menu-sizer">
@@ -71,6 +75,15 @@
             </i>
             <span>
               Woche
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="b" class="popover-menu__item" data-cal-view="blocks" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+            </i>
+            <span>
+              Blöcke
             </span>
             <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
             </i>
@@ -110,6 +123,9 @@
           </button>
           <button aria-keyshortcuts="w" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="-1">
             Woche
+          </button>
+          <button aria-keyshortcuts="b" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="blocks" id="cal-view-tab-blocks" role="tab" tabindex="-1">
+            Blöcke
           </button>
           <button aria-keyshortcuts="d" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="day" id="cal-view-tab-day" role="tab" tabindex="-1">
             Tag

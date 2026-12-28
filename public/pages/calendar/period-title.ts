@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
-import { addDays, dayHeadingText, getAgendaRange, isMonthSplit, mobileWeekDays, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
+import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
 
 /**
@@ -85,8 +85,11 @@ export function periodLabelFallbacks() {
     ? getAgendaRange(state.cursor!)
     : state.view === 'week' && window.matchMedia(MOBILE_MEDIA_QUERY).matches
       ? { from: mobileWeekDays(state.cursor!)[0], to: mobileWeekDays(state.cursor!)[2] }
-      : null;
-  if (!span || span.from.slice(0, 4) !== year || span.to.slice(0, 4) !== year) return [];
+      : state.view === 'blocks' || state.view === 'people'
+        ? getRangeForView(state.view, state.cursor!)
+        : null;
+  // Over the year end the days themselves say which years are meant.
+  if (!span || (span.from.slice(0, 4) !== year && span.to.slice(0, 4) !== year)) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
 }
 
@@ -169,6 +172,18 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
   else lbl.style.removeProperty('--period-title-min');
 }
 
+/**
+ * Blocks and People name their seven days: an ISO week number would not fit a
+ * week that starts on Sunday or Saturday. Across the year end both years show.
+ */
+function sevenDaysTitle(): string {
+  const { from, to } = getRangeForView(state.view, state.cursor!);
+  return t('calendar.dayRangeLabel', {
+    from: from.slice(0, 4) === to.slice(0, 4) ? formatDayMonth(from) : dateText(from, { year: true }),
+    to: dateText(to, { year: true }),
+  });
+}
+
 export function updateLabel(): void {
   const lbl = calState._container!.querySelector<HTMLElement>('#cal-label');
   if (!lbl) return;
@@ -192,6 +207,7 @@ export function updateLabel(): void {
   // stand in der Tagesansicht 30px weiter rechts als in den drei anderen
   // (Critique 2026-09-24). „Do, 24.09.2026" traegt dieselbe Auskunft.
   if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor!, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
+  if (state.view === 'blocks' || state.view === 'people') lbl.textContent = sevenDaysTitle();
   // DIE AGENDA NENNT IHRE SPANNE, nicht nur ihren Anfang. „Ab 24.09.2026"
   // sagte nicht, wie weit die Liste reicht, und „Weiter" sprang dann still
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die

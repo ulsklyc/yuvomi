@@ -43,7 +43,7 @@ before(async () => {
 }, { timeout: 120_000 });
 
 afterEach(async () => {
-  await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+  await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
   await hands.dialogGone();
   assert.deepEqual(await sheet.finish(), [], 'the page reported errors');
 }, HOOK);
@@ -184,11 +184,19 @@ test('removing a member asks first and says what became of the account', async (
   assert.deepEqual(await ids(), [me, 94, 92, 96]);
   await hands.dialogGone();
 
+  // Open tasks stay assigned, so the message counts them (#3783).
+  sheet.answer('DELETE /auth/users/94', { outcome: 'deactivated', open_tasks: 3 });
+  await sheet.click(REMOVE(94));
+  await hands.answered(true);
+  const name94 = household().find((member) => member.id === 94)?.display_name;
+  assert.deepEqual(await sheet.toast(), ['default', `${await sheet.t('settings.memberDeactivatedToast', { name: name94 })} ${await sheet.t('settings.memberDeactivatedOpenTasks', { number: 3 })}`]);
+  assert.match(await sheet.t('settings.memberDeactivatedOpenTasks', { number: 3 }), /3/);
+
   sheet.answer('DELETE /auth/users/94', refusal(), 500);
   await sheet.click(REMOVE(94));
   await hands.answered(true);
   await hands.failedToast();
-  assert.deepEqual(await ids(), [me, 94, 92, 96]);
+  assert.deepEqual(await ids(), [me, 92, 94, 96], 'the one removed last stands last among the former ones');
 });
 
 test('resetting a layout asks first and is told', async () => {
@@ -646,7 +654,7 @@ test('a dialog that comes late does not push another aside, nor does its answer 
   for (const [form, button, call, answer] of /** @type {Array<[string, string, string, string]>} */ ([
     [EDIT, NAME(92), '/auth/users/92', 'PATCH /auth/users/92'], [ADD, '#add-member-btn', '/auth/users', 'POST /auth/users'],
   ])) {
-    await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
     await hands.dialogGone();
     sheet.answer(answer, { user: person(form === EDIT ? 92 : 98, 'Later', { sort_order: 1 }) });
     sheet.answer('PUT /health/caregivers/92', { data: {} });
@@ -656,7 +664,7 @@ test('a dialog that comes late does not push another aside, nor does its answer 
     const held = await gate(call, answer.split(' ')[0]);
     await sheet.submit(form);
     await held.waiting(1);
-    await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
     await hands.dialogGone();
     await hands.openAnother();
     await held.open();

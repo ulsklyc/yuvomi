@@ -813,6 +813,7 @@ function authUserPaths() {
                   properties: {
                     ok: { type: 'boolean', enum: [true] },
                     outcome: { type: 'string', enum: ['deactivated', 'deleted'] },
+                    open_tasks: { type: 'integer', minimum: 0, description: 'Only after deactivating: the open tasks still assigned to the account that the caller can see.' },
                     traces: {
                       type: 'array',
                       description: 'Columns that reference the account from shared data. Empty when the account was deleted.',

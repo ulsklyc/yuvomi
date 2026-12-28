@@ -10,7 +10,7 @@
  * dessen Standard-Person später umgestellt wurde - deshalb listet die Rückfrage sie einzeln
  * ("Titel, Datum, X -> Y"), der Admin wählt ab, was bleiben soll, und nur die abgehakten gehen mit
  * der Bestätigung zurück.
- * Dependencies: lit-html, /api.js, /components/modal.js
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
@@ -18,7 +18,7 @@ import { t } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { dateText, dateTimeText } from '/utils/date-format.ts';
-import { beginModalOpen, closeModal, confirmModal, openModal } from '/components/modal.js';
+import { beginModalOpen, closeModal, confirmModal, openModal } from '/components/modal/index.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import type { ApiError } from './common.ts';

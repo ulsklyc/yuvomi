@@ -174,7 +174,7 @@ test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbe
   const body = src.slice(src.indexOf('export function dialogInitialFocus('), src.indexOf('\n}\n', src.indexOf('export function dialogInitialFocus(')));
   // R24 S11: ein Dialog, dessen erstes Pflichtfeld eine Auswahl ist, nennt sie (Selektor).
   assert.match(body, /export function dialogInitialFocus\(isEdit: boolean, required = 'first-field'\): string \{\s*return isEdit \? 'edit' : required;/);
-  const { dialogInitialFocus } = await import('/components/modal.js');
+  const { dialogInitialFocus } = await import('/components/modal/index.ts');
   assert.equal(dialogInitialFocus(true), 'edit');
   assert.equal(dialogInitialFocus(false), 'first-field');
   assert.equal(dialogInitialFocus(false, '#activity-type'), '#activity-type');
