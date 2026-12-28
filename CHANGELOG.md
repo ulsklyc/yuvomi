@@ -10,11 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
-  large page titles and the tab bar keep their size), on every device where you are signed in, without changing
-  anything for other household members. The device remembers the choice so the first paint already
-  has the chosen size, also offline, and clears it on sign-out. A device that is already open picks
-  up a change made elsewhere when the app is next loaded. `GET` and `PUT /api/v1/preferences`
-  accept `large_text` (boolean, default `false`).
+  large page titles and the tab bar keep their size), on every device where you are signed in,
+  without changing anything for other household members. The device remembers the choice so the
+  first paint already has the chosen size, also offline, and clears it on sign-out. A device that is
+  already open picks up a change made elsewhere when the app is next loaded. `GET` and
+  `PUT /api/v1/preferences` accept `large_text` (boolean, default `false`).
 - **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
   primary region, each with its own color. Each entry carries its region's short code; the same holiday
