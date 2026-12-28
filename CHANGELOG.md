@@ -189,14 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A task made from a template goes to your default reminder list** (#3928), like a task from the
-  form. Until now it stayed local. If the list is no longer offered for tasks, it stays local.
-  `POST /api/v1/tasks/templates/{id}/tasks` accepts `sync_target`; a request without it stays local.
-- **Smaller faults of the task templates** (#3927). The picker says it when the list cannot be
-  refreshed after creating a task, and when a new name is only spaces. The focus stays in the list
-  after cancelling, renaming or deleting. With "assignees only" as your default, the picker says
-  that only you will see the task. The name of a new template stops at 200 characters instead of
-  being refused after it was typed.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
