@@ -183,6 +183,9 @@ test('nothing ended during deactivation comes back silently', async () => {
   db.prepare("INSERT INTO user_totp (user_id, secret, confirmed_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))").run(u.id, 'JBSWY3DPEHPK3PXP');
   db.prepare('INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?, ?)').run(u.id, hashRecoveryCode('REACTIVATE12'));
 
+  // A passkey stays with the account: it signs in again as soon as the account is active.
+  db.prepare("INSERT INTO user_passkeys (user_id, credential_id, public_key, name) VALUES (?, ?, x'00', 'Phone')").run(u.id, `cred-${u.id}`);
+
   // Push subscription, notification channel, unsent reminder, open invite, reset link.
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/r', 'k', 'a')").run(u.id);
   db.prepare("INSERT INTO notification_channels (user_id, provider, name, enabled, scope, config_json, secret_json) VALUES (?, 'webhook', 'Mine', 1, 'personal', '{}', '{}')").run(u.id);
@@ -218,6 +221,8 @@ test('nothing ended during deactivation comes back silently', async () => {
   assert.equal(uRow.oidc_sub, `sub-${u.id}`);
   assert.equal(uRow.oidc_provider, 'https://idp.example/');
   assert.equal(count('SELECT COUNT(*) AS n FROM user_totp WHERE user_id = ? AND confirmed_at IS NOT NULL', u.id), 1);
+
+  assert.equal(count('SELECT COUNT(*) AS n FROM user_passkeys WHERE user_id = ?', u.id), 1);
 
   // Ended items stay ended.
   assert.equal(sessionsOf(u.id), 0);

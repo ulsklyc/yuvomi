@@ -14,7 +14,8 @@ import { householdTimeZone, utcToWall } from '../utils/timezone.js';
  * rows the group's balances are summed from, so the columns of the file add up
  * to them. A reversed or deleted booking sums to zero there.
  *
- * `guestViewer`: a guest gets a category by its key (the budget catalog is closed).
+ * `guestViewer`: a guest gets a category or subcategory by its key (the budget
+ * catalog is closed).
  *
  * `mayReadNote`: no view of the app shows the note of a settlement, so the file
  * gives it only to whoever may change that settlement.
@@ -28,7 +29,8 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
   const all = (/** @type {any} */ sql) => database.prepare(sql).all(group.id);
 
   const categoryNames = new Map(database.prepare('SELECT key, name FROM budget_categories').all().map((/** @type {any} */ c) => [c.key, c.name]));
-  const categoryName = (/** @type {any} */ key) => (key ? (guestViewer ? key : categoryNames.get(key) ?? key) : null);
+  const subcategoryNames = new Map(database.prepare('SELECT key, name FROM budget_subcategories').all().map((/** @type {any} */ c) => [c.key, c.name]));
+  const nameOf = (/** @type {Map<any, any>} */ names, /** @type {any} */ key) => (key ? (guestViewer ? key : names.get(key) ?? key) : null);
 
   const splits = new Map();
   for (const row of all(`
@@ -54,7 +56,9 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
       notes: e.description,
       category: e.category,
       budget_category: e.budget_category,
-      category_name: categoryName(e.budget_category),
+      category_name: nameOf(categoryNames, e.budget_category),
+      budget_subcategory: e.budget_subcategory,
+      subcategory_name: nameOf(subcategoryNames, e.budget_subcategory),
       split_method: e.split_method,
       amount: minorToDecimal(e.amount_minor, e.currency),
       currency: e.currency,
@@ -94,7 +98,7 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
       notes: r.description,
       category: r.category,
       budget_category: r.budget_category,
-      category_name: categoryName(r.budget_category),
+      category_name: nameOf(categoryNames, r.budget_category),
       amount: minorToDecimal(r.amount_minor, r.currency),
       currency: r.currency,
       payer_id: r.payer_id,
@@ -160,7 +164,8 @@ export function groupExportData(database, group, { memberOrder, guestViewer, may
  * One row per expense and per settlement, oldest first. `Share: <name>` is the
  * person's part of an expense; `Balance: <name>` is what the row does to the
  * person's balance, so summing it per `Balance currency` gives the balances.
- * Headers are fixed English words, like the other CSV exports.
+ * Headers are fixed English words, like the other CSV exports. `Subcategory`
+ * stands behind the person columns, so no other column moves.
  *
  * Text cells go through csvCell (formula injection). Amounts are written by
  * minorToDecimal and skip it: the guard would turn `-3.00` into text.
@@ -181,6 +186,7 @@ export function groupExportCsv({ participants, expenses, settlements, balanceCha
       'Paid by', 'Paid to', 'Split method', 'Status'],
     ...participants.map((/** @type {any} */ p) => `Share: ${labels.get(p.id)}`),
     ...participants.map((/** @type {any} */ p) => `Balance: ${labels.get(p.id)}`),
+    'Subcategory',
   ].map(csvCell);
 
   const balanceCells = (/** @type {any} */ key) => participants.map((/** @type {any} */ p) => money(balanceChanges.get(key)?.get(p.id)));
@@ -196,6 +202,7 @@ export function groupExportCsv({ participants, expenses, settlements, balanceCha
           ...[labels.get(e.payer_id), '', e.split_method, e.counted ? 'Booked' : 'Not counted'].map(csvCell),
           ...participants.map((/** @type {any} */ p) => money(shares.get(p.id))),
           ...balanceCells(`expense:${e.id}`),
+          csvCell(e.subcategory_name),
         ],
       };
     }),
@@ -207,6 +214,7 @@ export function groupExportCsv({ participants, expenses, settlements, balanceCha
         ...[labels.get(s.payer_id), labels.get(s.payee_id), '', s.reversed_at ? 'Reversed' : 'Booked'].map(csvCell),
         ...participants.map(() => money(undefined)),
         ...balanceCells(`settlement:${s.id}`),
+        csvCell(''),
       ],
     })),
   ].sort((a, b) => a.date.localeCompare(b.date));

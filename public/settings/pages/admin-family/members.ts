@@ -1,13 +1,13 @@
 /**
  * Module: family sheet, list of members
  * Purpose: one row per account and what its menu does: edit, reset the layout, remove.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/member-layout-reset.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/member-layout-reset.ts,
  *          /utils/lit-draw.ts, /utils/row-action.ts, ./member-dialogs.ts, ./order.ts.
  */
 import { html, nothing } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';

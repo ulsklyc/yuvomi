@@ -220,6 +220,36 @@ test('eine Sitzung von vor #1356 rueckt beim ersten Request auf 90 Tage vor', as
   assert.equal(storeExpiry(cookie), T0 + at + NINETY_DAYS, 'der Store zieht mit');
 });
 
+test('der Store schreibt den Ablauf hoechstens einmal je Minute neu', async () => {
+  // Ein Seitenaufruf schickt Dutzende Anfragen; jede schrieb die Sitzungszeile
+  // neu (SD-Karten). Die Zeile darf dafuer bis zu eine Minute hinter "letzte
+  // Anfrage + 90 Tage" liegen.
+  const cookie = cookieHeader((await login(0)).headers.get('set-cookie'));
+  /** @param {number} at */
+  const writes = async (at) => {
+    const reader = new db.constructor(db.name, { readonly: true });
+    try {
+      const before = reader.pragma('data_version', { simple: true });
+      await me(cookie, at);
+      return reader.pragma('data_version', { simple: true }) !== before;
+    } finally { reader.close(); }
+  };
+
+  assert.equal(await writes(59_000), false, 'innerhalb der Minute kein Schreibzugriff');
+  assert.equal(storeExpiry(cookie), T0 + NINETY_DAYS);
+  assert.equal(await writes(61_000), true, 'nach einer Minute zieht der Ablauf nach');
+  assert.equal(storeExpiry(cookie), T0 + 61_000 + NINETY_DAYS);
+
+  // The one path that issues a cookie without writing the row: at most a minute apart.
+  const legacy = await me(cookie.replace('yuvomi.sid=', 'oikos.sid='), 120_000);
+  const lead = expiryOf(setCookieLines(legacy, 'yuvomi.sid')[0], T0 + 120_000) - storeExpiry(cookie);
+  assert.ok(lead >= 0 && lead < 60_000, `cookie ends ${lead} ms after the row`);
+
+  // A clock set back moves the expiry back with it.
+  assert.equal(await writes(-1 * HOUR), true, 'die Uhr springt zurueck');
+  assert.equal(storeExpiry(cookie), T0 - HOUR + NINETY_DAYS);
+});
+
 test('eine faellige Auffrischung holt eine widerrufene Sitzung nicht zurueck', async () => {
   // DAS RENNEN AUS DEM REVIEW ZU #1407. Ein Request ist schon an `requireAuth`
   // vorbei und wartet in seinem Handler, waehrend die Sitzung widerrufen wird

@@ -18,6 +18,7 @@ import {
   MAX_TEXT,
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
+import { comparableEventTime, eventEndsBeforeStart } from '../../../services/event-interval.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -140,6 +141,11 @@ function locationAfterEdit(sent: any, stored: any) {
 
 // --------------------------------------------------------
 const SERIES_ENDS_BEFORE_START = 'recurrence_rule: the series ends before the start date.';
+const END_BEFORE_START = 'end_datetime: the end cannot be before the start.';
+
+function sendEndBeforeStart(res: any) {
+  return res.status(400).json({ error: END_BEFORE_START, code: 400, reason: 'calendar_end_before_start' });
+}
 
 /**
  * Die beiden Absagen der Seriengrenzen im PUT (#960, #1607), aus einer Stelle,
@@ -285,7 +291,7 @@ function registerEventCreateRoute(router: any) {
       const vAssigned = validateOccurrenceAssignments(db.get(), req.body.assigned_to);
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Schreiben (#2810); bis dahin warf parseAttachment, und es wurde 500.
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       // Die Form (Text, bei Beschreibung und Ort auch null) prueft das Schema
       // davor (CalendarEventCreateInput, #2810); `str()` prueft den Inhalt.
       const checks = [vTitle, vDesc, vStart, vEnd, vColor, vLoc, vRrule, vCaldav, vGoogle, vOutlook, vLocalCalendar, vAssigned, vAttachment];
@@ -300,6 +306,9 @@ function registerEventCreateRoute(router: any) {
       const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
       if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
+      if (eventEndsBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
+        return sendEndBeforeStart(res);
+      }
       // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
       // `FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20260120` ab dem 15. Januar nimmt der
       // Validator an, und trotzdem liegt der erste Monatsletzte hinter dem UNTIL:
@@ -517,7 +526,7 @@ function eventUpdateInput(req: any, database: any): EventUpdateInput {
     && req.body.attachment_data.trim() !== '';
   const removalRequested = req.body.remove_attachment === true
     || (attachmentDataProvided && req.body.attachment_data === null);
-  const vAttachment = parseAttachment(req.body.attachment_data);
+  const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
   return {
     req, database, id, rights, title, description, all_day, colorVal, recurrence_rule,
     replacementRequested, removalRequested, vAttachment,
@@ -775,6 +784,17 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const fields: any = eventUpdateFields(req, row, input.vAttachment);
   if ('refuse' in fields) return fields;
   const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
+  const effectiveStart = start_datetime !== undefined ? start_datetime : row.start_datetime;
+  const effectiveEnd = end_datetime !== undefined ? (end_datetime || null) : row.end_datetime;
+  // Compared by value, not by what was sent: a client that sends the whole event back must still
+  // be able to rename one that was stored with its end before its start.
+  const moment = (value: string | null | undefined, allDay: boolean) => comparableEventTime(value, allDay, zoneOpts.zone);
+  const rangeChanged = zoneOpts.allDay !== Boolean(row.all_day)
+    || moment(effectiveStart, zoneOpts.allDay) !== moment(row.start_datetime, zoneOpts.allDay)
+    || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
+  if (rangeChanged && eventEndsBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
+    return refuse(sendEndBeforeStart);
+  }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
     row, recurrence_rule, start_datetime, zoneOpts.zone,
   );

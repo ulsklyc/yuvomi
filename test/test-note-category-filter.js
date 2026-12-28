@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync } from 'node:fs';
+import { register } from 'node:module';
 import {
   noteMatchesCategories,
   occupiedNoteCategoryIds,
@@ -13,7 +14,9 @@ import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.ts';
-import { pageSource } from './page-files.js';
+import { permissionsPaths } from '../server/openapi/paths/permissions.js';
+import { DESKTOP, elementOf, parseHtml, sheet } from './css-cascade.js';
+import { markupOf } from './lit-markup.js';
 import { readFileSync } from './read-source.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
@@ -458,27 +461,32 @@ test('selection clears hidden virtual focus before the next ArrowDown', () => {
 
 
 
-test('compact dashboard note widgets hide category badges', () => {
-  const source = pageSource('dashboard');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.match(source, /noteCategoryScope/);
-  assert.match(source, /sr-only[^\n]*noteCategoryScope/);
-  assert.match(css, /widget-size--1x1[^\{]*note-item__categories[\s\S]*display:\s*none/);
+test('compact dashboard note widgets hide category badges; every badge names its scope', async () => {
+  register('./test-browser-loader.mjs', import.meta.url);
+  const { renderPinnedNotes } = await import('../public/pages/dashboard/tiles/notes.ts');
+  const css = sheet('dashboard.css');
+  const categories = [{ id: 1, name: 'Haus', scope: 'household' }, { id: 2, name: 'Ich', scope: 'personal' }];
+  const shown = new Map();
+  for (const size of ['1x1', '1x2', '2x1', '2x2', '4x2']) {
+    const markup = markupOf(renderPinnedNotes(/** @type {any} */ ([{ id: 1, title: 'A', content: 'B', categories }]), size));
+    const root = parseHtml(`<div class="widget-wrapper widget-size--${size}">${markup}</div>`);
+    const badges = elementOf(root, '.note-item__categories');
+    const scopes = badges.querySelectorAll('.note-item__category .sr-only').map((el) => el.textContent.trim());
+    assert.equal(new Set(scopes).size, 2, `${size}: household and personal are told apart in words: ${scopes}`);
+    shown.set(size, css.value(badges, 'display', { env: DESKTOP }));
+  }
+  for (const size of ['1x1', '1x2', '2x1']) assert.equal(shown.get(size), 'none', size);
+  for (const size of ['2x2', '4x2']) assert.notEqual(shown.get(size), 'none', size);
 });
 
 test('OpenAPI documents note category payloads and permission capabilities', () => {
-  // The schemas live one file per module under server/openapi/schemas/ (strand 4S, S2);
-  // the note schemas are in notes.ts, the shared `NoteCategory` in shared.ts.
-  const schemaDir = new URL('../server/openapi/schemas/', import.meta.url);
-  const schemas = readdirSync(schemaDir).sort().map((file) => readFileSync(new URL(file, schemaDir), 'utf8')).join('\n');
-  const notesPaths = readFileSync(new URL('../server/openapi/paths/notes.js', import.meta.url), 'utf8');
-  const permissionPaths = readFileSync(new URL('../server/openapi/paths/permissions.js', import.meta.url), 'utf8');
+  const described = JSON.stringify(buildNotePaths());
   for (const name of ['NoteCategoryInput', 'NoteCategoryRenameInput', 'NoteCreateInput', 'NoteUpdateInput', 'NoteCategoryListResponse']) {
-    assert.match(schemas, new RegExp(`\\b${name}:`));
-    assert.match(notesPaths, new RegExp(`\\b${name}\\b`));
+    assert.ok(name in openApiSchemas, `schema ${name}`);
+    assert.ok(described.includes(`"#/components/schemas/${name}"`), `a note operation refers to ${name}`);
   }
-  assert.match(permissionPaths, /capabilities/);
-  assert.match(permissionPaths, /notes_manage_household_categories/);
+  const rights = permissionsPaths()['/api/v1/permissions/role/{familyRole}'].put;
+  assert.match(JSON.stringify(rights), /`capabilities`.*notes_manage_household_categories/);
 
   assert.deepEqual(openApiSchemas.NoteCreateInput.required, ['content']);
   assert.equal(openApiSchemas.NoteCategoryRenameInput.properties.scope, undefined);
@@ -489,12 +497,6 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
       `${schemaName} must use the shared note category name limit`,
     );
   }
-  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/\.\.\/public\/shared\/note-category-name\.(?:js|ts)'/);
-  assert.equal(
-    (schemas.match(/maxLength:\s*NOTE_CATEGORY_NAME_MAX_LENGTH/g) || []).length,
-    3,
-    'all three note category name schemas must reference the shared limit',
-  );
   const paths = buildNotePaths();
   assert.equal(paths['/api/v1/notes'].post.requestBody.content['application/json'].schema.$ref, '#/components/schemas/NoteCreateInput');
   assert.equal(paths['/api/v1/notes/{id}'].put.requestBody.content['application/json'].schema.$ref, '#/components/schemas/NoteUpdateInput');

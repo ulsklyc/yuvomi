@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 
 import { SUPPORTED_LOCALES } from '../tools/installer/i18n-mini.js';
 import { readFileSync } from './read-source.js';
+import { DESKTOP, elementOf, sheet } from './css-cascade.js';
 import { rootBody } from './css-rules.js';
 
 const HTML_PATH = new URL('../tools/installer/install.html', import.meta.url);
@@ -540,6 +541,7 @@ test('die Akkordeon-Koepfe sichern ihre Zielgroesse ausdruecklich', () => {
 // Inline-Fallback in install.html und tokens.css, das ihn überschreibt.
 
 const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
+const APP_ROOT = elementOf('<html></html>', 'html');
 
 function srgbToLinear(channel) {
   const v = channel / 255;
@@ -557,6 +559,19 @@ function contrastRatio(fg, bg) {
   const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Was ein Farb-Token der App ergibt, hell und dunkel (tokens.css als Kaskade, var()-Kette aufgeloest). @param {string} name */
+const appColor = (name) => ['light', 'dark'].map((scheme) => {
+  const value = String(sheet('tokens.css').value(APP_ROOT, name, { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-color-scheme': scheme } } }));
+  assert.match(value, /^#[0-9a-f]{3,8}$/i, `tokens.css ${scheme}: ${name} = ${value}`);
+  return value;
+});
+
+/** Vordergrund auf Grund, hell und dunkel, als Zeilen der Kontrastpaare. @param {string} fg @param {string} bg */
+const appPairs = (fg, bg) => {
+  const [front, back] = [appColor(fg), appColor(bg)];
+  return ['hell', 'dunkel'].map((scheme, i) => [`tokens.css ${scheme}`, front[i], back[i]]);
+};
 
 /** Erster Hex-Wert von `name` ab Position `from`. */
 function cssVar(css, name, from = 0) {
@@ -587,14 +602,11 @@ test('Platzhaltertext erfüllt AA auf dem Feldgrund, in beiden Themes', () => {
     'Firefox setzt ::placeholder sonst auf opacity < 1 und senkt den Kontrast erneut');
 
   const htmlDark = html.indexOf('@media (prefers-color-scheme: dark)');
-  const tokensDark = tokensCss.indexOf('@media (prefers-color-scheme: dark)');
 
   const paare = [
     ['Inline-Fallback hell', cssVar(html, '--color-text-placeholder'), cssVar(html, '--color-surface')],
     ['Inline-Fallback dunkel', cssVar(html, '--color-text-placeholder', htmlDark), cssVar(html, '--color-surface', htmlDark)],
-    // tokens.css leitet --color-text-placeholder aus --color-text-tertiary ab.
-    ['tokens.css hell', cssVar(tokensCss, '--_color-text-tertiary'), cssVar(tokensCss, '--_color-surface')],
-    ['tokens.css dunkel', cssVar(tokensCss, '--_color-text-tertiary', tokensDark), cssVar(tokensCss, '--_color-surface', tokensDark)],
+    ...appPairs('--color-text-placeholder', '--color-surface'),
   ];
 
   for (const [label, fg, bg] of paare) {
@@ -609,15 +621,10 @@ test('Primäraktionen des Installers erfüllen AA auf Akzentgrund, in beiden The
   const htmlDark = html.indexOf('@media (prefers-color-scheme: dark)');
   assert.ok(htmlDark > 0, 'Dark-Block im Inline-Fallback nicht gefunden');
 
-  // tokens.css setzt die Basiswerte auf --_-Variablen; --color-* verweist darauf.
-  const tokensDark = tokensCss.indexOf('@media (prefers-color-scheme: dark)');
-  assert.ok(tokensDark > 0, 'Dark-Block in tokens.css nicht gefunden');
-
   const paare = [
     ['Inline-Fallback, Light', cssVar(html, '--color-ink-on-vivid'), cssVar(html, '--color-accent')],
     ['Inline-Fallback, Dark', cssVar(html, '--color-ink-on-vivid', htmlDark), cssVar(html, '--color-accent', htmlDark)],
-    ['tokens.css, Light', cssVar(tokensCss, '--_color-ink-on-vivid'), cssVar(tokensCss, '--_color-accent')],
-    ['tokens.css, Dark', cssVar(tokensCss, '--_color-ink-on-vivid', tokensDark), cssVar(tokensCss, '--_color-accent', tokensDark)],
+    ...appPairs('--color-ink-on-vivid', '--color-accent'),
   ];
 
   for (const [quelle, ink, accent] of paare) {
@@ -943,18 +950,13 @@ test('Formularfelder tragen im Ruhezustand die 3:1-Kante --color-border-control'
   assert.deepEqual(offenders, [],
     `Feldkanten unter 3:1 (Kartenkante statt --color-border-control): ${offenders.join(' | ')}`);
 
-  // Das Token zeigt in beiden Quellen auf dieselbe Rampenstufe ...
+  // Das Token haelt 3:1 auf der Feldflaeche, hell und dunkel; im Fallback steht es auf der Rampenstufe.
   assert.match(html, /--color-border-control:\s*var\(--neutral-500\)/, 'Fallback: --color-border-control fehlt');
-  assert.match(tokensCss, /--color-border-control:\s*var\(--neutral-500\)/, 'tokens.css: --color-border-control zeigt nicht mehr auf --neutral-500');
-
-  // ... und diese Stufe haelt 3:1 auf der Feldflaeche, hell und dunkel.
   const htmlDark = html.indexOf('@media (prefers-color-scheme: dark)');
-  const tokensDark = tokensCss.indexOf('@media (prefers-color-scheme: dark)');
   const paare = [
     ['Inline-Fallback hell', cssVar(html, '--neutral-500'), cssVar(html, '--color-surface')],
     ['Inline-Fallback dunkel', cssVar(html, '--neutral-500', htmlDark), cssVar(html, '--color-surface', htmlDark)],
-    ['tokens.css hell', cssVar(tokensCss, '--_neutral-500'), cssVar(tokensCss, '--_color-surface')],
-    ['tokens.css dunkel', cssVar(tokensCss, '--_neutral-500', tokensDark), cssVar(tokensCss, '--_color-surface', tokensDark)],
+    ...appPairs('--color-border-control', '--color-surface'),
   ];
   for (const [label, edge, field] of paare) {
     const ratio = contrastRatio(edge, field);
@@ -2716,16 +2718,15 @@ test('die Schluesselspalte der Pruefseite trennt lange Woerter, statt in die Wer
 
 /* Feldkante und Primaerknopf wie in der App: 1px-Kante (.form-input,
  * layout.css) statt 1,5px; Tiefe plus Glanzkante wie .btn--primary
- * (glass.css). Gelesen wird die App-Quelle, nicht eine Zahl hier. */
+ * (glass.css). Gemessen wird, was die Kaskade der App ergibt, nicht eine Zahl hier. */
 test('Feldkante und Primaerknopf folgen der App', () => {
-  const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const glassCss = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
-  const appBorder = layoutCss.match(/\.form-input\s*\{[^}]*?\bborder:\s*([^;]+);/)?.[1].trim();
+  const resolved = (/** @type {string | undefined} */ value) => sheet('tokens.css').resolve(String(value));
+  const appBorder = sheet('layout.css').value(elementOf('<input type="text" class="form-input">', 'input'), 'border', { env: DESKTOP });
   assert.ok(appBorder, 'Feldkante der App nicht gefunden');
-  assert.equal(declared(s => s === 'input[type=text]', 'border'), appBorder, 'die Feldkante weicht von .form-input der App ab');
-  const appShadow = glassCss.match(/\.btn--primary\s*\{\s*box-shadow:\s*([^;]+);/)?.[1].replace(/\s+/g, ' ').trim();
-  assert.ok(appShadow, 'Schatten von .btn--primary nicht gefunden');
-  assert.equal(declared(s => s === '.btn-primary:not(:disabled)', 'box-shadow')?.replace(/\s+/g, ' '), appShadow,
+  assert.equal(resolved(declared(s => s === 'input[type=text]', 'border')), appBorder, 'die Feldkante weicht von .form-input der App ab');
+  const appShadow = sheet('glass.css').value(elementOf('<button class="btn btn--primary"></button>', 'button'), 'box-shadow', { env: DESKTOP });
+  assert.ok(appShadow && appShadow !== 'none', 'Schatten von .btn--primary nicht gefunden');
+  assert.equal(resolved(declared(s => s === '.btn-primary:not(:disabled)', 'box-shadow')), appShadow,
     'der Primaerknopf traegt nicht die Tiefe der App');
   for (const name of ['--glass-inset-medium', '--glass-inset-soft']) {
     assert.ok(ROOT_VARS.has(name), `${name} fehlt im Inline-Fallback`);

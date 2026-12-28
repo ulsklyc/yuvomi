@@ -260,32 +260,3 @@ test('parsePermissionGroup trennt am ersten Doppelpunkt, nicht an allen (#1009)'
   assert.deepEqual(parsePermissionGroup(null), { type: '', key: '' });
 });
 
-test('die Rechtematrix zerlegt dataset.group nicht mehr selbst (#1009)', () => {
-  const src = fs.readFileSync(
-    new URL('../public/settings/pages/admin-permissions.ts', import.meta.url),
-    'utf8',
-  );
-
-  // Die Gegenprobe zur Zeile oben: der Helfer kann richtig sein und die Seite
-  // ihn trotzdem nicht benutzen. Geprueft wird deshalb die Aufrufstelle selbst.
-  assert.doesNotMatch(
-    src,
-    /dataset\.group\s*\)?\s*\.split\s*\(/,
-    'dataset.group darf nicht mehr per split zerlegt werden - das schneidet ext:<id> ab',
-  );
-  assert.match(
-    src,
-    /import\s*\{[^}]*\bparsePermissionGroup\b[^}]*\}\s*from\s*'\/utils\/permission-group\.(?:js|ts)'/,
-    'die Seite muss den gemeinsamen Helfer importieren',
-  );
-  assert.match(
-    src,
-    // R24 (E11): die Stufe ist eine Auswahl je Zeile (`select`), vorher ein Segment (`opt`).
-    /parsePermissionGroup\s*\(\s*select\.dataset\.group\s*\)/,
-    'und ihn auf dataset.group anwenden',
-  );
-
-  // Die Widget-Id-Zerlegung an anderer Stelle ist KORREKT und bleibt: dort ist
-  // die erste Komponente gesucht (die Modul-Id), nicht die letzte.
-  assert.match(src, /id\.split\(':'\)\[0\]/, 'widgetLabel darf weiterhin die Modul-Id abschneiden');
-});

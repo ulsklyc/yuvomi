@@ -11,7 +11,7 @@
 
 import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
-import { isValidTimeZone, wallFromZone, wallInZone, zonedFields } from '../shared/timezone.ts';
+import { hasExplicitZone, isValidTimeZone, wallFromZone, wallInZone, wallTimeToInstantMs, zonedFields } from '../shared/timezone.ts';
 
 type CalendarOccurrenceEvent = {
   is_local_recurring_series?: boolean;
@@ -358,13 +358,6 @@ function dayDelta(fromKey: string, toKey: string): number {
   return Math.round(((parseLocalDateKey(toKey) as Date & number) - (parseLocalDateKey(fromKey) as Date & number)) / 86400000);
 }
 
-/** 'YYYY-MM-DDTHH:MM' aus einem lokalen Date-Objekt (Sekunden werden verworfen). */
-function formatLocalDateTime(date: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
-       + `T${p(date.getHours())}:${p(date.getMinutes())}`;
-}
-
 /**
  * Endet die Regel vor dem Tag, an dem die Serie beginnt? (#1607)
  *
@@ -489,6 +482,55 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
   return shownStart(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10));
 }
 
+type FormTimes = { allDay: boolean; start: string; end: string | null };
+
+/** The distance of two wall times, read off the clock face. */
+const wallLength = (from: string, to: string) => {
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  return at(to) - at(from);
+};
+/** The time that really passes between them on the clock of the form. */
+const elapsedLength = (from: string, to: string) => (wallTimeToInstantMs(to) ?? NaN) - (wallTimeToInstantMs(from) ?? NaN);
+const crossesClockChange = (from: string, to: string) => elapsedLength(from, to) !== wallLength(from, to);
+
+/**
+ * The end the whole series gets (#3918). The server gives every occurrence of a
+ * series with a zone the elapsed length of the series, so in the night of a clock
+ * change the form can show an end an hour off. A length nobody changed is therefore the one of the
+ * series itself, not the one of that night; a typed one counts as it stands.
+ *
+ * Where the series itself begins in such a night, or is moved into one, its two
+ * wall times do not say how long an ordinary night is. There the elapsed length
+ * of the form counts.
+ *
+ * @param shown  The times as the form opened
+ * @param edited The times as they are saved
+ * @param master The stored start and end of the series
+ */
+export function shiftSeriesEnd(
+  newStart: string,
+  shown: FormTimes | null | undefined,
+  edited: FormTimes,
+  master: { start_datetime: string; end_datetime?: string | null; tzid?: string | null },
+): string | null {
+  const fromForm = shiftEndForStart(newStart, edited.start, edited.end, edited.allDay);
+  if (!fromForm || !edited.end || edited.allDay) return fromForm;
+  const [first, last] = [master.start_datetime, master.end_datetime ?? ''].map((value) => wallInZone(value, null)) as [string, string];
+  const timed = master.start_datetime.includes('T') && Number.isFinite(wallLength(first, last));
+  const untouched = timed && shown?.end && !shown.allDay
+    && wallLength(shown.start, shown.end) === wallLength(edited.start, edited.end);
+  // Neither the start nor the length changed: the stored end stays, whatever the night.
+  if (untouched && newStart === first) return last;
+  const end = untouched ? shiftEndForStart(newStart, first, last, false)! : fromForm;
+  // A series without a zone keeps its length on the clock in every night (#3970): no elapsed length there (#4051).
+  const onTheClock = !master.tzid && ![master.start_datetime, master.end_datetime].some((value) => hasExplicitZone(value));
+  if (onTheClock) return end;
+  if (!crossesClockChange(newStart, end) && !(timed && crossesClockChange(first, last))) return end;
+  const elapsed = wallInZone(new Date(wallTimeToInstantMs(newStart)! + elapsedLength(edited.start, edited.end)).toISOString(), null);
+  // In the hour the clock repeats, a later end can read earlier than the start: what was typed is in order (#4051).
+  return wallLength(newStart, elapsed) < 0 ? fromForm : elapsed;
+}
+
 /**
  * Ende passend zu einem neuen Start, unter Beibehaltung der im Modal gewählten
  * Dauer. Gibt null zurück, wenn kein Ende gesetzt ist.
@@ -501,11 +543,13 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
  */
 export function shiftEndForStart(newStart: string, editedStart: string, editedEnd: string | null | undefined, allDay: boolean): string | null {
   if (!editedEnd) return null;
-  if (allDay) {
+  // An end that is a day without a time stays one: as midnight it could lie before the start (#4051).
+  if (allDay || (editedStart.includes('T') && !editedEnd.includes('T'))) {
     const durationDays = dayDelta(editedStart.slice(0, 10), editedEnd.slice(0, 10));
     return addLocalDays(newStart.slice(0, 10), durationDays);
   }
-  const durationMs = new Date(editedEnd).getTime() - new Date(editedStart).getTime();
-  const shifted = new Date(new Date(newStart).getTime() + durationMs);
-  return formatLocalDateTime(shifted);
+  // Wall time on all three, read as UTC: the end keeps its days and time of day from the start on
+  // the form, also where a night is an hour longer or shorter (#3918).
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  return new Date(at(newStart) + at(editedEnd) - at(editedStart)).toISOString().slice(0, 16);
 }

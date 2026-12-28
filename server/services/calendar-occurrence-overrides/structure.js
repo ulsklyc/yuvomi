@@ -421,7 +421,7 @@ export function splitSeries(database, {
     assertSlotChildVisible(database, findSlotChild(database, master.id, forms), actorId);
     if (selectedBase.is_series_start) {
       const normalizedChanges = firstSlotSeriesChanges(master, selectedBase, changes);
-      assertValidEffectiveInterval({ ...master, ...normalizedChanges });
+      assertValidEffectiveInterval({ ...master, ...normalizedChanges }, master, seriesZone);
       const result = updateSeriesWithOverrides(database, {
         seriesId,
         actorId,
@@ -442,7 +442,7 @@ export function splitSeries(database, {
     const successorValues = successorSeriesValues(master, selectedBase, split.selectedResolved, changes, seriesZone);
     const people = successorAssignmentState(database, master, split, assignments);
     successorValues.assigned_to = people.assignedTo;
-    assertValidEffectiveInterval(successorValues);
+    assertValidEffectiveInterval(successorValues, split.selectedResolved, seriesZone);
     assertSuccessorHasOccurrence(successorValues, seriesZone);
     keepHiddenChildrenClosed(database, split.children, master, actorId, {
       assignments: people.successor, visibility: successorValues.visibility,

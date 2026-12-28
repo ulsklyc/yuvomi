@@ -683,3 +683,15 @@ test('#1995: without the predicate a "gone" answer stays a failure per entry, as
     ['file', 'parent-failed'],
   ]);
 });
+
+test('plans OpenDocument files the browser gives no type, and no other ZIP (#3797)', () => {
+  const plan = buildFolderUploadPlan([
+    file('House/a.odt', { type: '' }),
+    file('House/b.ods', { type: 'application/zip' }),
+    file('House/c.zip', { type: 'application/zip' }),
+  ], {
+    ...baseOptions,
+    allowedMimeTypes: ['application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet'],
+  });
+  assert.deepEqual(plan.files.map((entry) => entry.reason), [null, null, 'unsupported-type']);
+});

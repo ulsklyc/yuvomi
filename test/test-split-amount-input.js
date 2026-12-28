@@ -685,7 +685,7 @@ test('Hin- und Rueckweg am Rand des Zahlenraums: unveraendert speichern zieht ke
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Speicherweg der Seite reicht den Kontext
 // von VOR der Anfrage hinein, und den Fokus traegt er nur zurueck, wenn es sein
 // Dialog war, der zuging. Gefahren wird je Weg der echte submit-Lauscher; die
@@ -920,4 +920,143 @@ test('Umgerechnete Ausgabe: neue Ausgaben und andere Aufteilungen bleiben, wie s
     assert.equal(prozentOk, true, 'Prozent bleibt');
     assert.doesNotMatch(prozent.felder['#split-method-hint'].textContent, /exactSharesConverted/);
   });
+});
+
+/** Speichert eine Zahlung ueber den echten Dialog; `vorgaben` beantwortet das Laden des Einnahme-Schritts (#2593).
+ * `wechsel`: waehrend die Zahlung gespeichert wird, oeffnet jemand Gruppe 5;
+ * `neuerDialog`: waehrend die Seite neu laedt, geht ein anderer Dialog auf.
+ * @param {() => Promise<unknown>} vorgaben */
+async function zahlungMitEinnahme(vorgaben, { wechsel = false, neuerDialog = false } = {}) {
+  /** @type {any} */
+  const welt = globalThis;
+  const { splitHooks } = await import('../public/pages/split-expenses/state.ts');
+  const vorher = { state: { ...split.state }, renderAll: splitHooks.renderAll };
+  const { panel } = formular({ amount: '10', formId: '#split-settlement-form' });
+  /** @type {any[]} */
+  const dialoge = [];
+  /** @type {any[]} */
+  const toasts = [];
+  Object.assign(split.state, {
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: 'EUR' }],
+    groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
+    balances: { simplified_debts: [] }, user: { id: 1 },
+    meta: { currencies: ['EUR'], default_currency: 'EUR', group_types: ['trip'] },
+  });
+  /** @type {string[]} */
+  const ablauf = [];
+  /** @type {string[]} */
+  const pfade = [];
+  splitHooks.renderAll = () => { ablauf.push('gezeichnet'); };
+  welt.__refocusAfterRender = () => { ablauf.push('Fokus'); };
+  welt.__openModal = (/** @type {any} */ opts) => { dialoge.push(opts); };
+  const fensterVorher = welt.window;
+  welt.window = { yuvomi: { showToast: (/** @type {any[]} */ ...args) => { toasts.push(args); } } };
+  welt.__apiStub = {
+    post: async () => {
+      if (wechsel) Object.assign(split.state, { activeGroupId: 5, groupMembers: [] });
+      return { data: { id: 7, payer_id: 1, payee_id: 3, amount: '10.00', currency: 'EUR' } };
+    },
+    get: async (/** @type {string} */ pfad) => {
+      if (!pfad.includes('settlement-income-defaults')) {
+        if (neuerDialog) welt.__modalContextId = () => 'neue-ausgabe';
+        return { data: [] };
+      }
+      ablauf.push('Vorgaben');
+      pfade.push(pfad);
+      return vorgaben();
+    },
+  };
+  setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {any} */
+  let fehler = null;
+  try {
+    split.openSettlementModal();
+    dialoge[0].onSave(panel);
+    try { await panel.feuere('submit'); } catch (err) { fehler = err; }
+  } finally {
+    clearPermissions();
+    delete welt.__openModal;
+    delete welt.__modalContextId;
+    delete welt.__refocusAfterRender;
+    if (fensterVorher === undefined) delete welt.window; else welt.window = fensterVorher;
+    delete welt.__apiStub;
+    splitHooks.renderAll = vorher.renderAll;
+    Object.assign(split.state, vorher.state);
+  }
+  return { fehler, toasts, ablauf, pfade, titel: dialoge.map((d) => d.title) };
+}
+
+test('Einnahme (#2593): laedt nur der zweite Schritt nicht, meldet die App die Zahlung als gespeichert', async () => {
+  const { fehler, toasts, titel } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Server'), { status: 500 }); });
+  assert.equal(fehler, null, 'kein Fehler am globalen Handler: der meldete die gespeicherte Zahlung als gescheitert');
+  assert.deepEqual(titel, ['splitExpenses.registerPayment']);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0][0], /^splitExpenses\.settlementIncomeLoadFailed/);
+  assert.equal(toasts[0][1], 'warning');
+});
+
+test('Einnahme (#2593): laden die Vorgaben, folgt der zweite Schritt ohne Meldung', async () => {
+  const { fehler, toasts, titel } = await zahlungMitEinnahme(async () => ({ data: {
+    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Emma', accounts: [], categories: [],
+  } }));
+  assert.equal(fehler, null);
+  assert.deepEqual(titel, ['splitExpenses.registerPayment', 'splitExpenses.addSettlementIncomeTitle']);
+  assert.deepEqual(toasts, []);
+});
+
+test('Einnahme (#2593): der zweite Schritt gehoert zur Gruppe der Zahlung, auch wenn inzwischen eine andere offen ist', async () => {
+  const { pfade } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Server'), { status: 500 }); }, { wechsel: true });
+  assert.deepEqual(pfade, ['/split-expenses/groups/2/settlement-income-defaults?payee_id=3']);
+});
+
+test('Einnahme (#2593): der zweite Schritt verdraengt keinen Dialog, der inzwischen offen ist', async () => {
+  const { fehler, pfade, titel } = await zahlungMitEinnahme(async () => ({ data: {
+    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Emma', accounts: [], categories: [],
+  } }), { neuerDialog: true });
+  assert.equal(fehler, null);
+  assert.deepEqual(titel, ['splitExpenses.registerPayment'], 'openModal() schloesse den offenen Dialog samt Eingaben');
+  assert.deepEqual(pfade, []);
+});
+
+test('Einnahme (#2593): nach einer Zahlung an einen Gast kommt der zweite Schritt nicht von allein', async () => {
+  // Der Gast hat kein Budget: vorgeschlagen waere der Zahler selbst, also eine Einnahme aus einer Ausgabe.
+  const { fehler, toasts, titel } = await zahlungMitEinnahme(async () => ({ data: {
+    owner_id: 1, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Alex', accounts: [], categories: [],
+  } }));
+  assert.equal(fehler, null);
+  assert.deepEqual(titel, ['splitExpenses.registerPayment']);
+  assert.deepEqual(toasts, []);
+});
+
+test('Einnahme (#2593): eine abgelaufene Sitzung bleibt bei der Anmeldung, ohne eigene Meldung', async () => {
+  const { fehler, toasts } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Anmeldung'), { status: 401 }); });
+  assert.equal(fehler?.status, 401);
+  assert.deepEqual(toasts, []);
+});
+
+test('Einnahme (#2593): der Fokus kommt nach dem Neuzeichnen zurueck, auch wenn der zweite Schritt ausbleibt', async () => {
+  const { ablauf } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Server'), { status: 500 }); });
+  assert.deepEqual(ablauf, ['gezeichnet', 'Fokus', 'Vorgaben']);
+});
+
+test('Einnahme (#2593): aus der Aktivitaet geoeffnet ist nichts gespeichert, der Fehler bleibt der allgemeine', async () => {
+  /** @type {any} */
+  const welt = globalThis;
+  const { openSettlementIncomeModal } = await import('../public/pages/split-expenses/dialogs/settlement-income.ts');
+  const vorher = { gruppe: split.state.activeGroupId, geladen: split.state.activityGroupId, fenster: welt.window };
+  /** @type {any[]} */
+  const toasts = [];
+  Object.assign(split.state, { activeGroupId: 2, activityGroupId: 2 });
+  welt.window = { yuvomi: { showToast: (/** @type {any[]} */ ...args) => { toasts.push(args); } } };
+  welt.__apiStub = { get: async () => { throw Object.assign(new Error('Server'), { status: 500 }); } };
+  setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
+  try {
+    await assert.rejects(openSettlementIncomeModal(/** @type {any} */ ({ id: 7, payee_id: 3, amount: '10.00', currency: 'EUR' })), { status: 500 });
+  } finally {
+    clearPermissions();
+    delete welt.__apiStub;
+    if (vorher.fenster === undefined) delete welt.window; else welt.window = vorher.fenster;
+    Object.assign(split.state, { activeGroupId: vorher.gruppe, activityGroupId: vorher.geladen });
+  }
+  assert.deepEqual(toasts, []);
 });

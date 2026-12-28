@@ -6,12 +6,12 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { promptModal } from '/components/modal.js';
+import { promptModal } from '/components/modal/index.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 export async function saveAsTemplate(task: { id: number | string; title: string }) {
-  const name = await promptModal(t('tasks.templateNamePrompt'), task.title);
+  const name = await promptModal(t('tasks.templateNamePrompt'), task.title, { maxLength: 200 });
   if (!name) return;
   try {
     const res = await api.post('/tasks/templates', { task_id: Number(task.id), name });
