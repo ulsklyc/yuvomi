@@ -1131,8 +1131,9 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
   `).all(...params);
   hideUnreadableEntryLinks(rows, actorId(req));
   // The due days already paid: the question about missed payments leaves them out (#3858).
+  // Only for whoever may save the form: another reader may have those entries masked (#1844).
   const paidDays = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
-  for (const row of rows) row.paid_days = paidDays.all(row.id);
+  for (const row of rows) if (mayEditSub(req, row)) row.paid_days = paidDays.all(row.id);
   const configured = settings();
   const converted = await subscriptionsWithConversions(database, rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
