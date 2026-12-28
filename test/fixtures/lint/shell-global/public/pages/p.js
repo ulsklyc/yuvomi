@@ -9,6 +9,11 @@ window['yuvomi'].navigate('/'); // shell-4
 globalThis.yuvomi.navigate('/'); // shell-5
 window.oikos.showToast('saved'); // shell-6
 self.yuvomi.navigate('/'); // shell-7
+globalThis.window?.yuvomi?.navigate?.('/'); // shell-8
+globalThis.window.oikos.navigate('/'); // shell-9
+/** @type {any} */ (window).yuvomi.navigate('/'); // shell-10
+export const { yuvomi } = window; // shell-11
+export const { oikos: old } = globalThis.window; // shell-12
 
 // Silent: the import, a property of the same name on another object, a longer name, a string.
 export const go = () => navigate('/');

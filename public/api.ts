@@ -14,6 +14,7 @@ import { adoptDeviceChoices, dropDeviceChoices, endSessionChoices } from '/utils
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
+import { peekModules } from '/shell/modules.ts';
 
 const API_BASE = '/api/v1';
 
@@ -306,7 +307,7 @@ function notifyCountedMutation(path: string) {
   if (!COUNTED_PATHS.some((prefix) => base === prefix || base.startsWith(`${prefix}/`))) return;
   // Still und entkoppelt: die API-Schicht kennt den Router nicht, und ein
   // fehlender Zaehler darf keinen Schreibvorgang scheitern lassen.
-  try { window.yuvomi?.invalidateModuleCounts?.(); } catch { /* siehe oben */ }
+  try { peekModules()?.invalidateModuleCounts(); } catch { /* siehe oben */ }
 }
 
 /**

@@ -508,16 +508,23 @@ const DB_HANDLE = 'DB-SINGLETON: a service reads the module-wide connection with
 const DB_SELECTOR = { selector: "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]", message: DB_HANDLE };
 const DB_HOME = ['server/services/**', 'server/authorize/**'];
 
-// SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
-// imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
-// import is an edge dependency-cruiser, knip and tsc see; the global is not. The router defines
-// the global for third-party modules and is the one exception.
-const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window.';
-const SHELL_HOSTS = "/^(window|globalThis|self)$/";
-const SHELL_NAMES = "/^(yuvomi|oikos)$/";
+// SHELL-GLOBAL (phase 4, B2, decision E2): own code imports the shell from public/shell/ instead of
+// reading window.yuvomi (or its alias oikos). An import is an edge dependency-cruiser, knip and tsc
+// see; the global is not. The router defines the global for third-party modules and is the one
+// exception; no file has a baseline entry since K5 reached 0.
+// Seen: the global object by name, as a member of itself (globalThis.window), behind a cast or `!`,
+// and destructured. Blind: an alias (`const w = window; w.yuvomi`) and a name built at run time.
+const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules.';
+const SHELL_HOSTS = '/^(window|globalThis|self)$/';
+const SHELL_NAMES = '/^(yuvomi|oikos)$/';
+/** The global object at `path` of a node: `window`, `globalThis.window`, and either behind up to two casts or a `!`. */
+const shellHostsAt = (/** @type {string} */ path) => ['', '.expression', '.expression.expression'].flatMap((cast) => [
+  `[${path}${cast}.type='Identifier'][${path}${cast}.name=${SHELL_HOSTS}]`,
+  `[${path}${cast}.type='MemberExpression'][${path}${cast}.object.name=${SHELL_HOSTS}][${path}${cast}.property.name=${SHELL_HOSTS}]`,
+]);
 const SHELL_GLOBAL_SELECTORS = [
-  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
-  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
+  { selector: `MemberExpression:matches(${shellHostsAt('object').join(', ')}):matches([computed=false][property.name=${SHELL_NAMES}], [computed=true][property.value=${SHELL_NAMES}])`, message: SHELL_GLOBAL },
+  { selector: `VariableDeclarator:matches(${shellHostsAt('init').join(', ')}) > ObjectPattern > Property[key.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
 ];
 const SHELL_HOME = 'public/router.ts';
 
