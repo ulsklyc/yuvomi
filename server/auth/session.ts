@@ -157,8 +157,9 @@ export class BetterSQLiteStore extends session.Store {
   // Laeuft bei JEDEM Request mit Sitzung, auch bei statischen Dateien: der
   // Eintrag gleitet also, auf eine Minute genau, mindestens so weit wie das
   // Cookie, das `requireAuth` nur alle zwoelf Stunden nachdatiert (#1356). Der
-  // Store endet damit nie vor dem Cookie, hoechstens eine Drosselfrist danach -
-  // ein gueltiges Cookie fuehrt nie ins Leere.
+  // Store endet hoechstens eine Drosselfrist nach dem Cookie und hoechstens eine
+  // Minute davor: dann, wenn ein Cookie neu ausgestellt wird, ohne dass die
+  // Zeile mitschreibt (Uebernahme von oikos.sid, Laufzeit des Handlers).
   touch(sid: string, sess: StoredSession, callback: StoreCallback) {
     // Waehrend eines Restores: die Sitzung bleibt einfach so lange gueltig,
     // wie sie war (#1431) - statt jeden Seitenaufruf mit 500 zu beenden.

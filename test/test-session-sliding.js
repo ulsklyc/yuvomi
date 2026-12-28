@@ -223,7 +223,7 @@ test('eine Sitzung von vor #1356 rueckt beim ersten Request auf 90 Tage vor', as
 test('der Store schreibt den Ablauf hoechstens einmal je Minute neu', async () => {
   // Ein Seitenaufruf schickt Dutzende Anfragen; jede schrieb die Sitzungszeile
   // neu (SD-Karten). Die Zeile darf dafuer bis zu eine Minute hinter "letzte
-  // Anfrage + 90 Tage" liegen, aber nie vor dem Cookie.
+  // Anfrage + 90 Tage" liegen.
   const cookie = cookieHeader((await login(0)).headers.get('set-cookie'));
   /** @param {number} at */
   const writes = async (at) => {
@@ -239,6 +239,15 @@ test('der Store schreibt den Ablauf hoechstens einmal je Minute neu', async () =
   assert.equal(storeExpiry(cookie), T0 + NINETY_DAYS);
   assert.equal(await writes(61_000), true, 'nach einer Minute zieht der Ablauf nach');
   assert.equal(storeExpiry(cookie), T0 + 61_000 + NINETY_DAYS);
+
+  // The one path that issues a cookie without writing the row: at most a minute apart.
+  const legacy = await me(cookie.replace('yuvomi.sid=', 'oikos.sid='), 120_000);
+  const lead = expiryOf(setCookieLines(legacy, 'yuvomi.sid')[0], T0 + 120_000) - storeExpiry(cookie);
+  assert.ok(lead >= 0 && lead < 60_000, `cookie ends ${lead} ms after the row`);
+
+  // A clock set back moves the expiry back with it.
+  assert.equal(await writes(-1 * HOUR), true, 'die Uhr springt zurueck');
+  assert.equal(storeExpiry(cookie), T0 - HOUR + NINETY_DAYS);
 });
 
 test('eine faellige Auffrischung holt eine widerrufene Sitzung nicht zurueck', async () => {
