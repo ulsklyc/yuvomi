@@ -309,7 +309,7 @@
 }
 
 .pantry-step__radio {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
   flex-shrink: 0;
   accent-color: var(--color-accent);
 }

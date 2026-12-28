@@ -212,7 +212,8 @@ test('step-by-step splitting across multiple rows books each step and deletes sh
     assert.equal(calls[1].body.items[0].target_item_id, 32);
     assert.equal(calls[1].body.items[0].quantity, 2);
     assert.equal(calls[2].method, 'DELETE');
-    assert.equal(calls[2].path, '/shopping/items/200');
+    assert.equal(calls[2].path, '/shopping/1/items/checked', 'the path that keeps the purchase history');
+    assert.deepEqual(JSON.parse(calls[2].body.body), { ids: [200] });
     assert.equal(calls.some((c) => c.method === 'PATCH'), false, 'never writes reduced quantity back');
   });
 });
@@ -292,7 +293,8 @@ test('mid-split beforeClose asks once with create-remainder option and never pat
     assert.equal(calls[1].body.items[0].create_new, true);
     assert.equal(calls[1].body.items[0].quantity, 3);
     assert.equal(calls[2].method, 'DELETE');
-    assert.equal(calls[2].path, '/shopping/items/300');
+    assert.equal(calls[2].path, '/shopping/1/items/checked');
+    assert.deepEqual(JSON.parse(calls[2].body.body), { ids: [300] });
     assert.equal(calls.some((c) => c.method === 'PATCH'), false, 'never writes reduced quantity back');
   });
 });
@@ -480,5 +482,95 @@ test('a chosen row that is gone is no longer offered and the step falls back to 
     await page.quiet();
     assert.ok(!panel.querySelector('.pantry-step__radio[value="81"]'), 'the gone row is still offered');
     assert.equal(panel.querySelector('.pantry-step__error')?.hidden, false);
+  });
+});
+
+/** @param {string} quantity @param {(session: any, setEntryUnit: (session: any, unit: string) => void) => void} fn */
+async function withSession(quantity, fn) {
+  await withStepStage(async () => {
+    const { PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
+    const { pantryUnitWords } = await import('../public/pages/shopping/quantity.ts');
+    const { createStepSession, setEntryUnit } = await import('../public/pages/shopping/dialogs/pantry-transfer-steps.ts');
+    fn(createStepSession([itemRow({ id: 900, list_id: 1, name: 'Mehl', quantity, category: 'Backwaren', is_checked: 1 })],
+      { locations: LOCATIONS, items: [] }, pantryUnitWords(PANTRY_UNITS)), setEntryUnit);
+  });
+}
+
+test('another unit takes the remainder along: converted, by number, or unknown until the first booking', async () => {
+  const seen = (/** @type {any} */ s) => [s.entryUnit, s.entryQty, s.remainingQty, s.remainderUnknown];
+  await withSession('500 g', (s, setEntryUnit) => {
+    setEntryUnit(s, 'kg');
+    assert.deepEqual(seen(s), ['kg', 0.5, 0.5, false], 'converted, not 500 kg');
+    s.entryQty = 0.2;
+    setEntryUnit(s, 'g');
+    assert.deepEqual(seen(s), ['g', 0.2, 500, false], 'a typed amount stays');
+    setEntryUnit(s, 'pcs');
+    assert.equal(s.remainderUnknown, true, 'grams say nothing about pieces');
+    setEntryUnit(s, 'g');
+    assert.deepEqual([s.remainingQty, s.remainderUnknown], [500, false]);
+  });
+  await withSession('2', (s, setEntryUnit) => {
+    setEntryUnit(s, 'l');
+    assert.deepEqual(seen(s), ['l', 2, 2, false], 'the item named no unit: the number stands');
+  });
+});
+
+/** Opens the step dialog for one item without stock. @param {any} page */
+async function openSteps(page) {
+  page.menu('list-actions-menu');
+  await page.tap('[data-action="checked-to-pantry"]');
+  const { panel: bulkPanel } = await page.openDialog();
+  /** @type {any} */ (bulkPanel.querySelector('#pantry-transfer-stepwise')).click();
+  await settle(5);
+  return (await page.openDialog()).panel;
+}
+const setField = (/** @type {any} */ field, /** @type {string} */ value, /** @type {string} */ event) => {
+  field.value = value;
+  field.dispatchEvent(new PlainEvent(event));
+};
+const ADDED = { data: { added: 1, merged: 0, skipped: 0, changes: [{ pantry_item_id: 90, kind: 'added' }] } };
+
+test('packs booked as kilos are one whole booking: no remainder in the wrong unit', async () => {
+  /** @type {Array<{ method: string, body: any }>} */
+  const calls = [];
+  await withShopping({
+    items: [itemRow({ id: 901, name: 'Reis', quantity: '3 pkg', category: 'Backwaren', is_checked: 1 })],
+    answers: { '/pantry': { data: [], locations: LOCATIONS } },
+    write: (method, _path, body) => { calls.push({ method, body }); return method === 'POST' ? ADDED : { deleted: 1 }; },
+  }, async (page) => {
+    const panel = await openSteps(page);
+    setField(panel.querySelector('#pantry-step-unit'), 'kg', 'change');
+    setField(panel.querySelector('#pantry-step-qty'), '1.5', 'input');
+    /** @type {any} */ (panel.querySelector('#pantry-step-confirm')).click();
+    await page.quiet();
+    assert.deepEqual(calls.map((c) => c.method), ['POST', 'DELETE']);
+    assert.deepEqual([calls[0].body.items[0].quantity, calls[0].body.items[0].unit], [1.5, 'kg']);
+  });
+});
+
+test('a booking whose answer never came is sent again with the same key, a changed one with a new key', async () => {
+  /** @type {any[]} */
+  const keys = [];
+  let failures = 2;
+  await withShopping({
+    items: [itemRow({ id: 902, name: 'Reis', quantity: '3', category: 'Backwaren', is_checked: 1 })],
+    answers: { '/pantry': { data: [], locations: LOCATIONS } },
+    write: (method, _path, _body, /** @type {any} */ opts) => {
+      if (method !== 'POST') return { deleted: 1 };
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      if (failures-- > 0) throw Object.assign(new Error('gone'), { status: 0 });
+      return ADDED;
+    },
+  }, async (page) => {
+    const panel = await openSteps(page);
+    const book = async () => { /** @type {any} */ (panel.querySelector('#pantry-step-confirm')).click(); await page.quiet(); };
+    await book();
+    await book();
+    setField(panel.querySelector('#pantry-step-qty'), '1', 'input');
+    await book();
+    await book();
+    assert.ok(keys[0]);
+    assert.equal(keys[1], keys[0], 'the same booking again');
+    assert.equal(new Set(keys).size, 3, 'another amount and the next booking are new ones');
   });
 });

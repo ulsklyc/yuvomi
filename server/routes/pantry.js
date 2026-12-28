@@ -337,10 +337,9 @@ function requireShoppingRead(req, res, next) {
 // Body: { list_id, items: [{ shopping_item_id, quantity?, unit?, location_id?, expires_on?, target_item_id?, create_new? }] }
 //
 // Löscht bewusst NICHTS in der Einkaufsliste: das erledigt der Client danach
-// über das bestehende DELETE /shopping/:listId/items/checked (bzw. einzeln
-// über DELETE /shopping/items/:itemId im Schritt-für-Schritt-Modus). So bleibt
-// ein `pantry:write`-Token auf den Vorrat beschränkt und kann keine
-// Einkaufsdaten entfernen.
+// über das bestehende DELETE /shopping/:listId/items/checked. So bleibt ein
+// `pantry:write`-Token auf den Vorrat beschränkt und kann keine Einkaufsdaten
+// entfernen.
 //
 // LESEN BRAUCHT DAS LESERECHT DER QUELLE. Der Pfad-Guard misst diese Route als
 // `pantry`; Name und Kategorie der Einkaufsartikel stehen danach im Vorrat.

@@ -11,8 +11,8 @@
  *     `target_item_id` for an existing row or `create_new: true` for a new
  *     row). Splitting one purchase across several rows stays possible.
  *   - Once a shopping item is fully placed, the client removes it through
- *     DELETE /shopping/items/{itemId}. The pantry route never touches shopping
- *     tables.
+ *     DELETE /shopping/{listId}/items/checked with its id, the path that keeps
+ *     the purchase history. The pantry route never touches shopping tables.
  *   - Closing mid-split asks once and offers "create the remainder as a new
  *     row". A reduced quantity is NEVER written back to the shopping item.
  */
@@ -26,10 +26,11 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, askOverModal, captureModalContext } from '/components/modal/index.ts';
 import { mountFooter } from '/components/modal/footer.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
+import { PANTRY_UNITS, convertPantryQuantity, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import {
   filterPantryCandidateRows,
   isExactMatchRow,
@@ -55,7 +56,11 @@ type StepChoice =
 export type StepSessionState = {
   queue: ShoppingItem[];
   index: number;
+  /** What the shopping item says was bought; `named` when it names a unit itself. */
+  bought: { quantity: number; unit: string; named: boolean };
   remainingQty: number;
+  /** The chosen unit does not convert ("3 packs" in kg): the first booking is all of it. */
+  remainderUnknown: boolean;
   entryQty: number;
   entryUnit: string;
   newLocationId: string;
@@ -126,6 +131,8 @@ function initStepForItem(
   session.remainingQty = normalizePantryQuantity(parsed.quantity, { fallback: 1 });
   session.entryQty = session.remainingQty;
   session.entryUnit = preselected && !explicitUnit ? preselected.unit : parsed.unit;
+  session.bought = { quantity: session.remainingQty, unit: session.entryUnit, named: explicitUnit };
+  session.remainderUnknown = false;
   session.newLocationId = defaultLocationForItem(item, pantry);
   session.expiresOn = '';
   session.search = '';
@@ -142,7 +149,9 @@ export function createStepSession(
   const session: StepSessionState = {
     queue: checked.map((item) => ({ ...item })),
     index: 0,
+    bought: { quantity: 1, unit: 'pcs', named: false },
     remainingQty: 1,
+    remainderUnknown: false,
     entryQty: 1,
     entryUnit: 'pcs',
     newLocationId: '',
@@ -156,6 +165,22 @@ export function createStepSession(
   };
   initStepForItem(session, pantry, unitWords);
   return session;
+}
+
+/**
+ * Another unit before the first booking. What was bought is converted; where the
+ * item names no unit its number stands. The amount follows unless one was typed.
+ */
+export function setEntryUnit(session: StepSessionState, unit: string): void {
+  const typed = session.entryQty !== session.remainingQty;
+  const { quantity, unit: from, named } = session.bought;
+  const whole = named ? convertPantryQuantity(quantity, from, unit) : quantity;
+  const rounded = normalizePantryQuantity(whole ?? 0, { fallback: 0 });
+  session.entryUnit = unit;
+  session.remainderUnknown = rounded <= 0;
+  if (session.remainderUnknown) return;
+  session.remainingQty = rounded;
+  if (!typed) session.entryQty = rounded;
 }
 
 /**
@@ -257,9 +282,10 @@ function applyBookingToLocalPantry(
 }
 
 /**
- * Remove a fully placed shopping item via DELETE /shopping/items/{itemId}.
- * The pantry route never touches shopping tables. False when the item stays on
- * the list: it is in stock already, so the user is told to remove it there.
+ * Remove a fully placed shopping item. The pantry route never touches shopping
+ * tables. False when the item stays on the list: it is in stock already, so the
+ * user is told to remove it there. One that another device unticked or removed
+ * meanwhile is not deleted; the list refreshes itself.
  */
 async function removeFinishedShoppingItem(item: ShoppingItem, listId: number | string | null, container: HTMLElement): Promise<boolean> {
   const stillListed = () => {
@@ -268,10 +294,11 @@ async function removeFinishedShoppingItem(item: ShoppingItem, listId: number | s
   };
   if (readOnly()) return stillListed();
   try {
-    const res = await api.delete(`/shopping/items/${item.id}`);
-    if (res) shopHooks.acknowledgeOwnChange?.(res);
-  } catch (err) {
-    if (!isAlreadyDeleted(err, 'shopping_item_not_found')) return stillListed();
+    const res = await api.delete(`/shopping/${listId}/items/checked`, { body: JSON.stringify({ ids: [item.id] }) });
+    if (!res?.deleted) return true;
+    shopHooks.acknowledgeOwnChange?.(res);
+  } catch {
+    return stillListed();
   }
   const beforeLen = state.items.length;
   state.items = state.items.filter((i) => i.id !== item.id);
@@ -433,7 +460,7 @@ function stepMarkup(
         </div>
         <div class="form-group">
           <label class="form-label" for="pantry-step-unit">${t('pantry.unitLabel')}</label>
-          <!-- Fixed once something is booked: the remainder is counted in this unit, nothing converts. -->
+          <!-- Fixed once something is booked: the remainder is counted in this unit. -->
           <select id="pantry-step-unit" class="form-input" ?disabled=${placed}>${unitOptions}</select>
         </div>
       </div>
@@ -557,6 +584,9 @@ export function openPantryTransferSteps(
   let askingMidSplit = false;
   let bodyEl: HTMLElement | null = null;
   let modalContext: ReturnType<typeof captureModalContext> | null = null;
+  // One Idempotency-Key per booking, as in the take dialog: a second tap after an
+  // answer that never came must not book twice.
+  let attempt = { key: '', sent: '' };
 
   const { find, showError, setBusy, wireRadios, paintRows } = stepView(session, localPantry, locationLabel, () => bodyEl);
 
@@ -596,20 +626,31 @@ export function openPantryTransferSteps(
 
   /** One booking, one request. False when the server skipped the item. */
   const book = async (item: ShoppingItem, payload: Record<string, unknown>): Promise<boolean> => {
-    const res = await api.post('/pantry/import-shopping', { list_id: listId, items: [payload] });
+    const sent = JSON.stringify(payload);
+    if (attempt.sent !== sent) attempt = { key: randomIdempotencyKey(), sent };
+    let res;
+    try {
+      res = await api.post('/pantry/import-shopping', { list_id: listId, items: [payload] }, { headers: { 'Idempotency-Key': attempt.key } });
+    } catch (err) {
+      if (!outcomeUnknown(err as { status?: number })) attempt = { key: '', sent: '' };
+      throw err;
+    }
+    attempt = { key: '', sent: '' };
     if (!((res.data?.added ?? 0) + (res.data?.merged ?? 0))) return false;
     const qty = Number(payload.quantity);
     applyBookingToLocalPantry(localPantry, item, session, qty, res.data?.changes?.[0]);
     refreshKitchenBadges();
     if (session.placedForCurrentItem === 0) session.bookedCount += 1;
     session.placedForCurrentItem = normalizePantryQuantity(session.placedForCurrentItem + qty, { fallback: 0 });
-    session.remainingQty = normalizePantryQuantity(Math.max(0, session.remainingQty - qty), { fallback: 0 });
+    session.remainingQty = session.remainderUnknown ? 0
+      : normalizePantryQuantity(Math.max(0, session.remainingQty - qty), { fallback: 0 });
     return true;
   };
 
-  /** The chosen row went away on another device: stop offering it. */
+  /** The chosen row went away or changed its unit on another device: stop offering it. */
   const forgetGoneTarget = (err: unknown) => {
-    if ((err as { data?: { reason?: string } })?.data?.reason !== 'pantry_target_not_found') return;
+    const reason = (err as { data?: { reason?: string } })?.data?.reason;
+    if (reason !== 'pantry_target_not_found' && reason !== 'pantry_unit_mismatch') return;
     const choice = session.choice;
     if (choice?.kind !== 'existing') return;
     localPantry.items = localPantry.items.filter((row) => row.id !== choice.itemId);
@@ -706,7 +747,9 @@ export function openPantryTransferSteps(
       showError('');
     });
     root.querySelector('#pantry-step-unit')?.addEventListener('change', (e: Event) => {
-      session.entryUnit = (e.currentTarget as HTMLSelectElement).value;
+      setEntryUnit(session, (e.currentTarget as HTMLSelectElement).value);
+      const amount = find<HTMLInputElement>('#pantry-step-qty');
+      if (amount) amount.value = formatQty(session.entryQty);
       showError('');
       paintRows();
     });

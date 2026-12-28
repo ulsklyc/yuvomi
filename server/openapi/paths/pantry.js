@@ -160,7 +160,7 @@ function importShoppingPath() {
   return {
     post: withValidationRefusal(op({
       summary: 'Take checked shopping items into the pantry',
-      description: 'Creates or increments pantry items from the checked items of a shopping list. Does not modify the shopping list itself - clear it separately via DELETE /api/v1/shopping/{listId}/items/checked (or DELETE /api/v1/shopping/items/{itemId} per finished item). '
+      description: 'Creates or increments pantry items from the checked items of a shopping list. Does not modify the shopping list itself - clear it separately via DELETE /api/v1/shopping/{listId}/items/checked (with `ids` for single items). '
         + 'With `target_item_id`, the quantity is added directly to that specific pantry row with no name matching and no unit conversion: if the row does not exist it answers 400 (`pantry_target_not_found`), and if its unit differs from `unit` it answers 400 (`pantry_unit_mismatch`). '
         + 'With `create_new: true`, a new pantry row is always inserted without matching an existing batch. Combining `target_item_id` and `create_new: true` answers 400 (`pantry_target_conflict`). '
         + 'Without either field, an item joins an existing batch when the name (trimmed, whitespace collapsed, case-insensitive), the storage location and the unit fit - the same unit, or one that converts (g/kg, ml/l; the amount is converted into the unit of the batch) - and the best-before dates are equal or one of them is empty. '

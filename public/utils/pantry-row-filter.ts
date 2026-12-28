@@ -1,7 +1,7 @@
 /**
  * Module: Plain word filter for choosing a pantry stock row (#1630)
  * Purpose: Lists candidate pantry rows for a checked shopping item using plain
- *          word substring matching — no similarity score, no fuzzy ranking,
+ *          word substring matching - no similarity score, no fuzzy ranking,
  *          no stemming, no synonym catalogue (docs/DECISIONS.md, 7).
  * Dependencies: public/shared/ingredient-match-key.ts
  */
