@@ -497,6 +497,29 @@ test('expandRRULE: eine Ausnahme nur als alter Tag zaehlt den UTC-Tag des Vorkom
     walls('America/Chicago', occ));
 });
 
+test('expandRRULE: eine Ausnahme neben der Uhrzeit der Serie trifft das Vorkommen, das sie meint (#4076)', () => {
+  const daily = 'FREQ=DAILY;COUNT=4';
+  for (const [name, zone, start, rule, exdate, expected] of [
+    // Die Uhrzeit gibt es am Starttag nicht, die Vorkommen stehen eine Stunde daneben.
+    ['Start in der Luecke', 'Europe/Berlin', '20270328T023000', daily, ';TZID=Europe/Berlin:20270329T023000', '28,30,31'],
+    ['Start in der Luecke, UTC', 'Europe/Berlin', '20270328T023000', daily, ':20270329T003000Z', '28,30,31'],
+    ['Start in der Luecke', 'America/Chicago', '20270314T023000', daily, ';TZID=America/Chicago:20270315T023000', '14,16,17'],
+    // Hier rutscht der Start auf 23:30 des Vortags, die Ausnahme meint also den 29.
+    ['Luecke um Mitternacht', 'Asia/Beirut', '20270328T003000', daily, ';TZID=Asia/Beirut:20270330T003000', '27,28,30'],
+    // Anbieter mit festem UTC-Abstand ueber die Umstellung hinweg.
+    ['fester Abstand', 'Europe/Berlin', '20271030T003000', daily, ':20271031T223000Z', '30,31,02'],
+    ['fester Abstand, Wochentage', 'America/New_York', '20270301T233000', 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=6', ':20270316T043000Z', '01,02,08,09,16'],
+    // Mitternacht UTC als Tagesangabe.
+    ['nur der Tag, in UTC', 'America/Chicago', '20270111T090000', daily, ':20270113T000000Z', '11,12,14'],
+    ['nur der Tag, in UTC, Serie kurz daneben', 'America/Chicago', '20270111T170000', daily, ':20270113T000000Z', '11,12,14'],
+    ['Mitternacht UTC ist die Uhrzeit der Serie', 'America/Chicago', '20270111T180000', daily, ':20270113T000000Z', '11,13,14'],
+  ]) {
+    const occ = expandRRULE(googleSeries(zone, start, rule, [`EXDATE${exdate}`]), '2027-01-01', '2027-12-31');
+    const days = occ.map((/** @type {any} */ o) => wallIn(zone, o.dtstart).slice(12, 14)).join();
+    assert(days === expected, `${name}, ${zone}: ${days}`);
+  }
+});
+
 test('expandRRULE: ohne BYDAY bleiben Tag und Schluessel, die Uhrzeit haelt ueber die Umstellung (#3145)', () => {
   const ev = googleSeries('America/Chicago', '20261026T190000', 'FREQ=WEEKLY;COUNT=2');
   const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');
