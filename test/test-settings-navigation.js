@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { readFileSync } from './read-source.js';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
@@ -48,12 +50,18 @@ import {
   ensureHolidayLayerSelection,
   isHolidayCountryResolved,
   groupLookupAfterSubdivisions,
+  hasHolidayRegion,
+  holidayRegionKey,
+  holidayRegionLabel,
+  pickNextHolidayRegionColor,
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar/holiday-place.ts';
-import { createSchoolAvailabilityUpdater } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { bindHolidays, createSchoolAvailabilityUpdater, holidaysSection } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { draw } from '../public/utils/lit-draw.ts';
+import { apiStub, installGlobals, settle, withStage } from './overview-harness/stage.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { selectBudget, selectUnits } from './select-budget.js';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
@@ -1244,6 +1252,178 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: what is stored after a choice shows the bar the person asked for, and a favourite that is
+// unavailable right now keeps its place as long as there is room for it.
+test('a chosen place lands where it was chosen and unavailable favourites stay where there is room (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+    .map((orderId) => ({ orderId, enabled: true, sortable: true })));
+  const [LAMP, FAN] = ['third-party-lamp', 'third-party-fan'];
+  /** @type {[string[], number, string[]][]} */
+  const cases = [
+    [[LAMP, 'tasks', 'kitchen'], 0, [LAMP, 'birthdays', 'kitchen']],
+    [[LAMP, 'tasks', 'kitchen'], 1, [LAMP, 'tasks', 'birthdays']],
+    [['tasks', LAMP, 'kitchen'], 1, ['tasks', LAMP, 'birthdays']],
+    [[LAMP, 'tasks', 'kitchen'], 2, ['tasks', 'kitchen', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 1, [FAN, 'tasks', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+    [['tasks', 'calendar', 'kitchen'], 1, ['tasks', 'birthdays', 'kitchen']],
+    [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+  ];
+  for (const [stored, index, expected] of cases) {
+    const shown = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    const after = placesAfterChoice(stored, rows, shown, 'birthdays');
+    assert.deepEqual(after, expected, `${stored} / ${index}`);
+    assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
+  }
+});
+
+// #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
+test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  /** @type {[string[], number, string, string[]][]} */
+  const cases = [
+    [['calendar', 'tasks', 'kitchen'], 1, 'calendar', ['birthdays', 'kitchen', 'tasks']],
+    [['calendar', 'tasks', 'kitchen'], 0, 'calendar', ['birthdays', 'tasks', 'kitchen']],
+    [['tasks', 'calendar', 'kitchen'], 1, 'birthdays', ['tasks', 'kitchen', 'calendar']],
+    [[LAMP, 'tasks', 'kitchen'], 1, 'budget', [LAMP, 'tasks', 'birthdays']],
+  ];
+  for (const [stored, index, hide, expected] of cases) {
+    const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+      .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
+    const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    setHidden(rows, hide, true);
+    const shown = mobilePlaces(chosen, rows);
+    assert.deepEqual(placesAfterChoice(stored, rows, shown, 'birthdays'), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
+  }
+});
+
+// #3860: the bar keeps its places while the rows below are sorted, also those a default filled.
+test('sorting before a choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, moveRow, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  const rows = /** @type {any[]} */ (['kitchen', 'rewards', 'notes', 'schedule']
+    .map((orderId) => ({ type: 'built-in', id: orderId, orderId, section: 1, enabled: true, sortable: true })));
+  for (const [stored, index, expected] of /** @type {[string[], number, string[]][]} */ ([
+    [[], 2, ['kitchen', 'rewards', 'schedule']],
+    [[LAMP], 1, [LAMP, 'kitchen', 'schedule']],
+  ])) {
+    const bar = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'schedule' : id));
+    const sorted = moveRow(rows, 1, 3, 1);
+    const after = placesAfterChoice(stored, sorted, bar, 'schedule');
+    assert.deepEqual(after, expected);
+    assert.equal(mobilePlaces(after, sorted)[index], 'schedule', 'the bar shows the choice on its place');
+  }
+});
+
+// #4032: a hiding is being saved, a place is chosen meanwhile, the hiding fails.
+for (const { name, preferences, toggle, choose, sort, bar, stored } of [
+  {
+    name: 'the choice keeps its place, also after sorting filled the bar differently',
+    preferences: { hidden_modules: ['calendar', 'tasks'] },
+    sort: ['schedule', 'rewards'], toggle: ['contacts', false], choose: [2, 'schedule'],
+    bar: ['kitchen', 'rewards', 'schedule'], stored: ['kitchen', 'rewards', 'schedule'],
+  },
+  {
+    name: 'a module that is hidden again is not stored as a favourite',
+    preferences: { hidden_modules: ['notes'], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['notes', true], choose: [1, 'notes'],
+    bar: ['calendar', 'tasks', 'kitchen'], stored: null,
+  },
+  {
+    name: 'a choice of another module is still stored',
+    preferences: { hidden_modules: [], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['calendar', false], choose: [0, 'health'],
+    bar: ['health', 'tasks', 'kitchen'], stored: ['health', 'tasks', 'kitchen'],
+  },
+]) {
+  test(`a hiding that fails while a place waits: ${name} (#4032)`, async () => {
+    const { render } = await import('../public/settings/pages/modules-navigation.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { window: g.window, document: g.document, api: g.__apiStub };
+    /** @type {any[]} */
+    const puts = [];
+    /** @type {(error: Error) => void} */
+    let refuse = () => {};
+    let refusing = false;
+    g.window = { yuvomi: { showToast() {} } };
+    g.document = litDocument;
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => ({ data: url === '/preferences' ? preferences : [] }),
+      put: async (/** @type {string} */ _url, /** @type {any} */ body) => {
+        puts.push(body);
+        if (refusing) { refusing = false; return new Promise((_resolve, reject) => { refuse = reject; }); }
+        return { data: { ...preferences, ...body } };
+      },
+    };
+    resetPreferencesCache();
+    const host = /** @type {any} */ (litDocument.createElement('div'));
+    const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0)); };
+    const slot = (/** @type {number} */ index) => host.querySelector(`#mobile-nav-slot-${index + 1}`);
+    const shown = () => [0, 1, 2].map((index) => [...slot(index).querySelectorAll('option')].find((o) => o.selected || o.hasAttribute('selected'))?.getAttribute('value'));
+    try {
+      await render(host, { user: { role: 'member' } });
+      const order = () => host.querySelectorAll('[data-module-order-id]').map((/** @type {any} */ row) => row.getAttribute('data-module-order-id'));
+      for (let steps = 0; sort && order().indexOf(sort[0]) > order().indexOf(sort[1]); steps += 1) {
+        assert.ok(steps < 20, 'the row moves up');
+        host.querySelector(`[data-module-order-id="${sort[0]}"] [data-module-handle]`).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+        await settle();
+      }
+      puts.length = 0;
+      refusing = true;
+      const box = host.querySelector(`[data-module-hide="${toggle[0]}"]`);
+      box.checked = toggle[1];
+      box.dispatchEvent({ type: 'change', bubbles: true });
+      await settle();
+      assert.equal(puts.length, 1, 'the hiding is on its way');
+      slot(/** @type {number} */ (choose[0])).value = choose[1];
+      slot(/** @type {number} */ (choose[0])).dispatchEvent({ type: 'change', bubbles: true });
+      refuse(new Error('offline'));
+      await settle();
+      assert.deepEqual(puts.slice(1).map((body) => body.mobile_nav_order), stored ? [stored] : []);
+      assert.deepEqual(shown(), bar);
+      assert.equal(slot(0).disabled, false, 'the places can be chosen again');
+    } finally {
+      g.window = prev.window;
+      g.document = prev.document;
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+}
+
+// #3860: a custom module without its own access gate could be listed here, and put on a place, even
+// though the person who opens this sheet may not open it at all.
+test('a custom module I may not open gets no row here (#3860)', async () => {
+  const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
+  const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };
+  try {
+    assert.ok(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), 'ohne Sperre steht die Zeile da');
+    setExtensionNavMap([{ id: 'lamp', capabilities: { permissionModuleKey: 'ext:lamp' } }]);
+    setPermissions({ modules: { 'ext:lamp': 'none' } });
+    assert.equal(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), false);
+  } finally {
+    clearPermissions();
+    setExtensionNavMap([]);
+  }
+});
+
+// navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
+// stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
+// run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
+// already uses for this file).
+test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
+  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const sortable = [');
+  assert.notEqual(start, -1, 'sortable nicht gefunden');
+  const sortableBlock = source.slice(start, source.indexOf('];', start));
+  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+});
+
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
@@ -1512,6 +1692,29 @@ test('holiday sync enables public holidays when every layer is disabled', () => 
   });
 });
 
+test('#3786: extra holiday region helpers deduplicate, label and pick unused colours', () => {
+  assert.equal(holidayRegionKey({ country: 'DE', subdivision: 'DE-BY', group: null }), 'DE|DE-BY|');
+  assert.equal(holidayRegionKey({ country: 'BE', subdivision: null, group: 'BE-FR' }), 'BE||BE-FR');
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-BY', group: null },
+  ), true);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-NW', group: null },
+  ), false);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'BE', subdivision: null, group: 'BE-FR' }],
+    { country: 'BE', subdivision: null, group: 'BE-NL' },
+  ), false);
+  assert.equal(pickNextHolidayRegionColor(['#ff3b30', '#34c759'], ['#FF3B30', '#34C759', '#0066CC']), '#0066CC');
+  assert.equal(pickNextHolidayRegionColor(['#FF3B30', '#34C759'], ['#FF3B30', '#34C759']), '#FF3B30');
+  const countries = [{ isoCode: 'DE', name: 'Deutschland' }, { isoCode: 'AT', name: 'Österreich' }];
+  assert.equal(holidayRegionLabel({ country: 'DE', subdivision: 'DE-BY', group: null }, countries), 'Deutschland · DE-BY');
+  assert.equal(holidayRegionLabel({ country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS' }, countries), 'CH · CH-BE · CH-BE-VS');
+  assert.equal(holidayRegionLabel({ country: 'AT', subdivision: null, group: null }, countries), 'Österreich');
+});
+
 test('#965: school holidays are available unless the country entry says otherwise', () => {
   const countries = [
     { isoCode: 'DE', name: 'Germany' },
@@ -1605,6 +1808,260 @@ test('#965 Review: ein bewusster Klick im entsperrten Zustand ueberlebt den naec
   apply(HOLIDAY_TEST_COUNTRIES, 'DE');
   assert.equal(c.showSchool.checked, false,
     'gemerkt wird der Stand VOR dem Sperren - nicht ein aelterer, laengst verworfener');
+});
+
+/**
+ * The holiday form as the sheet draws and wires it, on a stage in Node.
+ * @param {Record<string, unknown>} stored
+ * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void>, written: any[], answerPut: (answer: () => Promise<any>) => void }) => Promise<void>} fn
+ */
+async function withHolidayForm(stored, fn) {
+  await withStage({}, async ({ doc }) => {
+    /** @type {any[]} */
+    const written = [];
+    let answerPut = async () => /** @type {any} */ ({ data: {} });
+    const { stub } = apiStub({
+      get: (path) => {
+        if (path.endsWith('/countries')) return { data: [...HOLIDAY_TEST_COUNTRIES, { isoCode: 'GB', name: 'United Kingdom', schoolHolidays: false }] };
+        return { data: path.includes('/subdivisions/GB') ? [{ isoCode: 'GB-SCT', name: 'Scotland' }] : [] };
+      },
+      put: (_path, body) => { written.push(body); return answerPut(); },
+    });
+    /** @type {any} */
+    let dialog = null;
+    const restore = installGlobals({
+      __apiStub: stub,
+      // The stage writes `target` itself; the one of a real Event is read-only.
+      Event: class { constructor(/** @type {string} */ type, /** @type {object} */ init) { Object.assign(this, { type }, init); } },
+      __openModal: (/** @type {any} */ config) => {
+        dialog = doc.createElement('div');
+        config.mount(dialog);
+        config.onSave(dialog, { signal: new AbortController().signal });
+      },
+    });
+    try {
+      const preferences = /** @type {any} */ ({
+        holiday_show_public: true, holiday_show_school: true, holiday_public_color: '#FF3B30', holiday_school_color: '#34C759', ...stored,
+      });
+      const sheet = /** @type {any} */ (doc.createElement('div'));
+      /** @type {any} */ (doc.body).append(sheet);
+      draw(sheet, holidaysSection(preferences));
+      await bindHolidays(sheet, preferences);
+      await settle();
+      const node = (/** @type {string} */ sel) => sheet.querySelector(sel);
+      await fn({
+        node,
+        choose: async (country) => {
+          node('#holiday-country').value = country;
+          node('#holiday-country').dispatchEvent({ type: 'change' });
+          await settle();
+        },
+        save: async () => {
+          written.length = 0;
+          node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+          return written[0];
+        },
+        addExtra: async (country) => {
+          node('#holiday-extra-add-btn').click();
+          dialog.querySelector('#holiday-extra-country').value = country;
+          dialog.querySelector('#holiday-extra-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+        },
+        removeExtra: async () => { node('[data-extra-remove="0"]').click(); await settle(); },
+        written,
+        answerPut: (answer) => { answerPut = answer; },
+      });
+    } finally {
+      restore();
+    }
+  });
+}
+
+const DE_BY = { country: 'DE', subdivision: 'DE-BY', group: null, color: '#0066CC' };
+
+test('a primary country without school holidays leaves the switch to a further region that has them (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const school = form.node('#holiday-show-school');
+    assert.deepEqual([school.checked, school.disabled], [true, false], 'opened');
+    assert.equal(form.node('#holiday-school-unavailable-hint').hidden, false, 'the line still speaks of the primary country');
+    assert.equal((await form.save()).holiday_show_school, true, 'saving must not turn off the school holidays of the further region');
+  });
+});
+
+test('in every language the school holiday line names the country chosen above, not "this country" (#3993)', () => {
+  // With further regions the switch next to the line can be on, so the line must say which country it means.
+  /** @type {Record<string, string>} */
+  const above = {
+    ar: 'أعلاه', cs: 'výše', de: 'oben', el: 'παραπάνω', en: 'above', es: 'arriba', fa: 'بالا', fil: 'itaas', fr: 'ci-dessus',
+    hi: 'ऊपर', hu: 'fent', id: 'di atas', it: 'sopra', ja: '上で', ko: '위에서', nb: 'over', nl: 'hierboven', pl: 'powyżej',
+    'pt-BR': 'acima', pt: 'acima', ru: 'выше', sv: 'ovan', tr: 'yukarıda', uk: 'вище', vi: 'ở trên', 'zh-Hant': '上方', zh: '上方',
+  };
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  const silent = files.filter((name) => {
+    const { settings } = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
+    const locale = name.slice(0, -5);
+    // A language added later has no word here yet and is not judged.
+    return above[locale] && !settings.holidaySchoolUnavailable.toLocaleLowerCase(locale).includes(above[locale]);
+  });
+  assert.deepEqual(silent, []);
+});
+
+test('changing the primary country to one without school holidays keeps the setting of a further region (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.deepEqual([body.holiday_country, body.holiday_show_school], ['US', true]);
+    // Scotland and the others are no missing choice: there are no school holidays to miss.
+    await form.choose('GB');
+    assert.equal(form.node('#holiday-school-region-hint').hidden, true);
+  });
+});
+
+test('saving while the switch is locked leaves the stored value, so a region added afterwards shows what is stored (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.equal(body.holiday_country, 'US');
+    assert.ok(!('holiday_show_school' in body), 'an empty box behind a lock is no choice');
+    await form.addExtra('DE');
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [true, false]);
+    assert.equal((await form.save()).holiday_show_school, true);
+  });
+});
+
+test('without a region that has school holidays the switch stays locked, also after the last one is removed (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [] }, async (form) => {
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.removeExtra();
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+});
+
+/** The color picker of the first further region, walked with the arrow key. */
+function extraColor(/** @type {any} */ form) {
+  const list = form.node('#holiday-extra-list');
+  const swatches = () => [...list.querySelectorAll('.color-swatch')];
+  return {
+    list,
+    focused: () => swatches().indexOf(list.ownerDocument.activeElement),
+    chosen: () => swatches().findIndex((swatch) => swatch.getAttribute('aria-checked') === 'true'),
+    colorAt: (/** @type {number} */ index) => swatches()[index].dataset.color,
+    start: () => { swatches()[0].click(); },
+    press: () => { list.ownerDocument.activeElement.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }); },
+  };
+}
+const storedColor = (/** @type {any} */ body) => body.holiday_extra_regions[0].color;
+
+test('arrow keys walk through the colors of a further region, the focus stays and every step counts (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    for (const step of [1, 2, 3]) {
+      color.press();
+      await settle();
+      assert.deepEqual([color.focused(), color.chosen()], [step, step], `press ${step}`);
+      assert.equal(storedColor(form.written.at(-1)), color.colorAt(step), `press ${step} is stored`);
+    }
+
+    // Faster than the server: the last color is the one that is stored, in as few requests as possible.
+    /** @type {() => void} */
+    let answer = () => {};
+    form.answerPut(() => new Promise((resolve) => { answer = () => resolve({ data: {} }); }));
+    form.written.length = 0;
+    for (let press = 0; press < 3; press += 1) color.press();
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, true, 'removing waits for the answer');
+    form.answerPut(async () => ({ data: {} }));
+    answer();
+    await settle();
+    assert.deepEqual([color.focused(), color.chosen()], [6, 6]);
+    assert.deepEqual(form.written.map(storedColor), [color.colorAt(4), color.colorAt(6)]);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('a color that could not be stored goes back to the stored one, without losing the focus (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const stored = color.colorAt(0);
+    form.answerPut(async () => { throw new Error('down'); });
+    color.press();
+    await settle();
+    assert.equal(color.colorAt(color.chosen()), stored);
+    assert.ok(color.focused() >= 0, 'the focus stays in the picker');
+    form.answerPut(async () => ({ data: {} }));
+    await form.addExtra('US');
+    assert.equal(storedColor(form.written.at(-1)), stored, 'a later save does not carry the refused color');
+  });
+});
+
+/** Holds the next answer to a save; the ones after it come at once. */
+function holdAnswer(/** @type {any} */ form, /** @type {() => Promise<any>} */ later = async () => ({ data: {} })) {
+  /** @type {() => void} */
+  let release = () => {};
+  form.answerPut(() => {
+    form.answerPut(later);
+    return new Promise((resolve) => { release = () => resolve({ data: {} }); });
+  });
+  return () => release();
+}
+
+test('a color chosen just before the page is left is still stored (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    const last = color.colorAt(2);
+    color.list.ownerDocument.body.replaceChildren();
+    assert.equal(color.list.isConnected, false, 'reach: the page is gone');
+    release();
+    await settle();
+    assert.equal(storedColor(form.written.at(-1)), last);
+  });
+});
+
+test('a list that is drawn again while colors are stored shows the chosen color (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    // Saving the form above draws the list of further regions again.
+    const before = color.list.firstElementChild;
+    form.node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    await settle();
+    assert.notEqual(color.list.firstElementChild, before, 'reach: the list was drawn again');
+    assert.equal(color.chosen(), 2, 'while the answer is out');
+    release();
+    await settle();
+    assert.equal(color.chosen(), 2);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('the first color stored, the second refused: the first one is shown (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form, async () => { throw new Error('down'); });
+    color.press();
+    color.press();
+    release();
+    await settle();
+    assert.equal(color.chosen(), 1);
+  });
 });
 
 test('holiday country remains unresolved until discovery contains the persisted value', () => {
@@ -2102,7 +2559,7 @@ function fakeDocument() {
       focus() {},
     };
   };
-  return { createElement, documentElement: { classList: { toggle() {}, remove() {} } } };
+  return { createElement, documentElement: { classList: { toggle() {}, remove() {} }, hasAttribute: () => false } };
 }
 
 test('Standard-Erinnerungsliste: die Freigabestelle sehen nur Admins, und der Hinweis sagt, wer freigibt (#1516)', async () => {
@@ -2159,7 +2616,7 @@ test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus de
 
 const PRE_R10_LEAVES = Object.freeze({
   '/settings/personal/account': { id: 'personal-account', adminOnly: false, labelKey: 'settings.pageAccount', options: ['settings.displayNameLabel', 'settings.colorLabel', 'settings.contactDetailsLegend', 'settings.changePassword', 'settings.twoFactorTitle', 'settings.otherSessionsTitle', 'settings.oidcLinkTitle'] },
-  '/settings/personal/appearance': { id: 'personal-appearance', adminOnly: false, labelKey: 'settings.pageAppearance', options: ['settings.sectionDesign', 'settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel', 'settings.localeLabel', 'settings.dataLanguageLabel', 'settings.regionLabel', 'settings.currencyLabel', 'settings.timezoneLabel', 'settings.dateFormatLabel', 'settings.timeFormatLabel'] },
+  '/settings/personal/appearance': { id: 'personal-appearance', adminOnly: false, labelKey: 'settings.pageAppearance', options: ['settings.sectionDesign', 'settings.largeTextLabel', 'settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel', 'settings.localeLabel', 'settings.dataLanguageLabel', 'settings.regionLabel', 'settings.currencyLabel', 'settings.timezoneLabel', 'settings.dateFormatLabel', 'settings.timeFormatLabel'] },
   '/settings/personal/device': { id: 'personal-device', adminOnly: false, labelKey: 'settings.pageDevice', options: ['settings.pwaInstallTitle'] },
   '/settings/personal/notifications': { id: 'personal-notifications', adminOnly: false, labelKey: 'settings.pageNotifications', options: ['settings.pushToggleTitle', 'settings.notificationChannelsTitle'] },
   '/settings/personal/calendar': { id: 'personal-calendar', adminOnly: false, labelKey: 'settings.pageCalendarDefaults', options: ['settings.calendarAssignMeLabel', 'settings.calendarDefaultTargetLabel', 'settings.calendarDefaultRemindersLabel'] },
@@ -3971,7 +4428,7 @@ test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile pas
 test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und keine zwei gleich', async () => {
   const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/utils/region-presets.ts');
   const keeps = REGION_CODES.filter(regionKeepsLanguage).sort();
-  assert.deepEqual(keeps, ['de-CH', 'en-CA', 'en-PH', 'fil-PH', 'fr-CA'],
+  assert.deepEqual(keeps, ['ca-ES', 'de-CH', 'en-CA', 'en-PH', 'es-ES', 'fil-PH', 'fr-CA'],
     'Laender mit mehreren Voreinstellungen und die Schweiz behalten ihre Sprache');
   const dir = new URL('../public/locales/', import.meta.url);
   const locales = (await readdir(dir)).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
@@ -4355,3 +4812,171 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+test('#2359: loadSettingsSection deduplicates imports and retries after rejection', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.loadSettingsSection, 'function', 'registry must export loadSettingsSection');
+  let calls = 0;
+  let shouldFail = true;
+  const fakeModule = { render: () => {} };
+  /** @type {any} */
+  const section = {
+    id: 'test-warm-section',
+    sheetId: 'test-warm-sheet',
+    scope: 'mine',
+    adminOnly: false,
+    loader: () => {
+      calls += 1;
+      if (shouldFail) return Promise.reject(new Error('transient network error'));
+      return Promise.resolve(fakeModule);
+    },
+  };
+  await assert.rejects(() => registry.loadSettingsSection(section), /transient network error/);
+  assert.equal(calls, 1);
+
+  shouldFail = false;
+  const [first, second] = await Promise.all([
+    registry.loadSettingsSection(section),
+    registry.loadSettingsSection(section),
+  ]);
+  assert.equal(first, fakeModule);
+  assert.equal(second, fakeModule);
+  assert.equal(calls, 2, 'concurrent calls share one import after retry');
+
+  const third = await registry.loadSettingsSection(section);
+  assert.equal(third, fakeModule);
+  assert.equal(calls, 2, 'resolved import stays cached');
+});
+
+test('#2359: warmSettingsLeaf only warms visible sections for the user and swallows failures', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.warmSettingsLeaf, 'function', 'registry must export warmSettingsLeaf');
+  const mineEntry = '/api/v1/modules/assets/warm-test/mine.js';
+  registry.setExtensionSettingsModules([{
+    id: 'warm-test',
+    name: 'Warm test',
+    enabled: true,
+    status: 'enabled',
+    settings: { entry: mineEntry, sections: ['mine', 'household'] },
+  }]);
+  try {
+    const memberLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', member);
+    const adminLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', admin);
+    assert.equal(registry.settingsSheetSections(memberLeaf, member).length, 1);
+    assert.equal(registry.settingsSheetSections(adminLeaf, admin).length, 2);
+
+    // Speculative warm-up must never reject or throw for missing leaves or unreachable dynamic imports.
+    await assert.doesNotReject(async () => {
+      registry.warmSettingsLeaf('extension-warm-test', member);
+      registry.warmSettingsLeaf('does-not-exist', member);
+      registry.warmSettingsLeaf(null, member);
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  } finally {
+    registry.setExtensionSettingsModules([]);
+  }
+});
+
+test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
+  const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
+  let unrelatedStyleReads = 0;
+  let printRulesWalked = 0;
+  /**
+   * @param {Array<[string, string]>} entries
+   * @param {(() => void)} [onRead]
+   */
+  const makeStyle = (entries, onRead) => {
+    const map = new Map(entries);
+    /** @type {Record<string | number | symbol, any>} */
+    const obj = {
+      get length() { onRead?.(); return entries.length; },
+      /** @param {string} k */
+      getPropertyValue: (k) => map.get(k) ?? '',
+    };
+    entries.forEach(([k], i) => { obj[i] = k; });
+    obj[Symbol.iterator] = function* () { onRead?.(); for (const [k] of entries) yield k; };
+    return obj;
+  };
+  const fakeDoc = {
+    styleSheets: [{
+      ownerNode: null,
+      cssRules: [
+        { selectorText: '.unrelated-card', style: makeStyle([['--card-pad', '1rem']], () => { unrelatedStyleReads += 1; }) },
+        { selectorText: ':root', style: makeStyle([['--module-tasks', '#123456']]) },
+        {
+          conditionText: 'print',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#999999']]) }]; },
+        },
+        {
+          conditionText: 'screen',
+          cssRules: [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#654321']]) }],
+        },
+        {
+          conditionText: '(max-width: 639px)',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: ':root', style: makeStyle([['--module-tasks', '#000000']]) }]; },
+        },
+      ],
+    }],
+  };
+  const maps = readThemeDeclarations(/** @type {any} */ (fakeDoc));
+  assert.equal(maps.light.get('--module-tasks'), '#123456');
+  assert.equal(maps.dark.get('--module-tasks'), '#654321');
+  assert.equal(unrelatedStyleReads, 0, 'unrelated rules must not enumerate style declarations');
+  assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
+});
+
+test('#2359: the color pickers of a module are built when it opens, and only once', async () => {
+  const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
+  await withStage({}, async ({ doc }) => {
+    const root = /** @type {any} */ (doc.createElement('main'));
+    doc.body.append(root);
+    draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
+    bindModuleColors(root);
+    const toggle = root.querySelector('#module-color-tasks-toggle');
+    const panel = root.querySelector('#module-color-tasks-panel');
+    assert.ok(!panel.querySelector('#module-color-tasks-light'), 'closed: nothing is built');
+    toggle.click();
+    const light = panel.querySelector('#module-color-tasks-light');
+    assert.equal(light.value ?? light.getAttribute('value'), '#B91C1C', 'the saved tone');
+    toggle.click();
+    toggle.click();
+    assert.ok(panel.querySelector('#module-color-tasks-light') === light, 'opened again: the same picker');
+  });
+});
+
+test('#2359: later sections wait a frame only in a drill-down that is on screen', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  const { renderLeafContent } = await import('../public/settings/shell/leaf.ts');
+  // The entry cannot be imported here: every section that starts ends in its own error state.
+  registry.setExtensionSettingsModules([{ id: 'late-test', name: 'Late', enabled: true, status: 'enabled', settings: { entry: '/api/v1/modules/assets/late-test/s.js', sections: ['mine', 'household'] } }]);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, drill, visibility, search, expected] of /** @type {Array<[string, boolean, string, string, number]>} */ ([
+      ['drill-down', true, 'visible', '', 1],
+      ['any other way in', false, 'visible', '', 2],
+      ['a tab in the background', true, 'hidden', '', 2],
+      ['a deep link', true, 'visible', 'section=x', 2],
+    ])) {
+      /** @type {Function[]} */
+      const frames = [];
+      await withStage({ globals: { requestAnimationFrame: (/** @type {Function} */ fn) => frames.push(fn) } }, async ({ doc }) => {
+        Object.defineProperty(doc, 'visibilityState', { value: visibility, configurable: true });
+        const content = /** @type {any} */ (doc.createElement('main'));
+        doc.body.append(content);
+        const leaf = registry.findSettingsLeaf('/settings/modules/ext/late-test', admin);
+        const domain = registry.SETTINGS_DOMAINS.find((entry) => entry.id === leaf?.domainId);
+        const done = renderLeafContent(content, /** @type {any} */ (leaf), /** @type {any} */ (domain), admin, new URLSearchParams(search), drill ? { onFirstSection() {} } : {});
+        await settle(30);
+        const started = () => [...content.querySelectorAll('.settings-sheet-section')].filter((/** @type {any} */ host) => host.querySelector('button')).length;
+        assert.equal(started(), expected, name);
+        for (const frame of frames) frame();
+        await done;
+        assert.equal(started(), 2, `${name}: all sections in the end`);
+      });
+    }
+  } finally {
+    console.error = quiet;
+    registry.setExtensionSettingsModules([]);
+  }
+});

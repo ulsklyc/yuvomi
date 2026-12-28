@@ -13,6 +13,9 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
+import { compareNamesNoCase } from '/utils/member-order.ts';
+import { mayWritePath } from '/utils/module-access.ts';
+import { readOnly } from '../common.ts';
 import { state } from '../state.ts';
 
 type Choice = { id: number; name: string };
@@ -40,11 +43,19 @@ const KINDS = {
 
 type Kind = (typeof KINDS)[keyof typeof KINDS];
 
-/** The entry of this name, ignoring case and outer spaces, under its stored or its translated name. */
+/**
+ * The entry of this name, ignoring outer spaces and the case the server ignores
+ * (COLLATE NOCASE: A-Z only). A translated label is known to this device alone,
+ * so its case may also be folded the way the device's language does it.
+ */
 function findByName(kind: Kind, entries: Choice[], name: string): Choice | undefined {
-  const fold = (value: string) => value.trim().toLocaleLowerCase();
-  const wanted = fold(name);
-  return entries.find((entry) => fold(entry.name) === wanted || fold(kind.label(entry.name)) === wanted);
+  const wanted = name.trim();
+  const same = (value: string) => compareNamesNoCase(value.trim(), wanted) === 0;
+  return entries.find((entry) => {
+    const label = kind.label(entry.name);
+    return same(entry.name) || same(label)
+      || (label !== entry.name && label.toLocaleLowerCase() === wanted.toLocaleLowerCase());
+  });
 }
 
 async function createOrFind(kind: Kind, name: string): Promise<Choice> {
@@ -81,10 +92,14 @@ export async function createChoice(panel: HTMLElement, which: keyof typeof KINDS
   // While a request runs: saving would store the old choice, a second create would race it.
   const held = panel.querySelectorAll<HTMLButtonElement>('#pantry-save, .pantry-form__new');
   const hold = (on: boolean) => held.forEach((button) => { button.disabled = on; });
+  // Rights can change while the form or the question is open. The category list is Shopping's.
+  const denied = () => readOnly() || (which === 'category' && !mayWritePath('/shopping'));
   let draft = '';
   for (;;) {
+    if (denied()) return;
     const name = (await askOverModal(() => promptModal(t(kind.titleKey), draft)))?.trim();
     if (!name) break;
+    if (denied()) return;
     const dialog = captureModalContext();
     hold(true);
     try {

@@ -121,7 +121,8 @@ let activePageStyle: HTMLLinkElement | HTMLStyleElement | null = null;
 // in test:frontend-audit gleich mit den @import-Zeilen in public/styles/.
 const PAGE_STYLE_IMPORTS: Readonly<Record<string, string[]>> = Object.freeze({
   '/styles/budget.css': ['/styles/split-expenses.css', '/styles/subscriptions.css'],
-  '/styles/calendar.css': ['/styles/time-grid.css'],
+  '/styles/calendar.css': ['/styles/time-grid.css', '/styles/comments.css'],
+  '/styles/tasks.css': ['/styles/comments.css'],
   '/styles/dashboard.css': ['/styles/fasting-controls.css'],
   '/styles/health.css': ['/styles/fasting-controls.css'],
   '/styles/schedule.css': ['/styles/time-grid.css'],

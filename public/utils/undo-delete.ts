@@ -1,6 +1,7 @@
 /**
  * Delayed delete with an undo window, and the receipt of an action with undo.
  */
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Verzögertes Löschen mit Undo-Fenster (kanonisches Muster, Audit F-13)
@@ -101,11 +102,11 @@ export function scheduleUndoableDelete({
   // nach `duration` trotzdem, und nach dem Schliessen stand ein "Rueckgaengig"
   // da, das nichts mehr zuruecknahm. Jetzt loescht das Ende der Frist
   // (`onExpire`): mit ihr angehalten, mit ihrer Restzeit weiter. Die eigene Uhr
-  // zaehlt nur, wenn kein Toast steht, der das zusagt (keine Shell, kein Container).
-  const shown = window.yuvomi?.showToast(message, 'default', duration, undo, {
+  // zaehlt nur, wenn kein Toast steht, der das zusagt (kein Container).
+  const shown = showToast(message, 'default', duration, undo, {
     onExpire: () => { finish(); },
   });
-  if (shown !== true) entry.timer = setTimeout(() => finish(), duration);
+  if (!shown) entry.timer = setTimeout(() => finish(), duration);
 }
 
 /**
@@ -153,6 +154,6 @@ export function offerUndo({ message, undo, onError, label, duration = 5000, pend
   };
   const action = label ? { label, onClick: run } : run;
   const handle: { setMessage?: (text: string) => void } = {};
-  const shown = window.yuvomi?.showToast(message, 'default', duration, action, { scope, handle }) === true;
+  const shown = showToast(message, 'default', duration, action, { scope, handle });
   return { shown, update: (text: string) => handle.setMessage?.(text) };
 }

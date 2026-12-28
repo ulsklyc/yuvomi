@@ -25,7 +25,9 @@ import assert from 'node:assert/strict';
 global.HTMLElement = class HTMLElement {};
 
 const { foldSearchItem, installPopoverMenus, pageToolsMenuHtml, popoverMenuHtml, showPopoverMenuAt } = await import('../public/utils/popover-menu.ts');
-const { pageSourceFiles } = await import('./page-files.js');
+const { elementOf, splitTop } = await import('./css-cascade.js');
+const { inMs, motionCss } = await import('./css-motion.js');
+const { PAGES, live, withPage } = await import('./drawn-app.js');
 
 /** Kleinstes Element, das die Selektorwege des Moduls bedient. */
 function el(selector, attrs = {}) {
@@ -368,31 +370,47 @@ test('R16: beim Schliessen fallen Deckkraft und Groesse schon im beforetoggle', 
   assert.equal(menu.style.transform, '', 'die Groesse ebenso (scale 0.96)');
 });
 
-test('R14: Wachsen mit Token-Kurve, bei reduzierter Bewegung nur die Blende', async () => {
-  const { readFile } = await import('./read-source.js');
-  const { eachRule } = await import('./css-rules.js');
-  const css = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const reduce = (r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a));
-  const body = (pred) => rules.filter((r) => pred(r) && r.selector.split(',').some((s) => s.trim() === '.popover-menu')).map((r) => r.body).join(';');
-  const base = body((r) => !r.at.length);
-  assert.match(base, /transform:\s*scale\(0?\.96\)/, 'die Startgroesse');
+test('R14: Wachsen mit Token-Kurve, bei reduzierter Bewegung nur die Blende', () => {
+  const css = motionCss();
+  const menu = elementOf(`<div>${popoverMenuHtml({ id: 'x', label: 'Mehr', items: [{ action: 'a', label: 'A', icon: 'plus' }] })}</div>`, '.popover-menu');
+  /** @param {'zu' | 'auf'} stand @param {string} prop @param {string} [motion] @returns {string} */
+  const at = (stand, prop, motion = 'no-preference') => String(css.value(menu, prop, {
+    env: { media: { 'prefers-reduced-motion': motion } }, state: live(new Map([[menu, new Set(stand === 'auf' ? ['popover-open'] : [])]])),
+  }));
+  /** Was `transition` bewegt: Eigenschaft -> Rest der Angabe. @param {'zu' | 'auf'} stand @param {string} [motion] @returns {Map<string, string>} */
+  const moves = (stand, motion = 'no-preference') => new Map(splitTop(at(stand, 'transition', motion)).map((item) => { const [prop, ...rest] = splitTop(item, ' '); return [prop, rest.join(' ')]; }));
+  const ms = (/** @type {string | undefined} */ item) => inMs(String(item).split(' ')[0]);
+  const curve = css.resolve('var(--ease-out)');
+
+  assert.equal(at('zu', 'transform'), 'scale(0.96)', 'die Startgroesse');
+  assert.equal(at('zu', 'opacity'), '0', 'Ziel des Ausgangs');
+  assert.equal(at('zu', 'pointer-events'), 'none', 'das ausblendende Menue nimmt keinen Zeiger');
+  assert.notEqual(at('auf', 'pointer-events'), 'none');
   // R16: die Grundregel traegt den AUSGANG (kuerzer), `:popover-open` die Einfahrt.
-  const openBody = rules.filter((r) => !r.at.length && r.selector.trim() === '.popover-menu:popover-open').map((r) => r.body).join(';');
-  assert.match(openBody, /transition:[^;]*transform var\(--duration-md\) var\(--ease-out\)/, 'Einfahrt: Dauer und Kurve aus den Tokens');
-  assert.match(openBody, /transition:[^;]*opacity var\(--duration-md\) var\(--ease-out\)/);
-  const transitions = [...base.matchAll(/(?:^|;)\s*transition\s*:\s*([^;]+)/g)].map((m) => m[1]);
-  assert.equal(transitions.length, 2, 'zwei Deklarationen: Rueckfall ohne allow-discrete, dann die mit');
-  assert.doesNotMatch(transitions[0], /allow-discrete/, 'die erste bleibt gueltig, wo allow-discrete fehlt');
-  assert.match(transitions[1], /overlay var\(--duration-xs\) allow-discrete/, 'das Panel bleibt fuer den Ausgang im Top-Layer');
-  assert.match(transitions[1], /display var\(--duration-xs\) allow-discrete/, 'und sichtbar, bis er durch ist');
-  assert.match(transitions[1], /opacity var\(--duration-xs\) var\(--ease-out\)/, 'der Ausgang ist kuerzer als die Einfahrt und ohne Feder');
-  const closed = rules.filter((r) => !r.at.length && r.selector.trim() === '.popover-menu:not(:popover-open)').map((r) => r.body).join(';');
-  assert.match(closed, /opacity:\s*0/, 'Ziel des Ausgangs');
-  assert.match(closed, /pointer-events:\s*none/, 'das ausblendende Menue nimmt keinen Zeiger');
-  const still = body(reduce);
-  assert.match(still, /transform:\s*none/, 'reduzierte Bewegung: kein Wachsen');
-  assert.match(still, /transition:\s*opacity/, 'aber die Blende bleibt');
+  const [entry, exit] = [moves('auf'), moves('zu')];
+  assert.deepEqual([...entry.keys()].sort(), ['opacity', 'transform']);
+  for (const prop of ['opacity', 'transform']) {
+    assert.equal(entry.get(prop), `${css.resolve('var(--duration-md)')} ${curve}`, `Einfahrt ${prop}: Dauer und Kurve aus den Tokens`);
+    assert.ok(ms(exit.get(prop)) < ms(entry.get(prop)), `${prop}: der Ausgang ist kuerzer als die Einfahrt`);
+    assert.ok(exit.get(prop)?.endsWith(curve), `${prop}: der Ausgang laeuft ohne Feder`);
+  }
+  for (const leaving of [exit, moves('zu', 'reduce')]) {
+    for (const prop of ['overlay', 'display']) {
+      assert.match(String(leaving.get(prop)), /allow-discrete$/, `${prop}: das Panel bleibt fuer den Ausgang im Top-Layer und sichtbar`);
+      assert.equal(ms(leaving.get(prop)), ms(leaving.get('opacity')), `${prop}: bis die Blende durch ist`);
+    }
+  }
+  // Reduzierte Bewegung: kein Wachsen, die Blende bleibt.
+  assert.equal(at('zu', 'transform', 'reduce'), 'none');
+  for (const stand of /** @type {const} */ (['zu', 'auf'])) {
+    const moving = splitTop(at(stand, 'transition-property', 'reduce')).filter((prop) => !['overlay', 'display'].includes(prop));
+    assert.deepEqual(moving, ['opacity'], stand);
+  }
+  // Ein Browser ohne allow-discrete verwirft die Angaben damit: der Ausgang blendet trotzdem.
+  for (const rule of css.rules) rule.decls = rule.decls.filter((/** @type {any} */ decl) => !/allow-discrete/.test(decl.value));
+  const old = popoverMenuHtml({ id: 'y', label: 'Mehr', items: [] });
+  const fallback = String(css.value(elementOf(`<div>${old}</div>`, '.popover-menu'), 'transition', { state: live() }));
+  assert.deepEqual(splitTop(fallback).map((item) => item.split(' ')[0]), ['opacity', 'transform'], 'der Rueckfall ohne allow-discrete');
 });
 
 /* R16-Gesamtpruefung (2026-10-05): seit `pageToolsMenuHtml` EINEN Eintrag als
@@ -403,7 +421,7 @@ test('R14: Wachsen mit Token-Kurve, bei reduzierter Bewegung nur die Blende', as
  * Knopf im Kopf und taten nichts. Gefunden von Sonde 24 der Dokument-Guards,
  * die den Eintrag nicht mehr fand. Gegen den Stand davor rot gelaufen (Helfer
  * fehlte, fuenf Seiten fragten den Eintrag direkt). */
-test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter Knopf', async () => {
+test('R16: pageToolsActionEl trifft den Menue-Eintrag UND den direkten Knopf', async () => {
   const { pageToolsActionEl } = await import('../public/utils/popover-menu.ts');
   assert.equal(typeof pageToolsActionEl, 'function');
   const asked = [];
@@ -418,24 +436,55 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   assert.equal(pageToolsActionEl({ closest: () => null }, 'x'), null);
   assert.equal(pageToolsActionEl({}, 'x'), null, 'ein Ziel ohne closest (Textknoten) ist kein Werkzeug');
 
-  // Die Regel statt der fuenf Fundstellen: wer ein Werkzeugmenue baut, fragt den
-  // Klick ueber den Helfer. Ein `closest('.popover-menu__item[data-action...')`
-  // mit vollem Namen oder ganz ohne trifft den direkten Knopf nie; ein
-  // Praefix-Selektor (`^=`) gehoert einem Zeilenmenue und bleibt erlaubt.
-  const { readFileSync } = await import('./read-source.js');
-  const dir = new URL('../public/pages/', import.meta.url);
-  const offenders = [];
-  let carriers = 0;
-  for (const file of pageSourceFiles()) {
-    const src = readFileSync(new URL(file, dir), 'utf8');
-    if (!/pageToolsMenuHtml\(/.test(src)) continue;
-    carriers += 1;
-    for (const match of src.matchAll(/closest\(\s*['"`]\.popover-menu__item\[data-action(?:="[^"]*")?\]['"`]\s*\)/g)) {
-      offenders.push(`${file}: ${match[0]}`);
-    }
+});
+
+test('R16: jede Seite mit Werkzeugmenue hoert auf den Eintrag UND auf den direkten Knopf', async () => {
+  // Gemessen an der gezeichneten Seite: ein Klick auf ein Werkzeug, dessen
+  // `closest` mitschreibt und nichts findet. Jeder Selektor, der den Eintrag
+  // mit seinem `data-action` trifft, muss auch die andere Bauart treffen -
+  // welche dasteht, haengt an der Zahl der Eintraege (Rechte kuerzen sie).
+  /** @type {string[]} */
+  const carriers = [];
+  const offenders = new Set();
+  for (const { name } of PAGES) {
+    await withPage(name, 1280, async (container, doc) => {
+      const triggers = container.querySelectorAll('.page-tools-btn');
+      /** @type {any[]} */
+      const tools = triggers.flatMap((/** @type {any} */ btn) => {
+        const menu = btn.getAttribute('popovertarget');
+        return menu ? container.querySelectorAll(`#${menu} .popover-menu__item[data-action]`) : [btn];
+      });
+      if (!tools.length) return;
+      let asked = 0;
+      for (const tool of tools) {
+        // Beide Bauarten desselben Werkzeugs, an derselben Stelle der Seite.
+        const twins = ['popover-menu__item', 'btn page-tools-btn page-tools-btn--direct'].map((className) => {
+          const twin = doc.createElement('button');
+          twin.className = className;
+          for (const attr of ['data-action', 'data-id']) if (tool.hasAttribute(attr)) twin.setAttribute(attr, tool.getAttribute(attr));
+          tool.parentElement.append(twin);
+          return twin;
+        });
+        const [entry, direct] = twins;
+        /** @type {string[]} */
+        const selectors = [];
+        const probe = twins[0];
+        const closest = probe.closest.bind(probe);
+        probe.closest = (/** @type {string} */ selector) => { selectors.push(selector); return null; };
+        probe.dispatchEvent({ type: 'click', bubbles: true, detail: 1, button: 0 });
+        probe.closest = closest;
+        for (const selector of selectors.filter((sel) => sel.includes('data-action') && entry.closest(sel) === entry)) {
+          asked += 1;
+          if (direct.closest(selector) !== direct) offenders.add(`${name}: ${selector}`);
+        }
+        for (const twin of twins) twin.remove();
+      }
+      // Eine Seite mit eigenen Zuhoerern je Eintrag (Dokumente, Essensplan, Vorrat) fragt nicht nach dem Selektor.
+      if (asked) carriers.push(name);
+    });
   }
-  assert.ok(carriers >= 8, `nur ${carriers} Seiten mit Werkzeugmenue gelesen - der Scan hat nichts gesehen`);
-  assert.deepEqual(offenders, [],
+  assert.ok(carriers.length >= 8, `nur ${carriers.length} Seiten mit Werkzeugmenue: ${carriers.join(', ')}`);
+  assert.deepEqual([...offenders], [],
     'Diese Klick-Handler treffen nur den Menue-Eintrag. Baut das Menue einen einzigen Eintrag '
     + '(von Haus aus oder weil Rechte es kuerzen), steht dort ein Knopf, der nichts tut - '
     + '`pageToolsActionEl(e.target, name)` aus utils/popover-menu.ts nehmen.');
@@ -459,8 +508,7 @@ test('der Standard-Ausloeser traegt die Kopf-Icon-Haut (btn--secondary btn--icon
 // an den Ausloeser gerechnet. Scrollt danach die Liste (Mausrad, Trackpad,
 // Tastatur), wandert die Zeile weg und das Menue bleibt stehen - gemessen in
 // den Kontakten 4 -> 124px Abstand, "Loeschen" stand unter einer fremden
-// Zeile. iOS- und macOS-Menues schliessen, wenn der Inhalt darunter scrollt;
-// die Dokumente-Kopie (`openContextMenu`) tat das schon. Die Sonden fahren den
+// Zeile. iOS- und macOS-Menues schliessen, wenn der Inhalt darunter scrollt. Die Sonden fahren den
 // echten Handler: `scroll` steigt nicht auf, der Listener muss in der
 // Capture-Phase am Dokument haengen, damit auch der Scrollport eines Blatts
 // ihn erreicht.

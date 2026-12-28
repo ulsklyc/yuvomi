@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, captureModalContext } from '/components/modal/index.ts';
+import { beginModalOpen, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
@@ -20,6 +20,7 @@ import { reload } from '../data.ts';
 import { PageProblem, errorText, reportError, selectedMetaGone } from '../errors.ts';
 import { offerCurrentAccounts, offerCurrentMeta } from './fields.ts';
 import { missedPaymentsChoice } from './missed-payments.ts';
+import { openEarlierPaymentsDialog } from './earlier-payments.ts';
 import type { ApiErrorLike, Subscription } from '../types.ts';
 
 /** Ein Datumsfeld (yuvomi-datepicker): sein `value` ist der ISO-Tag. */
@@ -128,40 +129,43 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
 
   const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
   submit.disabled = true;
+  // Der Dialog und die Seite dieser Handlung, vor jedem await gemerkt: auch die Frage
+  // unten ist eines, und eine spaete Antwort trifft nur ihre eigenen (#3876).
+  const dialog = captureModalContext();
+  const owner = pageOwner();
+  // Read once: the answer below is about these values, and the fields stay open while it is awaited.
+  const payments = {
+    auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
+    enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
+    next_payment_date: parseDateInput(dateInput.value),
+    billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
+    cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
+    end_date: endDate,
+    occurrence_count: occurrenceCount,
+  };
   // Automatic renewal with a date before today asks first (#1233); cancelled, the form stays open.
   let missed: MissedAnswer | undefined;
   try {
-    missed = await missedPaymentsChoice({
-      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
-      enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
-      next_payment_date: parseDateInput(dateInput.value),
-      billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
-      cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
-      end_date: endDate,
-      occurrence_count: occurrenceCount,
-    }, existing);
+    missed = await missedPaymentsChoice(payments, existing, dialog);
+  } catch (err) {
+    reportError(err, { owner, dialog });
+    return;
   } finally {
     submit.disabled = false;
   }
   if (missed === null || readOnly()) return;
   submit.disabled = true;
-  // Der Dialog und die Seite dieser Handlung, vor jeder Anfrage gemerkt (reportError).
-  const dialog = captureModalContext();
-  const owner = pageOwner();
   try {
     const file = panel.querySelector<HTMLInputElement>('#subscription-logo')!.files![0];
     const logoData = searchedLogoData || (file ? await fileToDataUrl(file) : existing?.logo_data || null);
     const payload: Record<string, unknown> = {
+      ...payments,
       name: panel.querySelector<HTMLInputElement>('#subscription-name')!.value.trim(),
       description: panel.querySelector<HTMLInputElement>('#subscription-description')!.value.trim() || null,
       amount: parseAmountInput(panel.querySelector<HTMLInputElement>('#subscription-amount')!.value),
       currency: panel.querySelector<HTMLSelectElement>('#subscription-currency')!.value.trim().toUpperCase(),
-      billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
-      cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
-      next_payment_date: parseDateInput(dateInput.value),
       reminder_days: Number(panel.querySelector<HTMLInputElement>('#subscription-reminder')!.value),
       reminder_enabled: panel.querySelector<HTMLInputElement>('#subscription-reminder-enabled')!.checked,
-      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
       category_id: Number(panel.querySelector<HTMLInputElement>('#subscription-category')!.value) || null,
       payment_method_id: Number(panel.querySelector<HTMLInputElement>('#subscription-method')!.value) || null,
       website_url: existing?.website_url || null,
@@ -171,10 +175,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
       // Konto/Benutzername des Dienstes (#1004) - unverschluesselt und
       // absichtlich KEIN Passwortfeld; die Grenze steht in docs/SCOPE.md.
       account_username: panel.querySelector<HTMLInputElement>('#subscription-account')!.value.trim() || null,
-      enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
       end_type: endType,
-      end_date: endDate,
-      occurrence_count: occurrenceCount,
     };
     if (missed) payload.missed = missed;
     // Konto und Sichtbarkeit nur, wenn der Dialog sie zeigt (#1277, #1701):
@@ -184,13 +185,20 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     if (accountSelect) payload.account_id = Number(accountSelect.value) || null;
     const visibilitySelect = state.meta.budget_mode === 'personal' ? panel.querySelector<HTMLSelectElement>('#subscription-visibility') : null;
     if (visibilitySelect) payload.visibility = visibilitySelect.value === 'private' ? 'private' : 'shared';
-    if (existing) await api.put(`/budget/subscriptions/${existing.id}`, payload);
-    else await api.post('/budget/subscriptions', payload);
+    // Read before the dialog closes (#1056).
+    const addHistory = panel.querySelector<HTMLInputElement>('#subscription-add-history')!.checked;
+    const saved: { data: Subscription } = existing
+      ? await api.put(`/budget/subscriptions/${existing.id}`, payload)
+      : await api.post('/budget/subscriptions', payload);
+    // Only from this dialog: a late answer opens nothing over what came after it.
+    // From here on any other dialog and leaving the page abort it.
+    const history = addHistory && dialog.isOpen() ? beginModalOpen() : null;
     // Nur DIESEN Dialog: einen inzwischen geoeffneten anderen laesst die
     // spaete Antwort stehen (#1997).
     await closeModal({ force: true, context: dialog });
     if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     showToast(t(existing ? 'subscriptions.savedToast' : 'subscriptions.addedToast'), 'success');
+    if (history && !history.aborted) openEarlierPaymentsDialog(saved.data);
   } catch (err) {
     const goneSelect = selectedMetaGone(err);
     if (goneSelect) {

@@ -14,6 +14,8 @@
  * andere Frage und bleibt bei resolvePermissions()/deniedModules().
  */
 
+import { IMPORTED_BIRTHDAYS_SQL } from './birthday-people.ts';
+
 /**
  * Die Module, die fuer den ganzen Haushalt abgeschaltet sind.
  *
@@ -110,7 +112,8 @@ export function birthdaysSwitchedOff(database) {
  * calendar-event-reader.js und reminder-origins.js. Mitgemeint ist die
  * abgeloeste Einzelinstanz einer Serie (`recurrence_parent_id`): sie ist eine
  * eigene Zeile, auf die `birthdays` nicht zeigt, und bliebe sonst als einziger
- * Geburtstag im Kalender stehen.
+ * Geburtstag im Kalender stehen. Eine Ausnahme, die ein Sync eingelesen hat, traegt
+ * diesen Verweis nicht und wird an ihrer Kennung erkannt (IMPORTED_BIRTHDAYS_SQL, #4030).
  *
  * @param {string} alias  Alias von `calendar_events` in der Abfrage; nur aus
  *                        dem Code, nie aus einer Anfrage.
@@ -121,5 +124,5 @@ export function notBirthdayEventSql(alias = 'e') {
     SELECT 1 FROM birthdays hb
     WHERE hb.calendar_event_id IN (${alias}.id, ${alias}.recurrence_parent_id)
        OR hb.name_day_calendar_event_id IN (${alias}.id, ${alias}.recurrence_parent_id)
-  )`;
+  ) AND ${alias}.id NOT IN (SELECT be.id FROM ${IMPORTED_BIRTHDAYS_SQL})`;
 }

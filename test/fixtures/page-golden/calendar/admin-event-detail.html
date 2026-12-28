@@ -1,5 +1,6 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/auth/users 200
+# GET /api/v1/calendar/1/comments 200
 # GET /api/v1/calendar/calendars 200
 # GET /api/v1/calendar/holidays?from=2026-02-23&to=2026-04-05 200
 # GET /api/v1/calendar?from=2026-02-22&to=2026-04-06 200
@@ -626,6 +627,10 @@
                     13
                   </div>
                   <div class="month-day__event" data-id="1" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.all mxevtadmin · Zugewiesen an: member">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #059669;">
+                      </span>
+                    </span>
                     <span>
                       event.admin.all mxevtadmin
                     </span>
@@ -636,16 +641,28 @@
                     </span>
                   </div>
                   <div class="month-day__event" data-id="3" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.assignees mxevtadmin · Zugewiesen an: member">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #059669;">
+                      </span>
+                    </span>
                     <span>
                       event.admin.assignees mxevtadmin
                     </span>
                   </div>
                   <div class="month-day__event" data-id="4" data-occurrence="2026-03-13" style="--ev-color: #D97706;" title="event.member.all mxevtmember · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       event.member.all mxevtmember
                     </span>
                   </div>
                   <div class="month-day__event" data-id="7" data-occurrence="2026-03-13" style="--ev-color: #7C3AED;" title="event.child.all mxevtchild · Zugewiesen an: caregiver">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #7C3AED;">
+                      </span>
+                    </span>
                     <span>
                       event.child.all mxevtchild
                     </span>
@@ -1036,6 +1053,32 @@
           <span class="detail-row__value">
             10.03. 10:30 Uhr
           </span>
+        </div>
+      </div>
+      <div class="detail-row detail-row--multiline">
+        <i aria-hidden="true" class="detail-row__icon" data-lucide="message-square">
+        </i>
+        <div class="detail-row__text">
+          <span class="detail-row__label">
+            Kommentare
+          </span>
+          <div class="detail-row__value task-comments">
+            <div class="task-comments__list">
+              <p class="task-comments__status">
+                Noch keine Kommentare.
+              </p>
+            </div>
+            <form class="task-comments__form">
+              <div class="task-comments__field">
+                <textarea :value aria-label="Kommentare" class="input task-comment__input" maxlength="5000" placeholder="Kommentar, @ zum Erwähnen" rows="1">
+                </textarea>
+                <button aria-label="Kommentieren" class="task-comments__send" title="Kommentieren" type="submit">
+                  <i aria-hidden="true" data-lucide="arrow-up">
+                  </i>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     </div>

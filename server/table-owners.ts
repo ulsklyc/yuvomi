@@ -60,12 +60,15 @@ type Owner = (typeof OWNERS)[number];
 export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   access_permissions: 'auth', // the per-member module rights server/authorize/catalog.ts resolves
   api_tokens: 'auth',
+  birthday_people: 'calendar',
   birthdays: 'calendar',
   budget_accounts: 'budget',
   budget_categories: 'budget',
   budget_entries: 'budget',
   budget_entry_attachments: 'budget',
   budget_entry_responsibles: 'budget',
+  budget_import_fingerprints: 'budget',
+  budget_import_mappings: 'budget',
   budget_loan_payments: 'budget',
   budget_loans: 'budget',
   budget_plans: 'budget',
@@ -86,6 +89,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   calendar_pending_deletions: 'calendar',
   carddav_accounts: 'contacts',
   carddav_addressbook_selection: 'contacts',
+  comments: 'core',
   contact_addresses: 'contacts',
   contact_categories: 'contacts',
   contact_emails: 'contacts',

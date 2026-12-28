@@ -192,3 +192,18 @@ test('Zeilenregel: echte Tabellen zaehlen, FTS-Index und vom Kopf entfernte Tabe
   assert.deepEqual(lostRows(before, fp({ search_index_content: 110 }), reference), ['notes: table missing'],
     'eine Tabelle des Kopf-Schemas, die nach dem Restore fehlt, ist rot');
 });
+
+test('the demo data reminds at offsets the birthday form offers, and the mortgage is a loan taken out', async () => {
+  const query = `const db = await import(${JSON.stringify(pathToFileURL(join(ROOT, 'server', 'db.js')).href)});
+    const all = (sql) => db.get().prepare(sql).all();
+    console.log('ROWS' + JSON.stringify({ offsets: all('SELECT reminder_offset FROM birthdays').map((r) => r.reminder_offset), loans: all('SELECT title, direction FROM budget_loans') }));
+    process.exit(0);`;
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', query], {
+    cwd: join(work, 'src'), env: env({ DB_PATH: join(work, 'src', 'yuvomi.db'), DB_ENCRYPTION_KEY: CORPUS_TEST_KEY, SESSION_SECRET: 'corpus-test-session-secret' }), encoding: 'utf8', timeout: 120_000,
+  });
+  const { offsets, loans } = JSON.parse(/ROWS(.*)/.exec(run.stdout)?.[1] ?? assert.fail(run.stderr));
+  assert.ok(offsets.length >= 8 && loans.length >= 2, `${offsets.length} birthdays, ${loans.length} loans`);
+  assert.deepEqual(loans.filter((/** @type {{ title: string }} */ l) => /mortgage/i.test(l.title)).map((/** @type {{ direction: string }} */ l) => l.direction), ['borrowed'], 'the default is "lent"');
+  // '1d' stood here once: parseInt() made one minute of it, and every demo birthday reminded shortly before noon (#1160).
+  assert.deepEqual(offsets.filter((/** @type {string | null} */ o) => o != null && !['', '0', '1440', '2880', '10080'].includes(o)), []);
+});

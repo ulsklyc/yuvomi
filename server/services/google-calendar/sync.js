@@ -6,6 +6,7 @@
 
 import { createLogger } from '../../logger.js';
 import { withTx } from '../../db/tx.ts';
+import { holdGoogleComments, releaseHeldGoogleComments, returnHeldGoogleComments } from '../event-comments.ts';
 import * as outbound from '../calendar-outbound/index.js';
 import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { googleReading, isEcho } from '../outbound-echo.js';
@@ -98,7 +99,9 @@ async function runSync(conn, createCalendar) {
   // --------------------------------------------------------
   // Inbound: jeder aktivierte Kalender mit eigenem syncToken
   // --------------------------------------------------------
+  const inboundStart = new Date().toISOString();
   for (const calendarId of calendarIds) {
+    returnHeldGoogleComments(conn);
     const stillSelected = selectionWatch(conn, calendarId);
     const meta     = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     const calRefId = meta?.refId ?? null;
@@ -193,6 +196,8 @@ async function runSync(conn, createCalendar) {
       ));
     }
   }
+
+  releaseHeldGoogleComments(conn, inboundStart);
 
   // --------------------------------------------------------
   // Outbound: nur lokale Events mit explizitem Google-Ziel
@@ -346,6 +351,8 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
         const date   = originalStartDate(item);
         if (master && date) insException.run(master.id, date);
       }
+      // It may only have moved to another calendar, which then delivers it again.
+      holdGoogleComments(conn, item.id, calRefId);
       del.run(item.id, calRefId, calRefId);
       return;
     }

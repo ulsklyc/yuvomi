@@ -45,6 +45,35 @@ html {
   height: 100%;
 }
 
+/* LARGER TEXT PER MEMBER (#2886). The type scale is in rem, so raising the root
+ * raises every text role at once, and the unitless line heights follow. A
+ * percentage, so the browser's font size setting and page zoom still multiply
+ * in. Spacing, targets and @media breakpoints are px or initial-value rem and
+ * stay. Set by theme-init.js and utils/large-text.ts.
+ *
+ * The large titles keep their size (34px and 22px, here in rem of a 20px root):
+ * scaled with the rest, a module name was cut to "Kale..." at 320px. */
+html[data-large-text] {
+  font-size: var(--root-size-large);
+  --type-hero-mobile: var(--type-page-title-large);
+  --type-hero-desktop: var(--type-page-title-large);
+  --type-page-title-mobile: var(--type-page-title-large);
+  --type-page-title-desktop: var(--type-page-title-large);
+  --type-toolbar-title: var(--type-toolbar-title-large);
+
+  /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
+   * ran 5px over the screen edge. */
+  --cal-gutter-width-compact: 52px;
+}
+
+/* The names and the count badge in the tab bar keep their size too (11px and
+ * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
+ * two lines at 375px, and the badge is a fixed 18px circle. */
+html[data-large-text] .nav-bottom {
+  --type-micro: var(--type-micro-large);
+  --text-xs: var(--text-xs-large);
+}
+
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).
  * Der Browser behandelt Hangul wie chinesische Schrift und darf zwischen je zwei
  * Zeichen umbrechen; Koreanisch trennt seine Woerter aber mit Leerzeichen.
@@ -171,7 +200,7 @@ h1, h2, h3, h4, h5, h6 {
  * `--motion-fade` ab. Die Variable steht auf JEDEM Element auf 0s, damit ein
  * Kind die Abmeldung seines Elternteils nicht erbt (sonst liefe dessen
  * Transform-Transition wieder). Wer sich abmeldet, darf nur Opacity
- * uebergehen lassen - das haelt test:motion, Punkt 7. Die Abmeldungen stehen
+ * uebergehen lassen - das haelt test:motion-computed. Die Abmeldungen stehen
  * unten gesammelt, damit es EINE Liste der erlaubten Blenden gibt. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -264,7 +293,7 @@ h1, h2, h3, h4, h5, h6 {
 /* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
  *
  * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
- * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
+ * Werkzeugmenues, die Tooltips der
  * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
  * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
  * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
@@ -426,16 +455,6 @@ h1, h2, h3, h4, h5, h6 {
  * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
  * test:old-browser-fallbacks prueft die Schicht mit. */
 @layer pages {
-@supports not selector(:popover-open) {
-  .documents-context-menu.\:popover-open {
-    display: flex;
-    z-index: var(--z-top-layer);
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-}
-
 @supports not (color: color-mix(in srgb, red, red)) {
   :root .month-day__holiday,
   :root .allday-holiday {

@@ -8,12 +8,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Entering Health takes 11 requests instead of 20** (#2360). The new
+  `GET /api/v1/health/summary` answers in one request what the page asked area by area, under each
+  area's own visibility and permission rules, so a household behind one address reaches the request
+  limit later and the area list no longer waits for the slowest of several answers. Like
+  `/health/vitals` it takes the readings of a period and the newest per type (`vitals_from`,
+  `vitals_to`, `vitals_latest`) instead of the whole history.
+- **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
+  turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
+  large page titles and the tab bar keep their size), on every device where you are signed in,
+  without changing anything for other household members. The device remembers the choice so the
+  first paint already has the chosen size, also offline, and clears it on sign-out. A device that is
+  already open picks up a change made elsewhere when the app is next loaded. `GET` and
+  `PUT /api/v1/preferences` accept `large_text` (boolean, default `false`).
+- **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
+  add up to nine additional countries, subdivisions or school-holiday groups beside the existing
+  primary region, each with its own color. Each entry carries its region's short code; the same holiday
+  on the same days is one entry that names all its regions. Households with one region see no change.
+- **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
+  multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
+  with one equal-width segment per person in that member's colour (primary assignee first). The
+  edge sits inside the chip's existing box so cell height and "+N" overflow stay unchanged, and
+  it works in both desktop month chips and phone month title rows. Unassigned events show no
+  mark, and assignee names stay in the chip's `title` attribute.
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
   last time it was done. Routines have their own view in Tasks with what needs attention now, and
   are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
   task already kept in a CalDAV list cannot become one.
+- **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
+  Recording a settlement never creates a budget entry automatically. Whoever records a payment is
+  offered an optional confirmation step right after it; the receiver, the payer and whoever may
+  change the payment also find "Add as income" on it in the activity feed. Both need write access
+  to the budget and are not there for guests. Amount, date, title, category and account
+  (defaulting to the receiver's last visible manual income entry account, or their first active
+  budget account) are prefilled and editable. The income belongs to the receiver; only when that
+  is a guest it is your own. In personal budgets it starts private to them, and booking it for
+  them gives you no right to it. When you reverse the payment, their income stays. Over the API
+  you can take back one you booked yourself while it is unchanged (`remove_budget_income`);
+  otherwise the answer says `budget_income_kept`.
+  The amount is in the currency of the chosen account; the dialog says so when it differs from the
+  settlement.
+  Reversing a settlement never silently changes the budget: it offers the option to remove the
+  linked income, and if that income was edited after creation it warns and requires explicit
+  confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`
+  and rolling back the reversal atomically). New endpoints:
+  `GET /api/v1/split-expenses/groups/{id}/settlement-income-defaults` and
+  `POST /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income`.
 - **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
   "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
   together, or neither is. The group used last is preselected, also when you move a saved entry to
@@ -65,8 +113,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are. A label
+  you change in Mealie counts once Mealie reports the recipe as changed.
+- **Import a bank export file into the budget** (#1000). "Import CSV" in the menu of the transaction
+  list reads the file your bank exports, shows it before anything is saved, and lets you say which
+  column is the date, the amount (or debit and credit) and the description. The mapping is remembered
+  for the next file with the same header row and can be saved to a file and handed on. Rows you
+  imported before are skipped, a broken row does not stop the others, and the result names both. An
+  account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
+  exports is read back without any choice, as plain entries (not a restore). An amount in another
+  currency than the account is reported, not converted.
+- **For module authors: every entry of a module now gets `app`** with `navigate(path)` and
+  `showToast(message, type, duration, action)`: the page as `context.app`, a dashboard widget and a
+  settings sheet in their second argument. Until now a module could open another page or show a
+  message only through the undocumented global `window.yuvomi`. A success message that arrives
+  after the person moved on no longer appears in the next module. For a module that also runs on
+  older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
+  MODULES.md.
 
 ### Changed
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
@@ -117,7 +188,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
 
+### Deprecated
+- **For module authors: `window.yuvomi` keeps `navigate` and `showToast`; its other 17 functions are
+  deprecated and will be removed in the first minor release on or after 2027-03-30**, at least 90
+  days after this release. They are switches of the app itself, such as `setModuleOrder` or
+  `clearSession`, and were never documented. Until then each works as before and logs one warning
+  per page load that says what to use instead. For the two that stay, `context.app` is the new way.
+  `window.oikos` is the same object, and it can no longer be written to: a module that replaces a
+  function on it gets an error.
+
 ### Fixed
+- **Adding a location or category from the pantry item form** (#3923). A name that differs only in
+  capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
+  told apart the way the server does it, and after write access was taken away the form no longer
+  asks for a name.
+- **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
+  phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -140,6 +226,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
   household currency, converted at the last known exchange rate, and name the date of that rate.
   An amount without a known rate is left out and named in its own currency.
+- **Calendar, People view: focus stays on a shared event after saving it** (#3875). It jumped to the start of
+  the page, because the event stands in one column per person and nothing told the copies apart.
 - **Duplicating a calendar event keeps meeting links in the location intact** (#3935). Semicolons and commas inside a URL are no longer rewritten when the copy form opens, while multi-line plain addresses still fold cleanly.
 - **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
   outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
@@ -183,6 +271,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **A pantry step that went out as you left the page gets its own message** (#3706). If the next load
+  cannot tell whether it landed, it now says that this is unclear and asks you to check the stock,
+  apart from a step that was never written. Both kinds at once stand in one message.
 - **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
   whenever a session ends. If two tabs send the same change, the second one no longer reports it as
   not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to
@@ -196,6 +287,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **Reordering tasks right after another action no longer drops the move** (#3930). A list that was
+  still loading no longer draws the old order over the new one: it asks again once the move is saved, so
+  a task just added or ticked off shows as well. A second move after a redraw is saved too.
 - **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
   offered a reminder list for new tasks, could not load it and offered a retry that could not help.
   The field is now left out for them.

@@ -98,12 +98,18 @@ async function openReminderPage(url: string, opened: () => void): Promise<void> 
   const before = location.pathname;
   await navigate(url);
   if (call !== _lastOpened) return;
-  // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
-  if (location.pathname === before && !isPath(url, before)) return;
+  const reached = location.pathname;
+  // The page may refuse to be left (utils/leave-guard.ts), or another navigation may overtake
+  // this one, and navigate() does not say so (#3863). A page may send on to another of its own
+  // area (`/health/fasting` to `/health` without fasting): that one counts as reached.
+  if (!isPath(url, reached) && (reached === before || areaOf(url) !== areaOf(reached))) return;
   opened();
 }
 
-const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
+const isPath = (url: string, path: string): boolean => url.split(/[?#]/)[0] === path;
+
+/** `/health/fasting?tab=1` -> `health` */
+const areaOf = (url: string): string => url.split(/[/?#]/)[1] ?? '';
 
 const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
 
@@ -219,8 +225,8 @@ function createBellSvg() {
  *
  * KEINE ZAHL MEHR AN DIESER STELLE: hier stand "exakt drei", waehrend die
  * Tabelle unten laengst mehr trug - dieselbe Drift, gegen die die Modulliste
- * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt ein Guard
- * in test/test-frontend-audit.js, nicht dieser Satz.
+ * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt
+ * test:fasting-reminders, nicht dieser Satz.
  *
  * GEBURTSTAGE SPRECHEN MIT DER STIMME DES KALENDERS, und das ist richtig:
  * `syncBirthdayReminder` (server/services/birthdays.js) haengt die Erinnerung an

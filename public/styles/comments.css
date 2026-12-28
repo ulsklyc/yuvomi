@@ -1,0 +1,219 @@
+@layer pages {
+/* --------------------------------------------------------
+ * The comment thread of a record (components/comments/thread.ts): tasks (#734),
+ * calendar events (#3799). tasks.css and calendar.css both import this sheet.
+ *
+ * Bewusst keine Sprechblasen und keine Avatare in der Reihe: die Unterhaltung
+ * steht in einer Detailansicht mit zwölf anderen Zeilen, und ein Chat-Look
+ * würde sie zum lautesten Element darin machen. Was sie braucht, ist die
+ * Zuordnung (wer, wann) und Luft zwischen den Beiträgen.
+ * -------------------------------------------------------- */
+.task-comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.task-comments__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.task-comments__status {
+  margin: 0;
+  color: var(--color-text-tertiary);
+}
+
+.task-comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.task-comment + .task-comment {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.task-comment__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.task-comment__author {
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.task-comment__when {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Die Aktionen treten zurück, bis der Beitrag berührt wird - sie gehören zum
+ * eigenen Kommentar und nicht zur Unterhaltung. Auf Zeigegeräten ohne Hover
+ * (Telefon) bleiben sie sichtbar, sonst wären sie unerreichbar. */
+.task-comment__actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  /* Dauerhaft sichtbar wie jede Zeilenaktion (ignore.md, Komponenten-Kanon):
+   * bis 2026-09-26 stand der Traeger auf opacity 0 und erschien erst beim
+   * Ueberfahren - Ruhe kommt hier aus dem tertiaeren Ruhezustand von
+   * `.row-action`, nicht aus Unsichtbarkeit. */
+}
+
+/* Zeilenumbrüche des Verfassers bleiben stehen: ein Kommentar mit drei
+ * Aufzählungspunkten liest sich sonst als ein Absatz. */
+.task-comment__text {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.task-comment__mention {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+/* Die eigene Erwähnung bekommt eine Fläche: „mich hat jemand gemeint" ist der
+ * Grund, aus dem der Beitrag überhaupt gelesen wird. */
+.task-comment__mention--me {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-surface), transparent);
+}
+
+.task-comments__form,
+.task-comment__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.task-comments__field,
+.task-comment__edit {
+  position: relative;
+  width: 100%;
+}
+
+/* EIN FELD, DAS MIT DEM TEXT WAECHST (Critique R24, G2-Aufgaben-P2-2): kein
+ * Ziehgriff mehr (`resize: vertical` war ein Werkzeug fuer den Browser, nicht
+ * fuer den Kommentar), sondern eine Zeile, die beim Tippen hoeher wird und ab
+ * vier Zeilenhoehen in sich scrollt. Wo `field-sizing` fehlt (Firefox, Safari
+ * vor 26), bleibt es einzeilig und scrollt - kein Verlust, nur kein Wachsen. */
+textarea.task-comment__input {
+  width: 100%;
+  resize: none;
+  field-sizing: content;
+  min-height: var(--target-lg);
+  max-height: calc(var(--target-lg) * 4);
+}
+
+/* Leer ist das Feld EINE Zeile, auch wenn der Hinweis laenger ist als das
+ * Telefon breit (390: "Kommentar schreiben, @ erwaehnt jemanden" brach um und
+ * zog das leere Feld auf zwei Zeilen). Der Hinweis endet dann mit Ellipse;
+ * sobald getippt wird, waechst das Feld mit dem Text. */
+textarea.task-comment__input:placeholder-shown {
+  field-sizing: fixed;
+  height: var(--target-lg);
+  overflow: hidden;
+}
+
+textarea.task-comment__input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Der Senden-Pfeil steht IM Feld an der Endkante (die Bauart des Auges im
+ * Passwortfeld, layout.css `.password-toggle`): das Feld reserviert ihm den
+ * Platz, er sitzt unten, damit er beim Wachsen an der letzten Zeile bleibt. */
+.task-comments__field > .task-comment__input {
+  /* block: als inline-block liess die Textarea unter sich die Unterlaenge
+   * der Zeile stehen, und der Pfeil sass 7px unter ihrer Kante. */
+  display: block;
+  padding-inline-end: calc(var(--target-lg) + var(--space-1));
+}
+
+.task-comments__send {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-lg);
+  height: var(--target-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.task-comments__send > svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+/* Leer ist der Pfeil ruhig: er wird erst zur Einladung, wenn es etwas zu
+ * senden gibt. Bedienbar bleibt er - ein leerer Kommentar geht ohnehin nicht
+ * ab (der Submit-Handler kehrt zurueck). */
+.task-comments__field:has(> .task-comment__input:placeholder-shown) > .task-comments__send {
+  color: var(--color-text-tertiary);
+}
+
+.task-comments__send:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.task-comment__edit-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Vorschläge beim Tippen eines @. Sie liegen über dem Feld und nicht darunter:
+ * in der Detailansicht steht das Eingabefeld ganz unten, eine Liste darunter
+ * fiele aus dem sichtbaren Bereich. */
+.task-comment__suggest {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  max-width: 100%;
+  padding: var(--space-1);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.task-comment__suggest-item {
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.task-comment__suggest-item:hover,
+.task-comment__suggest-item.is-active {
+  background: var(--color-surface-2);
+}
+} /* @layer pages */
