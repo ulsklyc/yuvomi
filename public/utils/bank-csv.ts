@@ -261,11 +261,12 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const someEndShort = rowsEndEmpty && records.some((r) => r.cells.length === width - 1 && holdsDate(r.cells));
   const columns = someEndShort && (headerless || endsEmpty(header)) ? width - 1 : width;
   // Above the header, a line is a booking when it was counted as one, by its shape, or by a date
-  // where the bookings below have theirs (its amount may be unreadable).
+  // where the bookings below have theirs (its amount may be unreadable). The period of the statement
+  // is mostly narrower than the table and is none.
   const datesBelow = Array.from({ length: width }, (_, c) => c)
     .filter((c) => records.slice(at + 1).some((r) => r.cells.length > 1 && isDate((r.cells[c] ?? '').trim())));
   const isPassedOver = (record: CsvRecord) => counted.has(record) || isBooking(record.cells)
-    || (record.cells.length > 1 && datesBelow.some((c) => isDate((record.cells[c] ?? '').trim())));
+    || (record.cells.length > 1 && Math.abs(record.cells.length - width) <= 1 && datesBelow.some((c) => isDate((record.cells[c] ?? '').trim())));
   return {
     delimiter,
     header: headerless ? Array(columns).fill('') : header.slice(0, columns).map((c) => c.trim()),

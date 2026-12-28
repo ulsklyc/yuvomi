@@ -667,6 +667,15 @@ test('lines with a date and an unreadable amount above the chosen header are rep
   for (const title of ['Miete', 'Laden', 'Lohn']) assert.ok(said.includes(title), title);
 });
 
+test('the period of the statement above the table is no booking and not reported (#4022)', () => {
+  const rows = ['02.12.2026;03.12.2026;Shop 1;Food;-3,50', '04.12.2026;05.12.2026;Shop 2;Food;-4,00', '06.12.2026;07.12.2026;Shop 3;Food;-5,00'];
+  for (const preamble of [['Zeitraum;01.12.2026 - 28.12.2026'], ['Von:;01.12.2026;', 'Bis:;28.12.2026;']]) {
+    const table = readTable([...preamble, 'Buchung;Wertstellung;Text;Art;Betrag', ...rows].join('\n'), ';');
+    const parsed = mapRows(table, { ...picked(table, 4), date: 0, title: 2, dateFormat: 'dmy', decimal: ',' }, none, 'EUR');
+    assert.deepEqual([parsed.rows.length, parsed.failed], [3, []], preamble[0]);
+  }
+});
+
 test('an amount with its currency is not taken for the description', () => {
   assert.equal(guessMapping(readTable('Date;Text;Amount\n2026-01-13;Wage;+8778,52 EUR\n')).title, 1);
 });
