@@ -921,7 +921,27 @@
         "summaryTotal": "Összesen",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "körülbelül {{price}}",
-        "metaSeparator": " · "
+        "metaSeparator": " · ",
+        "toPantryStepMode": "Sorok egyenkénti kiválasztása",
+        "toPantryStepProgress": "{{current}}. tétel / {{total}}",
+        "toPantryStepSearch": "Keresés az összes készletsorban",
+        "toPantryStepCreateNew": "Új sor létrehozása",
+        "toPantryStepCreateNewHint": "Külön sort ad hozzá összevonás nélkül",
+        "toPantryStepNoMatches": "Nincs megfelelő készletsor.",
+        "toPantryStepNoExpiry": "Nincs lejárat",
+        "toPantryStepBook": "Mennyiség könyvelése",
+        "toPantryStepSkip": "Kihagyás",
+        "toPantryStepUnitMismatch": "Eltérő mértékegység",
+        "toPantryStepUnitMismatchError": "A kiválasztott sor mértékegysége {{targetUnit}}, nem {{entryUnit}}. Módosítsd az egységet, vagy hozz létre új sort.",
+        "toPantryStepSplitStatus": "{{placed}} könyvelve · {{remaining}} maradt",
+        "toPantryStepMidSplitTitle": "Kiosztatlan maradék",
+        "toPantryStepMidSplitBody": "A(z) „{{name}}” tételből {{remaining}} még nincs elhelyezve. A bevásárlási tétel egészen a befejezésig érintetlen marad.",
+        "toPantryStepMidSplitCreateNew": "Maradék új sorként",
+        "toPantryStepMidSplitClose": "Bezárás elhelyezés nélkül",
+        "toPantryStepMidSplitKeep": "Folytatás",
+        "toPantryStepBestBefore": "Lejárat (opcionális)",
+        "toPantryStepExactMatch": "Pontos egyezés",
+        "toPantryStepStillListed": "A(z) „{{name}}” bekerült a készletbe, de nem sikerült eltávolítani a bevásárlólistáról. Töröld onnan, különben újra bekerül."
     },
     "meals": {
         "ingredientCount_one": "{{count}} hozzávaló",
@@ -4143,7 +4163,12 @@
         "contactSuggestValue": "Egy névjegy ugyanezt a nevet viseli, de nincs összekapcsolva.",
         "linkContact": "Összekapcsolás",
         "linkedToast": "Összekapcsolva a névjeggyel.",
-        "errorContactLinked": "Ez a névjegy már egy másik születésnaphoz van kapcsolva."
+        "errorContactLinked": "Ez a névjegy már egy másik születésnaphoz van kapcsolva.",
+        "onlyMine": "Csak az enyéim",
+        "onlyMineEmptyTitle": "Nincs hozzád rendelt születésnap",
+        "onlyMineReset": "Összes születésnap megjelenítése",
+        "peopleForLabel": "Érinti",
+        "peopleForHint": "Mindenki továbbra is látja. Szűrésre szolgál itt és a naptárban. Hagyd üresen mindenkihez."
     },
     "recipes": {
         "mealTypeNone": "Nincs étkezés",

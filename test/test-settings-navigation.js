@@ -1252,6 +1252,101 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: what is stored after a choice shows the bar the person asked for, and a favourite that is
+// unavailable right now keeps its place as long as there is room for it.
+test('a chosen place lands where it was chosen and unavailable favourites stay where there is room (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+    .map((orderId) => ({ orderId, enabled: true, sortable: true })));
+  const [LAMP, FAN] = ['third-party-lamp', 'third-party-fan'];
+  /** @type {[string[], number, string[]][]} */
+  const cases = [
+    [[LAMP, 'tasks', 'kitchen'], 0, [LAMP, 'birthdays', 'kitchen']],
+    [[LAMP, 'tasks', 'kitchen'], 1, [LAMP, 'tasks', 'birthdays']],
+    [['tasks', LAMP, 'kitchen'], 1, ['tasks', LAMP, 'birthdays']],
+    [[LAMP, 'tasks', 'kitchen'], 2, ['tasks', 'kitchen', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 1, [FAN, 'tasks', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+    [['tasks', 'calendar', 'kitchen'], 1, ['tasks', 'birthdays', 'kitchen']],
+    [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+  ];
+  for (const [stored, index, expected] of cases) {
+    const shown = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    const after = placesAfterChoice(stored, rows, shown, 'birthdays');
+    assert.deepEqual(after, expected, `${stored} / ${index}`);
+    assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
+  }
+});
+
+// #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
+test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  /** @type {[string[], number, string, string[]][]} */
+  const cases = [
+    [['calendar', 'tasks', 'kitchen'], 1, 'calendar', ['birthdays', 'kitchen', 'tasks']],
+    [['calendar', 'tasks', 'kitchen'], 0, 'calendar', ['birthdays', 'tasks', 'kitchen']],
+    [['tasks', 'calendar', 'kitchen'], 1, 'birthdays', ['tasks', 'kitchen', 'calendar']],
+    [[LAMP, 'tasks', 'kitchen'], 1, 'budget', [LAMP, 'tasks', 'birthdays']],
+  ];
+  for (const [stored, index, hide, expected] of cases) {
+    const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+      .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
+    const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    setHidden(rows, hide, true);
+    const shown = mobilePlaces(chosen, rows);
+    assert.deepEqual(placesAfterChoice(stored, rows, shown, 'birthdays'), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
+  }
+});
+
+// #3860: the bar keeps its places while the rows below are sorted, also those a default filled.
+test('sorting before a choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, moveRow, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  const rows = /** @type {any[]} */ (['kitchen', 'rewards', 'notes', 'schedule']
+    .map((orderId) => ({ type: 'built-in', id: orderId, orderId, section: 1, enabled: true, sortable: true })));
+  for (const [stored, index, expected] of /** @type {[string[], number, string[]][]} */ ([
+    [[], 2, ['kitchen', 'rewards', 'schedule']],
+    [[LAMP], 1, [LAMP, 'kitchen', 'schedule']],
+  ])) {
+    const bar = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'schedule' : id));
+    const sorted = moveRow(rows, 1, 3, 1);
+    const after = placesAfterChoice(stored, sorted, bar, 'schedule');
+    assert.deepEqual(after, expected);
+    assert.equal(mobilePlaces(after, sorted)[index], 'schedule', 'the bar shows the choice on its place');
+  }
+});
+
+// #3860: a custom module without its own access gate could be listed here, and put on a place, even
+// though the person who opens this sheet may not open it at all.
+test('a custom module I may not open gets no row here (#3860)', async () => {
+  const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
+  const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };
+  try {
+    assert.ok(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), 'ohne Sperre steht die Zeile da');
+    setExtensionNavMap([{ id: 'lamp', capabilities: { permissionModuleKey: 'ext:lamp' } }]);
+    setPermissions({ modules: { 'ext:lamp': 'none' } });
+    assert.equal(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), false);
+  } finally {
+    clearPermissions();
+    setExtensionNavMap([]);
+  }
+});
+
+// navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
+// stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
+// run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
+// already uses for this file).
+test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
+  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const sortable = [');
+  assert.notEqual(start, -1, 'sortable nicht gefunden');
+  const sortableBlock = source.slice(start, source.indexOf('];', start));
+  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+});
+
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
