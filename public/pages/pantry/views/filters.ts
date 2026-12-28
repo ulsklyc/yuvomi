@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.ts';
 import { pantryMod, state, pendingProductDeletes } from '../state.ts';
 import { presentItems } from '../products.ts';
@@ -115,7 +116,7 @@ export function placeChips(items: PantryItem[]): Array<{ id: string; label: stri
   }
   return state.locations
     .filter((loc) => counts.has(loc.id))
-    .map((loc) => ({ id: `place:${loc.id}`, label: locationLabel(loc.name), icon: loc.icon || 'map-pin', count: counts.get(loc.id)! }));
+    .map((loc) => ({ id: `place:${loc.id}`, label: locationLabel(loc.name), icon: iconOrFallback(loc.icon, 'map-pin'), count: counts.get(loc.id)! }));
 }
 
 /**

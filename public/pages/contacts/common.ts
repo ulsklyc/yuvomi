@@ -2,6 +2,7 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import type { Contact } from './types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
@@ -47,10 +48,12 @@ export function byName(a: Contact, b: Contact) {
   return contactSortKey(a).localeCompare(contactSortKey(b));
 }
 
+export const categoryIconName = (key: string | null | undefined) => iconOrFallback(catByKey(key)?.icon, 'tag');
+
 // Liefert das Lucide-Placeholder-Markup für eine Kategorie; aria-hidden, da stets
 // von einem Text-Label begleitet. lucide.createIcons() ersetzt den Platzhalter.
 export function categoryIcon(key: string | null | undefined, sizeClass = 'icon-md') {
-  const name = catByKey(key)?.icon || 'tag';
+  const name = categoryIconName(key);
   return html`<i data-lucide=${name} class="contact-cat-icon ${sizeClass}" aria-hidden="true"></i>`;
 }
 

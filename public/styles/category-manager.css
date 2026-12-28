@@ -77,6 +77,45 @@
   height: var(--icon-sm);
 }
 
+/* The icon of a row as its button (#1991): `.row-action` gives size and states.
+ * The busy one stays focusable while its save runs. */
+.cat-row__icon-button {
+  color: var(--color-text-secondary);
+}
+
+/* A quiet disc, the neutral look of `.cat-row__mark`: it reads as a button. */
+.cat-row__icon-button > [data-icon-slot] {
+  width: var(--target-sm);
+  height: var(--target-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+}
+
+[aria-busy='true'] > [data-icon-slot] {
+  opacity: 0.4;
+}
+
+[data-icon-slot] {
+  display: grid;
+  place-items: center;
+}
+
+/* The colour mark that also opens the icon choice: a target of its own size
+ * around the small disc. */
+.cat-row__mark--wide {
+  position: relative;
+}
+
+.cat-row__mark--wide::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--space-6) - var(--target-base)) / 2);
+}
+
+.cat-row__icon-choose {
+  margin-top: var(--space-2);
+}
+
 /* Der Streifen bricht als eigene Zeile um - `.cat-row` ist eine Flex-Zeile mit
  * `flex-wrap`, dieselbe Mechanik, die die Sublist nutzt. */
 .cat-row__colors {

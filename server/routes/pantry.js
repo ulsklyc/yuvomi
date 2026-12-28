@@ -43,6 +43,7 @@ import { restoreTakenFromPantry } from '../services/pantry-take.js';
 import { todayKey as householdToday, householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { validateRequest } from '../api/validate-request.ts';
+import { categoryIconName } from '../services/icon-name.js';
 
 const router = express.Router();
 
@@ -246,7 +247,7 @@ router.post('/locations', validateRequest(), (req, res) => {
     .get(vName.value);
   if (existing) return res.status(409).json({ error: 'Storage location already exists.', code: 409, reason: 'pantry_location_exists' });
 
-  const vIcon = str(req.body.icon, 'icon', { max: MAX_SHORT, required: false });
+  const vIcon = categoryIconName(req.body.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   const maxOrder = db.get()
@@ -290,9 +291,18 @@ router.put('/locations/:locId', validateRequest(), (req, res) => {
   const loc = db.get().prepare('SELECT * FROM pantry_locations WHERE id = ?').get(vId.value);
   if (!loc) return res.status(404).json({ error: 'Storage location not found.', code: 404, reason: 'pantry_location_not_found' });
 
+  const vIcon = categoryIconName(req.body.icon, loc.icon);
+  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
+
+  // Only the icon: the stored name is not sent back and cannot undo a rename.
+  if (req.body.name === undefined && req.body.icon !== undefined) {
+    const icon = vIcon.value ?? loc.icon;
+    db.get().prepare('UPDATE pantry_locations SET icon = ? WHERE id = ?').run(icon, loc.id);
+    return res.json({ data: { ...loc, icon } });
+  }
+
   const vName = str(req.body.name, 'name', { max: MAX_SHORT });
-  const vIcon = str(req.body.icon, 'icon', { max: MAX_SHORT, required: false });
-  const errors = collectErrors([vName, vIcon]);
+  const errors = collectErrors([vName]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
   const conflict = db.get()

@@ -71,17 +71,25 @@ const listed = (values, fallback) => ({
   description: `One of ${values.map((v) => `\`${v}\``).join(', ')}; \`null\`, \`""\` or left out is \`${fallback}\`.`,
 });
 
+const NAMED_ICON = {
+  name: text(MAX_SHORT, false),
+  icon: {
+    type: ['string', 'null'],
+    maxLength: MAX_SHORT,
+    description: `A Lucide icon name, at most ${MAX_SHORT} characters as sent; \`null\`, \`""\` or left out keeps the stored one (on create: \`package\`).`,
+  },
+};
+
 const LOCATION_BODY = body({
   type: 'object',
   required: ['name'],
-  properties: {
-    name: text(MAX_SHORT, false),
-    icon: {
-      type: ['string', 'null'],
-      maxLength: MAX_SHORT,
-      description: `A Lucide icon name, at most ${MAX_SHORT} characters as sent; \`null\`, \`""\` or left out keeps the stored one (on create: \`package\`).`,
-    },
-  },
+  properties: NAMED_ICON,
+});
+
+const CATEGORY_UPDATE_BODY = body({
+  type: 'object',
+  properties: NAMED_ICON,
+  minProperties: 1,
 });
 
 /**
@@ -309,11 +317,11 @@ function placePaths() {
     '/api/v1/inventory/categories/{key}': {
       put: withValidationRefusal(op({
         summary: 'Update an inventory category',
-        description: 'Renames a category: `name` is required, `icon` optional (left out keeps the stored one). A renamed seed category is no longer translated.',
+        description: 'Takes `name`, `icon` or both. A renamed seed category is no longer translated; `icon` alone keeps it translated. The icon is a name of lowercase letters, digits and hyphens, at most 48 characters.',
         tag: 'Inventory',
         params: [stringPathParam('key', 'Category key')],
         stateChanging: true,
-        requestBody: LOCATION_BODY,
+        requestBody: CATEGORY_UPDATE_BODY,
       })),
       delete: withValidationRefusal(op({
         summary: 'Delete an inventory category',
