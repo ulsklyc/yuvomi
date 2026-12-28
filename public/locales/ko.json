@@ -4249,6 +4249,8 @@
         "logTitle": "{{name}} 먹은 것으로 기록",
         "logPortionsLabel": "먹은 인분",
         "logPersonLabel": "대상",
+        "logPersonSelf": "나",
+        "logPeopleLoadError": "기록할 수 있는 대상 목록을 불러오지 못했습니다. 이 항목은 본인에게 기록됩니다.",
         "logPortionsInvalid": "0.01인분에서 99인분까지 입력하세요.",
         "logSuccess": "{{name}}을(를) 기록했습니다",
         "logNeedsServings": "먼저 레시피를 편집해 몇 인분인지 입력하세요.",

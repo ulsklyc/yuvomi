@@ -4230,6 +4230,8 @@
         "logTitle": "Log {{name}} as eaten",
         "logPortionsLabel": "Portions eaten",
         "logPersonLabel": "For whom",
+        "logPersonSelf": "You",
+        "logPeopleLoadError": "Could not load who you can log for. This entry will be logged for you.",
         "logPortionsInvalid": "Enter from 0.01 to 99 portions.",
         "logSuccess": "{{name}} logged as eaten",
         "logNeedsServings": "Edit the recipe and enter how many servings it makes first.",

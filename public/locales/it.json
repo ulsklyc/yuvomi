@@ -4112,6 +4112,8 @@
         "logTitle": "Registra {{name}} come mangiato",
         "logPortionsLabel": "Porzioni mangiate",
         "logPersonLabel": "Per chi",
+        "logPersonSelf": "Io",
+        "logPeopleLoadError": "Impossibile caricare le persone per cui puoi registrare. Questa voce verrà registrata per te.",
         "logPortionsInvalid": "Inserisci da 0,01 a 99 porzioni.",
         "logSuccess": "{{name}} registrato come mangiato",
         "logNeedsServings": "Prima modifica la ricetta e indica quante porzioni se ne ottengono.",

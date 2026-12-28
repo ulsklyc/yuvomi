@@ -4112,6 +4112,8 @@
         "logTitle": "{{name}}を食べたものとして記録",
         "logPortionsLabel": "食べた量（人分）",
         "logPersonLabel": "対象者",
+        "logPersonSelf": "自分",
+        "logPeopleLoadError": "記録できる対象者の一覧を読み込めませんでした。この記録は自分用として保存されます。",
         "logPortionsInvalid": "0.01から99までの量を入力してください。",
         "logSuccess": "{{name}}を記録しました",
         "logNeedsServings": "先にレシピを編集して、何人分かを入力してください。",

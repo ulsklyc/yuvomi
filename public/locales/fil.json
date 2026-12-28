@@ -4249,6 +4249,8 @@
         "logTitle": "I-log ang {{name}} bilang kinain",
         "logPortionsLabel": "Mga serving na kinain",
         "logPersonLabel": "Para kanino",
+        "logPersonSelf": "Ikaw",
+        "logPeopleLoadError": "Hindi na-load kung para kanino ka puwedeng mag-log. Ita-log ito para sa iyo.",
         "logPortionsInvalid": "Maglagay ng 0.01 hanggang 99 serving.",
         "logSuccess": "Na-log ang {{name}} bilang kinain",
         "logNeedsServings": "I-edit muna ang recipe at ilagay kung ilang serving ang nagagawa nito.",

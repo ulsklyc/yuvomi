@@ -4473,6 +4473,8 @@
         "logTitle": "تسجيل {{name}} كوجبة مأكولة",
         "logPortionsLabel": "الحصص المأكولة",
         "logPersonLabel": "لمن",
+        "logPersonSelf": "أنا",
+        "logPeopleLoadError": "تعذر تحميل الأشخاص الذين يمكنك التسجيل لهم. سيتم تسجيل هذا الإدخال لك.",
         "logPortionsInvalid": "أدخل من 0.01 إلى 99 حصة.",
         "logSuccess": "تم تسجيل {{name}} كوجبة مأكولة",
         "logNeedsServings": "عدّل الوصفة أولًا وأدخل عدد الحصص التي تنتجها.",

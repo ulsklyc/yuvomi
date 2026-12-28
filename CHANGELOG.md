@@ -195,6 +195,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Recipes: "Log as eaten" always keeps "For whom" visible when caring for one person and warns when loading fails** (#3980).
+  The signed-in account is now always included in the choice even when `/family/members` does not
+  list it (using its display name from the session when available), so caring for one person offers
+  both choices and sends `user_id`. When loading `/family/members` or `/health/caregivers/me` fails,
+  the dialog shows an alert notice saying the entry will be logged for you instead of looking like
+  an account without care grants.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

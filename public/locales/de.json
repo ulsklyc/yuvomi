@@ -4249,6 +4249,8 @@
         "logTitle": "{{name}} als gegessen erfassen",
         "logPortionsLabel": "Gegessene Portionen",
         "logPersonLabel": "Für wen",
+        "logPersonSelf": "Ich",
+        "logPeopleLoadError": "Die Personenliste konnte nicht geladen werden. Dieser Eintrag wird für dich erfasst.",
         "logPortionsInvalid": "Gib 0,01 bis 99 Portionen ein.",
         "logSuccess": "{{name}} als gegessen erfasst",
         "logNeedsServings": "Bearbeite zuerst das Rezept und trage ein, wie viele Portionen es ergibt.",
