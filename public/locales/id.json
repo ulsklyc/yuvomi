@@ -4235,6 +4235,7 @@
         "logPortionsInvalid": "Masukkan 0,01 sampai 99 porsi.",
         "logSuccess": "{{name}} dicatat sebagai dimakan",
         "logNeedsServings": "Edit resepnya dulu dan isi berapa porsi yang dihasilkan.",
+        "logNeedsServingsSource": "Isi dulu di {{provider}} berapa porsi yang dihasilkan resep ini.",
         "servingsInvalid": "Bilangan bulat dari 1 sampai 99.",
         "moreDetailsHint": "Gizi, catatan, gambar, tautan",
         "servingsTimes": "× {{value}}",

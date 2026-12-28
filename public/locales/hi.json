@@ -4098,6 +4098,7 @@
         "logPortionsInvalid": "0.01 से 99 तक सर्विंग डालें।",
         "logSuccess": "{{name}} खाया हुआ दर्ज किया गया",
         "logNeedsServings": "पहले रेसिपी संपादित करें और बताएँ कि इससे कितनी सर्विंग बनती हैं।",
+        "logNeedsServingsSource": "पहले {{provider}} में बताएँ कि इस रेसिपी से कितनी सर्विंग बनती हैं।",
         "servingsInvalid": "1 से 99 तक की पूर्ण संख्या।",
         "moreDetailsHint": "पोषण, नोट, चित्र, लिंक",
         "servingsTimes": "× {{value}}",

@@ -4216,6 +4216,7 @@
         "logPortionsInvalid": "0,01 és 99 adag között adj meg értéket.",
         "logSuccess": "{{name}} elfogyasztottként rögzítve",
         "logNeedsServings": "Előbb szerkeszd a receptet, és add meg, hány adag lesz belőle.",
+        "logNeedsServingsSource": "Előbb add meg a recept adagszámát a forrásában: {{provider}}.",
         "servingsInvalid": "Egész szám 1 és 99 között.",
         "moreDetailsHint": "Tápértékek, jegyzetek, kép, hivatkozás",
         "servingsTimes": "× {{value}}",

@@ -5207,6 +5207,7 @@
         "logPortionsInvalid": "Zadejte 0,01 až 99 porcí.",
         "logSuccess": "{{name}} zapsáno jako snězené",
         "logNeedsServings": "Nejprve upravte recept a zadejte, kolik porcí z něj je.",
+        "logNeedsServingsSource": "Nejprve zadejte počet porcí tohoto receptu v aplikaci {{provider}}.",
         "servingsInvalid": "Celé číslo od 1 do 99.",
         "moreDetailsHint": "Výživové hodnoty, poznámky, obrázek, odkaz",
         "servingsTimes": "× {{value}}",

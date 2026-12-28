@@ -4098,6 +4098,7 @@
         "logPortionsInvalid": "0,01 ile 99 arasında porsiyon girin.",
         "logSuccess": "{{name}} yendi olarak kaydedildi",
         "logNeedsServings": "Önce tarifi düzenleyip kaç porsiyon çıktığını girin.",
+        "logNeedsServingsSource": "Önce tarifin kaç porsiyon çıktığını {{provider}} içinde girin.",
         "servingsInvalid": "1 ile 99 arasında bir tam sayı.",
         "moreDetailsHint": "Besin değerleri, notlar, görsel, bağlantı",
         "servingsTimes": "× {{value}}",

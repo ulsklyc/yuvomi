@@ -4235,6 +4235,7 @@
         "logPortionsInvalid": "0.01인분에서 99인분까지 입력하세요.",
         "logSuccess": "{{name}}을(를) 기록했습니다",
         "logNeedsServings": "먼저 레시피를 편집해 몇 인분인지 입력하세요.",
+        "logNeedsServingsSource": "먼저 {{provider}}에서 이 레시피가 몇 인분인지 입력하세요.",
         "servingsInvalid": "1부터 99까지의 정수입니다.",
         "moreDetailsHint": "영양 성분, 메모, 이미지, 링크",
         "servingsTimes": "× {{value}}",

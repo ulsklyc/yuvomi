@@ -4098,6 +4098,7 @@
         "logPortionsInvalid": "請輸入 0.01 到 99 份。",
         "logSuccess": "已將 {{name}} 記錄為已食用",
         "logNeedsServings": "請先編輯食譜，填寫可做幾份。",
+        "logNeedsServingsSource": "請先在 {{provider}} 填寫這份食譜可做幾份。",
         "servingsInvalid": "1 到 99 之間的整數。",
         "moreDetailsHint": "營養成分、備註、圖片、連結",
         "servingsTimes": "× {{value}}",
