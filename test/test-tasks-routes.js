@@ -371,6 +371,17 @@ test('PUT /:id: ohne assigned_to bleibt die Primaerperson, Liste fuehrt mit ihr 
   assert.deepEqual(row.assigned_users.map((u) => u.id), [BOB, ALICE], 'Liste: Primaerperson zuerst');
 });
 
+// The order after the primary person is the order of entry (#2569); the write skips
+// rows that are already there (#3981), and a new order is not "already there".
+test('PUT /:id: a new order of the same people is kept', async () => {
+  const admin = { id: ALICE, role: 'admin' };
+  const third = seedUser('order-third', 'member');
+  const created = await call('POST', '/', { as: admin, body: { title: 'Order', assigned_to: [ALICE, BOB, third] } });
+  assert.equal(created.status, 201);
+  const r = await call('PUT', `/${created.body.data.id}`, { as: admin, body: { title: 'Order', assigned_to: [ALICE, third, BOB] } });
+  assert.deepEqual(r.body.data.assigned_users.map((/** @type {{ id: number }} */ u) => u.id), [ALICE, third, BOB]);
+});
+
 test('PUT /:id: unbekannte ID → 404, ungültiger Status → 400', async () => {
   const missing = await call('PUT', '/999999', { as: { id: ALICE, role: 'admin' }, body: { title: 'X' } });
   assert.equal(missing.status, 404);
