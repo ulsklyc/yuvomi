@@ -81,11 +81,11 @@ function entryRead(): AreaRead {
   return readSummary(loadHealthSummary(overview.personId, { fresh: true }));
 }
 
-async function loadOverview(source: () => AreaRead = () => readRoute) {
+async function loadOverview(source?: () => AreaRead) {
   const startedAt = Date.now();
   const scheduleLoad = beginLoad('medSchedules');
   // After the two lines above: the summary request leaves here.
-  const read = source();
+  const read = source ? source() : readRoute;
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
