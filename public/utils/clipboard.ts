@@ -4,7 +4,7 @@
  *          is missing (plain HTTP on a home network) or refuses.
  */
 
-import { askOverModal, promptModal } from '/components/modal.js';
+import { askOverModal, promptModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { overlayHost } from '/utils/overlay-host.ts';
 import { showToast } from '/utils/toast-show.ts';

@@ -153,7 +153,7 @@ test('copying confirms, and a refused or missing clipboard still hands out the a
   });
 });
 
-test('a row of the read view carries both actions, each with its own handler, and one or none still work (#2535)', async () => {
+test('a row of the read view groups multiple actions together, leaves a single action unwrapped, and omits the wrapper with none (#2535, #3947)', async () => {
   globalThis.HTMLElement ??= /** @type {any} */ (class {});
   const { bodyEl } = await import('../public/components/detail-view/rows.ts');
   const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -161,13 +161,30 @@ test('a row of the read view carries both actions, each with its own handler, an
   try {
     const tapped = /** @type {string[]} */ ([]);
     const action = (/** @type {string} */ id) => ({ id, label: id, icon: 'copy', onClick: () => tapped.push(id) });
-    const buttons = (/** @type {any} */ value) => [.../** @type {any} */ (bodyEl({ sections: [{ label: 'Place', value: 'Berlin', action: value }] })).querySelectorAll('.detail-row__action')];
-    const both = buttons([action('map'), action('copy')]);
+    const rowOf = (/** @type {any} */ value) => /** @type {any} */ (bodyEl({ sections: [{ label: 'Place', value: 'Berlin', action: value }] })).querySelector('.detail-row');
+    const bothRow = rowOf([action('map'), action('copy')]);
+    const bothGroups = [...bothRow.querySelectorAll('.detail-row__actions')];
+    assert.equal(bothGroups.length, 1, 'multiple actions share one .detail-row__actions container');
+    assert.equal(bothGroups[0].parentElement, bothRow);
+    const both = [...bothGroups[0].querySelectorAll('.detail-row__action')];
     assert.deepEqual(both.map((b) => b.textContent.trim()), ['map', 'copy']);
+    assert.ok(both.every((b) => b.parentElement === bothGroups[0]), 'every action button sits inside the group');
     for (const button of both) button.click();
     assert.deepEqual(tapped, ['map', 'copy']);
-    assert.equal(buttons(action('map')).length, 1);
-    assert.equal(buttons(null).length, 0);
+
+    for (const singleValue of [action('map'), [action('map')], [{ id: 'bad', label: 'bad' }, action('map')], [null, action('map')]]) {
+      const singleRow = rowOf(singleValue);
+      assert.equal(singleRow.querySelector('.detail-row__actions'), null, 'a single action is not wrapped');
+      const singleButtons = [...singleRow.querySelectorAll('.detail-row__action')];
+      assert.equal(singleButtons.length, 1);
+      assert.equal(singleButtons[0].parentElement, singleRow);
+    }
+
+    for (const emptyValue of [null, undefined, [], [null], [{ id: 'bad', label: 'bad' }]]) {
+      const emptyRow = rowOf(emptyValue);
+      assert.equal(emptyRow.querySelector('.detail-row__actions'), null, 'zero actions render no wrapper');
+      assert.equal(emptyRow.querySelectorAll('.detail-row__action').length, 0);
+    }
   } finally {
     if (own) Object.defineProperty(globalThis, 'document', own);
     else Reflect.deleteProperty(globalThis, 'document');

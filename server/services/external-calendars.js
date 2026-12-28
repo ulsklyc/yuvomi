@@ -14,12 +14,25 @@ import { decodeHtmlEntities } from '../utils/html-entities.js';
 
 /**
  * Legt die Kalenderzeile an oder aktualisiert Name und Farbe.
+ * Fehlt `color` (`undefined`), bleibt die gespeicherte Farbe erhalten.
  * @param {Connection} conn
+ * @param {string|null} [color]
  * @returns {number} external_calendars.id
  */
 export function upsertExternalCalendar(conn, source, externalId, name, color) {
   // Provider-Namen können HTML-entity-encoded sein - zu Klartext normalisieren,
   // sonst escaped die UI doppelt (z. B. literales "&amp;").
+  const decodedName = decodeHtmlEntities(name);
+  if (color === undefined) {
+    const row = conn.prepare(`
+      INSERT INTO external_calendars (source, external_id, name, color)
+      VALUES (?, ?, ?, NULL)
+      ON CONFLICT(source, external_id) DO UPDATE SET
+        name = excluded.name
+      RETURNING id
+    `).get(source, externalId, decodedName);
+    return row.id;
+  }
   const row = conn.prepare(`
     INSERT INTO external_calendars (source, external_id, name, color)
     VALUES (?, ?, ?, ?)
@@ -27,6 +40,6 @@ export function upsertExternalCalendar(conn, source, externalId, name, color) {
       name  = excluded.name,
       color = excluded.color
     RETURNING id
-  `).get(source, externalId, decodeHtmlEntities(name), color);
+  `).get(source, externalId, decodedName, color);
   return row.id;
 }

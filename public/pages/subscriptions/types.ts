@@ -138,8 +138,8 @@ export interface SubscriptionsPageState {
   budgetMonthStart: number;
 }
 
-/** The handle of the open dialog (captureModalContext() of components/modal.js). */
-export type ModalContext = ReturnType<typeof import('/components/modal.js').captureModalContext>;
+/** The handle of the open dialog (captureModalContext() of components/modal/). */
+export type ModalContext = ReturnType<typeof import('/components/modal/index.ts').captureModalContext>;
 
 /** The page instance an answer belongs to (pageOwner()). */
 export interface PageOwner {

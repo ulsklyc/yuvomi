@@ -927,3 +927,54 @@ test('R22 D9: die Summe aller Gruppen nennt nur die Richtung, die nicht null ist
     Object.assign(split.state, vorher);
   }
 });
+
+test('Einnahme (#2593): kein "Als Einnahme", wo schon eine verknuepft ist, die man nicht lesen darf', () => {
+  const vorher = { ...split.state };
+  try {
+    const knopf = (/** @type {Record<string, unknown>} */ extra) => {
+      Object.assign(split.state, { activity: [zahlung(1, 7, extra)], activityCursor: null, activityLoadingMore: false, groupStatus: 'active' });
+      return /data-add-settlement-income="7"/.test(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())));
+    };
+    assert.equal(knopf({ can_add_income: true }), true);
+    // Wer an der Zahlung nicht beteiligt ist und sie nicht aendern darf, bekommt keinen Knopf.
+    assert.equal(knopf({ can_add_income: false }), false);
+    assert.equal(knopf({ budget_income_recorded: true, can_add_income: false }), false);
+    // Das Abzeichen bleibt: wer fuer jemand anderen gebucht hat, saehe sonst gar nichts.
+    assert.match(markupOf(split.renderActivity()), /split-activity-income">splitExpenses\.settlementIncomeLinked</);
+    knopf({});
+    assert.doesNotMatch(markupOf(split.renderActivity()), /split-activity-income/);
+  } finally { Object.assign(split.state, vorher); }
+});
+
+test('Storno: hat der Empfaenger die Einnahme inzwischen geaendert, sagt die Seite, dass sie bleibt', async () => {
+  const income = { id: 3, title: 'Rueckzahlung', amount: 20, currency: 'EUR', date: '2026-09-20', edited: false, can_remove: true };
+  const g = /** @type {any} */ (globalThis);
+  const antworten = [{ budget_income_kept: true }, { budget_income_removed: true }];
+  for (const data of antworten) {
+    const b = buehne({ activity: [zahlung(1, 7, { budget_income: income })], cursor: null, antwort: () => ({ data: [] }) });
+    /** @type {unknown[][]} */
+    const hinweise = [];
+    const fenster = g.window;
+    g.window = { ...(fenster ?? {}), yuvomi: { showToast: (/** @type {unknown[]} */ ...a) => hinweise.push(a) } };
+    g.__apiStub.post = async (/** @type {string} */ path, /** @type {unknown} */ body) => { b.posts.push([path, body]); return { data }; };
+    g.__openModal = (/** @type {any} */ opts) => {
+      /** @type {Record<string, (e: unknown) => void>} */
+      const form = {};
+      const formular = { querySelector: () => ({ checked: true }), addEventListener: (/** @type {string} */ typ, /** @type {any} */ fn) => { form[typ] = fn; } };
+      opts.onSave({ querySelector: (/** @type {string} */ sel) => (sel === '#split-reverse-income-form' ? formular : { addEventListener() {} }) });
+      form.submit({ type: 'submit', preventDefault() {} });
+    };
+    try {
+      await split.onActivityClick(/** @type {any} */ (klickAus(b.box.html, 'data-reverse-settlement="7"')));
+      assert.deepEqual(b.posts, [['/split-expenses/groups/2/settlements/7/reverse', { remove_budget_income: true }]]);
+      if ('budget_income_kept' in data) {
+        assert.equal(hinweise.length, 1);
+        assert.match(String(hinweise[0][0]), /^splitExpenses\.reverseLinkedIncomeReadOnly.*Rueckzahlung/);
+      } else assert.deepEqual(hinweise, []);
+    } finally {
+      delete g.__openModal;
+      if (fenster === undefined) delete g.window; else g.window = fenster;
+      b.abbauen();
+    }
+  }
+});
