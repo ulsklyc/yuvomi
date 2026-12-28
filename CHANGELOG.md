@@ -189,9 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A CalDAV account whose sign-in the server refuses no longer looks connected** (#3530). Its card says that the last run
-  failed and why, separately for calendars and reminder lists, and also when only one calendar could not be
-  read. "Sync now" no longer reports success when the account failed.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
