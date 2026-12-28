@@ -6868,6 +6868,8 @@
         "takenNothing": "Tidak ada yang tersisa dari \"{{name}}\".",
         "parkedStepDropped": "Perubahan Anda pada \"{{name}}\" belum terkonfirmasi. Silakan periksa stok.",
         "parkedStepsDropped": "Perubahan Anda pada {{names}} belum terkonfirmasi. Silakan periksa stok.",
+        "parkedStepUnclear": "Belum jelas apakah perubahan Anda pada \"{{name}}\" diterapkan. Silakan periksa stok.",
+        "parkedStepsUnclear": "Belum jelas apakah perubahan Anda pada {{names}} diterapkan. Silakan periksa stok.",
         "stepDropped": "Perubahan Anda pada \"{{name}}\" belum terkonfirmasi. Silakan periksa stok.",
         "toShoppingAll": "Semua ke daftar belanja",
         "bulkPillLabel": "{{count}} item hampir habis",

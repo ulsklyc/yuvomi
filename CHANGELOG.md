@@ -156,6 +156,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
   household currency, converted at the last known exchange rate, and name the date of that rate.
   An amount without a known rate is left out and named in its own currency.
+- **Calendar, People view: focus stays on a shared event after saving it** (#3875). It jumped to the start of
+  the page, because the event stands in one column per person and nothing told the copies apart.
 - **Duplicating a calendar event keeps meeting links in the location intact** (#3935). Semicolons and commas inside a URL are no longer rewritten when the copy form opens, while multi-line plain addresses still fold cleanly.
 - **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
   outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
@@ -199,6 +201,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **A pantry step that went out as you left the page gets its own message** (#3706). If the next load
+  cannot tell whether it landed, it now says that this is unclear and asks you to check the stock,
+  apart from a step that was never written. Both kinds at once stand in one message.
 - **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
   whenever a session ends. If two tabs send the same change, the second one no longer reports it as
   not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to

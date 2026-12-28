@@ -6868,6 +6868,8 @@
         "takenNothing": "Nem maradt semmi ebből: „{{name}}”.",
         "parkedStepDropped": "A(z) „{{name}}” módosítása nem lett megerősítve. Kérlek, ellenőrizd a készletet.",
         "parkedStepsDropped": "Ezeknek a módosítása nem lett megerősítve: {{names}}. Kérlek, ellenőrizd a készletet.",
+        "parkedStepUnclear": "Nem egyértelmű, hogy a(z) „{{name}}” módosítása érvénybe lépett-e. Kérlek, ellenőrizd a készletet.",
+        "parkedStepsUnclear": "Nem egyértelmű, hogy ezeknek a módosítása érvénybe lépett-e: {{names}}. Kérlek, ellenőrizd a készletet.",
         "stepDropped": "A(z) „{{name}}” módosítása nem lett megerősítve. Kérlek, ellenőrizd a készletet.",
         "toShoppingAll": "Mindent a bevásárlólistára",
         "bulkPillLabel": "{{count}} elem majdnem elfogyott",

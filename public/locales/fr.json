@@ -6868,6 +6868,8 @@
         "takenNothing": "Il ne restait rien de « {{name}} ».",
         "parkedStepDropped": "Votre modification de « {{name}} » n’a pas été confirmée. Veuillez vérifier le stock.",
         "parkedStepsDropped": "Vos modifications de {{names}} n’ont pas été confirmées. Veuillez vérifier le stock.",
+        "parkedStepUnclear": "On ne sait pas si votre modification de « {{name}} » a été appliquée. Veuillez vérifier le stock.",
+        "parkedStepsUnclear": "On ne sait pas si vos modifications de {{names}} ont été appliquées. Veuillez vérifier le stock.",
         "stepDropped": "Votre modification de « {{name}} » n’a pas été confirmée. Veuillez vérifier le stock.",
         "toShoppingAll": "Tout mettre sur la liste de courses",
         "bulkPillLabel": "{{count}} articles presque épuisés",

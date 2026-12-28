@@ -6868,6 +6868,8 @@
         "takenNothing": "Det var ikke noe igjen av «{{name}}».",
         "parkedStepDropped": "Endringen din på «{{name}}» ble ikke bekreftet. Sjekk beholdningen.",
         "parkedStepsDropped": "Endringene dine på {{names}} ble ikke bekreftet. Sjekk beholdningen.",
+        "parkedStepUnclear": "Det er uklart om endringen din på «{{name}}» ble utført. Sjekk beholdningen.",
+        "parkedStepsUnclear": "Det er uklart om endringene dine på {{names}} ble utført. Sjekk beholdningen.",
         "stepDropped": "Endringen din på «{{name}}» ble ikke bekreftet. Sjekk beholdningen.",
         "toShoppingAll": "Legg alt i handlelisten",
         "bulkPillLabel": "{{count}} varer er snart tomme",
