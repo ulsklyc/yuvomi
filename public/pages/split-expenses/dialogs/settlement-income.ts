@@ -4,16 +4,9 @@
  */
 
 import { api } from '/api.js';
-import {
-  openModal as openSharedModal,
-  closeModal,
-  reportFieldErrors,
-  constraintErrors,
-  refocusAfterRender,
-  captureModalContext,
-  beginModalOpen,
-  isOwnModalOpen,
-} from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
@@ -21,8 +14,8 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { state, splitHooks } from '../state.ts';
-import { dialogBody, isSplitGuest, paymentParams, readOnly } from '../common.ts';
+import { splitHooks } from '../state.ts';
+import { dialogBody, isSplitGuest, loadedGroupId, paymentParams, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, rejectSplitAmount } from './split-form.ts';
 import type { Settlement } from '../types.ts';
@@ -43,10 +36,10 @@ interface IncomeDefaults {
  * `justSaved`: the step follows a payment that is already stored. When it cannot
  * load, the user hears that the payment is saved; the global handler's error
  * would read as a failed payment and invite a second booking.
+ * `groupId`: the group of the payment; by then another one may be open.
  */
-export async function openSettlementIncomeModal(settlement: Settlement, { justSaved = false }: { justSaved?: boolean } = {}) {
-  if (readOnly() || isSplitGuest() || !state.activeGroupId || !settlement?.id) return;
-  const groupId = state.activeGroupId;
+export async function openSettlementIncomeModal(settlement: Settlement, { justSaved = false, groupId = loadedGroupId() }: { justSaved?: boolean; groupId?: number | null } = {}) {
+  if (readOnly() || isSplitGuest() || !groupId || !settlement?.id) return;
   const signal = beginModalOpen();
   const payeeQuery = settlement.payee_id != null ? `?payee_id=${encodeURIComponent(String(settlement.payee_id))}` : '';
   let defaultsRes;
@@ -123,7 +116,7 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
         };
         const dialog = captureModalContext();
         await api.post(`/split-expenses/groups/${groupId}/settlements/${settlement.id}/budget-income`, payload);
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await refreshDashboard();
         await loadGroupData();

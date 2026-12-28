@@ -2,7 +2,7 @@ import { op, idParam, DOCUMENT_LINKS_READ_NOTE, withCaseReasons, withValidationR
 import { MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
-  CATEGORIES, FAMILY_ROLES, FREQUENCIES, GROUP_ROLES, GROUP_STATUSES, GROUP_TYPES, MAX_CURSOR_TEXT, MAX_GUEST_EMAIL, MAX_GUEST_NAME,
+  CATEGORIES, FAMILY_ROLES, FREQUENCIES, GROUP_ROLES, GROUP_STATUSES, GROUP_TYPES, MAX_CURSOR_TEXT, MAX_EXCHANGE_SNAPSHOT, SERIES_START_PATTERN, MAX_GUEST_EMAIL, MAX_GUEST_NAME,
   MAX_GUEST_PHONE, MISSED_MODES, SPLIT_METHODS,
 } from '../../services/split-expense-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS } from '../array-limits.js';
@@ -10,11 +10,11 @@ import { TEXT } from '../lenient-query.js';
 
 // Betraege im Request (#1607): eine Regel fuer Ausgabe, Genau-Anteil und Zahlung,
 // durchgesetzt in parseMoneyToMinor().
-const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use cannot be deleted. `category` is the older split-expense category and is kept as it was.';
+const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use, and a subcategory that split expenses still use, cannot be deleted. The subcategory of a subscription category goes with that category, and the expenses lose it. A single expense may also carry `budget_subcategory`, a subcategory of that category; recurring expenses have none. `category` is the older split-expense category and is kept as it was.';
 const AMOUNT_NOTE = 'Amounts are decimal strings with a dot (`"12.50"`, not a number), with at most the currency\'s decimal places, and must be greater than zero: `0`, `-0` and negative values are answered with `400`.';
 const EXACT_SPLIT_NOTE = 'With `split_method: "exact"`, every participant needs a `splits[].amount` under the same rule, and the shares must add up to the expense amount.';
 const RECURRING_SPLIT_NOTE = 'The split is checked when the recurring expense is created, by the same rule as a single expense: `payer_id` and every entry of `participants` must be members of the group, `exact` amounts must add up to the amount, `percentage` values to 100, and `shares` must be positive integers up to 1000000. Anything else is answered with `400` and nothing is stored.';
-const RECURRING_VIEW_NOTE = 'Active ones first, then by `next_run_date`. Besides its columns every recurring expense carries: `payer_name`; `participants` and `splits`, the stored split as input (what `split_snapshot` holds; a legacy snapshot that is a list of finished shares gives its people as `participants`); `blocked_reason`, why the hourly run would pause it on its next date (`split_invalid`: the stored split cannot be booked, `not_a_member`: the payer or a participant is no longer a member of the group) or null, measured against the current state with the run\'s own check; `can_edit`, whether the caller may update, delete, pause and resume it (group owner/admin or whoever created it); `failed_at`, when the hourly run first failed to book it for an unexpected reason (an ISO timestamp, or null): such a recurring expense is not paused and is retried every hour; a booking, an update or a pause for a known reason clears it; and, on a paused one, `missed_count` and `resume_date`: how many dates a resume without `missed: "book"` skips and the date it lands on (0 and null while it is active).';
+const RECURRING_VIEW_NOTE = 'Active ones first, then by `next_run_date`. Besides its columns every recurring expense carries: `payer_name`; `participants` and `splits`, the stored split as input (what `split_snapshot` holds; a legacy snapshot that is a list of finished shares gives its people as `participants`); `blocked_reason`, why the hourly run would pause it on its next date (`split_invalid`: the stored split cannot be booked, `not_a_member`: the payer or a participant is no longer a member of the group, `former_member`: the account of the payer or of a participant is deactivated) or null, measured against the current state with the run\'s own check; `can_edit`, whether the caller may update, delete, pause and resume it (group owner/admin or whoever created it); `failed_at`, when the hourly run first failed to book it for an unexpected reason (an ISO timestamp, or null): such a recurring expense is not paused and is retried every hour; a booking, an update or a pause for a known reason clears it; and, on a paused one, `missed_count` and `resume_date`: how many dates a resume without `missed: "book"` skips and the date it lands on (0 and null while it is active).';
 const RECURRING_PAST_DATE_NOTE = 'A `next_run_date` before today can be answered with `missed` (#1748), the same choice a resume takes: `skip` stores the first date of the series that is not before today, counted from the given date in whole intervals exactly as the hourly run counts (with the `anchor_day` of the given date), so nothing is booked for the past; `book` keeps the date, and the hourly run then books every missed date, one per run, each with its original date. Without `missed` the date is kept, as before this option existed. "Today" is the day in the household time zone; a date that is today is not missed. On an update `missed` only applies when the call changes `next_run_date`. Anything other than `skip` or `book` is refused with 400 and `reason: "invalid_missed"`, and nothing is stored.';
 const RECURRING_ANCHOR_NOTE = 'Every recurring expense carries `anchor_day`, the day of the month it is meant for (1-31), taken from the first `next_run_date` when it is created and again whenever an update changes `next_run_date` or `frequency`; it cannot be set directly. Monthly and yearly steps clamp to the last day of a shorter month and return to the anchor where the month has it: a series on the 31st books on 28 or 29 February and on 31 March, a yearly one from 29 February books on 28 February and on 29 February again in a leap year. Weekly series step by seven days.';
 
@@ -116,6 +116,19 @@ const balancesResponse = {
         },
       },
     },
+  },
+};
+
+// The `data` of the JSON export (#2591).
+const exportDataSchema = {
+  type: 'object',
+  required: ['group', 'participants', 'expenses', 'settlements', 'recurring'],
+  properties: {
+    group: { type: 'object', additionalProperties: true },
+    participants: { type: 'array', items: { type: 'object', additionalProperties: true }, description: '`id`, `name`, `guest`, `role` (`null` for a former member).' },
+    expenses: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    settlements: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    recurring: { type: 'array', items: { type: 'object', additionalProperties: true } },
   },
 };
 
@@ -273,11 +286,16 @@ const BUDGET_CATEGORY = {
   description: 'A key from `GET /api/v1/budget/categories` of type `expense`, `null` or `""` for none. An unknown key answers 400 with `reason: "unknown_budget_category"`.',
 };
 
+const BUDGET_SUBCATEGORY = {
+  type: ['string', 'null'],
+  description: 'A subcategory key of `budget_category` (`GET /api/v1/budget/meta`), `null` or `""` for none. A key that does not belong to the category, or one without a category, answers 400 with `reason: "unknown_budget_subcategory"`.',
+};
+
 /** The largest weight of one person with `split_method: "shares"`. */
 const MAX_SHARES = 1_000_000;
 
 /** One entry of `splits`: the person and the one value its split method reads. */
-const SPLIT_ENTRY = {
+export const SPLIT_ENTRY = {
   type: 'object',
   properties: {
     user_id: bodyId('The participant.'),
@@ -329,8 +347,8 @@ function expenseProperties({ update = false } = {}) {
     exchange_snapshot: {
       type: ['object', 'null'],
       description: update
-        ? `An object the client wants kept with the expense (exchange rate and source); stored as sent, \`null\` for none. Any other JSON value (\`false\`, \`0\`, \`""\`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and \`false\`, \`0\` and \`""\` as none. ${wasReset('cleared the stored one')}`
-        : 'An object the client wants kept with the expense (exchange rate and source); stored as sent. `null` or left out: none. Any other JSON value (`false`, `0`, `""`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and `false`, `0` and `""` as none.',
+        ? `An object the client wants kept with the expense (exchange rate and source); stored as sent, at most ${MAX_EXCHANGE_SNAPSHOT} characters as JSON (a larger one already stored may be sent back unchanged), \`null\` for none. Any other JSON value (\`false\`, \`0\`, \`""\`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and \`false\`, \`0\` and \`""\` as none. ${wasReset('cleared the stored one')}`
+        : `An object the client wants kept with the expense (exchange rate and source); stored as sent, at most ${MAX_EXCHANGE_SNAPSHOT} characters as JSON. ` + '`null` or left out: none. Any other JSON value (`false`, `0`, `""`, a string, a number, an array) is refused since v2.94 (#2810); up to v2.93 it was stored as sent, and `false`, `0` and `""` as none.',
     },
     payer_id: bodyId(update ? 'Who paid; left out: the stored payer.' : 'Who paid; left out: the caller.'),
     split_method: oneOf(SPLIT_METHODS, update ? `How the amount is split. ${wasReset('split it `equal`')}` : 'How the amount is split; left out: `equal`.'),
@@ -350,6 +368,7 @@ function expenseProperties({ update = false } = {}) {
       ? oneOf(CATEGORIES, 'The older split-expense category. Left out or `null`: the stored one.', { nullable: true })
       : oneOf(CATEGORIES, 'The older split-expense category; left out: `general`.'),
     budget_category: update ? { ...BUDGET_CATEGORY, description: `${BUDGET_CATEGORY.description} Left out: the stored one.` } : BUDGET_CATEGORY,
+    budget_subcategory: update ? { ...BUDGET_SUBCATEGORY, description: `${BUDGET_SUBCATEGORY.description} Left out: the stored one while the category stays, otherwise none.` } : BUDGET_SUBCATEGORY,
     expense_date: {
       type: 'string',
       description: update
@@ -389,7 +408,7 @@ const RECURRING_CREATE = {
     category: oneOf(CATEGORIES, 'The older split-expense category; left out: `general`.'),
     budget_category: BUDGET_CATEGORY,
     frequency: oneOf(FREQUENCIES, 'The rhythm of the series.'),
-    next_run_date: { type: 'string', description: '`YYYY-MM-DD` of the first date; left out or `""`: today in the household time zone.' },
+    next_run_date: { type: 'string', pattern: SERIES_START_PATTERN, description: '`YYYY-MM-DD` of the first date, not before 2000; left out or `""`: today in the household time zone.' },
     missed: MISSED,
   },
 };
@@ -407,7 +426,7 @@ const RECURRING_UPDATE = {
     category: oneOf(CATEGORIES, 'The older split-expense category.'),
     budget_category: BUDGET_CATEGORY,
     frequency: oneOf(FREQUENCIES, 'The rhythm of the recurring expense.'),
-    next_run_date: { type: 'string', description: '`YYYY-MM-DD`.' },
+    next_run_date: { type: 'string', pattern: SERIES_START_PATTERN, description: '`YYYY-MM-DD`, not before 2000.' },
     missed: MISSED,
   },
 };
@@ -594,6 +613,27 @@ function groupPaths() {
         params: [GROUP_ID],
         responses: {
           200: { description: 'Balances and totals', content: { 'application/json': { schema: balancesResponse } } },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: apiError('Group not found or not visible to the caller'),
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
+    '/api/v1/split-expenses/groups/{id}/export': {
+      get: op({
+        summary: 'Export a group as CSV or JSON',
+        tag: 'SplitExpenses',
+        description: 'A download of the whole group for whoever may read it, archived groups included; a guest reaches only the own group. Deleted expenses are not in it.\n\nCSV (UTF-8 with BOM, comma, decimal point; text cells are guarded against spreadsheet formulas): one row per expense and per settlement, oldest first, with `Type`, `Date`, `Title`, `Notes`, `Category`, `Amount`, `Currency`, `Balance amount`, `Balance currency`, `Paid by`, `Paid to`, `Split method`, `Status` (`Booked`, `Reversed` for a reversed settlement, `Not counted` for an expense with an unusable stored share), then one `Share: <name>` column and one `Balance: <name>` column per person. The sum of a `Share:` column per `Balance currency` is that person\'s `share` in `member_totals` of the balances, the sum of a `Balance:` column their balance. Two people with one name get `(#<user id>)` behind it, and everyone does when a name would still occur twice.\n\nJSON: `{ data: { group, participants, expenses, settlements, recurring } }`; amounts are decimal strings, `shares[].amount` is in `converted_currency` of its expense. For a guest, `category_name` is the category key.\n\nThe note of a settlement is in both formats only for whoever may reverse that settlement (who entered it, or who manages the group); for everyone else `settlements[].notes` is `null` and the cell is empty.',
+        params: [GROUP_ID, { name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['csv', 'json'] }, description: 'Left out: `csv`.' }],
+        responses: {
+          200: {
+            description: 'The file, with `Content-Disposition: attachment`',
+            content: {
+              'text/csv': { schema: { type: 'string' } },
+              'application/json': { schema: { type: 'object', required: ['data'], properties: { data: exportDataSchema } } },
+            },
+          },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: apiError('Group not found or not visible to the caller'),

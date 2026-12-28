@@ -106,11 +106,14 @@ function unter(locale, fn) {
  * Oeffnet einen Dialog, verdrahtet ihn mit `panel` und schickt das Formular ab.
  * Liefert, was gesendet und was am Feld gemeldet wurde.
  */
-async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () => {} } = {}) {
+async function speichern(oeffnen, panel, {
+  currency = 'EUR', vorAbsenden = () => {}, beimSchreiben = () => {},
+  kandidaten = /** @type {import('../public/pages/split-expenses/types.ts').MemberCandidate[]} */ ([]),
+} = {}) {
   const vorherState = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
-    groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
+    groupMembers: [{ id: 1, user_id: 1, display_name: 'Alex' }, { id: 3, user_id: 3, display_name: 'Emma' }],
     balances: { simplified_debts: [] }, user: { id: 1 },
     meta: { currencies: ['EUR', 'KRW', 'JPY'], default_currency: currency, group_types: ['trip'] },
   });
@@ -124,13 +127,14 @@ async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () 
     post: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
     put: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
     patch: async (pfad, daten) => { gesendet.push({ pfad, daten }); beimSchreiben(); return { data: {} }; },
-    get: async () => ({ data: [] }),
+    get: async (/** @type {string} */ pfad) => ({ data: pfad.endsWith('/member-candidates') ? kandidaten : [] }),
   };
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
   try {
     await oeffnen();
     assert.ok(optionen, 'der Dialog geht auf');
     optionen.onSave(panel);
+    vorAbsenden();
     try { await panel.feuere('submit'); } catch { /* Neuzeichnen ohne Seitencontainer */ }
   } finally {
     clearPermissions();
@@ -143,6 +147,100 @@ async function speichern(oeffnen, panel, { currency = 'EUR', beimSchreiben = () 
 }
 
 const neueAusgabe = () => split.openExpenseModal(null);
+
+// A delayed group search can move the page while a dialog stays open (#3740).
+const editGroup = () => split.openGroupModal(split.state.groups[0]);
+const otherGroup = { id: 5, name: 'WG', default_currency: 'EUR' };
+function switchGroup() {
+  Object.assign(split.state, {
+    groups: [otherGroup], activeGroupId: 5, activityGroupId: 5,
+    groupMembers: [{ id: 1, user_id: 1, display_name: 'Alex' }],
+  });
+}
+
+for (const { name, open, path, fields } of [
+  { name: 'expense', open: () => split.openExpenseModal(null), path: 'expenses', fields: { payer_id: '1', title: 'Hotel' } },
+  { name: 'settlement', open: split.openSettlementModal, path: 'settlements', fields: { payer_id: '1', payee_id: '3' } },
+  { name: 'recurring', open: () => split.openRecurringModal(null), path: 'recurring', fields: { payer_id: '1', frequency: 'monthly', next_run_date: '2099-01-01' } },
+  { name: 'member', open: split.openMemberModal, path: 'members', fields: { member_ref: 'user:4', role: 'guest' } },
+  { name: 'guest', open: split.openGuestModal, path: 'guests', fields: { display_name: 'Sam' } },
+]) {
+  test(`#3740: ${name} saves to the group the dialog opened in`, async () => {
+    const { panel } = formular({ amount: '12', formId: `#split-${name}-form` });
+    const values = panel.formDaten();
+    panel.formDaten = () => ({ ...values, ...fields });
+    const { gesendet } = await speichern(open, panel, { vorAbsenden: switchGroup });
+    assert.deepEqual(gesendet.map(({ pfad }) => pfad), [`/split-expenses/groups/2/${path}`]);
+  });
+}
+
+test('#3740: editing a group keeps an existing admin and adds only the new member', async () => {
+  const kandidaten = [
+    { source: 'user', user_id: 3, display_name: 'Emma', in_group: true, group_role: 'admin' },
+    { source: 'user', user_id: 4, display_name: 'Sam', in_group: false },
+  ];
+  const { panel } = formular({ formId: '#split-group-form' });
+  const query = panel.querySelectorAll;
+  panel.querySelectorAll = (sel) => sel === 'input[name="group_members"]:checked'
+    ? kandidaten.map(({ user_id }) => knoten({ value: `user:${user_id}` })) : query(sel);
+  const { gesendet } = await speichern(editGroup, panel, { kandidaten, vorAbsenden: switchGroup });
+  assert.deepEqual(gesendet.map(({ pfad }) => pfad), ['/split-expenses/groups/2', '/split-expenses/groups/2/members']);
+  assert.deepEqual(gesendet[1].daten, { user_id: 4, role: 'guest' });
+});
+
+test('#3740: a guest created from the member dialog joins the group of that dialog', async () => {
+  const { panel } = formular({ formId: '#split-guest-form' });
+  const values = panel.formDaten();
+  panel.formDaten = () => ({ ...values, display_name: 'Sam' });
+  const fromMemberDialog = async () => {
+    const page = /** @type {{ __openModal: (opts: { onSave: (panel: unknown) => void }) => void }} */ (/** @type {unknown} */ (globalThis));
+    const next = page.__openModal;
+    let toGuest = () => {};
+    page.__openModal = (opts) => opts.onSave({
+      querySelector: (/** @type {string} */ sel) => sel === '#split-new-guest'
+        ? { addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ fn) => { toGuest = fn; } } : null,
+    });
+    try { await split.openMemberModal(); } finally { page.__openModal = next; }
+    switchGroup();
+    toGuest();
+  };
+  const { gesendet } = await speichern(fromMemberDialog, panel);
+  assert.deepEqual(gesendet.map(({ pfad }) => pfad), ['/split-expenses/groups/2/guests']);
+});
+
+test('#3740: no dialog opens with stale members while the new group loads', async () => {
+  const before = { ...split.state };
+  Object.assign(split.state, {
+    activeGroupId: 5, activityGroupId: 2, groups: [otherGroup],
+    groupMembers: [{ id: 3, user_id: 3, display_name: 'Emma' }],
+    meta: { currencies: ['EUR'], group_types: ['trip'] }, balances: { simplified_debts: [] },
+  });
+  setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
+  const modal = /** @type {{__openModal?: (opts: {title: string}) => void}} */ (globalThis);
+  /** @type {string[]} */
+  const opened = [];
+  modal.__openModal = (opts) => { opened.push(opts.title); };
+  try {
+    await editGroup();
+    await split.openMemberModal();
+    split.openGuestModal();
+    split.openSettlementModal();
+    split.openRecurringModal(null);
+    split.openExpenseModal();
+    assert.deepEqual(opened, []);
+    // Loaded now, but the expense belongs to the group before: these are not its members.
+    split.state.activityGroupId = 5;
+    split.openExpenseModal({
+      id: 7, group_id: 2, title: 'Hotel', amount: '12.00', currency: 'EUR', splits: [],
+      expense_date: '2099-01-01', created_at: '2099-01-01T08:00:00Z',
+    });
+    assert.deepEqual(opened, []);
+  } finally {
+    clearPermissions();
+    delete modal.__openModal;
+    Object.assign(split.state, before);
+  }
+});
 
 test('en-US keyboard commas reach the shared-expense API as exact decimal strings (#2170)', async () => {
   await unter('en-US', async () => {
@@ -437,7 +535,7 @@ test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, b
 async function geoeffnet(oeffnen, { currency = 'EUR', debts = [], panel = null, dabei = null } = {}) {
   const vorherState = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: currency }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
     balances: { simplified_debts: debts }, user: { id: 1 },
     meta: { currencies: ['EUR', 'KRW', 'JPY'], default_currency: currency },
@@ -587,7 +685,7 @@ test('Hin- und Rueckweg am Rand des Zahlenraums: unveraendert speichern zieht ke
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Speicherweg der Seite reicht den Kontext
 // von VOR der Anfrage hinein, und den Fokus traegt er nur zurueck, wenn es sein
 // Dialog war, der zuging. Gefahren wird je Weg der echte submit-Lauscher; die
@@ -825,8 +923,9 @@ test('Umgerechnete Ausgabe: neue Ausgaben und andere Aufteilungen bleiben, wie s
 });
 
 /** Speichert eine Zahlung ueber den echten Dialog; `vorgaben` beantwortet das Laden des Einnahme-Schritts (#2593).
+ * `wechsel`: waehrend die Zahlung gespeichert wird, oeffnet jemand Gruppe 5.
  * @param {() => Promise<unknown>} vorgaben */
-async function zahlungMitEinnahme(vorgaben) {
+async function zahlungMitEinnahme(vorgaben, { wechsel = false } = {}) {
   /** @type {any} */
   const welt = globalThis;
   const { splitHooks } = await import('../public/pages/split-expenses/state.ts');
@@ -837,23 +936,29 @@ async function zahlungMitEinnahme(vorgaben) {
   /** @type {any[]} */
   const toasts = [];
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: 'EUR' }],
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, name: 'Reise', default_currency: 'EUR' }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
     balances: { simplified_debts: [] }, user: { id: 1 },
     meta: { currencies: ['EUR'], default_currency: 'EUR', group_types: ['trip'] },
   });
   /** @type {string[]} */
   const ablauf = [];
+  /** @type {string[]} */
+  const pfade = [];
   splitHooks.renderAll = () => { ablauf.push('gezeichnet'); };
   welt.__refocusAfterRender = () => { ablauf.push('Fokus'); };
   welt.__openModal = (/** @type {any} */ opts) => { dialoge.push(opts); };
   const fensterVorher = welt.window;
   welt.window = { yuvomi: { showToast: (/** @type {any[]} */ ...args) => { toasts.push(args); } } };
   welt.__apiStub = {
-    post: async () => ({ data: { id: 7, payer_id: 1, payee_id: 3, amount: '10.00', currency: 'EUR' } }),
+    post: async () => {
+      if (wechsel) Object.assign(split.state, { activeGroupId: 5, groupMembers: [] });
+      return { data: { id: 7, payer_id: 1, payee_id: 3, amount: '10.00', currency: 'EUR' } };
+    },
     get: async (/** @type {string} */ pfad) => {
       if (!pfad.includes('settlement-income-defaults')) return { data: [] };
       ablauf.push('Vorgaben');
+      pfade.push(pfad);
       return vorgaben();
     },
   };
@@ -873,7 +978,7 @@ async function zahlungMitEinnahme(vorgaben) {
     splitHooks.renderAll = vorher.renderAll;
     Object.assign(split.state, vorher.state);
   }
-  return { fehler, toasts, ablauf, titel: dialoge.map((d) => d.title) };
+  return { fehler, toasts, ablauf, pfade, titel: dialoge.map((d) => d.title) };
 }
 
 test('Einnahme (#2593): laedt nur der zweite Schritt nicht, meldet die App die Zahlung als gespeichert', async () => {
@@ -894,6 +999,11 @@ test('Einnahme (#2593): laden die Vorgaben, folgt der zweite Schritt ohne Meldun
   assert.deepEqual(toasts, []);
 });
 
+test('Einnahme (#2593): der zweite Schritt gehoert zur Gruppe der Zahlung, auch wenn inzwischen eine andere offen ist', async () => {
+  const { pfade } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Server'), { status: 500 }); }, { wechsel: true });
+  assert.deepEqual(pfade, ['/split-expenses/groups/2/settlement-income-defaults?payee_id=3']);
+});
+
 test('Einnahme (#2593): eine abgelaufene Sitzung bleibt bei der Anmeldung, ohne eigene Meldung', async () => {
   const { fehler, toasts } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Anmeldung'), { status: 401 }); });
   assert.equal(fehler?.status, 401);
@@ -909,10 +1019,10 @@ test('Einnahme (#2593): aus der Aktivitaet geoeffnet ist nichts gespeichert, der
   /** @type {any} */
   const welt = globalThis;
   const { openSettlementIncomeModal } = await import('../public/pages/split-expenses/dialogs/settlement-income.ts');
-  const vorher = { gruppe: split.state.activeGroupId, fenster: welt.window };
+  const vorher = { gruppe: split.state.activeGroupId, geladen: split.state.activityGroupId, fenster: welt.window };
   /** @type {any[]} */
   const toasts = [];
-  split.state.activeGroupId = 2;
+  Object.assign(split.state, { activeGroupId: 2, activityGroupId: 2 });
   welt.window = { yuvomi: { showToast: (/** @type {any[]} */ ...args) => { toasts.push(args); } } };
   welt.__apiStub = { get: async () => { throw Object.assign(new Error('Server'), { status: 500 }); } };
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
@@ -922,7 +1032,7 @@ test('Einnahme (#2593): aus der Aktivitaet geoeffnet ist nichts gespeichert, der
     clearPermissions();
     delete welt.__apiStub;
     if (vorher.fenster === undefined) delete welt.window; else welt.window = vorher.fenster;
-    split.state.activeGroupId = vorher.gruppe;
+    Object.assign(split.state, { activeGroupId: vorher.gruppe, activityGroupId: vorher.geladen });
   }
   assert.deepEqual(toasts, []);
 });

@@ -3,7 +3,7 @@
  */
 
 import { state, budgetMod } from './state.ts';
-import { beginModalOpen } from '/components/modal.js';
+import { beginModalOpen } from '/components/modal/index.ts';
 
 // Fähigkeiten je Untertab — EINE Quelle für Monatsnavigation, Toolbar-„+" und FAB.
 // Vorher lagen diese drei Entscheidungen in getrennten Ausschluss-Listen, was sich
@@ -83,8 +83,7 @@ export function writeTabToUrl(tab: string) {
   hist.replaceState({ ...(hist.state ?? {}), path }, '', path);
   // EIN NEUER REITER IST EIN NEUER WUNSCH (Codex an #3349): ein Dialog, der noch
   // auf seine Antwort wartet (beginModalOpen), ginge sonst ueber dem Reiter auf,
-  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht; bis
-  // Stufe C fing der Adressvergleich des Tokens (isModalContextCurrent) das ab.
+  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht.
   // Der neue Wunsch beendet nur wartende Oeffnungen, keinen offenen Dialog.
   beginModalOpen();
 }

@@ -1,6 +1,5 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/preferences 200
-# GET /api/v1/tasks/sync-targets 403
 <main id="component-root">
   <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
     <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
@@ -173,6 +172,15 @@
                 </a>
               </li>
               <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
                 <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
                   <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
                     <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
@@ -290,14 +298,6 @@
                         Neue Aufgaben öffnen sich mit gesperrter Bearbeitung. Du kannst die Sperre beim Anlegen aufheben.
                       </p>
                     </div>
-                  </div>
-                  <div class="settings-retry-state">
-                    <p class="settings-inline-error" role="alert">
-                      Die Erinnerungslisten konnten nicht geladen werden.
-                    </p>
-                    <button class="btn btn--secondary settings-retry-state__button" type="button">
-                      Erneut versuchen
-                    </button>
                   </div>
                 </div>
               </section>

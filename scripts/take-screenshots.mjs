@@ -1,7 +1,7 @@
 /**
  * Screenshot Script - Yuvomi
  * Fully automated: seeds demo data (in the target locale), starts a server and
- * captures every module and sub-tab in light + dark mode for two device profiles:
+ * captures the motifs listed in MODULES in light + dark mode for two device profiles:
  *   - web:    iPad Pro 13"         → 2752 × 2064 px  (viewport 1376×1032, DSF 2.0)
  *   - mobile: iPhone 17 Pro Max    → 1320 × 2868 px  (portrait, DSF ≈ 2.70)
  *
@@ -109,58 +109,45 @@ const DEVICES = [
 ];
 
 // ── Module list ───────────────────────────────────────────────────────────────
-// tab: if set, a CSS selector for the sub-tab button to click after navigating.
-//      Captures sub-modules (budget loans / split-expenses, housekeeping tabs).
+// devices:    capture only in these device profiles (default: both)
+// webLocales: capture the web profile only in these locales (default: all)
+//
+// The list holds exactly what something shows: the homepage and its crops, both
+// READMEs, the Unraid composites, the Umbrel gallery and the social preview. A
+// motif nobody references is not captured, so add the user first, then the motif.
 // Settings are intentionally excluded.
 
 const MODULES = [
-  { path: '/',             name: 'dashboard'      },
-  { path: '/tasks',        name: 'tasks'          },
-  { path: '/calendar',     name: 'calendar'       },
+  { path: '/',              name: 'dashboard' },
+  { path: '/tasks',         name: 'tasks',         webLocales: ['en'] },  // web: Umbrel gallery
+  { path: '/calendar',      name: 'calendar' },
   // Küchen-Kreislauf in seiner eigenen Reihenfolge: planen → kochen → einkaufen → lagern
-  { path: '/meals',        name: 'meals'          },
-  { path: '/recipes',      name: 'recipes'        },
-  { path: '/shopping',     name: 'shopping'       },
-  { path: '/pantry',       name: 'pantry'         },
-  { path: '/birthdays',    name: 'birthdays'      },
-  { path: '/notes',        name: 'notes'          },
-  { path: '/contacts',     name: 'contacts'       },
-  { path: '/budget',       name: 'budget'              },
-  { path: '/budget',       name: 'budget-plan',          tab: '#budget-tab-plan' },
-  { path: '/budget',       name: 'budget-accounts',      tab: '#budget-tab-accounts' },
-  { path: '/budget',       name: 'budget-subscriptions', tab: '#budget-tab-subscriptions' },
-  { path: '/budget',       name: 'budget-reports',       tab: '#budget-tab-reports' },
-  { path: '/budget',       name: 'budget-loans',         tab: '#budget-tab-loans' },
-  { path: '/budget',       name: 'split-expenses',       tab: '#budget-tab-split-expenses' },
-  { path: '/documents',    name: 'documents'      },
-  // Achtzehntes Modul (#741). Standardmaessig aus, der Demo-Seed schaltet es ein -
-  // ohne diesen Eintrag beworb die Landingpage ein Modul, das sie nirgends zeigt.
-  //
-  // Nur die Einstiegsansicht: sie traegt die drei Kennzahlen (Posten, Gesamtwert,
-  // Handlungsbedarf) und ist damit die, die auf Daumennagelgroesse noch etwas
-  // sagt. Eine zweite Aufnahme der aufgeklappten Kategorie gab es kurzzeitig,
-  // sie wurde von keiner Seite referenziert - und unreferenzierte Aufnahmen sind
-  // genau der Bestand, den diese Runde abgebaut hat. Seit R17 zeigt die
-  // Einstiegsansicht die Gegenstaende selbst (Kategorien sind Filter-Chips).
-  { path: '/inventory',    name: 'inventory'      },
-  { path: '/housekeeping', name: 'housekeeping'          },
-  { path: '/housekeeping', name: 'housekeeping-tasks',   tab: '.housekeeping-tabs [data-tab-id="tasks"]' },
-  { path: '/housekeeping', name: 'housekeeping-reports', tab: '.housekeeping-tabs [data-tab-id="reports"]' },
-  { path: '/housekeeping', name: 'housekeeping-staff',   tab: '.housekeeping-tabs [data-tab-id="staff"]' },
-  { path: '/rewards',         name: 'rewards'         },
-  { path: '/health',          name: 'health'          },
-  { path: '/health/vitals',   name: 'health-vitals'   },
-  { path: '/health/cycle',    name: 'health-cycle'    },
-  { path: '/health/meds',     name: 'health-meds'     },
-  { path: '/health/labs',     name: 'health-labs'     },
-  { path: '/health/activity', name: 'health-activity' },
+  { path: '/meals',         name: 'meals' },
+  { path: '/recipes',       name: 'recipes',       devices: ['mobile'] },
+  { path: '/shopping',      name: 'shopping',      webLocales: ['en'] },  // web: Unraid composites
+  { path: '/pantry',        name: 'pantry',        devices: ['mobile'] },
+  { path: '/notes',         name: 'notes',         devices: ['mobile'] },
+  { path: '/budget',        name: 'budget',        webLocales: ['en'] },  // web: Umbrel and Unraid
+  { path: '/documents',     name: 'documents',     devices: ['mobile'] },
+  { path: '/rewards',       name: 'rewards' },
+  { path: '/health/vitals', name: 'health-vitals', devices: ['mobile'] },
   // Der Wand-Modus: kein Route-Eintrag, sondern ein geraetelokaler Zustand der
   // Uebersicht (public/utils/wall-mode.ts, Schluessel `yuvomi-wall-mode`).
   // Deshalb `wall: true` statt eines Pfads, und nur im Tablet-Querformat des
   // web-Profils (1376x1032) - so haengt das Wandtablett. Am Ende der Liste,
   // damit kein anderes Motiv den Zustand erbt.
-  { path: '/',                name: 'dashboard-wall', wall: true, devices: ['web'] },
+  { path: '/',              name: 'dashboard-wall', wall: true, devices: ['web'] },
 ];
+
+/**
+ * Does this motif belong to the device profile and the locale of this run?
+ * @param {{ devices?: string[], webLocales?: string[] }} mod
+ * @param {{ name: string }} dev
+ */
+function captures(mod, dev) {
+  if (mod.devices && !mod.devices.includes(dev.name)) return false;
+  return !(dev.name === 'web' && mod.webLocales && !mod.webLocales.includes(LOCALE));
+}
 
 // Ein vertippter Name in SHOT_ONLY liefe sonst gruen durch und fotografierte nichts.
 const unknownOnly = [...ONLY].filter((name) => !MODULES.some((m) => m.name === name));
@@ -288,18 +275,6 @@ async function captureModule(page, dev, theme, mod) {
     }, mod.path);
 
     await waitForPageLoad(page);
-  }
-
-  // Click sub-tab if specified (e.g. split-expenses within budget,
-  // or the housekeeping staff/reports tabs). mod.tab is a CSS selector.
-  if (mod.tab) {
-    try {
-      const tabBtn = page.locator(mod.tab);
-      if (await tabBtn.count() > 0) {
-        await tabBtn.first().click({ timeout: 2000 });
-        await wait(1000);
-      }
-    } catch {}
   }
 
   await applyAppState(page, theme, LOCALE);
@@ -449,7 +424,7 @@ async function main() {
 
     console.log(`Browser clock: ${shotClockTime().toString()} (SHOT_CLOCK ${SHOT_CLOCK})`);
     for (const dev of DEVICES) {
-      if (ONLY.size && !MODULES.some((m) => ONLY.has(m.name) && (!m.devices || m.devices.includes(dev.name)))) continue;
+      if (ONLY.size && !MODULES.some((m) => ONLY.has(m.name) && captures(m, dev))) continue;
       const renderW = Math.round(dev.viewport.w / dev.zoom);
       const DSF     = dev.target.w / renderW;
       const renderH = Math.round(dev.target.h / DSF);
@@ -479,7 +454,7 @@ async function main() {
 
           for (const mod of MODULES) {
             if (ONLY.size && !ONLY.has(mod.name)) continue;
-            if (mod.devices && !mod.devices.includes(dev.name)) continue;
+            if (!captures(mod, dev)) continue;
             try {
               const res = await captureModule(page, dev, theme, mod);
               if (res.empty) warnings.push(res.name);

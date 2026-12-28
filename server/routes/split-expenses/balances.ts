@@ -6,12 +6,12 @@
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, MAX_TEXT } from '../../api/formats.ts';
-import { documentViewer, sendDocumentLinkRefusal, visibleDocumentRef } from '../../services/document-links.js';
+import { sendDocumentLinkRefusal, visibleDocumentRef } from '../../services/document-links.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { groupBalanceRows, minorToDecimal, parseMoneyToMinor, simplifyDebts } from '../../services/split-expenses.js';
 import { memberOrderSql } from '../../services/household-members.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { Refusal, activity, archivedRefusal, mayChangeGroupRecord, memberRole, pathId, refuseSplitGuest, requireGroupAccess, sendRefusal, sendWriteFailure, settlementForViewer, settlementReversal, userId } from './core.ts';
+import { Refusal, activity, archivedRefusal, documentViewer, mayChangeGroupRecord, memberRole, pathId, refuseSplitGuest, requireGroupAccess, sendRefusal, sendWriteFailure, settlementForViewer, settlementReversal, userId } from './core.ts';
 import { createLinkedSettlementIncome, removeLinkedIncomeOnReversal, settlementIncomeDefaults } from './settlement-budget.ts';
 
 /**

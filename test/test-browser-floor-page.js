@@ -25,13 +25,19 @@
  *   7. die Skripte der Hinweisseite und der blockierende Kopf von index.html
  *      laufen in einer ES5-Welt (node:vm ohne jede API ueber ES5) bis zum Ende
  *      durch - die Syntax haelt acorn, die APIs dieser Lauf.
+ *   8. das Beispiel in docs/wall-page-example.md (#3796): das Programm aus dem
+ *      Codeblock laeuft gegen einen nachgebauten Server, und die Seite, die es
+ *      ausliefert, liest auch ein Browser an der ES5-Grenze.
  * Ausfuehren: npm run test:browser-floor-page
  * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Skripte in node:vm aus
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { parse } from 'acorn';
@@ -39,6 +45,7 @@ import { eachRule } from './css-rules.js';
 import { withoutHtmlComments } from './source-text.js';
 import { COPY_LIST, copyEntryFor } from '../scripts/build/static-files.ts';
 import { readFileSync } from './read-source.js';
+import { tempDir } from './tmp-dir.js';
 
 const REPO = new URL('../', import.meta.url);
 /** @param {string} rel */
@@ -815,4 +822,166 @@ test('die Werte der beiden statischen Seiten sind die von tokens.css (Ausnahme "
     assert.ok(checked >= 20, `${file}: Reichweiten-Nachweis, nur ${checked} Werte verglichen`);
     assert.deepEqual(drift, [], `${file}: die gespiegelten Werte weichen von tokens.css ab`);
   }
+});
+
+/* ── Das Beispiel fuer eine Wandseite auf alten Tablets (#3796) ─────────── */
+
+const WALL_GUIDE = 'docs/wall-page-example.md';
+/** Was Safari 12 im Stylesheet nicht kennt oder anders liest. */
+const NEWER_CSS = /var\(|:has\(|:is\(|:where\(|@(?:container|layer|supports)|\b(?:gap|inset|aspect-ratio)\s*:|\b(?:clamp|min|max)\(|color-mix|display:\s*(?:grid|flex)|\b(?:margin|padding|border|inset)-(?:inline|block)\b/;
+
+/**
+ * Startet das Programm der Anleitung gegen einen nachgebauten Yuvomi-Server.
+ * @param {(url: string) => unknown} answer  JSON je Adresse, oder ein Status als Zahl
+ * @param {(page: string, seen: import('node:http').IncomingMessage[]) => Promise<void>} check
+ */
+async function withWallPage(answer, check) {
+  const block = /```js\n([\s\S]*?)```/.exec(read(WALL_GUIDE));
+  assert.ok(block, `${WALL_GUIDE}: kein Codeblock`);
+  const file = join(tempDir('yuvomi-wall-guide-'), 'wall.mjs');
+  writeFileSync(file, block[1]);
+  /** @type {import('node:http').IncomingMessage[]} */
+  const seen = [];
+  const api = createServer((req, res) => {
+    seen.push(req);
+    const body = answer(String(req.url));
+    if (typeof body === 'number') res.writeHead(body).end('{}');
+    else res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  });
+  const free = createServer();
+  api.listen(0, '127.0.0.1');
+  free.listen(0, '127.0.0.1');
+  await Promise.all([once(api, 'listening'), once(free, 'listening')]);
+  const port = (/** @type {import('node:http').Server} */ server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+  const own = port(free);
+  free.close();
+  await once(free, 'close');
+  const child = spawn(process.execPath, [file], {
+    env: { PATH: process.env.PATH, YUVOMI_URL: `http://127.0.0.1:${port(api)}/`, YUVOMI_TOKEN: 'secret-token', TIME_ZONE: 'Europe/Berlin', PORT: String(own) },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  try {
+    await once(child.stdout, 'data');
+    await check(`http://127.0.0.1:${own}/`, seen);
+  } finally {
+    child.kill();
+    api.close();
+  }
+}
+
+/** Das eine Skript der Seite, klassisch und ohne Attribute. @param {string} html */
+function onlyScript(html) {
+  assert.equal(html.toLowerCase().split('<script').length, 2, 'genau ein Skript');
+  const [, rest] = html.split('<script>');
+  assert.ok(rest, 'klassisch und in der Seite');
+  return rest.split('</script>')[0];
+}
+
+/** Der Kalendertag in Berlin, `shift` Tage weiter. @param {number} [shift] */
+const berlinDay = (shift = 0) => {
+  const day = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + shift);
+  return day.toISOString().split('T')[0];
+};
+
+test('#3796: das Beispiel zeigt heute, liest nur, und die Seite versteht ein Browser an der ES5-Grenze', async () => {
+  const event = (/** @type {string} */ title, /** @type {string} */ start, /** @type {string | null} */ end, all_day = 0) => ({ title, start_datetime: start, end_datetime: end, all_day });
+  const instant = `${berlinDay()}T10:00:00Z`;
+  const shown = new Date(instant).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  await withWallPage((url) => (url.startsWith('/api/v1/weather')
+    ? { data: { city: 'Berlin', current: { temp: 7 } } }
+    : {
+      upcomingEvents: [
+        event('<img src=x onerror=alert(1)>', `${berlinDay()}T18:30`, null),
+        event('Moment', instant, null),
+        event('Holiday', berlinDay(-1), berlinDay(1), 1),
+        event('Night train', `${berlinDay(-1)}T22:00`, `${berlinDay()}T06:15`),
+        event('Ended at midnight', `${berlinDay(-1)}T20:00`, `${berlinDay()}T00:00`),
+        event('Tomorrow', `${berlinDay(1)}T09:00`, null),
+      ],
+      users: [{ id: 4, display_name: 'Mia & Ben' }],
+      wallTasks: [{ user_id: 4, open_count: 3, open: [{ id: 1, title: 'Bins', due_date: berlinDay() }], done: [{ id: 2, title: 'Done already' }] }],
+    }), async (page, seen) => {
+    const res = await fetch(page);
+    const html = await res.text();
+    assert.equal(res.status, 200);
+
+    assert.match(html, /18:30<\/b> &#60;img src=x onerror=alert\(1\)&#62;/, 'der Titel ist Text');
+    assert.ok(html.includes(`${shown}</b> Moment`), `ein Zeitpunkt steht in der Zone des Haushalts: ${shown}`);
+    assert.match(html, /All day<\/b> Holiday/);
+    assert.match(html, /until 06:15<\/b> Night train/);
+    assert.doesNotMatch(html, /Ended at midnight|Tomorrow|Done already/);
+    assert.match(html, /Mia &#38; Ben<\/b> Bins/);
+    assert.match(html, /Mia &#38; Ben<\/b> 2 more<\/li>/, 'der Server kuerzt die Liste, die Seite sagt es');
+    assert.match(html, /7&deg; Berlin/);
+
+    assert.deepEqual(seen.map((req) => req.method), ['GET', 'GET']);
+    assert.match(String(seen[0].url), /audience=household/, 'nie die persoenliche Fassung');
+    assert.ok(!html.includes('secret-token'), 'das Token bleibt im Programm');
+
+    const script = onlyScript(html);
+    assert.deepEqual(es5Findings(script), []);
+    assert.doesNotMatch(script, /\bfetch\b|\bPromise\b/);
+    const css = String(/<style>([\s\S]*?)<\/style>/.exec(html)?.[1]);
+    assert.ok(css.length > 100);
+    assert.equal(NEWER_CSS.exec(css), null);
+  });
+});
+
+test('#3796: ohne Wetter bleibt die Seite stehen, ohne Yuvomi antwortet sie mit einem Fehler statt mit einem leeren Tag', async () => {
+  const day = { upcomingEvents: [], users: [], wallTasks: [] };
+  await withWallPage((url) => (url.startsWith('/api/v1/weather') ? { data: null } : day), async (page) => {
+    const html = await (await fetch(page)).text();
+    assert.match(html, /Nothing today/);
+    assert.doesNotMatch(html, /class="weather"/);
+  });
+  await withWallPage(() => 401, async (page) => {
+    const res = await fetch(page);
+    assert.equal(res.status, 502);
+    assert.doesNotMatch(await res.text(), /Nothing today/);
+  });
+});
+
+test('#3796: die Seite laedt sich aus der gelesenen Antwort neu und versucht es nach einem Fehler weiter', async () => {
+  const day = { upcomingEvents: [], users: [], wallTasks: [] };
+  let answer = /** @type {unknown} */ (day);
+  await withWallPage((url) => (url.startsWith('/api/v1/weather') ? { data: null } : answer), async (page) => {
+    const script = onlyScript(await (await fetch(page)).text());
+    /** @type {(() => void)[]} */
+    const timers = [];
+    /** @type {any[]} */
+    const requests = [];
+    /** @type {string[]} */
+    const written = [];
+    class Request {
+      constructor() { requests.push(this); }
+      open() {}
+      send() {}
+    }
+    const later = (/** @type {() => void} */ run) => { timers.push(run); };
+    runInContext(script, createContext({
+      setTimeout: later, setInterval: later, XMLHttpRequest: Request,
+      location: { href: page, reload() { written.push('second request'); } },
+      document: { open() {}, write: (/** @type {string} */ html) => { written.push(html); }, close() {} },
+    }));
+    const round = (/** @type {object} */ result) => {
+      const run = timers.pop();
+      assert.ok(run, 'der naechste Versuch ist eingeplant');
+      run();
+      const request = requests.at(-1);
+      Object.assign(request, result);
+      if (request.status) request.onload?.();
+      else request.onerror?.();
+      request.onloadend?.();
+    };
+    round({ status: 502, responseText: 'error' });
+    round({ status: 0, responseText: '' });
+    assert.deepEqual(written, [], 'ohne Antwort bleibt die letzte Seite');
+    round({ status: 200, responseText: '<p>new</p>' });
+    assert.deepEqual(written, ['<p>new</p>']);
+  });
+  answer = 503;
+  await withWallPage(() => answer, async (page) => {
+    assert.match(await (await fetch(page)).text(), /<meta http-equiv="refresh" content="60">/, 'auch die Fehlerseite versucht es weiter');
+  });
 });

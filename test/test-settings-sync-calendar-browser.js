@@ -65,7 +65,7 @@ async function savedToast(key, params) {
 async function lateAnswerSpares() {
   assert.equal(await sheet.heldCount(), 1);
   await sheet.page.evaluate(`(async () => {
-    const { openModal } = await import('/components/modal.js');
+    const { openModal } = await import('/components/modal/index.js');
     openModal({ title: 'x', content: '<p id="another-dialog">x</p>' });
   })()`);
   await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #another-dialog'));
@@ -73,7 +73,7 @@ async function lateAnswerSpares() {
   assert.equal((await sheet.toast())[0], 'success');
   await sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 400); }));
   assert.ok(await sheet.see('dialog[open] #another-dialog'), 'a late answer closed a dialog that is not its own');
-  await sheet.page.evaluate(`import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))`);
+  await sheet.page.evaluate(`import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))`);
   await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
 }
 
@@ -741,6 +741,40 @@ test('apple: a connected calendar syncs and says what failed last; credentials f
 
 // ------------------------------------------------------------------------- the way back
 
+test('google, outlook and apple: an answer that comes after the sheet was left says so and draws nothing (#3626)', async () => {
+  const yes = () => sheet.answerQuestion(true);
+  /** @type {Array<[string, string, () => Promise<unknown>]>} */
+  const actions = [
+    ['POST /calendar/apple/connect', 'success', async () => {
+      await sheet.fill('#apple-caldav-url', 'https://caldav.icloud.test');
+      await sheet.fill('#apple-username', 'anna@icloud.test');
+      await sheet.fill('#apple-password', 'abcd');
+      await sheet.submit(`${APPLE} form`);
+    }],
+    ['DELETE /calendar/apple/disconnect', 'default', async () => { await press(APPLE, 'settings.disconnect'); await yes(); }],
+    ['DELETE /calendar/google/disconnect', 'default', async () => { await press(GOOGLE, 'settings.disconnect'); await yes(); }],
+    ['POST /calendar/outlook/sync', 'success', () => press(O_CARD, 'settings.syncNow')],
+    ['GET /calendar/outlook/accounts/5/calendars', 'success', () => press(O_CARD, 'settings.caldavRefreshCalendars')],
+    ['DELETE /calendar/outlook/accounts/5', 'default', async () => { await press(O_CARD, 'common.delete'); await yes(); }],
+  ];
+  for (const [call, tone, act] of actions) {
+    const linked = call !== 'POST /calendar/apple/connect';
+    sheet.answer('GET /calendar/google/calendars', { data: [] });
+    sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
+    await openSync({ google: LINKED, outlook: { configured: true, accounts: [OUT] }, apple: { configured: linked, connected: linked }, more: true });
+    await sheet.until('the Outlook card stands', (sel) => document.querySelector(sel), O_CARD);
+    sheet.answer(call, { ok: true, data: [] });
+    await sheet.hold(call.split(' ')[1]);
+    await act();
+    await sheet.until(`${call} waits`, () => /** @type {any} */ (window).__settingsHeld() === 1);
+    await sheet.page.evaluate(() => { history.pushState(null, '', '/notes'); });
+    await sheet.release();
+    assert.equal((await sheet.toast())[0], tone, call);
+    await pause();
+    assert.deepEqual(await sheet.navigated(), [], call);
+  }
+});
+
 test('the way back from OAuth: the banner says how it went, the providers open, the address is cleared', async () => {
   for (const [query, key, role, card] of [
     ['sync_ok=google', 'settings.syncSuccessGoogle', 'status', GOOGLE], ['sync_ok=outlook', 'settings.syncSuccessOutlook', 'status', OUTLOOK],
@@ -796,8 +830,8 @@ test('default people: the count comes before the question, and what was counted 
 test('default people: a count that arrives after the page is left, or behind another dialog, asks nothing', async () => {
   sheet.answer(`GET ${ENDPOINT}`, { data: { count: 3, token: 'abc', moved: [] } });
   for (const leave of [
-    "import('/components/modal.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
-    "import('/components/modal.js').then((m) => m.leaveModalRoute())",
+    "import('/components/modal/index.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
+    "import('/components/modal/lifecycle.js').then((m) => m.leaveModalRoute())",
   ]) {
     await openSync();
     await sheet.hold(ENDPOINT);
@@ -807,7 +841,7 @@ test('default people: a count that arrives after the page is left, or behind ano
     await sheet.release();
     await pause();
     assert.equal(await sheet.see('#confirm-modal-ok'), null, leave);
-    await sheet.page.evaluate("import('/components/modal.js').then((m) => m.closeModal({ force: true })).then(() => {})");
+    await sheet.page.evaluate("import('/components/modal/index.js').then((m) => m.closeModal({ force: true })).then(() => {})");
     await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
   }
 });

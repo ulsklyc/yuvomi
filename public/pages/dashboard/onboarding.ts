@@ -1,6 +1,6 @@
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { lastInputWasKeyboard } from '/components/modal.js';
+import { lastInputWasKeyboard } from '/components/dialog-focus.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
@@ -346,7 +346,7 @@ export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
   /* KEIN RING AM FINGER (Critique R24, G6-Rundgang-P3-1). Der Fokus ging nach
    * jedem Schritt programmatisch an "Weiter", und der Knopf trug danach seinen
    * Fokusring auch nach einem Tipp (gemessen 390, touch: `:focus-visible` in
-   * allen drei Schritten). Wie im Dialog (components/modal.js, Erstfokus):
+   * allen drei Schritten). Wie im Dialog (components/modal/, Erstfokus):
    * nach Tastatur der Hauptknopf mit Ring, nach Zeiger oder auf einem
    * Touchgeraet ohne Eingabe der Titel des Schritts (`tabindex=-1`, ohne
    * Ring) - der Fokus bleibt in der Karte, und Tab fuehrt zu den Knoepfen. */

@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, confirmModal, openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
+import { closeModal, confirmModal, openModal as openSharedModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { dateText } from '/utils/date-format.ts';
@@ -145,10 +146,11 @@ export async function archiveGroup(groupId: number) {
 export async function restoreGroup(groupId: number) {
   if (readOnly()) return;
   await api.post(`/split-expenses/groups/${groupId}/unarchive`, {});
-  state.groupStatus = 'active';
-  state.activeGroupId = groupId;
   await refreshDashboard();
+  state.groupStatus = 'active';
   await loadGroups();
+  // Only once the list has it: the page draws the group it finds there.
+  if (state.groups.some((g) => g.id === groupId)) state.activeGroupId = groupId;
   await loadGroupData();
   splitHooks.renderAll!();
 }
