@@ -327,6 +327,47 @@ test('MealieAdapter: mirrorFormat >= 3, damit Bestandsspiegel Klartext und Porti
   assert.ok(new MealieAdapter(account).mirrorFormat >= 3);
 });
 
+// #1329: `nutrition` steht in derselben Detailantwort, je Portion, als Text ohne
+// Einheit - die Werte unten sind die echte Antwort aus dem Issue.
+const nutritionOf = async (/** @type {unknown} */ nutrition) => {
+  let requests = 0;
+  mockHandler((_req, res) => { requests += 1; sendJson(res, mealieDetail({ recipeServings: 6, nutrition })); });
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.equal(requests, 1, 'die Naehrwerte kosten keinen eigenen Abruf');
+  return recipe.nutrition;
+};
+const NO_VALUES = { energy_kcal: null, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: null, salt_g: null, fiber_g: null };
+
+test('getRecipe: nutrition wird auf die acht Werte je Portion abgebildet, nie durch die Portionen geteilt (#1329)', async () => {
+  assert.deepEqual(await nutritionOf({
+    calories: '307', carbohydrateContent: '18', cholesterolContent: '58', fatContent: '18', fiberContent: '3',
+    proteinContent: '20', saturatedFatContent: '9', sodiumContent: '577', sugarContent: '10',
+    transFatContent: null, unsaturatedFatContent: null,
+  }), { energy_kcal: 307, fat_g: 18, saturated_fat_g: 9, carbs_g: 18, sugar_g: 10, protein_g: 20, salt_g: 1.44, fiber_g: 3 });
+});
+
+test('getRecipe: Salz ist Natrium in mg mal 2,5 durch 1000 (#1329)', async () => {
+  for (const [sodium, salt] of [['400', 1], ['1000', 2.5], ['0', 0], ['12.5', 0.03]]) {
+    assert.deepEqual(await nutritionOf({ sodiumContent: sodium }), { ...NO_VALUES, salt_g: salt }, String(sodium));
+  }
+});
+
+test('getRecipe: was keine blosse Zahl ist, bleibt leer, und 0 bleibt 0 (#1329)', async () => {
+  for (const odd of [null, '', ' ', '12 g', '350 kcal', 'viel', '-3', '1,5', '1e3', '0x10', 'Infinity', '100001', {}, [5], true]) {
+    assert.deepEqual(await nutritionOf({ fatContent: odd }), NO_VALUES, JSON.stringify(odd));
+  }
+  assert.deepEqual(await nutritionOf({ fatContent: '0', sugarContent: ' 2.5 ', calories: 120 }), { ...NO_VALUES, fat_g: 0, sugar_g: 2.5, energy_kcal: 120 });
+});
+
+test('getRecipe: ohne nutrition-Objekt sagt der Adapter nichts ueber die Naehrwerte (#1329)', async () => {
+  for (const none of [undefined, null, 'string', []]) assert.equal(await nutritionOf(none), null, JSON.stringify(none));
+  assert.deepEqual(await nutritionOf({}), NO_VALUES);
+});
+
+test('MealieAdapter: mirrorFormat >= 7, damit Bestandsspiegel die Naehrwerte einmal nachholen (#1329)', () => {
+  assert.ok(new MealieAdapter(account).mirrorFormat >= 7);
+});
+
 test('getRecipe: HTTP-Fehler wirft mit Statuscode', async () => {
   mockHandler((req, res) => sendJson(res, {}, 404));
   const adapter = new MealieAdapter(account);

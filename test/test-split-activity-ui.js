@@ -927,3 +927,21 @@ test('R22 D9: die Summe aller Gruppen nennt nur die Richtung, die nicht null ist
     Object.assign(split.state, vorher);
   }
 });
+
+test('Einnahme (#2593): kein "Als Einnahme", wo schon eine verknuepft ist, die man nicht lesen darf', () => {
+  const vorher = { ...split.state };
+  try {
+    const knopf = (/** @type {Record<string, unknown>} */ extra) => {
+      Object.assign(split.state, { activity: [zahlung(1, 7, extra)], activityCursor: null, activityLoadingMore: false, groupStatus: 'active' });
+      return /data-add-settlement-income="7"/.test(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())));
+    };
+    assert.equal(knopf({ can_add_income: true }), true);
+    // Wer an der Zahlung nicht beteiligt ist und sie nicht aendern darf, bekommt keinen Knopf.
+    assert.equal(knopf({ can_add_income: false }), false);
+    assert.equal(knopf({ budget_income_recorded: true, can_add_income: false }), false);
+    // Das Abzeichen bleibt: wer fuer jemand anderen gebucht hat, saehe sonst gar nichts.
+    assert.match(markupOf(split.renderActivity()), /split-activity-income">splitExpenses\.settlementIncomeLinked</);
+    knopf({});
+    assert.doesNotMatch(markupOf(split.renderActivity()), /split-activity-income/);
+  } finally { Object.assign(split.state, vorher); }
+});

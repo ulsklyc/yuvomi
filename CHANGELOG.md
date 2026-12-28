@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
+  multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
+  with one equal-width segment per person in that member's colour (primary assignee first). The
+  edge sits inside the chip's existing box so cell height and "+N" overflow stay unchanged, and
+  it works in both desktop month chips and phone month title rows. Unassigned events show no
+  mark, and assignee names stay in the chip's `title` attribute.
 - **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
   values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
   on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
@@ -20,6 +26,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last time it was done. Routines have their own view in Tasks with what needs attention now, and
   are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
   task already kept in a CalDAV list cannot become one.
+- **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
+  Recording a settlement never creates a budget entry automatically. Whoever records a payment is
+  offered an optional confirmation step right after it; the receiver, the payer and whoever may
+  change the payment also find "Add as income" on it in the activity feed. Both need write access
+  to the budget and are not there for guests. Amount, date, title, category and account
+  (defaulting to the receiver's last visible manual income entry account, or their first active
+  budget account) are prefilled and editable. The income belongs to the receiver; only when that
+  is a guest it is your own.
+  The amount is in the currency of the chosen account; the dialog says so when it differs from the
+  settlement.
+  Reversing a settlement never silently changes the budget: it offers the option to remove the
+  linked income, and if that income was edited after creation it warns and requires explicit
+  confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`
+  and rolling back the reversal atomically). New endpoints:
+  `GET /api/v1/split-expenses/groups/{id}/settlement-income-defaults` and
+  `POST /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income`.
 - **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
   "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
   together, or neither is. The group used last is preselected, also when you move a saved entry to

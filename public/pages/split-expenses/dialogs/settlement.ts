@@ -14,9 +14,10 @@ import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, loadedGroupId, readOnly } from '../common.ts';
+import { dialogBody, isSplitGuest, loadedGroupId, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
+import { openSettlementIncomeModal } from './settlement-income.ts';
 
 export function openSettlementModal() {
   if (readOnly()) return;
@@ -107,11 +108,14 @@ export function openSettlementModal() {
           form.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency,
           { original: debt?.amount ?? null, originalCurrency: debt?.currency ?? null, required: true })) return;
         const dialog = captureModalContext();
+        const members = state.groupMembers.length ? state.groupMembers : state.members;
         const proofIds = proof ? await proof.commit() : [];
         if (proofIds.length) data.proof_document_id = proofIds[0];
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        await api.post(`/split-expenses/groups/${group.id}/settlements`,
+        const res = await api.post(`/split-expenses/groups/${group.id}/settlements`,
           { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
+        const created = res?.data;
+        const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = dialog.isOpen();
@@ -120,6 +124,14 @@ export function openSettlementModal() {
         await loadGroupData();
         splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
+        // A dialog or page opened meanwhile keeps its place; the step stays reachable in the activity.
+        if (created?.id && !dialog.signal.aborted && !isSplitGuest() && !readOnly()) {
+          await openSettlementIncomeModal({
+            ...created,
+            payer_name: nameOf(created.payer_id ?? data.payer_id),
+            payee_name: nameOf(created.payee_id ?? data.payee_id),
+          }, { justSaved: true, groupId: group.id });
+        }
       });
     },
   });
