@@ -865,6 +865,22 @@ test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich o
   });
 });
 
+test('#1327: ohne gültiges Datum wird nichts erfasst, auch nicht still für heute', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    // Das Datumsfeld meldet ein geleertes und ein unlesbares Datum gleich: als ''.
+    for (const value of ['', '2026-02-31']) {
+      at(panel, '#log-date').value = value;
+      await tap('#log-confirm', panel);
+      assert.deepEqual(asked.filter((path) => path.startsWith('POST')), [], `Datum "${value}"`);
+    }
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.equal(/** @type {any} */ (bodies.at(-1)).consumed_at, '2026-12-01T12:00');
+  });
+});
+
 test('#1327: zur Wahl stehen ich und wen ich betreue, sonst niemand', async () => {
   const answers = { ...PEOPLE, '/health/caregivers/me': { data: [2] } };
   await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {

@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
+import { t, formatDateInput, parseDateInput } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, beginModalOpen } from '/components/modal/index.ts';
@@ -102,11 +102,12 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
           return;
         }
         const dateField = panel.querySelector('#log-date');
-        if (!isDateInputValid(dateField.value)) {
+        // Leer heisst hier auch unlesbar, und beides ist nicht "heute".
+        const date = parseDateInput(dateField.value);
+        if (!date) {
           reportFieldError(dateField, t('calendar.invalidDate'));
           return;
         }
-        const date = parseDateInput(dateField.value);
         // Heute mit der Uhrzeit von jetzt, ein anderer Tag mittags: das
         // Tagebuch verlangt eine Zeit, gefragt wird nach Tag und Mahlzeit.
         const now = nowDateTimeValue();
