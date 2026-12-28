@@ -251,7 +251,7 @@ test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem W
     assert.deepEqual([read(reset, 'position', env), read(reset, 'color', env)], ['absolute', 'transparent'], `${width}px: Heute liegt auf dem Wert`);
     // Vorher setzte die natuerliche Breite der Werkzeuge (441px bei 390) die Breite der ganzen Sektion.
     assert.equal(read(stepper, 'min-width', env), '0', `${width}px: der Zeitraum darf schrumpfen`);
-    assert.deepEqual([shown(label, 'text-overflow'', env), read(label, 'white-space', env)], [null, 'normal'], `${width}px`);
+    assert.deepEqual([shown(label, 'text-overflow', env), read(label, 'white-space', env)], [null, 'normal'], `${width}px`);
   }
   for (const env of [PHONE, DESKTOP]) assert.equal(read(one(WEEK.root, '.schedule-overview'), 'grid-template-columns', env), 'minmax(0, 1fr)', 'die Sektion waechst nicht mit ihrem Inhalt');
   assert.notEqual(read(nav, 'flex-basis', TABLET), '100%', 'ab 768px teilt der Zeitraum die Zeile mit dem Titel');
