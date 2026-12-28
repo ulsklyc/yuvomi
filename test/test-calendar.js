@@ -7985,6 +7985,10 @@ test('issue #1561: person-mark CSS costs 0px height, keeps theme contrast, and s
 
   const titlesHidden = rules.filter((r) => /month-view--titles/.test(r.selector) && /cal-person-marks/.test(r.selector) && /display:\s*none/.test(r.body));
   assert(titlesHidden.length === 0, 'phone titles mode must keep person marks visible');
+
+  // The phone's title rows are 15px high: with even padding the edge covered the descenders.
+  const lifted = rules.find((r) => r.selector.trim() === '.month-view--titles .month-day__event:has(.cal-person-marks)');
+  assert(/padding-block:\s*0 var\(--space-0h\)/.test(lifted?.body ?? ''), 'phone titles mode must lift the title off the marks');
 });
 
 // --------------------------------------------------------
