@@ -789,6 +789,43 @@ await (async () => {
         });
       }
 
+      // #4086: Start in den Stunden um eine Umstellung. Die Zeile der alten Lesart
+      // rueckt an ihren Zeitpunkt und bleibt dieselbe, auch als Vorkommen.
+      for (const [name, rule] of [['Einzeltermin', ''], ['Serie', 'RRULE:FREQ=WEEKLY;COUNT=3'], ['Serie mit Wochentag', 'RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=3']]) {
+        await atest(`Sync: Berlin 01:30 am Tag der Umstellung, ${name} - Person und Erinnerung bleiben (#4086)`, async () => {
+          const zone = 'Europe/Berlin';
+          const offset = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T12:00:00`, zone).slice(11, 13);
+          let day = shiftDateKey(todayKey(syncDb), -150);
+          while (!(offset(day) === '10' && offset(shiftDateKey(day, -1)) === '11')) day = shiftDateKey(day, 1);
+          const right = `${day}T00:30:00Z`, wrong = `${shiftDateKey(day, -1)}T23:30:00Z`;
+          const uid = `near-${rule.length}`;
+          body = [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART;TZID=${zone}:${day.replaceAll('-', '')}T013000`,
+            ...(rule ? [rule] : []), 'SUMMARY:Night', 'END:VEVENT', 'END:VCALENDAR', '',
+          ].join('\r\n');
+          const id = syncDb.prepare(`
+            INSERT INTO ics_subscriptions (name, url, color, created_by, last_sync) VALUES (?, ?, '#123456', 1, ?)
+          `).run(uid, `http://127.0.0.1:${port}/cal.ics`, new Date().toISOString()).lastInsertRowid;
+          const key = !rule ? uid : `${uid}__${rule.includes('BYDAY') ? day : shiftDateKey(day, -1)}`;
+          const row = syncDb.prepare(`
+            INSERT INTO calendar_events
+              (title, start_datetime, external_calendar_id, external_source, subscription_id, created_by, feed_original)
+            VALUES ('Night', ?, ?, 'ics', ?, 1, ?)
+          `).run(wrong, key, id, JSON.stringify({ start_datetime: wrong })).lastInsertRowid;
+          syncDb.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(row);
+          syncDb.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, 1)").run(row, wrong);
+          await sync(id);
+          const now = after(id);
+          assert(now.length === (rule ? 3 : 1), JSON.stringify(now));
+          assert(now[0].id === row && now[0].start === right && now[0].people === 1 && now[0].reminders === 1, JSON.stringify(now));
+          const at = syncDb.prepare("SELECT remind_at FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(row).remind_at;
+          assert(Date.parse(at) === Date.parse(right), `Erinnerung ${at}`);
+          assert(now.every((r) => utcToWall(r.start, zone)?.time === '01:30:00'), JSON.stringify(now));
+          await sync(id);
+          assert(JSON.stringify(after(id)) === JSON.stringify(now), 'zweiter Sync hat Zeilen veraendert');
+        });
+      }
+
       // Verschiebt der Anbieter die Uhrzeit, bleibt jedes Vorkommen auf seinem Tag
       // bei seiner Zeile. Allein nach dem naechsten Start naehme es die des Vortags.
       const inDays = (/** @type {number} */ n) => shiftDateKey(todayKey(syncDb), n).replaceAll('-', '');

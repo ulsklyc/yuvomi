@@ -20,7 +20,7 @@ import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assig
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
 import { remindAtCompareKey } from '../utils/reminder-schedule.js';
-import { DST_SHIFT_MS, parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday } from './ics-parser.js';
+import { DST_SHIFT_MS, parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday, startKeyDay } from './ics-parser.js';
 import { isBlockedAddress, readPrivateNetworkOptIn, createGuardedLookup, BlockedAddressError } from '../utils/ssrf.js';
 import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
@@ -312,7 +312,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
         const occurrences = withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget));
         if (ev.tzid && rulePicksWeekday(ev.rrule)) {
           const wall = ev.dtstart.includes('T') ? utcToWall(ev.dtstart, ev.tzid) : null;
-          const shifted = !!wall && wall.date !== ev.dtstart.slice(0, 10);
+          const shifted = !!wall && wall.date !== startKeyDay(ev);
           series.set(`${ev.uid}__`, { tzid: ev.tzid, occurrences, shifted });
         }
         flatEvents.push(...occurrences);

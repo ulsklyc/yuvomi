@@ -192,6 +192,20 @@ test('Eine Fälligkeit mit Uhrzeit überlebt den Roundtrip als derselbe Zeitpunk
   );
 });
 
+test('A due time next to a clock change is sent and read at its own instant (#4086)', () => {
+  for (const [zone, date, time, sent] of [
+    ['Australia/Sydney', '2027-04-03', '19:00', '20270403T080000Z'],
+    ['America/New_York', '2027-03-14', '04:00', '20270314T080000Z'],
+    ['Europe/Berlin', '2027-03-28', '01:30', '20270328T003000Z'],
+    ['Pacific/Auckland', '2027-09-26', '00:30', '20270925T123000Z'],
+  ]) {
+    const field = dueField(date, time, zone);
+    assert.deepStrictEqual(field, { value: sent, params: '' }, zone);
+    const [todo] = parseVTODO(`BEGIN:VTODO\r\nUID:t\r\nSUMMARY:T\r\nDUE:${field.value}\r\nEND:VTODO`);
+    assert.deepStrictEqual(splitDue(todo.due, zone), { date, time }, zone);
+  }
+});
+
 test('Eine Fälligkeit ohne Zonenangabe ist bereits Wanduhrzeit', () => {
   // Floating: der Server sagt „14:30", ohne zu sagen wo. Umrechnen wäre geraten.
   const [todo] = parseVTODO([

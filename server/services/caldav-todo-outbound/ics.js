@@ -7,7 +7,7 @@
 import { unfoldICS } from '../../utils/ics-patch.js';
 import { isOwnUidOfRow } from '../../utils/own-uid.js';
 import {
-  hasExplicitZone, householdTimeZone, localToUTC, utcToWall, utcDateKey,
+  hasExplicitZone, householdTimeZone, localToUTCOccurrence, utcToWall, utcDateKey,
 } from '../../utils/timezone.js';
 import { formatICSDate } from '../ics-parser.js';
 import { anchorZone } from '../../utils/ics-datetime.js';
@@ -57,7 +57,7 @@ export function dueField(date, time, tz = householdTimeZone(null)) {
   const day = String(date).slice(0, 10);
   if (!time) return { value: day.replace(/-/g, ''), params: ';VALUE=DATE' };
 
-  const utc = localToUTC(`${day}T${String(time).slice(0, 5)}:00`, tz);
+  const utc = localToUTCOccurrence(`${day}T${String(time).slice(0, 5)}:00`, tz);
   return { value: utc.replace(/[-:]/g, '').replace(/\.\d{3}/, ''), params: '' };
 }
 
@@ -439,7 +439,7 @@ function dueLineMeans(line, date, time, tz) {
   if (dateOnly) return false;
   const wall = `${day}T${String(time).slice(0, 5)}:00`;
   if (!hasExplicitZone(onServer)) return onServer === wall; // floating: schon Wanduhr
-  return Date.parse(onServer) === Date.parse(localToUTC(wall, tz));
+  return Date.parse(onServer) === Date.parse(localToUTCOccurrence(wall, tz));
 }
 
 /** Name einer entfalteten Inhaltszeile, gross geschrieben. */

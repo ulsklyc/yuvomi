@@ -705,6 +705,69 @@ for (const name of Object.keys(PROVIDERS)) {
     assert.equal(row(event.id).start_datetime, entered);
   });
 
+  test(`${name} [${ZONE}] ein eigener Termin um 01:30 am Tag der Umstellung kommt unveraendert zurueck (#4086)`, async () => {
+    const p = provider(name);
+    setHousehold('Europe/Berlin');
+    const event = await post({
+      title: 'Nacht', start_datetime: '2035-03-25T00:30:00Z', end_datetime: '2035-03-25T01:30:00Z', ...p.target,
+    });
+    db.prepare("UPDATE calendar_events SET tzid = 'Europe/Berlin' WHERE id = ?").run(event.id);
+    const remindAt = addReminder(event.id);
+    await p.sync();
+    await p.sync();
+    const now = row(event.id);
+    assert.deepEqual([startMs(now.start_datetime), startMs(now.end_datetime), reminderOf(event.id)],
+      [Date.parse('2035-03-25T00:30:00Z'), Date.parse('2035-03-25T01:30:00Z'), remindAt]);
+  });
+
+  // #4086: der Monatsletzte ist der Tag der Umstellung (31.10.2032, Berlin).
+  // `former`: ein Schnappschuss, den die Fassung davor mit ihrer Lesart schrieb.
+  for (const former of [false, true]) {
+    test(`${name} [${ZONE}] 01:30 am Tag der Umstellung, Schnappschuss ${former ? 'von vor #4086' : 'von heute'}: ein Echo`, async () => {
+      const p = provider(name);
+      setHousehold('Europe/Berlin');
+      const event = await post({
+        title: 'Miete', start_datetime: '2032-10-14T23:30:00Z', end_datetime: '2032-10-15T00:30:00Z',
+        recurrence_rule: `${LAST_DAY};COUNT=3`, ...p.target,
+      });
+      db.prepare("UPDATE calendar_events SET tzid = 'Europe/Berlin' WHERE id = ?").run(event.id);
+      const remindAt = addReminder(event.id);
+      await p.sync();
+      const before = row(event.id);
+      assert.equal(startMs(p.first().start), Date.parse('2032-10-30T23:30:00Z'), 'hinaus geht 01:30 Sommerzeit');
+      if (former) {
+        const snapshot = { ...JSON.parse(before.outbound_snapshot), v: 1 };
+        if (name !== 'Google') {
+          // 01:30 und 02:30 mit der Uhr der Winterzeit gelesen.
+          snapshot.sent.start = `i:${Date.parse('2032-10-31T00:30:00Z')}`;
+          snapshot.sent.end = `i:${Date.parse('2032-10-31T01:30:00Z')}`;
+        }
+        db.prepare('UPDATE calendar_events SET outbound_snapshot = ? WHERE id = ?').run(JSON.stringify(snapshot), event.id);
+      }
+      await p.sync();
+      const now = row(event.id);
+      assert.deepEqual([now.start_datetime, now.end_datetime, now.series_authored, reminderOf(event.id)],
+        [before.start_datetime, before.end_datetime, 1, remindAt]);
+    });
+  }
+
+  test(`${name} [${ZONE}] am Vorabend der Umstellung beim Anbieter eine Stunde frueher gelegt: ein Wechsel, kein Echo (#4086)`, async () => {
+    // Mit der Uhr von vor #4086 gelesen waere 18:00 in Sydney genau das gesendete 19:00.
+    const p = provider(name);
+    setHousehold('Australia/Sydney');
+    const event = await post({
+      title: 'Miete', start_datetime: '2029-03-14T08:00:00Z', end_datetime: '2029-03-14T09:00:00Z',
+      recurrence_rule: LAST_DAY, ...p.target,
+    });
+    db.prepare("UPDATE calendar_events SET tzid = 'Australia/Sydney' WHERE id = ?").run(event.id);
+    await p.sync();
+    assert.equal(startMs(p.first().start), Date.parse('2029-03-31T08:00:00Z'), 'hinaus geht der 31. Maerz, 19:00');
+    assert.notEqual(row(event.id).outbound_snapshot, null);
+    p.moveAtProvider('2029-03-31T07:00:00Z', '2029-03-31T08:00:00Z');
+    await p.sync();
+    assert.equal(startMs(row(event.id).start_datetime), Date.parse('2029-03-31T07:00:00Z'));
+  });
+
   test(`${name} [${ZONE}] eine Titelaenderung nach dem Echo schickt den ausgerichteten Start wieder`, async () => {
     const p = provider(name);
     const s = await pushedSeries(p);
