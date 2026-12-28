@@ -112,6 +112,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   currency than the account is reported, not converted.
 
 ### Changed
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
@@ -443,9 +446,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/v1/health/logs` with `before` and `limit`.
 
 ### Changed
-- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
-  and the first section shows while the ones below it are still being built. Under Appearance the
-  color pickers of a module are built when you open it.
 - **Settings -> API access moves an expired token on its own** (#1683). A token that expires while
   the page is open now changes to "Revoked or expired" without a reload; the list is also read again
   when you return to the tab. "Revoke" for tokens and wall tablets is now the same icon button as in
