@@ -58,6 +58,12 @@
 
 .allday-event {
   --ev-color: var(--color-accent);
+  /* 24px to hit (WCAG 2.5.8) around a bar of one line: the room above and
+   * below belongs to the entry, so two on one day stay 24px apart at their
+   * centres. The bar itself stays one line; the cell's overflow would cut a
+   * ring drawn outside it. */
+  --entry-hit: max(0px, calc((var(--space-6) - 1lh) / 2));
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -75,8 +81,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   margin-bottom: var(--space-0h);
+  margin-block: var(--entry-hit);
   cursor: pointer;
   transition: background-color var(--transition-fast);
+}
+
+/* In a cell the margins of two neighbours collapse into one, which would
+ * leave their centres under 24px apart. The second keeps both rooms. */
+.allday-cell > .allday-event + .allday-event {
+  margin-top: calc(2 * var(--entry-hit));
+}
+
+.allday-event::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--entry-hit));
+  inset-inline: 0;
 }
 
 .allday-event:hover {
@@ -318,6 +338,7 @@
  * title inside still cuts off. */
 .allday-event--marker,
 .allday-row--week > .allday-event--marker {
+  --entry-hit: 0px;
   --marker-hit: max(var(--space-px), calc((var(--space-6) - 1lh) / 2));
   position: relative;
   overflow: visible;

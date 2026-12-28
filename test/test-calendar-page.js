@@ -8,6 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TODAY, eventRow, withCalendar } from './calendar-harness.js';
 import { until } from './overview-harness/stage.js';
 
@@ -410,6 +411,16 @@ test('week and day share the hours of the time axis: full hours, without ":00" o
       });
     }
   }
+});
+
+test('an all-day entry keeps 24px to hit, also beside another (WCAG 2.5.8, #4087)', () => {
+  const css = readFileSync(new URL('../public/styles/calendar/all-day.css', import.meta.url), 'utf8');
+  const rule = css.slice(css.indexOf('.allday-event {'), css.indexOf('.allday-event:hover'));
+  assert.match(rule, /--entry-hit:\s*max\(0px,\s*calc\(\(var\(--space-6\) - 1lh\) \/ 2\)\)/);
+  assert.match(rule, /margin-block:\s*var\(--entry-hit\)/);
+  assert.match(css, /\.allday-cell > \.allday-event \+ \.allday-event \{\s*margin-top:\s*calc\(2 \* var\(--entry-hit\)\);/);
+  assert.match(css, /\.allday-event::before \{\s*content: '';[\s\S]*inset-block:\s*calc\(-1 \* var\(--entry-hit\)\);/);
+  assert.match(css, /\.allday-event--marker[\s\S]*--entry-hit:\s*0px;/);
 });
 
 test('phone week: all-day entries are one line plus "+n", which opens and closes the row (Critique 2026-10-16)', async () => {
