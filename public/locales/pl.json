@@ -2324,6 +2324,7 @@
         "importPreviewCount": "Gotowe do importu: {{ready}}, z błędami: {{failed}}",
         "importResult": "Rekordy do importu: {{total}}; zaimportowane: {{imported}}; pominięte: {{skipped}}; błędy: {{failed}}",
         "importLogLine": "Wiersz {{line}}: {{reason}}",
+        "importReasonAbove": "znajduje się nad wierszem nagłówka",
         "importReasonColumns": "błędna liczba kolumn",
         "importReasonDate": "nie można odczytać daty",
         "importReasonAmount": "nie można odczytać kwoty",
