@@ -630,11 +630,10 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung
   // zaehlte vom UTC-Tag des DTSTART aus, und genau so zaehlt `keyDay` mit. Ein
   // fester Abstand zum Ortstag reicht nicht: der kurze Monat klemmt den 31. und
-  // den 1. verschieden. Wo die Regel selbst den Tag bestimmt (Wochentage,
-  // Ordinal, Monatsletzter), nannte sie den gemeinten Ortstag. Gefragt wird die
-  // GELESENE Regel: ein `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
-  const rulePicksDay = !!parsedRule
-    && (parsedRule.byday.length > 0 || !!parsedRule.bydayOrdinal || parsedRule.bymonthday === -1);
+  // den 1. verschieden. Wo die Regel einen Wochentag bestimmt (auch als
+  // Ordinal), nannte sie den gemeinten Ortstag. Gefragt wird die GELESENE Regel:
+  // ein `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
+  const rulePicksDay = !!parsedRule && (parsedRule.byday.length > 0 || !!parsedRule.bydayOrdinal);
   let keyDay = seriesDay !== startDate && !rulePicksDay ? startDate : null;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
@@ -677,7 +676,8 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // entscheidet allein der Vergleich in der Schleife.
   const stepRule = wall && untilMs !== null ? vevent.rrule.replace(/;?UNTIL=[^;]*/i, '') : vevent.rrule;
   // Wo die Serie endet, entscheidet die Schleife auf Ortstagen, nie `keyDay`.
-  const keyRule = vevent.rrule.replace(/;?UNTIL=[^;]*/i, '');
+  // Und BYMONTHDAY wandte die alte Rechnung bei abweichendem UTC-Tag nicht an.
+  const keyRule = vevent.rrule.replace(/;?(?:UNTIL|BYMONTHDAY)=[^;]*/gi, '');
   let current = seriesDay, iterations = 0;
   const MAX_ITER = 1500;
   let occurrence = 0;

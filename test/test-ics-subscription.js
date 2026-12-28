@@ -624,7 +624,10 @@ await (async () => {
     // den UTC-Tag, die neue den Ortstag. Der Abstand der beiden ist nicht fest,
     // und der Start rueckt um 25 Stunden.
     {
-      const HORIZON = shiftDateKey(todayKey(syncDb), 360);
+      // Im Fenster des Abgleichs (6 Monate zurueck, 12 voraus) und laenger als ein
+      // Jahr, damit jede jaehrliche Serie an jedem Tag mindestens eine Zeile hat.
+      const FROM = shiftDateKey(todayKey(syncDb), -150);
+      const HORIZON = shiftDateKey(todayKey(syncDb), 330);
       /** Ein Abo mit den Zeilen, die die Rechnung auf UTC-Tagen schrieb. */
       const legacyRows = (/** @type {{ uid: string, zone: string, start: string, rule: string, count?: number, oldRule?: string }} */ { uid, zone, start, rule, count = Infinity, oldRule = rule }) => {
         const first = localToUTCOccurrence(start, zone);
@@ -642,7 +645,7 @@ await (async () => {
         for (let day = /** @type {string | null} */ (anchor); day && day <= HORIZON && seen < count; day = nextOccurrence(day, oldRule, { anchor })) {
           if (!matchesRRuleByday(day, oldRule)) continue;
           seen++;
-          if (day <= todayKey(syncDb)) continue;
+          if (day < FROM) continue;
           const old = `${day}${clock}`;
           const row = syncDb.prepare(`
             INSERT INTO calendar_events
@@ -669,13 +672,15 @@ await (async () => {
         { name: 'jaehrlich am 28. Februar, 19:00 Chicago', uid: 'leap-west', zone: 'America/Chicago', start: '2025-02-28T19:00:00', rule: 'FREQ=YEARLY', day: '28' },
         // `BYMONTHDAY=-1` wandte die alte Rechnung bei abweichendem UTC-Tag nicht an.
         { name: 'am Monatsletzten, 00:30 Berlin', uid: 'last', zone: 'Europe/Berlin', start: '2026-10-31T00:30:00', rule: 'FREQ=MONTHLY;BYMONTHDAY=-1', oldRule: 'FREQ=MONTHLY', day: '31' },
+        { name: 'am Monatsletzten ab dem 30., 08:00 Tokyo', uid: 'last-east', zone: 'Asia/Tokyo', start: '2026-06-30T08:00:00', rule: 'FREQ=MONTHLY;BYMONTHDAY=-1', oldRule: 'FREQ=MONTHLY', day: '31' },
         { name: 'am Monatsletzten, 19:00 Chicago', uid: 'last-west', zone: 'America/Chicago', start: '2026-10-31T19:00:00', rule: 'FREQ=MONTHLY;BYMONTHDAY=-1', oldRule: 'FREQ=MONTHLY', day: '31' },
       ]) {
         await atest(`Sync: ${name} - jede Zeile bleibt mit Person und Erinnerung (#3145)`, async () => {
           const { id, rows } = legacyRows(series);
           assert(rows.length > 0, 'keine alte Zeile im Fenster');
-          const edited = rows[rows.length - 1].id;
-          syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(edited);
+          // Bei nur einer Zeile bleibt sie, wie sie ist: ihr Tag wird geprueft.
+          const edited = rows.length > 1 ? rows[rows.length - 1].id : null;
+          if (edited) syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(edited);
           await sync(id);
           const now = after(id);
           for (const row of rows) {
@@ -702,7 +707,7 @@ await (async () => {
         await atest(`Sync: Wochentage ueber die Umstellung in ${zone} (#3145)`, async () => {
           const clockAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T${time}`, zone).slice(11, 16);
           const utcDayAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T${time}`, zone).slice(0, 10);
-          let change = shiftDateKey(todayKey(syncDb), 14);
+          let change = shiftDateKey(todayKey(syncDb), -120);
           // Der Montag muss in UTC auf dem Vortag liegen, sonst gab es den Fehler nicht.
           while (clockAt(change) === clockAt(shiftDateKey(change, -1)) || utcDayAt(shiftDateKey(change, -6)) === shiftDateKey(change, -6)) {
             change = shiftDateKey(change, 1);

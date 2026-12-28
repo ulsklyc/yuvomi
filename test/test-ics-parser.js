@@ -545,10 +545,14 @@ test('expandRRULE: ein UNTIL als reines Datum gibt dem letzten Abend keinen frem
   }
 });
 
-test('expandRRULE: eine Monatsletzten-Serie heisst nach ihrem Ortstag (#3145)', () => {
+test('expandRRULE: eine Monatsletzten-Serie behaelt den gezaehlten UTC-Tag als Schluessel (#3145)', () => {
   const occ = expandRRULE(googleSeries('America/Chicago', '20261031T190000',
     'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'), '2026-10-01', '2027-12-31');
-  assert(keys(occ) === '2026-10-31,2026-11-30,2026-12-31', keys(occ));
+  assert(keys(occ) === '2026-11-01,2026-12-01,2027-01-01', keys(occ));
+  const tokyo = expandRRULE(googleSeries('Asia/Tokyo', '20260630T080000', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'),
+    '2026-01-01', '2027-12-31');
+  assert(keys(tokyo) === '2026-06-29,2026-07-29,2026-08-29', keys(tokyo));
+  assert(walls('Asia/Tokyo', tokyo) === 'Tue 2026-06-30 08:00 | Fri 2026-07-31 08:00 | Mon 2026-08-31 08:00', walls('Asia/Tokyo', tokyo));
 });
 
 test('expandRRULE: monatlich ohne BYDAY bleibt abends am Tag des DTSTART (#3145)', () => {
