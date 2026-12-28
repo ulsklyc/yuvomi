@@ -554,7 +554,20 @@ const DYNAMIC_KEY_SITES = {
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der
   // Herkunftstabelle REMINDER_ORIGINS, importiert statt aus dem Text geschnitten.
   'services/notifications.js|origin.titleKey': () => Object.values(REMINDER_ORIGINS).map((o) => o.titleKey),
+  // notifyAdmins(): title and page names, the provider's name, and the body - read from its callers.
+  'services/admin-notices.js|key': () => [
+    ...adminNoticeKeys(/\btitleKey: ('[^']+')/g), ...adminNoticeKeys(/\bpathKeys: \[([^\]]+)\]/g),
+    'settings.googleCalendar', 'settings.outlookCalendar',
+  ],
+  'services/admin-notices.js|bodyKey': () => adminNoticeKeys(/\bbodyKey: ('[^']+')/g),
 };
+
+/** The keys the callers of notifyAdmins() write behind one property. @param {RegExp} property */
+function adminNoticeKeys(property) {
+  return serverSourceFiles().map((url) => readFileSync(url, 'utf8')).filter((code) => code.includes('notifyAdmins('))
+    .flatMap((code) => [...code.matchAll(property)])
+    .flatMap(([, list]) => [...list.matchAll(/'([^']+)'/g)].map(([, key]) => key));
+}
 
 function serverSourceFiles(dir = SERVER_DIR, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

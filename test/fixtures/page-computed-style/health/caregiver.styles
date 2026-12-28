@@ -37,6 +37,7 @@ main#component-root
         box-sizing: border-box
         min-width: 44px
         min-height: 44px
+        margin-right: -8px
         margin-left: -8px
         padding-right: 8px
         padding-left: 8px
@@ -626,6 +627,9 @@ main#component-root
         flex-grow: 1
         row-gap: 16px
         column-gap: 16px
+        div.health-stage
+          display: none
+          box-sizing: border-box
         section.health-priority-region
           display: none
           box-sizing: border-box
@@ -1385,9 +1389,8 @@ main#component-root
                     overflow-wrap: anywhere
                     hyphens: auto
                   span.health-area-row__status.list-row__meta
-                    display: block
+                    display: none
                     box-sizing: border-box
-                    min-height: auto
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis

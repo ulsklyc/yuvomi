@@ -6,7 +6,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { readOnly } from '../common.ts';
 import { renderNoteReadHtml } from '../views/read.ts';

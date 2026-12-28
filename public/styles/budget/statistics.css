@@ -3,13 +3,11 @@
 /* --------------------------------------------------------
  * Statistik-Tab (Task 10)
  * -------------------------------------------------------- */
-/* .budget-stats__range* und __stepper/__period sind entfallen: die Auflösung
- * läuft über .segmented (aus genau dieser Leiste extrahiert), der
- * Zeitraum über den geteilten Kopf-Stepper des Moduls. */
+/* Zeitraum und Aufloesung stehen im geteilten Kopf des Moduls: die Aufloesung
+ * ist ein Menue am Wert des Steppers (`statsRangeMenu`, budget/shell/nav.ts). */
 .budget-stats__trend { height:auto; display:block; }
 /* Die Breite gehoert `svg.chart` (panel.css, calc(100% - var(--chart-inset))):
- * aus `@layer legacy` schlug sie ein `width:100%` hier ueber die Spezifitaet,
- * aus `@layer pages` gewaenne es und naehme der Y-Achse ihr Polster. */
+ * ein `width:100%` hier gewaenne aus `@layer pages` und naehme der Y-Achse ihr Polster. */
 
 /* Oben haelt der Traeger eine Zeile frei: dort steht "Heute" ueber der
  * obersten Gitterlinie (budget/stats.ts `todayMarkerMarkup`), als Ueberlauf des
@@ -328,12 +326,15 @@
 /* Ziel-Marker im Reports-Tab: kleine Tick-Linie auf dem Kategorie-Balken beim
  * geplanten Monatswert (nur bei range='month'). */
 .budget-bar-row__track { position: relative; }
+/* The marker stands 3px above and below the track, whose clip cut that off (#1689).
+ * Fill and stub carry their own radius. */
+.budget-bar-row__track:has(> .budget-bar-row__target) { overflow: visible; }
 .budget-bar-row__target {
   position: absolute;
   top: -3px;
   bottom: -3px;
   width: 3px;
-  left: calc(var(--target-pos, 0) * 100%);
+  inset-inline-start: calc(var(--target-pos, 0) * 100%);
   transform: translateX(-1px);
   background-color: var(--color-text-primary);
   border-radius: var(--radius-full);

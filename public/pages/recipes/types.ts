@@ -9,6 +9,7 @@
 import type { onSplitClick } from './actions.ts';
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
+import type { IngredientStockStatus, RecipeCookability } from '/shared/recipe-cookability.ts';
 
 /** An ingredient of a recipe (GET /recipes, `ingredients`), with its household pantry match. */
 export interface RecipeIngredient {
@@ -20,6 +21,7 @@ export interface RecipeIngredient {
   pantry_product_name?: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
   [key: string]: any;
 }
 
@@ -32,6 +34,15 @@ export interface Recipe {
   preparation?: string | null;
   recipe_url?: string | null;
   servings?: number | null;
+  /** Per portion, typed by the household (#1327); null means not stated. */
+  nutrition_energy_kcal?: number | null;
+  nutrition_fat_g?: number | null;
+  nutrition_saturated_fat_g?: number | null;
+  nutrition_carbs_g?: number | null;
+  nutrition_sugar_g?: number | null;
+  nutrition_protein_g?: number | null;
+  nutrition_salt_g?: number | null;
+  nutrition_fiber_g?: number | null;
   meal_types?: unknown;
   /** 'native', or the provider of a mirrored recipe ('mealie', 'tandoor', ...). */
   source: string;
@@ -40,6 +51,7 @@ export interface Recipe {
   provider_updated_at?: string | null;
   has_own_image?: number | boolean | null;
   ingredients?: RecipeIngredient[];
+  cookability?: RecipeCookability | null;
   [key: string]: any;
 }
 
@@ -58,6 +70,7 @@ export interface RecipesPageState {
   query: string;
   loadError: unknown;
   sourceFilter: string;
+  cookableOnly: boolean;
   plannedRecipeIds: Set<number>;
   servingsChoice: Map<number, number>;
 }
@@ -71,6 +84,7 @@ type RecipesSearch = ReturnType<typeof wirePageSearch>;
 /** The module lets of recipes.js, now fields of `recipesMod`. */
 export interface RecipesModuleState {
   _container: HTMLElement | null;
+  _userId: number | null;
   _stepperSeq: number;
   _search: RecipesSearch;
   _md: RecipesMasterDetail | null;
@@ -99,6 +113,7 @@ export interface IngredientMatchAnswer {
   pantry_product_name: string | null;
   pantry_item_id?: number | null;
   pantry_item_name?: string | null;
+  pantry_stock_status?: IngredientStockStatus | null;
 }
 
 /** A line of the take receipt (POST /recipes/:id/take-from-pantry, `taken`). */

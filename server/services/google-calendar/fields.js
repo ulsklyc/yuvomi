@@ -255,11 +255,18 @@ function googleBody(conn, rawEvent, colorMap, timeZone) {
     gEvent.colorId = null;
   }
 
+  // Ein `events.patch` fasst nur die Felder an, die im Body stehen (#3409).
+  // Wechselt ein Event zwischen ganztaegig und getimt, bleibt das alte Feld bei
+  // Google sonst stehen - ein Eintrag mit SOWOHL start.date ALS AUCH
+  // start.dateTime lehnt Google als "Invalid start time." ab. Das jeweils
+  // andere Feld muss also EXPLIZIT null sein, nicht bloss fehlen; bei einem
+  // neuen Event (events.insert) gibt es nichts zu loeschen, und das Nullfeld
+  // schadet dort nicht.
   if (allDay) {
     const startDate = event.start_datetime.slice(0, 10);
     const endDate   = event.end_datetime ? event.end_datetime.slice(0, 10) : startDate;
-    gEvent.start = { date: startDate };
-    gEvent.end   = { date: localAllDayEndToExclusive(endDate) };
+    gEvent.start = { date: startDate, dateTime: null };
+    gEvent.end   = { date: localAllDayEndToExclusive(endDate), dateTime: null };
   } else {
     // Yuvomi speichert getimte Events als naive Wanduhrzeit ohne Zone. Ohne
     // timeZone lehnt Google Serien ab ("recurring events: field is required"),
@@ -269,8 +276,8 @@ function googleBody(conn, rawEvent, colorMap, timeZone) {
     // wird nie umgerechnet.
     const startDt = toRfc3339(event.start_datetime);
     const endDt   = toRfc3339(event.end_datetime) || startDt;
-    gEvent.start = { dateTime: startDt, timeZone };
-    gEvent.end   = { dateTime: endDt,   timeZone };
+    gEvent.start = { dateTime: startDt, timeZone, date: null };
+    gEvent.end   = { dateTime: endDt,   timeZone, date: null };
   }
 
   // Ein UNTIL aus dem alten Formular geht an einer eigenen Serie ohne Zone als

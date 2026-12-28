@@ -2,10 +2,12 @@ import express from 'express';
 import birthdayFeedRouter from './birthday-feed.js';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
+import { CONTACT_NAME_COLUMNS, contactNamer } from '../services/contact-names.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
-import { mayReadModule } from '../authorize/index.ts';
+import { todayKey } from '../utils/timezone.js';
+import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -158,14 +160,30 @@ const BIRTHDAY_SELECT = `
     FROM birthdays
     LEFT JOIN users u ON u.id = birthdays.family_user_id`;
 
+/**
+ * The birthday of somebody else is changed and deleted like an event of theirs:
+ * with `calendar_edit_others`. Own is what the account created, and the birthday
+ * of the account itself.
+ * @param {any} req @param {any} res @param {any} birthday
+ */
+function refuseForeignBirthday(req, res, birthday) {
+  const me = Number(req.authUserId || req.session?.userId);
+  const own = Number(birthday.created_by) === me || Number(birthday.family_user_id) === me;
+  if (mayChangeRecord(db.get(), req, 'calendar_edit_others', own)) return false;
+  sendNotOwner(res);
+  return true;
+}
+
 function loadBirthday(id) {
   return db.get().prepare(`${BIRTHDAY_SELECT} WHERE birthdays.id = ?`).get(id);
 }
 
 
 function sortHydrated(rows) {
+  const from = new Date();
+  const today = todayKey(db.get(), from);
   return rows
-    .map((row) => hydrateBirthday(db.get(), row))
+    .map((row) => hydrateBirthday(db.get(), row, from, today))
     .sort((a, b) => a.days_until - b.days_until || a.name.localeCompare(b.name));
 }
 
@@ -257,12 +275,13 @@ function isContactLinkConflict(err) {
 function withContactLinks(req, birthdays) {
   if (contactsHidden(req)) return birthdays;
   const rows = db.get().prepare(`
-    SELECT c.id, c.name,
+    SELECT c.id, ${CONTACT_NAME_COLUMNS},
            EXISTS (SELECT 1 FROM birthdays b WHERE ${contactBirthdayMatch('c')}) AS linked
       FROM contacts c
      WHERE NOT EXISTS (SELECT 1 FROM housekeeping_workers hw WHERE hw.user_id = c.family_user_id)
   `).all();
-  const names = new Map(rows.map((row) => [row.id, row.name]));
+  const namer = contactNamer(db.get());
+  const names = new Map(rows.map((row) => [row.id, namer.shown(row)]));
   const byName = new Map();
   for (const row of rows) {
     if (row.linked) continue;
@@ -400,6 +419,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const id = parseInt(req.params.id, 10);
     const existing = loadBirthday(id);
     if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+    if (refuseForeignBirthday(req, res, existing)) return;
 
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
@@ -481,6 +501,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
   const existing = loadBirthday(id);
   if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+  if (refuseForeignBirthday(req, res, existing)) return;
 
   withTx(db.get(), () => {
     deleteBirthdayArtifacts(db.get(), existing);

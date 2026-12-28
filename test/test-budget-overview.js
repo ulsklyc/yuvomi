@@ -1451,3 +1451,41 @@ test('Nach Tagen (#1889): beim Loeschen kennt die Zeile ihren Tag - mit der letz
     assert.deepEqual(dayGroups(page).map((d) => d.day), ['2026-10-14', '2026-10-05'], 'der leere Tag ist weg');
   });
 });
+
+// --------------------------------------------------------
+// Totals over accounts in several currencies (#3785)
+// --------------------------------------------------------
+
+const JPY_MISSING = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+const noteOf = (/** @type {any} */ page) => [...page.container.querySelectorAll('.budget-conversion-note')].map((n) => String(n.textContent).trim());
+
+test('Fremdwaehrung (#3785): Uebersicht, Statistik und Plan sagen, was in ihren Summen fehlt', async () => {
+  const entries = [entryRow({ id: 301, title: 'Miete', amount: -500, category: 'housing', date: '2026-10-05' })];
+  await withBudget({ entries }, async (page) => assert.deepEqual(noteOf(page), [], 'ohne Fremdwaehrung kein Hinweis'));
+  const summary = { month: '2026-10', income: 0, expenses: -500, balance: -500, transfers: 0, pending: { count: 0, income: 0, expenses: 0 },
+    byCategory: [{ category: 'housing', income: 0, expenses: -500, total: -500 }], conversion: JPY_MISSING };
+  await withBudget({ entries, answers: { '/budget/summary': { data: summary } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+  });
+  // Expected payments have their own total and their own gap: the note follows that line.
+  const { conversion, ...booked } = summary;
+  const expected = { ...booked, pending: { count: 1, income: 0, expenses: 0, conversion } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: expected } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+    const line = page.container.querySelector('.budget-pending-note');
+    assert.ok(line?.nextElementSibling?.classList.contains('budget-conversion-note'), 'right below the expected payments');
+  });
+  const APPROX = { approx: true, rates_at: '2026-10-09T08:00:00.000Z', unconverted: [] };
+  const both = { ...summary, conversion: APPROX, pending: { ...expected.pending, conversion: APPROX } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: both } } }, async (page) => {
+    assert.equal(noteOf(page).length, 1, 'the same sentence stands once');
+  });
+  // The month before: its gap is named with the month, or the trend reads as a change that never was.
+  const before = { ...booked, month: '2026-09', pending: summary.pending, conversion };
+  await withBudget({ entries, answers: { '/budget/summary': (/** @type {string} */ path) => ({ data: path.includes('2026-09') ? before : { ...booked, pending: summary.pending } }) } }, async (page) => {
+    assert.match(noteOf(page).join('|'), /^Sep: budget\.missingRateNote[^|]*$/);
+  });
+  await withBudget({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [], savings: null, isCurrentMonth: true, conversion: JPY_MISSING } } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+  });
+});
