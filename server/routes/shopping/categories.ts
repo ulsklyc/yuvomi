@@ -7,6 +7,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
+import { categoryIconName } from '../../services/icon-name.js';
 import {
   pathId,
   loadCategories,
@@ -45,12 +46,15 @@ export function registerCategoryRoutes(router: any) {
   // --------------------------------------------------------
   // POST /api/v1/shopping/categories
   // Neue Kategorie erstellen.
-  // Body: { name }
+  // Body: { name, icon? }
   // Response: { data: ShoppingCategory }
   // --------------------------------------------------------
   router.post('/categories', validateRequest(), (req: any, res: any) => {
     const vName = str(req.body.name, 'name', { max: MAX_SHORT });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
+
+    const vIcon = categoryIconName(req.body.icon);
+    if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
     const existing = db.get()
       .prepare('SELECT id FROM shopping_categories WHERE name = ? COLLATE NOCASE')
@@ -63,7 +67,7 @@ export function registerCategoryRoutes(router: any) {
 
     const result = db.get()
       .prepare('INSERT INTO shopping_categories (name, icon, sort_order) VALUES (?, ?, ?)')
-      .run(vName.value, 'tag', maxOrder + 1);
+      .run(vName.value, vIcon.value ?? 'tag', maxOrder + 1);
 
     const cat = db.get()
       .prepare('SELECT * FROM shopping_categories WHERE id = ?')
@@ -73,8 +77,8 @@ export function registerCategoryRoutes(router: any) {
 
   // --------------------------------------------------------
   // PUT /api/v1/shopping/categories/:catId
-  // Kategorie umbenennen.
-  // Body: { name }
+  // Kategorie umbenennen, ihr Symbol wählen, oder beides.
+  // Body: { name?, icon? }
   // Response: { data: ShoppingCategory }
   // --------------------------------------------------------
   router.put('/categories/:catId', validateRequest(), (req: any, res: any) => {
@@ -83,6 +87,16 @@ export function registerCategoryRoutes(router: any) {
       .prepare('SELECT * FROM shopping_categories WHERE id = ?')
       .get(catId);
     if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'shopping_category_not_found' });
+
+    const vIcon = categoryIconName(req.body.icon, cat.icon);
+    if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
+    const icon = vIcon.value ?? cat.icon;
+
+    // Only the icon: no name travels, so no item and no kitchen row is rewritten.
+    if (req.body.name === undefined && req.body.icon !== undefined) {
+      db.get().prepare('UPDATE shopping_categories SET icon = ? WHERE id = ?').run(icon, cat.id);
+      return res.json({ data: { ...cat, icon } });
+    }
 
     const vName = str(req.body.name, 'name', { max: MAX_SHORT });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
@@ -99,8 +113,8 @@ export function registerCategoryRoutes(router: any) {
         .run(vName.value, cat.name);
       renameKitchenCategory(cat.name, vName.value);
       db.get()
-        .prepare('UPDATE shopping_categories SET name = ? WHERE id = ?')
-        .run(vName.value, cat.id);
+        .prepare('UPDATE shopping_categories SET name = ?, icon = ? WHERE id = ?')
+        .run(vName.value, icon, cat.id);
     });
 
     const updated = db.get()
