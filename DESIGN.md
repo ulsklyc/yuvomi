@@ -616,9 +616,8 @@ Inhalt, kein Verlauf ueber eine Karte, kein Text auf einer Flaeche, die nicht ge
   Textschwelle, der Ton ist hier also nicht die Grenze. Aktiv gewinnt in BEIDEN Leisten die
   Stimme zurueck: eine Zeile, die als Ganzes violett ist, deren Zeichen aber allein seine
   Familienfarbe behielte, liest sich als „nicht mitgemeint".
-  **Pruefebene: Regel** (`die Sidebar zeigt die Modultoene als Legende` +
-  `die Tab-Bar zeigt dieselbe Legende wie die Sidebar`, `test:frontend-audit`) - zwei Guards,
-  weil die beiden Faelle getrennt kaputtgehen koennen.
+  **Pruefebene: Regel** (`beide Leisten zeigen die Modultoene als Legende`,
+  `test:control-cascade`), gemessen an jeder der beiden Leisten.
 - **DIE VOLLTON-REGEL: was eine Identitaet NENNT, traegt seine Farbe im Vollton** (seit
   2026-08-18). Eine 16-%-Waschung kann eine Farbaussage nicht tragen, und das ist gemessen,
   nicht empfunden: im Dark HELLT eine Beimischung fast nur auf (Buntheit 4-8 von 24-73 des
@@ -1240,7 +1239,7 @@ das Verhaeltnis haelt.
 - **Seiten-Gutter:** ein kanonischer Wert `--page-gutter` (16px, ab 1024px 32px), damit
   Kopf und Inhalt dieselbe Fluchtlinie haben. Full-Bleed-Koepfe ruecken ihren Inhalt per
   `--page-inline-pad` auf die zentrierte Spalte - genau EINMAL pro Ahnenkette, sonst
-  addieren sich die Raender (Guard `page-inline-pad contract`).
+  addieren sich die Raender (Guard: die #577-Faelle in `test:control-cascade`).
 - **Breakpoints, verbindlich:** <=640 Mobile (eine Spalte, Bottom-Nav), 768 Tablet,
   >=1024 Desktop (Sidebar, mehrspaltig), >=1440 Wide; dazu die zweite Achse <500px Hoehe
   (kompakte Hoehe, siehe „Die Chrome-Regel"). Komponenten-interne Umbrueche gehoeren in
@@ -1260,7 +1259,7 @@ das Verhaeltnis haelt.
   und `overflow-clip-margin` fuer Schatten und Fokusring des Traegers, die die
   Paint-Containment an der Gruppenkante sonst abschnitte. Nicht dort, wo Spalten oder Masonry
   nach Hoehe verteilen (Notizen; Einkauf ab 60rem): Platzhalterhoehen liessen Gruppen beim
-  Scrollen die Spalte wechseln. Guard `test:frontend-audit`. Seit R22 (D22) auch IN der Gruppe:
+  Scrollen die Spalte wechseln. Guard `test:control-cascade`. Seit R22 (D22) auch IN der Gruppe:
   Aufgaben und Einkauf schieben Zeilen ab `:nth-child(n+20)` auf (Content-Box 85/80px bzw.
   48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Die
   Dokumentzeilen ebenso ab `:nth-child(n+20)` (Content-Box 48px), aber nur ab 30rem Traegerbreite:
@@ -1279,7 +1278,7 @@ das Verhaeltnis haelt.
   dem Rueckweg mit gemerktem Scrollstand (D2), bei einem Deep-Link und bei jeder Eingabe in die
   Liste. Neue lange Listen nutzen denselben Baustein; nachgekommene Zeilen bekommen Zeichen und
   Wischgeste ueber `onRows`. 4x CPU, Frame des Wechsels: Aufgaben 276 -> 96 ms, Einkauf
-  216 -> 91 ms (mobil), Laptop 315 -> 114 und 396 -> 125 ms. Guards `test:ux-utils`, `test:frontend-audit`.
+  216 -> 91 ms (mobil), Laptop 315 -> 114 und 396 -> 125 ms. Guards `test:ux-utils`, `test:control-cascade`.
 - **Eine Notizkarte zeigt mobil drei Textzeilen (R22-F, F2.3):** mit Titel zwei Zeilen
   Vorschau, ohne Titel drei (`.note-card__title + .note-card__content`); Checklisten bleiben
   ungekappt, weil sie auf der Karte bedienbar sind. 390x844: vier statt drei Notizen ganz im
@@ -1291,7 +1290,7 @@ das Verhaeltnis haelt.
   Faelligkeit mehr). Im Detail steht „Wer hat erledigt?" als erster Eintrag des Mehr-Menues
   („Erledigt von ..."), nicht als Icon hinter „Erledigen"; die Quittung nach Haken oder Wisch
   nennt die Aufgabe. „Neue Aufgabe": Faelligkeit und Uhrzeit teilen eine Zeile (`.form-pair`),
-  erst bei 320px untereinander. Guards: `test:frontend-audit` ("R22 D17"),
+  erst bei 320px untereinander. Guards: `test:control-cascade` ("R22 D17"),
   `test:task-detail-finish`, `test:task-series-feedback`, `test:people-pickers`.
 - **Ein Kontextmenue geht am Zeiger auf (R22 S9):** ein Menue ohne sichtbaren Ausloeser
   (Personenauswahl der Aufgabenzeile per Rechtsklick/Long-Press, „Erledigt von ..." aus dem
@@ -1478,7 +1477,7 @@ das Verhaeltnis haelt.
   Telefon zieht das Poster beim PDF in den Platz der ersten Seite, bis pdf.js sie gezeichnet hat.
   Ohne Kachel-Vorschau steht nur das Ladezeichen. Guards: `test:documents-ux`,
   `test:documents-viewer-focus`.
-- **Menue-Ausgang:** Popover-Menues (`.popover-menu`, Dokument-Kontextmenue) blenden aus und
+- **Menue-Ausgang:** Popover-Menues (`.popover-menu`, seit #1506 auch in den Dokumenten) blenden aus und
   nehmen die 4 % Wachstum zurueck (`overlay`/`display` diskret, `--duration-xs` gegen
   `--duration-md` der Einfahrt). Zwei `transition`-Deklarationen, die erste ohne
   `allow-discrete`: wo der Browser es nicht kennt, schliesst das Menue hart wie zuvor.
@@ -1525,7 +1524,7 @@ das Verhaeltnis haelt.
   Brett bleibt in der Hoehenkette der Spaltenform, die Liste bleibt sein Scrollport (nur breiter) -
   wechselte der Scrollport mit, meldete Chrome 0,0538 an `#task-list`, obwohl die Liste sichtbar
   an derselben Stelle begann (R24 S13, `test:tasks-split`). Zeilenweise `content-visibility`
-  siehe „Lange Listen" (ab Zeile 20, Platzhalter = Content-Box, `test:frontend-audit`).
+  siehe „Lange Listen" (ab Zeile 20, Platzhalter = Content-Box, `test:control-cascade`).
 - **Inhaltswechsel - der Standard (`utils/content-swap.ts`):** derselbe Traeger, neuer Inhalt
   (Reiterwechsel im Modul, Monats-/Wochen-Blaettern, Bereichswechsel) tauscht ueber
   `swapContent(host, update, { direction })`: Blende ab 0,4 Deckkraft (kein leerer Frame),
@@ -1993,7 +1992,10 @@ ausserhalb einer Karte mit eigener Flaeche `--surface`). Seit DW p7 steht sie in
 utils/empty-state.ts (`.card-empty-row`, layout.css) und traegt auch die leeren Kacheln der
 Uebersicht: die Aktion bleibt am Zeilenende und bricht nie unter den Satz, der Satz gibt nach;
 wo der Satz das Objekt nennt, traegt die Aktion nur das Verb ("Hinzufuegen") und verweist per
-`aria-describedby` auf ihn. Nie ein nackter grauer Satz, nie eine
+`aria-describedby` auf ihn. Seit #1506 gilt das fuer jede leere Liste auf den Seiten der Gesundheit
+(Befund ohne Werte, Verlauf aus nur einem Befund, Fasten-Verlauf ohne Treffer, Dosis-Historie);
+`emptyHintHTML` bleibt allein der leeren DIAGRAMMFLAECHE (`.health-chart-empty`), die ihre Hoehe
+haelt. Die noch leeren Zeilen EINES FORMULARS (Laborwerte, Einnahmezeiten) sind kein Leerzustand. Nie ein nackter grauer Satz, nie eine
 Auswahl ohne Auswahl ("Waehle einen Befund" ohne Befund). Wo der Inhalt die Hauptaktion traegt
 (Zyklus: "Periode gestartet"), entfaellt die Kopf-Aktion; Nachtragen steht am Verlauf und im
 Leerzustand. **Das Fasten seit R23 D14 umgekehrt:** der FAB bzw. die Kopf-Pille heisst „Fasten
@@ -2473,8 +2475,8 @@ und wird keine Allowlist.
   (Zeitraum-Pfeile, Belohnungen, Haushaltshilfe, das angedockte Plus). Der schwebende FAB behaelt
   `--icon-xl`; angedockt ist er ein Textknopf mit `--icon-md`. Zeilenaktionen (`.row-action`,
   Notiz-Nadel, Ordner-Kebab) zeichnen mit dem Token `--icon-row` (18px, die Rolle eines Bauteils,
-  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:frontend-audit`
-  ("D8: .btn > svg misst --icon-md ...").
+  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:control-cascade`
+  ("D8: die Glyphe im Knopf hat eine Grundgroesse ...").
 - **Klein (`.btn--sm`):** fuer dichte Aktionsreihen - Polsterung 4px 12px, Luecke 4px, die
   Hoehe bleibt die Zielgroesse der Geraetewelt (`--target-md` am Zeiger, `--target-base` am
   Finger). Klein heisst schmaler, nicht unter die Zielgroesse. Steht seit 2026-09-24 in
@@ -2739,7 +2741,7 @@ Zielgroessen-Regel halten (**Ebene 3**, `die Groesse des Icon-Knopfs gehoert der
   („Modul-Akzent als Text erreicht nur ~3.5:1") stammt aus der Zeit vor den Familientoenen
   (v2.1.0) und ist abgelaufen: heute haelt selbst der rohe Ton 5.04:1 hell / 4.82:1 dunkel,
   die `--tint-ink`-Mischung 7.37:1 / 6.61:1 ueber alle neun Familien. Gehalten von
-  `das aktive Segment ist ueberall dieselbe Pille` in `test/test-frontend-audit.js`,
+  `das aktive Segment ist ueberall dieselbe Pille` in `test/test-control-cascade.js`,
   in beiden Richtungen (Vollstaendigkeit der drei Zeilen UND kein Rueckfall auf gefuellt).
 - **Die Tinte ist kein Token, und das ist Absicht.** Ein Custom Property, das
   `var(--module-accent)` enthaelt, wird dort aufgeloest, wo es DEKLARIERT ist. An `:root`
@@ -3207,7 +3209,7 @@ nur das gerenderte Dokument sieht, ob eine Liste ueberhaupt verdrahtet ist.
   (Mahlzeit, Budget, Kontakt, Vorrat, Abfall), 28 (Inventar, Abo), 16 (Aufgaben), 48 hinter
   einem Block. Paare und Raster behalten ihre engere Spalten-/Zeilenluecke (`--space-3`), die
   Seitenformulare der Einstellungen (`.settings-form`) ihren eigenen Takt. Guard:
-  `test:frontend-audit` ("F4.1 Dialog-Feldtakt", findet auch den naechsten Gap-Behaelter).
+  `test:control-cascade` ("F4.1 Dialog-Feldtakt", findet auch den naechsten gezeichneten Gap-Behaelter).
 - **Feldsatz in Dialogen (R17, E6):** `<label class="form-field">` mit `.form-label` (Footnote
   13 medium, sekundaer; bis R21 S9b 14px) + `.form-input`; Pflichtfeld = `${REQUIRED_MARK}` am Label; ein Geldbetrag traegt
   `.budget-amount-input` (48px/20/600), sein Nachbar in der Zeile dieselbe Hoehe. Die Dialoge der
@@ -3510,7 +3512,7 @@ Gemessen: `test:child-start-permissions`, `test:edit-others-permissions`, `test:
   der Gruppenabstand trennt es von „Menschen" (390x844: Budget y 703 -> 684).
   Die vier Ziele der Systemreihe haben keinen Innenrand in der Breite (der Raster-Gap trennt):
   „Einstellungen" steht ab 360px ganz, bei 375px brach es als „Einstel-lungen" (R22 S10).
-  Guards: `test:mobile-chrome`, `test:frontend-audit` ("R22 D14"), `test:settings-navigation`.
+  Guards: `test:mobile-chrome`, `test:control-cascade` ("R22 D14"), `test:settings-navigation`.
 - **Navigations-Ordnung (R19, Ulas 2026-10-16):** Planen = Kalender, Aufgaben, Belohnungen,
   Notizen, Schichtplan; Haushalt = Kueche, Haushaltshilfe, Entsorgung, Dokumente, Inventar;
   Menschen = Kontakte, Geburtstage, Gesundheit; Budget. **Eine Sektion mit nur einem Eintrag
@@ -3598,7 +3600,7 @@ Kopfknoepfe der Uebersicht und der Abschnittskopf (`.section-toolbar`); am Finge
 `--target-base`. Vorher standen bei 1280px Reiter und Listen-Kapseln mit 44px neben 40er
 Knoepfen, die Lupe des Kalenders mit 44, die Uebersicht mit 44, und der Dokumenten-Status mass
 50 neben 40er Chips (er rechnet jetzt wie das Kopf-Segment). Segmente schreiben ueberall 14px
-(`--text-sm`; der Kalender hatte 15). Guards: `test:frontend-audit` ("D8: eine Hoehe je
+(`--text-sm`; der Kalender hatte 15). Guards: `test:control-cascade` ("D8: eine Hoehe je
 Kopfzeile ..."), `test:typography`.
 
 **Der Absender steht genau einmal, und die Shell setzt ihn.** Das Markensiegel des Moduls
@@ -4755,9 +4757,9 @@ Herkunft zeigt man nur, wo sie nicht selbstverstaendlich ist. Daraus folgen gena
 Damit ist die Dosierung Gesetz statt Geschmack. Vorher trug die Gesundheit vierzehn
 Vorkommen und die Dokumente keines. Anti-Ziel ist die Siegel-Inflation: in den Listen eines
 Moduls spraeche ein wiederholtes Siegel den Modul-Tint ueber die etablierten Elemente.
-**Pruefebene: Signatur** (`wer ein Markensiegel baut, benennt eine Herkunft oder ist der
-Kopf`, `test:frontend-audit`) - der Guard findet jede Bau-Stelle ueber ihre Bauart und
-verlangt von jeder eine der beiden Rollen; die Kopfrolle darf nur die Shell bauen.
+**Pruefebene: Signatur** (`ein Siegel nennt seine Herkunft, und jede Seite hat hoechstens
+einen Absender im Kopf`, `test:control-cascade`) - gemessen an jedem gezeichneten Siegel. Dass nur
+die Shell die Kopfrolle baut, ist Konvention.
 
 **Die Navigation traegt KEINES, und das ist dieselbe Regel, nicht ihre Ausnahme.** In der
 Tab-Bar und der Sidebar steht das Label unter dem Icon - die Herkunft ist dort
@@ -4881,7 +4883,7 @@ das Anlegen (FAB bzw. Kopf-Pille, im Anpassen-Modus "Fertig"); "Fasten starten" 
 sekundaer, und ihr Ring begleitet den Satz (hoechstens `--fasting-widget-dial`, 120px, ohne
 Stundenmarken) statt ihn in einer 224px-Scheibe zu tragen. Die Balken der Kacheln stehen, sie
 wachsen nicht: ihre Transitions liefen nie (Endwert im Markup) und sind gestrichen (DW-P3-10).
-Hover nur unter `@media (hover: hover)` (DW-P3-15, Guard `test:frontend-audit`).
+Hover nur unter `@media (hover: hover)` (DW-P3-15, Guard `test:control-cascade`).
 
 **`--seal-base` braucht der Kopf nicht mehr - und niemand sonst.** Die Mischgrund-Falle
 („Der Traeger entscheidet, welches Gesicht es zeigt") gehoerte zum getoenten Gesicht auf dem
@@ -5630,7 +5632,7 @@ Rahmen, linksbuendig wie jeder Seitenkopf.
 Umbruch kostet die Hoehe einer ganzen weiteren Zeile, und die Flaeche hat sechs davon, bevor
 sie scrollen muesste. Hochkant (`orientation: portrait`) ist die Hoehe da und die Breite nicht:
 Programmtitel und Wetterzeile tragen dort zwei Zeilen (R22; 834x1112 zeigte "Geburtstagstorte..."
-ueber einem Drittel leerer Flaeche). Guard: `test:frontend-audit` ("hochkant ..."). Die Zaehler an den Gesichtern sind aus derselben Rechnung keine
+ueber einem Drittel leerer Flaeche). Guard: `test:control-cascade` ("Wand: Groessen ..."). Die Zaehler an den Gesichtern sind aus derselben Rechnung keine
 Mikro-Badges, sondern volle Marken mit Kante - eine 13px-Marke an einem 56px-Gesicht waere aus
 zwei Metern Dekoration.
 

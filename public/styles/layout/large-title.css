@@ -176,6 +176,11 @@
     display: none;
   }
 
+  /* The filter button folded away, its count stays on the "..." (#1503). */
+  .page-toolbar--stacked.page-toolbar--dock-fold.is-docked .page-tools-btn > .page-tools-btn__fold-count {
+    display: block;
+  }
+
   .page-toolbar--stacked.page-toolbar--dock-fold.is-docked > .page-toolbar__actions {
     min-block-size: var(--dock-fold-bar-h, auto);
   }

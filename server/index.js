@@ -66,6 +66,7 @@ import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
 import { bookDueSubscriptions } from './routes/subscriptions.js';
+import subscriptionHistoryRouter from './routes/subscription-history.ts';
 import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
@@ -274,7 +275,7 @@ app.use('/api/', (req, res, next) => {
 // sie bekommen deshalb einen eigenen, groesseren Topf (`imageLimiter`). Ein
 // 429 dort kostet ein Vorschaubild (der Platzhalter springt ein), nie die
 // Navigation. Die Anmelde-Limiter in server/auth.js bleiben, wie sie sind.
-const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo)\/?$/i;
+const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo|documents\/\d+\/thumbnail)\/?$/i;
 function isImageRead(req) {
   return (req.method === 'GET' || req.method === 'HEAD') && IMAGE_READ_PATH.test(req.path);
 }
@@ -771,6 +772,7 @@ app.use('/api/v1/contacts/cardav', cardavRouter);
 app.use('/api/v1/contacts', contactsRouter);
 app.use('/api/v1/birthdays', birthdaysRouter);
 app.use('/api/v1/budget/subscriptions', subscriptionsRouter);
+app.use('/api/v1/budget/subscriptions', subscriptionHistoryRouter);
 app.use('/api/v1/budget', budgetRouter);
 app.use('/api/v1/documents/storage/google-drive', googleDriveStorageRouter);
 app.use('/api/v1/documents/dms', dmsRouter);

@@ -61,16 +61,16 @@ function docSupportsThumbnail(doc: FamilyDocument): boolean {
 
 // Icon-Slot einer Karte: Kategorie-Glyph, plus (bei Thumbnail-Support) ein Bild,
 // das nach erfolgreichem Laden das Glyph ersetzt. Schlägt das Laden fehl, bleibt
-// das Glyph stehen (Fallback auf die bisherige Darstellung). Lokale Bilder und
-// PDFs bringen ihr Bild erst mit wireLocalThumbs() - hier steht nur die Glyphe,
-// die es verdecken kann.
+// das Glyph stehen (Fallback auf die bisherige Darstellung). Bilder und
+// PDFs (lokal oder in Drive) bringen ihr Bild erst mit wireLocalThumbs() - hier
+// steht nur die Glyphe, die es verdecken kann.
 function renderDocIconSlot(doc: FamilyDocument): Markup {
   const icon = html`<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
   const dms = docSupportsThumbnail(doc);
   if (!dms && !documentThumbKind(doc)) return icon;
   const glyph = html`<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
   if (!dms) return glyph;
-  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" hidden>`;
+  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" data-thumb-pending>`;
 }
 
 /* Der Rahmen eines Vorschaubilds, in Zeile (42px-Kachel) und Karte (grosse
@@ -90,7 +90,8 @@ function renderRowGlyph(doc: FamilyDocument): Markup {
 }
 
 /* HANDSCHRIFT DES MODULS (Critique 2026-09-25, Entscheidung 2): ein lokales
- * Bild zeigt sich selbst, ein lokales PDF seine erste Seite. Geladen wird erst,
+ * Bild zeigt sich selbst, ein lokales PDF seine erste Seite, eines in Drive das
+ * Vorschaubild von Drive (#2061). Geladen wird erst,
  * wenn der Rahmen in die Naehe des Blicks kommt; was diese Seite schon einmal
  * gerendert hat, steht beim naechsten Neuzeichnen (Filter, Suche, Ansicht)
  * sofort wieder da. Speicher, Warteschlange und Grenzen: utils/document-thumbs.ts. */
@@ -161,11 +162,13 @@ export function fileTypeLabel(filename: string | null | undefined): string {
 
 // Zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
 // Cache-Fall ab, in dem das Bild schon vor dem Listener-Bind fertig geladen ist.
+// Bis es geladen ist, traegt das Bild `data-thumb-pending`, nie `hidden`: ein
+// lazy-Bild ohne Flaeche kommt nie in Bildnaehe, und Chromium laedt es nie (#4089).
 export function wireThumbnails(root: ParentNode): void {
   root.querySelectorAll<HTMLImageElement>('img[data-thumb]').forEach((img) => {
     const reveal = () => {
       if (!img.naturalWidth) { img.remove(); return; }
-      img.hidden = false;
+      img.removeAttribute('data-thumb-pending');
       img.parentElement?.querySelector('[data-thumb-icon]')?.setAttribute('hidden', '');
       // Erst wenn ein Thumbnail steht, signalisiert der Icon-Slot per Cursor/Hover,
       // dass er (wie die ganze Karte) den Viewer öffnet. data-thumb-clickable grenzt

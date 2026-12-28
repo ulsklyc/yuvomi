@@ -14,7 +14,7 @@ import { openFilterSheet, filterChipHtml } from '/utils/filter-sheet.ts';
 import { html } from 'lit-html';
 import { draw, foreign, elementsOf } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
-import { catLabel, contactById, readOnly } from './common.ts';
+import { catLabel, categoryIconName, contactById, readOnly } from './common.ts';
 import { filterCategoryKeys, wireWheelToRow } from './views/filters.ts';
 import { renderList, runContactMenuAction } from './views/list.ts';
 import { deleteContact } from './delete.ts';
@@ -66,7 +66,7 @@ function openContactCategoryFilter(): void {
   const chips = [
     filterChipHtml({ filter: 'contacts-category', value: '', label: t('contacts.filterAll'), active: !active }),
     ...state.categories.filter((c) => keys.includes(c.key))
-      .map((c) => filterChipHtml({ filter: 'contacts-category', value: c.key, label: catLabel(c.key), active: c.key === active })),
+      .map((c) => filterChipHtml({ filter: 'contacts-category', value: c.key, label: catLabel(c.key), active: c.key === active, icon: categoryIconName(c.key) })),
   ].join('');
   const panel = openFilterSheet({
     groups: [{ heading: t('contacts.categoryLabel'), html: sheetMarkup(html`<div class="filter-panel__chips" role="group" aria-label=${t('contacts.categoryLabel')}>${foreign(chips)}</div>`) }],

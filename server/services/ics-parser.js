@@ -9,8 +9,11 @@ import {
   nextOccurrence, matchesRRuleByday, rruleLine, parseRRule, untilInstantMs,
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
-import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
+import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, shiftDateKey, utcToWall } from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
+
+// So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
+const DST_SHIFT_MS = 2 * 3600000;
 
 function unfoldLines(ics) {
   return ics.replace(/\r?\n[ \t]/g, '');
@@ -593,6 +596,15 @@ function applyDuration(dtstart, dur, allDay) {
 }
 
 /**
+ * Bestimmt die Regel, wie der Parser sie liest, den Wochentag selbst?
+ * @param {string} rrule
+ */
+function rulePicksWeekday(rrule) {
+  const rule = parseRRule(rrule);
+  return !!rule && (rule.byday.length > 0 || !!rule.bydayOrdinal);
+}
+
+/**
  * @param {any} vevent @param {string} windowStart @param {string} windowEnd
  * @param {ReturnType<typeof createExpansionBudget>} [budget]  one for ALL series of a run
  */
@@ -616,18 +628,31 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   }
   const countMatch = /;COUNT=(\d+)/i.exec(vevent.rrule);
   const maxCount   = countMatch ? parseInt(countMatch[1], 10) : null;
-  // DST-korrekte Expansion: bei bekannter TZID pro Vorkommen die lokale Wanduhrzeit
-  // des Masters neu nach UTC rechnen, statt den festen UTC-Suffix zu wiederholen
-  // (sonst driftet die Uhrzeit über die Sommer-/Winterzeit, #549). Nur für
-  // Tagtermine, deren lokales Datum == UTC-Datum ist (kein Mitternachts-Überlauf).
-  const wall = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
-  const tzAware = wall && wall.date === startDate;
-  const zonenUnsicher = !!vevent.tzid && !tzAware;
+  // IN DER ZONE DER SERIE RECHNEN (#549, #3145): RRULE meint Ortstage, und mit
+  // bekannter TZID laeuft die Schleife deshalb auf ihnen; jedes Vorkommen wird
+  // mit der Wanduhr des Masters nach UTC zurueckgerechnet. Liegt DTSTART in UTC
+  // auf einem anderen Tag (abends westlich, frueh morgens oestlich), lief sie
+  // bis #3145 auf UTC-Tagen: `BYDAY=MO` traf den UTC-Montag, in Chicago den
+  // Sonntagabend. Dieselbe Regel wie `lokalRechnen` in calendar-events.js.
+  // Ein reines Datum ist schon der Ortstag, auch wenn der Feed eine TZID danebenschreibt.
+  const local = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
+  const wall = vevent.dtstart.includes('T') ? local : null;
+  const seriesDay = wall ? wall.date : startDate;
+  const zonenUnsicher = !!vevent.tzid && !wall && local?.date !== startDate;
+  const parsedRule = parseRRule(vevent.rrule);
+  // DER SCHLUESSEL EINES VORKOMMENS BLEIBT, WIE ER WAR: an `uid__Tag` haengen
+  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung
+  // zaehlte vom UTC-Tag des DTSTART aus, und genau so zaehlt `keyDay` mit. Ein
+  // fester Abstand zum Ortstag reicht nicht: der kurze Monat klemmt den 31. und
+  // den 1. verschieden. Wo die Regel einen Wochentag bestimmt (auch als
+  // Ordinal), nannte sie den gemeinten Ortstag. Gefragt wird die GELESENE Regel:
+  // ein `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
+  let keyDay = seriesDay !== startDate && !rulePicksWeekday(vevent.rrule) ? startDate : null;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
   //
   // WELCHES VORKOMMEN EINE ABSAGE MEINT (#2000, #2034 Schritt 5). Die Schleife
-  // laeuft bei `tzAware` auf ORTSTAGEN, der alte Schluessel einer Absage ist
+  // laeuft mit bekannter Zone auf ORTSTAGEN, der alte Schluessel einer Absage ist
   // ihr UTC-Tag: New York 19:30 im Winter liegt auf dem UTC-Folgetag, Berlin
   // 01:30 nach der Umstellung auf dem UTC-Vortag - die Absage traf nichts oder
   // den Nachbarn. Dort zaehlt deshalb der Originalstart (`exactKeys`). Sonst
@@ -635,28 +660,43 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // (UTC-Tag, Wanduhr ohne Zone, ganztaegig), und es bleibt beim Tag.
   const exactKeys = new Set();
   const exdateSet = new Set();
+  // Ein EXDATE als reines Datum nennt den Ortstag, nicht den UTC-Tag.
+  const exDays = new Set();
   const exRaws = Array.isArray(vevent.exdateRaws)
     ? vevent.exdateRaws
     : (vevent.exdates || []).map((legacy) => ({ value: null, legacy }));
-  // Ein Originalstart zaehlt nur, wenn die Schleife ihn an seinem Ortstag selbst
-  // erzeugt (Review zu #2300): faellt DTSTART in eine Umstellung, liest
-  // `formatICSDate` den Start mit der alten Uhr, die Vorkommen stehen dann eine
-  // Stunde neben der Absage - dort bleibt es beim alten Tag, wie auf main.
-  const loopMakes = (key) => {
+  // Ein Originalstart meint das Vorkommen, das am naechsten liegt, hoechstens eine
+  // Zeitumstellung entfernt (#4076): faellt DTSTART in eine Umstellung, liest
+  // `formatICSDate` den Start mit der alten Uhr, und die Vorkommen stehen eine
+  // Stunde neben der Absage. Liegt keines so nah, bleibt es beim alten Tag.
+  const meantStart = (key) => {
     const day = utcToWall(key, vevent.tzid)?.date;
-    return !!day && instantKey(localToUTCOccurrence(`${day}T${wall.time}`, vevent.tzid)) === key;
+    if (!day) return null;
+    const starts = [0, -1, 1].map((n) => localToUTCOccurrence(`${shiftDateKey(day, n)}T${wall.time}`, vevent.tzid));
+    return starts.find((start) => Math.abs(Date.parse(start) - Date.parse(key)) <= DST_SHIFT_MS) ?? null;
   };
   for (const raw of exRaws) {
-    const key = (tzAware && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
-    if (key && key.length > 10 && loopMakes(key)) exactKeys.add(key);
+    const key = (wall && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
+    const meant = key && key.length > 10 ? meantStart(key) : null;
+    // Mitternacht UTC neben der Uhrzeit der Serie nennt nur den Tag.
+    const dayOnly = /T000000Z$/i.test(raw.value ?? '') && instantKey(meant) !== key;
+    if (meant && !dayOnly) exactKeys.add(instantKey(meant));
+    else if (wall && raw.isDate) exDays.add(raw.legacy);
     else if (raw.legacy) exdateSet.add(raw.legacy);
   }
   // UNTIL ALS ZEITPUNKT, WO ES EINER IST (#1269) - dieselbe Unterscheidung wie
   // in services/calendar-events.js und aus demselben Grund: ein Serienende
   // mitten am Schnitttag darf dessen Vorkommen nicht mehr durchlassen. Der
   // Abonnement-Pfad liest dieselben fremden Kalender wie der CalDAV-Sync.
-  const untilMs = untilInstantMs(parseRRule(vevent.rrule), { tzid: vevent.tzid, toUTC: localToUTCOccurrence });
-  let current = startDate, iterations = 0;
+  const untilMs = untilInstantMs(parsedRule, { tzid: vevent.tzid, toUTC: localToUTCOccurrence });
+  // `nextOccurrence` vergleicht UNTIL als Tag, und oestlich von UTC liegt der
+  // Ortstag des letzten Vorkommens hinter dem UTC-Tag des UNTIL. Mit Zeitpunkt
+  // entscheidet allein der Vergleich in der Schleife.
+  const stepRule = wall && untilMs !== null ? vevent.rrule.replace(/;?UNTIL=[^;]*/i, '') : vevent.rrule;
+  // Wo die Serie endet, entscheidet die Schleife auf Ortstagen, nie `keyDay`.
+  // Und BYMONTHDAY wandte die alte Rechnung bei abweichendem UTC-Tag nicht an.
+  const keyRule = vevent.rrule.replace(/;?(?:UNTIL|BYMONTHDAY)=[^;]*/gi, '');
+  let current = seriesDay, iterations = 0;
   const MAX_ITER = 1500;
   let occurrence = 0;
   while (current <= windowEnd && iterations < MAX_ITER) {
@@ -670,9 +710,11 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     // jeder Kandidat - `FREQ=MONTHLY;BYDAY=MO;COUNT=2` lieferte einen Termin
     // statt zwei. (Dieselbe Aufteilung wie in services/calendar-events.js.)
     if (!matchesRRuleByday(current, vevent.rrule, { utcDiffersFromLocal: zonenUnsicher })) {
-      const skip = nextOccurrence(current, vevent.rrule, { anchor: startDate, utcDiffersFromLocal: zonenUnsicher });
+      const skip = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
       if (!skip || skip <= current) break;
       current = skip;
+      // Der Sprung kann im selben Monat bleiben: `keyDay` folgt nur in einen neuen.
+      if (keyDay && keyDay.slice(0, 7) < current.slice(0, 7)) keyDay = nextOccurrence(keyDay, keyRule, { anchor: startDate });
       continue;
     }
 
@@ -681,16 +723,18 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     // vergleichen; ganztaegig oder zonenlos bleibt es beim Tag (#1269).
     const occStartAt = untilMs === null
       ? null
-      : (tzAware ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix);
+      : (wall ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix);
     if (occStartAt !== null && hasExplicitZone(occStartAt) && Date.parse(occStartAt) > untilMs) break;
 
     if (maxCount !== null && occurrence >= maxCount) break;
     occurrence++;
 
-    const occStart = current >= windowStart && !exdateSet.has(current)
-      ? (occStartAt ?? (tzAware ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix))
+    const occStart = current >= windowStart && !exDays.has(current)
+      ? (occStartAt ?? (wall ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix))
       : null;
-    if (occStart !== null && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
+    // Die alte Form einer Ausnahme ist der UTC-Tag des Vorkommens.
+    if (occStart !== null && !exdateSet.has(wall ? occStart.slice(0, 10) : current)
+        && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
       budget.occurrence(vevent);
       let occEnd = null;
       if (durationMs !== null) {
@@ -711,17 +755,18 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
         }
       }
       results.push({
-        uid: `${vevent.uid}__${current}`, summary: vevent.summary,
+        uid: `${vevent.uid}__${keyDay ?? current}`, summary: vevent.summary,
         description: vevent.description, location: vevent.location,
         dtstart: occStart, dtend: occEnd, rrule: null, allDay: vevent.allDay,
         color: vevent.color, status: vevent.status ?? null,
       });
     }
-    // startDate ist DTSTART und damit der Anker: ohne ihn schreibt eine
+    // seriesDay ist DTSTART und damit der Anker: ohne ihn schreibt eine
     // Klemmung in einem kurzen Monat den Tag der Serie um (#978).
-    const next = nextOccurrence(current, vevent.rrule, { anchor: startDate, utcDiffersFromLocal: zonenUnsicher });
+    const next = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
     if (!next || next <= current) break;
     current = next;
+    if (keyDay) keyDay = nextOccurrence(keyDay, keyRule, { anchor: startDate });
   }
   return results;
 }
@@ -739,4 +784,4 @@ function providerStatusOf(ev) {
   return s === 'TENTATIVE' || s === 'CONFIRMED' || s === 'CANCELLED' ? s : null;
 }
 
-export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };
+export { DST_SHIFT_MS, IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, rulePicksWeekday, normalizeRecurrenceOverrides };

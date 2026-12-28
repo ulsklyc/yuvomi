@@ -50,6 +50,16 @@
   pointer-events: none;
 }
 
+/* The count of a filter button that folded into the "..." (utils/dock-fold.ts,
+ * #1503): drawn only while the head is docked (large-title.css). */
+.page-tools-btn:has(> .page-tools-btn__fold-count) {
+  position: relative;
+}
+
+.page-tools-btn > .page-tools-btn__fold-count {
+  display: none;
+}
+
 /* Mit Wort steht die Zahl IN der Zeile statt als Ecke - eine Ecke ueber
  * Text liest sich als Fussnote, nicht als Zustand. */
 .page-filter-btn--labeled .page-filter-btn__count {

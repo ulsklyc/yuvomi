@@ -53,6 +53,8 @@ export interface CategoryManagerOptions {
   deleteNamedKey?: string;
   alreadyDeletedReason?: string;
   numericKeys?: boolean;
+  /** Turns the icon choice on; the icon of an entry that has none. */
+  iconFallback?: string;
 }
 
 /** Die Optionen, die dieser Verwalter dem Sortable-Wrapper uebergibt. */

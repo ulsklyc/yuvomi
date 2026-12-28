@@ -18,7 +18,7 @@ import {
   MAX_TEXT,
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
-import { isEndBeforeStart } from '../../../../public/shared/date.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../../../services/event-interval.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -145,30 +145,6 @@ const END_BEFORE_START = 'end_datetime: the end cannot be before the start.';
 
 function sendEndBeforeStart(res: any) {
   return res.status(400).json({ error: END_BEFORE_START, code: 400, reason: 'calendar_end_before_start' });
-}
-
-function comparableEventTime(value: string | null | undefined, allDay: boolean, zone: string): string | null {
-  if (!value) return null;
-  const raw = String(value);
-  if (allDay) return raw.slice(0, 10);
-  if (hasExplicitZone(raw)) {
-    const wall = utcToWall(raw, zone);
-    if (wall) return `${wall.date}T${wall.time.slice(0, 5)}`;
-  }
-  return raw.slice(0, 16);
-}
-
-function eventEndBeforeStart(
-  start: string | null | undefined,
-  end: string | null | undefined,
-  allDay: boolean,
-  zone: string,
-): boolean {
-  if (!start || !end) return false;
-  return isEndBeforeStart(
-    comparableEventTime(start, allDay, zone)!,
-    comparableEventTime(end, allDay, zone),
-  );
 }
 
 /**
@@ -315,7 +291,7 @@ function registerEventCreateRoute(router: any) {
       const vAssigned = validateOccurrenceAssignments(db.get(), req.body.assigned_to);
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Schreiben (#2810); bis dahin warf parseAttachment, und es wurde 500.
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       // Die Form (Text, bei Beschreibung und Ort auch null) prueft das Schema
       // davor (CalendarEventCreateInput, #2810); `str()` prueft den Inhalt.
       const checks = [vTitle, vDesc, vStart, vEnd, vColor, vLoc, vRrule, vCaldav, vGoogle, vOutlook, vLocalCalendar, vAssigned, vAttachment];
@@ -330,7 +306,7 @@ function registerEventCreateRoute(router: any) {
       const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
       if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
-      if (eventEndBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
+      if (eventEndsBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
         return sendEndBeforeStart(res);
       }
       // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
@@ -407,10 +383,10 @@ function registerEventCreateRoute(router: any) {
            attachment_name, attachment_mime, attachment_size, attachment_data, attachment_document_id,
            target_caldav_account_id, target_caldav_calendar_url, target_google_calendar_id,
            target_outlook_account_id, target_outlook_calendar_id, visibility,
-           countdown, local_calendar_id, series_authored)
+           countdown, is_marker, local_calendar_id, series_authored)
         -- series_authored = 1: Start und Regel stammen aus Yuvomi und bleiben
         -- es, auch wenn der Upload die Zeile zum Spiegel macht (#1935).
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
       `).run(
           vTitle.value, vDesc.value,
           vStart.value, vEnd.value,
@@ -429,6 +405,7 @@ function registerEventCreateRoute(router: any) {
           vOutlook.value.calendarId,
           normalizeVisibility(req.body.visibility),
           req.body.countdown ? 1 : 0,
+          req.body.is_marker ? 1 : 0,
           vLocalCalendar.value
         );
         setEventAssignments(db.get(), result.lastInsertRowid, userIds, {
@@ -550,7 +527,7 @@ function eventUpdateInput(req: any, database: any): EventUpdateInput {
     && req.body.attachment_data.trim() !== '';
   const removalRequested = req.body.remove_attachment === true
     || (attachmentDataProvided && req.body.attachment_data === null);
-  const vAttachment = parseAttachment(req.body.attachment_data);
+  const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
   return {
     req, database, id, rights, title, description, all_day, colorVal, recurrence_rule,
     replacementRequested, removalRequested, vAttachment,
@@ -816,7 +793,7 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const rangeChanged = zoneOpts.allDay !== Boolean(row.all_day)
     || moment(effectiveStart, zoneOpts.allDay) !== moment(row.start_datetime, zoneOpts.allDay)
     || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
-  if (rangeChanged && eventEndBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
+  if (rangeChanged && eventEndsBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
     return refuse(sendEndBeforeStart);
   }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
@@ -1031,6 +1008,7 @@ function applyEventUpdate(
             -- das PUT eines Clients, der das Feld nicht kennt (Modul, ältere
             -- App), darf eine gesetzte Markierung nicht stillschweigend löschen.
             countdown       = ?,
+            is_marker       = ?,
             user_modified   = ?,
             color_modified  = ?,
             -- Wer Start oder Regel hier aendert, hat sie ab jetzt verfasst
@@ -1063,6 +1041,7 @@ function applyEventUpdate(
       ? normalizeVisibility(req.body.visibility, stored.visibility)
       : stored.visibility,
     req.body.countdown !== undefined ? (req.body.countdown ? 1 : 0) : stored.countdown,
+    req.body.is_marker !== undefined ? (req.body.is_marker ? 1 : 0) : stored.is_marker,
     stored.external_source !== 'local' ? 1 : stored.user_modified,
     colorChanged ? 1 : stored.color_modified,
     fresh.seriesAuthoredHere ? 1 : 0,
@@ -1147,6 +1126,7 @@ function seriesChangesFor(input: EventUpdateInput, colorTouched: boolean, v: any
     seriesChanges.visibility = normalizeVisibility(req.body.visibility, row.visibility);
   }
   if (req.body.countdown !== undefined) seriesChanges.countdown = req.body.countdown ? 1 : 0;
+  if (req.body.is_marker !== undefined) seriesChanges.is_marker = req.body.is_marker ? 1 : 0;
   return seriesChanges;
 }
 

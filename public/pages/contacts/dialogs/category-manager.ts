@@ -31,6 +31,8 @@ export function openContactCategoryManager() {
       }
       renderCategoryFilters();
       renderList();
+      // The contact shown in the pane carries its category's icon too (#1991).
+      state._md?.refresh({ repaint: true });
     } catch (err) {
       // NICHT „meldet der Manager selbst": der quittiert nur seine eigene
       // Mutation, und `_notifyChanged()` kommt erst nach deren Erfolg. Was hier
@@ -50,6 +52,7 @@ export function openContactCategoryManager() {
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/contacts/categories',
+        iconFallback: 'tag',
         groups: [{ key: '', addLabelKey: 'contacts.addCategory' }],
         labelResolver: (item: { label_key?: string; name?: string; key: string }) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
         titleKey: 'contacts.manageCategories',

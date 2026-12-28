@@ -12,7 +12,7 @@ import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMark
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, referencePosition, LAB_FLAGS } from '/utils/health-labs.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -42,20 +42,42 @@ async function mountLabs() {
 
   try {
     await loadHealthMembers(labs, healthState.healthUser);
-    await loadLabs();
+    const current = await loadLabs();
+    labs.loaded = true;
+    if (!current) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs mount error:', err);
     labs.error = err;
+    labs.loaded = true;
   }
-  labs.loaded = true;
   renderLabsShell();
 }
 
-async function loadLabs() {
+/** The newest load the page shows, as its list or as its error. */
+let shownLoad = 0;
+
+/**
+ * Loads can overlap and end in any order (#3864): one for a person no longer picked, or
+ * older than what the page shows, changes nothing.
+ * @param quiet  a failure is not shown on the page, so an older load still counts
+ * @returns false when it was such a load; the other one draws
+ */
+async function loadLabs({ quiet = false } = {}) {
   const load = beginLoad('labResults');
-  const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
-  const res = await api.get(`/health/labs${query}`);
+  const { personId } = labs;
+  const query = personId ? `?user_id=${encodeURIComponent(personId)}` : '';
+  const passed = () => labs.personId !== personId || load < shownLoad;
+  let res;
+  try {
+    res = await api.get(`/health/labs${query}`);
+  } catch (err) {
+    if (passed()) return false;
+    if (!quiet) shownLoad = load;
+    throw err;
+  }
+  if (passed()) return false;
+  shownLoad = load;
   const reports: LabReportRow[] = res.data || [];
   // Ein Wert in der Ruecknahmefrist steht am Server noch. Ein Nachladen in
   // dieser Zeit darf ihn nicht zurueckbringen (#3698).
@@ -71,6 +93,7 @@ async function loadLabs() {
   }
   const names = analyteNames(labs.reports);
   if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  return true;
 }
 
 function selectedReport() {
@@ -81,7 +104,7 @@ async function switchLabsPerson() {
   labs.selectedReportId = null;
   labs.trendAnalyte = null;
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs load error:', err);
@@ -92,12 +115,19 @@ async function switchLabsPerson() {
 
 export async function reloadLabs() {
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs reload error:', err);
     labs.error = err;
   }
+  renderLabsShell();
+}
+
+/** Loads the list behind a page that is already right enough: a failure throws and leaves it. */
+export async function refreshLabs() {
+  if (!await loadLabs({ quiet: true })) return;
+  labs.error = false;
   renderLabsShell();
 }
 
@@ -141,7 +171,7 @@ export function renderLabsShell() {
 
 function labReportListMarkup() {
   if (!labs.reports.length) {
-    return html`${foreign(emptyHintHTML(t('health.labs.noReports')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.noReports'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${labs.reports.map(labReportCardMarkup)}`;
 }
@@ -172,7 +202,7 @@ function labReportCardMarkup(report: LabReportRow) {
 export function labDetailMarkup() {
   const report = selectedReport();
   if (!report) {
-    return html`${foreign(emptyHintHTML(t('health.labs.selectHint')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.selectHint'), { className: 'card-empty-row--surface' }))}`;
   }
 
   const own = canEditFor(labs.personId, labs.meId);
@@ -194,7 +224,7 @@ export function labDetailMarkup() {
         </table>
       </div>
       ${resultListMarkup(results)}`
-    : html`${foreign(emptyHintHTML(t('health.labs.noAnalytes')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.noAnalytes')))}`;
 
   return html`
     <div class="health-lab-detail">
@@ -309,7 +339,7 @@ function labTrendMarkup() {
 
   const body = points.length >= 2
     ? labTrendChart(points, selected!)
-    : html`${foreign(emptyHintHTML(t('health.labs.trend.tooFew')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.trend.tooFew')))}`;
 
   return html`
     <div class="health-lab-trend" id="health-lab-trend">

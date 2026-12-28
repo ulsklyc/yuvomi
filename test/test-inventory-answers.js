@@ -690,7 +690,7 @@ const EXPECTED = {
   "cat put": {"status":200,"body":{"data":{"id":6,"key":"spiele","name":"Brettspiele","label_key":null,"icon":"puzzle","sort_order":5,"created_at":"<volatile>","tracks_odometer":0}}},
   "cat put duplicate": {"status":409,"body":{"error":"Category already exists.","code":409,"reason":"category_exists"}},
   "cat put unknown": {"status":404,"body":{"error":"Category not found.","code":404,"reason":"inventory_category_not_found"}},
-  "cat put unknown empty": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/name","rule":"required"}]}},
+  "cat put unknown empty": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body","rule":"minProperties"}]}},
   "cat put name null": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/name","rule":"type"}]}},
   "cat reorder": {"status":200,"body":{"data":[{"id":7,"key":"sport","name":"Sport","label_key":null,"icon":"package","sort_order":0,"created_at":"<volatile>","tracks_odometer":0},{"id":5,"key":"other","name":null,"label_key":"inventory.categoryOther","icon":"package","sort_order":1,"created_at":"<volatile>","tracks_odometer":0},{"id":6,"key":"spiele","name":"Brettspiele","label_key":null,"icon":"puzzle","sort_order":2,"created_at":"<volatile>","tracks_odometer":0}]}},
   "cat reorder unknown key": {"status":400,"body":{"error":"Unknown category key(s): nope, gibtsnicht.","code":400}},

@@ -813,8 +813,17 @@
         </label>
         <div class="recipe-ingredient-list" id="recipe-ingredient-list">
           <div class="ingredient-row" data-ing-id>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
             <input :value="golden.ingredient.beef" aria-label="Zutat 1" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="500 g" aria-label="Menge, Zutat 1" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
+            <input :value="500 g" aria-label="Menge, Zutat 1" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
             <select aria-label="Kategorie, Zutat 1" class="form-input ingredient-row__cat">
               <option value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse
@@ -844,8 +853,17 @@
             </button>
           </div>
           <div class="ingredient-row" data-ing-id>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
             <input :value="golden.ingredient.carrot" aria-label="Zutat 2" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="3" aria-label="Menge, Zutat 2" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
+            <input :value="3" aria-label="Menge, Zutat 2" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
             <select aria-label="Kategorie, Zutat 2" class="form-input ingredient-row__cat">
               <option :selected value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse
@@ -875,8 +893,17 @@
             </button>
           </div>
           <div class="ingredient-row" data-ing-id>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
             <input :value="golden.ingredient.onion" aria-label="Zutat 3" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="2" aria-label="Menge, Zutat 3" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
+            <input :value="2" aria-label="Menge, Zutat 3" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
             <select aria-label="Kategorie, Zutat 3" class="form-input ingredient-row__cat">
               <option :selected value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse

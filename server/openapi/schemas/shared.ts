@@ -145,6 +145,7 @@ export const sharedSchemas = {
       recurrence_rule: { type: ['string', 'null'], description: 'RRULE of the series, null for a single event. On an expanded occurrence the rule of its series. A synchronized series may carry more than the vocabulary the API accepts.' },
       visibility: taskVisibility,
       countdown: flag('1 when the event shows as a countdown.'),
+      is_marker: flag('1 when the event displays as a thin marker band.'),
       assigned_to: { type: ['integer', 'null'], description: 'The primary assignee.' },
       assigned_name: { type: ['string', 'null'], description: 'Name of `assigned_to`.' },
       assigned_color: { type: ['string', 'null'], description: 'Colour of `assigned_to`.' },

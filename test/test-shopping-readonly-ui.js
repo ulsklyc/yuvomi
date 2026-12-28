@@ -252,6 +252,21 @@ test('Leseansicht zeigt alles, was der Editor zeigt, und keine Eingabe', () => {
     'ein leeres Feld bekommt keine Zeile');
 });
 
+test('the read view draws the icon chosen for the category, and the default without one (#1991)', async () => {
+  const { state } = await import('../public/pages/shopping/state.ts');
+  const before = state.categories;
+  const icon = () => /data-lucide="([^"]+)"[^>]*><\/i>\s*<div[^>]*>\s*<span[^>]*>shopping\.categoryLabel/
+    .exec(markupOf(shopping.itemReadMarkup(artikel({ category: 'Camping' }))))?.[1];
+  try {
+    state.categories = [{ id: 1, name: 'Camping', icon: 'tent' }];
+    assert.equal(icon(), 'tent');
+    state.categories = [];
+    assert.equal(icon(), 'tag', 'an item whose category is gone');
+  } finally {
+    state.categories = before;
+  }
+});
+
 test('Leseansicht: ein Link ohne http(s) wird nicht zum Link', () => {
   zustand();
   const html = markupOf(shopping.itemReadMarkup(artikel({ url: 'javascript:alert(1)' })));

@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands

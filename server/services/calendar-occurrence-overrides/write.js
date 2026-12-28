@@ -13,6 +13,7 @@ import {
 import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../event-interval.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
@@ -23,11 +24,18 @@ import {
 } from './core.js';
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
-export function assertValidEffectiveInterval(values) {
+/** The end rule of POST and PUT /calendar (event-interval.ts), for one occurrence or the rest of a series (#4051).
+ * As in PUT it is checked only when the times change: what was stored with its end before its start can still be renamed.
+ * @param {any} values @param {any} previous the times before this write @param {string} zone */
+export function assertValidEffectiveInterval(values, previous, zone) {
   if (!values.end_datetime) return;
+  const times = (/** @type {any} */ row) => [Boolean(row.all_day), ...[row.start_datetime, row.end_datetime]
+    .map((value) => comparableEventTime(value, Boolean(row.all_day), zone))].join();
+  if (times(values) === times(previous)) return;
   const start = wallTimeMs(values.start_datetime);
   const end = wallTimeMs(values.end_datetime);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+  if (!Number.isFinite(start) || !Number.isFinite(end)
+    || eventEndsBeforeStart(values.start_datetime, values.end_datetime, Boolean(values.all_day), zone)) {
     throw new CalendarOccurrenceError(
       'end_datetime must not precede the effective start_datetime.',
       { status: 400, code: 'invalid_occurrence_interval' },
@@ -394,7 +402,7 @@ export function upsertOccurrenceOverride(database, {
     const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
     const { master, base, forms, existing } = slot;
     const materialized = materializeScalarChanges(slot.current, changes);
-    assertValidEffectiveInterval(materialized);
+    assertValidEffectiveInterval(materialized, slot.current, householdTimeZone(database));
     const people = effectiveAssignmentState(database, slot, assignments);
     const files = effectiveAttachmentState(slot, attachment, createAttachment);
     const remindersWereOwned = slot.existingFields.includes('reminders');
@@ -625,7 +633,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
       UPDATE calendar_events
       SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
           all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-          visibility = ?, countdown = ?, attachment_name = ?,
+          visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?,
           attachment_mime = ?, attachment_size = ?, attachment_data = ?,
           attachment_document_id = ?, recurrence_parent_id = ?, recurrence_id = ?,
           overridden_fields = ?, local_calendar_id = ?
@@ -642,6 +650,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
       people.differ ? people.effectivePrimary : (materialized.assigned_to ?? null),
       materialized.visibility ?? 'all',
       materialized.countdown ? 1 : 0,
+      materialized.is_marker ? 1 : 0,
       effectiveAttachment.attachment_name,
       effectiveAttachment.attachment_mime,
       effectiveAttachment.attachment_size,
@@ -659,10 +668,10 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
     INSERT INTO calendar_events (
       title, description, start_datetime, end_datetime, all_day, location,
       color, icon, assigned_to, created_by, external_source, recurrence_rule,
-      visibility, countdown, attachment_name, attachment_mime, attachment_size,
+      visibility, countdown, is_marker, attachment_name, attachment_mime, attachment_size,
       attachment_data, attachment_document_id, recurrence_parent_id,
       recurrence_id, overridden_fields, local_calendar_id, series_authored
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).run(
     materialized.title,
     materialized.description ?? null,
@@ -676,6 +685,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
     master.created_by,
     materialized.visibility ?? 'all',
     materialized.countdown ? 1 : 0,
+    materialized.is_marker ? 1 : 0,
     effectiveAttachment.attachment_name,
     effectiveAttachment.attachment_mime,
     effectiveAttachment.attachment_size,
@@ -893,7 +903,7 @@ export function materializeDetachedChild(database, child, master, {
     UPDATE calendar_events
     SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
         all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-        visibility = ?, countdown = ?, attachment_name = ?, attachment_mime = ?,
+        visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?, attachment_mime = ?,
         attachment_size = ?, attachment_data = ?, attachment_document_id = ?,
         recurrence_parent_id = NULL, recurrence_id = NULL, overridden_fields = NULL
     WHERE id = ?
@@ -909,6 +919,7 @@ export function materializeDetachedChild(database, child, master, {
     resolved.assigned_to ?? null,
     resolved.visibility ?? 'all',
     resolved.countdown ? 1 : 0,
+    /** @type {any} */ (resolved).is_marker ? 1 : 0,
     detachedAttachment.attachment_name,
     detachedAttachment.attachment_mime,
     detachedAttachment.attachment_size,

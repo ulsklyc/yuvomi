@@ -53,7 +53,7 @@ function dialog(editor, del, ids) {
       : { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} }),
     querySelectorAll: () => [],
   };
-  return { panel, press: (/** @type {number} */ i) => buttons[i].click(), field: (/** @type {string} */ id) => fields[id], shows: (/** @type {number} */ id) => markup.includes(`${del}="${id}"`) };
+  return { panel, press: (/** @type {number} */ i) => buttons[i].click(), field: (/** @type {string} */ id) => fields[id], markup: () => markup, shows: (/** @type {number} */ id) => markup.includes(`${del}="${id}"`) };
 }
 
 const AREAS = {
@@ -321,6 +321,238 @@ test('#3808: a lab value saved on a closed form is there after the reports were 
 test('#3808: a lab value deleted while its change is still being saved stays deleted', async () => {
   await labValueSavedOnClosedForm(false, true);
   await labValueSavedOnClosedForm(true, true);
+});
+
+test('#3864: a late add response does not restore a deleted lab value', async () => {
+  const { markPendingDelete, pendingDeletes } = await import('../public/pages/health/undo-delete.ts');
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  const report = { id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: 20 }] };
+  /** @type {(v: any) => void} */
+  let finishAdd = () => {};
+  g.__apiStub = { post: () => new Promise((resolve) => { finishAdd = resolve; }) };
+  g.__undoStub = () => {};
+  page.setViewStateForTest('labs', { reports: [structuredClone(report)], selectedReportId: 3 });
+  /** @type {any} */
+  let addBtn = null;
+  /** @type {Record<string, any>} */
+  const fields = {
+    '#res-analyte': { value: 'Ferritin' },
+    '#res-value': { value: '40', validity: { badInput: false }, addEventListener() {}, dispatchEvent() {} },
+    '#res-unit': { value: '' },
+    '#res-ref-low': { value: '', addEventListener() {} },
+    '#res-ref-high': { value: '', addEventListener() {} },
+    '#res-flag-preview': { replaceChildren() {} },
+  };
+  const host = {
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren() {
+      addBtn = {
+        disabled: false,
+        addEventListener(/** @type {string} */ ev, /** @type {(e: any) => any} */ fn) {
+          if (ev === 'click') addBtn.click = () => fn({ currentTarget: addBtn });
+        },
+        click: async () => {},
+      };
+    },
+    querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? addBtn : fields[sel] ?? null),
+    querySelectorAll: () => [],
+  };
+  const panel = { isConnected: true, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null), querySelectorAll: () => [] };
+  try {
+    renderResultEditor(/** @type {any} */ (panel), labs.reports[0]);
+    const pending = addBtn.click();
+    panel.isConnected = false;
+    markPendingDelete('labResults', 11);
+    finishAdd({ data: { id: 11, analyte: 'Ferritin', value_num: 40 } });
+    await pending;
+    assert.deepEqual(labs.reports[0].results?.map((/** @type {any} */ r) => r.id), [10]);
+  } finally {
+    pendingDeletes.labResults.delete(11);
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+});
+
+/**
+ * Value 10 is 20; two forms save 30 and then 40 before either is answered. The server
+ * writes in the order `writes`, the answers come in the order `answers`.
+ * @param {{ writes: number[], answers: number[], failing?: number, bothFail?: boolean, onLoad?: (press: (value: string) => Promise<void>) => any }} plan
+ *   failing: which of the two fails; onLoad: runs while the list loads, its answer replaces the list
+ * @returns {Promise<{ sent: number[], stored: number, loads: number, error: boolean, shown: number | null | undefined }>}
+ */
+const twoSavesOfOneLabValue = async ({ writes, answers, failing, bothFail = false, onLoad }) => {
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  /** @type {number[]} */
+  const sent = [];
+  /** @type {{ resolve: (v: any) => void, reject: (e: any) => void }[]} */
+  const out = [];
+  let stored = 20;
+  const list = () => [{ id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: stored }] }];
+  let loads = 0;
+  g.__apiStub = {
+    get: async () => {
+      const read = { data: list() };
+      loads += 1;
+      return (loads === 1 && await onLoad?.(press)) || read;
+    },
+    patch: (/** @type {string} */ _path, /** @type {any} */ body) => {
+      sent.push(body.value_num);
+      if (sent.length > 2) {
+        stored = body.value_num;
+        return Promise.resolve({ data: { id: 10, analyte: 'Iron', value_num: stored } });
+      }
+      return new Promise((resolve, reject) => { out.push({ resolve, reject }); });
+    },
+  };
+  page.setViewStateForTest('labs', { reports: list(), selectedReportId: 3 });
+  const press = (/** @type {string} */ value) => {
+    /** @type {any} */
+    let save = null;
+    const field = (/** @type {string} */ v) => ({ value: v, validity: {}, addEventListener() {}, dispatchEvent() {}, setAttribute() {}, focus() {} });
+    /** @type {Record<string, any>} */
+    const fields = { '#res-analyte': field('Iron'), '#res-value': field(value), '#res-unit': field(''), '#res-ref-low': field(''), '#res-ref-high': field(''), '#res-flag-preview': { replaceChildren() {} } };
+    const host = {
+      ownerDocument: litDocument, dataset: {}, addEventListener() {},
+      replaceChildren() { save = { disabled: false, addEventListener(/** @type {string} */ _t, /** @type {any} */ fn) { save.click = () => fn({ currentTarget: save }); } }; },
+      querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? save : fields[sel] ?? null),
+      querySelectorAll: () => [],
+    };
+    const panel = { isConnected: true, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null), querySelectorAll: () => [] };
+    renderResultEditor(/** @type {any} */ (panel), labs.reports[0], { editId: 10 });
+    const done = save.click();
+    panel.isConnected = false;
+    return done;
+  };
+  try {
+    const both = [press('30'), press('40')];
+    assert.deepEqual(sent, [30, 40], 'the second does not wait for the first: a closed page would lose it');
+    for (const n of writes) if (n !== failing && !bothFail) stored = sent[n];
+    for (const n of answers) {
+      if (n === failing || bothFail) out[n].reject(Object.assign(new Error('offline'), { status: 0 }));
+      else out[n].resolve({ data: { id: 10, analyte: 'Iron', value_num: sent[n] } });
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    }
+    await Promise.all(both);
+    return { sent, stored, loads, error: Boolean(labs.error), shown: labs.reports[0].results?.[0].value_num };
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null, personId: null, error: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+};
+
+for (const writes of [[0, 1], [1, 0]]) {
+  for (const answers of [[0, 1], [1, 0]]) {
+    test(`#3864: two saves of one value, written ${writes}, answered ${answers}: the page shows what is stored`, async () => {
+      const { stored, shown } = await twoSavesOfOneLabValue({ writes, answers });
+      assert.equal(stored, writes[1] ? 40 : 30);
+      assert.equal(shown, stored);
+      for (const failing of [0, 1]) {
+        const one = await twoSavesOfOneLabValue({ writes, answers, failing });
+        assert.equal(one.shown, one.stored, `save ${failing} fails`);
+      }
+    });
+  }
+}
+
+test('#3864: a save made while the list loads is not covered by that load', async () => {
+  const { sent, stored, shown } = await twoSavesOfOneLabValue({ writes: [0, 1], answers: [0, 1], onLoad: async (press) => { await press('50'); } });
+  assert.deepEqual({ sent, stored, shown }, { sent: [30, 40, 50], stored: 50, shown: 50 });
+});
+
+test('#3864: the form open after the load shows the loaded values, also of another report', async () => {
+  const rows = (/** @type {number} */ value) => [
+    { id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: 40 }] },
+    { id: 4, report_date: '2026-01-02', results: [{ id: 12, analyte: 'CRP', value_num: value }] },
+  ];
+  const d = dialog('#lab-results-editor', 'data-result-del', ['#res-analyte', '#res-value']);
+  await twoSavesOfOneLabValue({
+    writes: [0, 1], answers: [0, 1],
+    onLoad: () => {
+      page.setViewStateForTest('labs', { reports: rows(7) });
+      renderResultEditor(d.panel, labs.reports[1]);
+      assert.match(d.markup(), /row__value[^>]*>\s*7\b/, 'reach: the form shows the older value');
+      d.field('#res-analyte').value = 'Ferritin';
+      return { data: rows(99) };
+    },
+  });
+  assert.match(d.markup(), /row__value[^>]*>\s*99\b/);
+  assert.equal(d.field('#res-analyte').value, 'Ferritin', 'what is being typed stays');
+});
+
+test('#3864: a load that fails after two saves leaves the list on the page', async () => {
+  const { shown, error } = await twoSavesOfOneLabValue({ writes: [0, 1], answers: [0, 1], onLoad: () => { throw new Error('offline'); } });
+  assert.deepEqual({ shown, error }, { shown: 40, error: false });
+});
+
+test('#3864: two saves that both fail load nothing', async () => {
+  const { shown, error, loads } = await twoSavesOfOneLabValue({ writes: [0, 1], answers: [0, 1], bothFail: true });
+  assert.deepEqual({ shown, error, loads }, { shown: 20, error: false, loads: 0 });
+});
+
+test('#3864: the list of the person before does not come back over the one picked meanwhile', async () => {
+  const { shown } = await twoSavesOfOneLabValue({
+    writes: [0, 1], answers: [0, 1],
+    onLoad: () => {
+      page.setViewStateForTest('labs', { personId: 2, reports: [{ id: 4, report_date: '2026-01-02', results: [{ id: 12, analyte: 'Iron', value_num: 7 }] }] });
+      return null;
+    },
+  });
+  assert.equal(shown, 7);
+});
+
+/**
+ * Loads of the lab page that overlap: each step starts one or lets one end.
+ * @param {(on: { begin: (load: () => Promise<void>) => void, end: (n: number, ids: number[] | null) => Promise<void> }) => Promise<void>} steps
+ */
+const overlappingLabLoads = async (steps) => {
+  const keep = g.__apiStub;
+  /** @type {{ resolve: (v: any) => void, reject: (e: any) => void }[]} */
+  const out = [];
+  /** @type {Promise<void>[]} */
+  const runs = [];
+  g.__apiStub = { get: () => new Promise((resolve, reject) => { out.push({ resolve, reject }); }) };
+  page.setViewStateForTest('labs', { reports: [{ id: 3, report_date: '2026-01-01', results: [] }], selectedReportId: 3, personId: 1, error: null });
+  try {
+    await steps({
+      begin: (load) => { runs.push(load().catch(() => {})); },
+      end: async (n, ids) => {
+        if (ids) out[n].resolve({ data: ids.map((id) => ({ id, report_date: '2026-01-01', results: [] })) });
+        else out[n].reject(new Error('offline'));
+        await runs[n];
+      },
+    });
+    return { ids: labs.reports.map((/** @type {any} */ r) => r.id), error: Boolean(labs.error) };
+  } finally {
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null, personId: null, error: null });
+    g.__apiStub = keep;
+  }
+};
+
+test('#3864: a lab load that ends late does not cover a newer one', async () => {
+  const { refreshLabs, reloadLabs } = await import('../public/pages/health/views/labs.ts');
+  const pick = (/** @type {number} */ personId) => page.setViewStateForTest('labs', { personId });
+
+  assert.deepEqual(await overlappingLabLoads(async ({ begin, end }) => {
+    begin(refreshLabs); begin(reloadLabs);
+    await end(1, [3, 5]); await end(0, [3]);
+  }), { ids: [3, 5], error: false }, 'a report added meanwhile stays');
+
+  assert.deepEqual(await overlappingLabLoads(async ({ begin, end }) => {
+    begin(refreshLabs); pick(2); begin(reloadLabs);
+    await end(1, null); await end(0, [3]);
+  }), { ids: [3], error: true }, 'the error of the person picked stays, no rows of the other under their name');
+
+  assert.deepEqual(await overlappingLabLoads(async ({ begin, end }) => {
+    begin(reloadLabs); begin(reloadLabs);
+    await end(1, [3, 5]); await end(0, null);
+  }), { ids: [3, 5], error: false }, 'a late failure does not take the list away');
+
+  assert.deepEqual(await overlappingLabLoads(async ({ begin, end }) => {
+    pick(2); begin(reloadLabs); begin(refreshLabs);
+    await end(1, null); await end(0, [7]);
+  }), { ids: [7], error: false }, 'a quiet load that fails does not stop the older one');
 });
 
 test('#3698: a row that is gone for another reason still says so', async () => {

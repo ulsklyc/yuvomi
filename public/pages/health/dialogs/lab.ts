@@ -325,15 +325,19 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     if (highEl?.value !== '' && highEl?.value != null) body.ref_high = Number(highEl.value);
 
     addBtn.disabled = true;
+    let saved = false;
+    beginLabResultSave();
     try {
       if (editing) {
         // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
         const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
+        saved = true;
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
+        saved = true;
         putLabResult(report, res.data, { added: true });
       }
       if (panel.isConnected === false) {
@@ -345,12 +349,47 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
       addBtn.disabled = false;
       reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
     }
+    await endLabResultSave(saved);
   });
 
   host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
     btn.addEventListener('click', () => {
       deleteLabResultWithUndo(panel, report, Number(btn.dataset.resultDel));
     }));
+}
+
+/** Saves of lab values that are still out, whether two of them were at once, and whether one was kept. */
+const labResultSaves = { out: 0, overlapped: false, saved: false };
+
+function beginLabResultSave() {
+  if (labResultSaves.out) labResultSaves.overlapped = true;
+  labResultSaves.out += 1;
+}
+
+/**
+ * Two saves of one value can reach the server, and be answered, in either order (#3864).
+ * Neither order says here which one it kept, so the last to end loads the list. Holding the
+ * second back instead would lose it when the page closes. The load counts as out itself: a
+ * save made meanwhile may be missing from it and loads once more.
+ */
+async function endLabResultSave(saved: boolean) {
+  labResultSaves.out -= 1;
+  labResultSaves.saved ||= saved;
+  while (!labResultSaves.out) {
+    const load = labResultSaves.overlapped && labResultSaves.saved;
+    labResultSaves.overlapped = false;
+    labResultSaves.saved = false;
+    if (!load) return;
+    labResultSaves.out += 1;
+    try {
+      await reloadAfterSave(() => healthHooks.refreshLabs!());
+      // The form open now can be of another report than the save that ended last.
+      const shown = labs.reports.find((row) => row.id === shownEditor?.reportId);
+      if (shown) redrawShownEditor(shown);
+    } finally {
+      labResultSaves.out -= 1;
+    }
+  }
 }
 
 /** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
@@ -364,6 +403,7 @@ function liveLabReport(report: LabReportRow) {
  * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
  */
 function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) return;
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)

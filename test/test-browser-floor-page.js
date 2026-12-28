@@ -454,6 +454,10 @@ test('index.html und offline.html laden die Probe vor jedem anderen Skript, klas
     assert.ok(isBlocking(all[0]), `${file}: klassisch und blockierend`);
     assert.ok(all[0].closest('head'), `${file}: die Probe steht im <head>`);
     assert.equal(all.filter((el) => srcOf(el) === '/browser-floor.js').length, 1, `${file}: die Probe genau einmal`);
+    // theme-init.js ruft die Nachtrechnung, die night-hours.js bereitlegt (#2234).
+    const night = all.findIndex((el) => srcOf(el) === '/night-hours.js');
+    const theme = all.findIndex((el) => srcOf(el) === '/theme-init.js');
+    assert.ok(night > 0 && night < theme && isBlocking(all[night]) && isBlocking(all[theme]), `${file}: night-hours.js vor theme-init.js, beide blockierend`);
   }
 });
 

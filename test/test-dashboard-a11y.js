@@ -71,9 +71,8 @@ test('die Signatur bleibt: fuenf Positionsargumente plus optionaler Siegel-Slug'
 // R18: DER SLUG DES SIEGELS IST EIN MODUL, KEIN STUECK ADRESSE. Das Budget-Widget
 // verlinkt auf `/budget?tab=budget`; der Slug wurde am ersten `/` geschnitten und
 // ergab `var(--module-budget?tab=budget, ...)` - ungueltig, das Siegel stand im
-// geerbten Violett. Der Text-Guard „wer ein Markensiegel baut, benennt eine
-// Herkunft" (test-frontend-audit.js) sah die Zeichenkette `--seal-accent` und
-// war gruen. Deshalb hier die ZEICHNUNG: jede Kachel, die das Raster zeichnet,
+// geerbten Violett. Der fruehere Text-Guard der Siegel sah die Zeichenkette
+// `--seal-accent` und war gruen. Deshalb hier die ZEICHNUNG: jede Kachel, die das Raster zeichnet,
 // und jede Fehlerkachel traegt ein Siegel, und sein Ton ist ein Token, das
 // tokens.css kennt.
 test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', async () => {
@@ -815,7 +814,8 @@ test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht'
 test('R14 P2: mobil bricht die Heute-Zeile nicht neben ihrem Label um, und die violette Haarlinie ist weg', async () => {
   ensureWindow();
   const sheet = markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []));
-  assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: PHONE }), '1', 'eine Zeile Titel auf dem Telefon');
+  assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: { ...PHONE, containers: { 'today-cockpit': 358 } } }), '1',
+    'eine Zeile Titel auf dem Telefon (390px abzueglich Rand); die zwei Zeilen auf schmaleren misst test-large-text.js');
   for (const ctx of [PHONE, DESKTOP]) {
     for (const prop of ['border-top', 'border', 'border-block-start']) {
       const value = css.value(elementOf(sheet, '.today-cockpit'), prop, { env: ctx });
