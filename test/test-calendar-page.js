@@ -639,6 +639,21 @@ test('a drawing that comes late leaves a running search alone; its end draws the
   }
 });
 
+test('leaving the calendar during a search and coming back opens the calendar, not the search', async () => {
+  const { render } = await import('../public/pages/calendar/index.ts');
+  for (const width of [WIDE, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      await search(page, 'schwimmen');
+      page.container.replaceChildren();
+      await render(/** @type {any} */ (page.container), { user: /** @type {any} */ ({ id: 1, role: 'member' }) });
+      await page.quiet();
+      assert.ok(page.container.querySelector('#month-grid'), String(width));
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, '']);
+      assert.deepEqual(railStands(page), [true, true]);
+    });
+  }
+});
+
 test('the sidebar comes back after a search over a period that failed to load', async () => {
   await withCalendar({ view: 'week', width: WIDE, answers: FOUND }, async (page) => {
     page.state.loadError = Object.assign(new Error('down'), { status: 503 });

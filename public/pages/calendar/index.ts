@@ -101,6 +101,10 @@ async function refreshVisibleRange(container: HTMLElement, interrupted: () => bo
 export async function render(container: HTMLElement, { user, signal }: { user?: CalendarViewer | null; signal?: AbortSignal } = {}): Promise<void> {
   calState._container = container;
   calState._renderedView = null;
+  // A search ends with the visit: left running, it would keep the new page from drawing (#4038).
+  calState.searchActive  = false;
+  calState.searchQuery   = '';
+  calState.searchResults = [];
   bindPageListeners();
   // Die Uhr des Haushalts: state.today markiert die Heute-Zelle, die Jetzt-Linie
   // und den Vorschlag fuer einen neuen Termin - alle drei muessen denselben Tag
