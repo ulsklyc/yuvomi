@@ -488,8 +488,9 @@ export async function fetchThumbnail(db, fileId, { limitMs = THUMBNAIL_LIMIT_MS 
   const load = async () => {
     const { data } = await createDrive(db, client).files.get(
       { fileId, fields: 'thumbnailLink,trashed' },
-      { retry: false, timeout: limitMs }
+      { retry: false, timeout: limitMs, signal }
     );
+    if (signal.aborted) return null;
     if (!data.thumbnailLink || data.trashed === true) return null;
     const { token } = await client.getAccessToken();
     return downloadDriveThumbnail(data.thumbnailLink, String(token), { request: googleApiFactory.request, signal });

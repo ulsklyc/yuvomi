@@ -7,6 +7,7 @@
  * Run: npm run test:document-drive-thumbnail
  */
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { Readable } from 'node:stream';
 import test from 'node:test';
@@ -58,19 +59,18 @@ function resetDrive() {
     metadata: () => ({ thumbnailLink: LINK }),
     answer: () => ({ status: 200, type: 'image/png', body: PNG }),
     token: async () => ({ token: 'drive-token' }),
-    listenersGone: false,
+    client: null,
     reads: [],
     requests: [],
   };
 }
 
 driveStorage.__setGoogleApiFactoryForTests({
-  createOAuth2: () => ({
-    setCredentials() {},
-    on() {},
-    getAccessToken: () => drive.token(),
-    removeAllListeners() { drive.listenersGone = true; },
-  }),
+  // An emitter like the client of Google: its `tokens` event stores a renewed token.
+  createOAuth2: () => {
+    drive.client = Object.assign(new EventEmitter(), { setCredentials() {}, getAccessToken: () => drive.token() });
+    return drive.client;
+  },
   createDrive: () => ({
     files: {
       async get(/** @type {any} */ args) {
@@ -268,12 +268,22 @@ test('#4088: one limit covers the whole call, the renewal of the token included'
     driveStorage.fetchThumbnail(db, 'slow', { limitMs: 40 }).then(() => 'answered', (/** @type {any} */ err) => err.code),
     new Promise((resolve) => { setTimeout(resolve, 2000, 'still waiting'); }),
   ]);
-  drive.token = never;
+  const stored = () => db.prepare("SELECT value FROM sync_config WHERE key = 'document_storage_google_drive_access_token'").get().value;
+  drive.token = () => { drive.client.emit('tokens', { access_token: 'drive-token-2' }); return never(); };
   assert.equal(await outcome(), 'ETIMEDOUT', 'the token');
-  assert.equal(drive.listenersGone, true, 'a token that arrives later is not stored: a restore may be running by then');
+  assert.equal(stored(), 'drive-token-2', 'a token renewed in time is stored');
+  drive.client.emit('tokens', { access_token: 'too-late' });
+  assert.equal(stored(), 'drive-token-2', 'a later one is not: a restore may be running by then');
   resetDrive();
   drive.metadata = never;
   assert.equal(await outcome(), 'ETIMEDOUT', 'the file, with the renewal its first request starts');
+  resetDrive();
+  let asked = 0;
+  drive.token = async () => { asked += 1; return { token: 'drive-token' }; };
+  drive.metadata = () => new Promise((resolve) => { setTimeout(resolve, 80, { thumbnailLink: LINK }); });
+  assert.equal(await outcome(), 'ETIMEDOUT');
+  await new Promise((resolve) => { setTimeout(resolve, 80); });
+  assert.equal(asked, 0, 'an answer after the limit starts no renewal');
 });
 
 test('a WebDAV document keeps having no thumbnail', async () => {
