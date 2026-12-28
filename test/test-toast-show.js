@@ -121,6 +121,25 @@ test('Frist: Zeiger auf dem Toast haelt ihn, danach bleiben mindestens 2s', asyn
   }
 });
 
+test('ein Toast traegt keine eigene Live-Rolle: angesagt wird er von der Region, in der er steht', async () => {
+  const { polite, assertive } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { showToast } = await import('../public/utils/toast-show.ts');
+    /** @type {[string, 'success' | 'default' | 'danger', FakeElement][]} */
+    const cases = [['Gespeichert', 'success', polite], ['Geloescht', 'default', polite], ['Fehlgeschlagen', 'danger', assertive]];
+    for (const [text, type, region] of cases) {
+      showToast(text, type, 5000, type === 'default' ? () => {} : null);
+      const toast = toastsIn(region).at(-1);
+      assert.ok(toast?.classList.contains(type === 'default' ? 'toast' : `toast--${type}`), `Reichweite: ${type} steht in seiner Region`);
+      assert.deepEqual([toast.getAttribute('role'), toast.getAttribute('aria-live')], [null, null], `${type}: zwei Live-Regionen sagten dieselbe Meldung zweimal an`);
+    }
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
+
 // Critique R21: der Stapel weicht dem offenen Mehr-Blatt ganz (toast-placement,
 // `[data-toast-yield]`) und meldet das am Toast. Solange er nicht zu sehen ist,
 // laeuft seine Frist nicht ab - ein Rueckgaengig ueberlebt den Blick ins Blatt.
