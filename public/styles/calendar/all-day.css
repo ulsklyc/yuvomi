@@ -319,8 +319,11 @@
   padding-block: 0;
   min-height: 0;
   margin-bottom: var(--space-px);
-  border-inline-start-width: var(--space-0h);
   background: color-mix(in srgb, var(--ev-color) var(--tint-wash), var(--color-surface-work));
+}
+
+.allday-event--marker:not(.cal-band--before) {
+  border-inline-start-width: var(--space-0h);
 }
 
 .allday-event--marker .cal-chip__assigned {

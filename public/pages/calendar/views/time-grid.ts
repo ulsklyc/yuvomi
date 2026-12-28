@@ -289,12 +289,12 @@ export function scrollToHour(scroll: HTMLElement, body: HTMLElement) {
  * (#804), dort steht dann das "bis".
  *
  * 'all-day' (ein echter Ganztags-Termin hat keine Uhrzeit) und 'middle'
- * bekommen nichts. 'single' erreicht die Ganztags-Zeile nicht - was dort als
- * Zeit-Termin landet, beruehrt mehrere Kalendertage.
+ * bekommen nichts. 'single' ist dort nur eine Markierung mit Uhrzeit (#2501):
+ * sie nennt ihren vollen Zeitraum.
  */
 function allDayChipTimeText(ev: CalendarEvent, dayStr: string, { suffix = false }: { suffix?: boolean } = {}) {
   const kind = agendaSegmentKind(ev, dayStr);
-  return (kind === 'start' || kind === 'end') ? eventTimeText(ev, dayStr, { suffix }) : '';
+  return (kind === 'start' || kind === 'end' || kind === 'single') ? eventTimeText(ev, dayStr, { suffix }) : '';
 }
 
 /**
@@ -377,7 +377,7 @@ export function renderAllDayEvent(ev: CalendarEvent, dayStr: string, { reminder 
 export function renderWeekBand(band: GridBandSegment, { marker = false, rowOffset = 0 }: { marker?: boolean; rowOffset?: number } = {}) {
   const { ev, first, last, lane, continuesBefore, continuesAfter, startKey, endKey } = band;
   const from = continuesBefore ? '' : allDayChipTimeText(ev, startKey);
-  const until = continuesAfter ? '' : allDayChipTimeText(ev, endKey);
+  const until = continuesAfter || agendaSegmentKind(ev, endKey) === 'single' ? '' : allDayChipTimeText(ev, endKey);
   const spoken = bandSpokenWhen(ev, { continued: continuesBefore });
   const baseClass = marker || isMarkerEvent(ev) ? 'allday-event allday-event--marker' : 'allday-event';
   return `

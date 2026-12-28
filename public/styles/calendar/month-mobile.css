@@ -408,6 +408,19 @@
     margin-inline: auto;
   }
 
+  /* Markierungen (#2501) am unteren Zellrand statt in der Folge: die 48px-Zeile
+   * hat unter den Punkten ~5px, im Fluss kostete der Streifen zwei Punkte. */
+  .month-view--split:not(.month-view--titles) .month-day:has(> .month-day__visual > .month-day__markers) {
+    position: relative;
+  }
+
+  .month-view--split:not(.month-view--titles) .month-day__markers {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    margin-block-end: 0;
+  }
+
   .month-view--split:not(.month-view--titles) .month-day__more {
     display: none;
   }

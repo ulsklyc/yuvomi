@@ -7917,6 +7917,26 @@ test('Marker-Termine (#2501): eigene Spur, zaehlen nicht in +N, duenne Linie am 
     'event detail must include marker row when is_marker is set');
 });
 
+test('Marker-Termine (#2501): einer mit Uhrzeit nennt sie in Tag und Woche, nie "Ganztaegig"', () => {
+  const timed = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ ...bandEvent(921, '2026-10-28', '2026-10-28', { all_day: 0, is_marker: 1 }), start_datetime: '2026-10-28T14:00', end_datetime: '2026-10-28T15:00' }));
+  const day = calendarHelpers.renderAllDayEvent(timed, '2026-10-28');
+  assert(!/aria-label="[^"]*calendar\.allDay/.test(day), `gesprochen: ${day}`);
+  for (const attr of ['aria-label', 'title']) assert(day.match(new RegExp(`${attr}="([^"]*)"`))?.[1].includes('calendar.dayRangeLabel'), `${attr}: ${day.trim()}`);
+  assert(day.includes('allday-event__time'), 'die Uhrzeit steht sichtbar im Balken');
+  withMonthState({ events: [timed] }, () => {
+    const [band] = calendarHelpers.markerBandSegments(['2026-10-27', '2026-10-28', '2026-10-29']).bands;
+    assert(calendarHelpers.renderWeekBand(band, { marker: true }).split('allday-event__time').length === 2, 'in der Woche genau einmal');
+  });
+});
+
+test('Marker-Termine (#2501): CSS - offene Kante bei Fortsetzung, am Telefon kein Platz auf Kosten der Punkte', () => {
+  const rules = [...eachRule(calendarCss)];
+  const body = (/** @type {string} */ selector) => rules.find((r) => r.selector.trim() === selector)?.body ?? '';
+  assert(!/border-inline-start-width/.test(body('.allday-event--marker')), 'die Kante des Markers schlaegt .cal-band--before');
+  assert(/border-inline-start-width/.test(body('.allday-event--marker:not(.cal-band--before)')), 'am echten Anfang steht sie');
+  assert(/position:\s*absolute/.test(body('.month-view--split:not(.month-view--titles) .month-day__markers')), 'der Streifen nimmt der Punktzeile Hoehe');
+});
+
 test('Marker-Termine (#2501): jede Zelle mit Baendern haelt alle Markerspuren ihrer Zeile frei', () => {
   // Die Baenderschicht beginnt unter ALLEN Markerspuren der Woche (--marker-lanes
   // an der Zeile). Haelt eine Zelle nur die eigenen frei, liegen ihre Chips
