@@ -23,7 +23,7 @@ const {
   reportFieldErrors, reportFieldError, clearFieldError, constraintErrors,
 } = takesFakes(await import('../public/components/form-feedback.ts'));
 // The door registers the question "is a dialog open?" with dialog-focus.ts (registerDialogOpenProbe).
-await import('../public/components/modal/index.ts');
+const { closeModal } = takesFakes(await import('../public/components/modal/index.ts'));
 const { collapseEmptyBody, decorateFooterDelete, mountFooter } = takesFakes(await import('../public/components/modal/footer.ts'));
 const { modalInternals } = takesFakes(await import('./modal-internals.js'));
 
@@ -1262,6 +1262,7 @@ function fakeSheet({ wire = (/** @type {Parameters<typeof sheetDrag.wireSheetDra
     addEventListener: (type, fn) => { handlers[type] = fn; },
     removeEventListener: () => {},
     querySelector: () => ({ scrollTop: 0 }),
+    querySelectorAll: () => [],
     getBoundingClientRect: () => ({ top }),
     setAttribute: (k, v) => { attrs[k] = v; },
     removeAttribute: (k) => { delete attrs[k]; },
@@ -2683,4 +2684,38 @@ test('modal/index.ts: the reader of the ratchet sees every form of an export', (
   assert.equal(read("export * from './x.ts';").unread.length, 1);
   assert.equal(read('export default a;').unread.length, 1);
   assert.deepEqual(read('// export { a };\n/* export { b }; */').names, []);
+});
+
+test('#1630: a dialog\'s beforeClose can refuse closing; a forced close never asks', async () => {
+  let asked = 0;
+  modalInternals.adoptOverlayForTest({
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    _beforeCloseCallback: async () => { asked += 1; return false; },
+  });
+  try {
+    assert.equal(await closeModal(), false);
+    assert.equal(asked, 1);
+  } finally {
+    modalInternals.releaseOverlayForTest();
+  }
+});
+
+test('#1630: a swipe on a dialog with beforeClose springs back, so a refused close leaves it on screen', () => {
+  const g = /** @type {any} */ (globalThis);
+  g.requestAnimationFrame = (/** @type {(at: number) => void} */ fn) => fn(0);
+  const overlay = { querySelector: () => null, querySelectorAll: () => [], _beforeCloseCallback: async () => false };
+  modalInternals.adoptOverlayForTest(overlay);
+  try {
+    const sheet = fakeSheet({
+      wire: (panel) => modalInternals.wireSheetSwipe(Object.assign(panel, { parentElement: overlay })),
+    });
+    sheet.start(600);
+    sheet.move(720);
+    sheet.end(720);
+    assert.equal(sheet.translate, '');
+  } finally {
+    modalInternals.releaseOverlayForTest();
+    delete g.requestAnimationFrame;
+  }
 });
