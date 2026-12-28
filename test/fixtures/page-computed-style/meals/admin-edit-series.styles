@@ -7527,6 +7527,45 @@ dialog#shared-modal-overlay.modal-overlay
               column-gap: 8px
               grid-template-columns: minmax(0px, 2fr) minmax(0px, 3fr) auto
               user-select: text
+              span.form-label.ingredient-row__label.ingredient-row__label--name
+                display: block
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: name-label
+                grid-column-end: name-label
+                grid-row-start: name-label
+                grid-row-end: name-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--qty
+                display: block
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: qty-label
+                grid-column-end: qty-label
+                grid-row-start: qty-label
+                grid-row-end: qty-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--cat
+                display: block
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: cat-label
+                grid-column-end: cat-label
+                grid-row-start: cat-label
+                grid-row-end: cat-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
               input.form-input.ingredient-row__name
                 display: block
                 min-height: 40px
@@ -7750,6 +7789,45 @@ dialog#shared-modal-overlay.modal-overlay
               column-gap: 8px
               grid-template-columns: minmax(0px, 2fr) minmax(0px, 3fr) auto
               user-select: text
+              span.form-label.ingredient-row__label.ingredient-row__label--name
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: name-label
+                grid-column-end: name-label
+                grid-row-start: name-label
+                grid-row-end: name-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--qty
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: qty-label
+                grid-column-end: qty-label
+                grid-row-start: qty-label
+                grid-row-end: qty-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--cat
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: cat-label
+                grid-column-end: cat-label
+                grid-row-start: cat-label
+                grid-row-end: cat-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
               input.form-input.ingredient-row__name
                 display: block
                 min-height: 40px
@@ -7973,6 +8051,45 @@ dialog#shared-modal-overlay.modal-overlay
               column-gap: 8px
               grid-template-columns: minmax(0px, 2fr) minmax(0px, 3fr) auto
               user-select: text
+              span.form-label.ingredient-row__label.ingredient-row__label--name
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: name-label
+                grid-column-end: name-label
+                grid-row-start: name-label
+                grid-row-end: name-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--qty
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: qty-label
+                grid-column-end: qty-label
+                grid-row-start: qty-label
+                grid-row-end: qty-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              span.form-label.ingredient-row__label.ingredient-row__label--cat
+                display: none
+                box-sizing: border-box
+                margin-bottom: -4px
+                grid-column-start: cat-label
+                grid-column-end: cat-label
+                grid-row-start: cat-label
+                grid-row-end: cat-label
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
               input.form-input.ingredient-row__name
                 display: block
                 min-height: 40px

@@ -88,7 +88,13 @@ export function writeTabToUrl(tab: string) {
   beginModalOpen();
 }
 
+/** The ledger shows hits out of every month: no month to step through, none to sum up (#1505). */
+export function searchingLedger(): boolean {
+  return state.activeTab === 'budget' && state.ledgerQuery !== '' && state.ledgerResults !== null && !state.ledgerError;
+}
+
 export function tabCaps() {
   if (budgetMod._user?.access_scope === 'split_guest') return TAB_CAPS['split-expenses'];
+  if (searchingLedger()) return { ...TAB_CAPS.budget, month: false, note: 'budget.periodNoteSearch' };
   return TAB_CAPS[state.activeTab] ?? TAB_CAPS.budget;
 }
