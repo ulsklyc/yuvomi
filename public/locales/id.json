@@ -2049,6 +2049,7 @@
         "periodNoteAccounts": "Semua akun, per hari ini",
         "periodNoteSubscriptions": "Semua langganan aktif",
         "periodNoteLoans": "Semua pinjaman",
+        "periodNoteSearch": "Semua bulan",
         "statsRangeLabel": "Periode",
         "statsOtherCategories": "Lainnya",
         "trendDelta": "{{amount}} dibanding {{month}}",

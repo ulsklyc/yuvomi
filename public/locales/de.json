@@ -2049,6 +2049,7 @@
         "periodNoteAccounts": "Alle Konten, Stand heute",
         "periodNoteSubscriptions": "Alle laufenden Abos",
         "periodNoteLoans": "Alle Darlehen",
+        "periodNoteSearch": "Alle Monate",
         "statsRangeLabel": "Zeitraum",
         "statsOtherCategories": "Sonstige",
         "trendDelta": "{{amount}} ggü. {{month}}",

@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "Alle kontoer, per i dag",
         "periodNoteSubscriptions": "Alle aktive abonnementer",
         "periodNoteLoans": "Alle lån",
+        "periodNoteSearch": "Alle måneder",
         "statsRangeLabel": "Periode",
         "statsOtherCategories": "Annet",
         "trendDelta": "{{amount}} mot {{month}}",

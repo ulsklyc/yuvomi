@@ -2212,6 +2212,7 @@
         "periodNoteAccounts": "Усі рахунки, на сьогодні",
         "periodNoteSubscriptions": "Усі активні підписки",
         "periodNoteLoans": "Усі позики",
+        "periodNoteSearch": "Усі місяці",
         "statsRangeLabel": "Період",
         "statsOtherCategories": "Інше",
         "trendDelta": "{{amount}} до {{month}}",

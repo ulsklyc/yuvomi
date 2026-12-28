@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "すべての口座（本日時点）",
         "periodNoteSubscriptions": "すべての有効なサブスク",
         "periodNoteLoans": "すべてのローン",
+        "periodNoteSearch": "すべての月",
         "statsRangeLabel": "期間",
         "statsOtherCategories": "その他",
         "trendDelta": "{{month}} 比 {{amount}}",

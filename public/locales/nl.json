@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "Alle rekeningen, stand vandaag",
         "periodNoteSubscriptions": "Alle actieve abonnementen",
         "periodNoteLoans": "Alle leningen",
+        "periodNoteSearch": "Alle maanden",
         "statsRangeLabel": "Periode",
         "statsOtherCategories": "Overige",
         "trendDelta": "{{amount}} t.o.v. {{month}}",

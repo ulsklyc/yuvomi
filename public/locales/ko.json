@@ -2049,6 +2049,7 @@
         "periodNoteAccounts": "모든 계좌, 오늘 기준",
         "periodNoteSubscriptions": "모든 활성 구독",
         "periodNoteLoans": "모든 대출",
+        "periodNoteSearch": "모든 달",
         "statsRangeLabel": "기간",
         "statsOtherCategories": "기타",
         "trendDelta": "{{month}} 대비 {{amount}}",

@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "所有帳戶（截至今天）",
         "periodNoteSubscriptions": "所有有效訂閱",
         "periodNoteLoans": "所有貸款",
+        "periodNoteSearch": "所有月份",
         "statsRangeLabel": "時間範圍",
         "statsOtherCategories": "其他",
         "trendDelta": "較 {{month}} {{amount}}",

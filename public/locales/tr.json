@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "Tüm hesaplar, bugün itibarıyla",
         "periodNoteSubscriptions": "Tüm aktif abonelikler",
         "periodNoteLoans": "Tüm krediler",
+        "periodNoteSearch": "Tüm aylar",
         "statsRangeLabel": "Dönem",
         "statsOtherCategories": "Diğer",
         "trendDelta": "{{month}} ayına göre {{amount}}",

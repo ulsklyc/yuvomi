@@ -2124,6 +2124,7 @@
         "periodNoteAccounts": "Všechny účty, stav k dnešku",
         "periodNoteSubscriptions": "Všechna aktivní předplatná",
         "periodNoteLoans": "Všechny půjčky",
+        "periodNoteSearch": "Všechny měsíce",
         "statsRangeLabel": "Období",
         "statsOtherCategories": "Ostatní",
         "trendDelta": "{{amount}} oproti {{month}}",

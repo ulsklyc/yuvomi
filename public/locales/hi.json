@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "सभी खाते, आज तक",
         "periodNoteSubscriptions": "सभी सक्रिय सदस्यताएँ",
         "periodNoteLoans": "सभी ऋण",
+        "periodNoteSearch": "सभी महीने",
         "statsRangeLabel": "अवधि",
         "statsOtherCategories": "अन्य",
         "trendDelta": "{{month}} की तुलना में {{amount}}",

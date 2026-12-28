@@ -2049,6 +2049,7 @@
         "periodNoteAccounts": "Lahat ng account, hanggang ngayon",
         "periodNoteSubscriptions": "Lahat ng aktibong subscription",
         "periodNoteLoans": "Lahat ng utang",
+        "periodNoteSearch": "Lahat ng buwan",
         "statsRangeLabel": "Panahon",
         "statsOtherCategories": "Iba pa",
         "trendDelta": "{{amount}} kumpara sa {{month}}",

@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "Tots els comptes, a data d'avui",
         "periodNoteSubscriptions": "Totes les subscripcions actives",
         "periodNoteLoans": "Tots els préstecs",
+        "periodNoteSearch": "Tots els mesos",
         "statsRangeLabel": "Període",
         "statsOtherCategories": "Altres",
         "trendDelta": "{{amount}} respecte al {{month}}",

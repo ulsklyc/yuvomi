@@ -2030,6 +2030,7 @@
         "periodNoteAccounts": "All accounts, as of today",
         "periodNoteSubscriptions": "All active subscriptions",
         "periodNoteLoans": "All loans",
+        "periodNoteSearch": "All months",
         "statsRangeLabel": "Period",
         "statsOtherCategories": "Other",
         "trendDelta": "{{amount}} vs. {{month}}",

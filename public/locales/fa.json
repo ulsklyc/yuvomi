@@ -2049,6 +2049,7 @@
         "periodNoteAccounts": "همهٔ حساب‌ها، تا امروز",
         "periodNoteSubscriptions": "همه اشتراک‌های فعال",
         "periodNoteLoans": "همه وام‌ها",
+        "periodNoteSearch": "همهٔ ماه‌ها",
         "statsRangeLabel": "بازه",
         "statsOtherCategories": "سایر",
         "trendDelta": "{{amount}} نسبت به {{month}}",
