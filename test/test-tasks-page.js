@@ -777,7 +777,7 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
-test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff und ihre Wischgeste', async () => {
   // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
   // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
   // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
@@ -788,6 +788,7 @@ test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet,
   await withTasks({ tasks }, async (page) => {
     const griffe = page.container.querySelectorAll('.list-row__drag');
     assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    for (const row of page.container.querySelectorAll('.swipe-row')) assert.equal(/** @type {any} */ (row).listeners.get('touchstart')?.length, 1, 'R22-F F2.1: die nachgekommene Zeile laesst sich wischen');
     griffe.forEach((griff, i) => {
       assert.match(
         String(griff.getAttribute('aria-label')),
@@ -1262,4 +1263,36 @@ test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nich
     assert.match(one(page.container, '#task-list').textContent, /Offene Aufgabe/);
     assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
   });
+});
+
+test('R20 D3: im Auswahlmodus waehlt ein Tipp irgendwo auf der Zeile, die Seite traegt den Modus, die Zeile ihre Wahl', async () => {
+  await withTasks({ tasks: [taskRow({ id: 7 }), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+    const root = one(page.container, '.tasks-page');
+    const card = () => one(page.container, '.task-card[data-task-id="8"]');
+    assert.equal(root.classList.contains('is-selecting'), false);
+    page.state.bulkSelectMode = true;
+    try {
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      assert.ok(root.classList.contains('is-selecting'));
+      const before = page.opened.length;
+      one(card(), '.task-card__meta, .task-card__body').click();
+      await page.quiet();
+      assert.deepEqual([...page.state.selectedTaskIds].map(Number), [8], 'die Metazeile waehlt');
+      assert.ok(card().classList.contains('task-card--selected'));
+      assert.equal(page.opened.length, before, 'und oeffnet nichts');
+    } finally {
+      page.state.bulkSelectMode = false;
+      page.state.selectedTaskIds.clear();
+    }
+  });
+});
+
+test('R22-F F2.1: unter 65rem fragt der Aufbau der Liste kein Layout der Detailspalte ab', async () => {
+  // getComputedStyle loest die Container-Abfrage auf und erzwang mobil zweimal je Wechsel ein Layout (4x CPU: 13 ms).
+  for (const [width, asks] of /** @type {[number, boolean][]} */ ([[390, false], [1039, false], [1280, true]])) {
+    let detail = 0;
+    await withTasks({ width, computed: (/** @type {any} */ el) => { if (el?.classList?.contains('split-view__detail')) detail += 1; return {}; } }, () => {});
+    assert.equal(detail > 0, asks, `${width}px: ${detail} Abfragen`);
+  }
 });

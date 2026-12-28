@@ -1012,3 +1012,20 @@ test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategor
     assert.deepEqual(order(), [5, 14], 'und die Liste steht wieder wie der Stand');
   });
 });
+
+test('R22-F F2.1: ein Suchtreffer kommt an, auch wenn seine Zeile noch nicht gezeichnet ist', async () => {
+  const { beginRowFill } = await import('../public/utils/row-fill.ts');
+  await withShopping({}, async ({ doc, shop }) => {
+    const page = doc.createElement('div');
+    page.insertAdjacentHTML('beforeend', '<div id="items-list"></div>');
+    doc.body.append(page);
+    const list = /** @type {any} */ (page.querySelector('#items-list'));
+    const fill = beginRowFill(list);
+    list.insertAdjacentHTML('beforeend', fill.rows([40, 41], (id) => `<div class="shopping-item" data-item-id="${id}"></div>`));
+    fill.start();
+    assert.equal(list.querySelector('.shopping-item'), null, 'Vorbedingung: noch Platzhalter');
+    shop.revealHighlightedItem(page, 41);
+    assert.ok(list.querySelector('.shopping-item[data-item-id="41"]'), 'die Zeile steht, bevor nach ihr gesucht wird');
+    page.remove();
+  });
+});
