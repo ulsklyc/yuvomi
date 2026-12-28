@@ -3425,7 +3425,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Kuchnia",
-        "pageKitchenDescription": "Wybierz, które posiłki są widoczne w planie posiłków.",
+        "pageKitchenDescription": "Plan posiłków i jego kanał dla Twojej aplikacji kalendarza.",
         "pageCalendarModule": "Kalendarz",
         "pageCalendarModuleDescription": "Ustaw święta, początek tygodnia i domyślny czas trwania wydarzenia.",
         "pageSyncCalendar": "Synchronizacja kalendarza",

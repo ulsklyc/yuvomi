@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Kök",
-        "pageKitchenDescription": "Välj vilka måltider som visas i måltidsplanen.",
+        "pageKitchenDescription": "Matplanen och dess flöde till din kalenderapp.",
         "pageCalendarModule": "Kalender",
         "pageCalendarModuleDescription": "Ange helgdagar, veckostart och standardlängd för en händelse.",
         "pageSyncCalendar": "Kalendersynkronisering",

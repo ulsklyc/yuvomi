@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "रसोई",
-        "pageKitchenDescription": "चुनें कि भोजन योजना में कौन-से भोजन दिखें।",
+        "pageKitchenDescription": "भोजन योजना और आपके कैलेंडर ऐप के लिए उसका फ़ीड।",
         "pageCalendarModule": "कैलेंडर",
         "pageCalendarModuleDescription": "छुट्टियाँ, सप्ताह की शुरुआत और डिफ़ॉल्ट ईवेंट अवधि तय करें।",
         "pageSyncCalendar": "कैलेंडर सिंक",

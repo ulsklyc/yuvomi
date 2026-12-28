@@ -3250,7 +3250,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Kusina",
-        "pageKitchenDescription": "Piliin kung aling mga pagkain ang nakikita sa tagaplano ng pagkain.",
+        "pageKitchenDescription": "Ang plano ng pagkain at ang feed nito para sa iyong calendar app.",
         "pageCalendarModule": "Kalendaryo",
         "pageCalendarModuleDescription": "Itakda ang mga pista, simula ng linggo at ang default na tagal ng kaganapan.",
         "pageSyncCalendar": "Pag-sync ng kalendaryo",

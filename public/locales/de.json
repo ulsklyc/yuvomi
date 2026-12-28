@@ -3250,7 +3250,7 @@
         "pageCalendarSubscriptions": "Kalender-Abos",
         "pageCalendarSubscriptionsDescription": "ICS-/Webcal-Kalender abonnieren und einmalig Termine aus einer Datei oder URL importieren.",
         "pageKitchen": "Küche",
-        "pageKitchenDescription": "Sichtbare Mahlzeiten im Essensplan auswählen.",
+        "pageKitchenDescription": "Der Essensplan und sein Feed für deine Kalender-App.",
         "pageCalendarModule": "Kalender",
         "pageCalendarModuleDescription": "Feiertage, Wochenstart und Standard-Termindauer festlegen.",
         "pageSyncCalendar": "Kalender-Synchronisation",

@@ -3213,7 +3213,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "주방",
-        "pageKitchenDescription": "식단 계획에 표시할 식사를 선택합니다.",
+        "pageKitchenDescription": "식단과 캘린더 앱용 식단 피드입니다.",
         "pageCalendarModule": "캘린더",
         "pageCalendarModuleDescription": "공휴일, 주 시작 요일, 기본 일정 길이를 설정합니다.",
         "pageSyncCalendar": "캘린더 동기화",

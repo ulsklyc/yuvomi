@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Cocina",
-        "pageKitchenDescription": "Elige qué comidas se ven en el plan de comidas.",
+        "pageKitchenDescription": "El plan de comidas y su feed para tu app de calendario.",
         "pageCalendarModule": "Calendario",
         "pageCalendarModuleDescription": "Define festivos, inicio de semana y la duración predeterminada del evento.",
         "pageSyncCalendar": "Sincronización de calendarios",

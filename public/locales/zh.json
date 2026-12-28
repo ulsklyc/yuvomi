@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "厨房",
-        "pageKitchenDescription": "选择在膳食计划中显示哪些餐食。",
+        "pageKitchenDescription": "膳食计划及其用于日历应用的订阅源。",
         "pageCalendarModule": "日历",
         "pageCalendarModuleDescription": "设置节假日、每周起始日和默认日程时长。",
         "pageSyncCalendar": "日历同步",

@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Keuken",
-        "pageKitchenDescription": "Kies welke maaltijden zichtbaar zijn in het maaltijdplan.",
+        "pageKitchenDescription": "Het maaltijdplan en de feed voor je agenda-app.",
         "pageCalendarModule": "Agenda",
         "pageCalendarModuleDescription": "Stel feestdagen, begin van de week en de standaardduur van een afspraak in.",
         "pageSyncCalendar": "Agendasynchronisatie",

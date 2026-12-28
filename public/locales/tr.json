@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Mutfak",
-        "pageKitchenDescription": "Yemek planında hangi öğünlerin görüneceğini seçin.",
+        "pageKitchenDescription": "Yemek planı ve takvim uygulamanız için akışı.",
         "pageCalendarModule": "Takvim",
         "pageCalendarModuleDescription": "Tatilleri, hafta başlangıcını ve varsayılan etkinlik süresini belirleyin.",
         "pageSyncCalendar": "Takvim eşitleme",

@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Nhà bếp",
-        "pageKitchenDescription": "Chọn những bữa ăn hiển thị trong kế hoạch bữa ăn.",
+        "pageKitchenDescription": "Kế hoạch bữa ăn và nguồn cấp dữ liệu cho ứng dụng lịch của bạn.",
         "pageCalendarModule": "Lịch",
         "pageCalendarModuleDescription": "Đặt ngày lễ, ngày bắt đầu tuần và thời lượng sự kiện mặc định.",
         "pageSyncCalendar": "Đồng bộ lịch",

@@ -3194,7 +3194,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "キッチン",
-        "pageKitchenDescription": "献立プランに表示する食事を選択します。",
+        "pageKitchenDescription": "献立と、カレンダーアプリ用のフィード。",
         "pageCalendarModule": "カレンダー",
         "pageCalendarModuleDescription": "祝日、週の開始日、予定の既定の長さを設定します。",
         "pageSyncCalendar": "カレンダー同期",

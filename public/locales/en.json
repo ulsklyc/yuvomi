@@ -3231,7 +3231,7 @@
         "pageCalendarSubscriptions": "Calendar subscriptions",
         "pageCalendarSubscriptionsDescription": "Subscribe to ICS/webcal calendars and import events once from a file or URL.",
         "pageKitchen": "Kitchen",
-        "pageKitchenDescription": "Choose which meals are visible in the meal planner.",
+        "pageKitchenDescription": "The meal plan and its feed for your calendar app.",
         "pageCalendarModule": "Calendar",
         "pageCalendarModuleDescription": "Set holidays, week start, and the default event duration.",
         "pageSyncCalendar": "Calendar sync",
