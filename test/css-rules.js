@@ -10,7 +10,7 @@
  * Kommentare gestrippt, At-Bloecke aufgeloest, `at` traegt die Kette der
  * bedingenden At-Praeambeln (@media, @supports, @container, @scope), in denen die
  * Regel steht (leer auf der Basisebene), `layer` den Namen ihrer Kaskadenschicht
- * (`legacy`, verschachtelt `a.b`; leer ausserhalb jeder Schicht).
+ * (`pages`, verschachtelt `a.b`; leer ausserhalb jeder Schicht).
  *
  * VIER FALLEN STECKEN IN SEINER GESCHICHTE, die ersten drei in Runde 6
  * bezahlt, und alle vier mit einem gruenen Guard darueber:
@@ -115,8 +115,8 @@ export function stripComments(css) {
 
 export function* eachRule(css) {
   const src = stripComments(css);
-  // Every open block: an @layer is no condition (phase 4, D1 wraps every sheet in
-  // `@layer legacy`), so it goes to `layer`, not to `at` - a rule at the base level of its
+  // Every open block: an @layer is no condition (every sheet stands in
+  // one, phase 4 D1), so it goes to `layer`, not to `at` - a rule at the base level of its
   // layer still applies everywhere, and the guards that ask for the base level keep asking.
   /** @type {{ layer: boolean, preamble: string }[]} */
   const blocks = [];

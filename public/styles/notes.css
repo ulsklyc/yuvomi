@@ -28,20 +28,13 @@
 
 /* Scroll-Fläche zwischen Kopf und Grid.
  *
- * Trägt die Content-Spalte (--page-inline-pad) UND den Query-Container.
- * Läge der Container weiter auf dem full-bleed Root, würde er die volle
- * Shell-Breite messen und viel zu früh auf mehr Spalten schalten (Issue #577).
- *
- * Der Container misst seit #577 die tatsächliche Rasterbreite: früher saß er
- * auf .notes-page (ohne Padding), während das Grid darunter 16px je Seite
- * abzog — die Breakpoints wurden also gegen einen um 32px zu großen Wert
- * geprüft und schalteten eine Stufe zu früh. Jetzt ist Container-Content ==
- * Grid-Breite. Folge: knapp oberhalb eines Breakpoints kippt die Spaltenzahl
- * eine Stufe nach unten (bei 900px Viewport 3 statt 4). Das ist die Korrektur
- * des alten Fehlers, keine Regression — die Werte 520/720/1200 bleiben
- * bewusst stehen und meinen jetzt echte Rasterbreite. Das Raster hat höchstens
- * vier Spalten (#1765): die Stufe mit vier Spalten beginnt erst bei 1200px,
- * damit eine Karte nirgends schmaler als 232px wird (bei 720px in drei Spalten).
+ * Trägt die Content-Spalte (--page-inline-pad) UND den Query-Container. Auf dem
+ * full-bleed Root würde der Container die volle Shell-Breite messen und viel zu
+ * früh auf mehr Spalten schalten (Issue #577); so ist Container-Content ==
+ * Grid-Breite, und die Werte 520/720/1200 meinen echte Rasterbreite. Das Raster
+ * hat höchstens vier Spalten (#1765): die Stufe mit vier Spalten beginnt erst
+ * bei 1200px, damit eine Karte nirgends schmaler als 232px wird (bei 720px in
+ * drei Spalten).
  *
  * Container für das Masonry-Grid: Spaltenzahl reflowt nach EIGENEM Platz
  * (Sidebar-bewusst), nicht nach Viewport. Siehe tokens.css §11c. */
@@ -67,8 +60,8 @@
  * stand eine eigene 280px-Breite mit Auto-Rand, die sie ans Zeilenende schob. */
 
 /* AB 1024px (Notizen PR 2, `@layer pages`): darunter traegt der Kanonkopf
- * `.page-toolbar--title-tools` die Titelbasis (layout.css, 1 1 0 mobil). In
- * `legacy` schlug er diese Regel ueber die Spezifitaet; aus `pages` gewaenne
+ * `.page-toolbar--title-tools` die Titelbasis (layout.css, 1 1 0 mobil). Er steht
+ * in `components`; ohne die Grenze gewaenne diese Regel aus `pages`
  * sie gegen ihn - die Grenze haelt dieselbe Aufteilung wie vorher. */
 @media (min-width: 1024px) {
   .notes-toolbar .page-toolbar__title {
@@ -151,10 +144,10 @@
   /* Scroll + Einrückung liegen jetzt auf .notes-scroll; hier bleibt nur das
    * Raster selbst (Guard: bewusst CSS-Grid, keine CSS-Columns). */
   padding-top: var(--space-4);
-  /* Nur der eigene Abstand. Die Reserve fuer den FAB (hier stand 96px) rechnet
-   * die Shell als Nachlauf an `.notes-scroll` (`--shell-tail`: Tab-Kapsel,
-   * FAB, Sammelpille; layout.css) - doppelt gerechnet endete die letzte
-   * Kartenreihe mobil 116px ueber der Kapsel (Kopfregel mobil, 2026-09-26). */
+  /* Nur der eigene Abstand. Die Reserve fuer den FAB rechnet die Shell als
+   * Nachlauf an `.notes-scroll` (`--shell-tail`: Tab-Kapsel, FAB, Sammelpille;
+   * layout.css); doppelt gerechnet endete die letzte Kartenreihe mobil 116px
+   * ueber der Kapsel (Kopfregel mobil, 2026-09-26). */
   padding-bottom: var(--space-6);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -232,20 +225,12 @@
  * Palette. Randlos wie jede Karte dieser Welt. */
 /* DIE SCHEIBE UNTER DEN KARTEN-AKTIONEN, ALS BENANNTE STUFE.
  *
- * Hier stand `--color-overlay-light` - der MODAL-SCRIM der App (tokens.css),
- * und app-weit das einzige Bedienelement mit gefuellter Ruheflaeche; kein
- * anderer Icon-Knopf unter 472 Knoepfen auf acht Routen tut das (Critique
- * 2026-08-13). Er stand auf keiner Sprosse der Toenungsskala und komponierte
- * mit einer frei gewaehlten Nutzerfarbe, sein Ergebnis war also nicht im
- * Voraus gemessen - was die User-Farben-Regel ausdruecklich verlangt.
- *
- * Die Scheibe hat trotzdem eine Aufgabe: am Finger stehen die drei Knoepfe
- * dauerhaft ueber dem Notiztext, und ohne Flaeche waere das Icon auf Schrift
- * gelegt. Sie bleibt also - aber als benannte Stufe aus der TINTE der Karte
- * statt als Scrim. Das ist zugleich der Richtungsfehler des Scrims behoben:
- * 35 % Schwarz auf einer dunklen Karte machte die Scheibe DUNKLER als ihren
- * Grund, `--color-text-primary` kippt mit dem Theme und liegt in beiden
- * Themes auf der richtigen Seite. */
+ * Am Finger stehen die drei Knoepfe dauerhaft ueber dem Notiztext, und ohne
+ * Flaeche waere das Icon auf Schrift gelegt. Die Flaeche ist eine benannte
+ * Stufe aus der TINTE der Karte, kein Scrim: sie liegt auf einer frei
+ * gewaehlten Nutzerfarbe, und `--color-text-primary` kippt mit dem Theme, steht
+ * also in beiden Themes auf der richtigen Seite - Schwarz auf einer dunklen
+ * Karte machte die Scheibe DUNKLER als ihren Grund. */
 .note-card {
   --note-action-bg: color-mix(in srgb, var(--color-text-primary) var(--tint-state), transparent);
   --note-action-bg-hover: color-mix(in srgb, var(--color-text-primary) var(--tint-surface), transparent);
@@ -393,7 +378,7 @@
   white-space: normal;
   /* Vorschau-Höhe deckeln: eine lange Notiz sprengte sonst das Raster und
    * verdrängte alle anderen Zettel aus dem Blickfeld. Der volle Text steht
-   * einen Klick entfernt im Lese-Modus. */
+   * einen Klick weiter im Lese-Modus. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 12;
@@ -571,19 +556,11 @@
 
 /* DIE SCHEIBE IST DER PUNKT IN SEINER GRÖSSTEN FORM - ALSO VOLLTON.
  *
- * Hier stand das gemessene 16-%-Rezept mit Primärtext darauf, und die
- * Begründung dafür war eine Kontrastrechnung: der 70-%-Ink-Mix bricht an den
- * Enden der Helligkeitsachse (weiss/light 1.92:1, schwarz/dark 1.97:1). Die
- * Rechnung stimmt bis heute - sie beantwortet nur eine Frage, die sich nicht
- * mehr stellt. Auf dieser 16px-Scheibe steht seit der Initialen-Schwelle-Regel
- * gar kein Text mehr (notes.js), und die Identitätsfarben-Regel benennt die
- * Scheibe ausdrücklich als „den Dot in seiner grössten Form, keine Fläche".
- * Eine Waschung war hier die letzte Nutzerfarbe der App, die ihre Identität
- * blass nannte.
- *
- * Wo Text auf einer Nutzerfarbe nötig IST, löst das inzwischen
- * `getReadableTextColor` - fünf Bauteile fahren so (user-multi-select,
- * seal-pair, contacts, rewards, Dashboard). */
+ * Auf dieser 16px-Scheibe steht kein Text (Initialen-Schwelle-Regel), und die
+ * Identitätsfarben-Regel benennt die Scheibe ausdrücklich als „den Dot in
+ * seiner grössten Form, keine Fläche". Wo Text auf einer Nutzerfarbe nötig IST,
+ * löst das `getReadableTextColor` (user-multi-select, seal-pair, contacts,
+ * rewards, Dashboard). */
 .note-card__avatar {
   width: 16px;
   height: 16px;
@@ -677,14 +654,11 @@
     line-clamp: 3;
   }
 
-  /* DREI TEXTZEILEN JE KARTE, NICHT VIER (Critique R22-F, F2.3). Mit Titel
-   * trug die Karte Titel plus drei Zeilen Vorschau, 158px - im ersten Bild
-   * standen bei 390x844 drei Notizen ganz, die vierte lief unter die
-   * Tab-Leiste. Eine Karte mit Titel zeigt mobil zwei Zeilen Vorschau (der
-   * Titel ist die dritte), eine ohne Titel weiter drei: 133px, vier Notizen
-   * ganz im ersten Bild. Das Raster bleibt, wie es ist; die ganze Notiz steht
-   * einen Tipp entfernt. Checklisten zaehlen nicht mit - sie sind auf der
-   * Karte bedienbar und werden nicht gekappt (line-clamp greift in
+  /* DREI TEXTZEILEN JE KARTE, NICHT VIER (Critique R22-F, F2.3). Eine Karte mit
+   * Titel zeigt mobil zwei Zeilen Vorschau (der Titel ist die dritte), eine
+   * ohne Titel drei: 133px, bei 390x844 vier Notizen ganz im ersten Bild. Die
+   * ganze Notiz steht einen Tipp weiter. Checklisten zaehlen nicht mit - sie
+   * sind auf der Karte bedienbar und werden nicht gekappt (line-clamp greift in
    * Flex-Zeilen nicht). */
   .note-card__title + .note-card__content {
     -webkit-line-clamp: 2;

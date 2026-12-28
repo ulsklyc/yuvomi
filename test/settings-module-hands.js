@@ -71,14 +71,14 @@ export function handsOf(sheet) {
 
   /** Opens another dialog while an answer is on its way. */
   async function openAnother() {
-    await sheet.page.evaluate("import('/components/modal.js').then(({ openModal }) => { openModal({ title: 'Meanwhile', content: '<p id=\"meanwhile\">open</p>' }); })");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ openModal }) => { openModal({ title: 'Meanwhile', content: '<p id=\"meanwhile\">open</p>' }); })");
     await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #meanwhile'));
   }
   /** The other dialog still stands a moment later; closes it. */
   async function anotherStays() {
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     assert.ok(await sheet.see('dialog[open] #meanwhile'), 'the open dialog stays');
-    await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
     await dialogGone();
   }
 
@@ -89,5 +89,33 @@ export function handsOf(sheet) {
     return (label?.querySelector('.toggle-row__label, .toggle-row__title') ?? label)?.textContent?.replace(/\s+/g, ' ').trim();
   }, selector);
 
-  return { open, savesAs, refuses, saved, told, failedToast, usable, quiet, dialogGone, answered, openAnother, anotherStays, named };
+  /**
+   * Holds every request to `part`; they go one by one, or all at once.
+   * @param {string} part @param {string} [method]
+   */
+  async function gate(part, method = '') {
+    await sheet.page.evaluate((held, verb) => {
+      const win = /** @type {any} */ (window);
+      const real = window.fetch;
+      /** @type {Array<() => void>} */
+      const waiting = [];
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!url.includes(held) || (verb && (init?.method ?? 'GET') !== verb)) return real(input, init);
+        return new Promise((resolve, reject) => { waiting.push(() => { real(input, init).then(resolve, reject); }); });
+      };
+      win.__gated = () => waiting.length;
+      win.__passOne = () => waiting.shift()?.();
+      win.__openGate = () => { window.fetch = real; for (const go of waiting.splice(0)) go(); };
+    }, part, method);
+    return {
+      /** @param {number} count */
+      waiting: (count) => sheet.until(`${count} request(s) wait`, (n) => /** @type {any} */ (window).__gated() === n, count),
+      count: () => sheet.page.evaluate('window.__gated()'),
+      passOne: () => sheet.page.evaluate('window.__passOne()'),
+      open: () => sheet.page.evaluate('window.__openGate()'),
+    };
+  }
+
+  return { open, savesAs, refuses, saved, told, failedToast, usable, quiet, dialogGone, answered, openAnother, anotherStays, named, gate };
 }

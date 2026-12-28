@@ -27,6 +27,8 @@ interface ModulesShell {
 const slot = shellSlot<ModulesShell>('modules');
 
 export const registerModules = slot.register;
+/** For shared parts that also run without a router: null there (./slot.ts, peek). */
+export const peekModules = slot.peek;
 
 export const isModuleDisabled = (moduleName: string): boolean => slot.get().isModuleDisabled(moduleName);
 export const moduleOrder = (): string[] => slot.get().moduleOrder();

@@ -11,21 +11,22 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
-import { loadHealthSummary, readRoute, readSummary, type AreaRead } from '../summary.ts';
+import { loadHealthSummary, overviewVitals, readRoute, readSummary, type AreaRead } from '../summary.ts';
 import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
-import { visibleRows } from '../undo-delete.ts';
+import { beginLoad, visibleRows } from '../undo-delete.ts';
 import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
 import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
-import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
+import { medsWithPlansPath, splitMedPlans, wirePrn, withoutPendingSchedules } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
 import { navigate } from '/shell/navigation.ts';
 
@@ -82,6 +83,7 @@ function entryRead(): AreaRead {
 
 async function loadOverview(read: AreaRead = readRoute) {
   const startedAt = Date.now();
+  const scheduleLoad = beginLoad('medSchedules');
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
@@ -91,6 +93,7 @@ async function loadOverview(read: AreaRead = readRoute) {
   // im Zyklus-Tab selbst - fuer eine fremde Person bleibt es bei der aus
   // ihrer Perioden-Historie abgeleiteten Standardvorhersage.
   const ownView = overview.personId === overview.meId;
+  const empty = { data: [] };
 
   // EINE WELLE (Critique R18). Vitalwerte, Medikamente und die drei
   // Zyklus-Abrufe haengen nicht voneinander ab, liefen aber in drei Wellen
@@ -99,26 +102,28 @@ async function loadOverview(read: AreaRead = readRoute) {
   // weiter dieselbe Regel wie oben - sie waehlt nur noch, welche Abrufe in der
   // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
-  const [vRows, mRows, periods, logs, cycleSettings] = await Promise.all([
-    read('vitals', `/health/vitals${query}`),
+  const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
+    // The month the tiles draw, and per type the latest reading and the one before.
+    read('vitals', vitalsPath(overview.personId, overviewVitals())),
     read('medications', medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
-    healthState.cycleEnabled ? read('cycle_periods', `/health/cycle/periods${query}`) : [],
-    healthState.cycleEnabled ? read('cycle_logs', `/health/cycle/logs${query}`) : [],
+    healthState.cycleEnabled ? read('cycle_periods', `/health/cycle/periods${query}`) : empty,
+    healthState.cycleEnabled ? read('cycle_logs', `/health/cycle/logs${query}`) : empty,
     healthState.cycleEnabled && ownView
-      ? read('cycle_settings', '/health/cycle/settings').then((data) => data || {}, () => ({}))
+      ? read('cycle_settings', '/health/cycle/settings').then((res) => res.data || {}, () => ({}))
       : null,
   ]);
-  overview.vitals = vRows || [];
-  const medPlans = splitMedPlans(mRows, OVERVIEW_ADHERENCE_DAYS);
+  overview.vitals = vRes.data || [];
+  overview.vitalUnits = vRes.unit_counts ?? null;
+  const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;
-  overview.schedulesByMed = medPlans.schedulesByMed;
+  overview.schedulesByMed = withoutPendingSchedules(medPlans.schedulesByMed, scheduleLoad);
   // Ein Dosis-Eintrag in der Loeschfrist fehlt auch hier (R23 S11, Rest aus
   // S4): reloadMedViews zeichnet die Uebersicht neu, und der Server kennt den
   // Eintrag noch - er stand fuenf Sekunden weiter in Zaehlern und Liste.
   overview.logsByMed = Object.fromEntries(Object.entries(medPlans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
-  overview.cyclePeriods = periods || [];
-  overview.cycleLogs = logs || [];
+  overview.cyclePeriods = cpRes.data || [];
+  overview.cycleLogs = clRes.data || [];
   overview.cycleSettings = cycleSettings;
 
   doseAttempts.confirmedBy(startedAt, overview.meds.map((m) => m.id));

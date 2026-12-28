@@ -261,6 +261,34 @@ test('the filters of the area routes do not reach the summary', async () => {
   }
 });
 
+// #3759: the page asks for a period and the newest per type, never the whole history. The
+// summary takes the same window, and neither its rows nor its counts tell more than /vitals.
+test('the vitals window of the summary equals GET /vitals for every viewer and person', async () => {
+  const insert = db.prepare("INSERT INTO health_vitals (user_id, type, value_num, unit, measured_at, visibility) VALUES (?, 'pulse', ?, 'bpm', ?, ?)");
+  for (const owner of viewers) for (let day = 1; day <= 6; day += 1) insert.run(ids[owner], 60 + day, `2025-03-0${day}T08:00`, day % 2 ? 'private' : 'family');
+  for (const viewer of viewers) {
+    for (const userId of subjects()) {
+      const label = `${viewer} -> ${userId ?? 'everyone'}`;
+      const route = await call(sessions[viewer], 'GET', withUser('/health/vitals?latest=1&from=2025-03-02&to=2025-03-03~', userId));
+      const summary = await call(sessions[viewer], 'GET', `${summaryPath(userId)}&vitals_latest=1&vitals_from=2025-03-02&vitals_to=2025-03-03~`);
+      assert.equal(summary.status, route.status, label);
+      if (route.status !== 200) continue;
+      assert.deepEqual(summary.body.data.vitals, route.body.data, `${label}: rows`);
+      assert.deepEqual(summary.body.data.vital_unit_counts, route.body.unit_counts, `${label}: counts`);
+    }
+  }
+  const own = (await call(sessions.member, 'GET', `${summaryPath(ids.member)}&vitals_latest=1&vitals_from=2025-03-02&vitals_to=2025-03-03~`)).body.data;
+  assert.deepEqual(own.vitals.filter((/** @type {any} */ row) => row.type === 'pulse').map((/** @type {any} */ row) => row.value_num), [66, 63, 62], 'newest one and the two days');
+  assert.equal(own.vital_unit_counts.find((/** @type {any} */ c) => c.type === 'pulse').count, 6, 'counts over the whole history');
+  const foreign = (await call(sessions.member, 'GET', `${summaryPath(ids.child)}&vitals_latest=1`)).body.data;
+  assert.equal(foreign.vital_unit_counts.find((/** @type {any} */ c) => c.type === 'pulse').count, 3, 'private readings are not counted for others');
+  assert.ok(!('vital_unit_counts' in (await call(sessions.member, 'GET', summaryPath())).body.data), 'as on /vitals: no counts without a window');
+  for (const bad of ['vitals_latest=0', 'vitals_latest=101', 'vitals_latest=x']) {
+    assert.equal((await call(sessions.member, 'GET', `${summaryPath()}&${bad}`)).status, 400, bad);
+  }
+  db.prepare("DELETE FROM health_vitals WHERE type = 'pulse'").run();
+});
+
 test('a caregiver reads the private rows of the cared-for person, others do not', async () => {
   const cared = await compare('caregiver', ids.child, 'caregiver -> child');
   assert.ok(JSON.stringify(cared.vitals).includes('child-private'));

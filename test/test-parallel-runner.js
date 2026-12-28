@@ -442,7 +442,7 @@ function startRunner(args, env = process.env, nodeArgs = []) {
   child.stdout.on('data', (chunk) => { out += chunk; });
   child.stderr.on('data', (chunk) => { out += chunk; });
   const done = once(child, 'close').then(([code, signal]) => ({ code, signal, out }));
-  return { child, done };
+  return { child, done, output: () => out };
 }
 
 const logsLine = (out) => out.match(/^Logs: (.+)$/m)?.[1];
@@ -669,10 +669,20 @@ test('zwei Signale kurz nacheinander behalten die Karenz', { skip: NUR_POSIX }, 
   }
 });
 
+/* Ohne Eskalation endet der Lauf erst nach der Karenz. Gemessen wird deshalb
+ * gegen sie und nicht gegen eine knappe Zeit: unter Last braucht auch der
+ * eskalierte Abbruch Sekunden (5032 ms gesehen, die Meldung stand da; #3380). */
+const LONG_GRACE = '120';
+const ESCALATED_MS = 60_000;
+
 test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: NUR_POSIX }, async () => {
-  const s = await startStubborn(['--grace', '30']);
+  const s = await startStubborn(['--grace', LONG_GRACE]);
   try {
     s.run.child.kill('SIGINT');
+    // Ab der Meldung zaehlt die Sekunde im Runner, nicht ab dem Senden.
+    for (const deadline = Date.now() + ESCALATED_MS; !s.run.output().includes('Abbruch (SIGINT)'); await pause(10)) {
+      assert.ok(Date.now() < deadline, `das erste Signal kam nicht an\n${s.run.output()}`);
+    }
     await pause(1300);
     for (const pid of s.pids) assert.equal(isRunning(pid), true, `Prozess ${pid} ist vor dem zweiten Signal tot`);
     const t1 = Date.now();
@@ -681,7 +691,7 @@ test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: N
     const elapsed = Date.now() - t1;
     assert.equal(result.code, 130, result.out);
     assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
-    assert.ok(elapsed < 5000, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert\n${result.out}`);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert\n${result.out}`);
     for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Signal weiter`);
   } finally {
     s.cleanup();
@@ -706,7 +716,7 @@ test('ein zweites Ctrl+C eskaliert auch bei blockierter Event-Loop (#3380)', { s
   ].join('\n'));
   let s;
   try {
-    s = await startStubborn(['--grace', '10'], {
+    s = await startStubborn(['--grace', LONG_GRACE], {
       nodeArgs: ['--import', pathToFileURL(blocker).href],
       env: { ...process.env, BLOCK_GO: goFile, BLOCK_ACK: ackFile },
     });
@@ -725,7 +735,7 @@ test('ein zweites Ctrl+C eskaliert auch bei blockierter Event-Loop (#3380)', { s
     const elapsed = Date.now() - t2;
     assert.equal(result.code, 130, result.out);
     assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
-    assert.ok(elapsed < 5000, `Exit erst ${elapsed} ms nach dem zweiten Ctrl+C - es hat nicht eskaliert\n${result.out}`);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Ctrl+C - es hat nicht eskaliert\n${result.out}`);
     for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Ctrl+C weiter`);
   } finally {
     s?.cleanup();

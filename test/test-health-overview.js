@@ -493,6 +493,24 @@ test('entering: one summary request about the own account fills the list and the
   });
 });
 
+// #3759: the vitals no longer load as a whole. The summary carries the same window as the route.
+test('entering: the summary asks for the month and the newest readings, and brings the unit counts', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const { overview } = await import('../public/pages/health/views/overview-model.ts');
+  const { vitalSpan } = await import('../public/utils/health-vitals-window.ts');
+  const answer = summaryOf(1, todayKey());
+  /** @type {any} */ (answer.data).vital_unit_counts = [{ type: 'weight', unit: 'kg', count: 400 }];
+  await withHealth({ answers: { '/health/summary': answer } }, ({ asked }) => {
+    const query = new URLSearchParams(asked.find((path) => path.startsWith('/health/summary'))?.split('?')[1]);
+    assert.deepEqual([query.get('vitals_latest'), query.get('vitals_from')], ['2', vitalSpan('month', todayKey()).from], `${asked}`);
+    assert.deepEqual(overview.vitalUnits, [{ type: 'weight', unit: 'kg', count: 400 }]);
+  });
+  await withHealth({ answers: { '/health/summary': () => { throw Object.assign(new Error('nope'), { status: 500 }); } } }, ({ asked }) => {
+    const paths = asked.filter((path) => path.startsWith('/health/vitals'));
+    assert.ok(paths.length && paths.every((path) => /[?&]latest=\d/.test(path)), `the fallback asks for a window too: ${paths}`);
+  });
+});
+
 test('entering: without a summary every area asks its own route', async () => {
   const { withHealth } = await import('./health-harness.js');
   const answers = {

@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { beforeEach, mock } from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { MIGRATIONS, _setTestDatabase, _resetTestDatabase } from '../server/db.js';
 import { sync, getForRange, getCountries, getSubdivisions, getGroups, __setFetchImpl, __test } from '../server/services/holidays.js';
@@ -62,7 +62,9 @@ function setConfig(cfg) {
   }
 }
 
-function seedHoliday({ type, country = 'DE', subdivision = null, group = null, start, end, name = 'Test', year }) {
+// Schulferien ohne Region liegen seit #3575 unter '' im Cache; NULL ist der Bestand davor.
+/** @param {any} row */
+function seedHoliday({ type, country = 'DE', subdivision = type === 'school' ? '' : null, group = null, start, end, name = 'Test', year }) {
   db.prepare(`INSERT INTO holiday_cache (type, country, subdivision, start_date, end_date, name, year, group_code)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(type, country, subdivision, start, end, name, year ?? Number(start.slice(0, 4)), group);
@@ -140,7 +142,7 @@ function makeApiMock() {
       // faelschlich deutsche Sommerferien fuer z. B. die USA zurueckgeben.
       if (['BR', 'US', 'CA', 'GB', 'AU', 'NZ'].includes(country)) return okJson([]);
       return okJson([
-        { startDate: '2026-07-20', endDate: '2026-08-30',
+        { startDate: '2026-07-20', endDate: '2026-08-30', nationwide: true,
           name: [{ language: 'DE', text: 'Sommerferien' }, { language: 'EN', text: 'Summer break' }] },
         // Sub-regionale Insel-Ausnahme (Sylt/Föhr/…): abweichendes Enddatum,
         // von OpenHolidays mit "Exception" getaggt – muss verworfen werden (#434).
@@ -362,9 +364,9 @@ test('getGroups: a country WITH subdivisions has no groups without a region (DE-
 });
 
 test('getForRange: a group of another country filters nothing (PR #1186)', () => {
-  setConfig({ holiday_country: 'DE', holiday_group: 'BE-FR', holiday_show_school: '1' });
-  seedHoliday({ type: 'school', country: 'DE', group: 'DE-MV-ABS', start: '2026-07-13', end: '2026-08-22', name: 'Sommerferien MV' });
-  seedHoliday({ type: 'school', country: 'DE', start: '2026-07-30', end: '2026-09-12', name: 'Sommerferien BY' });
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-MV', holiday_group: 'BE-FR', holiday_show_school: '1' });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-MV', group: 'DE-MV-ABS', start: '2026-07-13', end: '2026-08-22', name: 'Sommerferien MV' });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-MV', start: '2026-07-30', end: '2026-09-12', name: 'Sommerferien BY' });
   const names = getForRange(db, '2026-07-01', '2026-09-30').map((r) => r.name).sort();
   assert.deepEqual(names, ['Sommerferien BY', 'Sommerferien MV'], 'die belgische Gruppe filtert deutsche Ferien nicht leer');
 });
@@ -1673,6 +1675,88 @@ test('sync: school holidays for a #965 country store nothing and report incomple
 
 // ---- getCountries / getSubdivisions -----------------------------------------
 
+// ---- Schulferien ohne Region (#3575) -------------------------------------------
+
+/** Antwortet auf /SchoolHolidays je Jahr mit diesen Eintraegen (Monat-Tag); alles andere ist leer. */
+const schoolSource = (/** @type {any[]} */ entries) => async (/** @type {unknown} */ url) => {
+  const { pathname, searchParams } = new URL(String(url));
+  if (pathname !== '/SchoolHolidays') return okJson([]);
+  const year = String(searchParams.get('validFrom')).slice(0, 4);
+  return okJson(entries.map(({ start, end, name, ...rest }) => ({
+    startDate: `${year}-${start}`, endDate: `${year}-${end}`, name: [{ language: 'EN', text: name }], ...rest,
+  })));
+};
+const THIS_YEAR = new Date().getFullYear();
+const shownThisYear = () => getForRange(db, `${THIS_YEAR}-01-01`, `${THIS_YEAR}-12-31`)
+  .map((r) => [r.name, r.start_date.slice(5), r.end_date.slice(5)]);
+
+test('school holidays without a region: only the nationwide ones, not the union of all regions (#3575)', async () => {
+  // Frankreich: drei Zonen, gleicher Name, versetzte Wochen - daraus wurde ein Balken ueber vier Wochen.
+  __setFetchImpl(schoolSource([
+    { start: '02-07', end: '02-23', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZA' }] },
+    { start: '02-14', end: '03-02', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZB' }] },
+    { start: '07-04', end: '08-31', name: 'Summer break', nationwide: true },
+  ]));
+  setConfig({ holiday_country: 'FR', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), [['Summer break', '07-04', '08-31']]);
+});
+
+test('school holidays with a region: everything the source gives for it (#3575)', async () => {
+  __setFetchImpl(schoolSource([
+    { start: '02-07', end: '02-23', name: 'Winter break', nationwide: false, subdivisions: [{ code: 'FR-ZA' }] },
+  ]));
+  setConfig({ holiday_country: 'FR', holiday_subdivision: 'FR-ZA', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), [['Winter break', '02-07', '02-23']]);
+});
+
+test('school holidays of a country with groups only: shown once the group is chosen (#3575, Belgium)', async () => {
+  __setFetchImpl(schoolSource([
+    { start: '02-16', end: '02-22', name: 'Carnival', nationwide: false, groups: [{ code: 'BE-NL' }] },
+    { start: '02-23', end: '03-08', name: 'Carnival', nationwide: false, groups: [{ code: 'BE-FR' }] },
+  ]));
+  setConfig({ holiday_country: 'BE', holiday_show_school: '1', language: 'en' });
+  await sync(true);
+  assert.deepEqual(shownThisYear(), []);
+  // Kein neuer Abruf: die Gruppe filtert nur den Cache.
+  setConfig({ holiday_group: 'BE-FR' });
+  assert.deepEqual(shownThisYear(), [['Carnival', '02-23', '03-08']]);
+});
+
+test('school rows cached before #3575 are not shown, and the next automatic run replaces them', async () => {
+  const lang = 'EN';
+  setConfig({
+    holiday_country: 'FR', holiday_show_school: '1', holiday_show_public: '1', language: 'en',
+    holiday_last_sync: new Date().toISOString(), holiday_last_sync_scope: `${lang}|FR||P|S`,
+  });
+  seedHoliday({ type: 'school', country: 'FR', subdivision: null, start: `${THIS_YEAR}-02-07`, end: `${THIS_YEAR}-03-09`, name: 'Winter break' });
+  seedHoliday({ type: 'public', country: 'FR', start: `${THIS_YEAR}-07-14`, end: `${THIS_YEAR}-07-14`, name: 'Bastille Day' });
+  __setFetchImpl(async () => { throw new Error('offline'); });
+  await sync();
+  assert.deepEqual(shownThisYear().map(([name]) => name), ['Bastille Day'], 'auch ohne Netz kein falscher Balken, und die Feiertage bleiben');
+
+  db.prepare("DELETE FROM sync_config WHERE key LIKE 'holiday_retry_%'").run();
+  __setFetchImpl(schoolSource([{ start: '07-04', end: '08-31', name: 'Summer break', nationwide: true }]));
+  await sync();
+  assert.deepEqual(shownThisYear().map(([name]) => name), ['Summer break']);
+});
+
+test('the changed rule breaks the 30 day pause only for school holidays without a region (#3575)', async () => {
+  let calls = 0;
+  __setFetchImpl(async () => { calls += 1; return okJson([]); });
+  const recent = { holiday_country: 'FR', language: 'en', holiday_last_sync: new Date().toISOString() };
+  setConfig({ ...recent, holiday_show_public: '1', holiday_last_sync_scope: 'EN|FR||P|' });
+  await sync();
+  setConfig({ holiday_show_school: '1', holiday_subdivision: 'FR-ZA', holiday_last_sync_scope: 'EN|FR|FR-ZA|P|S' });
+  await sync();
+  assert.equal(calls, 0);
+  db.prepare("DELETE FROM sync_config WHERE key = 'holiday_subdivision'").run();
+  setConfig({ holiday_last_sync_scope: 'EN|FR||P|S' });
+  await sync();
+  assert.ok(calls > 0);
+});
+
 test('getCountries: prefers EN names and sorts alphabetically', async () => {
   __setFetchImpl(makeApiMock());
   const list = await getCountries();
@@ -1771,6 +1855,550 @@ test('getSubdivisions: maps code/name, falls back to shortName, sorts', async ()
     { isoCode: 'DE-BY', name: 'Bavaria' },
     { isoCode: 'DE-BW', name: 'BW' },
   ]);
+});
+
+// ---- Multiple regions (#3786) -----------------------------------------------
+
+test('getForRange: single region omits region field (zero change)', () => {
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '1',
+    holiday_public_color: '#FF3B30',
+    holiday_school_color: '#34C759',
+  });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-BY', start: '2026-12-25', end: '2026-12-25', name: 'Weihnachten' });
+  const rows = getForRange(db, '2026-12-01', '2026-12-31');
+  assert.equal(rows.length, 1);
+  assert.equal(Object.hasOwn(rows[0], 'region'), false, 'single region must not add a region field');
+  assert.equal(rows[0].color, '#FF3B30');
+});
+
+test('getForRange: overlapping same-named holidays from two regions stay separate with their own colour and region code', () => {
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '1',
+    holiday_public_color: '#FF3B30',
+    holiday_school_color: '#34C759',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' },
+    ]),
+  });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-BY', start: '2026-07-28', end: '2026-09-07', name: 'Sommerferien' });
+  seedHoliday({ type: 'school', country: 'DE', subdivision: 'DE-NW', start: '2026-07-15', end: '2026-08-26', name: 'Sommerferien' });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-BY', start: '2026-08-15', end: '2026-08-15', name: 'Mariä Himmelfahrt' });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-NW', start: '2026-11-01', end: '2026-11-01', name: 'Allerheiligen' });
+
+  const rows = getForRange(db, '2026-08-01', '2026-08-31');
+  assert.equal(rows.length, 3, 'both Sommerferien spans and Mariä Himmelfahrt stay separate');
+  const byRegion = rows.filter((r) => r.regions?.[0] === 'DE-BY');
+  const nwRegion = rows.filter((r) => r.regions?.[0] === 'DE-NW');
+  assert.equal(byRegion.length, 2);
+  assert.equal(nwRegion.length, 1);
+  assert.equal(byRegion.find((r) => r.type === 'school')?.color, '#34C759', 'primary school keeps holiday_school_color');
+  assert.equal(byRegion.find((r) => r.type === 'public')?.color, '#FF3B30', 'primary public keeps holiday_public_color');
+  assert.equal(nwRegion[0].color, '#0066CC', 'extra region uses its own colour');
+});
+
+test('getForRange: uses group code to tell apart two groups of the same country or subdivision', () => {
+  setConfig({
+    holiday_country: 'CH',
+    holiday_subdivision: 'CH-BE',
+    holiday_group: 'CH-BE-VS',
+    holiday_show_public: '0',
+    holiday_show_school: '1',
+    holiday_school_color: '#34C759',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-EO', color: '#8B5CF6' },
+      { country: 'BE', subdivision: null, group: 'BE-FR', color: '#0066CC' },
+    ]),
+  });
+  seedHoliday({ type: 'school', country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS', start: '2026-07-04', end: '2026-08-09', name: 'Sommerferien' });
+  seedHoliday({ type: 'school', country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-EO', start: '2026-07-06', end: '2026-08-12', name: 'Sommerferien' });
+  seedHoliday({ type: 'school', country: 'BE', subdivision: '', group: 'BE-FR', start: '2026-07-01', end: '2026-08-28', name: 'Vacances' });
+
+  const rows = getForRange(db, '2026-07-01', '2026-08-31');
+  assert.deepEqual(
+    rows.map((r) => ({ regions: r.regions, color: r.color, name: r.name })),
+    [
+      { regions: ['BE-FR'], color: '#0066CC', name: 'Vacances' },
+      { regions: ['CH-BE-VS'], color: '#34C759', name: 'Sommerferien' },
+      { regions: ['CH-BE-EO'], color: '#8B5CF6', name: 'Sommerferien' },
+    ],
+  );
+});
+
+test('getForRange: deduplicates an extra region that matches the primary region', () => {
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '0',
+    holiday_public_color: '#FF3B30',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'DE', subdivision: 'DE-BY', group: null, color: '#0066CC' },
+    ]),
+  });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-BY', start: '2026-12-25', end: '2026-12-25', name: 'Weihnachten' });
+  const rows = getForRange(db, '2026-12-01', '2026-12-31');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].color, '#FF3B30', 'primary wins over duplicate extra');
+  assert.equal(Object.hasOwn(rows[0], 'region'), false, 'after deduplicating, only one region remains');
+});
+
+test('sync: fetches and keeps multiple regions in the same country without wiping each other', async () => {
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const sub = u.searchParams.get('subdivisionCode');
+    const year = u.searchParams.get('validFrom')?.slice(0, 4);
+    if (u.pathname === '/PublicHolidays') {
+      return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: `May Day ${sub}` }] }]);
+    }
+    return okJson([]);
+  });
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '0',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' },
+    ]),
+  });
+  const res = /** @type {{ synced: number, incomplete?: boolean }} */ (await sync(true));
+  assert.equal(res.incomplete, false);
+  const byCount = db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-BY'").get().c;
+  const nwCount = db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-NW'").get().c;
+  assert.equal(byCount, SYNC_YEAR_SPAN, 'DE-BY rows must stay cached');
+  assert.equal(nwCount, SYNC_YEAR_SPAN, 'DE-NW rows must be cached alongside DE-BY');
+
+  // Empty response for DE-NW must not wipe DE-BY.
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const sub = u.searchParams.get('subdivisionCode');
+    const year = u.searchParams.get('validFrom')?.slice(0, 4);
+    if (u.pathname === '/PublicHolidays' && sub === 'DE-BY') {
+      return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: 'May Day DE-BY' }] }]);
+    }
+    return okJson([]);
+  });
+  await sync(true);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-BY'").get().c, SYNC_YEAR_SPAN);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-NW'").get().c, 0);
+
+  // Removing DE-NW and syncing purges its stale rows cleanly.
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const year = u.searchParams.get('validFrom')?.slice(0, 4);
+    if (u.pathname === '/PublicHolidays') {
+      return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: 'May Day DE-BY' }] }]);
+    }
+    return okJson([]);
+  });
+  setConfig({ holiday_extra_regions: JSON.stringify([{ country: 'DE', subdivision: 'DE-HE', group: null, color: '#0066CC' }]) });
+  await sync(true);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-HE'").get().c, SYNC_YEAR_SPAN);
+  setConfig({ holiday_extra_regions: '[]' });
+  await sync(true);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-HE'").get().c, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-BY'").get().c, SYNC_YEAR_SPAN);
+});
+
+test('sync: a layer switched off keeps its cached days, so switching it on shows them at once', async () => {
+  const day = (/** @type {string} */ text) => async (/** @type {any} */ url) => {
+    const year = new URL(String(url)).searchParams.get('validFrom')?.slice(0, 4);
+    return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text }] }]);
+  };
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-NW', start: `${THIS_YEAR}-05-01`, end: `${THIS_YEAR}-05-01`, name: 'Old region' });
+  __setFetchImpl(day('Day'));
+  await sync();
+  setConfig({ holiday_show_public: '0' });
+  await sync();
+  setConfig({ holiday_show_public: '1' });
+  assert.equal(getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-01`).filter((h) => h.type === 'public').length, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE subdivision='DE-NW'").get().c, 0, 'a region no longer configured is still pruned');
+});
+
+test('sync: failed fetch for extra region keeps previous cache and does not prune stale rows', async () => {
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '0',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'AT', subdivision: 'AT-9', group: null, color: '#0066CC' },
+    ]),
+  });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-NW', start: '2026-05-01', end: '2026-05-01', name: 'Old NW' });
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const country = u.searchParams.get('countryIsoCode');
+    if (country === 'AT') return { ok: false, status: 503, json: async () => ({}) };
+    const year = u.searchParams.get('validFrom')?.slice(0, 4);
+    return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: 'May Day' }] }]);
+  });
+  const res = /** @type {{ synced: number, incomplete?: boolean }} */ (await sync(true));
+  assert.equal(res.incomplete, true);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-NW'").get().c, 1, 'stale rows stay on incomplete sync');
+});
+
+test('getForRange: the same holiday on the same days in several regions is one entry that names them all', () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_public_color: '#FF3B30',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' },
+      { country: 'AT', subdivision: 'AT-9', group: null, color: '#8B5CF6' },
+    ]),
+  });
+  for (const [country, subdivision] of [['AT', 'AT-9'], ['DE', 'DE-NW'], ['DE', 'DE-BY']]) {
+    seedHoliday({ type: 'public', country, subdivision, start: '2026-12-25', end: '2026-12-25', name: 'Christmas Day' });
+  }
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-NW', start: '2026-11-01', end: '2026-11-01', name: "All Saints' Day" });
+  assert.deepEqual(getForRange(db, '2026-11-01', '2026-12-31').map((r) => [r.name, r.regions, r.color]), [
+    ["All Saints' Day", ['DE-NW'], '#0066CC'],
+    ['Christmas Day', ['DE-BY', 'DE-NW', 'AT-9'], '#FF3B30'],
+  ]);
+});
+
+test('sync: a dead holiday service costs two requests, not one per region, year and layer', async () => {
+  const extra = ['BW', 'BE', 'BB', 'HB', 'HH', 'HE', 'NW', 'SN', 'TH'].map((c) => ({ country: 'DE', subdivision: `DE-${c}`, group: null, color: '#0066CC' }));
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: JSON.stringify(extra),
+  });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-BY', start: `${THIS_YEAR}-05-01`, end: `${THIS_YEAR}-05-01`, name: 'May Day' });
+  let calls = 0;
+  // What apiFetch sees when its time limit ends the request.
+  __setFetchImpl(async () => { calls += 1; throw new DOMException('This operation was aborted', 'AbortError'); });
+  /** @type {any} */
+  let res;
+  await captureConsole(async () => { res = await sync(true); });
+  assert.equal(calls, 2);
+  assert.equal(res.incomplete, true);
+  assert.deepEqual(getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-01`).map((h) => h.name), ['May Day'], 'what is cached stays');
+
+  // One request that keeps hanging costs only itself.
+  calls = 0;
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    calls += 1;
+    const u = new URL(String(url));
+    if (u.pathname === '/SchoolHolidays' && u.searchParams.get('validFrom') === `${THIS_YEAR - 1}-01-01` && u.searchParams.get('subdivisionCode') === 'DE-BY') {
+      throw new DOMException('This operation was aborted', 'AbortError');
+    }
+    return okJson([]);
+  });
+  await captureConsole(async () => { res = await sync(true); });
+  assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
+  assert.equal(res.incomplete, true);
+
+  // An answer with an error is an answer: the other regions are still asked.
+  calls = 0;
+  __setFetchImpl(async () => { calls += 1; return { ok: false, status: 503, json: async () => ({}) }; });
+  await captureConsole(async () => { await sync(true); });
+  assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
+
+  // The next run after the pause fetches everything.
+  db.prepare("DELETE FROM sync_config WHERE key LIKE 'holiday_retry_%'").run();
+  calls = 0;
+  __setFetchImpl(async () => { calls += 1; return okJson([]); });
+  await sync();
+  assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
+});
+
+/** Ten regions of one country, the primary one first. */
+const TEN_REGIONS = ['BY', 'BW', 'BE', 'BB', 'HB', 'HH', 'HE', 'NW', 'SN', 'TH'].map((code) => `DE-${code}`);
+const furtherRegions = (/** @type {string[]} */ codes) => JSON.stringify(codes.map((subdivision) => ({ country: subdivision.slice(0, 2), subdivision, group: null, color: '#0066CC' })));
+const aborted = () => new DOMException('This operation was aborted', 'AbortError');
+/** @param {any} url */
+const asked = (url) => {
+  const u = new URL(String(url));
+  return { school: u.pathname === '/SchoolHolidays', region: u.searchParams.get('subdivisionCode') ?? '', year: Number(u.searchParams.get('validFrom')?.slice(0, 4)) };
+};
+const oneDay = (/** @type {number} */ year) => okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: 'Day' }] }]);
+const cachedYears = (/** @type {string} */ type, /** @type {string} */ region) =>
+  db.prepare('SELECT COUNT(DISTINCT year) c FROM holiday_cache WHERE type = ? AND subdivision = ?').get(type, region).c;
+/** The pause after an incomplete run is over. */
+const pauseOver = () => db.prepare("UPDATE sync_config SET value = '2020-01-01T00:00:00.000Z' WHERE key = 'holiday_retry_after'").run();
+
+/**
+ * Runs `fn` on a clock that only `clock.tick(ms)` moves.
+ * @param {(clock: { tick: (ms: number) => void }) => Promise<void>} fn
+ */
+async function onHeldClock(fn) {
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(THIS_YEAR, 5, 1, 12) });
+  try { await captureConsole(() => fn(mock.timers)); } finally { mock.timers.reset(); }
+}
+
+test('sync: one hanging endpoint ends within the time budget, and the other layer still arrives (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: TEN_REGIONS[0], holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(TEN_REGIONS.slice(1)),
+  });
+  seedHoliday({ type: 'school', subdivision: 'DE-TH', start: `${THIS_YEAR}-07-01`, end: `${THIS_YEAR}-07-20`, name: 'Summer' });
+  await onHeldClock(async (clock) => {
+    __setFetchImpl(async (/** @type {any} */ url) => {
+      if (!asked(url).school) return oneDay(asked(url).year);
+      clock.tick(15_000);
+      throw aborted();
+    });
+    const start = Date.now();
+    const res = /** @type {any} */ (await sync(true));
+    assert.ok(Date.now() - start < 60_000, `a waiting restore gives up after 60 seconds, the run took ${(Date.now() - start) / 1000}`);
+    assert.equal(res.incomplete, true);
+    assert.deepEqual(TEN_REGIONS.map((region) => cachedYears('public', region)), TEN_REGIONS.map(() => SYNC_YEAR_SPAN));
+    assert.equal(cachedYears('school', 'DE-TH'), 1, 'what is cached stays');
+
+    // The endpoint answers again: the automatic runs fetch what was left out, and only that.
+    let calls = 0;
+    __setFetchImpl(async (/** @type {any} */ url) => { calls += 1; return oneDay(asked(url).year); });
+    pauseOver();
+    assert.equal(/** @type {any} */ (await sync()).incomplete, false);
+    assert.equal(calls, 10 * SYNC_YEAR_SPAN);
+    assert.deepEqual(TEN_REGIONS.map((region) => cachedYears('school', region)), TEN_REGIONS.map(() => SYNC_YEAR_SPAN));
+  });
+});
+
+test('sync: a slow but healthy service gets through every region over several runs (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: TEN_REGIONS[0], holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(TEN_REGIONS.slice(1)),
+  });
+  await onHeldClock(async (clock) => {
+    /** @type {string[]} */
+    const all = [];
+    __setFetchImpl(async (/** @type {any} */ url) => { clock.tick(5_000); all.push(String(url)); return oneDay(asked(url).year); });
+    let runs = 0;
+    /** @type {any} */
+    let res;
+    do {
+      runs += 1;
+      const start = Date.now();
+      res = await sync();
+      assert.ok(Date.now() - start < 60_000, `run ${runs} took ${(Date.now() - start) / 1000} seconds`);
+      if (res.incomplete) pauseOver();
+    } while (res.incomplete && runs < 40);
+    assert.equal(res.incomplete, false, `still incomplete after ${runs} runs`);
+    assert.equal(all.length, 10 * SYNC_YEAR_SPAN * 2, 'nothing is asked twice on the way');
+    assert.equal(new Set(all).size, all.length);
+    assert.equal(db.prepare("SELECT COUNT(*) c FROM sync_config WHERE key LIKE 'holiday_retry_%'").get().c, 0, 'no mark is left');
+  });
+});
+
+test('sync: a primary region that never answers does not keep a healthy one empty (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(['AT-9']),
+  });
+  let calls = 0;
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    calls += 1;
+    if (asked(url).region === 'DE-BY') throw aborted();
+    return oneDay(asked(url).year);
+  });
+  await captureConsole(async () => {
+    let runs = 0;
+    for (; runs < 10 && cachedYears('public', 'AT-9') + cachedYears('school', 'AT-9') < 2 * SYNC_YEAR_SPAN; runs += 1) await sync(true);
+    assert.ok(runs < 10, 'ten runs in a row never came to the healthy region');
+    // It never answers: each later run costs two requests, and the healthy region stays.
+    pauseOver();
+    calls = 0;
+    assert.equal(/** @type {any} */ (await sync()).incomplete, true);
+    assert.equal(calls, 2);
+  });
+  assert.equal(cachedYears('school', 'AT-9'), SYNC_YEAR_SPAN);
+});
+
+test('sync: what an incomplete run fetched counts for its own language only, and not for ever (#3994)', async () => {
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  let calls = 0;
+  const schoolDown = async (/** @type {any} */ url) => {
+    calls += 1;
+    return asked(url).school ? { ok: false, status: 503, json: async () => ({}) } : oneDay(asked(url).year);
+  };
+  await onHeldClock(async (clock) => {
+    __setFetchImpl(schoolDown);
+    await sync();
+    pauseOver();
+    calls = 0;
+    await sync();
+    assert.equal(calls, SYNC_YEAR_SPAN, 'an automatic retry asks for the missing layer only');
+
+    setConfig({ language: 'de' });
+    calls = 0;
+    /** @type {unknown[]} */
+    const marks = [];
+    __setFetchImpl(async (/** @type {any} */ url) => {
+      marks.push(db.prepare("SELECT value FROM sync_config WHERE key = 'holiday_retry_progress'").get()?.value);
+      return schoolDown(url);
+    });
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'another language needs every name again');
+    // The process may end in the middle of this run: English must not find its old mark over German names.
+    assert.deepEqual(marks, Array(2 * SYNC_YEAR_SPAN).fill(undefined), 'the mark of the other language is gone before the first request');
+
+    setConfig({ language: 'en' });
+    calls = 0;
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'and so does switching back');
+
+    calls = 0;
+    await sync(true);
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, '"Sync now" asks for everything');
+
+    clock.tick(31 * 24 * 60 * 60 * 1000);
+    calls = 0;
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'after 30 days the fetched part is refreshed as well');
+  });
+});
+
+test('sync: a retry left open by an older version, or an unreadable mark, asks for everything (#3994)', async () => {
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  const mark = () => db.prepare("SELECT value FROM sync_config WHERE key = 'holiday_retry_progress'").get()?.value;
+  let calls = 0;
+  const schoolDown = async (/** @type {any} */ url) => {
+    calls += 1;
+    return asked(url).school ? { ok: false, status: 503, json: async () => ({}) } : oneDay(asked(url).year);
+  };
+  await captureConsole(async () => {
+    // null: as an installation from before this mark has it, its retry_after and retry_scope are there.
+    for (const left of [null, '', 'no json', 'null', '[]', '{"done":[]}', `{"since":${Date.now()},"done":"x","failed":[]}`]) {
+      __setFetchImpl(schoolDown);
+      await sync(true);
+      assert.ok(mark(), 'reach: the run was incomplete');
+      if (left === null) db.prepare("DELETE FROM sync_config WHERE key = 'holiday_retry_progress'").run();
+      else setConfig({ holiday_retry_progress: left });
+      pauseOver();
+      calls = 0;
+      __setFetchImpl(async (/** @type {any} */ url) => { calls += 1; return oneDay(asked(url).year); });
+      assert.equal(/** @type {any} */ (await sync()).incomplete, false, `mark ${left}`);
+      assert.equal(calls, 2 * SYNC_YEAR_SPAN, `mark ${left}`);
+      assert.equal(mark(), undefined, 'a complete run leaves no mark');
+    }
+  });
+});
+
+test('sync: a region added while a run waits for an answer keeps its cached days (#4002)', async () => {
+  // The rows of a region that is configured again, one of them older than the sync window.
+  const seed = () => {
+    for (const year of [2019, THIS_YEAR]) {
+      seedHoliday({ type: 'public', country: 'AT', subdivision: 'AT-9', start: `${year}-05-01`, end: `${year}-05-01`, name: 'Staatsfeiertag' });
+      seedHoliday({ type: 'public', country: 'DE', subdivision: null, start: `${year}-05-01`, end: `${year}-05-01`, name: 'Tag der Arbeit' });
+    }
+  };
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '0', language: 'en' });
+  seed();
+  /** @type {() => void} */
+  let release = () => {};
+  /** @type {() => void} */
+  let reached = () => {};
+  const waiting = new Promise((resolve) => { reached = () => resolve(undefined); });
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  __setFetchImpl(async (/** @type {any} */ url) => { reached(); await held; return oneDay(asked(url).year); });
+  const older = sync(true);
+  await waiting;
+  setConfig({ holiday_extra_regions: JSON.stringify([
+    { country: 'AT', subdivision: 'AT-9', group: null, color: '#0066CC' },
+    { country: 'DE', subdivision: null, group: null, color: '#8B5CF6' },
+  ]) });
+  release();
+  await older;
+  const years = (/** @type {string} */ country, /** @type {string | null} */ region) =>
+    db.prepare('SELECT year FROM holiday_cache WHERE country = ? AND subdivision IS ? ORDER BY year').all(country, region).map((/** @type {any} */ row) => row.year);
+  assert.deepEqual(years('AT', 'AT-9'), [2019, THIS_YEAR]);
+  assert.deepEqual(years('DE', null), [2019, THIS_YEAR], 'the whole country, added below a region of its own');
+
+  // The next complete run clears up after a region that is gone.
+  setConfig({ holiday_extra_regions: '[]' });
+  await sync(true);
+  assert.deepEqual([years('AT', 'AT-9'), years('DE', null)], [[], []]);
+});
+
+test('sync: from the whole country to a region, the fetched years lose the other regions even when the run breaks off', async () => {
+  // Without a region the source also names the days of single regions.
+  const source = (/** @type {number} */ deadFrom) => async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const year = Number(u.searchParams.get('validFrom')?.slice(0, 4));
+    if (year >= deadFrom) throw new DOMException('This operation was aborted', 'AbortError');
+    const names = u.searchParams.get('subdivisionCode') ? ['Labour Day'] : ['Labour Day', 'Corpus Christi'];
+    return okJson(names.map((text, i) => ({ startDate: `${year}-05-0${i + 1}`, endDate: `${year}-05-0${i + 1}`, name: [{ language: 'EN', text }] })));
+  };
+  const shown = () => getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-31`).map((h) => h.name);
+  setConfig({ holiday_country: 'DE', holiday_show_public: '1', language: 'en' });
+  __setFetchImpl(source(9999));
+  await sync(true);
+  assert.deepEqual(shown(), ['Labour Day', 'Corpus Christi']);
+
+  setConfig({ holiday_subdivision: 'DE-BE' });
+  __setFetchImpl(source(THIS_YEAR + 1));
+  await captureConsole(async () => { await sync(true); });
+  assert.deepEqual(shown(), ['Labour Day']);
+
+  // With the whole country as a further region its rows stay.
+  setConfig({ holiday_extra_regions: JSON.stringify([{ country: 'DE', subdivision: null, group: null, color: '#0066CC' }]) });
+  __setFetchImpl(source(9999));
+  await sync(true);
+  assert.deepEqual(shown(), ['Labour Day', 'Corpus Christi']);
+});
+
+test('sync: single-region scope string is unchanged', async () => {
+  __setFetchImpl(makeApiMock());
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '0', language: 'en' });
+  await sync(true);
+  assert.equal(db.prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync_scope'").get()?.value, 'EN|DE|DE-BY|P|');
+});
+
+test('getForRange: countrywide extra region is not duplicated under a subdivision of the same country', () => {
+  setConfig({
+    holiday_country: 'DE',
+    holiday_subdivision: 'DE-BY',
+    holiday_show_public: '1',
+    holiday_show_school: '0',
+    holiday_public_color: '#FF3B30',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'DE', subdivision: null, group: null, color: '#0066CC' },
+    ]),
+  });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: null, start: '2026-10-03', end: '2026-10-03', name: 'Tag der Deutschen Einheit' });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-BY', start: '2026-08-15', end: '2026-08-15', name: 'Mariä Himmelfahrt' });
+  const rows = getForRange(db, '2026-08-01', '2026-10-31');
+  assert.deepEqual(rows.map((r) => ({ regions: r.regions, color: r.color, name: r.name })), [
+    { regions: ['DE-BY'], color: '#FF3B30', name: 'Mariä Himmelfahrt' },
+    { regions: ['DE'], color: '#0066CC', name: 'Tag der Deutschen Einheit' },
+  ]);
+});
+
+test('sync: two groups of the same subdivision fetch OpenHolidays only once per year', async () => {
+  const calls = [];
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    calls.push(String(url));
+    const u = new URL(String(url));
+    const year = u.searchParams.get('validFrom')?.slice(0, 4);
+    if (u.pathname === '/SchoolHolidays') {
+      return okJson([
+        { startDate: `${year}-07-04`, endDate: `${year}-08-09`, name: [{ language: 'EN', text: 'Summer' }], groups: [{ code: 'CH-BE-VS' }] },
+        { startDate: `${year}-07-06`, endDate: `${year}-08-12`, name: [{ language: 'EN', text: 'Summer' }], groups: [{ code: 'CH-BE-EO' }] },
+      ]);
+    }
+    return okJson([]);
+  });
+  setConfig({
+    holiday_country: 'CH',
+    holiday_subdivision: 'CH-BE',
+    holiday_group: 'CH-BE-VS',
+    holiday_show_public: '0',
+    holiday_show_school: '1',
+    holiday_extra_regions: JSON.stringify([
+      { country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-EO', color: '#8B5CF6' },
+    ]),
+  });
+  const res = /** @type {{ synced: number, incomplete?: boolean }} */ (await sync(true));
+  assert.equal(res.incomplete, false);
+  assert.equal(calls.length, SYNC_YEAR_SPAN, 'CH/CH-BE fetched once per year for both groups');
 });
 
 test('teardown: restore real database', () => {

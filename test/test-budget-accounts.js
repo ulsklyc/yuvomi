@@ -278,6 +278,32 @@ test('color: gültiger HEX wird gespeichert, ungültiger abgelehnt', async () =>
   } finally { await h.close(); }
 });
 
+test('#3831: die Kontenliste liest die Buchungen archivierter Konten nur, wenn sie sie zeigt', async () => {
+  cleanup();
+  const h = createHarness();
+  try {
+    const ids = [];
+    for (const name of ['Laufend', 'Alt']) {
+      const { id } = (await h.call('POST', '/accounts', { name, starting_balance: 100 })).body.data;
+      ids.push(id);
+      suiteDatabase.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, account_id) VALUES ('x', -10, ?, '2026-01-02', ?, ?)")
+        .run(EXPENSE_CAT, ADMIN_ID, id);
+    }
+    const [open, old] = ids;
+    await h.call('PUT', `/accounts/${old}`, { archived: true });
+    const { listAccounts } = await import('../server/routes/budget/helpers.js');
+    /** @type {number[]} */
+    const read = [];
+    suiteDatabase.function('entry_read', { deterministic: false }, (/** @type {unknown} */ id) => { read.push(Number(id)); return 1; });
+    const probe = { clause: ' AND entry_read(e.account_id) = 1', params: [] };
+
+    const figures = (/** @type {boolean} */ all) => listAccounts(all, probe).map((/** @type {any} */ a) => [a.id, a.current_balance, a.entry_count]);
+    assert.deepEqual(figures(false), [[open, 90, 1]]);
+    assert.deepEqual([...new Set(read)], [open], 'ohne include_archived bleibt das alte Konto ungelesen');
+    assert.deepEqual(figures(true), [[open, 90, 1], [old, 90, 1]]);
+  } finally { await h.close(); }
+});
+
 test('archived: PUT toggelt, include_archived steuert Sichtbarkeit, net_worth ignoriert archivierte', async () => {
   cleanup();
   const h = createHarness();

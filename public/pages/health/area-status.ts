@@ -34,6 +34,10 @@ import { loadHealthSummary, readRoute, readSummary, type AreaRead } from './summ
 // Jeder Bereich für sich und still: fällt eine Abfrage aus, bleibt die Zeile
 // ohne Status und die Navigation voll bedienbar. Ein Programmfehler (kein
 // HTTP-Status) wird trotzdem gemeldet, statt im catch zu verschwinden.
+// "Eigene" heisst beim Server `?user_id=<ich>` (#3501): ohne den Parameter
+// liefern diese fuenf Bereiche auch, was andere teilen oder was man betreut,
+// und der juengste Eintrag daraus stuende unter dem eigenen Namen. Vorsorge,
+// Ernaehrung und Fasten nehmen ohne ihn von sich aus das eigene Konto.
 
 /** The prediction fields the status line reads; predictCycle()'s JSDoc types the whole result as Object. */
 /** A row of the due list: days_left is set there (services/prevention-due.js). */
@@ -63,9 +67,13 @@ function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSetti
   return t('health.cycle.bubble.line1', { day: prediction.cycleDay, phase });
 }
 
+/** The areas whose list route has to be asked with the own id. */
+const NEEDS_OWN_ID = new Set(['vitals', 'cycle', 'meds', 'labs', 'activity']);
+
 const AREA_STATUS = {
   async vitals(read: AreaRead, own: string) {
-    return vitalsStatusText(await read('vitals', `/health/vitals${own}`));
+    // Only the newest reading of every type: the line names the newest of all.
+    return vitalsStatusText((await read('vitals', `/health/vitals${own}&latest=1`)).data);
   },
   async cycle(read: AreaRead, own: string) {
     const [periods, logs] = await Promise.all([
@@ -73,20 +81,20 @@ const AREA_STATUS = {
       read('cycle_logs', `/health/cycle/logs${own}`),
     ]);
     let settings = {};
-    try { settings = (await read('cycle_settings', '/health/cycle/settings')) || {}; } catch { settings = {}; }
-    return cycleStatusText(periods, settings, logs);
+    try { settings = (await read('cycle_settings', '/health/cycle/settings')).data || {}; } catch { settings = {}; }
+    return cycleStatusText(periods.data, settings, logs.data);
   },
   async fasting(read: AreaRead) {
-    const state = await read('fasting', '/health/fasting/state');
+    const state = (await read('fasting', '/health/fasting/state')).data;
     const start = Date.parse(state?.active?.start_at ?? '');
     if (!Number.isFinite(start)) return '';
     return `${t('health.fasting.elapsed')}: ${formatFastingDuration((Date.now() - start) / 60000)}`;
   },
   async meds(read: AreaRead, own: string) {
-    return medsStatusText(await read('medications', `/health/medications${own}`));
+    return medsStatusText((await read('medications', `/health/medications${own}`)).data);
   },
   async prevention(read: AreaRead) {
-    const due = ((await read('prevention_due', '/health/prevention/due')) || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
+    const due = ((await read('prevention_due', '/health/prevention/due')).data || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
     const item = due[0];
     if (!item) return '';
     const when = item.days_left < 0
@@ -97,7 +105,7 @@ const AREA_STATUS = {
     return `${item.type_name} · ${when}`;
   },
   async labs(read: AreaRead, own: string) {
-    const reports = (await read('labs', `/health/labs${own}`)) || [];
+    const reports = (await read('labs', `/health/labs${own}`)).data || [];
     const latest = reports.reduce((best: LabReportRow | null, r: LabReportRow) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
     if (!latest) return '';
     const sum = summarizeReport(latest);
@@ -105,14 +113,14 @@ const AREA_STATUS = {
     return sum.hasAbnormal ? `${date} · ${t('health.labs.abnormalBadge', { count: sum.abnormal })}` : date;
   },
   async activity(read: AreaRead, own: string) {
-    const rows = (await read('activities', `/health/activities${own}`)) || [];
+    const rows = (await read('activities', `/health/activities${own}`)).data || [];
     const latest = rows.reduce((best: ActivityRow | null, r: ActivityRow) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
     if (!latest) return '';
     const preset = activityType(latest.type);
     return `${preset ? t(preset.labelKey) : latest.type} · ${dateText(latest.performed_at)}`;
   },
   async nutrition(read: AreaRead) {
-    const summary = await read('nutrition', '/health/nutrition/summary');
+    const summary = (await read('nutrition', '/health/nutrition/summary')).data;
     const kcal = Number(summary?.totals?.energy_kcal ?? 0);
     if (!(kcal > 0)) return '';
     return `${t('health.nutrition.todayTitle')}: ${fmtNum(kcal, { maximumFractionDigits: 0 })} ${t('health.nutrition.unit.kcal')}`;
@@ -152,8 +160,8 @@ export async function refreshAreaStatus(id: string, read: AreaRead = readRoute) 
   if (!load || !isAvailableArea(id)) return;
   const me = healthState.healthUser?.id;
   if (healthPersonIsOther(me)) { setAreaStatus(id, ''); return; }
-  // Without the own id the lists would answer for everyone: leave the line empty.
-  if (me == null) return;
+  // Own id unknown: the line stays empty rather than asking for everyone.
+  if (me == null && NEEDS_OWN_ID.has(id)) return;
   const gen = healthState._statusGen;
   let text = '';
   try {
@@ -168,7 +176,9 @@ export async function refreshAreaStatus(id: string, read: AreaRead = readRoute) 
 
 /** Werte, Medikamente, Zyklus aus der geladenen Uebersicht (eigene Person). */
 export function applyOverviewStatuses() {
-  if (!healthState._statusesRequested || !overview.loaded || overview.error || overview.personId !== overview.meId) return false;
+  // Against the page's own account, not overview.meId: while that is unknown it is
+  // null like overview.personId, and the overview then holds everyone's rows.
+  if (!healthState._statusesRequested || !overview.loaded || overview.error || overview.personId !== healthState.healthUser?.id) return false;
   setAreaStatus('vitals', vitalsStatusText(overview.vitals));
   setAreaStatus('meds', medsStatusText(overview.meds));
   if (healthState.cycleEnabled) setAreaStatus('cycle', cycleStatusText(overview.cyclePeriods, overview.cycleSettings, overview.cycleLogs));

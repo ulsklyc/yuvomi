@@ -484,8 +484,9 @@ arithmetic over ingredients would be the catalogue. Entry 8 records where that p
 
 **Nutrition enters Yuvomi as a figure a person states about their own recipe or their own meal.
 Values per portion on a recipe, a daily target per person and a logged intake are the household's
-own data, and they are agreed and ticketed, not yet built. What stays declined is the step in
-between: turning "200 g flour"
+own data, and a recipe mirrored from Mealie brings the values its source states (#1329); #1328 is
+agreed and ticketed, not yet built. What stays declined is the step
+in between: turning "200 g flour"
 into grams of carbohydrate, which needs a table of facts about products that somebody would have
 to keep correct forever.**
 
@@ -527,16 +528,19 @@ Two consequences follow from the same reasoning rather than from taste:
 ### Where the rule lives
 
 Not in one function, for the same reason as entry 7: it is a rule about which columns get written
-at all. The first quarter of it exists: #1326 built the daily target, the logged intake and the
-dashboard progress, in `health_nutrition_targets` and `health_nutrition_entries`. #1327 to #1329
-are still ahead, so what follows is partly a description of the schema and partly what the rule
-requires of the tickets that remain:
+at all. Half of it exists: #1326 built the daily target, the logged intake and the dashboard
+progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
+portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
+values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
+Tandoor stays out until somebody has read a real answer of it.
+#1328 is still ahead, so what follows is partly
+a description of the schema and partly what the rule requires of the tickets that remain:
 
 - `recipe_ingredients.quantity` stays TEXT (`server/migrations/0013.ts`), and no code path parses
   it into a number and a unit. `server/services/recipe-providers/mealie.js`
   (`flattenIngredient()`) deliberately flattens the provider's structured quantity, unit and food
   into that text, and the comment there says so.
-- Nutrition will live on `recipes` as a fixed set of nullable per-portion columns beside a servings
+- Nutrition lives on `recipes` as a fixed set of nullable per-portion columns beside a servings
   count, never on `recipe_ingredients`. NULL means "not stated" and must render as nothing, never
   as a zero, so a recipe nobody filled in does not claim to contain no fat.
 - The intake log and the daily target belong in Health as rows per person, under the `health` API
@@ -1180,7 +1184,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
   `.schedule-page` (`overflow: hidden`), so the shell's collapsing head runs in its "inner list"
-  architecture (`public/utils/ux.js`). On a phone the tools are the last head row, under the tabs:
+  architecture (`public/utils/collapsing-header.ts`). On a phone the tools are the last head row, under the tabs:
   next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
   tabs on every switch to a tab without tools.
 - `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
@@ -1324,8 +1328,8 @@ rather than the ends. By autumn 2026 the means were in the way: `index.html` car
 `modulepreload` lines, the service worker a hand-kept list of 368 paths that changed in 268 commits
 over 90 days, the server stripped comments at delivery time to keep the transport bearable, and
 the cold start of the calendar loaded 226 files. The architecture review of 7 and 8 November 2026
-([docs/plans/2026-11-08-architecture-roadmap.md](plans/2026-11-08-architecture-roadmap.md),
-decisions 3, 10 and 12) separated the two: a build is a tool, the guarantees are the promise.
+(decisions 3, 10 and 12 of the internal architecture roadmap) separated the two: a build is a tool,
+the guarantees are the promise.
 Measured on the first built release: 0 preload lines, the precache from the manifest, 103 files to
 the calendar's first paint instead of 226, median largest contentful paint on a slow connection
 2.9 s instead of 5.6 s, and no change on screen.
@@ -1391,8 +1395,8 @@ runtime this project does not install; this one is about the runtime it does). T
 script lines and 155 test headers, and type stripping became stable, which lets the build scripts
 and later the server run TypeScript as written. A floor below that would have meant two
 code paths. A floor above it would have dropped the LTS line every NAS image and YunoHost ship
-with. The decision is in the architecture roadmap (decision 1) and in the phase plan
-([docs/plans/2026-11-08-phase-1a-plan.md](plans/2026-11-08-phase-1a-plan.md), section B).
+with. The decision is in the architecture roadmap (decision 1) and in section B of the
+internal phase plan.
 
 ### How to sort the next case
 
@@ -1465,3 +1469,129 @@ design would build on.
 
 A credible design for end-to-end encrypted hosting, with search and reminders solved, discussed
 in a thread of its own. Not a request for a hosted plan, however often it comes.
+
+---
+
+## 23. A budget month may start on payday, and changing that day rewrites nothing
+
+**The household picks one start day (1 to 28, default 1) and every reader of "budget month"
+asks one helper which days `YYYY-MM` covers. Nothing stored depends on the day, so changing it
+recomputes and reverses without loss.**
+
+Discussions #1481 and #2039 asked for a month that runs from payday to payday (#2063).
+
+- **Naming.** A period is named by its start day: with 1 to 15 it carries the month it starts in,
+  with 16 to 28 the month it ends in. #1481 (27 Sep - 26 Oct, "October") and #2039 (6 Oct - 5 Nov,
+  "October") both come out as their threads expect. Naming it after the month that holds most of
+  its days was rejected: from day 16 two periods in a row would both be "March" and every year
+  would skip February. The date range stands next to the name whenever it is not the calendar month.
+- **Recompute, do not keep.** Category limits and the savings goal are one amount per category with
+  no month of their own, so they simply apply to the new periods. Month comparisons and past months
+  are regrouped. A stored history of start days would be a second definition of the month.
+- **The running period turns on the household's day.** Off the calendar month, a request without a
+  month takes the household time zone's day.
+- **Calendar facts stay calendar facts.** Booking dates, a loan's first month and due day and a
+  subscription's payment date are not rewritten; only the month they are listed under changes. The
+  loan contract, the dates of a recurring series, housekeeping, allowances and the monthly subscription
+  budget keep counting calendar months.
+- **A loan without a due day counts in budget months.** It knows a month and no day, so its installment
+  belongs to the budget month of the same name and is booked there: today while that month runs, a day
+  inside it once it is over. Paid ahead of its month it is dated today, like any advance payment.
+- **The server says which days it summed.** `period` in the summary and the plan is what the page shows
+  beside the name, so a page left open across a change of the day never names other days than its figures.
+
+### Where the rule lives
+
+- `public/shared/budget-period.ts`, the only place that turns a month into days, for server and
+  client. `server/services/budget-month-start.js` reads the household's setting
+  (`budget_month_start`, admin only, `server/settings/registry.ts`).
+- `npm run test:budget-month-start`.
+
+### What would reopen it
+
+Households that need closed months frozen as they were after moving the day, or a start day per
+member or per account.
+
+---
+
+## 24. A tile on the overview has one of four sizes
+
+**The size of a tile is picked from a fixed set - Small, Wide, Tall and Square - and there is no
+corner to drag it to any size. The size is the upper limit; the height below it comes from the
+tile's data (entry 16).**
+
+The question came up twice, from two directions:
+
+- **[PR #456](https://github.com/ulsklyc/yuvomi/pull/456), closed on 15 August 2026.** It added more sizes to the picker. The picker had gone the
+  opposite way in the meantime: many size choices times many widgets turn Customize into a series of
+  small decisions, for something a family is meant to set once.
+- **[D#966](https://github.com/ulsklyc/yuvomi/discussions/966), closed on 26 December 2026.** It asked for a corner to drag, so that the tasks
+  tile ends level with the bottom row. Entry 16 had changed the ground since: a tile is as tall as
+  what it shows, tiles pack below one another, and a neighbour closes a gap that would still open
+  up. A height dragged by hand would work against that. An earlier answer in the thread leaned
+  towards more shapes in the picker; the closing one settled on the fixed set.
+
+PR #456 argued that self-hosting is about control, so the ceiling should sit higher than in a hosted
+product, and D#966 weighed that argument again. What stays free is which tiles are shown, their order
+(dragged by the grip in Customize) and the size of each from the set.
+
+### Where the rule lives
+
+- `WIDGET_SIZE_PRESETS` in `public/utils/dashboard-widgets.ts` holds the four sizes, and Customize
+  offers exactly these. `nearestPreset()` maps every other stored size onto one of them.
+- The server still accepts sixteen sizes, `1x1` to `4x4` (`VALID_WIDGET_SIZES` in
+  `server/settings/values.ts`), so that a layout stored by an older version stays valid. That list
+  is not an offer.
+- `npm run test:dashboard-clarity` holds the four values and their names.
+
+### What would reopen it
+
+An arrangement on a current version that the four sizes cannot reach, shown with a screenshot and
+the sizes picked. The wish for more control alone has been weighed in both threads.
+
+---
+
+## 25. A module gets two functions from the app, handed to it
+
+**The app hands every entry of a third-party module a frozen object, `app`, with `navigate` and
+`showToast`. The global `window.yuvomi` keeps these two for modules that also run on older
+versions; everything else on it is internal and goes away after 90 days' notice.**
+
+The global was never decided as an interface. The router put its functions there for its own pages,
+and modules found them. When the build closed every import but the three facades (entry 20), it
+became the only way to a toast or to another page, and nothing said so. By December 2026 the app's
+own code had stopped reading it, which left the question of what it promises to everyone else.
+
+Measured on 28 December 2026 in the 18 public repositories with a `module.json`: five use the
+global, and all five use only `showToast` or `navigate`. The other 17 functions switch parts of the
+app (the order of the navigation, the session, the theme) and appear in none of them. Modules in
+private use cannot be seen, which is why the 17 leave with notice instead of at once.
+
+Three other shapes were weighed:
+
+- **A fourth facade to import.** On a version without that file the import fails and the module does
+  not load at all. Yuvomi does not check versions before it loads a module (MODULES.md,
+  "Compatibility Across Yuvomi Releases"), so a module has to be able to ask, and a missing field can
+  be asked for.
+- **The global alone, with a documented core.** It cannot know who calls. The object can: it ties a
+  toast to the module it was handed to, so a late success stays out of the next one.
+- **Promising all 19.** It would bind the router to its own switches for as long as modules exist.
+
+This is a contract, not a barrier: a module runs with the session of the member who opens it
+(entry 12), and no shape of this object changes that.
+
+### Where the rule lives
+
+- `public/shell/module-app.ts`: `moduleApp()` builds the object, `moduleGlobal()` the global, and one
+  constant holds the day the 17 leave.
+- [MODULES.md](../MODULES.md), "Talking To The App", is the promise to authors.
+- `npm run test:shell-slots` holds the names, the warning and the day: it compares the day with the
+  release dates in the CHANGELOG, so the release that must no longer carry the 17 is red with them.
+  `npm run test:extension-widgets`, `npm run test:settings-loading-browser` and
+  `npm run test:router-shell-browser` hold the three entries.
+- Lint `SHELL-GLOBAL` keeps the app's own code off the global.
+
+### What would reopen it
+
+A module that needs a third function, named in an issue with what it does and where it gets stuck.
+The object can grow by a name; it does not grow in advance.

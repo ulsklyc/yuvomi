@@ -16,10 +16,21 @@ import { api } from '/api.js';
 import { healthState } from './state.ts';
 import { OVERVIEW_ADHERENCE_DAYS } from './views/overview-model.ts';
 import { medPlanParams } from './views/meds.ts';
+import { todayKey } from '/shared/date.ts';
+import { vitalSpan } from '/utils/health-vitals-window.ts';
 
 export type HealthSummary = Partial<Record<string, any>> | null;
-/** Reads the `data` of one area: the summary key, or else the area route. */
-export type AreaRead = (key: string, path: string) => Promise<any>;
+/** The answer of one area: from its summary key, or else from the area route. */
+export type AreaRead = (key: string, path: string) => Promise<{ data?: any; unit_counts?: any }>;
+
+/** The readings entering needs: the month the tiles draw, and per type the latest and the one before. */
+export const overviewVitals = () => ({ span: vitalSpan('month', todayKey()), latest: 2 });
+
+/** The same choice as summary parameters; without them the summary would carry the whole history. */
+function vitalParams() {
+  const { span, latest } = overviewVitals();
+  return `vitals_latest=${latest}&vitals_from=${span.from}${span.to ? `&vitals_to=${span.to}~` : ''}`;
+}
 
 /** Requests under way, per signed-in account and path: a sign-out reloads nothing. */
 const pending = new Map<string, Promise<HealthSummary>>();
@@ -31,7 +42,7 @@ const pending = new Map<string, Promise<HealthSummary>>();
  * settles open dose attempts (#2069).
  */
 export function loadHealthSummary(userId: number | null, { fresh = false } = {}): Promise<HealthSummary> {
-  const path = `/health/summary?${userId ? `user_id=${encodeURIComponent(userId)}&` : ''}${medPlanParams(OVERVIEW_ADHERENCE_DAYS)}`;
+  const path = `/health/summary?${userId ? `user_id=${encodeURIComponent(userId)}&` : ''}${medPlanParams(OVERVIEW_ADHERENCE_DAYS)}&${vitalParams()}`;
   const key = `${healthState.healthUser?.id} ${path}`;
   const running = fresh ? undefined : pending.get(key);
   if (running) return running;
@@ -48,11 +59,12 @@ export function loadHealthSummary(userId: number | null, { fresh = false } = {})
   return request;
 }
 
-export const readRoute: AreaRead = async (_key, path) => (await api.get(path)).data;
+export const readRoute: AreaRead = async (_key, path) => api.get(path);
 
 export function readSummary(summary: Promise<HealthSummary>): AreaRead {
   return async (key, path) => {
     const data = await summary;
-    return data && key in data ? data[key] : readRoute(key, path);
+    if (!data || !(key in data)) return readRoute(key, path);
+    return { data: data[key], ...(key === 'vitals' ? { unit_counts: data.vital_unit_counts } : {}) };
   };
 }

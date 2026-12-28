@@ -45,6 +45,7 @@ import {
   t, getLocale, getNumberFormat, formatDate, formatDayMonth, formatTime, timeSuffix,
 } from '/i18n.js';
 import { todayKey as householdToday, zonedDateKey } from '/shared/timezone.ts';
+import { budgetPeriod } from '/shared/budget-period.ts';
 import { daysBetweenDateKeys, COUNTDOWN_EXACT_DAYS, COUNTDOWN_WEEKS_UNTIL, COUNTDOWN_MONTHS_UNTIL } from '/utils/countdown.ts';
 
 const KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -170,6 +171,24 @@ export function dateRangeText(from: unknown, to: unknown, { today = householdTod
     right = formatDate(b);
   }
   return t('calendar.dayRangeLabel', { from: left, to: right });
+}
+
+/** The days behind a budget month's name, or behind `month` to `last` (#2063); '' while they are calendar months. */
+export function budgetRangeText(month: string, startDay: number, last = month): string {
+  if (startDay === 1) return '';
+  return dateRangeText(budgetPeriod(month, startDay).from, budgetPeriod(last, startDay).end);
+}
+
+/** A budget month's name as written in running text: its days stand beside it. */
+export function withBudgetRange(name: string, month: string, startDay: number): string {
+  const range = budgetRangeText(month, startDay);
+  return range ? `${name} (${range})` : name;
+}
+
+/** The same for a budget year, the twelve months named after it. */
+export function withBudgetYearRange(year: string, startDay: number): string {
+  const range = budgetRangeText(`${year}-01`, startDay, `${year}-12`);
+  return range ? `${year} (${range})` : year;
 }
 
 // ---------------------------------------------------------------- Abstand

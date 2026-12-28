@@ -23,19 +23,21 @@ import { readNutritionToday } from './nutrition.js';
 
 const router = express.Router();
 
-// GET /summary?user_id=&include=schedules,logs&logs_from=&logs_to=
+// GET /summary?user_id=&include=schedules,logs&logs_from=&logs_to=&vitals_latest=&vitals_from=&vitals_to=
 router.get('/summary', validateRequest(), (req: any, res: any) => {
   const viewer = viewerId(req);
   // Only the named parameters reach a reader: `from`, `type` and the like filter
   // an area route, not the summary.
-  const { user_id, include, logs_from, logs_to } = req.query;
+  const { user_id, include, logs_from, logs_to, vitals_latest, vitals_from, vitals_to } = req.query;
   const person = { user_id };
   // The cycle settings have no person: they are the caller's own.
   const ownView = !user_id || parseInt(user_id, 10) === viewer;
   const fasting = readableFastingState(req);
+  const vitals = listVitals(viewer, { user_id, latest: vitals_latest, from: vitals_from, to: vitals_to });
 
   res.json({ data: {
-    vitals: listVitals(viewer, person),
+    vitals: vitals.data,
+    ...(vitals.unit_counts ? { vital_unit_counts: vitals.unit_counts } : {}),
     medications: listMedications(viewer, { user_id, include, logs_from, logs_to }),
     cycle_periods: listCyclePeriods(viewer, person),
     cycle_logs: listCycleLogs(viewer, person),
