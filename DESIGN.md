@@ -5206,8 +5206,11 @@ einen Akzent erst recht, weil das Violett dunkler ist als das gemessene Tasks-Gr
 **Im Monatsraster** flache Tint-Bars statt satter Farbfelder: Flaeche auf `--tint-surface`
 (Layer-Farbe auf `--color-surface-work`, Hover eine Sprosse hoeher auf `--tint-raised`),
 Tinte `color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary))`; gemessen
-7.2-9.5:1 ueber die Layer-Farben. Kein Rahmen und kein Avatar-Stack im Monat (das "wer"
-traegt das title-Attribut); Glyphen nach der Icon-Regel unten, wie in jeder Ansicht - hier
+7.2-9.5:1 ueber die Layer-Farben. Kein Rahmen und kein Avatar-Stack im Monat; das "wer"
+traegt eine 2px-Kante unten im Chip, ein gleich breites Segment je zugewiesener Person in ihrer
+Farbe, die Hauptperson zuerst (`.cal-person-marks`, #1561). Sie liegt in der Box des Chips und
+kostet keine Zeilenhoehe, ein Haarstrich in `--color-surface-work` trennt sie von der Toenung.
+Farbe allein sagt es nie: die Namen stehen im title-Attribut. Glyphen nach der Icon-Regel unten, wie in jeder Ansicht - hier
 stand bis 2026-09-24 „keine Icons im Monat", waehrend die Monatsbalken die Serienmarke laengst
 trugen. "Heute" ist NUR ein gefuellter Akzent-Kreis auf der Ziffer;
 Nachbarmonatstage dimmen ueber Ziffer (tertiaer) und Bar (`--tint-wash`), nie ueber Opacity -
@@ -5358,7 +5361,7 @@ der Titel ganz.
   gilt die Zeile „Titel vor dem Wer" (oben): Titel mit „ab", dann „bis" am Ende des Bands, dann
   die Zugewiesenen - alle in DERSELBEN umbrechenden Zeile, was neben dem ganzen Titel nicht
   passt, faellt weg. Mobil hatte das „bis" den Titel sonst auf „Te…" gekuerzt. Im Monat kein
-  Stack (Monatskanon), das „Wer" steht im title.
+  Stack (Monatskanon): das „Wer" ist die Personenkante am unteren Rand, die Namen stehen im title.
 - **Spuren** vergibt `packLanes()` (utils/week-strip.ts), EINE Packung fuer Uebersicht und
   Kalender: stabil nach echtem Anfang, bei Gleichstand der laengere zuerst, jeder in die
   niedrigste freie Spur. Einzeltages-Chips stehen darunter. Im Monat liegt eine Schicht
