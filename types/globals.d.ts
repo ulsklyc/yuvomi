@@ -26,7 +26,7 @@ interface YuvomiApi {
 }
 
 interface Window {
-  /** Definition: public/router.ts, Abschnitt "Globale Exporte". */
+  /** Definition: public/shell/module-app.ts (moduleGlobal); fuer Drittmodule zugesagt sind nur navigate und showToast. */
   yuvomi: YuvomiApi;
   /** Legacy-Alias fuer Drittanbieter-Module (public/router.ts). */
   oikos: YuvomiApi;

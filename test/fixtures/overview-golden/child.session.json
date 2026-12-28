@@ -8,6 +8,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null
@@ -587,6 +588,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -649,6 +651,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -699,6 +702,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -749,6 +753,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -799,6 +804,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [

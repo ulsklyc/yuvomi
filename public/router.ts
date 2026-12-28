@@ -20,10 +20,10 @@ import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown
 import { canAccessNavModule } from '/permissions.ts';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
 import { whenHistorySettled, historyStepPending, consumeOverlayMarker, closeAllOverlays } from '/utils/overlay-history.ts';
-import { leaveModalRoute } from '/components/modal.js';
+import { leaveModalRoute } from '/components/modal/lifecycle.ts';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport, stopThirdPartyModulePolling, displaySettingsSync, syncThirdPartyModules } from '/shell/router/session-sync.ts';
 import { loadReminderStyles, offlineSession } from '/shell/router/offline.ts';
-import { init as initReminders, stop as stopReminders } from '/reminders.ts';
+import { answerPushTaps, init as initReminders, stop as stopReminders } from '/reminders.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.ts';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
@@ -33,7 +33,7 @@ import { topLevelSection, updateBranding, setAppVersion, setAppName } from '/she
 import { syncWallMode } from '/utils/wall-mode.ts';
 import { applyModuleAccentForRoute, updateThemeColorForRoute, darkSchemeQuery, refreshThemeColorForTheme, applyChosenTheme, setThemeColor } from '/shell/router/page-style.ts';
 import { focusMainContentAfterNavigation } from '/shell/router/focus.ts';
-import { showToast, feedbackScope } from '/utils/toast-show.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { t, initI18n } from '/i18n.js';
 import { forgetZonePrefs } from '/utils/household-zone-hint.ts';
 import { clearApiCache } from '/sw-register.ts';
@@ -53,6 +53,7 @@ import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import { isModuleDisabled, setDisabledModules, setHiddenModules, setModuleOrder, setMobileNavOrder, refreshThirdPartyModules, navItems } from '/shell/router/nav-items.ts';
 import * as shellTheme from '/shell/theme.ts';
+import { moduleGlobal } from '/shell/module-app.ts';
 import '/components/datepicker/index.ts';
 import '/shell/router/global-events.ts';
 
@@ -83,6 +84,8 @@ const navigate = createNavigate(routerState, {
   syncWallMode, applyModuleAccentForRoute, updateThemeColorForRoute, updateBranding,
   focusMainContentAfterNavigation, showToast, t,
 });
+
+answerPushTaps(() => routerState.currentUser !== null);
 
 /* ES GIBT ZWEI ABGAENGE, UND SIE TEILEN SICH KEINEN CODE.
  *
@@ -232,8 +235,8 @@ function clearClientSession() {
 // Die Shell als Import (Phase 4, B2, Entscheidung E2): Seiten importieren
 // public/shell/navigation.ts, modules.ts und theme.ts statt window.yuvomi zu lesen.
 // Der Router haelt den Zustand und registriert seine Funktionen dort, bevor die
-// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen aus (Drittmodule
-// und noch nicht umgezogene Aufrufer, Ratsche SHELL-GLOBAL).
+// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen fuer Drittmodule
+// aus. Eigener Code liest es nicht mehr (Lint SHELL-GLOBAL).
 shellNavigation.registerNavigation({
   navigate,
   // Die globale Suche fuer Seiten, die einen eigenen Einstieg anbieten (die
@@ -269,32 +272,9 @@ shellTheme.registerTheme({
   restoreThemeColor: () => updateThemeColorForRoute(currentRoute()),
 });
 
-// Globale Exporte: eine Sicht auf die Shell-Module, keine zweite Fassung.
-// Explizit statt gespreizt: die register*-Funktionen bleiben privat, sonst
-// koennte ein Drittmodul die Navigation umhaengen.
-window.yuvomi = {
-  navigate: shellNavigation.navigate,
-  openSearch: shellNavigation.openSearch,
-  replacePageFab: shellNavigation.replacePageFab,
-  clearSession: shellNavigation.clearSession,
-  takeStartPreferences: shellNavigation.takeStartPreferences,
-  isModuleDisabled: shellModules.isModuleDisabled,
-  moduleOrder: shellModules.moduleOrder,
-  setDisabledModules: shellModules.setDisabledModules,
-  setHiddenModules: shellModules.setHiddenModules,
-  setModuleOrder: shellModules.setModuleOrder,
-  setMobileNavOrder: shellModules.setMobileNavOrder,
-  refreshThirdPartyModules: shellModules.refreshThirdPartyModules,
-  invalidateModuleCounts: shellModules.invalidateModuleCounts,
-  primeModuleCountsFrom: shellModules.primeModuleCountsFrom,
-  applyTheme: shellTheme.applyTheme,
-  setThemeColor: shellTheme.setThemeColor,
-  restoreThemeColor: shellTheme.restoreThemeColor,
-  showToast,
-  // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
-  // utils/toast-show.ts): VOR dem `await` nehmen, als `{ scope }` reichen.
-  feedbackScope,
-};
+// Das Global fuer Drittmodule (MODULES.md, "Talking to the app"): zwei zugesagte Funktionen,
+// die uebrigen abgekuendigt. Der neue Weg ist `context.app`. Beides steht in shell/module-app.ts.
+window.yuvomi = moduleGlobal();
 
 // Legacy-Alias: Drittanbieter-Module unter modules/ wurden ggf. gegen die alte
 // globale API `window.oikos` geschrieben. Ohne diesen Alias würfen ihre Aufrufe

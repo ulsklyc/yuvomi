@@ -15,7 +15,7 @@ import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
 import { bandSegments, isMarkerEvent, markerBandSegments } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
-import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
+import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
@@ -111,8 +111,8 @@ export function renderWeekView(container: HTMLElement) {
         ${days.map((d, i) => `
           <div class="allday-cell" style="grid-column:${i + 2};grid-row:${markerLaneCount + laneCount + 1}">
             ${holidaysOnDay(d).map((h) => `
-              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
-                <span>${esc(h.name)}</span>
+              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+                ${holidayLabelHtml(h)}
               </div>
             `).join('')}
             ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}

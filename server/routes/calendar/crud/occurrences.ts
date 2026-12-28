@@ -41,8 +41,8 @@ import {
   ATTACHMENT_CHANGE_REFUSAL,
   caldavTarget,
   caldavTargetOffered,
-  googleTarget,
-  outlookTarget,
+  googleTargetOffered,
+  outlookTargetOffered,
   serializeEvent,
   sendStorageError,
 } from '../helpers.js';
@@ -63,6 +63,7 @@ import {
   loadVisibleEvent,
   refuseForeignEvent,
   mayEditEventNow,
+  runDeletion,
   attachmentLockedNow,
   sendCalendarOccurrenceError,
 } from './core.ts';
@@ -395,15 +396,15 @@ function stageOccurrenceAttachment(database: any, parsedAttachment: any, body: a
 }
 
 /** Die Ziele einer Folgeserie, nur wenn mitgeschickt. */
-function followingTargets(body: any) {
+function followingTargets(body: any, master: any) {
   const caldavProvided = body.target_caldav_account_id !== undefined
     || body.target_caldav_calendar_url !== undefined;
   const googleProvided = body.target_google_calendar_id !== undefined;
   const outlookProvided = body.target_outlook_account_id !== undefined
     || body.target_outlook_calendar_id !== undefined;
   const vCaldav: any = caldavProvided ? caldavTarget(body) : null;
-  const vGoogle: any = googleProvided ? googleTarget(body) : null;
-  const vOutlook: any = outlookProvided ? outlookTarget(body) : null;
+  const vGoogle: any = googleProvided ? googleTargetOffered(db.get(), body, master) : null;
+  const vOutlook: any = outlookProvided ? outlookTargetOffered(db.get(), body, master) : null;
   return { caldavProvided, googleProvided, outlookProvided, vCaldav, vGoogle, vOutlook };
 }
 
@@ -589,7 +590,7 @@ function registerFollowingUpdateRoute(router: any) {
 
       const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
       const { values: validated } = mutation;
-      const targets = followingTargets(req.body);
+      const targets = followingTargets(req.body, master);
       const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
@@ -748,26 +749,23 @@ function registerOccurrenceDeleteRoutes(router: any) {
   });
 
   router.delete('/:seriesId/occurrences/:recurrenceId/following', validateRequest(), (req: any, res: any) => {
-    try {
-      const seriesId = pathId(req, 'seriesId');
+    const seriesId = pathId(req, 'seriesId');
+    return runDeletion(res, (cloneOptions) => {
       const master = loadVisibleEvent(seriesId, req);
       if (!master) {
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
+        throw new CalendarOccurrenceError(
           'Calendar series not found.',
           { status: 404, code: 'calendar_series_not_found' },
-        ));
+        );
       }
-      if (refuseForeignEvent(req, res, master)) return;
+      if (!mayEditEventNow(req, master)) throw new RefusedAfterUploadError(sendNotOwner);
       truncateSeries(db.get(), {
         seriesId,
         recurrenceId: req.params.recurrenceId,
         actorId: getUserId(req),
         isAdmin: isAdminRequest(req),
+        ...cloneOptions,
       });
-      res.status(204).end();
-    } catch (err) {
-      if (err instanceof CalendarOccurrenceError) return sendCalendarOccurrenceError(res, err);
-      throw err;
-    }
+    }, () => res.status(204).end());
   });
 }

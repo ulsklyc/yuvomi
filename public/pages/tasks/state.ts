@@ -35,6 +35,7 @@ export const state: TaskPageState = {
   users:           [],
   categories:      [],
   allTags:         [],       // [{ tag, count }] für Filterleiste und Vorschläge (#586)
+  syncedLists:     [],       // [{ id, name, account_name }], the reminder lists of the filter sheet (#3800)
   /** Welche Referenzlisten sind gerade NICHT nachweislich frisch?
    *
    *  Zwei Wege dorthin, und beide enden gleich. Erstens der Offline-Cache:
@@ -55,7 +56,7 @@ export const state: TaskPageState = {
    *  Flag erklaerte eine netzfrische Tag-Auffrischung die noch gecachten
    *  Kategorien und Mitglieder fuer autoritativ - und das Beschneiden warf
    *  dann ein Chip weg, das es noch gibt. */
-  metaStale:       { users: false, categories: false, tags: false },
+  metaStale:       { users: false, categories: false, tags: false, syncedLists: false },
   defaultPoints:   0,        // Haushalt-Standard für neue Aufgaben (#578), 0 = aus
   currentUserId:   null,
   isAdmin:         false,    // darf fremde Kommentare entfernen (#734)
@@ -67,11 +68,11 @@ export const state: TaskPageState = {
   // Achse wirken sie ODER, zwischen den Achsen UND. Tags bleiben UND-verknüpft.
   filters:         defaultFilters(),
   groupMode:       'category',   // 'category' | 'due'
-  viewMode:        'list',       // 'list' | 'kanban' | 'history' (resolved at render time)
+  viewMode:        'list',       // 'list' | 'kanban' | 'history' | 'routines' (resolved at render time)
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
   // gefiltert - deshalb ein Cursor und kein Seitenindex.
-  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null },
+  history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null, days: 30, stats: null, statsError: null },
   showFuture:      false,
   subtasksExpandedByDefault: false,
   showCreator:     false,
@@ -218,6 +219,11 @@ export const taskState: TaskModuleState = {
   // --------------------------------------------------------
 
   taskSortables: [],
+  /** Gruppen mit laufender Sicherung: Gruppen-ID -> Lauf (reorder.ts). */
+  orderRuns: new Map(),
+
+  /** Zaehler der Handordnungs-Zuege - aeltere fetchTasks()-Antworten zeichnen nicht darueber. */
+  orderEpoch: 0,
 
   /** Zaehler der Ansichtswechsel - nur der juengste zeichnet (setViewMode). */
   viewSwitchSeq: 0,

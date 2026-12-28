@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
-@layer legacy {
+@layer components {
 
 /* ── Kein Rubber-Banding, kein Body-Scroll ──
  * overflow: hidden NUR auf body - NICHT auf html setzen.
@@ -77,15 +77,10 @@ nav,
     overscroll-behavior-y: contain;
   }
 
-  /* KEINE EIGENE FLAECHE IM HOME-INDICATOR-BEREICH. Hier stand ein
-   * `body::after` (fixed, bottom: 0, Hoehe der unteren Safe-Area, Surface-Grund
-   * mit Blur), gebaut als Fortsetzung einer DECKENDEN Tab-Leiste in die
-   * Safe-Area. Die Leiste ist seit dem Liquid-Glass-Umbau eine transparente
-   * Zone mit schwebender Kapsel, und seit der Inhalt unter ihr laeuft (#1475)
-   * schnitt der Streifen ihn 34px ueber dem Displayrand ab: in der
-   * installierten App ein dunkler Balken unter der Navigation, der Tipps
-   * schluckte. Die Safe-Area gehoert jetzt der Zone `.nav-bottom` als
-   * padding-bottom, darunter scrollt der Inhalt bis zum Rand.
-   * Guard: test:mobile-chrome (3). */
+  /* KEINE EIGENE FLAECHE IM HOME-INDICATOR-BEREICH: die Tab-Leiste ist eine
+   * transparente Zone mit schwebender Kapsel, und der Inhalt laeuft unter ihr
+   * bis zum Rand (#1475). Eine Flaeche dort schnitte ihn 34px ueber dem
+   * Displayrand ab und schluckte Tipps. Die Safe-Area gehoert der Zone
+   * `.nav-bottom` als padding-bottom. Guard: test:mobile-chrome (3). */
 }
-} /* @layer legacy */
+} /* @layer components */

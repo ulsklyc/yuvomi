@@ -6,13 +6,10 @@
  *  - health-tabs.js: HEALTH_ROUTES, HEALTH_AREAS(), getLastHealthRoute-Fallback,
  *    isHealthRoute, die Pfad-Adresse je Bereich und die Umleitung alter
  *    `?tab=`-Adressen (R10 G1)
- *  - Router-Registrierung (Routen, topLevelSection, Shortcut, Nav)
+ *  - Router-Registrierung (Routentabelle, Titel, Shortcut, gezeichnete Nav)
  *  - Modul abschaltbar (Server-Allowlist + Settings-Toggle-Definition)
  *  - i18n-Parität der neuen Keys über ALLE Locales
- *  - Zyklus-Tagebuch-Modal (health.js): Quelltext-Guards ohne DOM/Browser fuer
- *    die Quick-Links-Verhaltenskorrekturen und die neuen Tages-Log-Felder
- *    (Zervixschleim, LH-/Schwangerschaftstest, Intimitaet, Gefuehle) -
- *    siehe Abschnitt am Dateiende.
+ *  - die faellige Partner-Erinnerung als Toast
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +17,8 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
-import { routerSource } from './page-files.js';
+import { one, withShell } from './drawn-app.js';
+import { withStage } from './overview-harness/stage.js';
 import { readFileSync } from './read-source.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -171,44 +169,49 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 });
 
 // --------------------------------------------------------
-// Router-Registrierung (Struktur-Assertions gegen router.ts)
+// Router-Registrierung, an Tabelle, Titel, Taste und gezeichneter Navigation
 // --------------------------------------------------------
-test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
-  const src = routerSource();
-  assert.match(src, /HEALTH_ROUTES\.map\(\(path\) => \(\{[\s\S]*page: '\/pages\/health\/index\.ts'[\s\S]*module: 'health'/);
-  assert.match(src, /ROUTES\.push\(\.\.\.HEALTH_PAGE_ROUTES\)/);
+test('jede Health-Adresse fuehrt auf das Health-Seitenmodul, gehoert zur Sektion /health und heisst im Titel wie das Modul', async () => {
+  await withStage({ globals: { setInterval: () => 0 } }, async (/** @type {any} */ { doc }) => {
+    const { allRoutes } = await import('../public/shell/router/routes.ts');
+    const { topLevelSection, updateBranding } = await import('../public/shell/router/branding.ts');
+    for (const path of HEALTH_ROUTES) {
+      const rows = allRoutes().filter((route) => route.path === path);
+      assert.deepEqual(rows.map((r) => [r.page, r.module, r.requiresAuth]), [['/pages/health/index.ts', 'health', true]], path);
+      assert.equal(topLevelSection(path), '/health', path);
+      // Der Titel kam bis 2026-08-08 aus einer Praefixregel neben der Tabelle (Audit P1-2).
+      doc.title = '';
+      updateBranding(path);
+      assert.match(doc.title, /^nav\.health · /, path);
+    }
+  });
 });
 
-test('router.js: topLevelSection faltet /health/* auf /health', () => {
-  const src = routerSource();
-  assert.match(src, /path\.startsWith\('\/health'\)\) return '\/health'/);
+test('die Tasten g h fuehren in den zuletzt offenen Bereich', async () => {
+  await withStage({ globals: { setInterval: () => 0 } }, async ({ doc }) => {
+    const { initKeyboardShortcuts } = await import('../public/shell/router/shortcuts.ts');
+    /** @type {string[]} */
+    const went = [];
+    /** @type {any} */ (globalThis.window).yuvomi = { navigate: (/** @type {string} */ to) => { went.push(to); } };
+    initKeyboardShortcuts();
+    rememberHealthRoute('/health/meds');
+    for (const key of ['g', 'h']) doc.dispatchEvent(/** @type {any} */ ({ type: 'keydown', key, preventDefault() {} }));
+    assert.deepEqual(went, ['/health/meds']);
+  });
 });
 
-// Der Titel kam bis 2026-08-08 aus einer Praefixregel in routeTitle(). Er steht
-// jetzt an der Route selbst - dieselbe Wahrheit, nur nicht mehr in einer
-// zweiten Liste daneben (Audit P1-2; drei Auth-Routen waren dort durchgefallen).
-// Geprueft wird deshalb die Quelle, nicht mehr die Regel.
-test('router.js: jede /health-Route traegt nav.health als Titel', () => {
-  const src = routerSource();
-  assert.match(src, /HEALTH_ROUTES\.map\([\s\S]{0,200}?titleKey:\s*'nav\.health'/,
-    'die Health-Routen muessen ihren Titel selbst fuehren');
-  assert.match(src, /allRoutes\(\)\.find\(\(route\) => route\.path === path\)\?\.titleKey/,
-    'routeTitle muss den Titel aus ROUTES lesen');
-});
-
-test('router.js: Keyboard-Shortcut g h navigiert ins Gesundheitsmodul', () => {
-  const src = routerSource();
-  assert.match(src, /key: 'g h'[\s\S]*getLastHealthRoute\(\)/);
-});
-
-test('router.js: Nav-Eintrag Gesundheit (Sektion home, Icon heart-pulse)', () => {
-  // Der Eintrag steht in der Navigation, sein ZEICHEN in MODULE_ICON: seit
-  // 2026-08-17 schreibt `navItems()` keinen Icon-Namen mehr auf, sondern holt
-  // ihn aus der einen Zuordnung (nav-icons.js). Beides bleibt geprueft, nur
-  // eben dort, wo es jeweils steht.
-  const src = routerSource();
-  assert.match(src, /path: '\/health',[\s\S]*module: 'health',[\s\S]*section: NAV_SECTION\.people/);
-  assert.match(read('public/nav-icons.ts'), /health:\s+'heart-pulse'/);
+test('Navigation: Gesundheit steht mit ihrem Zeichen bei den Menschen', async () => {
+  await withShell({ width: 1280 }, async ({ app }) => {
+    const { navItems } = await import('../public/shell/router/nav-items.ts');
+    const { NAV_SECTION } = await import('../public/shell/module-order.ts');
+    const entry = navItems().find((/** @type {any} */ item) => item.path === '/health');
+    assert.equal(entry?.module, 'health');
+    assert.equal(entry?.section, NAV_SECTION.people);
+    const links = app.querySelectorAll('.nav-sidebar [data-route="/health"]');
+    assert.equal(links.length, 1, 'ein Eintrag in der Seitenleiste');
+    const { moduleIconEl } = await import('../public/nav-icons.ts');
+    assert.equal(one(/** @type {any} */ (links[0]), 'svg').innerHTML, /** @type {any} */ (moduleIconEl('heart-pulse')).innerHTML, 'das Herz mit der Pulslinie');
+  });
 });
 
 // --------------------------------------------------------
@@ -219,13 +222,9 @@ test('Server-Allowlist: health ist ein toggelbares Modul', () => {
   assert.ok(MODULE_ORDER_RE.test('health'));
 });
 
-test('Settings-Toggle: health in BUILT_IN_MODULES', () => {
-  // Die Liste wohnt seit dem Umzug des Haushalts-Schalters (Critique 2026-08-16)
-  // im geteilten module-order.js - zwei Blaetter lesen sie. Ein `icon` fuehrt
-  // sie seit 2026-08-17 nicht mehr: das war die vierte Abschrift der Zuordnung
-  // Modul -> Zeichen, und die Blaetter holen sie sich aus MODULE_ICON.
-  const src = read('public/shell/module-order.ts');
-  assert.match(src, /\{ id: 'health', labelKey: 'nav\.health' \}/);
+test('Settings-Toggle: health in BUILT_IN_MODULES', async () => {
+  const { BUILT_IN_MODULES } = await import('../public/shell/module-order.ts');
+  assert.deepEqual(BUILT_IN_MODULES.filter((/** @type {any} */ m) => m.id === 'health'), [{ id: 'health', labelKey: 'nav.health' }]);
 });
 
 test('Server-Allowlist: rewards ist toggelbar/sortierbar (Backend-Parität zur Nav)', () => {
@@ -261,34 +260,34 @@ test('i18n: nav.health, shortcuts.goHealth und health.* in allen Locales', () =>
 });
 
 // --------------------------------------------------------
-// Zyklus-Tagebuch-Modal (health.js): Quelltext-Guards, kein DOM/Browser
-// --------------------------------------------------------
-// Dieselbe Technik wie oben (Regex gegen den rohen Quelltext), diesmal gegen
-// public/pages/health.js. Das eigentliche Verhalten wurde manuell im Browser
-// verifiziert - diese Guards verhindern nur, dass eine
-// spaetere, unbeabsichtigte Aenderung den jeweiligen Fix wieder einreisst,
-// ohne dass eine gruene Suite das meldet.
-
-
-// --------------------------------------------------------
 // Partner-Erinnerung im Client
 // --------------------------------------------------------
 
-test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_anchor_kind/cycle_owner_name', () => {
-  const remindersJs = read('public/reminders.ts');
-  const fn = remindersJs.match(/function cycleReminderBody[\s\S]*?\n}\n/)?.[0];
-  assert.ok(fn, 'cycleReminderBody() nicht gefunden');
-  assert.match(fn, /cycle_anchor_kind === 'partner_period'/, 'muss den Partner-Anker erkennen');
-  assert.match(fn, /health\.cycle\.status\.partnerNextPeriod\b/, 'muss die partnerNextPeriod-Übersetzung nutzen, wenn der Name bekannt ist');
-  assert.match(fn, /cycle_owner_name/, 'muss den Namen des Zyklus-Eigentümers verwenden');
-  assert.match(fn, /health\.cycle\.status\.partnerNextPeriodNeutral/, 'muss einen neutralen Fallback nennen, wenn der Name fehlt - nie faelschlich die eigene "Naechste Periode"');
+test('die faellige Partner-Erinnerung nennt den Zyklus der anderen, nie den eigenen', async () => {
+  const due = (/** @type {number} */ id, /** @type {object} */ more) => ({ id, entity_type: 'cycle_period', entity_id: id, entity_title: '2026-10-08', ...more });
+  const pending = [
+    due(1, { cycle_anchor_kind: 'partner_period', cycle_owner_name: 'Alex' }),
+    due(2, { cycle_anchor_kind: 'partner_period', cycle_owner_name: null }),
+    due(3, { cycle_anchor_kind: 'period' }),
+  ];
+  await withStage({ globals: { setInterval: () => 0, clearInterval: () => {} } }, async ({ doc }) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="toast-container-polite"></div>');
+    /** @type {any} */ (globalThis).__apiStub = { get: async () => ({ data: pending }), patch: async () => ({}) };
+    const { init, stop } = await import('../public/reminders.ts');
+    try {
+      init();
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+      const text = (/** @type {number} */ id) => one(doc.body, `[data-reminder-id="${id}"]`).textContent;
+      assert.match(text(1), /health\.cycle\.status\.partnerNextPeriod\{[^}]*"name":"Alex"/, 'mit Namen');
+      assert.match(text(2), /health\.cycle\.status\.partnerNextPeriodNeutral/, 'ohne Namen neutral');
+      assert.match(text(3), /health\.cycle\.status\.nextPeriod/, 'die eigene');
+      for (const id of [1, 2]) assert.doesNotMatch(text(id), /status\.nextPeriod/, 'nie als die eigene');
+    } finally {
+      stop();
+      delete /** @type {any} */ (globalThis).__apiStub;
+    }
+  });
 });
-
-// --------------------------------------------------------
-// Komponenten-Kanon (Runde 5, 2026-09-26): Kopf-Pille, Dialogfuss, Lesemass,
-// Radius-Skala. Der Ratchet in test:control-dialect zaehlt die Abweichler
-// app-weit; diese Guards halten, was er nicht sieht - die Verdrahtung.
-// --------------------------------------------------------
 
 // --------------------------------------------------------
 // R14 P3/P6: Personenwahl in den Kopf, Heute vor die Bereichsliste
@@ -1111,13 +1110,14 @@ test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserh
   });
 });
 
-test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne Versatz, schmal mit Richtung', async () => {
+test('R16: der Bereichswechsel blendet - in der Spalte am Panel, schmal am Scrollport und mit Richtung (#2361)', async () => {
   const { update } = await import('../public/pages/health/index.ts');
   // Der Loader leitet swapContent() an __motionStub: Host und Richtung je Wechsel.
   const blenden = /** @type {[FakeEl, number][]} */ ([]);
   const vorher = /** @type {TestGlobals} */ (globalThis).__motionStub;
-  // Nur die Panels der Gesundheit: der Master-Detail-Baustein blendet seine Spalte selbst.
-  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
+  // Nur Panels und Scrollport der Gesundheit: der Master-Detail-Baustein blendet seine
+  // Spalte selbst. Schmal laeuft der Wechsel ueber swapRegion().
+  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if ((name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) || (name === 'swapRegion' && host?.getAttribute?.('data-scroll-port') === 'health')) blenden.push([host, opts?.direction ?? 0]); };
   try {
     for (const [breite, hinein] of [[1280, 0], [390, 1]]) {
       blenden.length = 0;
@@ -1131,17 +1131,21 @@ test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne
           await zug();
         };
         const panel = (/** @type {string} */ pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
+        const traeger = (/** @type {string} */ pfad) => (breite === 390 ? container.querySelector('[data-scroll-port="health"]') : panel(pfad));
         assert.equal(blenden.length, 0, `${breite}: der erste Aufbau blendet nicht`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, `${breite}: der Wechsel blendet einmal`);
-        assert.ok(blenden[0][0] === panel('/health/vitals'), `${breite}: am neuen Panel`);
+        assert.ok(blenden[0][0] === traeger('/health/vitals'), `${breite}: ${breite === 390 ? 'am Scrollport' : 'am neuen Panel'}`);
         assert.equal(blenden[0][1], hinein, `${breite}: ${hinein ? 'eine Ebene tiefer gleitet hinein' : 'die Detailspalte blendet nur'}`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, 'dieselbe Auswahl ist kein Wechsel');
         await gehe('/health/labs');
         assert.equal(blenden.length, 2, `${breite}: Bereich zu Bereich blendet auch`);
-        assert.ok(blenden[1][0] === panel('/health/labs'));
+        assert.ok(blenden[1][0] === traeger('/health/labs'));
         assert.equal(blenden[1][1], 0, 'zwischen zwei Bereichen nur Deckkraft');
+        await gehe('/health');
+        assert.equal(blenden.length, 3, `${breite}: zurueck blendet auch`);
+        assert.equal(blenden[2][1], breite === 390 ? -1 : 0, `${breite}: zurueck in der Gegenrichtung, in der Spalte nur Deckkraft`);
         assert.equal(container.querySelectorAll('.health-panel--entering').length, 0);
       });
     }

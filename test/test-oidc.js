@@ -187,6 +187,11 @@ function buildOidcTestDb({ withAdmin = false } = {}) {
       value      TEXT NOT NULL,
       is_primary INTEGER NOT NULL DEFAULT 0
     );
+    -- Das Loesen beendet die anderen Zugaenge des Kontos (invalidateUserSessions).
+    CREATE TABLE sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at INTEGER NOT NULL);
+    CREATE TABLE api_tokens (kind TEXT, subject_user_id INTEGER, revoked_at TEXT);
+    CREATE TABLE device_pairing_codes (user_id INTEGER, used_at TEXT);
+    CREATE TABLE password_resets (user_id INTEGER);
   `);
   // Der Verlauf der Anmeldemethoden (#3002): Verknuepfen und Loesen schreiben
   // dorthin. Aus der echten Migration, keine Handkopie.
@@ -207,10 +212,10 @@ function buildOidcTestDb({ withAdmin = false } = {}) {
 // vorbereitet: OHNE Passwort (`$oidc$`). Nur so eines verknuepft ueber die
 // Adresse (GHSA-6pmj-w42g-g6qv); `{ password: true }` legt ein Konto mit
 // Passwort an, dessen Adresse das Mitglied selbst pflegt.
-function addLocalUserWithEmail(db, username, email, { password = false } = {}) {
+function addLocalUserWithEmail(db, username, email, { password = false, role = 'member' } = {}) {
   const { lastInsertRowid: userId } = db.prepare(
-    'INSERT INTO users (username, display_name, password_hash) VALUES (?, ?, ?)',
-  ).run(username, username, password ? '$2b$12$fakehash' : '$oidc$');
+    'INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, ?)',
+  ).run(username, username, password ? '$2b$12$fakehash' : '$oidc$', role);
   db.prepare(
     'INSERT INTO contacts (name, email, family_user_id) VALUES (?, ?, ?)',
   ).run(username, email, userId);
@@ -249,9 +254,9 @@ test('verknüpft bestehenden Account bei verifizierter E-Mail (email_verified=tr
   assert(user.oidc_sub === 'link-sub-003', `oidc_sub nicht gesetzt: ${user.oidc_sub}`);
 });
 
-test('verknüpft auch über sekundäre contact_emails-Adresse', () => {
+test('verknüpft über eine weitere Adresse (contact_emails) nur ein Admin-Konto', () => {
   const db = buildOidcTestDb();
-  const userId = addLocalUserWithEmail(db, 'cora', 'cora.primary@example.com');
+  const userId = addLocalUserWithEmail(db, 'cora', 'cora.primary@example.com', { role: 'admin' });
   const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(userId);
   db.prepare("INSERT INTO contact_emails (contact_id, label, value, is_primary) VALUES (?, 'work', ?, 0)")
     .run(contact.id, 'cora.work@example.com');
@@ -260,6 +265,13 @@ test('verknüpft auch über sekundäre contact_emails-Adresse', () => {
   const count = db.prepare('SELECT count(*) as n FROM users').get();
   assert(count.n === 1, 'Sekundär-E-Mail muss verknüpfen, nicht neu anlegen');
   assert(user.id === userId, `Falscher User verknüpft: ${user.id}`);
+
+  // Bei einem Mitglied hat die Person sie selbst eingetragen: kein Beweis.
+  const db2 = buildOidcTestDb({ withAdmin: true });
+  const memberId = addLocalUserWithEmail(db2, 'carl', 'carl@example.com');
+  db2.prepare("INSERT INTO contact_emails (contact_id, label, value) VALUES ((SELECT id FROM contacts WHERE family_user_id = ?), 'work', 'cora.work@example.com')").run(memberId);
+  const other = findOrCreateOidcUser(db2, userinfo);
+  assert(other.id !== memberId, 'Die weitere Adresse eines Mitglieds verknuepft nicht');
 });
 
 test('matcht E-Mail case-insensitiv', () => {
@@ -280,7 +292,7 @@ test('verknüpft auch, wenn die gespeicherte Adresse Leerraum traegt (primaer un
   assert(primary.id === primaryId, `Primaere Adresse mit Leerraum verfehlt: ${primary.id} statt ${primaryId}`);
 
   const db2 = buildOidcTestDb();
-  const secId = addLocalUserWithEmail(db2, 'ella', 'ella.primary@example.com');
+  const secId = addLocalUserWithEmail(db2, 'ella', 'ella.primary@example.com', { role: 'admin' });
   const contact = db2.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(secId);
   db2.prepare("INSERT INTO contact_emails (contact_id, label, value, is_primary) VALUES (?, 'work', ?, 0)")
     .run(contact.id, ' ella.work@example.com  ');
@@ -910,7 +922,7 @@ test('#3002: die stille Verknuepfung ueber die Adresse steht im Verlauf', () => 
   const user = findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' },
     { userAgent: 'Mozilla/5.0 (Macintosh)' });
   assert(user.id === localId);
-  deepStrictEqual(signInChangesOf(db, localId), [{ kind: 'oidc_linked', actor: 'self', device: 'macOS' }]);
+  deepStrictEqual(signInChangesOf(db, localId), [{ kind: 'oidc_linked', actor: 'self', device: 'Apple' }]);
   // Die naechste Anmeldung findet das Konto ueber den sub - kein zweiter Eintrag.
   findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' });
   strictEqual(signInChangesOf(db, localId).length, 1);

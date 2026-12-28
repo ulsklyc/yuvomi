@@ -3,6 +3,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
+import { accountKey } from '/utils/account-storage.ts';
 import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import type { Task, TaskFilters } from './types.ts';
@@ -109,25 +110,23 @@ export function setGroupMode(container: HTMLElement, mode: string) {
 }
 
 // „Mir zugewiesen" ist ein Schnellzugriff auf den assigned_to-Filter mit der
-// eigenen User-ID. Wird pro Gerät gemerkt und beim Laden aus dem gespeicherten
+// eigenen User-ID. Wird je Konto gemerkt und beim Laden aus dem gespeicherten
 // assigned_to-Wert (== eigene ID) abgeleitet, damit Panel-Auswahl und Chip synchron bleiben.
 export function isAssignedToMe() {
   return state.currentUserId != null && hasFilter('assigned_to', state.currentUserId);
 }
 
 /**
- * „Mir zugewiesen" pro Geraet wiederherstellen (setzt assigned_to auf die eigene ID).
+ * „Mir zugewiesen" je Konto wiederherstellen (setzt assigned_to auf die eigene ID).
  *
- * NICHT AM WANDTABLETT (#1808). Der Schluessel liegt im Browser, nicht am
- * Konto: wer am selben Geraet vorher als Mensch angemeldet war, hinterlaesst
- * ihn, und das Koppeln raeumt ihn nicht weg. Am Display hiesse „mir" das
- * Display-Konto - die Liste bliebe leer. Er wird hier UEBERGANGEN statt
- * geloescht: meldet sich am Geraet wieder ein Mensch an, gilt seine Wahl weiter.
+ * NICHT AM WANDTABLETT (#1808): dort hiesse „mir" das Display-Konto - die Liste
+ * bliebe leer.
  */
 export function restoreAssignedToMe() {
   if (actingAsDisplay()) return;
   try {
-    if (state.currentUserId != null && localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1') {
+    const key = accountKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+    if (key && localStorage.getItem(key) === '1') {
       if (!hasFilter('assigned_to', state.currentUserId)) {
         state.filters.assigned_to = [...state.filters.assigned_to, String(state.currentUserId)];
       }
@@ -136,10 +135,11 @@ export function restoreAssignedToMe() {
 }
 
 export function persistAssignedToMe() {
-  // Am Display nie schreiben: der Filter ist dort nie gesetzt, das erste Laden
-  // schriebe '0' ueber die Wahl des Menschen, die oben stehen bleiben soll.
+  // Am Display nie schreiben: der Filter ist dort nie gesetzt.
   if (actingAsDisplay()) return;
-  try { localStorage.setItem(ASSIGNED_TO_ME_KEY, isAssignedToMe() ? '1' : '0'); } catch {}
+  const key = accountKey(ASSIGNED_TO_ME_KEY, state.currentUserId);
+  if (!key) return;
+  try { localStorage.setItem(key, isAssignedToMe() ? '1' : '0'); } catch {}
 }
 
 /** Ist dieser Tag gerade gefiltert? Schreibweise zählt dabei nicht. */
@@ -180,6 +180,7 @@ export function normalizeFilterSet(f: Record<string, any> = {}): TaskFilters {
     assigned_to: asList(f.assigned_to),
     category:    asList(f.category),
     tags:        asList(Array.isArray(f.tags) ? f.tags : (f.tag ? [f.tag] : [])),
+    synced_list: asList(f.synced_list),
     creator:     creator ? Number(creator) : null,
   };
 }
@@ -213,8 +214,10 @@ export async function toggleValueFilter(key: string, value: unknown, container: 
  * noch nicht geladene Tags) haette die Chips fuer immer entfernt.
  */
 export function storedRecentFilters(): TaskFilters[] {
+  const key = accountKey(RECENT_FILTERS_KEY, state.currentUserId);
+  if (!key) return [];
   try {
-    return JSON.parse(localStorage.getItem(RECENT_FILTERS_KEY) ?? '[]').map(normalizeFilterSet);
+    return JSON.parse(localStorage.getItem(key) ?? '[]').map(normalizeFilterSet);
   } catch { return []; }
 }
 
@@ -262,6 +265,7 @@ export function getRecentFilters(): TaskFilters[] {
   const stale = state.metaStale;
   const knownCategories = stale.categories ? null : new Set(state.categories.map((c) => c.key));
   const knownTags       = stale.tags       ? null : new Set(state.allTags.map((entry) => entry.tag.toLowerCase()));
+  const knownLists      = stale.syncedLists ? null : new Set(state.syncedLists.map((list) => String(list.id)));
   const knownUsers      = stale.users      ? null : new Set(state.users.map((u) => String(u.id)));
   // Ersteller bleibt ein Ersteller, auch wenn das Mitglied deaktiviert wurde -
   // `/tasks/meta/options` nennt nur AKTIVE Mitglieder, aber die Aufgaben eines
@@ -281,6 +285,7 @@ export function getRecentFilters(): TaskFilters[] {
       // Tag-Vergleich kleingeschrieben, wie ueberall sonst in dieser Datei
       // (`hasTagFilter`): der Server behaelt die Schreibweise des Anlegens.
       tags:        knownTags ? f.tags.filter((tag) => knownTags.has(String(tag).toLowerCase())) : f.tags,
+      synced_list: knownLists ? f.synced_list?.filter((id) => knownLists.has(id)) : f.synced_list,
       creator:     knownUsers && f.creator != null
         && !knownUsers.has(String(f.creator)) && !knownCreators.has(String(f.creator))
         ? null : f.creator,
@@ -288,7 +293,7 @@ export function getRecentFilters(): TaskFilters[] {
     // Ein Set, von dem nichts uebrig bleibt, ist kein Chip mehr. Es bliebe
     // sonst als leere Pille stehen und setzte beim Klick alle Filter zurueck.
     .filter((f) => f.status.length || f.priority.length || f.assigned_to.length
-      || f.category.length || f.tags.length || f.creator);
+      || f.category.length || f.tags.length || f.synced_list?.length || f.creator);
 
   // Und was nach dem Beschneiden gleich AUSSIEHT, ist auch gleich: „Offen +
   // Garten" faellt mit „Offen" zusammen, sobald es Garten nicht mehr gibt.
@@ -346,14 +351,16 @@ function recentFilterKey(f: TaskFilters) {
   // Ersteller ist eine Achse mit einem Wert statt mehreren (#2451) - kein
   // `axis()` noetig, aber mit in der Struktur, sonst faellt "Offen + von Max"
   // mit "Offen" zusammen.
-  return JSON.stringify([...[f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis), f.creator ?? null]);
+  return JSON.stringify([...[f.status, f.priority, f.assigned_to, f.category, f.tags, f.synced_list ?? []].map(axis), f.creator ?? null]);
 }
 
 export function saveRecentFilter(filters: TaskFilters) {
   const set = normalizeFilterSet(filters);
-  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length && !set.creator) return;
+  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length && !set.synced_list?.length && !set.creator) return;
   const key = recentFilterKey(set);
   const recent = storedRecentFilters().filter((f) => recentFilterKey(f) !== key);
   recent.unshift(set);
-  try { localStorage.setItem(RECENT_FILTERS_KEY, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX))); } catch {}
+  const storageKey = accountKey(RECENT_FILTERS_KEY, state.currentUserId);
+  if (!storageKey) return;
+  try { localStorage.setItem(storageKey, JSON.stringify(recent.slice(0, RECENT_FILTERS_MAX))); } catch {}
 }

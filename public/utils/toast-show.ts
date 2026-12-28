@@ -1,6 +1,7 @@
 /**
  * Modul: Toast anzeigen
- * Zweck: showToast - die EINE Rueckmeldungsflaeche der App (window.yuvomi.showToast).
+ * Zweck: showToast - die EINE Rueckmeldungsflaeche der App. Eigener Code importiert sie;
+ *        window.yuvomi.showToast (public/router.ts) ist dieselbe Funktion fuer Drittmodule.
  *        Aus dem Router hierher gezogen (Re-Critique 2026-09-28), damit ihr
  *        Verhalten ohne Browser pruefbar ist: test/test-toast-show.js.
  * Abhaengigkeiten: i18n.js, utils/toast-surface.ts, utils/swipe-dismiss.ts

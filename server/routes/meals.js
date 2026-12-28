@@ -11,7 +11,7 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, mealWeekday, datesForTemplateInRange } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource, shoppingNameKey } from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
@@ -97,6 +97,53 @@ function insertMealIngredients(mealId, ingredients) {
 
   for (const ing of ingredients) {
     insertIng.run(mealId, ing.name, ing.quantity, ing.category || 'Sonstiges');
+  }
+}
+
+/**
+ * Gives a meal these ingredients. One that stays keeps its row, so an undo still
+ * open on it finds it by id (#3814), and its mark: the dialog sends every
+ * ingredient again, and an unmarked one would raise the list twice (#2877).
+ *
+ * The rows are shown by id. A renamed one takes the free row at its place; where
+ * the new order needs a row between two that has none, all are written anew and
+ * only the marks stay, by name.
+ * @param {number} mealId
+ * @param {{ name: string, quantity: string | null, category: string }[]} ingredients  of sanitizedIngredients()
+ */
+function replaceMealIngredients(mealId, ingredients) {
+  /** @type {{ id: number, name: string, on_shopping_list: number }[]} */
+  const present = db.get().prepare('SELECT id, name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(mealId);
+  const old = present.map((row) => ({ id: row.id, key: shoppingNameKey(row.name), marked: row.on_shopping_list, free: true }));
+  /** @type {{ ing: typeof ingredients[number], id: number | null, marked: number }[]} */
+  const rows = ingredients.map((ing) => {
+    const same = old.find((row) => row.free && row.key === shoppingNameKey(ing.name));
+    if (same) same.free = false;
+    return { ing, id: same?.id ?? null, marked: same?.marked ?? 0 };
+  });
+
+  let last = 0;
+  const inPlace = rows.every((row, i) => {
+    const next = rows.slice(i + 1).find((later) => later.id !== null)?.id ?? Infinity;
+    if (row.id === null) {
+      const slot = old.find((o) => o.free && o.id > last && o.id < next);
+      if (!slot) return next === Infinity;
+      slot.free = false;
+      row.id = slot.id;
+    }
+    const ascending = row.id > last;
+    last = row.id;
+    return ascending;
+  });
+
+  const keep = new Set(inPlace ? rows.map((row) => row.id) : []);
+  const remove = db.get().prepare('DELETE FROM meal_ingredients WHERE id = ?');
+  for (const row of old) if (!keep.has(row.id)) remove.run(row.id);
+  const update = db.get().prepare('UPDATE meal_ingredients SET name = ?, quantity = ?, category = ?, on_shopping_list = ? WHERE id = ?');
+  const insert = db.get().prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list) VALUES (?, ?, ?, ?, ?)');
+  for (const { ing, id, marked } of rows) {
+    if (keep.has(id) && id !== null) update.run(ing.name, ing.quantity, ing.category, marked, id);
+    else insert.run(mealId, ing.name, ing.quantity, ing.category, marked);
   }
 }
 
@@ -711,11 +758,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         }
 
         const instances = db.get().prepare('SELECT id FROM meals WHERE recurrence_template_id = ?').all(templateId);
-        const deleteIng  = db.get().prepare('DELETE FROM meal_ingredients WHERE meal_id = ?');
-        for (const inst of instances) {
-          deleteIng.run(inst.id);
-          insertMealIngredients(inst.id, cleanIngredients);
-        }
+        for (const inst of instances) replaceMealIngredients(inst.id, cleanIngredients);
       }
     });
 
@@ -933,7 +976,7 @@ function requireShoppingWrite(req, res, next) {
  * POST /api/v1/meals/:id/to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
  * Body: { listId: number, category?: string }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
  * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
@@ -968,10 +1011,10 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
   const result = withTx(db.get(), () => {
     const { rows } = mealPlanSource(db.get(), { mealId });
     if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });
@@ -980,7 +1023,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
  * POST /api/v1/meals/week-to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer ganzen Woche auf eine Einkaufsliste übernehmen.
  * Body: { listId, week: YYYY-MM-DD, category? }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) mit den Rezept-Mahlzeiten der Woche (ihre Zutaten werden wie
  * beim Einzel-Transfer materialisiert) und unter der Dublettenregel der Kueche.
@@ -1011,10 +1054,10 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
   const result = withTx(db.get(), () => {
     const { rows } = mealPlanSource(db.get(), { from, to });
     if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });
