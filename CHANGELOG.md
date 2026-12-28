@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **The Docker image starts faster.** The image now carries Node's compiled form of the server, made
+  once when it is built, so a start no longer translates and compiles every file again.
+  Installations without Docker start as before.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands

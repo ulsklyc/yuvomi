@@ -69,6 +69,17 @@ COPY server/ ./server/
 COPY public/ ./public/
 COPY scripts/check-runtime-deps.mjs ./scripts/
 
+# Node übersetzt sonst bei jedem Start alle Module neu und entfernt dabei die
+# Typen der .ts-Dateien. Der Cache entsteht einmal hier und wird zur Laufzeit nur
+# gelesen: er gehört root, und Node schreibt ihn mit 0600, daher das chmod.
+# PORTABLE hält die Nutzer-ID aus dem Verzeichnisnamen - gebaut als root, gelesen
+# von node oder einer beliebigen ID. Scheitert der Lauf, baut das Image trotzdem
+# und startet nur so schnell wie ohne Cache.
+ENV NODE_COMPILE_CACHE=/app/.compile-cache NODE_COMPILE_CACHE_PORTABLE=1
+COPY scripts/warm-compile-cache.mjs ./scripts/
+RUN timeout 300 node scripts/warm-compile-cache.mjs || echo "compile cache not filled"; \
+    rm -rf /tmp/yuvomi-warm-*; mkdir -p /app/.compile-cache && chmod -R a+rX /app/.compile-cache
+
 # Daten-Volume-Verzeichnisse anlegen (Permissions werden zur Laufzeit gesetzt)
 RUN mkdir -p /data /backups /app/modules /documents
 

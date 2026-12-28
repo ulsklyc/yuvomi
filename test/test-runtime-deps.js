@@ -219,3 +219,36 @@ test('the Dockerfile runs the check in the build stage right after the productio
   assert.notEqual(reincluded, -1, '.dockerignore must let the check script into the build context');
   assert.ok(excluded === -1 || reincluded > excluded, 'the exception must come after the scripts/ exclusion');
 });
+
+test('the image build fills a compile cache that the runtime user can read, and leaves nothing else', () => {
+  const tmp = tempDir('warm-cache');
+  const cache = join(tmp, 'cache');
+  const work = join(tmp, 'tmp');
+  mkdirSync(work);
+  const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'warm-compile-cache.mjs')], {
+    encoding: 'utf8',
+    timeout: 60_000,
+    // No dist/ in this checkout: the image has one, the suite must not need it.
+    env: { ...process.env, TMPDIR: work, YUVOMI_DEV_FRONTEND: 'vite', NODE_COMPILE_CACHE: cache, NODE_COMPILE_CACHE_PORTABLE: '1' },
+  });
+  assert.equal(run.status, 0, `stdout: ${run.stdout} stderr: ${run.stderr}`);
+  const [versionDir] = readdirSync(cache);
+  // Portable: no user id in the name, so root's build serves the node user.
+  assert.doesNotMatch(versionDir, new RegExp(`-${process.getuid?.()}$`));
+  assert.ok(readdirSync(join(cache, versionDir)).length > 100, 'the server module graph is in the cache');
+  assert.deepEqual(readdirSync(work), [], 'no database, secrets or lock is left behind');
+});
+
+test('the Dockerfile fills the compile cache in the runtime stage and opens it for reading', () => {
+  const dockerfile = readFileSync(join(ROOT, 'Dockerfile'), 'utf8');
+  const runtime = dockerfile.slice(dockerfile.lastIndexOf('\nFROM '));
+  const env = runtime.indexOf('\nENV NODE_COMPILE_CACHE=/app/.compile-cache NODE_COMPILE_CACHE_PORTABLE=1\n');
+  const server = runtime.indexOf('\nCOPY server/ ./server/\n');
+  const script = runtime.indexOf('\nCOPY scripts/warm-compile-cache.mjs ./scripts/\n');
+  const warm = runtime.indexOf('node scripts/warm-compile-cache.mjs');
+  assert.ok(env !== -1 && server !== -1 && script !== -1 && warm > env && warm > server && warm > script);
+  // Node writes cache files as 0600; the server runs as another user than the build.
+  assert.match(runtime.slice(warm), /chmod -R a\+rX \/app\/\.compile-cache/);
+  const ignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8').split('\n').map((l) => l.trim());
+  assert.ok(ignore.indexOf('!scripts/warm-compile-cache.mjs') > ignore.indexOf('scripts/'));
+});
