@@ -184,7 +184,7 @@ function takeFromPantryPath() {
 export function recipesPaths() {
   return withCaseReasons('recipes', CASE_REASONS, {
     '/api/v1/recipes': {
-      get: op({ summary: 'List recipes', tag: 'Recipes', description: `${PANTRY_MATCH_FIELDS} They name a product and stock of the \`pantry\` module although this path belongs to \`meals\`, so all five ingredient fields and \`cookability\` are \`null\` for a member whose pantry access is \`none\` and for a token that carries no pantry scope - the ingredient itself stays, simply unmatched and without stock info.` }),
+      get: op({ summary: 'List recipes', tag: 'Recipes', description: `${PANTRY_MATCH_FIELDS} They name a product and stock of the \`pantry\` module although this path belongs to \`meals\`, so all five ingredient fields and \`cookability\` are \`null\` for a member whose pantry access is \`none\` and for a token that carries no pantry scope - the ingredient itself stays, simply unmatched and without stock info. An ingredient also carries \`group_title\`, the heading of the group that starts with it, or \`null\`; only the sync of a recipe provider sets it, and a write ignores it.` }),
       post: op({
         summary: 'Create recipe',
         tag: 'Recipes',

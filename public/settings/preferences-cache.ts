@@ -20,6 +20,13 @@ type WidgetPreference = { id: string; visible: boolean; order: number; size?: st
  * defaults: server/settings/registry.ts). Every field is optional: a wall display gets only
  * the display part. An answer without `data` is a failed load (#3553), not `{}`.
  */
+export type HolidayExtraRegion = {
+  country: string;
+  subdivision: string | null;
+  group: string | null;
+  color: string;
+};
+
 export type Preferences = {
   visible_meal_types?: string[];
   meal_type_names?: Record<string, string>;
@@ -84,6 +91,7 @@ export type Preferences = {
   holiday_show_school?: boolean;
   holiday_public_color?: string;
   holiday_school_color?: string;
+  holiday_extra_regions?: HolidayExtraRegion[];
   holiday_last_sync?: string | null;
   screensaver_enabled?: boolean;
 };

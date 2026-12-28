@@ -48,12 +48,18 @@ import {
   ensureHolidayLayerSelection,
   isHolidayCountryResolved,
   groupLookupAfterSubdivisions,
+  hasHolidayRegion,
+  holidayRegionKey,
+  holidayRegionLabel,
+  pickNextHolidayRegionColor,
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar/holiday-place.ts';
-import { createSchoolAvailabilityUpdater } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { bindHolidays, createSchoolAvailabilityUpdater, holidaysSection } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { draw } from '../public/utils/lit-draw.ts';
+import { apiStub, installGlobals, settle, withStage } from './overview-harness/stage.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { selectBudget, selectUnits } from './select-budget.js';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
@@ -1512,6 +1518,29 @@ test('holiday sync enables public holidays when every layer is disabled', () => 
   });
 });
 
+test('#3786: extra holiday region helpers deduplicate, label and pick unused colours', () => {
+  assert.equal(holidayRegionKey({ country: 'DE', subdivision: 'DE-BY', group: null }), 'DE|DE-BY|');
+  assert.equal(holidayRegionKey({ country: 'BE', subdivision: null, group: 'BE-FR' }), 'BE||BE-FR');
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-BY', group: null },
+  ), true);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-NW', group: null },
+  ), false);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'BE', subdivision: null, group: 'BE-FR' }],
+    { country: 'BE', subdivision: null, group: 'BE-NL' },
+  ), false);
+  assert.equal(pickNextHolidayRegionColor(['#ff3b30', '#34c759'], ['#FF3B30', '#34C759', '#0066CC']), '#0066CC');
+  assert.equal(pickNextHolidayRegionColor(['#FF3B30', '#34C759'], ['#FF3B30', '#34C759']), '#FF3B30');
+  const countries = [{ isoCode: 'DE', name: 'Deutschland' }, { isoCode: 'AT', name: 'Österreich' }];
+  assert.equal(holidayRegionLabel({ country: 'DE', subdivision: 'DE-BY', group: null }, countries), 'Deutschland · DE-BY');
+  assert.equal(holidayRegionLabel({ country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS' }, countries), 'CH · CH-BE · CH-BE-VS');
+  assert.equal(holidayRegionLabel({ country: 'AT', subdivision: null, group: null }, countries), 'Österreich');
+});
+
 test('#965: school holidays are available unless the country entry says otherwise', () => {
   const countries = [
     { isoCode: 'DE', name: 'Germany' },
@@ -1605,6 +1634,113 @@ test('#965 Review: ein bewusster Klick im entsperrten Zustand ueberlebt den naec
   apply(HOLIDAY_TEST_COUNTRIES, 'DE');
   assert.equal(c.showSchool.checked, false,
     'gemerkt wird der Stand VOR dem Sperren - nicht ein aelterer, laengst verworfener');
+});
+
+/**
+ * The holiday form as the sheet draws and wires it, on a stage in Node.
+ * @param {Record<string, unknown>} stored
+ * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void> }) => Promise<void>} fn
+ */
+async function withHolidayForm(stored, fn) {
+  await withStage({}, async ({ doc }) => {
+    /** @type {any[]} */
+    const written = [];
+    const { stub } = apiStub({
+      get: (path) => {
+        if (path.endsWith('/countries')) return { data: [...HOLIDAY_TEST_COUNTRIES, { isoCode: 'GB', name: 'United Kingdom', schoolHolidays: false }] };
+        return { data: path.includes('/subdivisions/GB') ? [{ isoCode: 'GB-SCT', name: 'Scotland' }] : [] };
+      },
+      put: (_path, body) => { written.push(body); return { data: {} }; },
+    });
+    /** @type {any} */
+    let dialog = null;
+    const restore = installGlobals({
+      __apiStub: stub,
+      __openModal: (/** @type {any} */ config) => {
+        dialog = doc.createElement('div');
+        config.mount(dialog);
+        config.onSave(dialog, { signal: new AbortController().signal });
+      },
+    });
+    try {
+      const preferences = /** @type {any} */ ({
+        holiday_show_public: true, holiday_show_school: true, holiday_public_color: '#FF3B30', holiday_school_color: '#34C759', ...stored,
+      });
+      const sheet = /** @type {any} */ (doc.createElement('div'));
+      /** @type {any} */ (doc.body).append(sheet);
+      draw(sheet, holidaysSection(preferences));
+      await bindHolidays(sheet, preferences);
+      await settle();
+      const node = (/** @type {string} */ sel) => sheet.querySelector(sel);
+      await fn({
+        node,
+        choose: async (country) => {
+          node('#holiday-country').value = country;
+          node('#holiday-country').dispatchEvent({ type: 'change' });
+          await settle();
+        },
+        save: async () => {
+          written.length = 0;
+          node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+          return written[0];
+        },
+        addExtra: async (country) => {
+          node('#holiday-extra-add-btn').click();
+          dialog.querySelector('#holiday-extra-country').value = country;
+          dialog.querySelector('#holiday-extra-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+        },
+        removeExtra: async () => { node('[data-extra-remove="0"]').click(); await settle(); },
+      });
+    } finally {
+      restore();
+    }
+  });
+}
+
+const DE_BY = { country: 'DE', subdivision: 'DE-BY', group: null, color: '#0066CC' };
+
+test('a primary country without school holidays leaves the switch to a further region that has them (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const school = form.node('#holiday-show-school');
+    assert.deepEqual([school.checked, school.disabled], [true, false], 'opened');
+    assert.equal(form.node('#holiday-school-unavailable-hint').hidden, false, 'the line still speaks of the primary country');
+    assert.equal((await form.save()).holiday_show_school, true, 'saving must not turn off the school holidays of the further region');
+  });
+});
+
+test('changing the primary country to one without school holidays keeps the setting of a further region (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.deepEqual([body.holiday_country, body.holiday_show_school], ['US', true]);
+    // Scotland and the others are no missing choice: there are no school holidays to miss.
+    await form.choose('GB');
+    assert.equal(form.node('#holiday-school-region-hint').hidden, true);
+  });
+});
+
+test('saving while the switch is locked leaves the stored value, so a region added afterwards shows what is stored (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.equal(body.holiday_country, 'US');
+    assert.ok(!('holiday_show_school' in body), 'an empty box behind a lock is no choice');
+    await form.addExtra('DE');
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [true, false]);
+    assert.equal((await form.save()).holiday_show_school, true);
+  });
+});
+
+test('without a region that has school holidays the switch stays locked, also after the last one is removed (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [] }, async (form) => {
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.removeExtra();
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
 });
 
 test('holiday country remains unresolved until discovery contains the persisted value', () => {

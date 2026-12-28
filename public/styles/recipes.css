@@ -465,6 +465,29 @@
   overflow-wrap: break-word;
 }
 
+/* Die Ueberschrift einer Zutatengruppe ("Teig", #2822): eine Zeile ueber die
+ * volle Breite, leiser als der Abschnittskopf und durch Abstand von der Gruppe
+ * davor getrennt. */
+.recipe-detail__ingredient-group {
+  grid-column: 1 / -1;
+}
+
+.recipe-detail__ingredient-group:not(:first-child) {
+  margin-block-start: var(--space-3);
+}
+
+.recipe-detail__ingredient-group-title {
+  margin: 0;
+  font-size: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  overflow-wrap: break-word;
+}
+
 /* Mit Subgrid teilt sich die ganze Liste EINE Mengenspalte: sie ist so breit
  * wie die laengste Menge des Rezepts, und jede Zeile endet an derselben Kante
  * (Chrome 117, Firefox 71, Safari 16). */

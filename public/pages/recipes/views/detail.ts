@@ -177,10 +177,15 @@ function ingredientsSectionEl(recipe: Recipe) {
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
     : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
+  // Die Gruppe steht an ihrer ersten Zutat (#2822) und bekommt davor eine eigene
+  // Zeile in DERSELBEN Liste: die Mengenspalte misst ueber alle Gruppen hinweg.
+  const rows = (ing: RecipeIngredient) => (ing.group_title
+    ? [html`<li class="recipe-detail__ingredient-group"><h4 class="recipe-detail__ingredient-group-title">${ing.group_title}</h4></li>`, row(ing)]
+    : [row(ing)]);
   const summary = recipeDetailStockSummaryEl(recipe);
   const bulk = pantryMatchBulkEl(recipe);
   return detailSection(t('recipes.ingredientsLabel'),
-    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
+    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.flatMap(rows)}</ul>${bulk}`,
     { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 
