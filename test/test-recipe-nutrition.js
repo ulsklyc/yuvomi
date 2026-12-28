@@ -119,6 +119,17 @@ test('all eight round-trip by name through POST, GET and PUT', async () => {
   assert.deepEqual(pick(await readRecipe(created.id), COLUMNS), changed);
 });
 
+test('the other fields of a new recipe land in their own columns, with and without the values', async () => {
+  const fields = { title: 'Dal', notes: 'mild', recipe_url: 'https://example.org/dal', preparation: 'Cook.', meal_types: ['lunch'], servings: 3 };
+  for (const values of [recipeValues(VALUES), {}]) {
+    const { id } = await createRecipe({ ...fields, ...values });
+    const stored = await readRecipe(id);
+    assert.deepEqual(pick(stored, Object.keys(fields)), fields);
+    assert.equal(stored.created_by, ALICE);
+    assert.deepEqual(pick(stored, COLUMNS), { ...all(COLUMNS, null), ...values });
+  }
+});
+
 test('a PUT that does not name the values keeps them', async () => {
   const created = await createRecipe(recipeValues(VALUES));
   const put = await call('PUT', `/recipes/${created.id}`, { title: 'Renamed' });
