@@ -1,7 +1,7 @@
 import { routerState } from './state.ts';
 import { api, auth } from '/api.js';
 import { refreshCurrentRoute, showHelpModal } from './ports.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { clearSession, navigate } from '/shell/navigation.ts';
 import { searchShortcutLabel } from './shortcuts.ts';

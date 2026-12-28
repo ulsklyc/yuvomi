@@ -65,7 +65,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.ts';
 const { openModal } = await import(MODAL);
 
 async function withAccess(modules, fn) {

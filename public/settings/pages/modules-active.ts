@@ -34,7 +34,7 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';

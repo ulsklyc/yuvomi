@@ -66,6 +66,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   budget_entries: 'budget',
   budget_entry_attachments: 'budget',
   budget_entry_responsibles: 'budget',
+  budget_import_fingerprints: 'budget',
+  budget_import_mappings: 'budget',
   budget_loan_payments: 'budget',
   budget_loans: 'budget',
   budget_plans: 'budget',
@@ -147,6 +149,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  live_change_counters: 'core', // read by /dashboard/versions, filtered per module there
+  live_change_touched: 'core', // rows the counters still have to count, see services/live-versions.ts
   local_calendar_assignees: 'calendar',
   local_calendars: 'calendar',
   meal_ingredients: 'meals',

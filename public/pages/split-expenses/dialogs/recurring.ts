@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView } from '/components/detail-view/index.ts';
@@ -191,7 +191,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
         if (readOnly()) return;
         if (!mayStillAct() || busy) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(form!))) return;
         if (reportSplitProblem(panel)) return;
         const chosenCurrency = form!.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency;

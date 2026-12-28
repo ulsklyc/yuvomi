@@ -45,6 +45,35 @@ html {
   height: 100%;
 }
 
+/* LARGER TEXT PER MEMBER (#2886). The type scale is in rem, so raising the root
+ * raises every text role at once, and the unitless line heights follow. A
+ * percentage, so the browser's font size setting and page zoom still multiply
+ * in. Spacing, targets and @media breakpoints are px or initial-value rem and
+ * stay. Set by theme-init.js and utils/large-text.ts.
+ *
+ * The large titles keep their size (34px and 22px, here in rem of a 20px root):
+ * scaled with the rest, a module name was cut to "Kale..." at 320px. */
+html[data-large-text] {
+  font-size: var(--root-size-large);
+  --type-hero-mobile: 1.7rem;
+  --type-hero-desktop: 1.7rem;
+  --type-page-title-mobile: 1.7rem;
+  --type-page-title-desktop: 1.7rem;
+  --type-toolbar-title: 1.1rem;
+
+  /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
+   * ran 5px over the screen edge. */
+  --cal-gutter-width-compact: 52px;
+}
+
+/* The names and the count badge in the tab bar keep their size too (11px and
+ * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
+ * two lines at 375px, and the badge is a fixed 18px circle. */
+html[data-large-text] .nav-bottom {
+  --type-micro: 0.55rem;
+  --text-xs: 0.6rem;
+}
+
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).
  * Der Browser behandelt Hangul wie chinesische Schrift und darf zwischen je zwei
  * Zeichen umbrechen; Koreanisch trennt seine Woerter aber mit Leerzeichen.
