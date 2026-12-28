@@ -3,8 +3,9 @@
  * Purpose: preview and book the payments that were due before the subscription
  *          was entered. The server computes the due dates and the amounts; a
  *          request only says per date whether it is paid, still open or left out.
- * Depends on: routes/subscriptions.js (the row, the write rule, the account and
- *          currency of a booking), services/subscription-history.js.
+ * Depends on: routes/subscription-helpers.ts (the row, the write rule, the account and
+ *          currency of a booking), routes/subscriptions.js (the rate of a booking),
+ *          services/subscription-history.ts.
  */
 
 // @ts-expect-error express 5 ships no type declarations (TS7016)
@@ -13,9 +14,10 @@ import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import {
-  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, fetchBookingRates, loadSubscription,
-  mayEditSub, subscriptionGone, syncReminder,
-} from './subscriptions.js';
+  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, loadSubscription, mayEditSub, subscriptionGone, syncReminder,
+  type Request as ActingRequest,
+} from './subscription-helpers.ts';
+import { fetchBookingRates } from './subscriptions.js';
 import { convertAmount, occurrencesRemaining, parseDateKey } from '../services/subscriptions.js';
 import { subscriptionBudgetTitle } from '../services/subscription-budget-projection.js';
 import {
@@ -26,7 +28,7 @@ import { todayKey } from '../utils/timezone.js';
 const router = express.Router();
 
 /** What the two routes read of the request; the body has passed validateRequest(). */
-type Request = {
+type Request = ActingRequest & {
   params: { id: string };
   body: {
     from: string; to: string; amount: number;

@@ -194,6 +194,16 @@ export interface TaskPageState {
   dueTodayWidened: boolean;
 }
 
+/** A group whose order is being saved, and the group and page the next save reads. */
+export interface TaskOrderRun {
+  again: boolean;
+  groupEl: HTMLElement;
+  container: HTMLElement;
+  /** The ranks the server knows: before the first move, then from each of its answers. */
+  saved: Map<number, number | null>;
+  done: Promise<unknown> | null;
+}
+
 /** The module state that more than one part reads or writes (the lets of tasks.js). */
 export interface TaskModuleState {
   taskDocuments: any;
@@ -202,6 +212,8 @@ export interface TaskModuleState {
   kanbanPagerObserver: IntersectionObserver | null;
   kanbanSortables: any[];
   taskSortables: any[];
+  orderEpoch: number;
+  orderRuns: Map<string, TaskOrderRun>;
   viewSwitchSeq: number;
   composeSubtaskFor: number | null;
   taskMd: ReturnType<typeof mountMasterDetail> | null;
@@ -218,6 +230,6 @@ export interface TaskHooks {
   openTaskView: ((task: Task, reminder: object | object[] | null, container: HTMLElement, options?: { pane?: HTMLElement | null }) => unknown) | null;
   render: ((container: HTMLElement, context?: { user?: any; signal?: AbortSignal | null }) => Promise<void>) | null;
   renderFilters: ((container: HTMLElement) => void) | null;
-  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean }) => void) | null;
+  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean; quietDraw?: ((draw: () => void) => void) | null }) => unknown) | null;
   updateBulkActionsBar: ((container: HTMLElement) => void) | null;
 }

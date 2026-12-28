@@ -6,7 +6,7 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { captureModalContext, closeModal, openModal } from '/components/modal.js';
+import { captureModalContext, closeModal, openModal } from '/components/modal/index.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
@@ -74,7 +74,7 @@ function rowMarkup(row: Row, preview: Preview, choices: Map<string, Choice>, onC
     </li>`;
 }
 
-function resultMarkup(preview: Preview, choices: Map<string, Choice>, onChoose: (date: string, choice: Choice) => void) {
+export function resultMarkup(preview: Preview, choices: Map<string, Choice>, onChoose: (date: string, choice: Choice) => void) {
   if (!preview.rows.length) {
     return html`<p class="form-hint">${t('subscriptions.historyEmpty', { date: dateText(preview.next_payment_date, { year: true }) })}</p>`;
   }
@@ -84,6 +84,7 @@ function resultMarkup(preview: Preview, choices: Map<string, Choice>, onChoose: 
     ${preview.currency !== preview.booking_currency
       ? html`<p class="form-hint">${t('subscriptions.historyConverted', { from: preview.currency, to: preview.booking_currency })}</p>` : nothing}
     ${preview.account_archived ? html`<p class="form-hint">${t('subscriptions.historyArchived')}</p>` : nothing}
+    ${preview.account_id === null ? nothing : html`<p class="form-hint">${t('subscriptions.historyBalance')}</p>`}
     ${remaining === null ? nothing : html`<p class="form-hint">${t('subscriptions.historyRemaining', { count: remaining })}</p>`}
     <ul class="subscription-history__list">${preview.rows.map((row) => rowMarkup(row, preview, choices, onChoose))}</ul>
     ${remaining !== null && remaining > 0 && count === remaining && !preview.completed

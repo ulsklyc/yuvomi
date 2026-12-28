@@ -15,6 +15,7 @@ import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.t
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPicker } from './meal-cook.ts';
+import { mealTimeFields } from './meal-time.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -230,6 +231,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
       <label class="form-label" for="modal-date">${t('meals.dateLabel')}</label>
       <yuvomi-datepicker type="date" id="modal-date" value="${formatDateInput(date)}"></yuvomi-datepicker>
     </div>
+    ${mealTimeFields(isEdit ? meal : null, chosenType ?? '')}
 `;
   const name = html`
     <div class="form-group" style="position:relative;">

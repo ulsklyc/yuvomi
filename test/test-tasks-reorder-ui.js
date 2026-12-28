@@ -34,6 +34,9 @@ globalThis.document = globalThis.document ?? {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { loadTasks, fetchTasks } = await import('../public/pages/tasks/data.ts');
+const { reloadWithRowMotion } = await import('../public/pages/tasks/row-motion.ts');
+const { taskHooks, taskState } = await import('../public/pages/tasks/state.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const task = (over = {}) => ({
@@ -248,6 +251,57 @@ test('Pfeil am Griff: ordnet die Zeilen um und sendet PATCH /tasks/reorder mit d
   });
 });
 
+test('#2994: eine Liste von vor dem Zug wird nicht gezeichnet, solange die neue Reihenfolge gesichert wird', async () => {
+  const { rowsEl } = fakeGroup([[31, 'A'], [32, 'B']]);
+  const { container } = fakeContainer([]);
+  const page = /** @type {any} */ (container);
+  const before = tasks.state.tasks;
+  const mine = [task({ id: 31 }), task({ id: 32 })];
+  tasks.state.tasks = mine;
+  /** @type {(answer: any) => void} */
+  let saved = () => {};
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = {
+    patch: () => new Promise((resolve) => { saved = resolve; }),
+    get: async () => ({ data: [task({ id: 99 })] }),
+  };
+  try {
+    tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, page);
+    // Erst die Bestaende, dann das Ergebnis: gezeichnet wird auf dieser Fake-Seite nie.
+    const answer = tasks.refreshTaskList(page, () => false);
+    await tick();
+    assert.equal(tasks.state.tasks, mine, 'sonst schickte der naechste Zug die alte Reihenfolge zurueck');
+    assert.equal(await answer, false, 'die Antwort ist zu alt: spaeter noch einmal');
+  } finally {
+    saved({ data: [] });
+    await tick();
+    tasks.state.tasks = before;
+    delete g.__apiStub;
+  }
+});
+
+test('ein Zug, der waehrend der Auffrischung beginnt und endet, macht ihre Antwort zu alt (#3930)', async () => {
+  const listing = deferred();
+  const mine = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })];
+  const before = tasks.state.tasks;
+  tasks.state.tasks = mine;
+  setApiStub({ getWithSource: () => listing.promise, patch: async () => ({ data: ranked([12, 11], [1, 2]) }) });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    const page = /** @type {any} */ (container);
+    const answer = tasks.refreshTaskList(page, () => false);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, page));
+    await tick();
+    listing.resolve({ data: ranked([11, 12], [1, 2]), fromCache: false });
+    assert.equal(await answer, false, 'spaeter noch einmal');
+    assert.deepEqual(tasks.state.tasks.map((t) => [t.id, t.sort_order]), [[11, 2], [12, 1]]);
+  } finally {
+    tasks.state.tasks = before;
+    clearApiStub();
+  }
+});
+
 test('die Raenge im State kommen aus der Antwort des Servers, nicht aus der Position (Review an #1646)', async () => {
   // Der Server verteilt Raenge um und vergibt kein 1..n. Eine Gruppe, die nur
   // eine Teilmenge zeigt (Suche), hat deshalb Raenge wie 3 und 6 - mit `idx + 1`
@@ -359,4 +413,504 @@ test('der Knopf "Automatisch sortieren" steht nur in einer Gruppe mit Handordnun
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'due').includes('data-group-reset'), 'nach Faelligkeit nie');
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'category', { bulkSelectMode: true }).includes('data-group-reset'),
     'im Auswahlmodus nie');
+});
+
+function deferred() {
+  /** @type {(value?: any) => void} */
+  let resolve = () => {};
+  /** @type {(reason?: any) => void} */
+  let reject = () => {};
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** @param {any} stub */
+function setApiStub(stub) {
+  /** @type {any} */ (globalThis).__apiStub = stub;
+}
+
+function clearApiStub() {
+  delete /** @type {any} */ (globalThis).__apiStub;
+}
+
+/** @param {number} id */
+const rankOf = (id) => tasks.state.tasks.find((t) => t.id === id)?.sort_order;
+
+/** @param {number[]} order @param {number[]} ranks */
+const ranked = (order, ranks) => order.map((id, i) => ({ id, sort_order: ranks[i] }));
+
+/**
+ * Eine Abfrage laeuft, da beginnt ein Zug in der Gruppe 11, 12. Die erste Antwort traegt den
+ * Stand vor dem Zug, die zweite den danach; `calls` haelt fest, was wann hinausging.
+ * @param {(container: any) => Promise<unknown>} start
+ * @param {any[]} before @param {any[]} after
+ * @returns {Promise<any[]>}
+ */
+async function zugWaehrendAbfrage(start, before, after) {
+  const firstGet = deferred();
+  const patch = deferred();
+  /** @type {string[]} */
+  const calls = [];
+  /** @type {any[]} */
+  const renders = [];
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
+  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })];
+  taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
+  setApiStub({
+    get: async () => { calls.push('get'); return calls.filter((c) => c === 'get').length === 1 ? firstGet.promise : { data: after }; },
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { calls.push(`patch ${body.order}`); return patch.promise; },
+  });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    const pending = start(container);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    firstGet.resolve({ data: before });
+    await tick();
+    assert.deepEqual(renders, [], 'der Stand vor dem Zug wird nicht gezeichnet');
+    assert.deepEqual(calls, ['get', 'patch 12,11'], 'neu gefragt wird erst, wenn der Zug gesichert ist');
+    patch.resolve({ data: ranked([12, 11], [1, 2]) });
+    await pending;
+    assert.deepEqual(calls, ['get', 'patch 12,11', 'get']);
+    return renders;
+  } finally {
+    tasks.state.tasks = prevTasks;
+    taskHooks.renderTaskList = prevRender;
+    clearApiStub();
+  }
+}
+
+test('ein Zug waehrend des Ladens: die Reihenfolge bleibt, und die neue Aufgabe kommt an (#3930)', async () => {
+  const renders = await zugWaehrendAbfrage((container) => loadTasks(container),
+    [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 13 })],
+    [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 }), task({ id: 13 })]);
+  assert.deepEqual(renders, [[[12, 1], [11, 2], [13, undefined]]]);
+});
+
+test('ein Zug waehrend das Abhaken nachlaedt: die Reihenfolge bleibt, die Zeile geht (#3930)', async () => {
+  const renders = await zugWaehrendAbfrage((container) => reloadWithRowMotion(container, 99),
+    [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })],
+    [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 })]);
+  assert.deepEqual(renders, [[[12, 1], [11, 2]]]);
+});
+
+test('eine Abfrage waehrend ein Zug gesichert wird wartet auf ihn (#3930)', async () => {
+  const patch = deferred();
+  /** @type {string[]} */
+  const calls = [];
+  const prevTasks = tasks.state.tasks;
+  setApiStub({ get: async () => { calls.push('get'); return { data: [] }; }, patch: async () => { calls.push('patch'); return patch.promise; } });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    const pending = fetchTasks();
+    await tick();
+    assert.deepEqual(calls, ['patch']);
+    patch.resolve({ data: [] });
+    await pending;
+    assert.deepEqual(calls, ['patch', 'get']);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    clearApiStub();
+  }
+});
+
+// Drehte `orderSaved()` ohne Ende, kaeme auch kein Zeitgeber mehr dran: der Test hinge.
+test('ein Lauf traegt sich auch nach einem geworfenen Fehler aus, und das Laden kehrt zurueck (#3930)', async () => {
+  const patch = deferred();
+  const prevTasks = tasks.state.tasks;
+  setApiStub({ get: async () => ({ data: [task({ id: 77 })] }), patch: () => patch.promise });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    const runs = taskState.orderRuns;
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    // Noch derselbe synchrone Schritt: wer den Lauf sieht, sieht auch sein Versprechen.
+    const [run] = [...runs.values()];
+    assert.ok(run.done instanceof Promise);
+    const pending = fetchTasks();
+    // Ein Fehler, an dem schon die Fehlermeldung scheitert, verlaesst sendTaskOrder().
+    patch.reject(new Proxy({}, { get() { throw new Error('unlesbar'); } }));
+    await assert.rejects(run.done, /unlesbar/);
+    assert.equal(runs.size, 0, 'ausgetragen');
+    await pending;
+    assert.deepEqual(tasks.state.tasks.map((t) => t.id), [77]);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    clearApiStub();
+  }
+});
+
+test('zweiter Zug nach Neuzeichnen waehrend laufendem PATCH liest die lebende Gruppe (#3930)', async () => {
+  const patch1 = deferred();
+  /** @type {Array<{ path: string, body: any }>} */
+  const patches = [];
+  const prevTasks = tasks.state.tasks;
+  tasks.state.tasks = [
+    task({ id: 11, sort_order: 3 }),
+    task({ id: 12, sort_order: 6 }),
+    task({ id: 13, sort_order: 9 }),
+    task({ id: 42, sort_order: 99, title: 'ausserhalb des Filters' }),
+  ];
+  setApiStub({
+    patch: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      patches.push({ path, body });
+      if (patches.length === 1) return patch1.promise;
+      return { data: ranked(body.order, [3, 6, 9]) };
+    },
+    get: async () => ({ data: [] }),
+  });
+  try {
+    const g1 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
+    const g2 = fakeGroup([[12, 'B'], [11, 'A'], [13, 'C']], 'household');
+    let liveGroups = [g1.group];
+    const live = { textContent: '' };
+    const listEl = {
+      dataset: {},
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '.task-group' ? liveGroups : []),
+      addEventListener() {},
+    };
+    const container = {
+      querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : sel === '#tasks-reorder-announce' ? live : null),
+      querySelectorAll: () => [],
+    };
+
+    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
+    // Zug 1 auf g1: [11, 12, 13] -> [12, 11, 13]
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g1.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.deepEqual(patches, [{ path: '/tasks/reorder', body: { order: [12, 11, 13] } }]);
+    assert.equal(g1.handles[0].focused, true, 'Fokus am Griff nach Zug 1');
+
+    // Liste wird neu gezeichnet: g1 ist abgehaengt, g2 steht auf der Seite.
+    liveGroups = [g2.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g2.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    assert.deepEqual(idsOf(g2.rowsEl), [12, 13, 11]);
+    assert.equal(g2.handles[1].focused, true, 'Fokus am Griff nach Zug 2');
+
+    // Jetzt trifft Antwort 1 ein. Der zweite Lauf muss g2 lesen (nicht g1!).
+    patch1.resolve({ data: ranked([12, 11, 13], [3, 6, 9]) });
+    await tick();
+    await tick();
+
+    assert.equal(patches.length, 2, 'zweiter Zug wird wirklich gesendet');
+    assert.deepEqual(patches[1], { path: '/tasks/reorder', body: { order: [12, 13, 11] } });
+    assert.equal(g1.title.html, '', 'kein Reset-Knopf am abgehaengten Gruppenkopf');
+    assert.match(g2.title.html, /data-group-reset="household"/, 'Reset-Knopf landet am lebenden Gruppenkopf');
+    assert.equal(rankOf(12), 3);
+    assert.equal(rankOf(13), 6);
+    assert.equal(rankOf(11), 9);
+    assert.equal(rankOf(42), 99, 'andere Aufgaben bleiben unberuehrt');
+  } finally {
+    tasks.state.tasks = prevTasks;
+    clearApiStub();
+  }
+});
+
+// Eine eigene Kategorie kann `today` heissen wie die Gruppe "Heute" nach Faelligkeit: deren
+// Knopf setzte Aufgaben fremder Kategorien zurueck.
+test('nach einem Wechsel der Gruppierung oder in die Auswahl kommt kein Knopf zum Zuruecksetzen (#3930)', async () => {
+  const s = tasks.state;
+  const saved = { tasks: s.tasks, groupMode: s.groupMode, bulkSelectMode: s.bulkSelectMode };
+  try {
+    for (const [now, shown] of /** @type {Array<[Record<string, unknown>, boolean]>} */ ([
+      [{}, true], [{ groupMode: 'due' }, false], [{ bulkSelectMode: true }, false],
+    ])) {
+      Object.assign(s, { groupMode: 'category', bulkSelectMode: false });
+      const patch = deferred();
+      setApiStub({ get: async () => ({ data: [] }), patch: () => patch.promise });
+      const { group, rowsEl, title } = fakeGroup([[11, 'A'], [12, 'B']]);
+      const { container } = fakeContainer([group]);
+      tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container));
+      Object.assign(s, now);
+      patch.resolve({ data: ranked([12, 11], [1, 2]) });
+      await tick();
+      assert.equal(title.html.includes('data-group-reset'), shown, JSON.stringify(now));
+    }
+  } finally {
+    Object.assign(s, saved);
+    clearApiStub();
+  }
+});
+
+test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt orderRuns auf (#3930)', async () => {
+  const patch1 = deferred();
+  /** @type {number[][]} */
+  const patches = [];
+  let gets = 0;
+  /** @type {Array<{ msg: string, type: string }>} */
+  const toasts = [];
+  const prevWindow = globalThis.window;
+  const prevRender = taskHooks.renderTaskList;
+  taskHooks.renderTaskList = () => {};
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string} */ msg, /** @type {string} */ type) => toasts.push({ msg, type }) } });
+  setApiStub({
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      patches.push(body.order);
+      if (patches.length === 1) return patch1.promise;
+      return { data: [] };
+    },
+    get: async () => { gets += 1; return { data: [] }; },
+  });
+  try {
+    const g = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'work');
+    const { container } = fakeContainer([g.group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.equal(patches.length, 1);
+
+    patch1.reject(new Error('offline'));
+    await tick();
+    await tick();
+
+    assert.equal(toasts.length, 1);
+    assert.equal(gets, 1, 'Fehler laedt die Serverreihenfolge nach');
+    assert.equal(patches.length, 1, 'nach Fehler wird kein zweiter Zug aus dem abgebrochenen Lauf gesendet');
+
+    // Ein weiterer Zug startet wieder sauber einen neuen Lauf.
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    assert.equal(patches.length, 2, 'orderRuns wurde aufgeraeumt');
+  } finally {
+    taskHooks.renderTaskList = prevRender;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
+});
+
+test('ein Zug waehrend der Haltezeit: die abgehakte Zeile geht trotzdem, die Reihenfolge bleibt (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevRender = taskHooks.renderTaskList;
+  /** @type {any[]} */
+  const renders = [];
+  /** @type {any} */
+  let gone = null;
+  tasks.state.tasks = [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 }), task({ id: 99, sort_order: 3 })];
+  taskHooks.renderTaskList = () => { renders.push(tasks.state.tasks.map((t) => [t.id, t.sort_order])); };
+  let gets = 0;
+  setApiStub({
+    get: async () => {
+      gets += 1;
+      return { data: gets === 1 ? [task({ id: 11, sort_order: 1 }), task({ id: 12, sort_order: 2 })] : [task({ id: 12, sort_order: 1 }), task({ id: 11, sort_order: 2 })] };
+    },
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: ranked(body.order, [1, 2]) }),
+  });
+  try {
+    const g = fakeGroup([[11, 'A'], [12, 'B'], [99, 'Exit']], 'household');
+    Object.assign(g.group, { querySelectorAll: (/** @type {string} */ sel) => (sel === '.swipe-row' ? g.rowsEl.children : []) });
+    /** @type {any} */
+    const exitRow = g.rowsEl.children[2];
+    exitRow.isConnected = true;
+    for (const row of g.rowsEl.children) Object.assign(row, { contains: (/** @type {any} */ other) => other === row });
+    exitRow.closest = (/** @type {string} */ sel) => (sel === '.task-group' ? g.group : null);
+    /** @type {any} */ (globalThis).__collapseOutStub = (/** @type {any} */ el) => { gone = el; };
+    const listEl = {
+      dataset: {},
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '#task-list .swipe-row' ? g.rowsEl.children : sel === '.task-group' ? [g.group] : []),
+      addEventListener() {},
+    };
+    const container = {
+      querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : null),
+      querySelectorAll: (/** @type {string} */ sel) => (sel === '#task-list .swipe-row' ? g.rowsEl.children : []),
+    };
+    const pendingMotion = mitZustand({ groupMode: 'category', viewMode: 'list' }, () =>
+      reloadWithRowMotion(/** @type {any} */ (container), 99, { holdUntil: performance.now() + 40 }));
+    await tick();
+    // Waehrend der Haltezeit verschiebt die Person Zeile 11 unter 12.
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await pendingMotion;
+
+    assert.equal(gone, exitRow, 'die Zeile klappt weg');
+    assert.deepEqual(renders, [[[12, 1], [11, 2]]], 'gezeichnet wird der Stand nach dem Zug, ohne die abgehakte');
+  } finally {
+    tasks.state.tasks = prevTasks;
+    taskHooks.renderTaskList = prevRender;
+    delete /** @type {any} */ (globalThis).__collapseOutStub;
+    clearApiStub();
+  }
+});
+
+test('zwei Zuege ueberstehen ein Neuzeichnen und ein Einklappen waehrend des PATCH (#3930)', async () => {
+  // 1) Zweites Neuzeichnen (g3) nach Zug 2, vor Antwort 1: aus dem Bestand, der noch keinen
+  //    der beiden Zuege kennt -> PATCH 2 liest g2, die Gruppe des juengsten Zugs.
+  const patch1 = deferred();
+  /** @type {number[][]} */
+  const patches = [];
+  setApiStub({
+    patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      patches.push(body.order);
+      if (patches.length === 1) return patch1.promise;
+      return { data: [] };
+    },
+    get: async () => ({ data: [] }),
+  });
+  try {
+    const g1 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
+    const g2 = fakeGroup([[12, 'B'], [11, 'A'], [13, 'C']], 'household');
+    const g3 = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']], 'household');
+    /** @type {any[]} */
+    let liveGroups = [g1.group];
+    const listEl = { dataset: {}, querySelectorAll: (/** @type {string} */ sel) => (sel === '.task-group' ? liveGroups : []), addEventListener() {} };
+    const container = { querySelector: (/** @type {string} */ sel) => (sel === '#task-list' ? listEl : null), querySelectorAll: () => [] };
+
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g1.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [g2.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g2.rowsEl.children[1]), 1, /** @type {any} */ (container)));
+    liveGroups = [g3.group];
+    patch1.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11]], 'beide Zuege kommen an');
+    assert.equal(g1.title.html, '');
+    assert.equal(g2.title.html, '');
+    assert.match(g3.title.html, /data-group-reset="household"/);
+
+    // 2) Gruppe verschwindet ohne zweiten Zug -> kein Reset-Knopf am abgehaengten Kopf.
+    patches.length = 0;
+    const patch2 = deferred();
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body.order); return patch2.promise; },
+      get: async () => ({ data: [] }),
+    });
+    const g4 = fakeGroup([[21, 'X'], [22, 'Y']], 'gone');
+    liveGroups = [g4.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g4.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [];
+    patch2.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.equal(g4.title.html, '', 'kein Reset-Knopf auf abgehaengter Gruppe');
+
+    // 3) Gruppe eingeklappt (ohne .row-carrier), bevor der zweite Zug gesendet ist -> er geht trotzdem hinaus.
+    patches.length = 0;
+    const patch3 = deferred();
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body.order); return patch3.promise; },
+      get: async () => ({ data: [] }),
+    });
+    const g5 = fakeGroup([[31, 'P'], [32, 'Q']], 'folded');
+    const folded = { dataset: { groupId: 'folded' }, querySelector: () => null };
+    liveGroups = [g5.group];
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g5.rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (g5.rowsEl.children[1]), -1, /** @type {any} */ (container)));
+    await tick();
+    liveGroups = [folded];
+    patch3.resolve({ data: [] });
+    await tick();
+    await tick();
+    assert.deepEqual(patches, [[32, 31], [31, 32]], 'der zweite Zug geht nicht mit der eingeklappten Gruppe verloren');
+  } finally {
+    clearApiStub();
+  }
+});
+
+/** The order the list draws from the state right now. */
+const drawnOrder = () => ids([...tasks.state.tasks].sort((a, b) => tasks.sortTasksManual(a, b, /** @type {any} */ (NOW))));
+
+for (const [name, start, answer] of /** @type {[string, (number | null)[], number[]][]} */ ([
+  ['with ranks', [3, 6, 9], [3, 6, 9]],
+  ['without any rank', [null, null, null], [100, 101, 102]],
+])) {
+  test(`a redraw while a move is being saved keeps the new order, and so does the next move, ${name} (#3930)`, async () => {
+    const patch1 = deferred();
+    const patch2 = deferred();
+    /** @type {number[][]} */
+    const patches = [];
+    const prevTasks = tasks.state.tasks;
+    const titles = /** @type {Record<number, string>} */ ({ 11: 'A', 12: 'B', 13: 'C' });
+    tasks.state.tasks = [11, 12, 13].map((id, i) => task({ id, title: titles[id], sort_order: start[i] }));
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+        patches.push(body.order);
+        return patches.length === 1 ? patch1.promise : patch2.promise;
+      },
+      get: async () => ({ data: [] }),
+    });
+    try {
+      /** @type {any[]} */
+      const live = [];
+      const { container } = fakeContainer(live);
+      /** What a collapse or a tab change does: the group again, from the state. */
+      const redraw = () => {
+        const group = fakeGroup(drawnOrder().map((/** @type {number} */ id) => [id, titles[id]]), 'household');
+        live.splice(0, live.length, group.group);
+        return group.rowsEl;
+      };
+      const move = (/** @type {any} */ rowsEl, /** @type {number} */ index) => mitZustand({ groupMode: 'category' },
+        () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[index]), 1, /** @type {any} */ (container)));
+
+      move(redraw(), 0);
+      await tick();
+      const again = redraw();
+      assert.deepEqual(idsOf(again), [12, 11, 13], 'the redrawn group shows the move');
+      move(again, 1);
+      patch1.resolve({ data: ranked([12, 11, 13], answer) });
+      await tick();
+      await tick();
+      assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11]], 'the second save holds both moves');
+      assert.deepEqual(drawnOrder(), [12, 13, 11], 'the answer to the first move does not undo the second');
+      patch2.resolve({ data: ranked([12, 13, 11], answer) });
+      await tick();
+      assert.deepEqual([12, 13, 11].map(rankOf), answer, 'in the end the ranks are those of the server');
+    } finally {
+      tasks.state.tasks = prevTasks;
+      clearApiStub();
+    }
+  });
+}
+
+test('a move that could not be saved leaves the ranks the server knows, also when the reload fails (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevWindow = globalThis.window;
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast() {} } });
+  tasks.state.tasks = [task({ id: 11, sort_order: 3 }), task({ id: 12, sort_order: null })];
+  const listing = deferred();
+  setApiStub({ patch: async () => { throw new Error('offline'); }, get: () => listing.promise });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    assert.deepEqual(drawnOrder(), [12, 11], 'shown at once');
+    await tick();
+    assert.deepEqual([rankOf(11), rankOf(12)], [3, null]);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
+});
+
+test('the first move is saved, the second is refused: the ranks go back to the first answer (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevWindow = globalThis.window;
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast() {} } });
+  tasks.state.tasks = [11, 12, 13].map((id, i) => task({ id, sort_order: 3 * (i + 1) }));
+  const first = deferred();
+  const listing = deferred();
+  let sent = 0;
+  setApiStub({
+    patch: async () => { sent += 1; if (sent === 1) return first.promise; throw new Error('offline'); },
+    get: () => listing.promise,
+  });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']]);
+    const { container } = fakeContainer([group]);
+    const move = (/** @type {number} */ index) => mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[index]), 1, /** @type {any} */ (container)));
+    move(0);
+    move(1);
+    first.resolve({ data: ranked([12, 11, 13], [3, 6, 9]) });
+    await tick();
+    await tick();
+    assert.equal(sent, 2);
+    assert.deepEqual(drawnOrder(), [12, 11, 13]);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
 });

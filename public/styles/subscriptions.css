@@ -880,7 +880,7 @@
   gap: var(--space-1);
 }
 
-/* The modal lifts this footer onto the panel (components/modal.js), where
+/* The modal lifts this footer onto the panel (components/modal/), where
  * `.modal-panel > .modal-panel__footer` (layout.css) sets its border, padding
  * and margin. Only the gap is the page's own. */
 .subscriptions-modal-footer {

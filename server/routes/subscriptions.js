@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import * as db from '../db.js';
@@ -11,27 +10,29 @@ import {
   addBillingCycle,
   convertAmount,
   monthlyEquivalent,
-  occurrencesRemaining,
   parseDateKey,
-  reminderDate,
   resolveRenewal,
 } from '../services/subscriptions.js';
 import { getRates } from '../services/subscription-rates.js';
 import { insertSubscriptionEntry, recordSubscriptionPayment } from '../services/subscription-entries.ts';
+import { waitingBookings } from '../services/subscription-waiting-bookings.js';
+import { noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
 import {
-  subscriptionBudgetAmount, subscriptionBudgetCurrency, subscriptionBudgetTitle,
+  subscriptionBudgetAmount, subscriptionBudgetTitle,
 } from '../services/subscription-budget-projection.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { findLogoOptions } from '../services/subscription-logo.js';
 import {
   normalizeObjectVisibility,
   budgetDetailsVisibleWhere,
-  canEditEntry,
-  resolveBudgetMode,
   visibleWhere,
 } from '../authorize/index.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { budgetFilter, budgetAccountCurrency, listAccounts, validateAccountRef } from './budget/helpers.js';
+import {
+  ACCOUNT_COLUMNS, actorId, bookingAccountId, bookingCurrency, budgetCurrency, budgetMode, decorate, loadSubscription,
+  mayEditSub, subscriptionGone, syncReminder,
+} from './subscription-helpers.ts';
 import { remoteFailure } from '../utils/http.js';
 import { todayKey } from '../utils/timezone.js';
 import { nextPaymentNotBefore } from '../utils/interval-date.js';
@@ -63,10 +64,11 @@ const URL_RE = /^https?:\/\/[^\s]+$/i;
  * @param {string[]} currencies
  * @param {{ refresh?: boolean }} [options]
  */
-function bookedRates(baseCurrency, currencies, options) {
-  return getRates(db.get(), baseCurrency, currencies, options);
+async function bookedRates(baseCurrency, currencies, options) {
+  return bookings.afterRates(baseCurrency, () => getRates(db.get(), baseCurrency, currencies, options));
 }
 let ratesFor = bookedRates;
+const bookings = waitingBookings({ connection: () => db.get(), load: loadSubscription, currencyOf: bookingCurrency, isPaid: (row) => isPaid(row), book: (id, rates) => applyBooking(id, rates) });
 export function _setRatesForTest(fn) { ratesFor = fn || bookedRates; }
 // Die Logo-Suche geht ins Netz; test:subscriptions-errors setzt das Ergebnis.
 let logoFinder = findLogoOptions;
@@ -75,10 +77,8 @@ export function _setLogoFinderForTest(fn) { logoFinder = fn || findLogoOptions; 
 /** Das Abo verschwand, waehrend seine Buchung berechnet wurde (#1909). */
 class SubscriptionGoneError extends Error {}
 
-// #1909: die Faelle, die ein Nutzer erreicht, nennen sich mit `reason`; den
-// Satz dazu besitzt die App. `error` bleibt der englische Text fuer die API.
-function subscriptionGone(res) {
-  return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'subscriptions_subscription_not_found' });
+function noExchangeRate(res) {
+  return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
 }
 
 /**
@@ -134,71 +134,8 @@ function accountChoice(req, current = null) {
   return { value: ref.value };
 }
 
-function actorId(req) {
-  return req.authUserId || req.session.userId;
-}
-
-// Persönlich/geteilt (#476/#505): Abonnements folgen dem Haushalts-Budget-Modus.
-function budgetMode() {
-  return resolveBudgetMode(db.get());
-}
-
-/** Schreib-Berechtigung im personal-Modus (kein Admin-Bypass); shared-Modus offen. */
-function mayEditSub(req, row) {
-  if (budgetMode() !== 'personal') return true;
-  return canEditEntry(row, { id: actorId(req) });
-}
-
 function settings() {
   return db.get().prepare('SELECT * FROM subscription_settings WHERE id = 1').get();
-}
-
-function syncReminder(subscription) {
-  const database = db.get();
-  database.prepare(`
-    DELETE FROM reminders WHERE entity_type = 'subscription' AND entity_id = ?
-  `).run(subscription.id);
-  if (!subscription.enabled || !subscription.reminder_enabled) return;
-  database.prepare(`
-    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
-    VALUES ('subscription', ?, ?, ?)
-  `).run(
-    subscription.id,
-    reminderDate(subscription.next_payment_date, subscription.reminder_days),
-    subscription.created_by,
-  );
-}
-
-/**
- * DAS KONTO AM ABO (#1277), mitgelesen: Name und ob es archiviert ist. Eine
- * Huelle (archived = 2, budget/helpers.js) zaehlt als archiviert - eine
- * Vorgabe zeigt nie auf sie, denn das Loeschen eines Kontos leert jede.
- */
-const ACCOUNT_COLUMNS = 'a.name AS account_name, a.archived AS account_archived';
-
-/**
- * Das Konto, auf das die Buchung des Abos geht: die Vorgabe, solange ihr Konto
- * aktiv ist. Ist es archiviert, bucht das Abo OHNE Konto (Entscheidung zu
- * #1277) und sagt es am Abo (`account_archived`) - auf ein archiviertes Konto
- * soll nichts Neues mehr laufen, und eine Absage braeche jede Zahlung ab.
- */
-function bookingAccountId(row) {
-  return row.account_id != null && !row.account_archived ? row.account_id : null;
-}
-
-function loadSubscription(id) {
-  return db.get().prepare(`
-    SELECT s.*, c.name AS category_name, c.color AS category_color,
-           c.label_key AS category_label_key, c.budget_subcategory_key,
-           p.name AS payment_method_name, p.label_key AS payment_method_label_key,
-           u.display_name AS creator_name, ${ACCOUNT_COLUMNS}
-    FROM budget_subscriptions s
-    LEFT JOIN subscription_categories c ON c.id = s.category_id
-    LEFT JOIN subscription_payment_methods p ON p.id = s.payment_method_id
-    LEFT JOIN users u ON u.id = s.created_by
-    LEFT JOIN budget_accounts a ON a.id = s.account_id
-    WHERE s.id = ?
-  `).get(id);
 }
 
 /**
@@ -228,24 +165,6 @@ function hideUnreadableEntryLinks(rows, viewer) {
   for (const row of linked) {
     if (!readable.has(row.budget_entry_id)) row.budget_entry_id = null;
   }
-}
-
-function subscriptionStatus(row) {
-  if (row.completed_at) return 'completed';
-  return row.enabled ? 'active' : 'paused';
-}
-
-// Response-Form: enabled als Boolean + abgeleiteter Status + verbleibende Zahlungen.
-function decorate(row) {
-  return {
-    ...row,
-    enabled: Boolean(row.enabled),
-    reminder_enabled: Boolean(row.reminder_enabled),
-    auto_renew: Boolean(row.auto_renew),
-    account_archived: row.account_id != null && Boolean(row.account_archived),
-    status: subscriptionStatus(row),
-    occurrences_remaining: occurrencesRemaining(row),
-  };
 }
 
 // Prüft die Ende-Bedingung gegen die zusammengeführten Effektivwerte (#594).
@@ -279,21 +198,6 @@ function endConfigErrors({ end_type, end_date, occurrence_count, next_payment_da
     }
   }
   return errors;
-}
-
-function budgetCurrency() {
-  return subscriptionBudgetCurrency(db.get());
-}
-
-/**
- * Die Waehrung der Buchung (#2302): die ihres Kontos, ohne Konto die
- * Budget-Waehrung. Eine Buchung auf einem Konto in Fremdwaehrung steht in
- * dessen Waehrung wie jede andere dort; das Abo rechnet mit demselben
- * Kurs-Cache in sie um wie bisher in die Budget-Waehrung.
- */
-function bookingCurrency(row) {
-  const accountId = bookingAccountId(row);
-  return accountId != null ? budgetAccountCurrency(accountId) : budgetCurrency();
 }
 
 // Betrag und Titel der Buchung rechnet services/subscription-budget-projection.js:
@@ -416,6 +320,13 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
   }
   const budgetCur = bookingCurrency(row);
   const amount = bookingAmount(row, budgetCur, fetched);
+  // ACCOUNT AND AMOUNT ARE ONLY WRITTEN TOGETHER (#3867). Without an amount the
+  // account moves only within one currency; otherwise 10 EUR would read as 10 USD.
+  const moveWithinCurrency = () => {
+    if (!row.budget_entry_id || bookedCurrency(row) !== budgetCur) return;
+    db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
+      .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
+  };
   if (amount === undefined) {
     // Bis der Kurs da ist, wird die Buchung nur ENGER, nie weiter: steht das
     // Abo auf privat, ist sie es SOFORT - nicht erst nach dem Kursabruf und
@@ -429,13 +340,10 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
       db.get().prepare("UPDATE budget_entries SET visibility = 'private' WHERE id = ? AND visibility <> 'private'")
         .run(row.budget_entry_id);
     }
-    // Das Konto haengt an keinem Kurs (#1277): es geht SOFORT auf die Buchung.
-    // Sonst gaebe ein Verlaengern waehrend des Kursabrufs die Buchung mit dem
-    // alten Konto ab, und sie bliebe dort, waehrend die naechste das neue traegt.
-    if (row.budget_entry_id) {
-      db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
-        .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
-    }
+    // In derselben Waehrung haengt das Konto an keinem Kurs (#1277): es geht
+    // SOFORT auf die Buchung. Sonst gaebe ein Verlaengern waehrend des
+    // Kursabrufs die Buchung mit dem alten Konto ab, und sie bliebe dort.
+    moveWithinCurrency();
     return { needs: { currency: row.currency, budgetCurrency: budgetCur } };
   }
   if (amount === null) {
@@ -444,8 +352,7 @@ const applyBooking = (id, fetched) => withTx(db.get(), () => {
         db.get().prepare("UPDATE budget_entries SET visibility = 'private' WHERE id = ? AND visibility <> 'private'")
           .run(row.budget_entry_id);
       }
-      db.get().prepare('UPDATE budget_entries SET account_id = ? WHERE id = ? AND account_id IS NOT ?')
-        .run(bookingAccountId(row), row.budget_entry_id, bookingAccountId(row));
+      moveWithinCurrency();
     }
     log.warn(`Booking of subscription ${id} left as it is: no exchange rate from ${row.currency} to ${budgetCur}.`);
     return { row: loadSubscription(id) };
@@ -624,7 +531,8 @@ async function renewOnce(current, userId = null, known = null) {
       // kommt aus dem Schnappschuss `current`, dem Stand im Moment der Zahlung.
       fetched = await fetchBookingRates(current.currency, paid.budgetCurrency);
       const paidAmount = bookingAmount(current, paid.budgetCurrency, fetched);
-      if (paidAmount != null) {
+      // Moved to another currency during the await: the amount stays with its account.
+      if (paidAmount != null && bookedCurrency({ budget_entry_id: paid.id }) === paid.budgetCurrency) {
         db.get().prepare('UPDATE budget_entries SET amount = ? WHERE id = ?').run(-paidAmount, paid.id);
       }
     }
@@ -682,6 +590,7 @@ async function accountRate(/** @type {any} */ row, /** @type {string} */ currenc
  */
 export async function bookDueSubscriptions(now = new Date()) {
   if (householdDisabledModules(db.get()).has('budget')) return { booked: 0, failed: 0 };
+  await bookings.requestRates(now, (base, currencies) => ratesFor(base, currencies));
   const today = todayKey(db.get(), now);
   const reminderCutoff = remindAtCompareKey(new Date(now.getTime() - DUE_DAY_REMINDER_GRACE_MS));
   const nextDue = (/** @type {number} */ id) => db.get().prepare(`
@@ -816,9 +725,8 @@ function validatePayload(body, { partial = false } = {}) {
   return { errors, currency, cycleInterval, reminderDays };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} database  die Verbindung des Aufrufers */
-async function subscriptionsWithConversions(database, rows, baseCurrency, refresh = false) {
-  const ratesResult = await getRates(database, baseCurrency, rows.map((row) => row.currency), { refresh });
+async function subscriptionsWithConversions(rows, baseCurrency, refresh = false) {
+  const ratesResult = await bookedRates(baseCurrency, rows.map((row) => row.currency), { refresh });
   return {
     rows: rows.map((row) => {
       const nativeMonthly = monthlyEquivalent(row.amount, row.billing_cycle, row.cycle_interval);
@@ -1127,8 +1035,12 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
     ORDER BY s.next_payment_date, s.name COLLATE NOCASE
   `).all(...params);
   hideUnreadableEntryLinks(rows, actorId(req));
+  // The due days already paid: the question about missed payments leaves them out (#3858).
+  // Only for whoever may save the form: another reader may have those entries masked (#1844).
+  const paidDays = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
+  for (const row of rows) if (mayEditSub(req, row)) row.paid_days = paidDays.all(row.id);
   const configured = settings();
-  const converted = await subscriptionsWithConversions(database, rows, configured.base_currency, req.query.refresh_rates === 'true');
+  const converted = await subscriptionsWithConversions(rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
   const completedCount = converted.rows.filter((row) => row.status === 'completed').length;
   const monthlyTotal = enabledRows.reduce((sum, row) => sum + (row.monthly_base || 0), 0);
@@ -1200,8 +1112,8 @@ router.post('/', validateRequest(), async (req, res) => {
         (name, description, amount, currency, billing_cycle, cycle_interval, next_payment_date,
          category_id, payment_method_id, reminder_days, reminder_enabled, enabled, website_url, logo_data,
          brand_color, notes, account_username, created_by, owner_id, visibility,
-         end_type, end_date, occurrence_count, account_id, auto_renew)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         end_type, end_date, occurrence_count, account_id, auto_renew, never_started)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       req.body.name.trim(), req.body.description?.trim() || null, Number(req.body.amount), validated.currency,
       req.body.billing_cycle, validated.cycleInterval, nextPaymentDate,
@@ -1211,6 +1123,7 @@ router.post('/', validateRequest(), async (req, res) => {
       req.body.brand_color || null, req.body.notes?.trim() || null,
       req.body.account_username?.trim() || null, me, me, visibility,
       endType, endDate, occurrenceCount, account.value, req.body.auto_renew ? 1 : 0,
+      req.body.enabled === false ? 1 : 0,
     );
     const row = await syncBudgetExpense(Number(result.lastInsertRowid));
     syncReminder(row);
@@ -1221,12 +1134,25 @@ router.post('/', validateRequest(), async (req, res) => {
   }
 });
 
-router.put('/:id', validateRequest(), async (req, res) => {
+router.put('/:id', validateRequest(), (req, res) => updateSubscription(req, res));
+
+/**
+ * @param {any} req
+ * @param {any} res
+ * @param {any} [rate]  the rate a move to another currency needs
+ * @param {number} [attempt]
+ * @param {any} [before]  the row before the wait for that rate
+ * @returns {Promise<any>}
+ */
+async function updateSubscription(req, res, rate = null, attempt = 0, before = null) {
   try {
     const id = pathId(req);
     const current = loadSubscription(id);
     if (!current) return subscriptionGone(res);
     if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
+    // Changed while this waited for the rate (paid, paused, made private): that is
+    // newer than the form, which sends every field. The account is what waited.
+    if (before) for (const key of Object.keys(req.body)) if (key !== 'account_id' && current[key] !== before[key]) delete req.body[key];
     const validated = validatePayload(req.body, { partial: true });
     if (validated.errors.length) return res.status(400).json(problemBody(validated.errors));
     const value = (key, fallback) => req.body[key] === undefined ? fallback : req.body[key];
@@ -1260,12 +1186,30 @@ router.put('/:id', validateRequest(), async (req, res) => {
     if (metaGone) return res.status(400).json(metaGone);
     const account = accountChoice(req, current);
     if (account.problem) return res.status(400).json(account.problem);
+    // Another account in another currency takes the expected entry along only
+    // with its amount (#3867). Without a rate nothing is saved. The rate is an
+    // await, so everything above is asked again after it.
+    if (nextEnabled && current.budget_entry_id && account.value !== current.account_id) {
+      const archived = account.value == null ? null : db.get().prepare('SELECT archived FROM budget_accounts WHERE id = ?').pluck().get(account.value);
+      const target = bookingCurrency({ account_id: account.value, account_archived: archived });
+      if (target !== bookedCurrency(current)) {
+        const next = {
+          ...current, currency: validated.currency || current.currency, amount: Number(value('amount', current.amount)),
+        };
+        const amount = bookingAmount(next, target, rate);
+        if (amount === undefined && attempt < RATE_ATTEMPTS) {
+          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1, before ?? current);
+        }
+        if (amount == null) return noExchangeRate(res);
+      }
+    }
     db.get().prepare(`
       UPDATE budget_subscriptions SET
         name = ?, description = ?, amount = ?, currency = ?, billing_cycle = ?, cycle_interval = ?,
         next_payment_date = ?, category_id = ?, payment_method_id = ?, reminder_days = ?, reminder_enabled = ?, enabled = ?,
         website_url = ?, logo_data = ?, brand_color = ?, notes = ?, account_username = ?, visibility = ?,
-        end_type = ?, end_date = ?, occurrence_count = ?, completed_at = ?, account_id = ?, auto_renew = ?
+        end_type = ?, end_date = ?, occurrence_count = ?, completed_at = ?, account_id = ?, auto_renew = ?,
+        never_started = CASE WHEN ? THEN 0 ELSE never_started END
       WHERE id = ?
     `).run(
       value('name', current.name)?.trim(), value('description', current.description)?.trim() || null,
@@ -1278,16 +1222,16 @@ router.put('/:id', validateRequest(), async (req, res) => {
       value('website_url', current.website_url)?.trim() || null, value('logo_data', current.logo_data) || null,
       value('brand_color', current.brand_color) || null, value('notes', current.notes)?.trim() || null,
       value('account_username', current.account_username)?.trim() || null, nextVisibility,
-      endType, endDate, occurrenceCount, completedAt, account.value, autoRenew, id,
+      endType, endDate, occurrenceCount, completedAt, account.value, autoRenew, nextEnabled, id,
     );
-    const row = await syncBudgetExpense(id);
+    const row = await syncBudgetExpense(id, rate);
     syncReminder(row);
     res.json({ data: decorate(row) });
   } catch (err) {
     if (err instanceof SubscriptionGoneError) return subscriptionGone(res);
     throw err;
   }
-});
+}
 
 router.post('/:id/renew', validateRequest(), async (req, res) => {
   try {
@@ -1331,9 +1275,21 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
             rate = await fetchBookingRates(current.currency, currency);
             continue;
           }
-          return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
+          return noExchangeRate(res);
         }
         if (!paid) current = applyBooking(id, rate).row;
+      } else if (current.enabled && !isPaid(current)) {
+        // An entry on an account in another currency waits for its rate here as in
+        // the hourly run: nothing says its amount is in that currency (#3867).
+        const currency = bookedCurrency(current);
+        if (currency !== current.currency && currency !== budgetCurrency()) {
+          const amount = bookingAmount(current, currency, rate);
+          if (amount === undefined && attempt < RATE_ATTEMPTS) {
+            rate = await fetchBookingRates(current.currency, currency);
+            continue;
+          }
+          if (amount == null) return noExchangeRate(res);
+        }
       }
       // Bis hierher kein await: renewOnce schreibt Datum, Zaehler, Abschluss und die
       // Uebergabe der bezahlten Buchung im selben synchronen Schritt (#2004).
@@ -1345,47 +1301,6 @@ router.post('/:id/renew', validateRequest(), async (req, res) => {
     throw err;
   }
 });
-
-/** So lange nach dem Bezahlen nimmt "Rueckgaengig" es zurueck (Minuten). */
-const RENEW_UNDO_MINUTES = 10;
-/**
- * Der Stand vor einer Zahlung, je Abo der juengste, im Speicher des Servers
- * (Sicherheitspruefung zu R23). Bis dahin trug der Client ihn samt der
- * bezahlten Buchungs-Id zurueck, und die Route haengte die genannte Buchung an
- * das Abo - eine fremde Buchung gleicher Kategorie und gleichen Datums haette
- * genuegt. Jetzt kennt der Client nur eine Marke; Buchungen, Zaehler und
- * `enabled` kommen aus dem, was das Verlaengern selbst hier abgelegt hat. Nach
- * einem Neustart ist der Rueckweg weg - er ist der eines Toasts.
- */
-const renewalUndo = new Map();
-
-function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid) {
-  const token = crypto.randomBytes(16).toString('hex');
-  renewalUndo.set(current.id, {
-    token, userId, at: Date.now(),
-    already_paid: alreadyPaid,
-    paid_entry_id: current.enabled && !alreadyPaid ? (current.budget_entry_id ?? null) : null,
-    next_entry_id: null,
-    next_payment_date: current.next_payment_date,
-    occurrences_done: Number(current.occurrences_done || 0),
-    enabled: current.enabled ? 1 : 0,
-  });
-  return { token };
-}
-
-function noteRenewalNextEntry(id, token, entryId) {
-  const saved = renewalUndo.get(id);
-  if (saved?.token === token) saved.next_entry_id = entryId;
-}
-
-/** Der gemerkte Stand, wenn Marke, Person und Frist passen - und dann verbraucht. */
-function takeRenewal(id, token, userId) {
-  const saved = renewalUndo.get(id);
-  if (!saved || typeof token !== 'string' || saved.token !== token || saved.userId !== userId
-    || Date.now() - saved.at > RENEW_UNDO_MINUTES * 60_000) return null;
-  renewalUndo.delete(id);
-  return saved;
-}
 
 /*
  * EINE ZAHLUNG ZURUECKNEHMEN (Critique R23, D6). "Bezahlt" fragte vorher nach,
@@ -1476,10 +1391,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
 // reaches the central handler (server/middleware/error-handler.js) like in
 // every other route file.
 
-// For the routes of the earlier payments (routes/subscription-history.ts).
-export {
-  actorId, bookingAccountId, bookingCurrency, budgetMode, decorate, fetchBookingRates, loadSubscription,
-  mayEditSub, subscriptionGone, syncReminder,
-};
+// For the earlier payments (routes/subscription-history.ts): the rate comes through the seam above.
+export { fetchBookingRates };
 
 export default router;

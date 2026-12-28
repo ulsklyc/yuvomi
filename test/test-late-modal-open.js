@@ -16,7 +16,7 @@
  * deshalb seinen Oeffnungswunsch VOR der Anfrage fest (`beginModalOpen()`) und
  * oeffnet nur, wenn er danach noch steht (`!wish.aborted`).
  *
- * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal.js liest den Kontext
+ * WIE GEMESSEN WIRD: Der Loader-Stub von components/modal/ liest den Kontext
  * aus `__modalContextId`. Jeder Fall ruft den ECHTEN Oeffner, stellt den Kontext
  * um, solange dessen erstes `await` laeuft (das ist "der Nutzer hat inzwischen
  * etwas anderes geoeffnet"), und zaehlt die `openModal()`-Aufrufe. Die

@@ -1293,7 +1293,7 @@ test('Seite: ein abgeschlossenes Abo wieder aufnehmen - ein zu fruehes Ende steh
 });
 
 // #1997: die ERFOLGSWEGE. Ob der Slot noch den eigenen Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (am echten Modul gemessen in
+// closeModal({ context }) in components/modal/ (am echten Modul gemessen in
 // test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder Erfolgsweg reicht
 // den VOR der Anfrage gemerkten Kontext hinein, und der Verwalten-Dialog baut
 // sich nur neu auf, wenn es sein eigener war, der eben zuging - sonst schloesse

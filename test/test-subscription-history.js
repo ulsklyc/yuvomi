@@ -288,3 +288,13 @@ test('on an account: its currency and id; archived, the entries go without it', 
   assert.equal((await add(id)).status, 200);
   assert.equal(entries().find((e) => e.date === '2025-02-15').account_id, null);
 });
+
+test('on an account: a paid one lowers its balance, one still open does not, as the dialog says', async () => {
+  const { listAccounts } = await import('../server/routes/budget/helpers.js');
+  const account = Number(db.prepare("INSERT INTO budget_accounts (name, currency, starting_balance, created_by) VALUES ('Giro', 'EUR', 100, ?)").run(ADA).lastInsertRowid);
+  const { id } = await create({ account_id: account });
+  const balance = () => listAccounts().find((/** @type {any} */ a) => a.id === account)?.current_balance;
+  assert.equal(balance(), 100);
+  assert.equal((await add(id, { amount: 10 }, { '2025-02-15': 'pending', '2025-03-15': 'skip', '2025-04-15': 'skip' })).body.data.created, 2);
+  assert.equal(balance(), 90);
+});
