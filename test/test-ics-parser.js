@@ -504,8 +504,8 @@ test('expandRRULE: eine Ausnahme neben der Uhrzeit der Serie trifft das Vorkomme
     ['Start in der Luecke', 'Europe/Berlin', '20270328T023000', daily, ';TZID=Europe/Berlin:20270329T023000', '28,30,31'],
     ['Start in der Luecke, UTC', 'Europe/Berlin', '20270328T023000', daily, ':20270329T003000Z', '28,30,31'],
     ['Start in der Luecke', 'America/Chicago', '20270314T023000', daily, ';TZID=America/Chicago:20270315T023000', '14,16,17'],
-    // Hier rutscht der Start auf 23:30 des Vortags, die Ausnahme meint also den 29.
-    ['Luecke um Mitternacht', 'Asia/Beirut', '20270328T003000', daily, ';TZID=Asia/Beirut:20270330T003000', '27,28,30'],
+    // Bis #4086 rutschte der Start hier auf 23:30 des Vortags.
+    ['Luecke um Mitternacht', 'Asia/Beirut', '20270328T003000', daily, ';TZID=Asia/Beirut:20270330T003000', '28,29,31'],
     // Anbieter mit festem UTC-Abstand ueber die Umstellung hinweg.
     ['fester Abstand', 'Europe/Berlin', '20271030T003000', daily, ':20271031T223000Z', '30,31,02'],
     ['fester Abstand, Wochentage', 'America/New_York', '20270301T233000', 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=6', ':20270316T043000Z', '01,02,08,09,16'],
@@ -694,6 +694,67 @@ test('many RELATED-TO children keep their order, each once', () => {
     assert(read(event('').repeat(4), undefined) === 'accepted', 'without a number there is no limit');
   });
 }
+
+// ── Wanduhrzeiten in den Stunden um eine Umstellung (#4086) ─────────────────────
+
+const SHIFTED_WALLS = [
+  ['Australia/Sydney', '20270403T190000', '2027-04-03T08:00:00Z'],
+  ['America/New_York', '20270314T040000', '2027-03-14T08:00:00Z'],
+  ['Europe/Berlin', '20270328T013000', '2027-03-28T00:30:00Z'],
+  ['Pacific/Auckland', '20270926T003000', '2027-09-25T12:30:00Z'],
+];
+const nearShift = (/** @type {string[]} */ ...lines) => [
+  'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:shift@x', 'SUMMARY:S', ...lines, 'END:VEVENT', 'END:VCALENDAR',
+].join('\r\n');
+
+for (const [zone, wall, instant] of SHIFTED_WALLS) {
+  test(`parseICS: ${zone} ${wall} is read at its own instant, start, end and due (#4086)`, () => {
+    const [start] = parseICS(nearShift(`DTSTART;TZID=${zone}:${wall}`, 'DURATION:PT1H'));
+    assert(start.dtstart === instant, `dtstart ${start.dtstart}`);
+    assert(Date.parse(String(start.dtend)) - Date.parse(instant) === 3600000, `dtend by duration ${start.dtend}`);
+    const [end] = parseICS(nearShift('DTSTART:20270101T000000Z', `DTEND;TZID=${zone}:${wall}`));
+    assert(end.dtend === instant, `dtend ${end.dtend}`);
+    const [todo] = parseVTODO(`BEGIN:VTODO\r\nUID:t\r\nSUMMARY:T\r\nDUE;TZID=${zone}:${wall}\r\nEND:VTODO`);
+    assert(todo.due === instant, `due ${todo.due}`);
+  });
+}
+
+test('expandRRULE: a series that starts next to a clock change keeps its wall clock, its keys stay (#4086)', () => {
+  const days = (/** @type {any} */ ev) => expandRRULE(ev, '2027-03-20', '2027-04-04');
+  const [weekly] = parseICS(nearShift('DTSTART;TZID=Europe/Berlin:20270328T013000', 'RRULE:FREQ=WEEKLY;COUNT=2'));
+  assert(JSON.stringify(days(weekly).map((o) => [o.uid, o.dtstart])) === JSON.stringify([
+    // The key names the day the old clock gave the start: people and reminders hang on it.
+    ['shift@x__2027-03-27', '2027-03-28T00:30:00Z'], ['shift@x__2027-04-03', '2027-04-03T23:30:00Z'],
+  ]), JSON.stringify(days(weekly)));
+});
+
+test('expandRRULE: a rule with its own day of the month keeps the keys of that day (#4086)', () => {
+  // The old clock gave this start 23:30 of the 29th, its occurrences stood on the days the rule names.
+  const [last] = parseICS(nearShift('DTSTART;TZID=Pacific/Auckland:20350930T003000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'));
+  assert(keys(expandRRULE(last, '2035-09-01', '2036-02-01')) === '2035-09-30,2035-10-31,2035-11-30',
+    keys(expandRRULE(last, '2035-09-01', '2036-02-01')));
+});
+
+for (const [zone, start, rule, expected] of [
+  ['Pacific/Auckland', '20350930T003000', 'FREQ=MONTHLY;BYMONTHDAY=30;COUNT=3', '2035-09-29,2035-10-29,2035-11-29'],
+  ['Australia/Sydney', '20351007T003000', 'FREQ=MONTHLY;BYMONTHDAY=7;COUNT=3', '2035-10-06,2035-11-06,2035-12-06'],
+  ['Asia/Beirut', '20270328T003000', 'FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=28', '2027-03-27'],
+]) {
+  test(`expandRRULE: ${zone}, ${rule}: a day of the month nobody applies leaves the keys as they were (#4086)`, () => {
+    const [event] = parseICS(nearShift(`DTSTART;TZID=${zone}:${start}`, `RRULE:${rule}`));
+    const got = keys(expandRRULE(event, `${start.slice(0, 4)}-01-01`, `${Number(start.slice(0, 4)) + 1}-02-01`));
+    assert(got === expected, got);
+  });
+}
+
+test('parseICS: the keys of exceptions and moved occurrences stay as they were stored (#4086)', () => {
+  const [master, moved] = /** @type {any[]} */ (icsParser.normalizeRecurrenceOverrides(parseICS([
+    nearShift('DTSTART;TZID=Europe/Berlin:20270321T013000', 'RRULE:FREQ=DAILY', 'EXDATE;TZID=Europe/Berlin:20270328T013000'),
+    nearShift('DTSTART;TZID=Europe/Berlin:20270328T090000', 'RECURRENCE-ID;TZID=Europe/Berlin:20270328T013000'),
+  ].join('\r\n'))));
+  assert(master.exdates[0] === '2027-03-27', String(master.exdates));
+  assert(moved.uid === 'shift@x::2027-03-27', moved.uid);
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

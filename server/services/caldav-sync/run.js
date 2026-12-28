@@ -23,7 +23,7 @@ import {
 import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { icsReading, isEcho } from '../outbound-echo.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
-import { storeImportedExceptions } from '../imported-occurrence-key.js';
+import { startReread, storeImportedExceptions } from '../imported-occurrence-key.js';
 import { parseICS, normalizeRecurrenceOverrides, providerStatusOf } from '../ics-parser.js';
 import { uploadedRowRule, legacyHealState } from './legacy.js';
 import {
@@ -899,7 +899,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
     // (#2000, #2034 Schritt 5).
     if (ev.rrule && Array.isArray(ev.exdates)) {
-      if (storeImportedExceptions(conn, eventId, ev) > 0) changed = true;
+      if (storeImportedExceptions(conn, eventId, ev, { startReread: startReread(existing, ev) }) > 0) changed = true;
     }
 
     acc.eventCount++;

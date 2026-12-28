@@ -103,6 +103,20 @@ export function occurrenceKeyFromRaw(raw, series, { householdZone = null, clock 
 }
 
 /**
+ * Rueckt dieser Abruf einen Start zurecht, den Yuvomi bis #4086 eine Stunde
+ * daneben gelesen hat? Unter jener Uhr lag kein Vorkommen am Originalstart
+ * einer Absage, sie steht deshalb als Tag da - und derselbe Tag kann nach der
+ * Berichtigung den Nachbarn meinen. Ihre alte Zeile geht dann ohne Pruefung.
+ *
+ * @param {{ start_datetime?: string|null } | null | undefined} row  die Zeile vor dem Abruf
+ * @param {{ dtstart: string, formerTimes?: { dtstart: string } | null }} ev
+ */
+export function startReread(row, ev) {
+  return !!ev.formerTimes && ev.formerTimes.dtstart !== ev.dtstart
+    && row?.start_datetime === ev.formerTimes.dtstart;
+}
+
+/**
  * Legt die eingelesenen Ausnahmen einer Serie ab und heilt die alte Form.
  *
  * Additiv wie bisher (`INSERT OR IGNORE`): eine lokal ausgenommene Ausnahme
@@ -118,10 +132,11 @@ export function occurrenceKeyFromRaw(raw, series, { householdZone = null, clock 
  * @param {object} database  better-sqlite3-Connection
  * @param {number} eventId   die gespeicherte Serie
  * @param {object} ev        Ergebnis von `normalizeRecurrenceOverrides` (`exdateRaws`, `exdates`)
- * @param {{healCheckBudget?: number}} [options]  Budget der Pruefungen (Tests)
+ * @param {{healCheckBudget?: number, startReread?: boolean}} [options]  Budget der Pruefungen (Tests);
+ *   `startReread`: dieser Abruf hat den Start berichtigt (`startReread()`)
  * @returns {number}  geaenderte Zeilen (neu angelegt oder geheilt)
  */
-export function storeImportedExceptions(database, eventId, ev, { healCheckBudget = HEAL_CHECK_BUDGET } = {}) {
+export function storeImportedExceptions(database, eventId, ev, { healCheckBudget = HEAL_CHECK_BUDGET, startReread: reread = false } = {}) {
   const raws = Array.isArray(ev?.exdateRaws)
     ? ev.exdateRaws
     : (Array.isArray(ev?.exdates) ? ev.exdates.map((legacy) => ({ value: null, legacy })) : []);
@@ -150,7 +165,7 @@ export function storeImportedExceptions(database, eventId, ev, { healCheckBudget
   const budget = { left: healCheckBudget };
   for (const key of keys) changes += insert.run(eventId, key).changes;
   for (const { key, legacy } of pairs) {
-    if (key !== legacy && !keys.has(legacy) && healable(series, clock, householdZone, key, legacy, budget)) {
+    if (key !== legacy && !keys.has(legacy) && (reread || healable(series, clock, householdZone, key, legacy, budget))) {
       changes += heal.run(eventId, legacy).changes;
     }
   }
