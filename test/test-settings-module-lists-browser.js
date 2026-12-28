@@ -596,6 +596,45 @@ test('the kitchen has no switch of its own, its four rooms do', async () => {
   await hands.told('settings.thirdPartyModulesSaved');
 });
 
+test('a switch leaves the sheet standing: same nodes, scroll, focus, open rooms; the server\'s list shows on the others (#3967)', async () => {
+  await openActive({ disabled_modules: [] });
+  await sheet.click('[data-kitchen-expand]');
+  await sheet.page.evaluate((sel) => {
+    const box = /** @type {HTMLInputElement} */ (document.querySelector(sel));
+    // The harness has no app shell: the sheet's parent stands in for its scroller.
+    const scroller = /** @type {HTMLElement} */ (document.querySelector('.settings-leaf')?.parentElement);
+    scroller.style.cssText = 'height: 300px; overflow: auto';
+    box.scrollIntoView({ block: 'center' });
+    box.focus({ preventScroll: true });
+    Object.assign(window, { __kept: { box, scroll: scroller.scrollTop, scroller } });
+  }, switchOf('health'));
+  sheet.takeRequests();
+  // Another device switched the pantry and the notes off meanwhile.
+  sheet.answer('PUT /preferences', { data: { disabled_modules: ['health', 'notes', 'pantry'] } });
+  await sheet.page.keyboard.press('Space');
+  await hands.told('settings.thirdPartyModulesSaved');
+  await hands.usable(switchOf('health'));
+  assert.deepEqual(await sheet.page.evaluate(() => {
+    const { box, scroll, scroller } = /** @type {any} */ (window).__kept;
+    return { sameSwitch: box.isConnected, focused: document.activeElement === box, scrolled: scroll > 0, scrollKept: scroller.scrollTop === scroll };
+  }), { sameSwitch: true, focused: true, scrolled: true, scrollKept: true });
+  assert.deepEqual([(await sheet.see('[data-kitchen-children]'))?.shown, (await sheet.see('[data-kitchen-expand]'))?.text],
+    [true, await sheet.t('settings.kitchenActiveCount', { count: 3 })]);
+  assert.deepEqual([(await sheet.see(switchOf('notes')))?.checked, (await sheet.see(switchOf('pantry')))?.checked], [false, false]);
+  for (const id of ['health', 'notes']) {
+    assert.equal(await sheet.page.$eval(rowOf(id), (row) => `${row.className.includes('--disabled')} ${row.querySelector('.settings-module-status')?.textContent}`),
+      `true ${await sheet.t('settings.thirdPartyModulesStatusDisabled')}`);
+  }
+  assert.deepEqual(sheet.takeRequests().filter(({ method }) => method === 'GET'), [], 'nothing is loaded again');
+
+  hands.refuses();
+  await sheet.page.focus(switchOf('tasks'));
+  await sheet.page.keyboard.press('Space');
+  await hands.failedToast();
+  await hands.usable(switchOf('tasks'));
+  assert.deepEqual(await sheet.page.$eval(switchOf('tasks'), (el) => [/** @type {HTMLInputElement} */ (el).checked, document.activeElement === el]), [true, true], 'a refused switch goes back and keeps the focus');
+});
+
 test('a module of our own is switched at the server first; a refusal says its reason in the words of the app (#1671)', async () => {
   await openActive({}, [{ ...EXTRA, enabled: false, status: 'disabled' }]);
   sheet.answer('PATCH /modules/my-lamp', refusal('busy', 409), 409);
