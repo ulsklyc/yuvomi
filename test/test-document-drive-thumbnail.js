@@ -57,6 +57,8 @@ function resetDrive() {
   drive = {
     metadata: () => ({ thumbnailLink: LINK }),
     answer: () => ({ status: 200, type: 'image/png', body: PNG }),
+    token: async () => ({ token: 'drive-token' }),
+    listenersGone: false,
     reads: [],
     requests: [],
   };
@@ -66,14 +68,15 @@ driveStorage.__setGoogleApiFactoryForTests({
   createOAuth2: () => ({
     setCredentials() {},
     on() {},
-    getAccessToken: async () => ({ token: 'drive-token' }),
+    getAccessToken: () => drive.token(),
+    removeAllListeners() { drive.listenersGone = true; },
   }),
   createDrive: () => ({
     files: {
       async get(/** @type {any} */ args) {
         drive.reads.push(args);
         if (args.alt === 'media') return { data: Readable.from(Buffer.from('%PDF-1.4 full file')) };
-        return { data: drive.metadata(args.fileId) };
+        return { data: await drive.metadata(args.fileId) };
       },
     },
   }),
@@ -238,6 +241,39 @@ test('no thumbnail at Google, a revoked grant and a quota answer fail quietly', 
   assert.match(logged[1], /Drive thumbnail of document \d+ failed \(429\)/);
   assert.doesNotMatch(logged.join('\n'), /SECRETLINK|drive-token/);
   assert.deepEqual(config(), before, 'the connection is left as it was');
+});
+
+test('#4088: a file that is gone from Drive has no thumbnail, and that is no server error', async () => {
+  const id = addDocument('gone');
+  const warn = console.warn;
+  /** @type {string[]} */
+  const warned = [];
+  console.warn = (/** @type {unknown[]} */ ...args) => { warned.push(args.map(String).join(' ')); };
+  try {
+    drive.metadata = () => { throw Object.assign(new Error('File not found'), { code: 404 }); };
+    assert.equal((await thumbnail(id)).status, 415, 'the file');
+    resetDrive();
+    drive.answer = () => ({ status: 404 });
+    assert.equal((await thumbnail(id)).status, 415, 'its picture');
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warned, []);
+});
+
+test('#4088: one limit covers the whole call, the renewal of the token included', async () => {
+  const never = () => new Promise(() => {});
+  /** @returns {Promise<unknown>} */
+  const outcome = () => Promise.race([
+    driveStorage.fetchThumbnail(db, 'slow', { limitMs: 40 }).then(() => 'answered', (/** @type {any} */ err) => err.code),
+    new Promise((resolve) => { setTimeout(resolve, 2000, 'still waiting'); }),
+  ]);
+  drive.token = never;
+  assert.equal(await outcome(), 'ETIMEDOUT', 'the token');
+  assert.equal(drive.listenersGone, true, 'a token that arrives later is not stored: a restore may be running by then');
+  resetDrive();
+  drive.metadata = never;
+  assert.equal(await outcome(), 'ETIMEDOUT', 'the file, with the renewal its first request starts');
 });
 
 test('a WebDAV document keeps having no thumbnail', async () => {

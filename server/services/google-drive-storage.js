@@ -16,6 +16,8 @@ const APP_FOLDER_NAME = 'Yuvomi';
 const DOCUMENTS_FOLDER_NAME = 'Documents';
 const DISPLAY_FOLDER_NAME = `${APP_FOLDER_NAME}/${DOCUMENTS_FOLDER_NAME}`;
 const MAX_READ_BYTES = MAX_UPLOAD_BYTES;
+/** One thumbnail in all: link, token and picture. */
+const THUMBNAIL_LIMIT_MS = 10_000;
 
 const defaultGoogleApiFactory = {
   createOAuth2: (clientId, clientSecret, redirectUri) => (
@@ -463,21 +465,41 @@ export async function uploadFile(db, { buffer, mime = 'application/octet-stream'
  * Drive's own thumbnail of a file, without reading the file (#2061). The link
  * is asked for per call: it lasts a few hours at most and is never stored.
  * One try only - a grid draws many cards, and a quota answer must not be
- * multiplied by the client library's retries.
+ * multiplied by the client library's retries. One limit covers the whole call
+ * (#4088): the library renews an expired token on the way and has no limit of
+ * its own for that.
  * @param {import('../authorize/index.ts').Database} db
  * @param {string} fileId
+ * @param {{ limitMs?: number }} [options]
  * @returns {Promise<{ buffer: Buffer, mime: string } | null>} null when Drive
- *   has no thumbnail that can be passed on
+ *   has no thumbnail that can be passed on, or the file is gone there
  */
-export async function fetchThumbnail(db, fileId) {
+export async function fetchThumbnail(db, fileId, { limitMs = THUMBNAIL_LIMIT_MS } = {}) {
   const client = loadAuthorizedClient(db);
-  const { data } = await createDrive(db, client).files.get(
-    { fileId, fields: 'thumbnailLink,trashed' },
-    { retry: false, timeout: 8000 }
-  );
-  if (!data.thumbnailLink || data.trashed === true) return null;
-  const { token } = await client.getAccessToken();
-  return downloadDriveThumbnail(data.thumbnailLink, String(token), { request: googleApiFactory.request });
+  const signal = AbortSignal.timeout(limitMs);
+  const expired = new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => {
+      // The request is answered then and no longer holds back a restore: a
+      // token that still arrives must not be written (#1551).
+      client.removeAllListeners?.('tokens');
+      reject(Object.assign(new Error('Google Drive did not answer in time.'), { code: 'ETIMEDOUT' }));
+    }, { once: true });
+  });
+  const load = async () => {
+    const { data } = await createDrive(db, client).files.get(
+      { fileId, fields: 'thumbnailLink,trashed' },
+      { retry: false, timeout: limitMs }
+    );
+    if (!data.thumbnailLink || data.trashed === true) return null;
+    const { token } = await client.getAccessToken();
+    return downloadDriveThumbnail(data.thumbnailLink, String(token), { request: googleApiFactory.request, signal });
+  };
+  try {
+    return await Promise.race([load(), expired]);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
 }
 
 /**
