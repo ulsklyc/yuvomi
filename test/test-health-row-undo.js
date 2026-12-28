@@ -323,6 +323,58 @@ test('#3808: a lab value deleted while its change is still being saved stays del
   await labValueSavedOnClosedForm(true, true);
 });
 
+test('#3864: a late add response does not restore a deleted lab value', async () => {
+  const { markPendingDelete, pendingDeletes } = await import('../public/pages/health/undo-delete.ts');
+  const keep = { api: g.__apiStub, undo: g.__undoStub };
+  const report = { id: 3, report_date: '2026-01-01', results: [{ id: 10, analyte: 'Iron', value_num: 20 }] };
+  /** @type {(v: any) => void} */
+  let finishAdd = () => {};
+  g.__apiStub = { post: () => new Promise((resolve) => { finishAdd = resolve; }) };
+  g.__undoStub = () => {};
+  page.setViewStateForTest('labs', { reports: [structuredClone(report)], selectedReportId: 3 });
+  /** @type {any} */
+  let addBtn = null;
+  /** @type {Record<string, any>} */
+  const fields = {
+    '#res-analyte': { value: 'Ferritin' },
+    '#res-value': { value: '40', validity: { badInput: false }, addEventListener() {}, dispatchEvent() {} },
+    '#res-unit': { value: '' },
+    '#res-ref-low': { value: '', addEventListener() {} },
+    '#res-ref-high': { value: '', addEventListener() {} },
+    '#res-flag-preview': { replaceChildren() {} },
+  };
+  const host = {
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren() {
+      addBtn = {
+        disabled: false,
+        addEventListener(/** @type {string} */ ev, /** @type {(e: any) => any} */ fn) {
+          if (ev === 'click') addBtn.click = () => fn({ currentTarget: addBtn });
+        },
+        click: async () => {},
+      };
+    },
+    querySelector: (/** @type {string} */ sel) => (sel === '[data-action="res-add"], [data-action="res-save"]' ? addBtn : fields[sel] ?? null),
+    querySelectorAll: () => [],
+  };
+  const panel = { isConnected: true, querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null), querySelectorAll: () => [] };
+  try {
+    renderResultEditor(/** @type {any} */ (panel), labs.reports[0]);
+    const pending = addBtn.click();
+    panel.isConnected = false;
+    markPendingDelete('labResults', 11);
+    finishAdd({ data: { id: 11, analyte: 'Ferritin', value_num: 40 } });
+    await pending;
+    assert.deepEqual(labs.reports[0].results?.map((/** @type {any} */ r) => r.id), [10]);
+  } finally {
+    pendingDeletes.labResults.delete(11);
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.__undoStub = keep.undo;
+  }
+});
+
 /**
  * Value 10 is 20; two forms save 30 and then 40 before either is answered. The server
  * writes in the order `writes`, the answers come in the order `answers`.

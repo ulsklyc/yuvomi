@@ -403,6 +403,7 @@ function liveLabReport(report: LabReportRow) {
  * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
  */
 function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) return;
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)
