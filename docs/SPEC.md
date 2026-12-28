@@ -810,7 +810,7 @@ Custom, household-wide category list for shopping items. Replaces the old hardco
 |--------|------|-----------|
 | id | INTEGER | PRIMARY KEY |
 | name | TEXT | NOT NULL UNIQUE |
-| icon | TEXT | NOT NULL DEFAULT `tag` — Lucide icon name, shown on the aisle group heading |
+| icon | TEXT | NOT NULL DEFAULT `tag` — Lucide icon name, chosen in the category manager; drawn there and in the read view of an item |
 | sort_order | INTEGER | NOT NULL DEFAULT 0 |
 | created_at | TEXT | |
 
@@ -2662,7 +2662,7 @@ the check. An admin may assign one address to several accounts on purpose (a fam
 sign-in then refuses the address as ambiguous instead of guessing.
 
 ### Contact Categories (migration v84)
-DB-backed, customizable category list for contacts. Replaces the old hardcoded German-named set. The seven predefined keys (`doctor`, `school`, `authority`, `insurance`, `craftsman`, `emergency`, `misc`) carry a stable slug key (which, together with `icon`, drives the list grouping), a localizing `label_key`, a Lucide `icon`, and a `color`; the pre-existing German category values (`Arzt`, `Behörde`, …) are migrated to these keys. User-added categories store their `name` and default to the `tag` icon. A "Manage categories" button in the contacts toolbar opens the shared `yuvomi-category-manager` modal to add, rename, recolor, reorder, and delete categories, with the same in-use / last-category deletion guards as Tasks and Budget.
+DB-backed, customizable category list for contacts. Replaces the old hardcoded German-named set. The seven predefined keys (`doctor`, `school`, `authority`, `insurance`, `craftsman`, `emergency`, `misc`) carry a stable slug key (which, together with `icon`, drives the list grouping), a localizing `label_key`, a Lucide `icon`, and a `color`; the pre-existing German category values (`Arzt`, `Behörde`, …) are migrated to these keys. User-added categories store their `name` and default to the `tag` icon. The manager offers the shared icon picker for every contact, shopping and inventory category and every pantry storage location (#1991); `icon` is checked for shape (lowercase, digits, hyphens, at most 48), and a change of the icon alone keeps the name and `label_key`. A "Manage categories" button in the contacts toolbar opens the shared `yuvomi-category-manager` modal to add, rename, recolor, reorder, and delete categories, with the same in-use / last-category deletion guards as Tasks and Budget.
 
 | Column | Type | Constraint |
 |--------|------|-----------|

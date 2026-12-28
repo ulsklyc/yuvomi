@@ -19,6 +19,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { pantryHooks, state } from '../state.ts';
@@ -49,7 +50,7 @@ export function itemReadMarkup(item: PantryItem): Markup {
     <div class="pantry-item-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
         ${foreign(readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) }))}
-        ${foreign(readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
+        ${foreign(readRowHtml({ icon: iconOrFallback(item.location_icon, 'map-pin'), label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
         ${foreign(readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' }))}
         ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' }))}
         ${foreign(readRowHtml({ icon: 'shopping-basket', label: t('pantry.purchasedLabel'), value: item.purchased_on ? dateText(item.purchased_on) : '' }))}
