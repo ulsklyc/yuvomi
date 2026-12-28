@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, candidates, flat, live, masters, nameOf, one, within } from './drawn-app.js';
-import { DESKTOP, PHONE, at, elementOf, parseHtml, px } from './css-cascade.js';
+import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
 
 /** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
@@ -81,6 +81,21 @@ test('D10: der Oeffner einer Zeile streckt sich ueber die ganze Zeile, Steuerele
   }
   for (const page of ['components-tasks', 'recipes', 'pantry', 'birthdays', 'inventory', 'contacts', 'housekeeping']) assert.ok(stretched.has(page), `Reichweite: ${page} (${[...stretched]})`);
   assert.ok(seen.controls > 30, `Reichweite: Steuerelemente in Zeilen (${seen.controls})`);
+  // Die Abzuege tragen in solchen Zeilen nur Knoepfe; die uebrigen Arten stehen als Markup hier.
+  const css = appCss();
+  const KINDS = ['<a href="/x"></a>', '<button></button>', '<input>', '<select></select>', '<textarea></textarea>', '<label></label>', '<summary></summary>', '<span role="button"></span>', '<span role="checkbox"></span>', '<span role="switch"></span>'];
+  for (const kind of KINDS) {
+    const row = elementOf(`<div class="list-row"><span class="u-row-title">x</span><div class="probe">${kind}</div></div>`, '.probe');
+    const el = /** @type {El} */ (row.children[0]);
+    for (const env of [PHONE, DESKTOP]) assert.deepEqual([val(css, el, 'position', env), val(css, el, 'z-index', env)], ['relative', '1'], `${kind} liegt unter der Strecke`);
+  }
+});
+
+test('D10: die Hebe-Regel hat keine Spezifitaet - ein Modul, das sein Steuerelement selbst setzt, behaelt recht', () => {
+  // `:where()`: mit `:is()` schluege sie jede einfache Klassenregel, ein absolut gesetzter Knopf fiele in den Fluss.
+  const css = stylesheet('../public/styles/list-row.css', "@import url('/styles/list-row.css');\n@layer components { .probe { position: absolute; z-index: 3; } }");
+  const el = elementOf('<div class="list-row"><span class="u-row-title">x</span><button class="probe"></button></div>', '.probe');
+  assert.deepEqual([val(css, el, 'position', DESKTOP), val(css, el, 'z-index', DESKTOP)], ['absolute', '3']);
 });
 
 test('D10: kein Modul stellt den Oeffner einer Zeile selbst auf position - die Strecke endete sonst an ihm', () => {
@@ -226,7 +241,7 @@ test('Sammel-Pille: Kapseln messen --target-md, die Pille haelt ihre Hoehe; die 
   const pad = len(val(css, pill, 'padding-top', PHONE));
   assert.equal(2 * pad + len(token('--target-md')) + 2 * len(token('--space-px')), height, 'Polster, Kapsel und Glaskante ergeben die Pillenhoehe');
   assert.deepEqual(['flex-grow', 'flex-shrink', 'flex-basis', 'white-space'].map((p) => val(css, detail, p, PHONE)), ['1', '0', '100%', 'normal']);
-  assert.ok(len(val(css, detail, 'font-size', PHONE)) >= 12, 'eine Schriftgroesse der Skala');
+  assert.equal(val(css, detail, 'font-size', PHONE), token('--text-xs'), 'eine Schriftgroesse der Skala');
 });
 
 test('R24 G0-Shell-P3-2: am Zeiger misst jedes Kopf- und Abschnittswerkzeug 40px, nicht 44 oder 48', () => {
@@ -302,6 +317,7 @@ test('Kategoriebalken: die Abo-Aufteilung hat Bahn und Fuellung der Kategoriezei
   const css = appCss(subs.sheet);
   const track = /** @type {El} */ (one(subs.root, '.subscriptions-chart-row__track'));
   const fill = /** @type {El} */ (one(track, '.budget-bar-row__fill--expenses'));
+  assert.equal(track.getAttribute('aria-hidden'), 'true', 'die Zahl steht daneben, die Bahn ist Zierde');
   assert.match(String(fill.getAttribute('style')), /--bar-scale:\s*[\d.]+/, 'der Anteil steht als Mass am Balken');
   const budget = MASTERS.find((m) => m.page === 'budget' && m.root.querySelector('.budget-bar-row__track'));
   assert.ok(budget, 'Reichweite: die Kategoriezeile');
@@ -351,9 +367,11 @@ test('R24 S13-F1: das Wochenraster ist so hoch wie sein Inhalt (1024x768 ohne Ho
   /** @param {string} sel @param {string} prop */
   const read = (sel, prop) => len(val(css, /** @type {El} */ (one(m.root, sel)), prop, env, board) ?? '0px');
   assert.equal(read('.week-grid .meal-slot', 'min-height'), len(token('--target-lg')), 'der Slot traegt nur die Hoehe seines Plus');
-  assert.deepEqual([read('.week-grid .meal-card__open', 'padding-top'), read('.week-grid .meal-card__open', 'padding-bottom')], [12, 0]);
+  /** Oben, seitlich, unten. @param {string} sel */
+  const pad = (sel) => ['top', 'right', 'bottom', 'left'].map((side) => read(sel, `padding-${side}`));
+  assert.deepEqual(pad('.week-grid .meal-card__open'), [12, 12, 0, 12]);
   const filled = '.week-grid .meal-card__actions';
-  assert.deepEqual([read(filled, 'padding-top'), read(filled, 'padding-bottom')], [0, 12]);
+  assert.deepEqual(pad(filled), [0, 12, 12, 12]);
   const actions = /** @type {El[]} */ ([...m.root.querySelectorAll(filled)]);
   const bare = actions.find((el) => !el.children.length);
   assert.ok(bare, 'Reichweite: eine Leiste ohne Knopf');

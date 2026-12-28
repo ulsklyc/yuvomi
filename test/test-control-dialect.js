@@ -31,13 +31,14 @@
  *        #2119 (2026-10-25, Haken mit Gegenstueck):
  *          action-hook         ein `[data-action="x"]` im Listener hat ein `x` im Markup
  *          cta-hook            eine Leerzustand-Aktion ohne onClick traegt einen gebundenen Haken
- *        R22 bis R24 (seit 2026-12-28 hier, vorher neun eigene Faelle):
+ *        R22 bis R24 (seit 2026-12-28 hier, vorher eigene Faelle):
  *          footer-inline-style  der Dialogfuss schiebt und gruppiert ueber Klassen
  *          danger-ghost        Loeschen hat EINE Form, `btn--danger-outline`
  *          toggle-role         ein Schalter im Moduldialog traegt role=switch
  *          group-title-icon    ein Gruppentitel einer Liste traegt kein Zeichen
  *          search-unwired      jedes Feld aus renderPageSearch ist verdrahtet
  *          empty-state-primary  ein Leerzustand neben dem FAB hat keine zweite Primaeraktion
+ *          drag-opacity        Ziehplatz und Ziehbild tragen keine eigene Deckung
  *
  * NUR WAS FUER JEDE DATEI GILT, STEHT HIER. Was eine Seite oder ein Element
  * zeigt, misst test-control-pages.js (gezeichnet und bedient) und
@@ -2013,6 +2014,8 @@ function scanDangerGhost(src, file) {
   return src.split('\n').flatMap((line, i) => (/danger-ghost/.test(line) && !/^\s*(?:\/\/|\*)/.test(line) ? [{ line: i + 1, what: line.trim() }] : []));
 }
 
+const BARE_TOGGLE = /<label class="toggle\b[^"]*"[^>]*>\s*(?:'\s*\+\s*')?<input\b([^>]*)>/g;
+
 /**
  * R23 D8: Moduldialoge bauen ihren Schalter mit formSwitchRowHtml
  * (settings/components.ts). Eine freistehende `.toggle`-Bahn bleibt nur, wo eine
@@ -2021,7 +2024,7 @@ function scanDangerGhost(src, file) {
  */
 function scanToggleRole(src) {
   const hits = [];
-  for (const m of src.matchAll(/<label class="toggle\b[^"]*"[^>]*>\s*(?:'\s*\+\s*')?<input\b([^>]*)>/g)) {
+  for (const m of src.matchAll(BARE_TOGGLE)) {
     if (!/role="switch"/.test(m[1])) hits.push({ line: lineOf(src, m.index), what: '.toggle ohne role=switch' });
   }
   for (const m of src.matchAll(/class="(form-check|rw-switch)\b/g)) hits.push({ line: lineOf(src, m.index), what: m[1] });
@@ -2035,15 +2038,16 @@ function scanToggleRole(src) {
  * @param {string} src
  */
 function scanGroupTitleIcon(src) {
-  const hits = [];
-  for (const m of src.matchAll(/list-group__title/g)) {
+  return groupTitles(src).flatMap(({ index, head }) => [...head.matchAll(/data-lucide="([^"]+)"/g)]
+    .filter((icon) => icon[1] !== 'chevron-down').map((icon) => ({ line: lineOf(src, index), what: icon[1] })));
+}
+
+/** Die Gruppentitel mit Zaehlstand, je bis zu ihm: was die Regel wirklich liest. @param {string} src */
+function groupTitles(src) {
+  return [...src.matchAll(/list-group__title/g)].map((m) => {
     const rest = src.slice(m.index, m.index + 700);
-    const end = rest.indexOf('list-group__count');
-    for (const icon of rest.slice(0, Math.max(end, 0)).matchAll(/data-lucide="([^"]+)"/g)) {
-      if (icon[1] !== 'chevron-down') hits.push({ line: lineOf(src, m.index), what: icon[1] });
-    }
-  }
-  return hits;
+    return { index: m.index, head: rest.slice(0, Math.max(rest.indexOf('list-group__count'), 0)) };
+  }).filter(({ head }) => head);
 }
 
 /**
@@ -2069,18 +2073,21 @@ function scanSearchUnwired(src, file) {
  * `tone: 'secondary'`. Ausgenommen sind Fehler/kein Treffer (eigener Ton) und
  * Stellen, deren Kommentar im Aufruf sagt, dass dort KEIN FAB steht. Die
  * Dokumente bauen ihre Aktionen als Liste: test-control-pages.js.
+ * Gelesen wird die Ordnerseite als Ganzes: FAB und Leerzustand stehen seit dem
+ * Ordnerschnitt in zwei Dateien, je Datei traf die Regel nichts mehr.
  * @param {string} src
  */
 function scanEmptyStatePrimary(src) {
-  if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) return [];
-  return emptyStateCallsWithPrimary(src).map((line) => ({ line, what: 'Primaeraktion im Leerzustand neben dem FAB' }));
+  return emptyStateActions(src).filter(({ body }) => !/tone:\s*'secondary'/.test(body))
+    .map(({ line }) => ({ line, what: 'Primaeraktion im Leerzustand neben dem FAB' }));
 }
 
-function emptyStateCallsWithPrimary(src) {
+/** Die Leerzustand-Aktionen einer Seite mit FAB, die die Regel liest. @param {string} src */
+function emptyStateActions(src) {
+  /** @type {{ line: number, body: string }[]} */
   const out = [];
-  const re = /(?:emptyState(?:HTML|El)|mountEmptyState)\((?:[^,()]*,\s*)?\{/g;
-  let m;
-  while ((m = re.exec(src))) {
+  if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) return out;
+  for (const m of src.matchAll(/(?:emptyState(?:HTML|El)|mountEmptyState)\((?:[^,()]*,\s*)?\{/g)) {
     let depth = 0;
     let j = m.index + m[0].length - 1;
     for (; j < src.length; j++) {
@@ -2088,14 +2095,25 @@ function emptyStateCallsWithPrimary(src) {
       else if (src[j] === '}' && --depth === 0) break;
     }
     const call = src.slice(m.index, j + 1);
-    if (/variant:\s*'(?:error|no-results)'/.test(call)) continue;
-    const action = /\baction:\s*[^{}]*?\{\s*label:/.exec(call);
-    if (!action) continue;
-    if (/kein FAB/.test(call)) continue;
-    const body = call.slice(action.index, call.indexOf('}', action.index) + 1);
-    if (!/tone:\s*'secondary'/.test(body)) out.push(src.slice(0, m.index).split('\n').length);
+    if (/variant:\s*'(?:error|no-results)'/.test(call) || /kein FAB/.test(call)) continue;
+    const action = /\baction:\s*[^{}]*?(\{[^{}]*?\blabel:[^}]*\})/.exec(call);
+    if (action) out.push({ line: lineOf(src, m.index), body: action[1] });
+  }
+  // Die Aktion als eigene Konstante, die ein Helfer der Seite an den Leerzustand reicht (Belohnungen).
+  for (const m of src.matchAll(/\bconst action = [^;{]*(\{[^{}]*?\blabel:[^}]*\})/g)) {
+    if (/emptyState/.test(src.slice(m.index, m.index + 600))) out.push({ line: lineOf(src, m.index), body: m[1] });
   }
   return out;
+}
+
+/**
+ * R23 N3: der Ziehplatz ist EIN leerer Schlitz (layout.css, `opacity: 1`), das Ziehbild deckend. Eine zweite
+ * Deckung am gezogenen Element machte aus dem Platz wieder ein blasses Duplikat.
+ * @param {string} css
+ */
+function scanDragOpacity(css) {
+  return [...eachRule(css)].filter((r) => /\.sortable-(?:ghost|drag)(?![\w-])(?!\))/.test(r.selector) && /(?:^|[;\s])opacity\s*:(?!\s*1\s*(?:;|$))/.test(r.body))
+    .map((r) => ({ what: r.selector.trim() }));
 }
 
 test('Scanner: footer-inline-style faengt Auto-Rand, Gruppe und Stil am Loeschen-Knopf und laesst die Klassen durch', () => {
@@ -2138,7 +2156,15 @@ test('Scanner: empty-state-primary faengt die Primaeraktion neben dem FAB, laess
   assert.equal(scanEmptyStatePrimary(`${fab}mountEmptyState(el, { title: 'x', action: ro ? null : {\n label: 'y' } })`).length, 1);
   assert.deepEqual(scanEmptyStatePrimary(`${fab}emptyStateHTML({ title: 'x', action: { label: 'y', tone: 'secondary' } })`), []);
   assert.deepEqual(scanEmptyStatePrimary(`${fab}emptyStateHTML({ variant: 'error', action: { label: 'y' } })`), []);
+  assert.equal(scanEmptyStatePrimary(`${fab}emptyStateHTML({ title: 'x', action: { icon: 'plus', label: 'y' } })`).length, 1, 'auch wenn label nicht vorn steht');
+  assert.equal(scanEmptyStatePrimary(`${fab}const action = ok ? { label: 'y' } : null;\nemptyState('gift', 'x', action);`).length, 1, 'als Konstante gereicht');
   assert.deepEqual(scanEmptyStatePrimary("emptyStateHTML({ title: 'x', action: { label: 'y' } })"), [], 'ohne FAB ist die Aktion die primaere');
+});
+
+test('Scanner: drag-opacity faengt eine Deckung an Ziehplatz und Ziehbild und laesst den geteilten Schlitz durch', () => {
+  assert.equal(scanDragOpacity('.kanban-card.sortable-ghost { opacity: 0.4; }').length, 1);
+  assert.equal(scanDragOpacity('.x.sortable-drag { color: red; opacity: .8 }').length, 1);
+  assert.deepEqual(scanDragOpacity('.sortable-ghost { opacity: 1; } .sortable-ghost > * { visibility: hidden; } .w:not(.sortable-ghost) { opacity: 0.5; }'), []);
 });
 
 // ---------------------------------------------------------------------------
@@ -2279,6 +2305,7 @@ const PENDING = {
   'group-title-icon': {},
   'search-unwired': {},
   'empty-state-primary': {},
+  'drag-opacity': {},
 };
 
 const HEAD_SEARCH = headSearchClasses(JS);
@@ -2320,14 +2347,15 @@ const RULES = {
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.ts), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
-  'footer-inline-style': { files: JS, scan: (s) => scanFooterInlineStyle(s), reach: { of: /btn--danger-outline/g, min: 10 }, canon: '`.modal-panel__delete` / `.modal-panel__footer-start` / `.modal-panel__footer-group` (layout.css), kein Inline-Stil am Dialogfuss' },
+  'footer-inline-style': { files: JS, scan: (s) => scanFooterInlineStyle(s), reach: { of: (s) => s.split('btn--danger-outline').length - 1, min: 10 }, canon: '`.modal-panel__delete` / `.modal-panel__footer-start` / `.modal-panel__footer-group` (layout.css), kein Inline-Stil am Dialogfuss' },
   'danger-ghost': { files: [...JS, ...CSS], scan: (s, f) => scanDangerGhost(s, f), canon: 'Loeschen = `btn--danger-outline` mit Wort' },
   // settings/ steht mit Absicht draussen: components.ts dort IST der Schalter, den die Dialoge nehmen.
-  'toggle-role': { files: JS.filter(({ file }) => /^public\/(?:(?:pages|components|utils)\/|[^/]+$)/.test(file)), scan: (s) => scanToggleRole(s), reach: { of: /role="switch"/g, min: 1 }, canon: '`formSwitchRowHtml()` (settings/components.ts), eine freistehende Bahn mit role=switch' },
-  'group-title-icon': { files: JS.filter(({ file }) => file.startsWith('public/pages/')), scan: (s) => scanGroupTitleIcon(s), reach: { of: /list-group__title/g, min: 5 }, canon: 'ein Gruppentitel ist Wort plus Zaehlstand, hoechstens mit Auf/Zu-Winkel (DESIGN.md)' },
+  'toggle-role': { files: JS.filter(({ file }) => /^public\/(?:(?:pages|components|utils)\/|[^/]+$)/.test(file)), scan: (s) => scanToggleRole(s), reach: { of: (s) => [...s.matchAll(BARE_TOGGLE)].length, min: 3 }, canon: '`formSwitchRowHtml()` (settings/components.ts), eine freistehende Bahn mit role=switch' },
+  'group-title-icon': { files: JS.filter(({ file }) => file.startsWith('public/pages/')), scan: (s) => scanGroupTitleIcon(s), reach: { of: (s) => groupTitles(s).length, min: 5 }, canon: 'ein Gruppentitel ist Wort plus Zaehlstand, hoechstens mit Auf/Zu-Winkel (DESIGN.md)' },
   // JS_PAGES: Feld und Verdrahtung duerfen in zwei Teilen einer Ordnerseite stehen.
-  'search-unwired': { files: JS_PAGES, scan: (s, f) => scanSearchUnwired(s, f), reach: { of: /renderPageSearch\(\{/g, min: 10 }, canon: '`wirePageSearch()` mit der id aus `renderPageSearch()` (utils/page-search.ts)' },
-  'empty-state-primary': { files: JS.filter(({ file }) => file.startsWith('public/pages/')), scan: (s) => scanEmptyStatePrimary(s), reach: { of: /emptyState(?:HTML|El)\(|mountEmptyState\(/g, min: 10 }, canon: 'Leerzustand neben dem FAB: `tone: \'secondary\'`, oder im Aufruf begruenden, dass dort kein FAB steht' },
+  'search-unwired': { files: JS_PAGES, scan: (s, f) => scanSearchUnwired(s, f), reach: { of: (s) => s.split('renderPageSearch({').length - 1, min: 10 }, canon: '`wirePageSearch()` mit der id aus `renderPageSearch()` (utils/page-search.ts)' },
+  'empty-state-primary': { files: JS_PAGES.filter(({ file }) => file.startsWith('public/pages/')), scan: (s) => scanEmptyStatePrimary(s), reach: { of: (s) => emptyStateActions(s).length, min: 10 }, canon: 'Leerzustand neben dem FAB: `tone: \'secondary\'`, oder im Aufruf begruenden, dass dort kein FAB steht' },
+  'drag-opacity': { files: CSS, scan: (s) => scanDragOpacity(s), reach: { of: (s) => [...eachRule(s)].filter((r) => /\.sortable-(?:ghost|drag)/.test(r.selector)).length, min: 5 }, canon: '`.sortable-ghost` in layout.css; die Deckung des Ziehbilds gibt utils/sortable.ts zurueck' },
 };
 
 /**
@@ -2336,6 +2364,9 @@ const RULES = {
  * @type {Record<string, Record<string, number>>}
  */
 const EXCEPTIONS = {
+  // D5 gilt neben dem FAB: im Reiter Berichte versteckt syncAddAction() ihn (TAB_CAPS ohne `add`), der
+  // Leerzustand der Statistik ist dort der einzige Weg zum Eintrag. Die Regel liest die Ordnerseite, nicht den Reiter.
+  'empty-state-primary': { 'public/pages/budget/': 1 },
   // D10: Eingabezeilen im offenen Formular (Telefon und E-Mail am Kontakt, Zutat) behalten ihr
   // sichtbares x, es nimmt nur eine noch nicht gespeicherte Eingabe weg (Ulas 2026-12-25, #1800).
   'row-danger-visible': {
@@ -2370,16 +2401,16 @@ test('Reichweite: die Scanner laufen ueber die ganze App (JS und CSS)', () => {
   assert.ok(JS.some((f) => f.file === 'public/pages/budget/index.ts'));
   assert.ok(JS.some((f) => f.file.startsWith('public/settings/pages/')));
   assert.deepEqual(Object.keys(PENDING).sort(), Object.keys(RULES).sort());
-  for (const rule of ['toggle-role', 'group-title-icon', 'empty-state-primary']) assert.ok(RULES[/** @type {keyof typeof RULES} */ (rule)].files.length > 50, `${rule}: die Suche sieht die Module`);
+  for (const rule of ['toggle-role', 'group-title-icon']) assert.ok(RULES[/** @type {keyof typeof RULES} */ (rule)].files.length > 50, `${rule}: die Suche sieht die Module`);
 });
 
 for (const rule of Object.keys(RULES)) {
   test(`${rule}: kein neuer Abweichler (Kanon: ${RULES[rule].canon})`, () => {
     const pending = PENDING[rule];
     // Ein Muster, das nichts mehr trifft, ist kein "alles erledigt": was die Regel mustert, muss es geben.
-    const { reach, files } = /** @type {{ files: { src: string }[], reach?: { of: RegExp, min: number } }} */ (RULES[/** @type {keyof typeof RULES} */ (rule)]);
-    const seen = reach ? files.reduce((n, { src }) => n + (src.match(reach.of)?.length ?? 0), 0) : 0;
-    assert.ok(!reach || seen >= reach.min, `Reichweite: ${reach?.of} steht nur ${seen}-mal im Baum`);
+    const { reach, files } = /** @type {{ files: { src: string }[], reach?: { of: (src: string) => number, min: number } }} */ (RULES[/** @type {keyof typeof RULES} */ (rule)]);
+    const seen = reach ? files.reduce((n, { src }) => n + reach.of(src), 0) : 0;
+    assert.ok(!reach || seen >= reach.min, `Reichweite: die Regel liest nur ${seen} Stellen (mindestens ${reach?.min})`);
     const problems = [];
     for (const [file, hits] of Object.entries(census(rule))) {
       const allowed = (pending[file] ?? 0) + (EXCEPTIONS[rule]?.[file] ?? 0);
