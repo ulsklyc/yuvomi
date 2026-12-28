@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';

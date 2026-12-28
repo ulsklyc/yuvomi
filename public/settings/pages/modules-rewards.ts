@@ -2,7 +2,7 @@ import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
-import { beginModalOpen, confirmModal } from '/components/modal.js';
+import { beginModalOpen, confirmModal } from '/components/modal/index.ts';
 import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

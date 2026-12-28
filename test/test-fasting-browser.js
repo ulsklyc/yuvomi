@@ -267,7 +267,7 @@ test('fasting acceptance: desktop and mobile journal controls preserve data and 
         await page.click('.modal-panel [type="submit"]');
         while (!heldSave) await new Promise((resolve) => setTimeout(resolve, 10));
         await page.evaluate(async () => {
-          const { closeModal, openModal } = await import('/components/modal.js');
+          const { closeModal, openModal } = await import('/components/modal/index.js');
           await closeModal({ force: true });
           openModal({ title: 'Jiný dialog', content: '<p data-replacement-dialog>Rozpracovaná změna</p>' });
         });
@@ -277,7 +277,7 @@ test('fasting acceptance: desktop and mobile journal controls preserve data and 
         await savedResponse;
         await settle(page);
         assert.ok(await page.$('[data-replacement-dialog]'), 'delayed save must not close a replacement modal');
-        await page.evaluate(async () => { const { closeModal } = await import('/components/modal.js'); await closeModal({ force: true }); });
+        await page.evaluate(async () => { const { closeModal } = await import('/components/modal/index.js'); await closeModal({ force: true }); });
         await settle(page);
         await gotoRoute(page, '/health/fasting');
         for (let day = 1; day <= 12; day++) {

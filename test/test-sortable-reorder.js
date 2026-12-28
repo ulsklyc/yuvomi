@@ -100,6 +100,40 @@ test('makeSortable: die Nachbarn weichen sichtbar aus, bei reduzierter Bewegung 
   assert.equal(still.options.animation, 0);
 });
 
+// Critique R23 (N3): das mitgefuehrte Abbild stand mit SortableJS' eigenen 80 % halb da, die Nachbarn federten mit --ease-glass.
+test('makeSortable: das Ziehbild ist deckend, auch wenn es ein paar Bilder spaeter kommt; die Nachbarn weichen auf --ease-out aus', async () => {
+  /** @type {(() => void)[]} */
+  const frames = [];
+  const clone = { style: { opacity: '0.8' } };
+  let shown = false;
+  const { options, restore } = await created({ onEnd() {} });
+  const undo = installGlobals({
+    requestAnimationFrame: (/** @type {() => void} */ fn) => { frames.push(fn); return frames.length; },
+    document: { querySelector: (/** @type {string} */ sel) => (shown && sel === '.sortable-drag' ? clone : null) },
+  });
+  try {
+    options.onStart({ item: {} });
+    frames.shift()?.();
+    assert.equal(clone.style.opacity, '0.8', 'Vorbedingung: noch steht kein Abbild');
+    shown = true;
+    frames.shift()?.();
+    assert.equal(clone.style.opacity, '', 'die Inline-Deckung von SortableJS ist zurueckgenommen');
+    assert.equal(frames.length, 0, 'danach fragt nichts mehr nach');
+  } finally { undo(); restore(); }
+  // Welche Kurve gilt, sagt das Token: der Wrapper fragt genau dieses.
+  /** @type {string[]} */
+  const asked = [];
+  const tokens = installGlobals({
+    document: { documentElement: {} },
+    getComputedStyle: () => ({ getPropertyValue: (/** @type {string} */ name) => { asked.push(name); return name === '--ease-out' ? 'ease-aus-dem-token' : ''; } }),
+  });
+  try {
+    const drawn = await created({ onEnd() {} });
+    drawn.restore();
+    assert.equal(drawn.options.easing, 'ease-aus-dem-token', `gefragt: ${asked}`);
+  } finally { tokens(); }
+});
+
 test('makeSortable: group und sort kommen bei SortableJS an, sort steht sonst auf wahr', async () => {
   const board = await created({ onEnd() {}, group: 'brett', sort: false });
   board.restore();
