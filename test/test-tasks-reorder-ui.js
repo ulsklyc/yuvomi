@@ -36,7 +36,7 @@ globalThis.document = globalThis.document ?? {
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { loadTasks, fetchTasks } = await import('../public/pages/tasks/data.ts');
 const { reloadWithRowMotion } = await import('../public/pages/tasks/row-motion.ts');
-const { taskHooks } = await import('../public/pages/tasks/state.ts');
+const { taskHooks, taskState } = await import('../public/pages/tasks/state.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 const task = (over = {}) => ({
@@ -511,6 +511,32 @@ test('eine Abfrage waehrend ein Zug gesichert wird wartet auf ihn (#3930)', asyn
     patch.resolve({ data: [] });
     await pending;
     assert.deepEqual(calls, ['patch', 'get']);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    clearApiStub();
+  }
+});
+
+// Drehte `orderSaved()` ohne Ende, kaeme auch kein Zeitgeber mehr dran: der Test hinge.
+test('ein Lauf traegt sich auch nach einem geworfenen Fehler aus, und das Laden kehrt zurueck (#3930)', async () => {
+  const patch = deferred();
+  const prevTasks = tasks.state.tasks;
+  setApiStub({ get: async () => ({ data: [task({ id: 77 })] }), patch: () => patch.promise });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    const runs = taskState.orderRuns;
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    // Noch derselbe synchrone Schritt: wer den Lauf sieht, sieht auch sein Versprechen.
+    const [run] = [...runs.values()];
+    assert.ok(run.done instanceof Promise);
+    const pending = fetchTasks();
+    // Ein Fehler, an dem schon die Fehlermeldung scheitert, verlaesst sendTaskOrder().
+    patch.reject(new Proxy({}, { get() { throw new Error('unlesbar'); } }));
+    await assert.rejects(run.done, /unlesbar/);
+    assert.equal(runs.size, 0, 'ausgetragen');
+    await pending;
+    assert.deepEqual(tasks.state.tasks.map((t) => t.id), [77]);
   } finally {
     tasks.state.tasks = prevTasks;
     clearApiStub();
