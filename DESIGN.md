@@ -616,9 +616,8 @@ Inhalt, kein Verlauf ueber eine Karte, kein Text auf einer Flaeche, die nicht ge
   Textschwelle, der Ton ist hier also nicht die Grenze. Aktiv gewinnt in BEIDEN Leisten die
   Stimme zurueck: eine Zeile, die als Ganzes violett ist, deren Zeichen aber allein seine
   Familienfarbe behielte, liest sich als „nicht mitgemeint".
-  **Pruefebene: Regel** (`die Sidebar zeigt die Modultoene als Legende` +
-  `die Tab-Bar zeigt dieselbe Legende wie die Sidebar`, `test:frontend-audit`) - zwei Guards,
-  weil die beiden Faelle getrennt kaputtgehen koennen.
+  **Pruefebene: Regel** (`beide Leisten zeigen die Modultoene als Legende`,
+  `test:control-cascade`), gemessen an jeder der beiden Leisten.
 - **DIE VOLLTON-REGEL: was eine Identitaet NENNT, traegt seine Farbe im Vollton** (seit
   2026-08-18). Eine 16-%-Waschung kann eine Farbaussage nicht tragen, und das ist gemessen,
   nicht empfunden: im Dark HELLT eine Beimischung fast nur auf (Buntheit 4-8 von 24-73 des
@@ -2739,7 +2738,7 @@ Zielgroessen-Regel halten (**Ebene 3**, `die Groesse des Icon-Knopfs gehoert der
   („Modul-Akzent als Text erreicht nur ~3.5:1") stammt aus der Zeit vor den Familientoenen
   (v2.1.0) und ist abgelaufen: heute haelt selbst der rohe Ton 5.04:1 hell / 4.82:1 dunkel,
   die `--tint-ink`-Mischung 7.37:1 / 6.61:1 ueber alle neun Familien. Gehalten von
-  `das aktive Segment ist ueberall dieselbe Pille` in `test/test-frontend-audit.js`,
+  `das aktive Segment ist ueberall dieselbe Pille` in `test/test-control-cascade.js`,
   in beiden Richtungen (Vollstaendigkeit der drei Zeilen UND kein Rueckfall auf gefuellt).
 - **Die Tinte ist kein Token, und das ist Absicht.** Ein Custom Property, das
   `var(--module-accent)` enthaelt, wird dort aufgeloest, wo es DEKLARIERT ist. An `:root`
@@ -4755,9 +4754,9 @@ Herkunft zeigt man nur, wo sie nicht selbstverstaendlich ist. Daraus folgen gena
 Damit ist die Dosierung Gesetz statt Geschmack. Vorher trug die Gesundheit vierzehn
 Vorkommen und die Dokumente keines. Anti-Ziel ist die Siegel-Inflation: in den Listen eines
 Moduls spraeche ein wiederholtes Siegel den Modul-Tint ueber die etablierten Elemente.
-**Pruefebene: Signatur** (`wer ein Markensiegel baut, benennt eine Herkunft oder ist der
-Kopf`, `test:frontend-audit`) - der Guard findet jede Bau-Stelle ueber ihre Bauart und
-verlangt von jeder eine der beiden Rollen; die Kopfrolle darf nur die Shell bauen.
+**Pruefebene: Signatur** (`ein Siegel nennt seine Herkunft, und jede Seite hat hoechstens
+einen Absender im Kopf`, `test:control-cascade`) - gemessen an jedem gezeichneten Siegel. Dass nur
+die Shell die Kopfrolle baut, ist Konvention.
 
 **Die Navigation traegt KEINES, und das ist dieselbe Regel, nicht ihre Ausnahme.** In der
 Tab-Bar und der Sidebar steht das Label unter dem Icon - die Herkunft ist dort
@@ -5630,7 +5629,7 @@ Rahmen, linksbuendig wie jeder Seitenkopf.
 Umbruch kostet die Hoehe einer ganzen weiteren Zeile, und die Flaeche hat sechs davon, bevor
 sie scrollen muesste. Hochkant (`orientation: portrait`) ist die Hoehe da und die Breite nicht:
 Programmtitel und Wetterzeile tragen dort zwei Zeilen (R22; 834x1112 zeigte "Geburtstagstorte..."
-ueber einem Drittel leerer Flaeche). Guard: `test:frontend-audit` ("hochkant ..."). Die Zaehler an den Gesichtern sind aus derselben Rechnung keine
+ueber einem Drittel leerer Flaeche). Guard: `test:control-cascade` ("Wand: Groessen ..."). Die Zaehler an den Gesichtern sind aus derselben Rechnung keine
 Mikro-Badges, sondern volle Marken mit Kante - eine 13px-Marke an einem 56px-Gesicht waere aus
 zwei Metern Dekoration.
 

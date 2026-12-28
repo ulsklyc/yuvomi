@@ -47,7 +47,7 @@ const foreign = (/** @type {string} */ file) => /^vendor\/|\.min\.js$|\.d\.ts$/.
  * @param {string[]} [options.dirs]  directories under public/, recursive; default: all of it
  * @param {boolean} [options.html]  the `.html` files too
  * @param {boolean} [options.css]  the `.css` files too
- * @param {string} [options.root]  another tree, for a test of this module; without a floor
+ * @param {string} [options.root]  another tree (server/services/, or one a test made); without a floor
  * @returns {string[]}
  */
 export function appSources({ dirs = [''], html = false, css = false, root } = {}) {
