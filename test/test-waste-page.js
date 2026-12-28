@@ -625,8 +625,13 @@ test('#4110: ohne Abfallart traegt die Seite genau einen Leerzustand', async () 
   await withWaste({}, (page) => {
     assert.equal(all(page.container, '.empty-state').filter((el) => !el.classList.contains('empty-state--compact')).length, 1, 'der Satz der Quellen ist klein');
     assert.ok(one(page.container, '.waste-onboarding').querySelector('.empty-state'), 'den der Abfallarten');
+    // Der Abschnitt der Abholungen faellt samt Ueberschrift weg, auch fuer Vorleser (display: none).
+    const section = one(page.container, '.waste-upcoming-section');
+    assert.ok(one(section, 'h2').textContent.trim(), 'Reichweite: die Ueberschrift steht im Abschnitt');
+    for (const env of [PHONE, DESKTOP]) assert.equal(display(section, env), 'none');
   });
   await withWaste({ types: [REST] }, (page) => {
+    assert.notEqual(display(one(page.container, '.waste-upcoming-section')), 'none');
     assert.ok(one(page.container, '#waste-upcoming-list').querySelector('.empty-state'), 'mit einer Art sagt die Abholliste, dass nichts ansteht');
   });
 });
