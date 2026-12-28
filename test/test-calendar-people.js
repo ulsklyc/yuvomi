@@ -149,6 +149,23 @@ test('the person filter picks the columns; a shared event does not bring a hidde
   assert.deepEqual(columns(draw({ events, assignedToMe: true })), ['1']);
 });
 
+test('"assigned to me" with chosen people keeps their columns and only narrows the entries inside', () => {
+  const events = [
+    ev(1, 'Swim', '2026-12-22', '2026-12-22', [ANNA, BEN]),
+    ev(2, 'Chess', '2026-12-22', '2026-12-22', [BEN]),
+    ev(3, 'Bins', '2026-12-22', '2026-12-22'),
+  ];
+  const ben = draw({ events, assignedToMe: true, people: new Set([2]) });
+  assert.deepEqual(columns(ben), ['2']);
+  assert.deepEqual(titles(cell(ben, '2026-12-22', 2)), ['Swim']);
+  const both = draw({ events, assignedToMe: true, people: new Set([1, 2]) });
+  assert.deepEqual(columns(both), ['1', '2']);
+  assert.deepEqual(titles(cell(both, '2026-12-22', 1)), ['Swim']);
+  assert.deepEqual(titles(cell(both, '2026-12-22', 2)), ['Swim']);
+  // Nothing unassigned is mine: the family column would always be empty.
+  assert.deepEqual(columns(draw({ events, assignedToMe: true, people: new Set([2, 'none']) })), ['2']);
+});
+
 test('somebody who is no household member but is assigned gets a column of their own, without a "+"', () => {
   const guest = { id: 9, display_name: 'Guest', color: '#B91C1C' };
   const html = draw({ events: [ev(1, 'Visit', '2026-12-22', '2026-12-22', [guest])] });
