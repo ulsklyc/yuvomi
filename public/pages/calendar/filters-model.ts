@@ -112,10 +112,18 @@ function matchesPeopleFilter(item: PersonFilterItem) {
   return zugewiesen.some((u) => state.people.has(u.id));
 }
 
-/** Do the two person axes keep this person's entries (or the unassigned ones)? The People view's columns (#1062). */
+/**
+ * Does the People view (#1062) draw this person's column (or the one of the unassigned entries)?
+ *
+ * The chosen people are the columns, and "assigned to me" only narrows the entries inside them:
+ * an entry of mine and of a chosen person has to stand in that person's column (#3871).
+ * Without a choice "assigned to me" leaves my own column.
+ */
 export function showsPerson(id: number | typeof UNASSIGNED): boolean {
-  if (state.people.size > 0 && !state.people.has(id)) return false;
-  return !state.assignedToMe || state.currentUserId == null || id === state.currentUserId;
+  const chosen = state.people.size > 0;
+  if (chosen && !state.people.has(id)) return false;
+  if (!state.assignedToMe || state.currentUserId == null) return true;
+  return chosen ? id !== UNASSIGNED : id === state.currentUserId;
 }
 
 /**
