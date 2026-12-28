@@ -313,6 +313,11 @@ test('a line without a date between the first bookings is not taken for the head
   assert.deepEqual([above.header, above.records.length], [['Date', 'Text', 'Amount'], 2]);
   const dated = readTable('2026-01-31;Statement\nBalance;2026-01-31;100,00;;\nDate;Text;Amount\n2026-01-01;a;-1,00\n2026-01-02;b;-2,00\n', ';');
   assert.deepEqual([dated.header, dated.records.length], [['Date', 'Text', 'Amount'], 2]);
+  // A header may leave a column without a name, whether the bookings fill it or not.
+  for (const unnamed of ['', 'EUR', '77']) {
+    const bank = readTable(['2026-01-01;Opening balance;;100,00', 'Date;Text;;Amount', ...[2, 3, 4].map((day) => `2026-01-0${day};Shop;${unnamed};-3,50;`)].join('\n'), ';');
+    assert.deepEqual([bank.header.slice(0, 4), bank.records.length], [['Date', 'Text', '', 'Amount'], 3], unnamed);
+  }
   // Not even a balance that is written like a booking.
   for (const balance of ['2026-01-31;Balance;100,00;', '2026-01-31;100,00', 'Date;Balance\n2026-01-31;100,00', '2026-01-31;100,00\n2026-01-31;Balance;100,00;']) {
     for (const [end, tail] of [['', ''], [';', ';'], [';', ''], ['', ';']]) {
@@ -393,15 +398,26 @@ test('one or two bookings are not enough to know the usual sign (#3989)', () => 
   const signed = later(one, cardFile('-1,00', '-2,00', '-3,00'));
   assert.deepEqual(amounts(signed.table, signed.mapping), [-1, -2, -3]);
   // The answer to a small file holds from then on.
-  const answered = later({ table: refund.table, mapping: chooseNotation(refund.mapping, 'debitSign', '1') }, cardFile('1,00', '2,00', '-3,00', '-4,00'));
+  const answered = later({ table: refund.table, mapping: chooseNotation(refund.table, refund.mapping, 'debitSign', '1') }, cardFile('1,00', '2,00', '-3,00', '-4,00'));
   assert.deepEqual(amounts(answered.table, answered.mapping), [-1, -2, 3, 4]);
+});
+
+test('an amount that cannot be read says nothing about the usual sign (#3989)', () => {
+  const file = asDebit(cardFile('5,00', '-1,2345', '-2,2345', '-3,2345'));
+  assert.deepEqual([file.mapping.debitSign, file.mapping.assumed], [1, ['debitSign']]);
+  assert.deepEqual(amounts(file.table, file.mapping), [-5]);
+  // Nor before the decimal separator is chosen: the sign follows from what the choice makes readable.
+  const open = asDebit(cardFile('1,234', '1.234', '-2.345', '-3.456', '-4.567'));
+  assert.equal(open.mapping.decimal, '');
+  const read = (/** @type {string} */ decimal) => chooseNotation(open.table, open.mapping, 'decimal', decimal).debitSign;
+  assert.deepEqual([read(','), read('.')], [-1, 1]);
 });
 
 test('an unclear first file asks for the usual sign, and a mapping saved before the sign was does too (#3989)', () => {
   for (const out of [['3,50', '-5,00', '-6,00'], ['3,50', '-5,00']]) {
     const { table, mapping } = asDebit(cardFile(...out));
     assert.deepEqual(missingChoices(mapping), ['debitSign'], out.join(' '));
-    assert.deepEqual(amounts(table, chooseNotation(mapping, 'debitSign', '1')), out.map((v) => -Number(v.replace(',', '.'))));
+    assert.deepEqual(amounts(table, chooseNotation(table, mapping, 'debitSign', '1')), out.map((v) => -Number(v.replace(',', '.'))));
   }
   const old = /** @type {any} */ ({ ...asDebit(cardFile('3,50', '4,00')).mapping });
   for (const key of ['debitSign', 'creditSign', 'assumed']) delete old[key];
@@ -411,7 +427,7 @@ test('an unclear first file asks for the usual sign, and a mapping saved before 
   // Another column is another question.
   const table = readTable('Date;Text;A;B\n2026-01-01;a;-1,00;2,00\n');
   const first = assignColumn(table, guessMapping(table), 'debit', 2);
-  assert.deepEqual([first.debitSign, assignColumn(table, chooseNotation(first, 'debitSign', '-1'), 'debit', 3).debitSign], [null, 1]);
+  assert.deepEqual([first.debitSign, assignColumn(table, chooseNotation(table, first, 'debitSign', '-1'), 'debit', 3).debitSign], [null, 1]);
 });
 
 test('what a file does not show is not saved as known: the notation of whole amounts, the sign of an empty column (#3989)', () => {
@@ -423,7 +439,7 @@ test('what a file does not show is not saved as known: the notation of whole amo
   const proven = later({ table: whole, mapping }, `${next}2026-02-02;b;-2,50\n`);
   assert.deepEqual(amounts(proven.table, proven.mapping), [-1500, -2.5]);
   // Chosen by hand, or proven by a file, it is known. A whole month does not take that back.
-  const chosen = chooseNotation(mapping, 'decimal', ',');
+  const chosen = chooseNotation(whole, mapping, 'decimal', ',');
   const again = later({ table: whole, mapping: chosen }, next);
   assert.deepEqual(amounts(again.table, again.mapping), [-1500]);
   const kept = later({ table: whole, mapping: chosen }, 'Date;Text;Amount\n2026-03-01;a;-7\n');
@@ -577,7 +593,7 @@ test('property: every layout is asked for its amount, and the picked columns kee
     // Only a signed column of one or two bookings is asked for.
     if (missingChoices(mapping).length) {
       assert.deepEqual([missingChoices(mapping), name.startsWith('signed'), expected.length < 3], [['debitSign'], true, true]);
-      mapping = chooseNotation(mapping, 'debitSign', '-1');
+      mapping = chooseNotation(table, mapping, 'debitSign', '-1');
     }
     const { rows, failed } = mapRows(table, mapping, none, 'EUR');
     assert.deepEqual(failed, [], `${name}: ${lines.join(' | ')}`);

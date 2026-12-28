@@ -182,9 +182,16 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const dateAt = records.slice(at).find((r) => r.cells.length > 1 && holdsDate(r.cells))?.cells.findIndex((c) => isDate(c.trim())) ?? 0;
   const isBooking = (cells: string[]) => isDate((cells[dateAt] ?? '').trim())
     && Math.abs(cells.length - width) <= 1 && cells.some((c) => !isDate(c.trim()) && bareNumber(c));
-  // A line that names every column is the header, unless there is another one above it.
-  const namesAll = (cells: string[]) => namesColumns(cells) && cells.filter((c) => c.trim()).length >= (rowsEndEmpty ? width - 1 : width);
-  const topHeader = records.findIndex((r) => namesAll(r.cells));
+  // A line that names every column is the header, unless there is another one above it. Without
+  // one it is a line that names the date and a column of numbers: no subtotal does both.
+  const usual = records.filter((r) => r.cells.length === width && isDate((r.cells[dateAt] ?? '').trim())).map((r) => r.cells);
+  const numbersAt = Array.from({ length: width }, (_, c) => c).filter((c) => {
+    const values = usual.map((cells) => cells[c].trim()).filter(Boolean);
+    return values.length > 0 && values.every((v) => !isDate(v) && bareNumber(v));
+  });
+  const names = (cell = '') => cell.trim() !== '' && !/\d/.test(cell);
+  let topHeader = records.findIndex(({ cells }) => namesColumns(cells) && cells.filter((c) => c.trim()).length >= (rowsEndEmpty ? width - 1 : width));
+  if (topHeader === -1) topHeader = records.findIndex(({ cells }) => namesColumns(cells) && names(cells[dateAt]) && numbersAt.some((c) => names(cells[c])));
   let belowHeader = true;
   for (let i = at; i >= 0 && i !== topHeader; i--) {
     const { cells } = records[i];
@@ -398,15 +405,17 @@ const CLEAR_MAJORITY = 3;
  * The usual sign of a debit or credit column, or null when it has to be asked. A few
  * amounts without a sign are read as the common way to write a column, but do not
  * prove it; a few with a minus can be a signed column or refunds. Rows without a
- * date (a total) have no say.
+ * date (a total) or with an amount that cannot be read have no say.
  */
 function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | null; shown: boolean } {
   let plus = 0;
   let minus = 0;
+  const read = (raw: string) => (m.decimal ? parseAmount(raw, m.decimal) : parseAmount(raw, ',') || parseAmount(raw, '.'));
   for (const { cells } of table.records) {
-    const amount = bareNumber(cells[index] ?? '');
-    if (!amount || !/[1-9]/.test(amount.digits) || !isDate((cells[m.date ?? -1] ?? '').trim())) continue;
-    if (amount.negative) minus += 1; else plus += 1;
+    const day = (cells[m.date ?? -1] ?? '').trim();
+    const cents = read(cells[index] ?? '');
+    if (!cents || !(m.dateFormat ? parseDate(day, m.dateFormat) : isDate(day))) continue;
+    if (cents < 0) minus += 1; else plus += 1;
   }
   if (!minus && plus < CLEAR_MAJORITY) return { sign: 1, shown: false };
   const clear = Math.max(plus, minus) >= CLEAR_MAJORITY * Math.max(1, Math.min(plus, minus));
@@ -430,7 +439,8 @@ function withGuessedNotation(table: CsvTable, mapping: Mapping): Mapping {
     if (index === null || next[`${role}Sign`]) continue;
     const { sign, shown } = guessSign(table, next, index);
     next[`${role}Sign`] = sign;
-    if (!shown) assume(`${role}Sign`);
+    // Which amounts can be read is open as long as the decimal separator is.
+    if (!shown || !next.decimal) assume(`${role}Sign`);
   }
   if (!next.identity.length) next.identity = defaultIdentity(next);
   return next;
@@ -590,10 +600,13 @@ export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole
   return withGuessedNotation(table, next);
 }
 
-/** A notation the person picked: from now on it is known. */
-export function chooseNotation(mapping: Mapping, field: NotationField, value: string): Mapping {
-  const chosen = field === 'decimal' ? value : Number(value) || null;
-  return { ...mapping, [field]: chosen, assumed: mapping.assumed.filter((f) => f !== field) };
+/** A notation the person picked: from now on it is known. A sign only assumed so far is read again with a new decimal separator. */
+export function chooseNotation(table: CsvTable, mapping: Mapping, field: NotationField, value: string): Mapping {
+  const assumed = mapping.assumed.filter((f) => f !== field);
+  if (field !== 'decimal') return { ...mapping, [field]: Number(value) || null, assumed };
+  const next: Mapping = { ...mapping, decimal: value as Mapping['decimal'], assumed: [] };
+  for (const sign of assumed) if (sign !== 'decimal') next[sign] = null;
+  return withGuessedNotation(table, next);
 }
 
 /** A saved mapping first: a person made it for exactly this header. Otherwise what the file tells. */
