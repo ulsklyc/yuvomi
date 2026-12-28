@@ -1460,6 +1460,8 @@ test('Die Geburtstags-Ebene blendet genau die Geburtstage aus', () => {
   const termin     = { id: 2, title: 'Zahnarzt' };
 
   assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (geburtstag)), false) === false, 'ausgeschaltet verschwindet der Geburtstag');
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 3, title: 'Anna, Feier', birthday_person_ids: [] })), false) === false,
+    'and so does an occurrence of it that a sync imported (#4030)');
   assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (geburtstag)), true)  === true,  'eingeschaltet ist er da');
   assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (termin)), false) === true,
     'ein gewoehnlicher Termin darf von der Ebene nie betroffen sein - sonst raeumt der Schalter den Kalender leer');
@@ -2145,6 +2147,10 @@ test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind 
       'passesPersonFilters() nimmt den Ebenen-Eintrag von beiden Personen-Achsen aus');
     assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 1 }] }) === true,
       'ein Geburtstag mit Person bleibt bei passendem Personenfilter sichtbar (#2233)');
+    assert(passesPersonFilters({ birthday_person_ids: [], assigned_users: [] }) === true
+      && passesPersonFilters({ birthday_person_ids: [1], assigned_users: [{ id: 2 }] }) === true
+      && passesPersonFilters({ birthday_person_ids: [2], assigned_users: [] }) === false,
+      'an imported occurrence of a birthday passes for the people of its birthday (#4030)');
     assert(passesPersonFilters({ birthday_name: 'Bea', assigned_users: [{ id: 2 }] }) === false,
       'ein Geburtstag mit anderer Person wird vom Personenfilter ausgeblendet (#2233)');
     state.people = new Set();

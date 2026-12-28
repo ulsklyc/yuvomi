@@ -82,6 +82,8 @@ export interface CalendarEvent {
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
   named_in_birthday?: boolean;
+  /** On an imported occurrence of a birthday (#4030): whom it names. For the person filter, no assignment. */
+  birthday_person_ids?: number[];
   target_google_calendar_id?: string | null;
   target_caldav_account_id?: number | null;
   attachment_document_id: number | null;
