@@ -144,7 +144,7 @@ async function mitElementen(fn, { popoverApi = true } = {}) {
   const koerper = globalThis.document.body.childNodes.length;
   globalThis.document.createElement = (tag) => {
     const el = new MiniElement(tag);
-    // Das Ordner-Menue zeichnet seine Eintraege mit lit (context-menu.ts, utils/lit-draw.ts): die
+    // Ein Baustein zeichnet mit lit (utils/lit-draw.ts): die
     // Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
     Object.assign(el, { ownerDocument: litDocument });
     el.replaceChildren = (...nodes) => {
@@ -730,6 +730,7 @@ test('Dokumente bei `read`: die Ordnerleiste traegt weder „+" noch Kebab, und 
     const attribute = {};
     return {
       attribute, isConnected: false, focus() {},
+      getAttribute: (/** @type {string} */ name) => Reflect.get(attribute, name) ?? null,
       setAttribute(name, wert) { attribute[name] = wert; },
       getBoundingClientRect: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
     };
@@ -753,7 +754,7 @@ test('Dokumente bei `read`: die Ordnerleiste traegt weder „+" noch Kebab, und 
   assert.deepEqual([...voll.ordner.matchAll(/data-folder-menu="(\d+)"/g)].map((m) => m[1]), ['3', '5'],
     'Gegenfall: jede sichtbare Ordnerzeile traegt ihren Kebab (Keller liegt zugeklappt unter Wohnung)');
   assert.equal(voll.menues.length, 1, 'Gegenfall: das Menue geht auf');
-  assert.deepEqual([...voll.menues[0].matchAll(/data-menu-action="([a-z]+)"/g)].map((m) => m[1]),
+  assert.deepEqual([...voll.menues[0].matchAll(/data-action="([a-z]+)"/g)].map((m) => m[1]),
     ['subfolder', 'rename', 'move', 'delete'], 'mit seinen vier Schreib-Eintraegen');
   assert.equal(voll.knopf['aria-expanded'], 'true');
 });
@@ -766,6 +767,7 @@ test('Dokumente ohne Popover-API: das Ordner-Menue haengt kein Panel ein und wir
   const attribute = {};
   const knopf = {
     attribute, isConnected: false, focus() {},
+    getAttribute: (/** @type {string} */ name) => Reflect.get(attribute, name) ?? null,
     setAttribute(name, wert) { attribute[name] = wert; },
     getBoundingClientRect: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   };

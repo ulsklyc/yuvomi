@@ -508,8 +508,7 @@ test('der Standard-Ausloeser traegt die Kopf-Icon-Haut (btn--secondary btn--icon
 // an den Ausloeser gerechnet. Scrollt danach die Liste (Mausrad, Trackpad,
 // Tastatur), wandert die Zeile weg und das Menue bleibt stehen - gemessen in
 // den Kontakten 4 -> 124px Abstand, "Loeschen" stand unter einer fremden
-// Zeile. iOS- und macOS-Menues schliessen, wenn der Inhalt darunter scrollt;
-// die Dokumente-Kopie (`openContextMenu`) tat das schon. Die Sonden fahren den
+// Zeile. iOS- und macOS-Menues schliessen, wenn der Inhalt darunter scrollt. Die Sonden fahren den
 // echten Handler: `scroll` steigt nicht auf, der Listener muss in der
 // Capture-Phase am Dokument haengen, damit auch der Scrollport eines Blatts
 // ihn erreicht.

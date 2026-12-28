@@ -553,7 +553,7 @@ export function medLogHistoryMarkup() {
   } else if (history.loaded && history.next) {
     foot = html`<button type="button" class="btn btn--secondary health-medlog__more" data-medlog-older>${t('health.meds.log.showOlder')}</button>`;
   } else if (history.loaded && !shown.length) {
-    foot = html`<p class="health-medlog__note">${t('health.meds.log.empty')}</p>`;
+    foot = html`${foreign(cardEmptyRowHtml(t('health.meds.log.empty')))}`;
   }
 
   return html`
