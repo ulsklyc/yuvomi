@@ -3085,7 +3085,7 @@
         "holidayGroupHint": "In manchen mehrsprachigen Ländern und Kantonen unterscheiden sich die Schulferien je nach Sprachgemeinschaft. Wähle die passende Region für korrekte Daten.",
         "holidayPublicLabel": "Feiertage anzeigen",
         "holidaySchoolLabel": "Schulferien anzeigen",
-        "holidaySchoolUnavailable": "Für dieses Land liegen keine Schulferien-Daten vor.",
+        "holidaySchoolUnavailable": "Für das oben gewählte Land liegen keine Schulferien-Daten vor.",
         "holidaySchoolRegionHint": "Ohne Region erscheinen nur Schulferien, die im ganzen Land gelten. Wähle oben deine Region, um ihre Ferien zu sehen.",
         "holidayAustraliaObservanceHint": "Für Australien erscheinen Feiertage an ihrem tatsächlichen Datum - Ersatztage für Feiertage am Wochenende regelt jeder Bundesstaat anders, sie werden nicht angezeigt.",
         "holidayPublicColor": "Farbe Feiertage",
