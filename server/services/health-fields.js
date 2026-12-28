@@ -78,6 +78,15 @@ export const NUTRIENT_KEYS = [
   'fiber_g',
 ];
 
+/**
+ * The same eight as columns of `recipes` and fields of its API: one portion of
+ * a recipe, as the household typed it (#1327).
+ */
+export const RECIPE_NUTRITION_COLUMNS = NUTRIENT_KEYS.map((key) => `nutrition_${key}`);
+
+/** The most portions one "logged as eaten" may name (#1327). */
+export const MAX_LOG_PORTIONS = 99;
+
 /** The meal types an entry may carry. */
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
