@@ -1577,7 +1577,9 @@ was an hour off on that day): a wall time that does not exist (spring forward) m
 length of the gap, one that exists twice (fall back) takes the first, as RFC 5545 asks. Search, the
 calendar, the dashboard and MCP place an occurrence of such a series on the household's day before
 comparing it with a day window (#1999), so an evening occurrence in another zone no longer lands
-in the wrong day.
+in the wrong day. An end that reads earlier than its start on the household's clock is refused, also in
+the hour that exists twice where it is later in time: `2026-10-25T00:30Z` to `01:00Z` would be
+stored in Berlin as 02:30 to 02:00, and the row holds wall times without an offset (#4051).
 
 **Linked local occurrence overrides (migration v194, #975).** The current only-this edit path stores a concrete replacement row with `recurrence_parent_id`, `recurrence_id`, and `overridden_fields`. The parent plus original slot is the durable identity, so moving the displayed start does not change which occurrence is being edited. This model also subsumes the existing imported `${uid}::${recurrenceId}` identity: an imported override is already a concrete rule-less event row, and a future migration can locate its master and populate the same parent and original-slot columns. It does not need a second override table or a second read model. The unique `(recurrence_parent_id, recurrence_id)` index allows exactly one override per original slot; since #2034 (step 4) the key is the exact original start, so several occurrences of one day can each be overridden. Migration v194 deliberately performs no such import migration and does not heuristically relink historic detached local edits, because their original slot cannot be recovered unambiguously.
 
