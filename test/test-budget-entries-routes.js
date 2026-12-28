@@ -521,7 +521,7 @@ test('PUT /:id: laufende Dokumentlöschung lässt Buchung unverändert', async (
  * Das Vorzeichen des Eintrags folgt der Richtung - genau so, wie der Loans-Router
  * bucht; die Rate selbst bleibt positiv (CHECK amount > 0).
  */
-function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000, currency = null, rate = null } = {}) {
+function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000, currency = /** @type {string | null} */ (null), rate = /** @type {number | null} */ (null) } = {}) {
   const loan = db.prepare(`INSERT INTO budget_loans (title, borrower, total_amount, installment_count, start_month, created_by, direction, currency, exchange_rate)
                            VALUES ('L','Bo',?,10,'2033-01',?,?,?,?)`)
     .run(total, A, direction, currency, rate ?? 1).lastInsertRowid;
