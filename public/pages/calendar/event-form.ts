@@ -907,7 +907,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     <div class="form-group">
       <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="modal-title" required
-             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(from ? from.title : '')}">
+             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(from ? from.plain_title ?? from.title : '')}">
       ${isEdit ? '' : `<p class="form-hint" id="modal-quick-add-hint">${esc(quickAddHintText('event'))}</p>
       <div class="quick-add-proposal" id="modal-quick-add-proposal" role="status" aria-live="polite" hidden></div>`}
     </div>

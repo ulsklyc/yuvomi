@@ -192,7 +192,7 @@ export const dashboardSchemas = {
     properties: {
       id: { type: 'integer' },
       name: { type: 'string' },
-      kind: { type: 'string', enum: ['birthday', 'name_day'] },
+      kind: { type: 'string', enum: ['birthday', 'name_day', 'anniversary', 'memorial', 'other'] },
       next_date: { type: 'string', format: 'date' },
       days_until: { type: 'integer' },
       birth_date: { type: 'string', format: 'date' },

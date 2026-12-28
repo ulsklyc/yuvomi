@@ -173,6 +173,11 @@
   flex-shrink: 0;
 }
 
+.birthday-item__kind {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .birthday-item__when {
   white-space: nowrap;
   flex-shrink: 0;
@@ -181,6 +186,28 @@
 .birthday-item__name-day {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* Non-birthday entries show a kind label. On narrow cards (< 560px) it moves
+ * to its own line below the countdown, date and year count so the date and
+ * year count are never clipped (#3789). */
+@container birthdays-list (max-width: 559px) {
+  .birthday-item__meta--with-kind {
+    flex-wrap: wrap;
+  }
+
+  .birthday-item__meta--with-kind > .birthday-item__kind {
+    flex-basis: 100%;
+    order: 2;
+    min-width: 0;
+    color: var(--color-text-tertiary);
+    white-space: normal;
+  }
+
+  .birthday-item__meta--with-kind > .birthday-item__kind::before {
+    content: none;
+    margin-inline-end: 0;
+  }
 }
 
 /* DIE NOTIZ IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der Container

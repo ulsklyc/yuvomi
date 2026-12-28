@@ -192,7 +192,7 @@ export const sharedSchemas = {
       named_in_birthday: { type: 'boolean', description: 'Only on a generated event, and only as true: the caller is assigned because the birthday of someone else names them, which gives no right to change the event.' },
       birthday_person_ids: { type: 'array', items: { type: 'integer' }, description: 'Only on a changed occurrence of a synced birthday that a sync imported: the people the birthday names, for a person filter. They are not assigned to the occurrence and get no right to change it. Empty when the birthday names nobody.' },
       birthday_date: { type: ['string', 'null'], format: 'date', description: 'Only on a generated event. Null when the year of birth is unknown.' },
-      birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day'], description: 'Only on a generated event.' },
+      birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day', 'anniversary', 'memorial', 'other'], description: 'Only on a generated event.' },
       name_day: { type: ['string', 'null'], pattern: '^\\d{2}-\\d{2}$', description: '`MM-DD`, only on a generated event.' },
       is_recurring_instance: flag('Present on a row expanded from a series: 0 on the first slot of the series, 1 on every later one.'),
       is_series_start: flag('Present on a row expanded from a series: 1 for its first occurrence.'),
