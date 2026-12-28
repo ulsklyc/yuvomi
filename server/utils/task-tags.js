@@ -161,7 +161,7 @@ function set(database, { table, fk }, id, tags) {
   const existingRows = database
     .prepare(`SELECT tag, tag_key FROM ${table} WHERE ${fk} = ?`)
     .all(id);
-  const existingByKey = new Map(existingRows.map((r) => [r.tag_key, r.tag]));
+  const existingByKey = new Map(existingRows.map((/** @type {{ tag_key: string, tag: string }} */ r) => [r.tag_key, r.tag]));
 
   const del = database.prepare(`DELETE FROM ${table} WHERE ${fk} = ? AND tag_key = ?`);
   for (const [key, existingTag] of existingByKey) {
