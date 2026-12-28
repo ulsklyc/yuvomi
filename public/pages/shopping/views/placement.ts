@@ -294,12 +294,19 @@ export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
 
   const meta = renderItemMeta(item);
   draw(nameEl, html`${item.name}${meta}`);
+  refreshItemMeta(container, item);
+}
+
+/** The second line of a row alone: quantity, price and tags. */
+export function refreshItemMeta(container: HTMLElement, item: ShoppingItem) {
+  const card = container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${item.id}"]`);
+  if (!card) return;
 
   /* Die Metazeile trägt seit dem Zeilenschnitt ZWEI Dinge, Menge und Etiketten.
    * `metaEl.textContent = …` hätte die Etiketten dabei mitgelöscht - deshalb
    * greift die Menge ihren eigenen Knoten. Die Zeile selbst verschwindet nur,
    * wenn beides fehlt. */
-  const main = card!.querySelector<HTMLElement>('.list-row__main');
+  const main = card.querySelector<HTMLElement>('.list-row__main');
   const metaEl = main?.querySelector<HTMLElement>('.list-row__meta');
   const detailsMeta = renderItemDetailsMeta(item);
   const tags = renderItemTags(item.tags);
