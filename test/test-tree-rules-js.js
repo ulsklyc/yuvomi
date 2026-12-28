@@ -42,6 +42,6 @@ test('every address a push message names is a route', async () => {
   const root = fileURLToPath(new URL('../server/services/', import.meta.url));
   const targets = appSources({ root }).flatMap((file) => [...readFileSync(join(root, file), 'utf8')
     .matchAll(/\burl:\s*['"`](\/[^'"`?#$]*)/g)].map((m) => ({ file, path: m[1] })));
-  assert.ok(targets.length >= 18, `only ${targets.length} addresses read - the pattern no longer finds them`);
+  assert.ok(targets.length >= 21, `only ${targets.length} addresses read - the pattern no longer finds them`);
   assert.deepEqual(targets.filter(({ path }) => !routes.has(path)), [], 'an address no route answers');
 });
