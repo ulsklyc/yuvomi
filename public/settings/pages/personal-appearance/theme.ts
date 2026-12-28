@@ -93,17 +93,15 @@ function syncLargeTextToggle(toggle: HTMLInputElement): void {
   toggle.disabled = next !== null;
 }
 
+// The sheet that listens now. Leaving a sheet removes it without a word, so the next one lets it go.
+let stopLargeText: (() => void) | null = null;
+
 /** The size follows the server's yes, so it never says more than the account holds (#2886). */
 function bindLargeText(toggle: HTMLInputElement | null): void {
   if (!toggle) return;
   syncLargeTextToggle(toggle);
-  const stop = onLargeTextChange(() => {
-    if (!toggle.isConnected) {
-      stop();
-      return;
-    }
-    syncLargeTextToggle(toggle);
-  });
+  stopLargeText?.();
+  stopLargeText = onLargeTextChange(() => syncLargeTextToggle(toggle));
   bindInstantSwitch(toggle, {
     save: (on) => saveLargeText(on, () => savePreferences({ large_text: on })),
   });

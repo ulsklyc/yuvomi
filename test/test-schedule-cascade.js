@@ -262,6 +262,23 @@ test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem W
   });
 });
 
+test('mobil: die Woche ueber Neujahr nennt Jahre und bekommt eine eigene Zeile statt einer Ellipse (#4013)', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const parts = () => [one(page.container, '.schedule-nav'), one(page.container, '.schedule-overview__stepper'), one(page.container, '.schedule-overview__week-label')];
+    const look = (/** @type {Env} */ env) => {
+      const [nav, stepper, label] = parts();
+      const state = live(new Map([[nav, new Set(stepper.classList.contains('schedule-overview__stepper--year') ? ['has(> .schedule-overview__stepper--year)'] : [])]]));
+      return [shown(stepper, 'flex-basis', env, { state }), shown(label, 'white-space', env, { state })];
+    };
+    assert.deepEqual(look(PHONE), ['0', 'nowrap'], 'eine gewoehnliche Woche teilt die Zeile');
+    for (let i = 0; i < 60 && !parts()[1].classList.contains('schedule-overview__stepper--year'); i += 1) await page.tap('[data-action="overview-week"][data-direction="next"]');
+    assert.deepEqual(look(PHONE), ['100%', 'normal']);
+    assert.deepEqual(look(DESKTOP).at(1), 'nowrap', 'ab 768px bleibt es eine Zeile');
+    await page.tap('[data-action="overview-view-mode"][data-mode="day"]');
+    assert.equal(parts()[1].classList.contains('schedule-overview__stepper--year'), false, 'ein Tag passt in die Zeile');
+  });
+});
+
 // ------------------------------------------------------------------
 // Schichtarten und Planung
 // ------------------------------------------------------------------

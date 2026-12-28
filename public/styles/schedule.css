@@ -1367,6 +1367,22 @@
     box-shadow: none;
     color: transparent;
   }
+
+  /* A week that names a year ("28.12.2026 - 03.01.2027") is longer than the
+   * room beside the other tools in every language: it gets a line of its own,
+   * and a second one where even that is too narrow (#4013). */
+  .page-toolbar.schedule-toolbar > .schedule-nav:has(> .schedule-overview__stepper--year) {
+    flex-wrap: wrap;
+  }
+
+  .schedule-nav > .schedule-overview__stepper--year {
+    flex-basis: 100%;
+  }
+
+  .schedule-overview__stepper--year > .schedule-overview__week-label {
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 
 /* NEBENABSCHNITTE OHNE EINTRAG SIND EINE RUHIGE ZEILE (R21 S7, Critique a3:
