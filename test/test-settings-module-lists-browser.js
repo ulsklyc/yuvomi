@@ -358,6 +358,22 @@ test('a module that is hidden while its place still waits does not come back int
     [false, ['health'], await slots(), false]);
 });
 
+test('a module hidden while a place waits does not move the place that was chosen (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: ['calendar', 'tasks', 'kitchen'] });
+  savesAll();
+  await sheet.hold('/preferences');
+  await sheet.page.focus(`${rowOf('tasks')} [data-module-handle]`);
+  await sheet.page.keyboard.press('ArrowDown');
+  await sheet.until('the order is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
+  await sheet.choose('#mobile-nav-slot-2', 'birthdays');
+  await sheet.click(hides('calendar'));
+  const shown = await slots();
+  await sheet.release();
+  const [, place, hiding] = await sheet.writes(3);
+  await allFree();
+  assert.deepEqual([shown[0], place.body.mobile_nav_order, hiding.body.mobile_nav_order, await slots()], ['birthdays', shown, shown, shown]);
+});
+
 test('a hiding that waited for a move is saved with the stored order when the move fails', async () => {
   const START = ['calendar', 'tasks', 'rewards', 'notes', 'schedule'];
   await openNavigation({ module_order: START });

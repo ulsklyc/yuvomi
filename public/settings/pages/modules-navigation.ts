@@ -29,11 +29,13 @@ import {
   mobilePlaces,
   moveRow,
   placesAfterChoice,
+  placesToSave,
   restoreHidden,
   setHidden,
   shownOrder,
   stepRow,
   type NavigationRow,
+  type PlaceChoice,
   type ThirdPartyModule,
 } from './modules-navigation/rows.ts';
 import { navigationSheet, type NavigationState } from './modules-navigation/view.ts';
@@ -87,7 +89,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    * an seiner Stelle festschreiben, nur weil ich einen ANDEREN Platz gewaehlt habe (#3860).
    */
   let storedPlaces = normalizeMobileNavOrder(preferences.mobile_nav_order || []);
-  let chosen: { index: number; orderId: string } | null = null;
+  let chosen: PlaceChoice | null = null;
   const placesStored = (order: string[]) => {
     storedPlaces = order;
     setMobileNavOrder(order);
@@ -154,6 +156,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     if (state.busyId) { paint(); return; }
     const before = state.mobile;
     const hiddenBefore = hiddenModuleIds(state.rows);
+    if (chosen) chosen.hiddenThen ??= hiddenBefore;
     setHidden(state.rows, id, !shown);
     state.mobile = mobilePlaces(state.mobile, state.rows);
     state.busyId = id;
@@ -181,11 +184,12 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
   function place(index: number, orderId: string) {
     state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
     state.savingPlaces = true;
-    chosen = { index, orderId };
+    const choice: PlaceChoice = { index, orderId };
+    chosen = choice;
     paint();
     void inTurn(async () => {
       // Asked only now: a hide() before this one may have moved the places, or have failed.
-      const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, index, orderId));
+      const payload = buildMobileNavigationPayload(placesToSave(storedPlaces, state.rows, state.mobile, choice));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);

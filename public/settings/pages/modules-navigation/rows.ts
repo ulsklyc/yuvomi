@@ -261,6 +261,25 @@ export function placesAfterChoice(stored: string[], rows: NavigationRow[], index
   return places;
 }
 
+/** A choice that waits for its save; `hiddenThen`: what was hidden when it was made, once that changed. */
+export type PlaceChoice = { index: number; orderId: string; hiddenThen?: string[] };
+
+/**
+ * The places to save for a choice that waited. A module hidden after the choice must not count for
+ * its position: the choice is worked out as it was made. If the hiding took one of its places, the
+ * bar as `shown` is saved, the same places the hiding itself saves next.
+ */
+export function placesToSave(stored: string[], rows: NavigationRow[], shown: string[], { index, orderId, hiddenThen }: PlaceChoice): string[] {
+  if (!hiddenThen) return placesAfterChoice(stored, rows, index, orderId);
+  const hiddenNow = hiddenModuleIds(rows);
+  restoreHidden(rows, hiddenThen);
+  const places = placesAfterChoice(stored, rows, index, orderId);
+  const offered = new Set(mobileCandidates(rows).map((row) => row.orderId));
+  restoreHidden(rows, hiddenNow);
+  for (const row of mobileCandidates(rows)) offered.delete(row.orderId);
+  return places.some((id) => offered.has(id)) ? shown : places;
+}
+
 /**
  * Save-Payload dieses Blatts: ausschliesslich Persönliches.
  *

@@ -1277,6 +1277,30 @@ test('a chosen place lands where it was chosen and unavailable favourites stay w
   }
 });
 
+// #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
+test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
+  const { hiddenModuleIds, mobilePlaces, placesToSave, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  /** @type {[string[], number, string, string[]][]} */
+  const cases = [
+    [['calendar', 'tasks', 'kitchen'], 1, 'calendar', ['birthdays', 'kitchen', 'tasks']],
+    [['calendar', 'tasks', 'kitchen'], 0, 'calendar', ['birthdays', 'tasks', 'kitchen']],
+    [['tasks', 'calendar', 'kitchen'], 1, 'birthdays', ['tasks', 'kitchen', 'calendar']],
+    [[LAMP, 'tasks', 'kitchen'], 1, 'budget', [LAMP, 'tasks', 'birthdays']],
+  ];
+  for (const [stored, index, hide, expected] of cases) {
+    const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+      .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
+    const hiddenThen = hiddenModuleIds(rows);
+    const chosen = mobilePlaces(stored, rows).map((id, slot) => (slot === index ? 'birthdays' : id));
+    setHidden(rows, hide, true);
+    const shown = mobilePlaces(chosen, rows);
+    assert.deepEqual(placesToSave(stored, rows, shown, { index, orderId: 'birthdays', hiddenThen }), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
+    assert.deepEqual(hiddenModuleIds(rows), [hide]);
+  }
+});
+
 // #3860: a custom module without its own access gate could be listed here, and put on a place, even
 // though the person who opens this sheet may not open it at all.
 test('a custom module I may not open gets no row here (#3860)', async () => {
