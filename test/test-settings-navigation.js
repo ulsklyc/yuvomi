@@ -1640,23 +1640,26 @@ test('#965 Review: ein bewusster Klick im entsperrten Zustand ueberlebt den naec
 /**
  * The holiday form as the sheet draws and wires it, on a stage in Node.
  * @param {Record<string, unknown>} stored
- * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void> }) => Promise<void>} fn
+ * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void>, written: any[], answerPut: (answer: () => Promise<any>) => void }) => Promise<void>} fn
  */
 async function withHolidayForm(stored, fn) {
   await withStage({}, async ({ doc }) => {
     /** @type {any[]} */
     const written = [];
+    let answerPut = async () => /** @type {any} */ ({ data: {} });
     const { stub } = apiStub({
       get: (path) => {
         if (path.endsWith('/countries')) return { data: [...HOLIDAY_TEST_COUNTRIES, { isoCode: 'GB', name: 'United Kingdom', schoolHolidays: false }] };
         return { data: path.includes('/subdivisions/GB') ? [{ isoCode: 'GB-SCT', name: 'Scotland' }] : [] };
       },
-      put: (_path, body) => { written.push(body); return { data: {} }; },
+      put: (_path, body) => { written.push(body); return answerPut(); },
     });
     /** @type {any} */
     let dialog = null;
     const restore = installGlobals({
       __apiStub: stub,
+      // The stage writes `target` itself; the one of a real Event is read-only.
+      Event: class { constructor(/** @type {string} */ type, /** @type {object} */ init) { Object.assign(this, { type }, init); } },
       __openModal: (/** @type {any} */ config) => {
         dialog = doc.createElement('div');
         config.mount(dialog);
@@ -1693,6 +1696,8 @@ async function withHolidayForm(stored, fn) {
           await settle();
         },
         removeExtra: async () => { node('[data-extra-remove="0"]').click(); await settle(); },
+        written,
+        answerPut: (answer) => { answerPut = answer; },
       });
     } finally {
       restore();
@@ -1760,6 +1765,66 @@ test('without a region that has school holidays the switch stays locked, also af
   await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
     await form.removeExtra();
     assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+});
+
+/** The color picker of the first further region, walked with the arrow key. */
+function extraColor(/** @type {any} */ form) {
+  const list = form.node('#holiday-extra-list');
+  const swatches = () => [...list.querySelectorAll('.color-swatch')];
+  return {
+    list,
+    focused: () => swatches().indexOf(list.ownerDocument.activeElement),
+    chosen: () => swatches().findIndex((swatch) => swatch.getAttribute('aria-checked') === 'true'),
+    colorAt: (/** @type {number} */ index) => swatches()[index].dataset.color,
+    start: () => { swatches()[0].click(); },
+    press: () => { list.ownerDocument.activeElement.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }); },
+  };
+}
+const storedColor = (/** @type {any} */ body) => body.holiday_extra_regions[0].color;
+
+test('arrow keys walk through the colors of a further region, the focus stays and every step counts (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    for (const step of [1, 2, 3]) {
+      color.press();
+      await settle();
+      assert.deepEqual([color.focused(), color.chosen()], [step, step], `press ${step}`);
+      assert.equal(storedColor(form.written.at(-1)), color.colorAt(step), `press ${step} is stored`);
+    }
+
+    // Faster than the server: the last color is the one that is stored, in as few requests as possible.
+    /** @type {() => void} */
+    let answer = () => {};
+    form.answerPut(() => new Promise((resolve) => { answer = () => resolve({ data: {} }); }));
+    form.written.length = 0;
+    for (let press = 0; press < 3; press += 1) color.press();
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, true, 'removing waits for the answer');
+    form.answerPut(async () => ({ data: {} }));
+    answer();
+    await settle();
+    assert.deepEqual([color.focused(), color.chosen()], [6, 6]);
+    assert.deepEqual(form.written.map(storedColor), [color.colorAt(4), color.colorAt(6)]);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('a color that could not be stored goes back to the stored one, without losing the focus (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const stored = color.colorAt(0);
+    form.answerPut(async () => { throw new Error('down'); });
+    color.press();
+    await settle();
+    assert.equal(color.colorAt(color.chosen()), stored);
+    assert.ok(color.focused() >= 0, 'the focus stays in the picker');
+    form.answerPut(async () => ({ data: {} }));
+    await form.addExtra('US');
+    assert.equal(storedColor(form.written.at(-1)), stored, 'a later save does not carry the refused color');
   });
 });
 

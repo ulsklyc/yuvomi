@@ -9,7 +9,7 @@ import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
+import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { USER_COLORS } from '/utils/color.ts';
 import { openModal } from '/components/modal/index.ts';
@@ -615,6 +615,9 @@ function bindExtraRegions({
     ? preferences.holiday_extra_regions.map((r) => ({ ...r }))
     : [];
   let savingExtra = false;
+  // The colors on their way to the server, and the ones chosen meanwhile.
+  let storingColors: HolidayExtraRegion[] | null = null;
+  let nextColors: HolidayExtraRegion[] | null = null;
   const extraList = container.querySelector<HTMLElement>('#holiday-extra-list');
   const extraHint = container.querySelector<HTMLElement>('#holiday-extra-hint');
   const extraAddBtn = container.querySelector<HTMLButtonElement>('#holiday-extra-add-btn');
@@ -694,13 +697,51 @@ function bindExtraRegions({
     }
   };
 
+  /**
+   * Stores the colors without drawing the list again: the picker shows the choice
+   * already, and fresh nodes would drop the focus after every arrow key (#4003). A color
+   * chosen while a request is under way is stored right after it.
+   */
+  const saveColors = async (next: HolidayExtraRegion[]) => {
+    nextColors = next;
+    if (savingExtra) return;
+    const setSaving = (on: boolean) => {
+      savingExtra = on;
+      extraList?.querySelectorAll<HTMLButtonElement>('[data-extra-remove]').forEach((btn) => { btn.disabled = on; });
+      updateControls();
+    };
+    setSaving(true);
+    try {
+      while (nextColors) {
+        storingColors = nextColors;
+        nextColors = null;
+        await savePreferences({ holiday_extra_regions: storingColors });
+        if (!container.isConnected) return;
+        extraRegions = storingColors;
+      }
+      onChange();
+      showToast(t('settings.holidaySaved'), 'success');
+    } catch (error) {
+      nextColors = null;
+      if (!container.isConnected) return;
+      extraRegions.forEach((region, index) => setColorPickerValue(
+        extraList?.querySelector(`[data-extra-index="${index}"] [data-color-picker]`), region.color,
+      ));
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      storingColors = null;
+      setSaving(false);
+    }
+  };
+
   extraList?.addEventListener('change', (event) => {
     const input = (event.target as Element | null)?.closest<HTMLInputElement>('input[id^="holiday-extra-color-"]');
-    if (!input || savingExtra) return;
+    if (!input || (savingExtra && !storingColors)) return;
     const index = Number(input.closest<HTMLElement>('[data-extra-index]')?.dataset.extraIndex);
-    if (!Number.isInteger(index) || !extraRegions[index]) return;
-    if (input.value.toUpperCase() === extraRegions[index].color.toUpperCase()) return;
-    void persist(extraRegions.map((r, i) => (i === index ? { ...r, color: input.value } : r)));
+    const latest = nextColors ?? storingColors ?? extraRegions;
+    if (!Number.isInteger(index) || !latest[index]) return;
+    if (input.value.toUpperCase() === latest[index].color.toUpperCase()) return;
+    void saveColors(latest.map((r, i) => (i === index ? { ...r, color: input.value } : r)));
   });
 
   extraList?.addEventListener('click', async (event) => {
