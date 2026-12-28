@@ -33,7 +33,7 @@ const { reminder_offsets: _occurrenceOnly, ...calendarEventMutationProperties } 
   recurrence_rule: {
     type: ['string', 'null'],
     maxLength: 300,
-    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY `BYMONTHDAY=-1` or instead of both one ordinal `BYDAY` (`3SU`, `-1FR`; 1 to 4 or -1), and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
+    description: 'RRULE without the `RRULE:` prefix: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, optional `INTERVAL`, `BYDAY`, for MONTHLY also one ordinal `BYDAY` instead (`3SU`, `-1FR`; 1 to 4 or -1) and `BYMONTHDAY=-1`, which limits a `BYDAY` beside it, and either `UNTIL` or `COUNT`. Null or empty ends the repetition. A value equal to the stored rule is accepted unchecked, so an imported series that carries more stays editable.',
   },
 };
 
@@ -354,6 +354,13 @@ export const calendarSchemas = {
       default_visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'The visibility the app preselects for a new event in this calendar.' },
       event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
       uploads_to_icloud: { type: 'boolean' },
+    },
+  },
+  EventCommentInput: {
+    type: 'object',
+    required: ['comment'],
+    properties: {
+      comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
     },
   },
   CalendarEventResponse: {

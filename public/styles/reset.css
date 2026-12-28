@@ -200,7 +200,7 @@ h1, h2, h3, h4, h5, h6 {
  * `--motion-fade` ab. Die Variable steht auf JEDEM Element auf 0s, damit ein
  * Kind die Abmeldung seines Elternteils nicht erbt (sonst liefe dessen
  * Transform-Transition wieder). Wer sich abmeldet, darf nur Opacity
- * uebergehen lassen - das haelt test:motion, Punkt 7. Die Abmeldungen stehen
+ * uebergehen lassen - das haelt test:motion-computed. Die Abmeldungen stehen
  * unten gesammelt, damit es EINE Liste der erlaubten Blenden gibt. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
