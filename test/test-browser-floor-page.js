@@ -29,7 +29,7 @@
  *      Codeblock laeuft gegen einen nachgebauten Server, und die Seite, die es
  *      ausliefert, liest auch ein Browser an der ES5-Grenze.
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: acorn (devDependency), ein Build (`dist/`); die Seiten kommen als Baum aus dem
+ * Abhaengigkeiten: acorn (devDependency), ein frischer Build (`npm run build`: ein veralteter faellt nicht auf); die Seiten kommen als Baum aus dem
  *        ausgelieferten Stand, die Skripte laufen in node:vm
  */
 import { test } from 'node:test';
@@ -427,7 +427,11 @@ test('unter der Untergrenze: die Skripte der Hinweisseite laufen ohne jede API u
 test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe umleitet', () => {
   // Bis die Navigation greift, laufen die Skripte danach weiter: night-hours,
   // theme-init, lang-init, boot-fetch (ohne fetch kehrt es um). Werfen darf keines.
-  const head = page('public/index.html').querySelectorAll('head script').filter(isBlocking).map(srcOf).map((src) => String(src).slice(1));
+  // Ausgenommen nur, was ein alter Browser nicht oder erst spaeter ausfuehrt; alles andere muss in die Liste.
+  const early = scripts(page('public/index.html'))
+    .filter((el) => !el.hasAttribute('defer') && !['module', 'application/json'].includes(el.getAttribute('type') ?? ''));
+  for (const el of early) assert.ok(isBlocking(el), `index.html: ${srcOf(el) ?? 'ein Inline-Skript'} ist kein klassisches Skript mit Adresse`);
+  const head = early.map((el) => String(srcOf(el)).slice(1));
   assert.deepEqual(head, ['browser-floor.js', 'night-hours.js', 'theme-init.js', 'lang-init.js', 'boot-fetch.js'],
     'die blockierenden Skripte von index.html - ein neues gehoert in diesen Lauf');
   // Sie laufen im alten Browser, also muessen sie dort auch parsen: boot-fetch

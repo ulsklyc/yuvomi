@@ -110,9 +110,19 @@ try {
       await until(() => toasts.length === (enabled ? 2 : 1), 'die Quittung');
       equal(enabledOf(personalId), Number(enabled), `personal: ${enabled}`);
       equal(enabledOf(sharedId), 1, 'shared bleibt unangetastet');
-      equal(box.checked, enabled, 'der Haken steht, wie der Server es sagt');
     }
     equal(toasts.join(), 'settings.addressbookDisabled success,settings.addressbookEnabled success');
+  }));
+
+  await asyncTest('lehnt der Server ab, springt der Haken zurueck und die Seite sagt es', () => withSheet(async ({ container, toasts }) => {
+    const [, box] = container.querySelectorAll('.cardav-addressbook-checkbox');
+    hooks.__apiStub.put = async () => { throw Object.assign(new Error('x'), { status: 500 }); };
+    box.checked = false;
+    box.dispatchEvent({ type: 'change', bubbles: true });
+    await until(() => toasts.length === 1, 'die Absage');
+    assert(toasts[0].endsWith(' danger'), toasts[0]);
+    equal(box.checked, true, 'der Haken steht wieder wie gespeichert');
+    equal(enabledOf(personalId), 1, 'unveraendert');
   }));
 
   await asyncTest('"alle aus" und "alle an" erreichen jedes Adressbuch', () => withSheet(async ({ container, toasts }) => {

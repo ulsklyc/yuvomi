@@ -145,7 +145,7 @@ test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', async
 // Wer nicht durch pickCroppedImage() geht, übernimmt dessen Pflichten selbst: eine Typprüfung, die
 // EXAKT dem Dateidialog entspricht, und eine Größenprüfung. Genau diese Lücke hatten inventory.js
 // (gar keine Prüfung, englische Meldung) und subscriptions.js (keine Typprüfung) vor #901.
-/** Die Aufnahme je rohem Bildfeld. VON HAND: ein neues rohes Feld macht den Fall unten rot und gehört mit seiner Aufnahme hierher. */
+/** Die Aufnahme je rohem Bildfeld (dass das Speichern sie ruft: test:subscriptions-errors). VON HAND: ein neues rohes Feld macht den Fall unten rot und gehört mit seiner Aufnahme hierher. */
 /** @type {Record<string, () => Promise<(file: File) => Promise<unknown>>>} */
 const RAW_FIELDS = {
   // SVG und Transparenz vertragen keinen 256-px-JPEG-Zuschnitt.
