@@ -195,8 +195,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asks for a name.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
-- **After a dialog opened from a row's "More" menu closes, the keyboard focus is back on that button**
-  (#3736). When saving had drawn the list anew, the focus jumped to the top of the page.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
