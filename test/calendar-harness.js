@@ -121,6 +121,7 @@ export async function renderCalendar({
     __closeModal: () => { s.doc.querySelector('#shared-modal-overlay')?.remove(); return true; },
     __openDetailView: (/** @type {unknown} */ opts) => { details.push(opts); },
     matchMedia: /** @type {any} */ (s.window).matchMedia,
+    customElements: /** @type {any} */ (globalThis).customElements ?? { define() {}, get() {} },
     HTMLElement: PageElement,
     HTMLInputElement: PageInput,
     Event: PlainEvent,
@@ -155,15 +156,16 @@ export async function renderCalendar({
   /** @type {any} */
   let page;
   try {
-    const g = /** @type {any} */ (globalThis);
-    g.customElements ??= { define() {}, get() {} };
     page = await import('../public/pages/calendar/index.ts');
     ({ calState, state } = await import('../public/pages/calendar/state.ts'));
     neighbors = (await import('../public/pages/calendar/views/period-swipe.ts'))._neighborData;
     start ??= { state: { ...state }, calState: { ...calState } };
     const done = page.render(/** @type {any} */ (container), { user });
-    during?.({ container, asked });
-    await done;
+    try {
+      during?.({ container, asked });
+    } finally {
+      await done; // also after a red `during`: the page must not draw on into the next case
+    }
     await quiet();
   } catch (err) {
     undo();

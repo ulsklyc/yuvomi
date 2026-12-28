@@ -120,7 +120,7 @@ test('without read access to the shift plan nothing asks for it, and its layer h
 // Anlegen
 // --------------------------------------------------------
 
-test('every "+" opens the dialog with a day: the button, the empty agenda, the empty day under the month, the time grid', async () => {
+test('every "+" opens the dialog with a day: the button, the empty agenda, the empty day under the month, the time grid, blocks and people', async () => {
   const fab = (/** @type {Page} */ page) => page.at('#fab-new-event').click();
   await withCalendar({ view: 'week', width: PHONE }, async (page) => {
     fab(page);
@@ -153,6 +153,16 @@ test('every "+" opens the dialog with a day: the button, the empty agenda, the e
       assert.equal(page.doc.querySelector('#modal-start-time')?.getAttribute('value'), '10:00', '600 of 1440 pixels');
     });
   }
+  await withCalendar({ view: 'blocks', width: DESKTOP }, (page) => {
+    page.at('[data-block-add="2026-09-22"]').click();
+    assert.equal(newEventDay(page), '2026-09-22');
+    page.at('.cal-block[data-date="2026-09-23"]').dispatchEvent({ type: 'dblclick' });
+    assert.equal(newEventDay(page), '2026-09-23', 'a double click on the block');
+  });
+  await withCalendar({ view: 'people', width: DESKTOP, users: PEOPLE }, (page) => {
+    page.at('[data-people-add="2026-09-22"][data-person="2"]').click();
+    assert.equal(newEventDay(page), '2026-09-22');
+  });
 });
 
 // --------------------------------------------------------
@@ -251,7 +261,30 @@ test('phone month: another day draws the list below anew, under the head of the 
     rows.scrollTop = 40;
     cell(page, '2026-09-10').click();
     assert.equal(rows.scrollTop, 0);
+    assert.equal(page.at('#month-open-day .agenda-day__date').textContent, 'Donnerstag, 10. September', 'any other day in words too');
   });
+});
+
+test('phone month: a list just built is not scrolled to its top, which would force a layout while the page is built (R22-F)', async () => {
+  const { FakeElement: Element } = await import('./fake-dom.js');
+  /** @type {any[]} */
+  const written = [];
+  Object.defineProperty(Element.prototype, 'scrollTop', {
+    configurable: true,
+    get() { return 0; },
+    set() { written.push(this); },
+  });
+  try {
+    await withCalendar({ view: 'month', width: PHONE }, (page) => {
+      const rows = page.at('#month-list-rows');
+      const writes = () => written.filter((el) => el === rows).length;
+      assert.equal(writes(), 1, 'only the element itself starts at 0');
+      cell(page, '2026-09-10').click();
+      assert.equal(writes(), 2, 'reach: another day in the same list goes back to the top');
+    });
+  } finally {
+    delete (/** @type {any} */ (Element.prototype).scrollTop);
+  }
 });
 
 // --------------------------------------------------------
@@ -510,7 +543,7 @@ test('the docked phone head names the place; for a screen reader the <h1> does (
   });
 });
 
-test('opening the search takes the sidebar away and closing it brings it back', async () => {
+test('drawn while the search is open the sidebar makes room, drawn after it it comes back', async () => {
   await withCalendar({ view: 'week', width: WIDE }, async (page) => {
     const rail = () => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), page.at('#cal-sidebar').hidden];
     assert.deepEqual(rail(), [true, false]);
@@ -556,28 +589,30 @@ test('a day of the mini month moves the view there', async () => {
 
 const LOCAL = [{ id: 3, name: 'Familie', color: '#C2185B' }, { id: 9, name: 'Arbeit', color: '#336699' }];
 
-test('switches and chips of the sidebar filter the view as those of the sheet do', async () => {
+test('switches and chips filter the view, in the sidebar and in the sheet alike', async () => {
   const events = [{ ...SWIM, local_calendar_id: 3, assigned_users: [PEOPLE[0]] }, { ...FAIR, local_calendar_id: 9, assigned_users: [PEOPLE[1]] }];
   const shown = (/** @type {Page} */ page) => ['1', '2'].filter((id) => page.container.querySelector(`#month-grid [data-id="${id}"]`));
-  await withCalendar({ view: 'month', width: WIDE, users: PEOPLE, calendars: LOCAL, events }, async (page) => {
-    const side = page.at('#cal-sidebar');
-    const on = (/** @type {string} */ sel) => /** @type {FakeElement} */ (side.querySelector(sel));
-    assert.deepEqual(shown(page), ['1', '2']);
-    flip(on('[data-filter-source="local:9"]'), false);
-    await page.quiet();
-    assert.deepEqual(shown(page), ['1']);
-    flip(on('[data-filter-source="local:9"]'), true);
-    await page.quiet();
-    on('[data-filter="person"][data-value="2"]').click();
-    await page.quiet();
-    assert.deepEqual(shown(page), ['2']);
-    assert.equal(on('[data-filter="person"][data-value="2"]').getAttribute('aria-pressed'), 'true');
-    on('[data-filter="person"][data-value="2"]').click();
-    await page.quiet();
-    flip(on('[data-filter-mine]'), true);
-    await page.quiet();
-    assert.deepEqual(shown(page), ['1'], 'assigned to me');
-  });
+  for (const width of [WIDE, DESKTOP]) {
+    await withCalendar({ view: 'month', width, users: PEOPLE, calendars: LOCAL, events }, async (page) => {
+      const side = width === WIDE ? page.at('#cal-sidebar') : openFilters(page);
+      const on = (/** @type {string} */ sel) => /** @type {FakeElement} */ (side.querySelector(sel));
+      assert.deepEqual(shown(page), ['1', '2']);
+      flip(on('[data-filter-source="local:9"]'), false);
+      await page.quiet();
+      assert.deepEqual(shown(page), ['1']);
+      flip(on('[data-filter-source="local:9"]'), true);
+      await page.quiet();
+      on('[data-filter="person"][data-value="2"]').click();
+      await page.quiet();
+      assert.deepEqual(shown(page), ['2']);
+      assert.equal(on('[data-filter="person"][data-value="2"]').getAttribute('aria-pressed'), 'true');
+      on('[data-filter="person"][data-value="2"]').click();
+      await page.quiet();
+      flip(on('[data-filter-mine]'), true);
+      await page.quiet();
+      assert.deepEqual(shown(page), ['1'], 'assigned to me');
+    });
+  }
 });
 
 test('managing calendars is a list of rows; a row and "+" open a sheet with the one colour picker over it (R24 E6)', async () => {
@@ -634,7 +669,9 @@ test('the filter sheet: people first (mine, then chips), sources and layers as s
     const { defaultFilterLabels } = await import('../public/utils/filter-sheet.ts');
     assert.equal(defaultFilterLabels().reset, 'common.filtersResetDefault');
     assert.equal(sheet.querySelector('[data-filter-sheet-reset]')?.textContent, defaultFilterLabels().reset, 'the one reset text of all sheets (D2)');
-    assert.ok(sheet.querySelector('[data-filter-manage-calendars]'));
+    /** @type {FakeElement} */ (sheet.querySelector('[data-filter-manage-calendars]')).click();
+    await page.quiet();
+    assert.ok(page.doc.querySelector('.modal-panel .cal-calendar-manager'), 'below the sidebar this is the only way to manage calendars');
   });
   await withCalendar({ view: 'month', width, calendars: [] }, (page) => {
     assert.ok(openFilters(page).querySelector('[data-filter-manage-calendars]'), 'without a calendar this is the way to the first one');
@@ -710,7 +747,7 @@ test('the agenda is list and detail: wide a row opens beside it, narrow as every
 });
 
 test('changing into the agenda draws the days in sight first, redrawing it and a jump draw all (R23)', async () => {
-  const events = [1, 2, 3, 4, 5, 6].map((id) => eventRow(id, `2026-09-2${id + 3}T09:00`, `2026-09-2${id + 3}T10:00`));
+  const events = [1, 2, 3, 4, 5, 6].map((id) => eventRow(id, `2026-09-2${id + 3}T09:00`, `2026-09-2${id + 3}T10:00`, { icon: 'star' }));
   // Each day (and its placeholder) is 300px high in a window of 800px.
   const rect = (/** @type {FakeElement} */ el) => {
     const at = el.parentElement?.id === 'agenda-view' ? el.parentElement.children.indexOf(el) : -1;
@@ -718,15 +755,31 @@ test('changing into the agenda draws the days in sight first, redrawing it and a
   };
   const pending = (/** @type {Page} */ page) => page.container.querySelectorAll('#agenda-view .row-pending').length;
   const days = (/** @type {Page} */ page) => page.container.querySelectorAll('#agenda-view .agenda-day').length;
-  await withCalendar({ view: 'week', width: PHONE, height: 800, events, rect }, async (page) => {
+  /** @type {Set<unknown>} */
+  const drawn = new Set();
+  const lucide = {
+    createIcons: (/** @type {{ el?: FakeElement }} */ { el } = {}) => { for (const icon of el ? [el, ...el.querySelectorAll('i[data-lucide]')] : []) drawn.add(icon); },
+  };
+  await withCalendar({ view: 'week', width: PHONE, height: 800, events, rect, globals: { lucide } }, async (page) => {
+    /** @type {any} */ (page.stage.window).lucide = lucide;
     tab(page, 'agenda').click();
     await until(() => page.container.querySelector('#agenda-view') !== null, 'the agenda');
     assert.ok(pending(page) > 0 && days(page) > 0, `drawn ${days(page)}, waiting ${pending(page)}`);
     await until(() => pending(page) === 0, 'the rest of the days');
     assert.equal(days(page), 6);
+    const icons = page.container.querySelectorAll('#agenda-view .agenda-day i[data-lucide]');
+    assert.ok(icons.length >= 6 && icons.every((icon) => drawn.has(icon)), 'the days that came later have their icons too');
     const { renderView } = await import('../public/pages/calendar/views/dispatch.ts');
     renderView();
     assert.deepEqual([days(page), pending(page)], [6, 0], 'the agenda again: a filter change must not blank the days below');
+  });
+  await withCalendar({ view: 'agenda', width: PHONE, height: 800, events, rect }, async (page) => {
+    await until(() => pending(page) === 0, 'the first visit');
+    const { render } = await import('../public/pages/calendar/index.ts');
+    const again = render(/** @type {any} */ (page.container), { user: /** @type {any} */ ({ id: 1, role: 'member' }) });
+    await until(() => page.container.querySelector('#agenda-view') !== null, 'the agenda of the second visit');
+    assert.ok(pending(page) > 0, 'coming back to the page draws the days in sight first again');
+    await again;
   });
   await withCalendar({
     view: 'agenda', width: PHONE, height: 800, events, rect, search: '?open=1', answers: { '/calendar/1': { data: events[0] } },
@@ -746,6 +799,15 @@ test('?open= loads the event and stands on the day of the link, in both forms', 
       assert.equal(page.state.cursor, day, search);
     });
   }
+  // Beside the list a bare number stays with the page: it alone knows the occurrence the link means.
+  const series = ['2026-10-07', '2026-10-14'].map((day) => eventRow(12, `${day}T09:00`, `${day}T10:00`, { title: 'Chor' }));
+  const split = {
+    computed: (/** @type {any} */ el) => (el.classList.contains('split-view__detail') ? { display: 'block' } : {}),
+    rect: () => ({ left: 0, top: 0, width: 300, height: 40 }),
+  };
+  await withCalendar({ view: 'agenda', width: DESKTOP, search: '?open=12&date=2026-10-14', events: series, answers: { '/calendar/12': { data: series[0] } }, ...split }, (page) => {
+    assert.equal(page.calState._agendaMd.selectedId(), '12.2026-10-14');
+  });
   await withCalendar({ view: 'agenda', width: DESKTOP, search: '?open=abc' }, (page) => assert.equal(page.state.cursor, TODAY, 'another form is not guessed at'));
 });
 
@@ -774,7 +836,7 @@ test('swiping turns the page: the neighbour waits parked, its axis stands still,
     assert.equal(next.classList.contains('period-swipe-ghost--parked'), false, 'the parked picture itself is uncovered');
     assert.equal(live.style.transform, 'translateX(-100px)');
     assert.equal(next.style.transform, `translateX(${390 - 44 - 100}px)`, 'its columns follow on the own ones, without the time axis between');
-    for (const panel of [live, next]) assert.match(String(panel.querySelector('.week-view__times')?.style.transform), /translateX/, 'the axis counters the pull');
+    for (const panel of [live, next]) for (const axis of ['.week-view__times', '.week-view__time-gutter']) assert.match(String(panel.querySelector(axis)?.style.transform), /translateX/, `${axis} counters the pull`);
     page.at('#cal-body').dispatchEvent({ type: 'touchend', touches: [] });
     await until(() => page.state.cursor === '2026-09-27', 'the step');
     await page.quiet();
@@ -792,6 +854,7 @@ test('swiping the day: the neighbour never covers the hours beside its column (R
     const next = page.at('.period-swipe-ghost:not(.period-swipe-ghost--parked)');
     assert.equal(next.style.clipPath, 'inset(0 0 0 44px)');
     assert.equal(next.style.transform, 'translateX(246px)', 'it follows by the width of the column');
+    for (const panel of [page.at('#cal-body').firstElementChild, next]) assert.match(String(panel?.querySelector('.day-view__times')?.style.transform), /translateX/, 'the hours stand still');
   });
 });
 
@@ -808,6 +871,7 @@ test('a parked month measures its cells once, not again when it is uncovered (R2
     await swipe(page, [300, 280, 200]);
     assert.equal(page.container.querySelectorAll('.period-swipe-ghost:not(.period-swipe-ghost--parked)').length, 1, 'reach: the neighbour is uncovered');
     assert.equal(reads, 0);
+    assert.match(String(page.at('.month-weekdays').style.transform), /translateX/, 'the weekdays stand still');
   });
 });
 

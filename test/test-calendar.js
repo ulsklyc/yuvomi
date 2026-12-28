@@ -134,7 +134,6 @@ test('syncTodayButton() rettet den Fokus vor dem eigenen inert-Werden', () => {
   }
 });
 
-
 test('Kalenderanhänge verwenden Dokument-Endpunkte und behalten Legacy-Data-URLs lesbar', () => {
   const linked = {
     attachment_document_id: 42,
@@ -630,7 +629,6 @@ test('Leseansicht: ein Vorkommen ohne Glocke nennt die Erinnerungen seiner Serie
   assert(shown({ is_recurring_instance: 1, recurrence_rule: 'FREQ=WEEKLY' }, rows) === rows, 'ohne das Feld bleibt es beim Geladenen');
   assert(shown(null, rows) === rows, 'ohne Termin ebenso');
 });
-
 
 // --------------------------------------------------------
 // nextOccurrence: INTERVAL-Korrektheit mit BYDAY
@@ -1267,7 +1265,6 @@ test('ohne Cursor bleibt es bei heute', () => {
   assert(newEventDate('month', null, TODAY) === TODAY, 'null-Cursor fällt auf heute zurück');
   assert(newEventDate('day', '', TODAY) === TODAY, 'leerer Cursor fällt auf heute zurück');
 });
-
 
 // --------------------------------------------------------
 // Wochenend-Tönung im Monatsraster (#780)
@@ -4769,7 +4766,6 @@ test('Kopf: die Tablist heisst „Ansicht", die Knoepfe nennen ihre Kuerzel', ()
   assert(calendarHelpers.periodArrowKeys(true).prev === 'ArrowRight', 'RTL: zurueck ist Pfeil rechts');
 });
 
-
 /* CONTRIBUTING.md: „Pages export a render() function, no side effects on
  * import". Die beiden Listener dieser Seite (Kuerzel, 640er-Schwelle) haengen
  * sich deshalb erst im ersten render() an - einmal, nicht je Besuch. */
@@ -4789,7 +4785,6 @@ const importListeners = await (async () => {
 test('Kalender-Seite: der Import haengt keine Listener an', () => {
   assert(importListeners.length === 0, `der Import haengt an: ${importListeners.join(', ')}`);
 });
-
 
 test('Aufgaben-Chip im Ganztags-Stapel mindestens 24px, Terminbloecke mit Fokusring', () => {
   for (const page of [weekPage(), dayPage()]) {
@@ -5765,7 +5760,6 @@ test('Agenda: die Auswahl-ID findet das Vorkommen ihres Tages, sonst den Termin'
     calendarHelpers.state.events = previous;
   }
 });
-
 
 // Codex P2 zu R10: die Detailspalte schreibt `?open=<id>.<Tag>`, der Aufbau
 // las nur `^\d+$`. Neuladen oder Teilen setzte den Cursor auf heute, der Tag
@@ -6990,7 +6984,6 @@ await test('R21 S8: beide Nachbarn kommen in einem Abruf je Quelle, jeder mit se
     restoreDom();
   }
 });
-
 
 /* R21 S9a (Handoff 2, "Tag: Kartenluecke im Einrastframe"): der Tag blaetterte
  * um seine ganze Breite, waehrend seine Stundenachse stand - zwischen alter und
