@@ -6,11 +6,11 @@
  *        Bis R14 lebte die zweite Stelle als Karte "Meine Einstellungen" im
  *        Tab "Auswertung" (Re-Critique 2026-09-28, A2 P2-3); seit sie ins
  *        Modulblatt gewandert ist, braeuchte sie sonst eine Abschrift.
- * Abhaengigkeiten: /i18n.js, /utils/html.ts, /components/modal.js
+ * Abhaengigkeiten: /i18n.js, /utils/html.ts, /components/modal/index.ts
  */
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { promptModal } from '/components/modal.js';
+import { promptModal } from '/components/modal/index.ts';
 
 // Feste Presets statt eines freien Zahlenfelds: der Server deckelt ohnehin auf
 // 24h (server/routes/schedule-preferences.js), und eine Handvoll sprechender

@@ -5,7 +5,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { pushSupported, pushStatus, enablePush, disablePush, repairPush } from '/push.ts';
 import { api, notifications } from '/api.js';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -443,7 +443,7 @@ async function setupChannelControls(container: HTMLElement, user: SettingsUser |
     const form = (event.target as Element).closest?.('.notification-channel-form') as ChannelForm | null;
     if (!form) return;
     event.preventDefault();
-    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
     if (reportFieldErrors(constraintErrors(form))) return;
     const id = form.dataset.channelId;
     try {

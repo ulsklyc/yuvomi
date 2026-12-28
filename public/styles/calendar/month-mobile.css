@@ -175,6 +175,13 @@
     border-inline-start-width: var(--space-0h);
   }
 
+  /* Die Personenkante deckt die unteren 3px der 15px-Zeile und schnitte den
+   * Titeln die Unterlaengen ab (g, p, y). Dieselbe Polstersumme, nach unten
+   * verschoben: der Titel steht 1px hoeher, die Zeile bleibt gleich hoch. */
+  .month-view--titles .month-day__event:has(.cal-person-marks) {
+    padding-block: 0 var(--space-0h);
+  }
+
   /* Die EINE Stelle ohne Glyphen: in der Titelfassung hat der Titel auf
    * ~44px Spaltenbreite sieben Zeichen, und ein 12px-Glyph naehme ihm zwei
    * davon. Icon und Serienmarke stehen einen Tipp weiter in der Tagesliste. */
