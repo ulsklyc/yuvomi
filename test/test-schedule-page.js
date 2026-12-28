@@ -653,8 +653,9 @@ test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personen
     assert.deepEqual([...header.children].slice(0, 2).map((c) => c.getAttribute('class')), ['page-toolbar__title', 'page-toolbar__center schedule-nav']);
     /** @returns {any} */
     const nav = () => at(page.container, '.schedule-nav');
-    assert.deepEqual([...nav().children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__'))),
-      ['schedule-overview__stepper', 'schedule-overview__mode', 'schedule-overview__people']);
+    const parts = (/** @type {any} */ el) => [...el.children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__')));
+    assert.deepEqual([parts(nav()), parts(at(nav(), '.schedule-overview__tools'))],
+      [['schedule-overview__stepper', 'schedule-overview__tools'], ['schedule-overview__mode', 'schedule-overview__people']]);
     const mode = at(nav(), '.schedule-overview__mode');
     assert.ok(mode.classList.contains('segmented'), 'das geteilte Segment');
     assert.deepEqual([...mode.querySelectorAll('button')].map((b) => b.classList.contains('segmented__item')), [true, true]);
