@@ -189,10 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **The question about missed subscription payments names what would really be booked** (#3858,
-  #3876). Days that are already paid no longer count, and with nothing left to book there is no
-  question. A subscription created paused now asks when it is switched on for the first time. A late
-  answer closes only its own dialog, not one opened in the meantime.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
