@@ -474,7 +474,9 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: minmax(var(--space-12), max-content) minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
 }
 
 .recipe-detail__ingredient-group-title {
