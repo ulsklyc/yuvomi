@@ -88,6 +88,7 @@ export interface Task {
   subtask_done?: number;
   subtasks?: Subtask[];
   document_count?: number | null;
+  synced_list?: SyncedList | null;
   has_reminder?: boolean | number | null;
   [key: string]: any;
 }
@@ -107,6 +108,13 @@ interface TagCount {
   count: number;
 }
 
+/** A CalDAV reminder list (GET /tasks/synced-lists); the account only where the name alone is not enough. */
+interface SyncedList {
+  id: number;
+  name: string;
+  account_name: string | null;
+}
+
 /** A household member or an account the page offers as a person. */
 export interface TaskUser {
   id: number;
@@ -123,6 +131,8 @@ export interface TaskFilters {
   assigned_to: Array<number | string>;
   category: string[];
   tags: string[];
+  /** Reminder lists a synced task comes from (#3800), by id. Absent in sets saved before it. */
+  synced_list?: string[];
   /** Who created the task (#2451): one person or none, not a list. */
   creator?: number | null;
   [key: string]: Array<number | string> | number | null | undefined;
@@ -156,7 +166,9 @@ export interface TaskPageState {
   users: TaskUser[];
   categories: TaskCategory[];
   allTags: TagCount[];
-  metaStale: { users: boolean; categories: boolean; tags: boolean };
+  /** Lists the reader sees a task from; empty in a household without a sync (#3800). */
+  syncedLists: SyncedList[];
+  metaStale: { users: boolean; categories: boolean; tags: boolean; syncedLists?: boolean };
   defaultPoints: number;
   currentUserId: number | null;
   isAdmin: boolean;
@@ -190,6 +202,7 @@ export interface TaskModuleState {
   kanbanPagerObserver: IntersectionObserver | null;
   kanbanSortables: any[];
   taskSortables: any[];
+  orderRuns: Map<string, { again: boolean; done: Promise<unknown> | null }>;
   viewSwitchSeq: number;
   composeSubtaskFor: number | null;
   taskMd: ReturnType<typeof mountMasterDetail> | null;

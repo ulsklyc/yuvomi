@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { fmtLocation } from '/utils/html.ts';
+import { locationToCopy } from '/utils/maps.ts';
 import { fromUnsharedSubscription } from '/shared/sync-target.ts';
 import { localDate } from './dates.ts';
 import { openEventModal } from './event-form.ts';
@@ -27,8 +27,9 @@ function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
     start_datetime: event.start_datetime,
     end_datetime: event.end_datetime ?? (event.all_day ? event.start_datetime : null),
     all_day: event.all_day,
-    // The single-line input would glue the lines of an address together.
-    location: fmtLocation(event.location),
+    // The single-line input drops newlines; locationToCopy keeps meeting links
+    // intact while plain addresses still fold through fmtLocation.
+    location: locationToCopy(event.location).replace(/[^\S\r\n]*[\r\n]\s*/g, ' '),
     color: event.color,
     icon: event.icon,
     // What hides an event of an unshared subscription is the subscription, and

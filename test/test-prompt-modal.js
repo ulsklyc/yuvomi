@@ -1,6 +1,6 @@
 /**
  * Tests: promptModal nimmt ein leeres Feld nicht als Antwort (#1607 Punkt 8)
- * Modul: /public/components/modal.js  (promptModal)
+ * Modul: /public/components/modal/  (promptModal)
  *
  * DIE GEMESSENE LAGE: "Neue Liste" im Einkauf, Namensfeld leer, Speichern. Der
  * Dialog loeste mit `null` auf - demselben Wert wie Abbrechen - und jeder
@@ -133,7 +133,7 @@ function installDocument() {
   globalThis.location = { href: 'http://localhost/' };
 }
 
-const { promptModal, closeModal, whenModalClosed } = await import('../public/components/modal.js');
+const { promptModal, closeModal, whenModalClosed } = await import('../public/components/modal/index.ts');
 
 /** Oeffnet den Prompt und meldet, ob und womit das Versprechen aufgeloest hat. */
 function openPrompt(defaultValue = '') {

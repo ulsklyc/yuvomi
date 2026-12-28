@@ -271,7 +271,7 @@ const assertNoServerText = () => {
 // Der Griff eines offenen Dialogs, wie openModal() ihn liefert: close()
 // schliesst DIESEN Dialog, mit dem Kontext seines Oeffnens (#1997). Die
 // Loeschwege bekommen ihn vom Dialog, aus dem sie kommen.
-/** @returns {import('../public/components/modal.js').DialogHandle} */
+/** @returns {import('../public/components/modal/index.ts').DialogHandle} */
 const griff = () => {
   const stubs = /** @type {{ __modalContextId?: () => string, __closeModal?: (opts: object) => boolean }} */ (/** @type {unknown} */ (globalThis));
   const context = stubs.__modalContextId?.() ?? 'test-modal-context';
@@ -596,7 +596,7 @@ test('Seite: der Import der Historie sagt die Grenze in der Sprache der App, nic
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
 // EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet der Griff, den
-// openModal() in components/modal.js liefert (close() wie closeModal({ context }),
+// openModal() in components/modal/ liefert (close() wie closeModal({ context }),
 // am echten Modul gemessen in test-modal-dead-time.js); hier zaehlt die
 // Verdrahtung: jeder Erfolgsweg der Seite schliesst ueber den Griff seines
 // Dialogs, also mit dem Kontext seines Oeffnens. Ein closeModal() ohne ihn

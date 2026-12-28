@@ -19,7 +19,7 @@
  * inert (das erbte sich nach unten und liesse sich nicht zuruecknehmen),
  * sondern durchlaufen - ihre uebrigen Kinder werden es.
  *
- * DIE TOASTS BLEIBEN BEDIENBAR, wie beim geteilten Modal (components/modal.js,
+ * DIE TOASTS BLEIBEN BEDIENBAR, wie beim geteilten Modal (components/modal/,
  * TOP_LAYER_GUESTS): ein "Rueckgaengig" hinter einer Ebene waere sonst nur noch
  * ein Bild. Nur die Toast-Container, nicht ihr ganzer Stapel: die
  * Sammelaktions-Pille darin aendert Daten und gehoert zum Hintergrund
