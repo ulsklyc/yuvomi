@@ -195,6 +195,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Mealie ingredient group headings are no longer repeated or counted as ingredients** (#4004).
+  When a Mealie source repeats the same group `title` on following ingredients, only the first
+  heading is kept (ignoring case and extra whitespace; empty titles stay in the same group, and a
+  title that returns after another group still gets its heading). Existing Mealie mirrors fetch once
+  more on the next sync. In the recipe detail, each group heading sits above its own ingredient list
+  instead of inside an `<li>`, so screen readers count only ingredients while keeping the heading
+  reachable and the quantity column aligned across all groups.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

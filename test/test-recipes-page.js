@@ -108,16 +108,42 @@ test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine S
 
 // ── Gruppen der Zutaten (#2822) ─────────────────────────────────────────────
 
-test('#2822: die Gruppe steht als Ueberschrift vor ihrer ersten Zutat, Markup bleibt Text; ohne Gruppen aendert sich nichts', async () => {
+test('#2822, #4004: die Gruppe steht als Ueberschrift ueber ihrer eigenen Liste statt in einem li; Markup bleibt Text; ohne Gruppen bleibt es eine ul', async () => {
   const lines = (/** @type {(string|null)[]} */ titles) => titles.map((title, i) => ingredient(i + 1, `z${i + 1}`, { quantity: '100 g', group_title: title }));
-  const list = (/** @type {any} */ root) => [...at(root, '.recipe-detail__ingredients').children].map((li) =>
-    [li.tagName.toLowerCase(), li.querySelector('h4')?.textContent ?? at(li, '.recipe-detail__ingredient-name').textContent]);
-  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { servings: 2, ingredients: lines(['Teig', null, '<b>Füllung</b>']) })] }, ({ pane }) => {
-    assert.deepEqual(list(pane()), [['li', 'Teig'], ['li', 'z1'], ['li', 'z2'], ['li', '<b>Füllung</b>'], ['li', 'z3']]);
-    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'eine Ueberschrift zaehlt nicht als Zutat');
+  const structure = (/** @type {any} */ root) => [...at(root, '.recipe-detail__ingredients').children].map((el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'h4') return [tag, el.textContent];
+    if (tag === 'ul') return [tag, el.getAttribute('role'), el.getAttribute('aria-labelledby'), all(el, 'li').map((li) => at(li, '.recipe-detail__ingredient-name').textContent)];
+    return [tag, at(el, '.recipe-detail__ingredient-name').textContent];
   });
-  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { ingredients: lines([null, null]) })] }, ({ pane }) => {
-    assert.deepEqual(list(pane()), [['li', 'z1'], ['li', 'z2']]);
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { servings: 2, ingredients: lines(['Teig', null, '<b>Füllung</b>']) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'div');
+    const [h1, , h2] = [...wrap.children];
+    assert.ok(h1.id && h2.id && h1.id !== h2.id, 'jede Gruppierung bekommt eine eigene ID');
+    assert.deepEqual(structure(pane()), [
+      ['h4', 'Teig'], ['ul', 'list', h1.id, ['z1', 'z2']],
+      ['h4', '<b>Füllung</b>'], ['ul', 'list', h2.id, ['z3']],
+    ]);
+    assert.equal(all(pane(), 'li').length, 3, 'nur Zutaten sind Listeneintraege, keine Ueberschrift');
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'eine Ueberschrift zaehlt nicht als Zutat');
+    assert.equal(all(pane(), 'li h4').length, 0, 'keine Ueberschrift steckt in einem li');
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Sosse', { ingredients: lines([null, null, 'Sauce', null]) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'div');
+    const [, h, ] = [...wrap.children];
+    assert.deepEqual(structure(pane()), [
+      ['ul', 'list', null, ['z1', 'z2']],
+      ['h4', 'Sauce'], ['ul', 'list', h.id, ['z3', 'z4']],
+    ]);
+    assert.equal(all(pane(), 'li').length, 4);
+    assert.equal(all(pane(), 'h4').length, 1);
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { ingredients: lines([null, '  ']) })] }, ({ pane }) => {
+    const wrap = at(pane(), '.recipe-detail__ingredients');
+    assert.equal(wrap.tagName.toLowerCase(), 'ul');
+    assert.deepEqual(structure(pane()), [['li', 'z1'], ['li', 'z2']]);
     assert.equal(pane().querySelector('h4'), null);
   });
 });

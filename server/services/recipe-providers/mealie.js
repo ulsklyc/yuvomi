@@ -156,8 +156,9 @@ export class MealieAdapter {
     // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875), 5 = Schritte
     // in preparation statt in notes (#1751), 6 = Label gegen die
     // Einkaufskategorien des Haushalts (#3790), 7 = Naehrwerte je Portion (#1329),
-    // 8 = Gruppenueberschriften der Zutaten (#2822).
-    this.mirrorFormat = 8;
+    // 8 = Gruppenueberschriften der Zutaten (#2822),
+    // 9 = wiederholte Gruppenueberschriften auf Folgezutaten weglassen (#4004).
+    this.mirrorFormat = 9;
     // getRecipe() liefert je Zutat `label`; der Sync holt ein Rezept dann auch
     // neu, wenn sich die Einkaufskategorien aendern.
     this.matchesLabels = true;
@@ -227,6 +228,22 @@ export class MealieAdapter {
   async getRecipe(ref) {
     const res = await this.#request(`/api/recipes/${encodeURIComponent(ref)}`);
     const detail = await readJson(res);
+    let lastGroup = '';
+    const ingredients = (detail.recipeIngredient || []).map((/** @type {any} */ ing) => {
+      const flat = flattenIngredient(ing);
+      const groupTitle = typeof flat.groupTitle === 'string' ? flat.groupTitle : '';
+      if (!groupTitle) return flat;
+      // Wie lastSection in numberedSteps() (markup-text.js): ein leerer Titel
+      // beendet die Gruppe nicht, Gross-/Kleinschreibung und Leerzeichenfolgen
+      // zaehlen nicht als neue Gruppe (#4004).
+      const groupKey = groupTitle.replace(/\s+/g, ' ').toLowerCase();
+      if (groupKey === lastGroup) {
+        delete flat.groupTitle;
+        return flat;
+      }
+      lastGroup = groupKey;
+      return flat;
+    });
     return {
       id: detail.id,
       updatedAt: detail.updatedAt,
@@ -239,7 +256,7 @@ export class MealieAdapter {
       // freier Text ("1 Laib") und bewusst KEINE Quelle fuer Portionen.
       servings: servingsFrom(detail.recipeServings),
       nutrition: nutritionFrom(detail.nutrition),
-      ingredients: (detail.recipeIngredient || []).map(flattenIngredient),
+      ingredients,
     };
   }
 
