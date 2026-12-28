@@ -105,6 +105,14 @@ test('one transaction: an unexpected failure writes nothing', async () => {
   } finally { db.exec('DROP TRIGGER t_fail'); }
 });
 
+test('a long key counts in full: the row is written, and only the same one is a duplicate', async () => {
+  const long = 'x'.repeat(5000);
+  const first = (await send({ rows: [row({ key: `${long}1` })] })).body.data;
+  assert.deepEqual([first.imported, first.failed], [1, []]);
+  const next = (await send({ rows: [row({ key: `${long}1` }), row({ line: 3, key: `${long}2` })] })).body.data;
+  assert.deepEqual([next.imported, next.skipped.map((/** @type {any} */ s) => s.line)], [1, [2]]);
+});
+
 test('duplicates are looked for within the account of the file', async () => {
   const one = account('one');
   const two = account('two');

@@ -10,12 +10,13 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { openModal as openSharedModal, closeModal } from '/components/modal/index.ts';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { refreshDirtySnapshot } from '/components/modal/dirty.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import {
   MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, decodeBytes, headerKey, readFile, loadedMapping, assignColumn, missingChoices,
@@ -157,15 +158,18 @@ function preview(table: CsvTable, mapping: Mapping, currency: string): Markup {
     ${failed.length ? logList(failed.map((f) => ({ line: f.line, title: f.title, reason: t(REASONS[f.problem]) }))) : nothing}`;
 }
 
-function resultView({ imported, skipped, failed }: ImportResult): Markup {
+const resultText = ({ imported, skipped, failed }: ImportResult) => t('budget.importResult', {
+  total: imported + skipped.length + failed.length, imported, skipped: skipped.length, failed: failed.length,
+});
+
+function resultView(result: ImportResult): Markup {
+  const { skipped, failed } = result;
   const lines = [
     ...skipped.map((s) => ({ ...s, reason: t('budget.importReasonDuplicate') })),
     ...failed.map((f) => ({ line: f.line, title: f.title, reason: t(REASONS[f.problem] ?? REASONS.columns) })),
   ].sort((a, b) => a.line - b.line);
   return html`
-    <p class="budget-import__summary" role="status" tabindex="-1">${t('budget.importResult', {
-      total: imported + skipped.length + failed.length, imported, skipped: skipped.length, failed: failed.length,
-    })}</p>
+    <p class="budget-import__summary" role="status" tabindex="-1">${resultText(result)}</p>
     ${lines.length ? logList(lines) : nothing}`;
 }
 
@@ -232,6 +236,8 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
   let recognised = false;
   let saved: SavedMapping[] = [];
   let problem = '';
+  /** Counts the chosen files: only the last one may fill the dialog. */
+  let reading = 0;
   let result: ImportResult | null = null;
 
   const body = panel.querySelector<HTMLElement>('.budget-import__body')!;
@@ -259,6 +265,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
   };
 
   async function openFile(file: File | undefined) {
+    const own = ++reading;
     table = null;
     problem = '';
     if (file && file.size > MAX_IMPORT_BYTES) problem = t('budget.importTooLarge', { max: MAX_IMPORT_ROWS });
@@ -269,6 +276,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
           // Without the saved ones the person maps again; no reason to stop.
           api.get('/budget/import/mappings').catch(() => ({ data: [] })),
         ]);
+        if (own !== reading) return;
         saved = mappings.data ?? [];
         text = decodeBytes(new Uint8Array(bytes));
         ({ table, mapping, recognised } = readFile(text, saved));
@@ -277,6 +285,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
         else if (count > MAX_IMPORT_ROWS) problem = t('budget.importTooLarge', { max: MAX_IMPORT_ROWS });
         if (problem) table = null;
       } catch {
+        if (own !== reading) return;
         problem = t('common.errorGeneric');
       }
     }
@@ -290,8 +299,11 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     if (el.id === 'bi-mapping-file') {
       const file = el.files?.[0];
       if (!file || file.size > MAX_IMPORT_BYTES) return;
-      const loaded = loadedMapping(await file.text(), text, table);
+      const own = reading;
+      const content = await file.text();
       el.value = '';
+      if (own !== reading || !table) return;
+      const loaded = loadedMapping(content, text, table);
       if (typeof loaded === 'string') { say(t(LOAD_PROBLEMS[loaded])); return; }
       ({ table, mapping } = loaded);
       recognised = true;
@@ -316,6 +328,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
       return;
     }
     submit.disabled = true;
+    const dialog = captureModalContext();
     try {
       const res = await api.post('/budget/import', request);
       const data = res.data as ImportResult;
@@ -324,24 +337,28 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     } catch (err) {
       say(errorSentence(err));
       submit.disabled = false;
+      if (!dialog.isOpen()) showToast(errorSentence(err), 'danger');
       return;
     }
-    await showResult();
+    await showResult(result, dialog);
   }
 
-  async function showResult() {
+  /** Closed or replaced meanwhile, the dialog leaves another one its fields, its focus and its question. */
+  async function showResult(done: ImportResult, dialog: ReturnType<typeof captureModalContext>) {
+    const open = dialog.isOpen();
     say('');
     panel.querySelector<HTMLElement>('.budget-import__start')!.hidden = true;
     panel.querySelector<HTMLElement>('#bi-cancel')!.hidden = true;
     redraw();
     // Nothing left to lose: closing asks no question.
-    refreshDirtySnapshot();
+    if (open) refreshDirtySnapshot();
     submit.textContent = t('common.close');
     submit.disabled = false;
-    body.querySelector<HTMLElement>('.budget-import__summary')?.focus();
+    if (open) body.querySelector<HTMLElement>('.budget-import__summary')?.focus();
+    else showToast(resultText(done), done.failed.length ? 'warning' : 'success');
     await Promise.all([reloadMonth(), loadAccounts()]);
     budgetHooks.renderBody!();
-    refocusAfterRender();
+    if (dialog.isOpen()) refocusAfterRender();
   }
 
   panel.querySelector<HTMLInputElement>('#bi-file')!.addEventListener('change', (event) => {

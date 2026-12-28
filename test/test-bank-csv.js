@@ -179,6 +179,23 @@ test('the fingerprint does not depend on how the same value is written', () => {
   assert.equal(a.rows[0].key, b.rows[0].key);
 });
 
+test('payments that differ only late in a long text are two payments, for the next file too', () => {
+  const long = 'SEPA transfer '.repeat(20);
+  const keys = (/** @type {string} */ a, /** @type {string} */ b) => {
+    const { rows } = read(`Date;Text;Amount\n13.01.2026;${a};-9,00\n13.01.2026;${b};-9,00\n`);
+    assert.equal(rows.length, 2);
+    return rows;
+  };
+  // Behind the 200 characters the entry keeps as its title ...
+  const [a, b] = keys(`${long}ref 1`, `${long}ref 2`);
+  assert.equal(a.title, b.title);
+  assert.ok(a.title.length <= 200);
+  assert.notEqual(a.key, b.key);
+  // ... and however long the columns are.
+  const [c, d] = keys(`${long.repeat(12)}ref 1`, `${long.repeat(12)}ref 2`);
+  assert.notEqual(c.key, d.key);
+});
+
 test('a saved mapping file applies to its own header only', () => {
   const table = readTable('Date;Text;Amount\n03.04.2026;shop;-1,00\n');
   const mapping = /** @type {any} */ ({ ...guessMapping(table), dateFormat: 'dmy' });
@@ -399,7 +416,6 @@ test('property: no file throws, every record is a row or a failure, and rows kee
         assert.ok(new Date(`${r.date}T00:00:00Z`).toISOString().startsWith(r.date), 'a day that exists');
         assert.ok(Number.isSafeInteger(Math.round(r.amount * 100)));
         assert.ok(r.title.length > 0 && r.title.length <= 200);
-        assert.ok(r.key.length <= 2000);
       }
     }
   });

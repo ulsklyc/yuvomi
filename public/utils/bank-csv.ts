@@ -56,7 +56,6 @@ export interface FailedRow { line: number; problem: RowProblem; title: string }
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 export const MAX_IMPORT_ROWS = 3000;
 const MAX_TITLE_LENGTH = 200;
-const MAX_KEY_LENGTH = 2000;
 const DELIMITERS: Delimiter[] = [';', ',', '\t'];
 
 /** UTF-8 (with or without BOM); anything that is not valid UTF-8 is Windows-1252. */
@@ -429,7 +428,8 @@ export function mapRows(
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
     const raw = own ? text(m.title).replace(/^'(?=[=+\-@\t\r])/, '') : text(m.title);
-    const title = raw.replace(/\s*\n\s*/g, ' ').slice(0, MAX_TITLE_LENGTH).trim();
+    const description = raw.replace(/\s*\n\s*/g, ' ');
+    const title = description.slice(0, MAX_TITLE_LENGTH).trim();
     const fail = (problem: RowProblem) => failed.push({ line, problem, title });
 
     // Longer than the header only as far as the file's rows usually are, and empty there.
@@ -448,7 +448,8 @@ export function mapRows(
 
     const identity = m.identity.map((index) => {
       if (index === m.date) return date;
-      if (index === m.title) return title;
+      // In full, not as cut for the entry: the reference often stands at the end.
+      if (index === m.title) return description;
       if (index === m.amount || index === m.debit || index === m.credit) {
         const value = text(index);
         return value ? String(parseAmount(value, m.decimal as Decimal)) : '';
@@ -465,7 +466,7 @@ export function mapRows(
       pending: text(m.status) === 'Expected',
       // With the currency it is booked in, not the column naming it: choosing
       // another column must not make the rows already imported new ones.
-      key: JSON.stringify([currency, ...identity]).slice(0, MAX_KEY_LENGTH),
+      key: JSON.stringify([currency, ...identity]),
     });
   }
   return { rows, failed };

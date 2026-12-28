@@ -19,7 +19,6 @@ import {
 } from './helpers.js';
 
 const router = express.Router();
-const MAX_KEY_LENGTH = 2000;
 const MAX_MAPPING_LENGTH = 4000;
 
 /**
@@ -53,7 +52,8 @@ function readRow(row, categories) {
   if (subcategory && typeof subcategory !== 'string') return { problem: 'category' };
   if (subcategory && !db.get().prepare('SELECT 1 FROM budget_subcategories WHERE category_key = ? AND key = ?')
     .get(category, subcategory)) return { problem: 'category' };
-  if (typeof row.key !== 'string' || !row.key || row.key.length > MAX_KEY_LENGTH) return { problem: 'columns' };
+  // Any length the request itself may have: only its hash is stored.
+  if (typeof row.key !== 'string' || !row.key) return { problem: 'columns' };
   return {
     title: /** @type {string} */ (vTitle.value), amount, date: /** @type {string} */ (vDate.value), category, subcategory,
     pending: row.pending === true ? 1 : 0,
