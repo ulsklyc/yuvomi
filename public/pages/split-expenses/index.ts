@@ -37,11 +37,12 @@ export function prefillSplitExpense(data: SplitPrefill | null | undefined) {
 // The budget draws this tab twice on a tab switch: only the latest render goes on.
 let latestRender = 0;
 
-export async function render(container: HTMLElement, { user, embedded = false, onAddableChange = null }: SplitRenderOptions = {}) {
+export async function render(container: HTMLElement, { user, embedded = false, onAddableChange = null, onBudgetEntriesChange = null }: SplitRenderOptions = {}) {
   const own = ++latestRender;
   splitState._container = container;
   splitState._embedded = embedded;
   splitState._onAddableChange = onAddableChange;
+  splitState._onBudgetEntriesChange = onBudgetEntriesChange;
   state.user = user || null;
   // Eine Uebergabe aus dem Budget waehlt unter allen aktiven Gruppen (#2592).
   if (splitState._pendingPrefill) Object.assign(state, { groupStatus: 'active', query: '' });
