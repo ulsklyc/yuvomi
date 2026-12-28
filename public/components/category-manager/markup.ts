@@ -36,7 +36,7 @@ const COLOR_LABEL_KEYS = [
 export function groupSection(m: CategoryManagerElement, g: CategoryGroup): TemplateResult {
   const items = m._inGroup(g.key);
   return html`<section class="cat-group" data-group="${g.key}">
-      ${g.labelKey ? html`<h4 class="cat-group__title">${t(g.labelKey)}</h4>` : nothing}
+      ${g.labelKey ? html`<h3 class="cat-group__title">${t(g.labelKey)}</h3>` : nothing}
       <ul class="cat-list">
         ${items.map((c, i) => categoryRow(m, c, g, i + 1, items.length))}
       </ul>

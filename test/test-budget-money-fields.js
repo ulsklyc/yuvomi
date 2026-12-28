@@ -11,7 +11,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle } from './budget-harness.js';
+import { withBudget, entryRow, accountRow, settle, META } from './budget-harness.js';
 import {
   set, writes, ERWARTET, ZWEI_KONTEN, FormularDaten, DARLEHEN, ABO, AUSGABE, DAUER, mitAufteilung, mitAbos, mitDarlehen, UMBUCHUNG, mitUmbuchung, seiten, konto, darlehen, buchung, formular, klick, absenden, feld, ISO_FELDER,
 } from './budget-dialog-fixtures.js';
@@ -115,4 +115,27 @@ test('#1689: a new loan starts as borrowed, a stored one keeps its direction', a
       assert.deepEqual([chosen, String(dialog.querySelector('#lm-borrower-label').textContent).trim()], [[direction], label], name);
     });
   }
+});
+
+test('#4072: a transfer marks the subcategory only while there is a choice, and asks for the date at its field', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    await (await formular()).openBudgetModal({ mode: 'create' });
+    await settle(20);
+    const panel = await page.dialog();
+    await page.tap('#type-transfer');
+    set(panel, 'bt-amount', '50');
+    const select = /** @type {any} */ (panel.querySelector('#bt-subcategory'));
+    const marked = () => !(/** @type {FakeEl} */ (panel.querySelector('#bt-subcategory-group .required-marker'))).hasAttribute('hidden');
+    for (const [key, list] of Object.entries(META.subcategories)) {
+      set(panel, 'bt-category', key);
+      assert.deepEqual([marked(), Boolean(select.required)], [list.length > 1, list.length > 1], key);
+    }
+    set(panel, 'bt-category', 'financial_other');
+    set(panel, 'bt-subcategory', 'saving');
+    set(panel, 'bt-from', '3');
+    set(panel, 'bt-to', '4');
+    set(panel, 'bt-date', '');
+    await page.tap('#bm-save');
+    assert.deepEqual([writes(page).length, page.fieldErrors], [0, [{ field: 'bt-date', message: 'budget.dateRequired' }]]);
+  });
 });

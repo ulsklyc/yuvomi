@@ -2967,6 +2967,13 @@ main#component-root
                         font-weight: 500
                         line-height: 19.11px
                         cursor: default
+                        span.required-marker
+                          box-sizing: border-box
+                          margin-left: 2px
+                          color: rgb(215, 0, 21)
+                          font-size: 12px
+                          font-weight: 700
+                          line-height: 12px
                       input#notification-name-existing-941.form-input
                         display: block
                         min-height: 40px
@@ -3092,6 +3099,13 @@ main#component-root
                         font-weight: 500
                         line-height: 19.11px
                         cursor: default
+                        span.required-marker
+                          box-sizing: border-box
+                          margin-left: 2px
+                          color: rgb(215, 0, 21)
+                          font-size: 12px
+                          font-weight: 700
+                          line-height: 12px
                       input#notification-base-url-existing-941.form-input
                         display: block
                         min-height: 40px
@@ -3956,6 +3970,13 @@ main#component-root
                         font-weight: 500
                         line-height: 19.11px
                         cursor: default
+                        span.required-marker
+                          box-sizing: border-box
+                          margin-left: 2px
+                          color: rgb(215, 0, 21)
+                          font-size: 12px
+                          font-weight: 700
+                          line-height: 12px
                       input#notification-name-existing-942.form-input
                         display: block
                         min-height: 40px
@@ -4081,6 +4102,13 @@ main#component-root
                         font-weight: 500
                         line-height: 19.11px
                         cursor: default
+                        span.required-marker
+                          box-sizing: border-box
+                          margin-left: 2px
+                          color: rgb(215, 0, 21)
+                          font-size: 12px
+                          font-weight: 700
+                          line-height: 12px
                       input#notification-base-url-existing-942.form-input
                         display: block
                         min-height: 40px

@@ -6313,8 +6313,8 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
               display: grid
               box-sizing: border-box
               align-items: end
-              row-gap: 8px
-              column-gap: 8px
+              row-gap: 12px
+              column-gap: 12px
               grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr))
               user-select: text
               div.form-group
@@ -6322,7 +6322,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6369,7 +6368,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6416,7 +6414,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6463,7 +6460,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6510,7 +6506,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6557,7 +6552,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6604,7 +6598,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px
@@ -6651,7 +6644,6 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-bottom: 16px
                 flex-direction: column
                 row-gap: 4px
                 column-gap: 4px

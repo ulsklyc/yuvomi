@@ -215,7 +215,7 @@ export function renderDisplay(display: Display) {
   const devices = display.devices || [];
   return html`
     <li class="settings-card" data-display="${display.id}">
-      <h3 class="settings-card__title">${display.display_name}</h3>
+      <h2 class="settings-card__title">${display.display_name}</h2>
       <p class="form-hint">${t(devices.some((d) => !d.revoked_at) ? 'settings.displayPaired' : 'settings.displayNotPaired')}</p>
       <ul class="settings-members row-divided">
         ${devices.map((device) => renderDevice(display, device))}
