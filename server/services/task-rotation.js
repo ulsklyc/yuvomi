@@ -205,12 +205,17 @@ export function setRotation(d, taskId, { mode = null, pool = null, lastUser = nu
   if (pool === null) {
     if (mode === null) d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
   } else {
+    const rows = pool.map((entry, i) => (typeof entry === 'number'
+      ? { user_id: entry, position: i }
+      : { user_id: entry.user_id, position: entry.position }));
+    // Derselbe Pool wird nicht neu geschrieben (#3944): der Dialog sendet ihn bei jedem
+    // Speichern mit, und jede Schreibung meldet den offenen Seiten eine Aenderung.
+    const stored = d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId);
+    const positions = new Map(stored.map((r) => [r.user_id, r.position]));
+    if (stored.length === rows.length && rows.every((r) => positions.get(r.user_id) === r.position)) return;
     d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
     const ins = d.prepare('INSERT INTO task_rotation_pool (task_id, user_id, position) VALUES (?, ?, ?)');
-    pool.forEach((entry, i) => {
-      if (typeof entry === 'number') ins.run(taskId, entry, i);
-      else ins.run(taskId, entry.user_id, entry.position);
-    });
+    for (const r of rows) ins.run(taskId, r.user_id, r.position);
   }
 }
 

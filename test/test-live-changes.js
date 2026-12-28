@@ -202,9 +202,9 @@ test('writing back what is already there moves nothing, and a rolled back write 
   }))), still, 'rolled back');
 });
 
-test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {
+test('every column of a watched row table is either watched or listed as bookkeeping', () => {
   // A new column that a screen shows must join the trigger (in a new migration).
-  for (const [table, skipped] of Object.entries(BOOKKEEPING)) {
+  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: [] })) {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`trg_live_${table}_au`);
     for (const { name } of db.prepare(`PRAGMA table_info(${table})`).all()) {
       assert.equal(sql.includes(`NEW.${name} IS NOT OLD.${name}`), !skipped.includes(name), `${table}.${name}`);
@@ -457,6 +457,9 @@ test('every watched table tells the readers of its reading query, before and aft
         go('task_completions', 'added', "INSERT INTO task_completions (task_id, series_id, user_id, completed_at) VALUES (?, ?, 1, '2030-01-02T10:00:00Z')", id, id);
         go('task_completions', 'changed', "UPDATE task_completions SET completed_at = '2030-01-03T10:00:00Z' WHERE task_id = ?", id);
         go('task_completions', 'removed', 'DELETE FROM task_completions WHERE task_id = ?', id);
+        go('task_rotation_pool', 'added', 'INSERT INTO task_rotation_pool (task_id, user_id, position) VALUES (?, ?, 0)', id, helper);
+        go('task_rotation_pool', 'changed', 'UPDATE task_rotation_pool SET position = 1 WHERE task_id = ?', id);
+        go('task_rotation_pool', 'removed', 'DELETE FROM task_rotation_pool WHERE task_id = ?', id);
       } else {
         go('calendar_event_exceptions', 'added', "INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2030-05-01')", id);
         go('calendar_event_exceptions', 'changed', "UPDATE calendar_event_exceptions SET exception_date = '2030-05-02' WHERE event_id = ?", id);
@@ -498,6 +501,25 @@ test('every watched table tells the readers of its reading query, before and aft
     step('reward_ledger', 'rewards', listed, `${unit} changed`, () => run('UPDATE reward_ledger SET delta = 6 WHERE id = ?', entry));
     step('reward_ledger', 'rewards', listed, `${unit} handed on`, () => run('UPDATE reward_ledger SET user_id = ? WHERE id = ?', other, entry));
     step('reward_ledger', 'rewards', listed, `${unit} removed`, () => run('DELETE FROM reward_ledger WHERE id = ?', entry));
+  }
+
+  // A waiting reward is counted for everyone (GET /rewards/overview), money as moneyVisibleSql() says.
+  for (const kind of ['reward', 'withdrawal', 'deposit']) for (const user of [helper, wall, 1]) {
+    let entry = 0;
+    const listed = (/** @type {number} */ account) => {
+      const reader = moneyReader(request(account));
+      return !!db.prepare(`SELECT 1 FROM reward_redemptions r WHERE r.id = @entry AND (r.kind = 'reward' OR ${moneyVisibleSql(reader, 'r.user_id')})`).get({ entry, ...moneyParams(reader) });
+    };
+    const go = (/** @type {string} */ what, /** @type {() => unknown} */ write) => step('reward_redemptions', 'rewards', listed, `${kind} of ${user} ${what}`, write);
+    go('asked for', () => { entry = insert(`INSERT INTO reward_redemptions (user_id, reward_name, cost, kind, currency) VALUES (${user}, 'r', 5, '${kind}', ${kind === 'reward' ? 'NULL' : "'EUR'"})`); });
+    go('decided', () => run("UPDATE reward_redemptions SET status = 'fulfilled' WHERE id = ?", entry));
+    go('handed on', () => run('UPDATE reward_redemptions SET user_id = ? WHERE id = ?', other, entry));
+    go('removed', () => run('DELETE FROM reward_redemptions WHERE id = ?', entry));
+  }
+
+  // The name, colour and picture of a member stand on every area, for everyone.
+  for (const area of ['tasks', 'calendar', 'rewards']) {
+    step('users', area, () => true, `${area}: renamed`, () => run('UPDATE users SET display_name = ? WHERE id = ?', `for ${area}`, owner));
   }
   assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} steps`);
 
@@ -696,4 +718,68 @@ test('whatever the order of the writes in a transaction, only the readers before
     });
     assert.deepEqual(numbers().map((n, i) => n !== before[i]), [true, false, false], `${kind}, named and closed in one step`);
   }
+});
+
+// --------------------------------------------------------------------------
+// Members, rotation order and requests (migration 308)
+// --------------------------------------------------------------------------
+const ALL = { tasks: 1, calendar: 1, rewards: 1 };
+const STILL = { tasks: 0, calendar: 0, rewards: 0 };
+
+test('a new name, colour or picture of a member moves every area, through the real routes (#3940)', async () => {
+  const mira = await call('POST', '/auth/users', { username: 'mira', display_name: 'Mira', password: 'mirapass12345' });
+  assert.equal(mira.status, 201);
+  const own = as(await login('mira', 'mirapass12345'));
+  const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  for (const body of [{ display_name: 'Mira B' }, { avatar_color: '#112233' }, { avatar_data: picture }]) {
+    const save = async () => assert.equal((await own('PATCH', '/auth/me/profile', body)).status, 200);
+    assert.deepEqual(await moved(save), ALL, Object.keys(body)[0]);
+    assert.deepEqual(await moved(save), STILL, `${Object.keys(body)[0]}, saved again unchanged`);
+  }
+});
+
+test('signing in, a new password, another role or a feed address of a member moves nothing (#3940)', async () => {
+  const noa = await call('POST', '/auth/users', { username: 'noa', display_name: 'Noa', password: 'noapass12345' });
+  const id = noa.body.user.id;
+  assert.deepEqual(await moved(() => login('noa', 'noapass12345')), STILL, 'signing in');
+  const own = as(await login('noa', 'noapass12345'));
+  assert.deepEqual(await moved(async () => {
+    assert.equal((await own('PATCH', '/auth/me/password', { current_password: 'noapass12345', new_password: 'noapass67890' })).status, 200);
+  }), STILL, 'a new password');
+  for (const role of ['admin', 'member']) {
+    assert.deepEqual(await moved(async () => {
+      assert.equal((await call('PATCH', `/auth/users/${id}`, { username: 'noa', display_name: 'Noa', system_admin: role === 'admin' })).status, 200);
+      assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get(id).role, role);
+    }), STILL, `role ${role}`);
+  }
+  assert.deepEqual(await moved(() => run("UPDATE users SET calendar_feed_token = 'x' WHERE id = ?", id)), STILL, 'a feed address');
+  // Nothing but these three columns counts, whatever joins the table later.
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_live_users_au'").get();
+  assert.deepEqual([...sql.matchAll(/NEW\.(\w+) IS NOT OLD/g)].map((m) => m[1]), ['display_name', 'avatar_color', 'avatar_key']);
+});
+
+test('a new rotation order alone moves the tasks, saving the same order again does not (#3944)', async () => {
+  const { setRotation } = await import('../server/services/task-rotation.js');
+  const [a, b] = ['pool-a', 'pool-b'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('${name}', '${name}', 'x')`));
+  const task = newTask();
+  const save = (/** @type {any[]} */ pool) => () => setRotation(db, task, { mode: 'round_robin', pool: /** @type {any} */ (pool) });
+  save([a, b])();
+  const tasksOnly = { ...STILL, tasks: 1 };
+  assert.deepEqual(await moved(save([b, a])), tasksOnly, 'the other way round');
+  assert.deepEqual(db.prepare('SELECT user_id FROM task_rotation_pool WHERE task_id = ? ORDER BY position').pluck().all(task), [b, a]);
+  assert.deepEqual(await moved(save([b, a])), STILL, 'the same order again');
+  assert.deepEqual(await moved(save([{ user_id: b, position: 0 }, { user_id: a, position: 1 }])), STILL, 'the same rows, as a follow-up task carries them');
+  assert.deepEqual(await moved(save([{ user_id: b, position: 0 }, { user_id: a, position: 2 }])), tasksOnly, 'a gap in the positions');
+  assert.deepEqual(await moved(save([b])), tasksOnly, 'one left out');
+  assert.deepEqual(db.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(task), [{ user_id: b, position: 0 }]);
+  assert.deepEqual(await moved(save([])), tasksOnly, 'emptied');
+});
+
+test('a second run of migration 308 leaves the same triggers', async () => {
+  const { default: migration } = await import('../server/migrations/0308.ts');
+  const triggers = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
+  const before = triggers();
+  assert.ok(before.some((/** @type {{ name: string }} */ row) => row.name === 'trg_live_users_au'));
+  migration.up(db);
+  assert.deepEqual(triggers(), before);
 });
