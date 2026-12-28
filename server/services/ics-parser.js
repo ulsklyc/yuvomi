@@ -676,6 +676,8 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // Ortstag des letzten Vorkommens hinter dem UTC-Tag des UNTIL. Mit Zeitpunkt
   // entscheidet allein der Vergleich in der Schleife.
   const stepRule = wall && untilMs !== null ? vevent.rrule.replace(/;?UNTIL=[^;]*/i, '') : vevent.rrule;
+  // Wo die Serie endet, entscheidet die Schleife auf Ortstagen, nie `keyDay`.
+  const keyRule = vevent.rrule.replace(/;?UNTIL=[^;]*/i, '');
   let current = seriesDay, iterations = 0;
   const MAX_ITER = 1500;
   let occurrence = 0;
@@ -744,7 +746,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     const next = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
     if (!next || next <= current) break;
     current = next;
-    if (keyDay) keyDay = nextOccurrence(keyDay, stepRule, { anchor: startDate });
+    if (keyDay) keyDay = nextOccurrence(keyDay, keyRule, { anchor: startDate });
   }
   return results;
 }

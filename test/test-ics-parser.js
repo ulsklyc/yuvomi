@@ -534,6 +534,17 @@ test('expandRRULE: ein BYDAY, das der Parser nicht anwendet, laesst die Schluess
   }
 });
 
+test('expandRRULE: ein UNTIL als reines Datum gibt dem letzten Abend keinen fremden Schluessel (#3145)', () => {
+  // Der UTC-Tag des letzten Vorkommens liegt hinter dem UNTIL.
+  for (const [rule, expected] of [
+    ['FREQ=DAILY;UNTIL=20261103', '2026-10-31,2026-11-01,2026-11-02,2026-11-03,2026-11-04'],
+    ['FREQ=WEEKLY;UNTIL=20261113', '2026-10-31,2026-11-07,2026-11-14'],
+  ]) {
+    const occ = expandRRULE(googleSeries('America/Chicago', '20261030T190000', rule), '2026-01-01', '2027-12-31');
+    assert(keys(occ) === expected, `${rule}: ${keys(occ)}`);
+  }
+});
+
 test('expandRRULE: eine Monatsletzten-Serie heisst nach ihrem Ortstag (#3145)', () => {
   const occ = expandRRULE(googleSeries('America/Chicago', '20261031T190000',
     'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'), '2026-10-01', '2027-12-31');
