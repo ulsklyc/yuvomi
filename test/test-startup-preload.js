@@ -70,7 +70,7 @@ function builtStart() {
   assert.ok(manifest['pages/dashboard/index.ts'], 'die Startseite fehlt im Manifest');
   const shell = staticClosure('index.html').slice(1);
   const dashboard = staticClosure('pages/dashboard/index.ts').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
-  const preloads = [...builtHead.matchAll(/<link rel="modulepreload"([^>]*)>/g)]
+  const preloads = [...builtHead.matchAll(/<link\b([^>]*\bmodulepreload\b[^>]*)>/gi)]
     .map((m) => ({ href: m[1].match(/\bhref="([^"]+)"/)?.[1] ?? '', low: /fetchpriority="low"/.test(m[1]), index: m.index }));
   return { entry, builtHead, shell, dashboard, preloads };
 }
@@ -270,6 +270,8 @@ test('jede dieser Komponenten stellt ihr Blatt selbst sicher und zeigt sich nich
  * dafuer stehen im Blatt der Komponente. Auf /documents stand die Ablage
  * danach ohne Rahmen und Polster da, solange kein Anhangsfeld das Blatt
  * zufaellig vorher geladen hatte (test:calendar fand es am Termin-Dialog).
+ * Grenze: gefragt werden die drei Dialoge und jeder Abzug des Seiten-Golden-Masters. Ein neuer Dialog
+ * ohne Abzug, der sich Klassen leiht, gehoert in BORROWERS.
  */
 /** Wer eine Klasse eines nachgeladenen Blatts ausserhalb der Komponente zeichnet, und wie sein Dialog aufgeht. */
 const BORROWERS = /** @type {Record<string, () => Promise<any>>} */ ({

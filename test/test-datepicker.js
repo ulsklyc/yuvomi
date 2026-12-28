@@ -20,8 +20,9 @@ register('./test-browser-loader.mjs', import.meta.url);
 const { monthDays, weekdayLabels, monthLabel } = await import('../public/components/datepicker/dates.ts');
 const { timeColumns, pickTime } = await import('../public/components/datepicker/time-columns.ts');
 const { calendarTemplate, daysTemplate, optionsTemplate, timeTemplate } = await import('../public/components/datepicker/templates.ts');
-const { DESKTOP, PHONE, parseHtml, px, rootTokens, token } = await import('./css-cascade.js');
-const { appCss, live, one, within } = await import('./drawn-app.js');
+const { DESKTOP, PHONE, parseHtml, px, rootTokens, stylesheet, token } = await import('./css-cascade.js');
+const { builtFrom } = await import('./css-motion.js');
+const { appCss, freshCss, live, one, within } = await import('./drawn-app.js');
 const { markupOf } = await import('./lit-markup.js');
 const { withStage } = await import('./overview-harness/stage.js');
 const { withMeals } = await import('./meals-harness.js');
@@ -228,7 +229,6 @@ one(popover, '.ydp-time__list').insertAdjacentHTML('beforeend', markupOf(options
   { value: 1, label: '01', selected: false, tabStop: false }, { value: 2, label: '02', selected: true, tabStop: true },
 ])));
 const css = appCss();
-const drawn = popover.querySelectorAll('.ydp-popover, .ydp-popover *');
 /** @param {any} el @param {string} prop @param {any} [env] @param {any} [state] */
 const value = (el, prop, env = PHONE, state = live()) => css.value(el, prop, { env: within(css, env), state });
 
@@ -244,14 +244,23 @@ test('CSS: the columns snap and measure their rows themselves', () => {
   assert.equal(value(list, 'scroll-snap-type'), 'y proximity');
   for (const row of list.querySelectorAll('.ydp-time__opt')) assert.equal(value(row, 'scroll-snap-align'), 'center');
 });
-/** Every colour of the drawn sheet, at rest, hovered and focused, with these custom properties on the root. @param {string} vars */
+/**
+ * One element per selector of datepicker.css, field and sheet alike, in the state the selector names:
+ * the invalid field, a disabled day, the second time column.
+ */
+const styled = stylesheet('../public/styles/datepicker.css').rules.filter((rule) => !rule.at.some((at) => /keyframes|starting-style/.test(at)))
+  .flatMap((rule) => rule.selectors.map((/** @type {string} */ selector) => ({ selector, props: rule.decls.map((/** @type {any} */ d) => d.prop), ...builtFrom(selector) })));
+/** The same cascade with every condition the sheet's own rules carry met at once. */
+const everywhere = freshCss();
+for (const rule of everywhere.rules) if (/ydp|yuvomi-datepicker/.test(rule.selector)) rule.at = [];
+/** What each of them gets, as `selector prop: value`, with these custom properties on the root. @param {string} vars */
 function look(vars) {
-  const html = /** @type {any} */ (one(popover, 'html'));
-  html.setAttribute('style', vars);
-  try {
-    return drawn.flatMap((el) => [[], ['hover'], ['focus-visible']].flatMap((states) => ['color', 'background-color', 'background', 'border-color', 'box-shadow', 'outline-color']
-      .map((prop) => value(el, prop, DESKTOP, live(new Map([[el, new Set(states)]]))) ?? '')));
-  } finally { html.removeAttribute('style'); }
+  return styled.flatMap(({ selector, props, el, root, pseudo, states }) => {
+    /** @type {any} */ (one(root, 'html')).setAttribute('style', vars);
+    // A new snapshot per call: the cascade remembers the element for these properties, not beyond.
+    const state = Object.assign(live(states), { snapshot: true });
+    return props.map((prop) => `${selector} ${prop}: ${css.value(el, prop, { env: within(css, DESKTOP), state, pseudo })} | ${everywhere.value(el, prop, { env: DESKTOP, state, pseudo })}`);
+  });
 }
 test('CSS speaks with the app\'s voice: another module tone changes nothing, another accent does', () => {
   const plain = look('');
@@ -261,6 +270,7 @@ test('CSS speaks with the app\'s voice: another module tone changes nothing, ano
 test('CSS has no colours of its own: every colour comes from a token', () => {
   const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|lab)a?\(/i;
   assert.ok(look('').some((v) => literal.test(v)), 'reach: the tokens carry colours');
+  assert.deepEqual(look('').filter((v) => v.endsWith('| null')), [], 'reach: every declaration of the sheet is asked');
   const veiled = [...rootTokens()].filter(([, raw]) => literal.test(raw)).map(([name]) => `${name}: token`).join('; ');
   assert.deepEqual(look(veiled).filter((v) => literal.test(v)), []);
 });
