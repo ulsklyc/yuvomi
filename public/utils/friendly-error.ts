@@ -479,6 +479,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // dieser Satz ist derselbe wie dort.
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
+  // The event itself ends before it starts (#4021): the form checks it too, with this sentence.
+  ['calendar_end_before_start', 'calendar.endBeforeStart'],
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
