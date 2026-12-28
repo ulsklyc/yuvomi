@@ -20,7 +20,7 @@ import type { PantryItem, PantryProduct } from './types.ts';
 export async function removeItem(item: PantryItem): Promise<void> {
   // VOR dem Ausklappen: sonst verschwaende die Zeile, das DELETE endete im
   // 403, und sie kaeme mit Fehlermeldung zurueck.
-  if (readOnly()) return;
+  if (readOnly() || pendingDeletes.has(item.id)) return;
   // Die Buehne (`li.swipe-row`), nicht nur die Zeile darin: sonst bliebe ein
   // leeres Listenelement samt Trennlinie stehen.
   const inner = pantryMod._container?.querySelector<HTMLElement>(`.pantry-row[data-id="${item.id}"]`);
@@ -30,10 +30,19 @@ export async function removeItem(item: PantryItem): Promise<void> {
   // das Netz fuer alles, was nicht animiert (reduzierte Bewegung, kein
   // `animate`): der Zustand "weg" haengt an keiner Animation.
   let restored = false;
-  if (rowEl_) collapseOut(rowEl_).then(() => { if (!restored) rowEl_.style.display = 'none'; });
-  // The product row above counts what is left (#1448); undo gives it back.
   pendingDeletes.add(item.id);
   refreshProductTotals(item, { speak: false });
+  const collapsed = rowEl_ ? collapseOut(rowEl_) : Promise.resolve();
+  collapsed.then(() => {
+    if (restored || !pendingDeletes.has(item.id)) return;
+    if (rowEl_) rowEl_.style.display = 'none';
+    renderFilters();
+    const hasSibling = item.product_id != null && state.items.some((batch) =>
+      batch.product_id === item.product_id && !pendingDeletes.has(batch.id));
+    if (state.filter !== 'all' || state.locationId != null || state.query || !hasSibling) {
+      pantryHooks.renderList!();
+    }
+  });
 
   scheduleUndoableDelete({
     message: t('pantry.deleted'),
@@ -49,17 +58,15 @@ export async function removeItem(item: PantryItem): Promise<void> {
       restored = true;
       pendingDeletes.delete(item.id);
       refreshProductTotals(item, { speak: false });
-      if (!rowEl_?.isConnected) {
-        // Redrawn in the window (search, chip): the list is drawn anew (#3842).
-        renderFilters();
-        pantryHooks.renderList!();
-      } else {
+      if (rowEl_?.isConnected) {
         rowEl_.style.display = '';
         // collapseOut haelt die Hoehe 0 (fill: forwards) - verwerfen, dann aufziehen.
         rowEl_.getAnimations?.().forEach((anim) => anim.cancel());
         rowEl_.style.overflow = '';
         expandIn(rowEl_);
       }
+      renderFilters();
+      if (!rowEl_?.isConnected) pantryHooks.renderList!();
       if (err) showToast(errorSentence(err), 'danger');
     },
   });
@@ -103,13 +110,18 @@ export async function deleteProduct(product: PantryProduct): Promise<void> {
  * (`pantry_product_batches_changed`) and the page reloads the same way.
  */
 export function removeProduct(product: PantryProduct, batchIds: number[] = []): void {
-  if (readOnly()) return;
+  if (readOnly() || pendingProductDeletes.has(product.id)) return;
   const stage = pantryMod._container?.querySelector<HTMLElement>(`.pantry-product[data-product-key="p${product.id}"]`);
   let restored = false;
-  if (stage) collapseOut(stage).then(() => { if (!restored) stage.style.display = 'none'; });
   pendingProductDeletes.add(product.id);
   for (const id of batchIds) pendingDeletes.add(id);
-  renderFilters();
+  const collapsed = stage ? collapseOut(stage) : Promise.resolve();
+  collapsed.then(() => {
+    if (restored || !pendingProductDeletes.has(product.id)) return;
+    if (stage) stage.style.display = 'none';
+    renderFilters();
+    pantryHooks.renderList!();
+  });
 
   // The product takes the household's recipe links with it (#1448, part 4:
   // ON DELETE CASCADE on pantry_product_matches): the toast names them, so the

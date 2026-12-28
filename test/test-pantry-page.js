@@ -41,6 +41,13 @@ const READ = { pantry: 'read', shopping: 'write', meals: 'write' };
 /** @type {Record<string, 'write' | 'read' | 'none'>} */
 const NO_SHOPPING = { pantry: 'write', shopping: 'read', meals: 'write' };
 
+/** @param {any} page @param {number | 'none'} location */
+async function chooseLocation(page, location) {
+  await page.tap('[data-location-filter]');
+  await page.tap(`#shared-modal-overlay [data-value="${location}"]`);
+  page.doc.querySelector('#shared-modal-overlay')?.remove();
+}
+
 const MILK = '.pantry-product[data-product-key="p1"]';
 /** Was die Produktzeile der Milch sagt. @param {any} page @param {string} part */
 const milk = (page, part) => page.at(`${MILK} > .pantry-product__row .pantry-product__${part}`).textContent;
@@ -134,17 +141,18 @@ test('#3853: redrawn in the undo window, a deleted batch stays out of the list, 
   await withPantry({ items, products: [productRow({ id: 1, name: 'Rice' })] }, async (page) => {
     const rows = () => page.container.querySelectorAll('.pantry-row').map((/** @type {any} */ row) => row.dataset.id).sort();
     assert.deepEqual(rows(), ['1', '2', '3'], 'Reichweite: three batches');
-    const place = page.container.querySelectorAll('[data-filter]').map((/** @type {any} */ el) => el.dataset.filter).find((/** @type {string} */ id) => id === 'place:2');
-    assert.equal(place, 'place:2', 'Reichweite: the freezer has a chip');
+    const freezer = () => page.door.placeChips().find((/** @type {any} */ place) => place.value === 2);
+    assert.equal(freezer()?.count, 1, 'the freezer starts with one batch');
     await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
     page.door.state.query = 'r';
     page.door.renderFilters();
     page.door.renderList();
     assert.deepEqual(rows(), ['1', '2']);
     assert.match(page.at('#pantry-live').textContent, /"count":1\}/, 'one product is found');
-    assert.equal(page.container.querySelector('[data-filter="place:2"]'), null, 'nothing is left in the freezer');
+    assert.equal(freezer()?.count, 0, 'the freezer remains available with a zero count');
     page.undos[0].restore();
     assert.deepEqual(rows(), ['1', '2', '3']);
+    assert.equal(freezer()?.count, 1, 'undo restores the location count');
 
     // One of two batches: the product row turns into the row of the batch that is left.
     await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
@@ -178,7 +186,7 @@ test('Rueckgaengig waehrend des Ausklappens: die Zeile bleibt stehen, auch wenn 
   });
   await withPantry(FULL, async (page) => {
     await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
-    assert.equal(page.at('.swipe-row[data-swipe-id="3"]').style.display, 'none', 'Gegenfall: ohne Rueckgaengig ist sie danach weg');
+    assert.equal(page.container.querySelector('.swipe-row[data-swipe-id="3"]'), null, 'Gegenfall: ohne Rueckgaengig ist sie danach weg');
   });
 });
 
@@ -202,7 +210,7 @@ test('Loeschen und Rueckgaengig sagen die Summe nicht an, ein Schritt schon', as
 
 test('Ein Tipp auf Plus laesst die Metazeile unter dem Ort-Chip stehen: ein Trenner vor der Summe, nicht zwei', async () => {
   await withPantry(FULL, async (page) => {
-    await page.tap('[data-filter="place:1"]');
+    await chooseLocation(page, 1);
     const where = () => page.at('.pantry-row[data-id="1"] .pantry-row__where').textContent;
     const before = where();
     assert.match(before, /^ · pantry\.productTotal\{"quantity":"3 /);
@@ -218,7 +226,7 @@ test('R16: der Wisch gilt nach jedem Neuzeichnen, am Stepper nicht und bei Nur-l
     await page.swipe(row, 120);
     await page.swipe(row, -120, { from: '.pantry-row[data-id="3"] .pantry-stepper' });
     assert.equal(page.undos.length, 0, 'nicht zum Zeilenanfang, nicht vom Stepper aus');
-    await page.tap('[data-filter="place:2"]');
+    await chooseLocation(page, 2);
     await page.swipe(row, -120);
     assert.equal(page.undos.length, 1, 'auch die neu gezeichnete Liste');
   });
@@ -285,7 +293,7 @@ test('Schmale Zeile mit Status: MHD und Ort ruecken in eine eigene Zeile, nichts
       };
       assert.deepEqual(dated(), ['3', '4'], 'Reichweite: mit und ohne Status');
       assert.equal(Boolean(page.at('.pantry-row[data-id="4"] .pantry-row__cart-slot').children.length), true, 'Reichweite: das Salz traegt den Warenkorb');
-      await page.tap('[data-filter="place:2"]');
+      await chooseLocation(page, 2);
       assert.deepEqual(dated(), ['2', '3']);
       const get = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {any} */ env) => css.value(/** @type {any} */ (page.at(sel)), prop, { env, state });
       const withBadge = '.pantry-row[data-id="2"]';
@@ -378,7 +386,7 @@ test('Der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', asy
 // Mengenfeld darin blieben dem Namen bei 320px 31px (Critique-Nachlauf 2026-07-30).
 test('Die Bedienzone der Vorratszeile traegt keinen Text: die Menge steht vorn in der Metazeile', async () => {
   await withPantry(FULL, async (page) => {
-    await page.tap('[data-filter="place:2"]');
+    await chooseLocation(page, 2);
     const stepper = /** @type {any} */ (page.at('.pantry-row[data-id="3"] .pantry-stepper'));
     assert.deepEqual(stepper.children.map((/** @type {any} */ el) => el.dataset.action), ['decrease', 'increase']);
     assert.equal(stepper.textContent.trim(), '');
@@ -423,6 +431,51 @@ test('Die Filterchips sind die geteilten kleinen Chips, ihre Glyphe hat keine ei
     assert.ok(icons.length > 0, 'Reichweite: mindestens ein Chip traegt ein Zeichen');
     for (const icon of icons) assert.ok(!icon.classList.contains('icon-sm'), icon.getAttribute('data-lucide') ?? '');
     assert.deepEqual(chips.filter((c) => c.classList.contains('filter-chip--active')).map((c) => c.dataset.filter), ['all']);
+  });
+});
+
+test('status and location stay selected after deleting the last match and Undo restores it', async () => {
+  await withPantry(FULL, async (page) => {
+    await page.tap('[data-filter="soon"]');
+    await chooseLocation(page, 2);
+    assert.equal(page.at('[data-filter="soon"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(page.state.locationId, 2);
+    assert.ok(page.container.querySelector('.pantry-row[data-id="2"]'));
+    assert.equal(page.container.querySelector('.pantry-row[data-id="3"]'), null);
+
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    assert.equal(page.at('[data-filter="soon"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(page.state.locationId, 2);
+    assert.match(page.at('.empty-state').textContent, /pantry.filterEmptySoon/);
+
+    page.undos.at(-1).restore();
+    assert.ok(page.container.querySelector('.pantry-row[data-id="2"]'));
+  });
+});
+
+test('a saved product opens a prefilled restock dialog using the existing create flow', async () => {
+  const saved = productRow({ id: 9, name: 'Salt & pepper', min_quantity: 2, total_quantity: 0, batch_count: 0 });
+  await withPantry({ items: [], products: [saved] }, async (page) => {
+    assert.ok(page.at('.pantry-saved-products').hasAttribute('open'));
+    assert.equal(page.container.querySelector('.pantry-group'), null);
+    await page.tap('.pantry-saved-products [data-action="restock"]');
+    const { panel, config } = page.openDialog();
+    assert.equal(config.initialFocus, '#pantry-quantity');
+    const name = panel.querySelector('#pantry-name');
+    assert.ok(name);
+    assert.equal(name.value, 'Salt & pepper');
+    assert.ok(name.hasAttribute('readonly'));
+    assert.equal(panel.querySelector('#pantry-unit')?.value, 'l');
+    await page.tap('#pantry-save');
+    const [method, path, payload] = page.bodies.at(-1) ?? [];
+    assert.equal(method, 'POST');
+    assert.equal(path, '/pantry');
+    assert.equal(payload.name, 'Salt & pepper');
+    assert.equal(payload.quantity, 1);
+    assert.ok(!Object.hasOwn(payload, 'min_quantity'));
+  });
+  await withPantry({ items: [], products: [saved], modules: READ }, (page) => {
+    assert.equal(page.container.querySelector('.pantry-restock'), null);
   });
 });
 
@@ -478,6 +531,29 @@ test('#3014: a new storage location is created, selected and focused, the typed 
     assert.equal(field('location').value, '9');
     assert.equal(focused(), field('location'));
     assert.ok(page.state.locations.some((/** @type {any} */ l) => l.name === 'Drinks cabinet'));
+    const g = /** @type {any} */ (globalThis);
+    const read = g.__apiStub.get;
+    const post = g.__apiStub.post;
+    const location = { id: 9, name: 'Drinks cabinet', icon: 'tag', sort_order: 9 };
+    const saved = batchRow({ id: 9, product_id: null, name: 'Sparkling water', location_id: 9, location_name: location.name });
+    g.__apiStub.post = async (/** @type {string} */ path, /** @type {any} */ body) => {
+      if (path !== '/pantry') return post(path, body);
+      page.bodies.push(['POST', path, body]);
+      return { data: saved };
+    };
+    g.__apiStub.get = async (/** @type {string} */ path) => {
+      const res = await read(path);
+      if (path === '/pantry') {
+        res.locations.push(location);
+        res.data.push(saved);
+      }
+      return res;
+    };
+    await page.tap('#pantry-save');
+    assert.equal(page.bodies.at(-1)?.[2].location_id, 9);
+    await chooseLocation(page, 9);
+    assert.deepEqual(rowIds(page), ['9']);
+    assert.match(page.at('[data-location-filter]').textContent, /Drinks cabinet/);
   });
 });
 

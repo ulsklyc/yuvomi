@@ -19,15 +19,16 @@ import type { PantryHold, PantryItem, PantryProduct, PantryBadge, PantryProductE
  * so a redraw in the window does not bring it back (#3853).
  */
 export function presentItems(): PantryItem[] {
-  return state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent);
+  return state.items.filter((i) => !pendingDeletes.has(i.id)
+    && (i.product_id == null || !pendingProductDeletes.has(i.product_id))).map(withIntent);
 }
 
 /**
  * The stock of every product as the rows show it: with the intent of a step
  * still in its debounce window, and without a batch in its undo window.
  */
-export function productStock(): Map<string, PantryStock> {
-  return pantryProductStock(presentItems(), state.products) as Map<string, PantryStock>;
+export function productStock() {
+  return pantryProductStock(presentItems(), state.products);
 }
 
 // --------------------------------------------------------
@@ -65,7 +66,7 @@ function activeSearch(): PantrySearch | null {
     || Boolean(batch.location_name && name(locationLabel(batch.location_name)));
   const typed: PantrySearch = { name, item, score: () => 0, similar: false };
   if ([...q].length < FUZZY_MIN_CHARS) return typed;
-  const found = presentItems().some((batch) => !(batch.product_id != null && pendingProductDeletes.has(batch.product_id)) && item(batch))
+  const found = presentItems().some(item)
     || state.products.some((product) => !pendingProductDeletes.has(product.id) && name(product.name));
   if (found) return typed;
   const fuzzy = (value: string | null | undefined) => isCloseMatch(q, value);
@@ -81,24 +82,22 @@ export function similarNamesOnly(): boolean {
 // Auswahl / Gruppierung
 // --------------------------------------------------------
 
-/** The storage location of a place chip ("place:3"), or null for the other filters. */
-export function placeFilterId(filter: string | null = state.filter): number | null {
-  const match = /^place:(\d+)$/.exec(String(filter ?? ''));
-  return match ? Number(match[1]) : null;
+export function hasFilter(): boolean {
+  return state.filter !== 'all' || state.locationId != null;
+}
+
+export function matchesPlace(item: PantryItem): boolean {
+  return state.locationId == null || (item.location_id ?? null) === (state.locationId === 'none' ? null : state.locationId);
 }
 
 export function visibleItems(): PantryItem[] {
   const search = activeSearch();
-  const place = placeFilterId();
   // Gefiltert wird nach dem, was die Zeile ZEIGT - sonst faellt ein Artikel aus
   // „Fast leer", waehrend die Zeile ihn noch dort zeigt.
   const stock = state.filter === 'low' ? productStock() : null;
   return presentItems().filter((item) => {
-    // A product deleted with its batches is gone in its undo window (#1448, step 5).
-    if (item.product_id != null && pendingProductDeletes.has(item.product_id)) return false;
-    // A place chip (#1448) asks "what is in the freezer?": the batches there.
-    if (place != null ? item.location_id !== place : !matchesPantryFilter(item, state.filter, state.todayKey, stock as any)) return false;
-    return !search || search.item(item);
+    return matchesPlace(item) && matchesPantryFilter(item, state.filter, state.todayKey, stock)
+      && (!search || search.item(item));
   });
 }
 
@@ -110,7 +109,7 @@ export function visibleItems(): PantryItem[] {
  */
 export function flatItems(items: PantryItem[]): PantryItem[] {
   const flat = [...items];
-  if (placeFilterId() != null) {
+  if (state.filter === 'all' && state.locationId != null) {
     // A place lists its batches like the page lists products: by name, then
     // best-before (none last), then id.
     flat.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base' })
@@ -237,7 +236,7 @@ export function productSections(matching: PantryItem[]): PantryProductSection[] 
  */
 export function lowProducts(hold: PantryHold | null = null): PantryProductEntry[] {
   const search = activeSearch();
-  const matching = presentItems().filter((item) => !search || search.item(item));
+  const matching = presentItems().filter((item) => matchesPlace(item) && (!search || search.item(item)));
   const nameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
   // A low product has a minimum above 0 (out wins at 0), so the share is defined.
   const share = (p: PantryProductEntry) => (p.stock.out ? 0 : p.stock.total / Number(p.stock.min));
@@ -267,7 +266,7 @@ function productEntries(matching: PantryItem[]): PantryProductEntry[] {
   const keys = new Set(matching.map(productKeyOf));
   for (const p of state.products) {
     if (pendingProductDeletes.has(p.id)) continue;
-    if (!byProduct.has(`p${p.id}`) && (!search || search.name(p.name))) keys.add(`p${p.id}`);
+    if (state.locationId == null && !byProduct.has(`p${p.id}`) && (!search || search.name(p.name))) keys.add(`p${p.id}`);
   }
   // Nor one deleted with its batches, while its undo window runs (step 5).
   for (const id of pendingProductDeletes) keys.delete(`p${id}`);

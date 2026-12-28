@@ -5,15 +5,14 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
-import { dateText } from '/utils/date-format.ts';
 import { readRowHintEl } from '/utils/read-row.ts';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
 import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 import { pantryUnitStep } from '/shared/pantry-units.ts';
 import { pantryStockStatus } from '/utils/pantry-status.ts';
 import { state } from '../state.ts';
-import { quantityText, expiryBadge, stockBadge } from '../format.ts';
-import { productStock, placeFilterId, productKeyOf, batchesByProduct, productTotal, productTotalText, placeText } from '../products.ts';
+import { quantityText, expiryDateText, expiryBadge, stockBadge } from '../format.ts';
+import { productStock, hasFilter, productKeyOf, batchesByProduct, productTotal, productTotalText, placeText } from '../products.ts';
 import { readOnly } from '../common.ts';
 import type { PantryItem, PantryRowOptions, PantryBadge, PantryStock } from '../types.ts';
 
@@ -34,10 +33,10 @@ import type { PantryItem, PantryRowOptions, PantryBadge, PantryStock } from '../
 export function rowOptions(item: PantryItem, byProduct: Map<string, PantryItem[]> = batchesByProduct(), stock: Map<string, PantryStock> = productStock()): PantryRowOptions {
   const siblings = byProduct.get(productKeyOf(item)) ?? [item];
   const several = siblings.length > 1;
-  const batch = several && (state.filter === 'all' || state.filter === 'low');
+  const batch = several && (!hasFilter() || state.filter === 'low');
   return {
     batch,
-    byDate: batch && new Set(siblings.map((b) => b.location_id ?? 'none')).size === 1,
+    byDate: batch && (state.locationId != null || new Set(siblings.map((b) => b.location_id ?? 'none')).size === 1),
     total: several ? productTotal(siblings) : null,
     stock: several ? null : (stock.get(productKeyOf(item)) ?? pantryStockStatus(item.quantity, item.min_quantity)) as PantryStock,
   };
@@ -47,7 +46,7 @@ export function rowOptions(item: PantryItem, byProduct: Map<string, PantryItem[]
 function batchTitle(item: PantryItem, opts: PantryRowOptions) {
   if (!opts.byDate) return placeText(item);
   return item.expires_on
-    ? t('pantry.bestBefore', { date: dateText(item.expires_on) })
+    ? t('pantry.bestBefore', { date: expiryDateText(item.expires_on) })
     : t('pantry.noBestBefore');
 }
 
@@ -213,16 +212,16 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
     // "Fridge" rows would be left that differ in nothing). It stands as the
     // bare date, which fits beside cart and stepper at 375px; the words come
     // along for screen readers.
-    const date = dateText(item.expires_on);
+    const date = expiryDateText(item.expires_on);
     whereParts.push((sep) => html`<span class="pantry-row__date"><span aria-hidden="true">${sep}${date}</span><span class="sr-only">, ${t('pantry.bestBefore', { date })}</span></span>`);
   } else if (item.expires_on && !opts.batch) {
-    const expiry = t('pantry.bestBefore', { date: dateText(item.expires_on) });
+    const expiry = t('pantry.bestBefore', { date: expiryDateText(item.expires_on) });
     whereParts.push((sep) => html`<span class="pantry-row__expiry">${sep}${expiry}</span>`);
   }
   // Seit die Seite nach Produkten statt nach Lagerort gliedert (#1448), traegt
   // jede Zeile ihren Ort selbst - wie vorher nur im gefilterten Modus. Unter
   // ihrem Produkt steht er schon als Name der Zeile, unter einem Ort-Chip im Chip.
-  if (!opts.batch && placeFilterId() == null) {
+  if (!opts.batch && state.locationId == null) {
     whereParts.push((sep) => html`<span class="pantry-row__place">${sep}${place}</span>`);
   }
   // In the flat filter list a batch of a product with several batches says the
@@ -273,7 +272,8 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
   // (#1265, Regel 1 in utils/module-access.ts). Der Slot bleibt trotzdem.
   const mayShop = mayTransferPantryToShopping();
   const cart = stock && (stock.out || stock.low) && mayShop ? cartMarkup(item, controlName) : nothing;
-  const cartSlot = html`<div class="pantry-row__cart-slot">${cart}</div>`;
+  const restock = !ro && stock?.out ? restockMarkup(item.name, item.product_id, item.id) : nothing;
+  const cartSlot = html`<div class="pantry-row__cart-slot">${cart}${restock}</div>`;
 
   // Nur-lesen: KEIN Stepper (Regel 2). Die Menge steht als Zeichen in der
   // Meta-Zeile; Plus und Minus aenderten sie optimistisch, der PATCH endete im
@@ -309,4 +309,11 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
  */
 export function cartMarkup(item: Pick<PantryItem, 'name'>, label: string = item.name, productId: number | null = null): Markup {
   return html`<button type="button" class="row-action pantry-row__cart" data-action="${productId == null ? 'to-shopping' : 'to-shopping-product'}" aria-label="${t('common.toShoppingList')}: ${label}" title="${t('common.toShoppingList')}" data-product-id=${productId ?? nothing}><i data-lucide="shopping-cart" class="icon-md" aria-hidden="true"></i></button>`;
+}
+
+export function restockMarkup(name: string, productId: number | null, batchId?: number): Markup {
+  const label = t('pantry.restock');
+  return html`<button type="button" class="btn btn--secondary btn--sm pantry-restock" data-action="restock"
+    data-product-id=${productId ?? nothing} data-batch-id=${productId == null ? batchId ?? nothing : nothing}
+    aria-label="${label}: ${name}">${label}</button>`;
 }

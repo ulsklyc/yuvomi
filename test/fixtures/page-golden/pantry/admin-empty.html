@@ -55,10 +55,12 @@
       </button>
     </div>
   </nav>
-  <div class="app-page app-page--reading page-measure--narrow pantry-page" data-composition="reading">
+  <div class="app-page app-page--full pantry-page" data-composition="full">
     <h1 class="sr-only">
       Vorrat
     </h1>
+    <p class="pantry-heading__summary" hidden>
+    </p>
     <div aria-live="polite" class="sr-only" id="pantry-live" role="status">
     </div>
     <div class="page-toolbar page-toolbar--in-group" data-popover-menus="true">
@@ -84,8 +86,56 @@
       </div>
     </div>
     <div class="pantry-body">
-      <div class="list-scroller page-scrollport pantry-list" data-popover-menus="true" data-scroll-port="pantry" id="pantry-list">
-        <div aria-label="Filter" class="page-chip-row pantry-filters u-scroll-fade" data-fade-wired="true" hidden id="pantry-filters" role="group">
+      <div class="list-scroller page-scrollport pantry-list" data-has-stock="false" data-popover-menus="true" data-scroll-port="pantry" id="pantry-list">
+        <div aria-label="Filter" class="page-chip-row pantry-filters" hidden id="pantry-filters" role="group">
+          <div aria-label="Status" class="pantry-filter-group" role="group">
+            <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="all" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="boxes">
+              </i>
+              <span>
+                Alle
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="expired" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="circle-alert">
+              </i>
+              <span>
+                Abgelaufen
+              </span>
+              <span class="filter-chip__count">
+                0
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="soon" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="clock">
+              </i>
+              <span>
+                Läuft bald ab
+              </span>
+              <span class="filter-chip__count">
+                0
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="low" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="package-open">
+              </i>
+              <span>
+                Fast leer
+              </span>
+              <span class="filter-chip__count">
+                0
+              </span>
+            </button>
+          </div>
+          <button aria-haspopup="dialog" aria-label="Lagerort: Alle Lagerorte" class="filter-chip filter-chip--sm pantry-location-filter" data-location-filter id="pantry-location-filter" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="map-pin">
+            </i>
+            <span class="pantry-location-filter__label">
+              Lagerorte
+            </span>
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+          </button>
         </div>
         <div class="empty-state">
           <i aria-hidden="true" class="empty-state__icon" data-lucide="archive">

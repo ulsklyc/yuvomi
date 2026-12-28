@@ -118,7 +118,13 @@ export async function renderPantry({
   const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: { get, post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE') },
-    __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
+    __openModal: (/** @type {{ content?: string }} */ opts) => {
+      opened.push(opts);
+      if (opts.content?.includes('class="pantry-location-options"')) {
+        s.doc.body.insertAdjacentHTML('beforeend', '<div id="shared-modal-overlay"><div class="modal-panel"></div></div>');
+        s.doc.querySelector('#shared-modal-overlay .modal-panel')?.insertAdjacentHTML('beforeend', opts.content);
+      }
+    },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
     __collapseOutStub: (/** @type {FakeElement} */ el) => { collapsed.push(el); return collapse; },
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,

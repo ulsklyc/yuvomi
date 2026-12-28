@@ -135,6 +135,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **The pantry has a wider overview with combined status and storage-location filters.**
+  Products stay grouped by category, with two columns where space allows. Status chips keep
+  their positions and counts, and storage locations can be searched in a filter panel that
+  opens as a sheet on phones. A fresh visit starts at All, and deleting the last match keeps
+  its filter selected with an empty-result message and Undo. Empty categories disappear,
+  while saved products stay available under Out of stock with a prefilled Restock action.
+  Short best-before dates omit the trailing dot, and landscape filters use less space.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
