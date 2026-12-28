@@ -175,13 +175,13 @@ test('Kopfsuche: EINE Breite in jedem Modul, kein Modul rueckt sie ans Zeilenend
   const hits = drawing('.page-toolbar > label.page-search');
   const css0 = appCss();
   for (const { m, css, els } of hits) {
-    const read = ['max-width', 'flex-basis', 'flex-shrink', 'margin-left'].map((p) => val(css, els[0], p, DESKTOP));
-    assert.deepEqual(read, ['320px', '320px', '1', '0'], `${m.page}/${m.state}`);
+    const read = ['max-width', 'flex-grow', 'flex-basis', 'flex-shrink', 'margin-left'].map((p) => val(css, els[0], p, DESKTOP));
+    assert.deepEqual(read, ['320px', '0', '320px', '1', '0'], `${m.page}/${m.state}`);
   }
   assert.ok(pagesOf(hits).length >= 7, `Reichweite: ${pagesOf(hits)}`);
   // Ein Slot, in dem nur die Suche steht, ist dieselbe Stelle.
   const slot = elementOf('<div class="page-toolbar"><div class="page-toolbar__center"><label class="page-search"><input></label></div></div>', '.page-toolbar__center');
-  assert.deepEqual(['max-width', 'flex-basis', 'flex-shrink', 'margin-left'].map((p) => val(css0, slot, p, DESKTOP)), ['320px', '320px', '1', '0']);
+  assert.deepEqual(['max-width', 'flex-grow', 'flex-basis', 'flex-shrink', 'margin-left'].map((p) => val(css0, slot, p, DESKTOP)), ['320px', '0', '320px', '1', '0']);
 });
 
 test('R23 D13: ab 1024px gibt die Suche nach, die Aktionen im Kopf schrumpfen nicht', () => {
