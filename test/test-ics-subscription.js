@@ -2,6 +2,7 @@ import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
 import { localToUTCOccurrence, shiftDateKey, todayKey, utcDateKey, utcToWall } from '../server/utils/timezone.js';
 import { writeDefaultAssignees } from '../server/services/default-assignees.js';
+import { eventThread } from '../server/services/event-comments.ts';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
 
 let passed = 0, failed = 0;
@@ -559,6 +560,46 @@ await (async () => {
         const kept = rows.find((r) => r.id === ids[4]);
         assert(kept && kept.title === 'Mine' && kept.people === '1', JSON.stringify(rows));
         assert(shown(rows.filter((r) => r !== kept)) === expected(DAYS), shown(rows));
+      });
+
+      // Kommentare gehoeren der Serie (#3799): der Trigger auf calendar_events
+      // nimmt sie mit der Zeile weg, an der sie zufaellig haengen.
+      const READER = { userId: 1, role: 'admin' };
+      const commentOn = (/** @type {any} */ row, /** @type {string} */ text) => syncDb.prepare(
+        "INSERT INTO comments (entity_type, entity_id, user_id, comment) VALUES ('calendar_event', ?, 1, ?)"
+      ).run(row, text);
+      const commentsAt = (/** @type {any} */ row) => {
+        const thread = eventThread(syncDb, row, READER);
+        assert(thread, `kein Faden fuer Zeile ${row}`);
+        return syncDb.prepare("SELECT entity_id, comment FROM comments WHERE entity_type = 'calendar_event' ORDER BY id").all()
+          .filter((/** @type {any} */ c) => thread.ids.includes(c.entity_id)).map((/** @type {any} */ c) => c.comment).join(',');
+      };
+
+      await atest('Sync: Kommentare einer weggefallenen Zeile bleiben an der Serie (#3145, #3799)', async () => {
+        body = feed('talk@test');
+        const { id, ids } = subscribed('talk@test');
+        commentOn(ids[4], 'Sonntag');
+        commentOn(ids[0], 'Montag');
+        await sync(id);
+        const rows = rowsOf(id);
+        assert(!rows.some((r) => r.id === ids[4]), 'die Sonntagszeile sollte weg sein');
+        assert(commentsAt(rows[0].id) === 'Sonntag,Montag', commentsAt(rows[0].id));
+      });
+
+      await atest('Sync: eine geaenderte Zeile ohne Vorkommen bleibt im Gespraech der Serie (#3145, #3799)', async () => {
+        body = feed('talk-extra@test');
+        const { id, ids } = subscribed('talk-extra@test');
+        syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(ids[4]);
+        commentOn(ids[4], 'Mine');
+        commentOn(ids[0], 'Montag');
+        await sync(id);
+        assert(commentsAt(ids[4]) === 'Mine,Montag', `am eigenen Eintrag: ${commentsAt(ids[4])}`);
+        assert(commentsAt(ids[0]) === 'Mine,Montag', `an der Serie: ${commentsAt(ids[0])}`);
+        // Zurueckgesetzt kennt der Feed sie nicht mehr: sie geht, ihr Kommentar bleibt.
+        syncDb.prepare('UPDATE calendar_events SET user_modified = 0 WHERE id = ?').run(ids[4]);
+        await sync(id);
+        assert(!rowsOf(id).some((r) => r.id === ids[4]), 'die zurueckgesetzte Zeile sollte weg sein');
+        assert(commentsAt(ids[0]) === 'Mine,Montag', `nach dem Zuruecksetzen: ${commentsAt(ids[0])}`);
       });
 
       await atest('Sync: abgesagte und verschobene Vorkommen bei mehreren Wochentagen (#3145)', async () => {

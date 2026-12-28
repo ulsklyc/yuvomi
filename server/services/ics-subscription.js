@@ -225,6 +225,8 @@ function followSeriesStarts(database, subId, series) {
 
   const drop = database.prepare('DELETE FROM calendar_events WHERE id = ?');
   const rename = database.prepare('UPDATE calendar_events SET external_calendar_id = ? WHERE id = ?');
+  // Vor dem Loeschen und vor dem Umbenennen: der Faden findet sich ueber die Schluessel (#3799).
+  carrySeriesComments(database, drops.map((row) => row.id));
   for (const row of drops) drop.run(row.id);
   // In zwei Zuegen: (subscription_id, external_calendar_id) ist eindeutig, und
   // die Zeilen ruecken in einer Kette auf die Schluessel der anderen.

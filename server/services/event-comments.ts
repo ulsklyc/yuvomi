@@ -32,7 +32,8 @@ const COLUMNS = `id, title, visibility, created_by, recurrence_parent_id, extern
 function seriesUid(source: string, externalId: string): string {
   if (source === 'google') return externalId.replace(/_\d{8}(T\d{6}Z?)?$/, '');
   const uid = externalId.replace(/::\d{4}-?\d{2}-?\d{2}(T[\d:.]+(Z|[+-][\d:]+)?)?$/, '');
-  return source === 'ics' ? uid.replace(/__\d{4}-\d{2}-\d{2}$/, '') : uid;
+  // `~id`: a hand-edited row that gave its day to another one (followSeriesStarts()).
+  return source === 'ics' ? uid.replace(/__\d{4}-\d{2}-\d{2}(~\d+)?$/, '') : uid;
 }
 
 const rowById = (database: Database, id: number) => database.prepare(
