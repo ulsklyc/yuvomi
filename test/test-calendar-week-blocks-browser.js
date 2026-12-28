@@ -167,51 +167,83 @@ test('phone held sideways: a full day still shows an entry, not only the count',
   assert.ok(full.shown >= 1 && full.whole, `${full.shown} entries: ${JSON.stringify(full)}`);
 });
 
-// A marker (#2501) is drawn thinner than an ordinary bar, but is a button like it:
-// 24px to hit (WCAG 2.5.8), also where two of them run side by side.
+/**
+ * The all-day row as the view draws it: per bar its height and how many pixels of it a click hits.
+ * @param {string} which @param {number} width @param {boolean} phone @param {any[]} events @param {boolean} [open]
+ */
+async function allDayRow(which, width, phone, events, open = false) {
+  const { __test } = await import('../public/pages/calendar/index.ts');
+  Object.assign(__test.state, STATE, { view: which === 'renderDayView' ? 'day' : 'week', events, alldayExpanded: open });
+  globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: phone }) });
+  let html = '';
+  const drawn = new Error('drawn');
+  const container = /** @type {any} */ ({
+    replaceChildren() {},
+    insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ chunk) { html = chunk; throw drawn; },
+  });
+  assert.throws(() => /** @type {any} */ (__test)[which](container), drawn);
+  const file = join(dir, 'all-day-row.html');
+  writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:700px"><div id="cal-body" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${html}</div></div></body></html>`);
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width, height: 800, hasTouch: phone, isMobile: phone });
+    await page.goto(pathToFileURL(file).href);
+    // Without a dictionary the label is its long key and would set the height of the row.
+    await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.calendar-all-day-label')).textContent = ''; });
+    return await page.evaluate(() => ({
+      row: /** @type {HTMLElement} */ (document.querySelector('.allday-row')).getBoundingClientRect().height,
+      bars: [...document.querySelectorAll('.allday-event')].filter((el) => el.getClientRects().length).map((el) => {
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        let hit = 0;
+        for (let y = box.top - 30; y < box.bottom + 30; y += 0.25) if (document.elementFromPoint(x, y)?.closest('.allday-event') === el) hit += 0.25;
+        return { id: el.getAttribute('data-id'), marker: el.classList.contains('allday-event--marker'), height: box.height, hit };
+      }),
+    }));
+  } finally {
+    await page.close();
+  }
+}
+
+const allDay = (/** @type {number} */ id, /** @type {string} */ from, /** @type {string} */ to, marker = 0) => (
+  { id, title: `Entry ${id}`, start_datetime: from, end_datetime: to, all_day: 1, is_marker: marker, assigned_users: [] });
+const DAY = STATE.cursor;
+
+// 24px to hit (WCAG 2.5.8) for every entry of the all-day row, also where several
+// stand on one day. A marker (#2501) is drawn thinner, but is a button like the others.
 for (const [name, width, phone] of /** @type {const} */ ([['wide', 1440, false], ['phone', 390, true]])) {
   for (const which of /** @type {const} */ (['renderWeekView', 'renderDayView'])) {
     test(`${name}, ${which}: a marker is a thin band with 24px to hit`, async () => {
-      const { __test } = await import('../public/pages/calendar/index.ts');
-      const allDay = (/** @type {number} */ id, /** @type {string} */ from, /** @type {string} */ to, marker = 1) => (
-        { id, title: `Entry ${id}`, start_datetime: from, end_datetime: to, all_day: 1, is_marker: marker, assigned_users: [] });
-      Object.assign(__test.state, STATE, {
-        view: which === 'renderDayView' ? 'day' : 'week',
-        events: [allDay(1, '2026-12-22', '2026-12-25'), allDay(2, '2026-12-23', '2026-12-24'), allDay(3, '2026-12-23', '2026-12-23'), allDay(4, '2026-12-23', '2026-12-23', 0)],
-      });
-      globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: phone }) });
-      let html = '';
-      const drawn = new Error('drawn');
-      const container = /** @type {any} */ ({
-        replaceChildren() {},
-        insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ chunk) { html = chunk; throw drawn; },
-      });
-      assert.throws(() => __test[which](container), drawn);
-      const file = join(dir, `marker-${name}-${which}.html`);
-      writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:700px"><div id="cal-body" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${html}</div></div></body></html>`);
-      const page = await browser.newPage();
-      try {
-        await page.setViewport({ width, height: 800, hasTouch: phone, isMobile: phone });
-        await page.goto(pathToFileURL(file).href);
-        const bars = await page.evaluate(() => [...document.querySelectorAll('.allday-event')].map((el) => {
-          const box = el.getBoundingClientRect();
-          const x = box.left + box.width / 2;
-          let hit = 0;
-          for (let y = box.top - 30; y < box.bottom + 30; y += 0.25) if (document.elementFromPoint(x, y)?.closest('.allday-event') === el) hit += 0.25;
-          return { id: el.getAttribute('data-id'), marker: el.classList.contains('allday-event--marker'), height: box.height, hit };
-        }));
-        const markers = bars.filter((bar) => bar.marker);
-        const plain = bars.filter((bar) => !bar.marker);
-        assert.equal(markers.length, 3, JSON.stringify(bars));
-        assert.equal(plain.length, 1, JSON.stringify(bars));
-        for (const bar of markers) {
-          assert.ok(bar.hit >= 23.75, `${bar.hit}px to hit: ${JSON.stringify(bars)}`);
-          assert.ok(bar.height < plain[0].height, `not thinner than a bar: ${JSON.stringify(bars)}`);
-        }
-      } finally {
-        await page.close();
+      const { bars } = await allDayRow(which, width, phone,
+        [allDay(1, '2026-12-22', '2026-12-25', 1), allDay(2, DAY, '2026-12-24', 1), allDay(3, DAY, DAY, 1), allDay(4, DAY, DAY)]);
+      const markers = bars.filter((bar) => bar.marker);
+      const plain = bars.filter((bar) => !bar.marker);
+      assert.equal(markers.length, 3, JSON.stringify(bars));
+      assert.equal(plain.length, 1, JSON.stringify(bars));
+      for (const bar of bars) assert.ok(bar.hit >= 23.75, `${bar.hit}px to hit: ${JSON.stringify(bars)}`);
+      for (const bar of markers) assert.ok(bar.height < plain[0].height, `not thinner than a bar: ${JSON.stringify(bars)}`);
+    });
+
+    test(`${name}, ${which}: one and several all-day entries have 24px to hit each, the row stays low (#4087)`, async () => {
+      const one = await allDayRow(which, width, phone, [allDay(1, DAY, DAY)]);
+      assert.equal(one.bars.length, 1);
+      const many = [allDay(1, '2026-12-22', '2026-12-25'), allDay(2, DAY, '2026-12-24'), allDay(3, DAY, DAY),
+        allDay(4, DAY, DAY), allDay(5, DAY, DAY, 1), allDay(6, DAY, DAY)];
+      const several = await allDayRow(which, width, phone, many, true);
+      assert.equal(several.bars.length, 6, JSON.stringify(several));
+      for (const bar of [...one.bars, ...several.bars]) assert.ok(bar.hit >= 23.75, `${bar.hit}px to hit: ${JSON.stringify(several)}`);
+      // One entry fits the height the row has anyway; each further one adds its 24px and no more.
+      // (28px in the week; the day view pads its cell.)
+      assert.ok(one.row <= (which === 'renderDayView' ? 37.5 : 29.5), `${one.row}px for one entry`);
+      const plain = await allDayRow(which, width, phone, [1, 2, 3, 4].map((id) => allDay(id, DAY, DAY)), true);
+      assert.ok(plain.row <= one.row + 3 * 24 + 1, `${plain.row}px for four entries, ${one.row}px for one`);
+      if (phone && which === 'renderWeekView') {
+        const folded = await allDayRow(which, width, phone, [1, 2, 3, 4].map((id) => allDay(id, DAY, DAY)));
+        assert.equal(folded.bars.length, 1);
+        assert.ok(folded.bars[0].hit >= 23.75, JSON.stringify(folded));
+        assert.ok(folded.row <= one.row + 4, `${folded.row}px folded, ${one.row}px with one entry`);
       }
     });
   }

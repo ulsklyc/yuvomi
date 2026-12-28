@@ -13,8 +13,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
-import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.ts';
+import { reportFailure } from '../common.ts';
 import { preferredGroup } from '../last-group.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { collectSplitPayload, drawParticipantRows, fillPayerSelect, groupMemberCheckboxes, rejectSplitAmounts, reportSplitProblem, wireParticipantRows, wireSplitFields } from './split-form.ts';
@@ -96,7 +95,7 @@ export function wireEntrySplit(panel: HTMLElement, { userId, applies, currency }
     wireParticipantRows(panel);
     method.dispatchEvent(new Event('change'));
   };
-  const loadMembers = () => fetchMembers().catch((err) => showToast(errorSentence(err), 'danger'));
+  const loadMembers = () => fetchMembers().catch(reportFailure);
 
   toggle.addEventListener('change', () => {
     sync();

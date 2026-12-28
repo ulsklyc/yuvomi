@@ -368,7 +368,8 @@ textarea::placeholder {
 :is(.modal-panel__body, .form-advanced__body, .form-stack, .form-pair, .modal-grid,
     .rrule-row, .reminder-fields, .reminder-section,
     .subscription-form__identity-fields, .subscription-form__billing-grid,
-    .shopping-import-meals-form, .pantry-step__fields) > .form-group,
+    .shopping-import-meals-form, .pantry-step__fields,
+    .fasting-editor-grid, .fasting-preferences, .recipe-nutrition-fields) > .form-group,
 :is(.modal-panel__body, .form-advanced__body, .form-stack, .birthday-modal__identity) > * > .form-group:last-child {
   margin-bottom: 0;
 }

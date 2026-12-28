@@ -304,6 +304,8 @@ const labValueSavedOnClosedForm = async (reloaded, edited = false) => {
     if (edited) {
       assert.equal(again.shows(4), false, 'the late save does not bring the deleted value back');
       assert.deepEqual(labs.reports[0].results?.map((/** @type {any} */ r) => r.id), [5]);
+      undo.restore();
+      assert.equal(labs.reports[0].results?.find((/** @type {any} */ r) => r.id === 4)?.value_num, 40, 'undo shows the value the server holds (#4095)');
       return;
     }
     assert.equal(again.shows(6), true, 'the finished save shows on the form that is open');

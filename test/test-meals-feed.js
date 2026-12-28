@@ -374,3 +374,14 @@ test('switching the module off for the household leaves its own feed, and blends
     setConfig('disabled_modules', '[]');
   }
 });
+
+test('#4101: the groups of a synced recipe stand above their ingredients', async () => {
+  clearPlan();
+  const recipe = db.prepare("INSERT INTO recipes (title, created_by) VALUES ('Tart', ?)").run(userId).lastInsertRowid;
+  const add = db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category, group_title) VALUES (?, ?, ?, 'Sonstiges', ?)");
+  // Like a provider writes them: the title is on the first ingredient of its group.
+  for (const row of [['Salt', null, null], ['Flour', '200 g', 'Dough'], ['Butter', '100 g', null], ['Milk', '1 l', ' Cream ']]) add.run(recipe, ...row);
+  await plan({ date: dateKey(2), title: 'Tart', recipe_id: recipe });
+  const [event] = events(await feed());
+  assert.equal(unescapeText(event.DESCRIPTION), 'Ingredients:\nSalt\n\nDough:\n200 g · Flour\n100 g · Butter\n\nCream:\n1 l · Milk');
+});

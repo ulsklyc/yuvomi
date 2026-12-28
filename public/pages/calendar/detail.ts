@@ -25,7 +25,7 @@ import { chipAssigneeLabel, eventSurfaceStyle, resolveEventBackground } from './
 import { attachmentUrls, calendarMetaIconHtml, dayHeadingText, eventGlyphsHtml, findDeepLinkedOccurrence, formatDateTime, hasAttachment, isImageAttachment, isProviderCancelled, localDate, truncateDescription, validDateParam } from './dates.ts';
 import { agendaSegmentKind, eventEndDate, eventLocalCalendarDisplayName, isMultiDayEvent } from './filters-model.ts';
 import { eventTimeText } from './time-text.ts';
-import { multiDayPositionText } from './bands.ts';
+import { isMarkerEvent, multiDayPositionText } from './bands.ts';
 import { agendaMdIdAttr, occurrenceAttr } from './day-items.ts';
 import { applyEventFormPreferences, loadLocalCalendars, loadUsers } from './data.ts';
 import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, reminderOwnerId, reminderWhenText } from './reminders.ts';
@@ -86,6 +86,8 @@ export function agendaEventAriaLabel(ev: CalendarEventDetail, timeStr: string, d
     isProviderCancelled(ev) ? t('calendar.cancelled') : '',
     (ev.recurrence_rule || ev.is_recurring_instance) ? t('calendar.recurringEvent') : '',
     reminder && ev.has_reminder === true ? t('reminders.sectionTitle') : '',
+    // Drawn as a thin band: the look is all that says so otherwise (#4098).
+    isMarkerEvent(ev) ? t('calendar.markerLabel') : '',
     ev.title,
     timeStr,
     dayText,

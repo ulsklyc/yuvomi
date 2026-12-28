@@ -13,7 +13,7 @@ import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
 import { chipAssigneeTitleSuffix, chipPersonMarks, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
-import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, markerBandSegments, multiDayPositionText } from '../bands.ts';
+import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, isMarkerEvent, markerBandSegments, multiDayPositionText } from '../bands.ts';
 import { monthShiftMarksHtml, navigateToWasteOccurrence, renderWasteChip, scheduleEntriesOnDay, scheduleEntryLabel, wasteOccurrencesOnDay } from '../overlays.ts';
 import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar, reloadForView } from '../data.ts';
@@ -499,7 +499,8 @@ export function monthDayAriaLabel(date: string, total: number, events: CalendarE
     if (!event?.title) return '';
     const series = (event.recurrence_rule || event.is_recurring_instance)
       ? `${t('calendar.recurringEvent')}: ${event.title}` : event.title;
-    const title = isProviderCancelled(event) ? `${t('calendar.cancelled')}: ${series}` : series;
+    const named = isMarkerEvent(event) ? `${t('calendar.markerLabel')}: ${series}` : series;
+    const title = isProviderCancelled(event) ? `${t('calendar.cancelled')}: ${named}` : named;
     const position = multiDayPositionText(event, date);
     return position ? `${title} (${position})` : title;
   };

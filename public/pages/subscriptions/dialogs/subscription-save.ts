@@ -137,6 +137,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
   const payments = {
     auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
     enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
+    book_expense: panel.querySelector<HTMLInputElement>('#subscription-book-expense')!.checked,
     next_payment_date: parseDateInput(dateInput.value),
     billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
     cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
@@ -186,7 +187,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     const visibilitySelect = state.meta.budget_mode === 'personal' ? panel.querySelector<HTMLSelectElement>('#subscription-visibility') : null;
     if (visibilitySelect) payload.visibility = visibilitySelect.value === 'private' ? 'private' : 'shared';
     // Read before the dialog closes (#1056).
-    const addHistory = panel.querySelector<HTMLInputElement>('#subscription-add-history')!.checked;
+    const addHistory = payload.book_expense === true && panel.querySelector<HTMLInputElement>('#subscription-add-history')!.checked;
     const saved: { data: Subscription } = existing
       ? await api.put(`/budget/subscriptions/${existing.id}`, payload)
       : await api.post('/budget/subscriptions', payload);

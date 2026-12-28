@@ -99,7 +99,7 @@ function plannedMeals(conn, from, to) {
 function recipeReader(conn) {
   const byId = new Map();
   const recipe = conn.prepare('SELECT notes, preparation, recipe_url FROM recipes WHERE id = ?');
-  const ingredients = conn.prepare('SELECT name, quantity FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC');
+  const ingredients = conn.prepare('SELECT name, quantity, group_title FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC');
   return (/** @type {number|null} */ id) => {
     if (!id) return null;
     if (!byId.has(id)) {
@@ -120,7 +120,12 @@ function recipeReader(conn) {
  */
 function describe(meal, recipe, locale) {
   const ingredients = (meal.ingredients.length ? meal.ingredients : recipe?.ingredients ?? [])
-    .map((/** @type {any} */ ing) => (ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name));
+    .map((/** @type {any} */ ing, /** @type {number} */ i) => {
+      const line = ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name;
+      // Only a synced recipe has groups; the title is on the first ingredient (#2822).
+      const group = ing.group_title?.trim();
+      return group ? `${i ? '\n' : ''}${group}:\n${line}` : line;
+    });
   // Picking a recipe copies its notes into the meal: the same text stands once.
   const notes = [...new Set([meal.notes, recipe?.notes].map((/** @type {string|null} */ text) => text?.trim()).filter(Boolean))];
   const preparation = recipe?.preparation?.trim();

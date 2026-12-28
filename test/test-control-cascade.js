@@ -1145,9 +1145,6 @@ test('F4.1 Dialog-Feldtakt: in einem Behaelter mit Luecke traegt kein Feld eine 
   for (const cls of ['modal-panel__body', 'form-advanced__body', 'form-stack', 'form-pair']) assert.ok(seen.has(cls), `Reichweite: .${cls} (${[...seen]})`);
   // Bestand, den der Textleser nicht sah (er las nur Felder direkt hinter dem oeffnenden Tag): faellt ein Eintrag weg, geht er hier heraus.
   assert.deepEqual([...doubled].sort(), [
-    'components-health: Feld in <div class="fasting-editor-grid">',
-    'components-health: Feld in <div class="fasting-preferences">',
-    'recipes: Feld in <div class="recipe-nutrition-fields">',
     'subscriptions: Feld in <div class="subscription-form__organization-grid">',
     'subscriptions: Feld in <div class="subscriptions-filter-sheet">',
   ], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
@@ -1244,25 +1241,14 @@ test('Stern und Pflicht sagen dasselbe: ein Feld mit Stern ist required, ein Pfl
     }
   }
   assert.ok(seen > 250, `Reichweite: ${seen}`);
-  // Bestand, den erst die Zeichnung zeigte (die Felder kommen aus Helfern): die Liste sinkt nur.
-  assert.deepEqual([...bad].sort(), [
-    'budget #bt-category: Stern ohne Pflicht',
-    'budget #bt-date: Stern ohne Pflicht',
-    'budget #bt-subcategory: Pflicht ohne Stern',
-    'budget #bt-visibility: Stern ohne Pflicht',
-    'components-health #fast-end: Pflicht ohne Stern',
-    'components-health #fast-start: Pflicht ohne Stern',
-    'settings-personal-notifications #notification-base-url: Pflicht ohne Stern',
-    'settings-personal-notifications #notification-name: Pflicht ohne Stern',
-  ]);
+  assert.deepEqual([...bad].sort(), []);
 });
 
 test('Regeln der Uebersicht: Hover nur am Zeiger, Ziehen ohne eigene Deckkraft, Fuellwerte ohne Vererbung', () => {
   const { rules } = stylesheet('../public/styles/dashboard.css');
   const hover = rules.filter((r) => /:hover/.test(r.selector));
   assert.ok(hover.length >= 15, `Reichweite: ${hover.length} Hover-Regeln`);
-  assert.deepEqual(hover.filter((r) => !r.at.some((a) => /\(hover:\s*hover\)/.test(a))).map((r) => r.selectors[0]),
-    ['.fasting-help__button:hover'], 'auf Touch klebt er; die eine Stelle ist Bestand im eingebundenen fasting-controls.css');
+  assert.deepEqual(hover.filter((r) => !r.at.some((a) => /\(hover:\s*hover\)/.test(a))).map((r) => r.selectors[0]), [], 'auf Touch klebt er');
   // DW-P2-3: gezogen wird ueber utils/sortable.ts, der Platz ist der geteilte Schlitz; das Attribut `draggable` naehme SortableJS die Geste.
   assert.deepEqual(rules.filter((r) => /\[draggable/.test(r.selector)).map((r) => r.selector), []);
   const drag = rules.filter((r) => /drag|drop-(?:before|after)|sortable-/.test(r.selector));

@@ -9,15 +9,13 @@ import { reportFieldErrors, constraintErrors } from '/components/form-feedback.t
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { t } from '/i18n.js';
-import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.ts';
 import { idempotentHeaders } from '/utils/health-meds.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, isSplitGuest, loadedGroupId, readOnly } from '../common.ts';
+import { dialogBody, isSplitGuest, loadedGroupId, readOnly, reportFailure } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
 import { openSettlementIncomeModal } from './settlement-income.ts';
@@ -127,7 +125,7 @@ export function openSettlementModal() {
           created = res?.data;
         } catch (err) {
           save.disabled = false;
-          showToast(errorSentence(err), 'danger');
+          reportFailure(err);
           return;
         }
         const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;

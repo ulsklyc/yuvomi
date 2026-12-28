@@ -44,7 +44,7 @@ export function waitingBookings({ connection, load, currencyOf, isPaid, book }) 
     const known = database.prepare('SELECT 1 FROM subscription_exchange_rates WHERE base_currency = ? AND quote_currency = ?');
     return /** @type {{ id: number }[]} */ (database.prepare(`
       SELECT id FROM budget_subscriptions
-      WHERE enabled = 1 AND completed_at IS NULL AND budget_entry_id IS NULL AND account_id IS NOT NULL ORDER BY id
+      WHERE enabled = 1 AND book_expense = 1 AND completed_at IS NULL AND budget_entry_id IS NULL AND account_id IS NOT NULL ORDER BY id
     `).all()).map(({ id }) => {
       const row = load(id);
       return { id, currency: row.currency, target: currencyOf(row) };
@@ -55,8 +55,8 @@ export function waitingBookings({ connection, load, currencyOf, isPaid, book }) 
   const write = (/** @type {Waiting[]} */ rows, /** @type {Record<string, number>} */ rates) => {
     for (const { id, currency, target } of rows) {
       const row = rates[currency] ? load(id) : null;
-      // Something may have been saved, paid or paused while the rate was fetched.
-      if (!row || row.budget_entry_id || isPaid(row) || !row.enabled || row.completed_at) continue;
+      // Something may have been saved, paid, paused or taken out of the budget while the rate was fetched.
+      if (!row || row.budget_entry_id || isPaid(row) || !row.enabled || !row.book_expense || row.completed_at) continue;
       if (row.currency !== currency || currencyOf(row) !== target) continue;
       book(id, { currency, budgetCurrency: target, rates });
       noteWaitedEntry(id, load(id).budget_entry_id);
