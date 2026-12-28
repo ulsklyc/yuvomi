@@ -3,7 +3,7 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
-import { askOverModal } from '/components/modal.js';
+import { askOverModal } from '/components/modal/index.ts';
 import { missedDatesChoice, type MissedAnswer } from '/components/missed-dates-choice.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';

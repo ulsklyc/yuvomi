@@ -308,10 +308,6 @@ const STUBS = {
     };
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
   `,
-  // The old path hands on the door, like the original.
-  '/components/modal.js': `
-    export * from '/components/modal/index.ts';
-  `,
   // Focus and field errors live beside the dialog (phase 4, M5). Its own parts import them
   // relatively and keep the originals.
   '/components/dialog-focus.ts': `
@@ -398,7 +394,7 @@ const STUBS = {
     export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
   `,
   '/components/modal/dirty.ts': `
-    export const refreshDirtySnapshot = () => {};
+    export const refreshDirtySnapshot = () => { globalThis.__refreshDirtySnapshot?.(); };
   `,
   '/components/modal/lifecycle.ts': `
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.

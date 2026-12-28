@@ -3,7 +3,7 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { stagger } from '/utils/stagger.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';

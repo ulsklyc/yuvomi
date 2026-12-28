@@ -484,8 +484,9 @@ arithmetic over ingredients would be the catalogue. Entry 8 records where that p
 
 **Nutrition enters Yuvomi as a figure a person states about their own recipe or their own meal.
 Values per portion on a recipe, a daily target per person and a logged intake are the household's
-own data, and they are agreed and ticketed, not yet built. What stays declined is the step in
-between: turning "200 g flour"
+own data, and a recipe mirrored from Mealie brings the values its source states (#1329); #1328 is
+agreed and ticketed, not yet built. What stays declined is the step
+in between: turning "200 g flour"
 into grams of carbohydrate, which needs a table of facts about products that somebody would have
 to keep correct forever.**
 
@@ -527,16 +528,19 @@ Two consequences follow from the same reasoning rather than from taste:
 ### Where the rule lives
 
 Not in one function, for the same reason as entry 7: it is a rule about which columns get written
-at all. The first quarter of it exists: #1326 built the daily target, the logged intake and the
-dashboard progress, in `health_nutrition_targets` and `health_nutrition_entries`. #1327 to #1329
-are still ahead, so what follows is partly a description of the schema and partly what the rule
-requires of the tickets that remain:
+at all. Half of it exists: #1326 built the daily target, the logged intake and the dashboard
+progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
+portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
+values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
+Tandoor stays out until somebody has read a real answer of it.
+#1328 is still ahead, so what follows is partly
+a description of the schema and partly what the rule requires of the tickets that remain:
 
 - `recipe_ingredients.quantity` stays TEXT (`server/migrations/0013.ts`), and no code path parses
   it into a number and a unit. `server/services/recipe-providers/mealie.js`
   (`flattenIngredient()`) deliberately flattens the provider's structured quantity, unit and food
   into that text, and the comment there says so.
-- Nutrition will live on `recipes` as a fixed set of nullable per-portion columns beside a servings
+- Nutrition lives on `recipes` as a fixed set of nullable per-portion columns beside a servings
   count, never on `recipe_ingredients`. NULL means "not stated" and must render as nothing, never
   as a zero, so a recipe nobody filled in does not claim to contain no fat.
 - The intake log and the daily target belong in Health as rows per person, under the `health` API
