@@ -112,6 +112,9 @@ export const SHARED_MODULES = [
   // looking for the split would try.
   'quick-link-url',
   'recipe-meal-types',
+  // #3790: the recipe mirror matches a provider label against the name the page shows for a
+  // built-in shopping category.
+  'shopping-category-keys',
   // #1713: the server moves a routine on and the tasks tab ranks it by the same interval.
   'routine',
   // #620: the format of the sync target id. The server validates exactly what the event modal
@@ -288,6 +291,27 @@ export default {
       severity: 'error',
       from: { path: '^public/pages/([^/]+)/' },
       to: { path: '^public/pages/[^/]+/', pathNot: ['^public/pages/$1/', '^public/pages/[^/]+/index\\.ts$'] },
+    },
+    {
+      name: 'modal-private',
+      comment: 'The shared dialog is reached through components/modal/index.ts (phase 4, R3, criterion K6). Six parts are '
+        + 'open to single callers as well: backdrop, footer, dirty, dock, advanced-section, and lifecycle for the router '
+        + '(modal-lifecycle-router-only). The rule sees files, not names: an open part may still export a name meant for '
+        + 'the folder alone. test:modal-utils holds the names at the door.',
+      severity: 'error',
+      from: { pathNot: '^public/components/modal/' },
+      to: {
+        path: '^public/components/modal/',
+        pathNot: '^public/components/modal/(index|backdrop|footer|dirty|dock|advanced-section|lifecycle)\\.ts$',
+      },
+    },
+    {
+      name: 'modal-lifecycle-router-only',
+      comment: 'Only the router ties dialogs to a page and leaves them on a route change. A page asks its context: '
+        + 'captureModalContext().isOpen() from the door (phase 4, R3).',
+      severity: 'error',
+      from: { pathNot: ['^public/components/modal/', '^public/router\\.ts$', '^public/shell/router/'] },
+      to: { path: '^public/components/modal/lifecycle\\.ts$' },
     },
     {
       name: 'app-not-to-facade-shim',

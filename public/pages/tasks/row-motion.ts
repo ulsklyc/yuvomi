@@ -6,7 +6,7 @@ import { collapseOut, expandIn } from '/utils/collapse.ts';
 import { taskState, taskHooks, state } from './state.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from './common.ts';
 import { isGroupCollapsed, toggleGroup, groupBy } from './groups.ts';
-import { filteredTasks, fetchTasks } from './data.ts';
+import { filteredTasks, fetchTasks, loadTasks } from './data.ts';
 import { mdRowIds, syncPaneAfterRender } from './pane-sync.ts';
 
 /*
@@ -37,6 +37,7 @@ function taskRowEl(container: HTMLElement, taskId: number | string) {
 export async function reloadWithRowMotion(container: HTMLElement | null, taskId: number | string, { holdUntil = 0 }: { holdUntil?: number } = {}) {
   if (!container) return;
   await fetchTasks();
+  const { orderEpoch } = taskState;
   const row = state.viewMode === 'list' ? taskRowEl(container, taskId) : null;
   const staysInView = filteredTasks().some((task) => String(task.id) === String(taskId));
   if (row && row.isConnected && !staysInView) {
@@ -48,6 +49,8 @@ export async function reloadWithRowMotion(container: HTMLElement | null, taskId:
     await collapseOut(lastInGroup ? group : row);
     if (patchRowRemoval(container, taskId)) return;
   }
+  // Ein Zug seit dem Laden: der Bestand hier kennt die neue Reihenfolge noch nicht (#3930).
+  if (taskState.orderEpoch !== orderEpoch) return loadTasks(container);
   taskHooks.renderTaskList!(container);
   if (!row && staysInView && state.viewMode === 'list') expandIn(taskRowEl(container, taskId));
 }
