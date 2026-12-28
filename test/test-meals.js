@@ -1553,6 +1553,10 @@ test('#1317: ohne sichtbaren Griff (breites Board auf Touch) bleibt es beim bish
   assert(f.down(f.open, 'touch').dragging, 'Touch auf dem Board ohne Griff beginnt keinen Zug mehr - dort gibt es keinen anderen Ort');
   const g = dragFixture();
   assert(!g.down(g.actions, 'touch').dragging, 'die Aktionsleiste ist weiterhin kein Griff');
+  for (const pointer of ['touch', 'mouse']) {
+    const h = dragFixture({ handleShown: false });
+    assert(!h.down(h.actions, pointer).dragging, `${pointer}: ein Knopf der Aktionsleiste verschiebt das Essen, statt zu wirken`);
+  }
 });
 
 // --------------------------------------------------------

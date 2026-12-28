@@ -519,3 +519,35 @@ test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "
   }
   assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });
+
+test('ein Neuladen im Ruecknahmefenster holt die geloeschte Arbeit nicht zurueck, Rueckgaengig schon', async () => {
+  const tasks = [1, 2, 3].map((id) => ({ id, name: `Arbeit ${id}`, area: 'Bad', frequency_days: 7, last_completed: '2026-09-01T08:00:00.000Z' }));
+  /** @type {any[]} */
+  const undos = [];
+  await withHousekeeping({ tab: 'tasks', tasks, globals: { __undoStub: (/** @type {any} */ o) => undos.push(o) } }, async (page) => {
+    const shown = () => page.container.querySelectorAll('[data-edit-task]').map((el) => el.getAttribute('data-edit-task')).sort();
+    await page.tap('[data-edit-task="2"]');
+    one(page.openDialog().panel, '[data-delete-task="2"]').click();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    const before = page.asked.length;
+    // Der Server kennt die Arbeit bis zum Ablauf der Frist; Abhaken laedt alles neu.
+    await page.tap('[data-complete-task="1"]');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    assert.ok(page.asked.slice(before).some((a) => a.startsWith('/housekeeping/decay-tasks')), `Reichweite: die Liste wurde neu geladen (${page.asked.slice(before)})`);
+    assert.deepEqual(shown(), ['1', '3'], 'die geloeschte Zeile bleibt weg, solange ihr Toast laeuft');
+    undos[0].restore();
+    assert.deepEqual(shown(), ['1', '2', '3']);
+  });
+});
+
+test('eine gespeicherte Kraft kann mitlesen: das eigene Konto wird danach neu gefragt', async () => {
+  /** @type {string[]} */
+  const log = [];
+  await withHousekeeping({ tab: 'staff', workers: [workerRow()], write: (method, path) => { log.push(`${method} ${path}`); return { data: {} }; } }, async (page) => {
+    /** @type {any} */ (globalThis).__apiStub.me = async () => { log.push('auth.me'); return { user: null }; };
+    await page.tap('[data-edit-worker]');
+    page.openDialog();
+    await page.submit('#housekeeping-worker-form');
+    assert.deepEqual(log, ['POST /housekeeping/worker', 'auth.me'], 'sonst blieben die Sichtbarkeitsfelder bis zum naechsten Laden verborgen');
+  });
+});

@@ -344,3 +344,48 @@ test('#3792: a transfer from the week says what was left out as usually at home'
     });
   }
 });
+
+test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen schreibt nichts, Bestaetigen ersetzt', async () => {
+  const recipes = [{ id: 9, title: 'Curry', source: 'native', ingredients: [], meal_types: [], tags: [] }];
+  await withMeals({ meals: WEEK, recipes }, async ({ container, asked, state }) => {
+    /** @type {any} */
+    const g = globalThis;
+    /** @type {{ path: string, body: any }[]} */
+    const writes = [];
+    g.__apiStub.post = async (/** @type {string} */ path, /** @type {any} */ body) => {
+      writes.push({ path, body });
+      const curry = mealRow({ id: 50, title: 'Curry', recipe_id: 9, date: MONDAY });
+      return { data: path.endsWith('/apply-plan') ? [curry] : { ...curry, id: 51, meal_type: 'breakfast' } };
+    };
+    /** @type {string[]} */
+    const questions = [];
+    let answer = false;
+    g.__confirmModal = async (/** @type {string} */ question) => { questions.push(question); return answer; };
+    /** Zieht das Rezept der Leiste auf den Montag. @param {string} type */
+    const drop = async (type) => {
+      const dataTransfer = { setData() {}, effectAllowed: '' };
+      one(container, '[data-recipe-id="9"]').dispatchEvent({ type: 'dragstart', bubbles: true, dataTransfer });
+      one(container, `.meal-slot[data-date="${MONDAY}"][data-type="${type}"]`).dispatchEvent({ type: 'drop', bubbles: true, dataTransfer });
+      await settle(20);
+    };
+    const lunch = () => state.meals.filter((/** @type {any} */ m) => m.date === MONDAY && m.meal_type === 'lunch').map((/** @type {any} */ m) => m.title);
+    try {
+      await drop('lunch');
+      assert.deepEqual(questions, [pageT('meals.replaceExistingConfirm')], 'belegt: die Rueckfrage erscheint');
+      assert.deepEqual(writes.map(({ path }) => path), [], 'Abbrechen schreibt nichts');
+      assert.deepEqual(asked.filter((path) => /^(?:PUT|DELETE|PATCH) /.test(path)), []);
+      assert.deepEqual(lunch(), ['Linsensuppe']);
+
+      answer = true;
+      await drop('lunch');
+      assert.equal(questions.length, 2);
+      assert.deepEqual(writes.map(({ path, body }) => [path, body.replace_existing, ...(body.assignments ?? []).flatMap((/** @type {any} */ a) => [a.date, a.meal_type, a.recipe_id])]),
+        [['/meals/apply-plan', true, MONDAY, 'lunch', 9]]);
+      assert.deepEqual(lunch(), ['Curry'], 'Bestaetigen ersetzt');
+
+      await drop('breakfast');
+      assert.equal(questions.length, 2, 'ein leerer Platz fragt nicht');
+      assert.equal(writes.at(-1)?.path, '/meals');
+    } finally { delete g.__confirmModal; }
+  });
+});

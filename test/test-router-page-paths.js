@@ -18,6 +18,7 @@ import { existsSync } from 'node:fs';
 
 import { isPageEntry } from '../scripts/build/vite-plugins.ts';
 import { readDist } from './dist-build.js';
+import { readFileSync } from './read-source.js';
 import { useLivePublic } from './live-public-loader.js';
 import { withStage } from './overview-harness/stage.js';
 
@@ -45,4 +46,31 @@ test('every page the router table names is in the built app', async () => {
   assert.ok(json, 'dist/index.html has no #yuvomi-page-urls');
   const built = JSON.parse(json);
   assert.deepEqual((await routerPages()).filter((page) => !(page in built)), [], 'pages without a built chunk');
+});
+
+test('every route names its document title, and only sign-in and first setup leave it to the app name', async () => {
+  const routes = await withStage({}, async () => (await import('../public/shell/router/routes.ts')).allRoutes());
+  const undeclared = routes.filter((route) => route.titleKey === undefined).map((route) => route.path);
+  assert.deepEqual(undeclared, [], 'a route without titleKey announces nothing when the page changes (WCAG 2.4.2)');
+  assert.deepEqual(routes.filter((route) => route.titleKey === null).map((route) => route.path).sort(), ['/login', '/setup']);
+  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
+  const missing = routes.filter(({ titleKey }) => titleKey && typeof String(titleKey).split('.').reduce((at, key) => at?.[key], de) !== 'string');
+  assert.deepEqual(missing.map((route) => `${route.path}: ${route.titleKey}`), [], 'the key has to exist');
+});
+
+test('the document title is "page · app" on every titled route and the bare app name on the two untitled ones', async () => {
+  await withStage({}, async () => {
+    const { allRoutes } = await import('../public/shell/router/routes.ts');
+    const { updateBranding } = await import('../public/shell/router/branding.ts');
+    const wrong = [];
+    updateBranding('/login');
+    const appName = document.title;
+    assert.ok(appName && !appName.includes('·'), `the app name alone: ${appName}`);
+    for (const { path, titleKey } of allRoutes()) {
+      updateBranding(path);
+      const expected = titleKey ? `${titleKey} · ${appName}` : appName;
+      if (document.title !== expected) wrong.push(`${path}: ${document.title}`);
+    }
+    assert.deepEqual(wrong, []);
+  });
 });
