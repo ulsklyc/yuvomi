@@ -146,7 +146,10 @@ export function openUsualIngredientsManager(container: HTMLElement) {
       const removed = (id: number) => {
         const at = entries.findIndex((e) => e.id === id);
         entries = entries.filter((e) => e.id !== id);
+        // Whoever is typing the next name by the time the answer comes stays there.
+        const typing = document.activeElement === input;
         renderList();
+        if (typing) return;
         const next = entries[Math.min(at, entries.length - 1)];
         const button = next && listEl?.querySelector<HTMLButtonElement>(`[data-remove-usual="${next.id}"]`);
         (button || input)?.focus();

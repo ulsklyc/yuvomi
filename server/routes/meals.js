@@ -18,6 +18,7 @@ import {
   leaveOut,
   materializeRecipeIngredients,
   mealPlanSource,
+  namesLeftOut,
   shoppingNameKey,
   usualIngredientKeys,
 } from '../services/kitchen-handover.js';
@@ -1017,7 +1018,7 @@ function prepareMealHandover(range) {
   const usual = usualIngredientKeys(db.get());
   const whole = mealPlanSource(db.get(), range, { materialize: false });
   const dryRun = leaveOut(whole, [], { usual });
-  const usualSkipped = whole.ingredients.length - dryRun.ingredients.length;
+  const usualSkipped = namesLeftOut(whole.ingredients, dryRun.ingredients);
   if (!dryRun.ingredients.length) return { rows: [], usualSkipped };
   materializeRecipeIngredients(db.get(), [...new Set(dryRun.ingredients.map((i) => i.meal_id))]);
   const { rows } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), [], { usual });

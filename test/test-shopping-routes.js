@@ -841,6 +841,8 @@ test('#3792 part 2: usual ingredients stay off meal-plan imports by default, sur
   const ins = db.prepare("INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, 'Sonstiges')");
   ins.run(mixedMeal, 'Karotten', '500 g');
   ins.run(mixedMeal, 'öl', '2 EL');
+  // The same marked name in a second meal: one name for the dialog, so it counts once.
+  ins.run(mixedMeal, 'Salz', null);
 
   const range = { from: '2026-07-12', to: '2026-07-13' };
   const preview = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true });
@@ -874,7 +876,7 @@ test('#3792 part 2: usual ingredients stay off meal-plan imports by default, sur
   assert.deepEqual([nothingLeft.body.data.transferred, nothingLeft.body.data.usual_skipped], [0, 2], 'a second import says why nothing came over');
   assert.deepEqual(db.prepare('SELECT name FROM shopping_items WHERE list_id = ? ORDER BY id').pluck().all(list), ['Karotten']);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(onlyUsualMeal).c, 0, 'only-usual recipe meal is not materialized');
-  assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal), ['öl']);
+  assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal), ['öl', 'Salz']);
 
   // All-usual preview still returns the items so a user can re-check one.
   const onlyUsualPreview = await call('POST', `/${list}/import-meal-plan`, { from: '2026-07-12', to: '2026-07-12', preview: true });

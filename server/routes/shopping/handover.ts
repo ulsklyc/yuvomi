@@ -14,6 +14,7 @@ import {
   leaveOut,
   materializeRecipeIngredients,
   mealPlanSource,
+  namesLeftOut,
   previewHandover,
   previewItems,
   usualIngredientKeys,
@@ -281,7 +282,7 @@ export function registerHandoverRoutes(router: any) {
     const whole = mealPlanSource(db.get(), range, { materialize: false });
     const counted = leaveOut(whole, exclude, { usual, include });
     // Said like on every other kitchen path (#3792); what somebody left out by hand does not count.
-    const usualSkipped = leaveOut(whole, exclude).ingredients.length - counted.ingredients.length;
+    const usualSkipped = namesLeftOut(leaveOut(whole, exclude).ingredients, counted.ingredients);
     const leftAtHome = usualSkipped ? { usual_skipped: usualSkipped } : {};
     if (handoverTooLarge(counted.ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
     if (req.body.preview === true) {

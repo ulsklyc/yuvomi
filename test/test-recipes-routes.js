@@ -439,7 +439,7 @@ test('#3792 part 2: single recipe transfer skips ingredients marked usually at h
     assert.equal(r1.body.data.usual_skipped, 1);
     assert.deepEqual(shoppingItems(listId).map((/** @type {any} */ i) => i.name), ['Nudeln']);
 
-    const allUsual = await call('POST', '/', { title: 'Nur Pfeffer', ingredients: [{ name: 'PFEFFER' }] });
+    const allUsual = await call('POST', '/', { title: 'Nur Pfeffer', ingredients: [{ name: 'PFEFFER' }, { name: 'Pfeffer', quantity: '1 TL' }] });
     const r2 = await call('POST', `/${allUsual.body.data.id}/to-shopping-list`, { listId });
     assert.equal(r2.status, 200);
     assert.deepEqual(r2.body.data, { transferred: 0, skipped: 0, added_ids: [], usual_skipped: 1 });

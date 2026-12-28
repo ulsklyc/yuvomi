@@ -16,7 +16,7 @@ import { computeRecipeCookability } from '../../public/shared/recipe-cookability
 import { getAdapter } from '../services/recipe-providers/index.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, usualIngredientKeys } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
@@ -646,7 +646,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
   const result = withTx(db.get(), () => {
     const usual = usualIngredientKeys(db.get());
     const wanted = ingredients.filter((/** @type {any} */ ing) => !usual.has(ingredientMatchKey(ing.name)));
-    const usualSkipped = ingredients.length - wanted.length;
+    const usualSkipped = namesLeftOut(ingredients, wanted);
     if (!wanted.length) {
       return { transferred: 0, skipped: 0, added_ids: [], ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
     }

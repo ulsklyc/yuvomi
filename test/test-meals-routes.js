@@ -1397,7 +1397,7 @@ test('#3792 part 2: meal and week transfers skip usual ingredients without marki
     const week = await call('POST', '/week-to-shopping-list', { listId: list, week: '2027-04-05' });
     assert.equal(week.status, 200);
     assert.equal(week.body.data.transferred, 1);
-    assert.equal(week.body.data.usual_skipped, 2);
+    assert.equal(week.body.data.usual_skipped, 1, 'one name in two meals counts once, like the added ones');
     assert.deepEqual(openNames(list), ['Salat']);
     assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal.id), ['öl']);
   } finally {

@@ -70,6 +70,17 @@ export const handoverTooLargeAnswer = () => ({
 export const shoppingNameKey = (name) => ingredientMatchKey(name);
 
 /**
+ * How many names were left out as usually at home (#3792): by name, like `added`
+ * and `skipped`, so salt in five meals counts once.
+ * @param {Array<{ name: string }>} whole
+ * @param {Array<{ name: string }>} kept
+ */
+export function namesLeftOut(whole, kept) {
+  const names = (/** @type {Array<{ name: string }>} */ entries) => new Set(entries.map((entry) => shoppingNameKey(entry.name))).size;
+  return names(whole) - names(kept);
+}
+
+/**
  * Household-wide ingredient keys marked as usually at home (#3792).
  * @param {ReturnType<typeof import('../db.js').get>} database
  * @returns {Set<string>}
