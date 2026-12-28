@@ -327,13 +327,10 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     addBtn.disabled = true;
     try {
       if (editing) {
-        const editId = editing.id;
-        // Serialize PATCH requests per value so overlapping saves (including CSRF retries)
-        // reach the server and apply to the page in order (#3864).
-        const res = await enqueueLabResultSave(editId, () => api.patch(`/health/results/${editId}`, {
-          // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
+        // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
+        const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
-        }));
+        });
         putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
@@ -354,22 +351,6 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     btn.addEventListener('click', () => {
       deleteLabResultWithUndo(panel, report, Number(btn.dataset.resultDel));
     }));
-}
-
-/** Per-value queue that serializes overlapping lab result PATCH requests (#3864). */
-const labResultSaveQueue = new Map<number, Promise<void>>();
-
-function enqueueLabResultSave<T>(id: number | null | undefined, task: () => Promise<T>): Promise<T> {
-  if (id == null) return task();
-  const prev = labResultSaveQueue.get(id);
-  const run = prev ? prev.then(task) : task();
-  let tail!: Promise<void>;
-  const clear = () => {
-    if (labResultSaveQueue.get(id) === tail) labResultSaveQueue.delete(id);
-  };
-  tail = run.then(clear, clear);
-  labResultSaveQueue.set(id, tail);
-  return run;
 }
 
 /** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
