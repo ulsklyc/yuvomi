@@ -11,7 +11,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { baselineOf, project, run } from './lint-harness.js';
 
@@ -96,7 +96,7 @@ test('--rename refuses what is no plain rename and leaves the baseline alone (#2
   const x = join(dir, 'server', 'x.js');
   const y = join(dir, 'server', 'y.js');
   try {
-    writeFileSync(y, readFileSync(x));
+    copyFileSync(x, y);
     assert.equal(run(dir, '--init').code, 0);
     const before = readFileSync(join(dir, 'lint-baseline.json'), 'utf8');
     /** @param {RegExp} message @param {...string} args */
