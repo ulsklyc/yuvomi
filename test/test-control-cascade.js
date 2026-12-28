@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, candidates, flat, live, masters, nameOf, one, within, withShell } from './drawn-app.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
+import { matchesComplex } from './fake-dom.js';
 import { withOverview } from './overview-harness/index.js';
 import { MODULE_ICON, moduleIconHTML } from '../public/nav-icons.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
@@ -441,12 +442,22 @@ test('R24 G0-Inv-5 / G4-Notizen-P3-2: die Notizkarte hat den Kartenradius, ihr C
 // ------------------------------------------------------------------
 
 test('ein Siegel nennt seine Herkunft, und jede Seite hat hoechstens einen Absender im Kopf', () => {
+  // `.module-seal` selbst setzt den geerbten Modulton als Voreinstellung: das ist keine Herkunft.
+  // Es zaehlt der Ton am Element oder die Regel des Traegers.
+  /** @param {ReturnType<typeof appCss>} css @param {El} el */
+  const named = (css, el) => /--seal-accent\s*:/.test(el.getAttribute('style') ?? '')
+    || css.rules.some((r) => r.decls.some((d) => d.prop === '--seal-accent')
+      && r.selectors.some((s) => s.trim() !== '.module-seal' && !/::/.test(s) && matchesComplex(s, /** @type {any} */ (el), /** @type {any} */ (live()))));
+  const probe = parseHtml('<span class="module-seal"></span><span class="module-seal" style="--seal-accent: red"></span><span class="module-seal wall-row__seal"></span>');
+  assert.deepEqual([...probe.querySelectorAll('.module-seal')].map((el) => named(appCss('dashboard.css'), /** @type {El} */ (el))), [false, true, true], 'Gegenprobe: nackt, inline, ueber den Traeger');
   const nameless = new Set();
   let seals = 0;
-  for (const { m, css, els } of drawing('.module-seal:not(.module-seal--head)')) {
+  for (const { m, els } of drawing('.module-seal:not(.module-seal--head)')) {
+    // Die Abzuege der Shell zeigen die Uebersicht und nennen kein eigenes Blatt.
+    const css = appCss(m.page === 'shell' ? 'dashboard.css' : m.sheet);
     for (const el of els) {
       seals += 1;
-      if (val(css, el, '--seal-accent', DESKTOP) == null) nameless.add(`${m.page}: ${nameOf(el)}`);
+      if (!named(css, el)) nameless.add(`${m.page}: ${nameOf(el)}`);
     }
   }
   assert.ok(seals >= 400, `Reichweite: ${seals} Siegel`);
@@ -552,6 +563,26 @@ test('jede rechtsbuendige Knopfzeile sagt, ob sie umbricht, und ein Dialogknopf 
   const rows = new Set();
   const stiff = new Set();
   let buttons = 0;
+  // Eine Knopfzeile ohne Abzug steht hier gebaut: viele gibt es nur in Dialogen, die kein Zustand oeffnet.
+  const drawnClasses = new Set(MASTERS.flatMap((m) => [...m.root.descendants()].flatMap((el) => [...el.classList])));
+  let built = 0;
+  for (const own of new Set(MASTERS.map((m) => m.sheet))) {
+    const css = appCss(own);
+    const names = new Set(css.rules.filter((r) => r.decls.some((d) => d.prop === 'justify-content' && /end/.test(d.value)))
+      .flatMap((r) => r.selectors).flatMap((s) => s.match(/\.[\w-]*(?:footer|actions)\b(?![\w-])/g) ?? []));
+    for (const name of names) {
+      if (drawnClasses.has(name.slice(1))) continue;
+      const row = elementOf(`<div class="${name.slice(1)}"><button class="btn">Speichern</button></div>`, 'div');
+      for (const env of [PHONE, DESKTOP]) {
+        if (!/flex/.test(val(css, row, 'display', env) ?? '') || !/end/.test(val(css, row, 'justify-content', env) ?? '')) continue;
+        built += 1;
+        rows.add(row.className);
+        if (val(css, row, 'flex-wrap', env) == null) silent.add(`${own}: ${name}`);
+      }
+      if (/^\.modal-/.test(name) && val(css, /** @type {El} */ (one(row, '.btn')), 'white-space', PHONE) !== 'normal') stiff.add(`${own}: ${name} .btn`);
+    }
+  }
+  assert.ok(built >= 12 && ['budget-inline-modal__footer', 'modal-actions'].every((name) => rows.has(name)), `Reichweite: ${built} gebaute Zeilen, ${[...rows]}`);
   for (const m of MASTERS) {
     const css = appCss(m.sheet);
     for (const env of [PHONE, DESKTOP]) {
@@ -600,7 +631,7 @@ test('das aktive Segment ist ueberall dieselbe Pille: Flaeche, Schatten und Tint
       if (text && !/^color-mix\(in srgb, .+ 70%, .+\)$/.test(val(css, el, 'color', env) ?? '')) halves.add(`${m.page}: ${nameOf(el)} ohne Tinte`);
     }
     // Der Vollton gehoert dem Filter-Chip, nicht dem Umschalter.
-    for (const el of m.root.querySelectorAll('.segmented__item.is-active')) {
+    for (const el of m.root.querySelectorAll('.segmented__item.is-active, .sub-tab--active')) {
       if (val(css, el, 'color', env) === token('--color-ink-on-vivid')) filled.add(`${m.page}: ${nameOf(el)}`);
     }
   }
@@ -688,10 +719,17 @@ test('Wand: Groessen haengen an der knappen Seite, und hochkant traegt eine Zeil
   for (const state of ['admin-wall', 'admin-wall-timer']) {
     const wall = /** @type {El} */ (one(master('dashboard', state).root, '.dashboard--wall'));
     // vh wuechse hochkant mit der langen Seite. Nur die ganze Bildschirmhoehe ist keine Skala.
-    const scaled = tall.flatMap((prop) => candidates(css, /** @type {any} */ (wall), prop, HEIGHT)
-      .filter((el) => !(/^(?:min-|max-)?height$/.test(prop) && /^100[ds]vh$/.test(val(css, /** @type {El} */ (el), prop, DESKTOP) ?? '')))
+    /** @param {El} root */
+    const scaled = (root) => tall.flatMap((prop) => candidates(css, /** @type {any} */ (root), prop, HEIGHT)
+      .filter((el) => !(/^(?:min-|max-)?height$/.test(prop) && /^100[ds]?vh$/.test(val(css, /** @type {El} */ (el), prop, DESKTOP) ?? '')))
       .map((el) => `${nameOf(el)} ${prop}`));
-    assert.deepEqual(scaled, [], state);
+    assert.deepEqual(scaled(wall), [], state);
+    // Was dieser Zustand nicht zeigt (Haken, Fehler, Zeilentoene): jede Wandklasse des Blatts einmal, in der Wand gebaut.
+    // Der Ladeplatz ist ausgenommen: 40vh Leerraum um den Spinner, solange noch keine Zeile steht, keine Groesse einer Zeile.
+    const names = new Set(css.rules.flatMap((r) => r.selectors).flatMap((s) => s.match(/\.wall[-_][\w-]+/g) ?? []).map((s) => s.slice(1)).filter((name) => name !== 'wall__loading'));
+    assert.ok(names.size >= 60 && names.has('wall-tick'), `Reichweite: ${names.size} Wandklassen`);
+    const board = elementOf(`<div class="dashboard dashboard--wall">${[...names].map((name) => `<div class="${name}"></div>`).join('')}<div class="wall-who__task wall-who__task--tick"><button class="wall-tick"></button></div></div>`, '.dashboard--wall');
+    assert.deepEqual(scaled(/** @type {El} */ (board)), []);
     /** @param {string} sel @param {string} prop @param {string} orientation */
     const read = (sel, prop, orientation) => val(css, /** @type {El} */ (one(wall, sel)), prop, turned(orientation));
     assert.deepEqual([read('.wall-row__title', '-webkit-line-clamp', 'landscape'), read('.wall-row__title', '-webkit-line-clamp', 'portrait')], ['1', '2'], state);

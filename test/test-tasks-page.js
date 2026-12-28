@@ -867,15 +867,22 @@ test('#748: eine Teilaufgabe laesst sich im Zeilenmenue umbenennen und mit Rueck
 
 test('#868: die Aufgabenliste zaehlt das Nav-Badge nicht selbst - ihre Liste ist gefiltert', async () => {
   const { navBadgeRoutes, resetNavBadges, setNavBadge } = await import('../public/utils/nav-badges.ts');
+  const { invalidateModuleCounts, registerModules } = await import('../public/shell/modules.ts');
+  let asked = 0;
+  registerModules(/** @type {any} */ ({ invalidateModuleCounts: () => { asked += 1; } }));
   resetNavBadges();
   try {
     await withTasks({ tasks: [taskRow({ id: 7, due_date: '2020-01-01' }), taskRow({ id: 8, due_date: '2020-01-02' })] }, async () => {
       assert.ok(!navBadgeRoutes().includes('/tasks'), `gesetzt: ${navBadgeRoutes()}`);
+      assert.equal(asked, 0, 'das Zeichnen fragt auch keine neuen Zahlen an: die Meldung haengt am Schreiben (test:shell-slots)');
+      invalidateModuleCounts();
+      assert.equal(asked, 1, 'Gegenprobe: die Meldung kaeme hier an');
       setNavBadge('/tasks', 2);
       assert.ok(navBadgeRoutes().includes('/tasks'), 'Gegenprobe: ein gesetztes Badge steht in der Liste');
     });
   } finally {
     resetNavBadges();
+    registerModules(/** @type {any} */ (null));
   }
 });
 

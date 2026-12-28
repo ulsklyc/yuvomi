@@ -640,9 +640,11 @@ test('theme-init.js paints the night on the household clock and the hours of thi
     'without a household zone the device hour applies: 11:00 is day');
   assert.equal(themeInitNight({ 'yuvomi-night-hours': '10-14' }, deviceClock('2026-10-08T17:30:00Z', 11)), true,
     'and the chosen hours too');
-  // And the module agrees with the first paint at that instant.
-  setZone('Asia/Kolkata');
+  // And the module agrees with the first paint at that instant: theme-init reads what the module wrote.
+  const written = makeStorage();
+  withStorage(written, () => setZone('Asia/Kolkata'));
   try {
+    assert.equal(themeInitNight(Object.fromEntries(written.map), noonOnDevice), true, 'both name the same storage key');
     assert.equal(night.isNightHours(new noonOnDevice()), true);
   } finally {
     setZone(null);

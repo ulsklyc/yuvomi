@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESKTOP, PHONE, hasState, parseHtml, px } from './css-cascade.js';
 import { appCss, candidates, flat, live, masters, nameOf, snapshot, within } from './drawn-app.js';
+import { COMPOSITION_PENDING } from './composition-pending.js';
 import { markupOf as litMarkup } from './lit-markup.js';
 
 /** @param {string} markup */
@@ -157,7 +158,6 @@ const FRAMED = DRAWN.map((m) => ({ m, css: appCss(m.sheet), root: /** @type {El 
 test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it the same one', () => {
   // Without a frame: the pages in front of the app shell, and three pages not migrated yet - the list only shrinks.
   const BEFORE_SHELL = /^(?:login|setup|join|forgot-password|reset-password|pair-display)$/;
-  const PENDING = ['meals', 'settings', 'shopping'];
   // A page nobody drew would pass unseen: every route of the shell has its masters.
   const drawn = new Set(DRAWN.map((m) => m.page.replace(/^settings-.*/, 'settings')));
   const routed = [...new Set(ROUTES.map((r) => /^\/pages\/([\w-]+)/.exec(r.page)?.[1] ?? r.page))];
@@ -166,7 +166,7 @@ test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it
   const framed = new Set(FRAMED.map(({ m }) => m.page));
   assert.ok(framed.size >= 18, `reach: ${framed.size} pages`);
   const bare = new Set(DRAWN.filter((m) => !framed.has(m.page) && !BEFORE_SHELL.test(m.page)).map((m) => m.page.replace(/^settings-.*/, 'settings')));
-  assert.deepEqual([...bare].sort(), PENDING, 'a page behind the shell without a frame, or a migrated one still on the list');
+  assert.deepEqual([...bare].sort(), [...COMPOSITION_PENDING], 'a page behind the shell without a frame, or a migrated one still on the list');
   /** @type {Set<string>} */
   const wrong = new Set();
   let panels = 0;
@@ -185,23 +185,33 @@ test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it
   assert.deepEqual([...wrong], []);
 });
 
-test('PAGE-003/-006: the page root takes the width the shell gives it, no own cap and no negative margin', () => {
+test('PAGE-003/-006: the page root, its body and the blocks on it take the width the shell gives them, no own cap and no negative margin', () => {
   /** @type {Set<string>} */
   const wrong = new Set();
+  let blocks = 0;
   for (const { m, css, root } of FRAMED) {
+    const body = root.children.find((el) => el.classList.contains('app-page__body'));
+    // Parts inside a block (a chip, an avatar) keep their own width; a bleed section goes out by contract (PAGE-002/-004).
+    const measured = [root, ...root.children, ...(body?.children ?? []), ...root.querySelectorAll('.metric-grid')].filter((el) => !['page-section--bleed', 'sr-only', 'page-fab'].some((name) => el.classList.contains(name)));
+    blocks += measured.length;
     for (const base of [PHONE, DESKTOP]) {
       const env = within(css, base);
-      /** @param {string} prop */
-      const read = (prop) => css.value(root, prop, { env, state: live() });
-      const cap = read('max-width');
-      // The columns of a reading page add the rail to the measure (tokens only).
-      if (cap != null && !/^(?:none|100%)$/.test(cap) && !cap.includes(String(read('--page-measure')))) wrong.add(`${m.page}: max-width ${cap}`);
-      for (const side of ['left', 'right', 'inline-start', 'inline-end']) {
-        const margin = read(`margin-${side}`);
-        if (margin != null && /-/.test(margin)) wrong.add(`${m.page}: margin-${side} ${margin}`);
+      const state = snapshot();
+      const measure = String(css.value(root, '--page-measure', { env, state }));
+      for (const el of measured) {
+        /** @param {string} prop */
+        const read = (prop) => css.value(el, prop, { env, state });
+        const cap = read('max-width');
+        // The columns of a reading page add the rail to the measure (tokens only).
+        if (cap != null && !/^(?:none|100%)$/.test(cap) && !cap.includes(measure)) wrong.add(`${m.page}: ${nameOf(el)} max-width ${cap}`);
+        for (const side of ['left', 'right', 'inline-start', 'inline-end']) {
+          const margin = read(`margin-${side}`);
+          if (margin != null && /-/.test(margin)) wrong.add(`${m.page}: ${nameOf(el)} margin-${side} ${margin}`);
+        }
       }
     }
   }
+  assert.ok(blocks >= FRAMED.length * 3, `reach: ${blocks} blocks on ${FRAMED.length} drawn pages`);
   assert.deepEqual([...wrong], []);
 });
 
@@ -293,10 +303,10 @@ function framePage(mode) {
     header: layout.renderPageHeader({ narrow: true, title: layout.renderPageTitle('T'), bar: '<nav class="page-toolbar__bar"></nav>' }),
     body: layout.renderPageBody({ content: `${layout.renderMetricBand({ content: 'x' })}<div class="metric-grid" id="by-hand"></div>${layout.renderPageSection({ bleed: true, content: 'y' })}` }),
   }));
-  return (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {Env} */ env = DESKTOP) => {
+  return (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {Env} */ env = DESKTOP, /** @type {string | undefined} */ pseudo = undefined) => {
     const el = root.querySelector(sel);
     assert.ok(el, `reach: ${sel}`);
-    return css.value(el, prop, { env, state: hasState() });
+    return css.value(el, prop, { env, state: hasState(), pseudo });
   };
 }
 
@@ -314,6 +324,9 @@ test('PAGE-002/-004: header, metric band and body of a page share the measure of
     // The bar header caps itself through its padding: the measure of ITS page, not the reading width (PAGE-013).
     const pad = String(read('.page-toolbar', 'padding-inline-end'));
     assert.ok(pad.includes(`100% - ${measure} -`), `${mode}: the bar header subtracts ${pad}`);
+    // A header without a bar ends with its rest slot, by the same measure.
+    const rest = String(read('.page-toolbar', 'flex-basis', DESKTOP, 'after'));
+    assert.ok(rest.includes(`100% - ${measure})`), `${mode}: the rest slot subtracts ${rest}`);
     assert.equal(read('.app-page', 'gap'), '12px', `${mode}: the frame spaces header and body`);
     // Bleed: out by the gutter of the page and in again by the same.
     const gutter = String(read('.app-page', '--page-inline-pad'));

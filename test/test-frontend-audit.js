@@ -2,6 +2,7 @@
  * Frontend audit regression tests.
  * Guards the accessibility and hard-constraint fixes from the UX audit.
  */
+import { COMPOSITION_PENDING as PENDING_PAGES } from './composition-pending.js';
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16141,19 +16142,8 @@ function pagesBehindAppShell() {
   return [...shell].sort();
 }
 
-/**
- * NOCH NICHT MIGRIERT - DIESE LISTE DARF NUR SCHRUMPFEN.
- *
- * Jeder Eintrag ist eine Seite, die es vor den Vertrag geschafft hat. Migrieren
- * heisst: Zeile loeschen. PAGE-001 (test:page-frame) wird rot, wenn die Liste waechst, und ebenso,
- * wenn ein Eintrag auf eine Seite zeigt, die es nicht mehr gibt - sonst haelt
- * eine tote Zeile eine Ausnahme offen, die niemand mehr braucht.
- */
-const COMPOSITION_PENDING = new Set([
-  'shopping.js',
-  'meals.js',
-  'settings.js',
-]);
+/** Noch nicht migriert (test/composition-pending.js); test:page-frame wird rot, wenn die Liste waechst oder eine Zeile tot ist. */
+const COMPOSITION_PENDING = new Set(PENDING_PAGES.map((name) => `${name}.js`));
 
 function compositionScope() {
   return pagesBehindAppShell().filter((name) => !COMPOSITION_PENDING.has(name));

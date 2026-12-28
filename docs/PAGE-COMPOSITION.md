@@ -247,7 +247,7 @@ New code must not introduce legacy aliases. Reference page already omits `.page-
 ### Audit invariants
 
 Enforced on the drawn pages in [`test/test-page-frame.js`](../test/test-page-frame.js); PAGE-005,
-PAGE-008, PAGE-010, PAGE-012, PAGE-016 and PAGE-017 to PAGE-020 in
+PAGE-008, PAGE-010, PAGE-012, PAGE-016 (in both) and PAGE-017 to PAGE-020 in
 [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
 
 | ID | Invariant |
