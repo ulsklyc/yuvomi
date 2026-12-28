@@ -11,7 +11,7 @@ import { withTx } from '../../db/tx.ts';
 import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
-import { resolveBudgetMode, visibleWhere, canEditEntry } from '../../authorize/index.ts';
+import { budgetDetailsVisibleWhere, resolveBudgetMode } from '../../authorize/index.ts';
 import {
   documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks, replaceDocumentLinks,
 } from '../../services/document-links.js';
@@ -608,14 +608,12 @@ export function settlementForViewer(row: any, req: any) {
     if (mode !== 'personal') {
       visibleEntryId = rawEntryId;
     } else {
-      const me = userId(req);
-      const entry = database.prepare('SELECT owner_id, created_by, visibility FROM budget_entries WHERE id = ?').get(rawEntryId);
-      const visible = Boolean(database.prepare(
-        `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${visibleWhere('budget', 'e', '?', { mode })}`,
-      ).get(rawEntryId, me));
-      if (entry && (visible || canEditEntry(entry, { id: me }))) {
-        visibleEntryId = rawEntryId;
-      }
+      // Same rule as the activity (settlement-budget.ts): the link says what the
+      // money was for, so an amount-only entry stays unnamed too.
+      const visible = database.prepare(
+        `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${budgetDetailsVisibleWhere('e', '?', { mode })}`,
+      ).get(rawEntryId, userId(req));
+      if (visible) visibleEntryId = rawEntryId;
     }
   }
   return {

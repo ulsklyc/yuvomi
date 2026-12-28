@@ -124,7 +124,8 @@ export function openSettlementModal() {
         await loadGroupData();
         splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
-        if (created?.id && !isSplitGuest() && !readOnly()) {
+        // A dialog or page opened meanwhile keeps its place; the step stays reachable in the activity.
+        if (created?.id && !dialog.signal.aborted && !isSplitGuest() && !readOnly()) {
           await openSettlementIncomeModal({
             ...created,
             payer_name: nameOf(created.payer_id ?? data.payer_id),

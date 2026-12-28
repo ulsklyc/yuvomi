@@ -194,8 +194,9 @@ function canSeeLinkedIncome(
   if (!entry || isSplitGuest(req)) return false;
   const me = userId(req);
   const mode = resolveBudgetMode(database);
-  if (mode !== 'personal' || canEditEntry(entry, { id: me })) return true;
+  if (mode !== 'personal') return true;
   // Details, not mere visibility: an amount-only entry keeps its title and category.
+  // Having booked it for someone else is a write right (canEditEntry), not a view.
   return Boolean(database.prepare(
     `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${budgetDetailsVisibleWhere('e', '?', { mode })}`,
   ).get(entry.id, me));
@@ -300,7 +301,8 @@ export function createLinkedSettlementIncome(
   }
 
   const mode = resolveBudgetMode(database);
-  const defaultVis = mode === 'personal' && ownerId === me ? 'private' : 'shared';
+  // As POST /budget: an entry in a personal budget starts private, whoever books it.
+  const defaultVis = mode === 'personal' ? 'private' : 'shared';
   const visibility = normalizeBudgetVisibility(body.visibility, defaultVis);
 
   const insert = database.prepare(`

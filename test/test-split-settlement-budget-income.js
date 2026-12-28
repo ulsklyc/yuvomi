@@ -394,6 +394,42 @@ test('an amount-only income shows nobody else its title, and still reads as reco
   }
 });
 
+test('in personal mode an income booked for someone else is private to that person, also from who booked it', async () => {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    const s = await recordSettlement(ALICE.id, BOB.id, '23.00');
+    const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: BOB.id, title: 'Alice pays Bob back' });
+    assert.equal(linked.status, 201, JSON.stringify(linked.body));
+    const entryId = linked.body.data.budget_entry.id;
+    assert.equal(linked.body.data.budget_entry.visibility, 'private', 'as POST /budget does, not visible to the household');
+
+    // Bob corrects his own entry; what he keeps there is his.
+    assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Bob keeps this to himself' })).status, 200);
+    assert.equal((await activityItemFor(BOB, s.id)).settlement.budget_income.title, 'Bob keeps this to himself');
+    const alice = (await activityItemFor(ALICE, s.id)).settlement;
+    assert.equal(alice.budget_income, undefined, 'having booked it is a write right, not a view');
+    assert.equal(alice.budget_income_recorded, true);
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+});
+
+test('reversing names the linked entry only to who may read its purpose', async () => {
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'personal')").run();
+  try {
+    for (const visibility of ['shared_amount', 'private']) {
+      const s = await recordSettlement(CAROL.id, BOB.id, '6.00');
+      const linked = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: BOB.id, visibility });
+      assert.equal(linked.status, 201);
+      const rev = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/reverse`, {});
+      assert.equal(rev.status, 200);
+      assert.equal(rev.body.data.budget_entry_id, undefined, visibility);
+    }
+  } finally {
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
+  }
+});
+
 test('deleting the linked budget entry manually clears the link cleanly', async () => {
   const s = await recordSettlement(BOB.id, ALICE.id, '12.00');
   const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {

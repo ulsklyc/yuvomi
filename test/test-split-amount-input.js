@@ -923,9 +923,10 @@ test('Umgerechnete Ausgabe: neue Ausgaben und andere Aufteilungen bleiben, wie s
 });
 
 /** Speichert eine Zahlung ueber den echten Dialog; `vorgaben` beantwortet das Laden des Einnahme-Schritts (#2593).
- * `wechsel`: waehrend die Zahlung gespeichert wird, oeffnet jemand Gruppe 5.
+ * `wechsel`: waehrend die Zahlung gespeichert wird, oeffnet jemand Gruppe 5;
+ * `neuerDialog`: waehrend die Seite neu laedt, geht ein anderer Dialog auf.
  * @param {() => Promise<unknown>} vorgaben */
-async function zahlungMitEinnahme(vorgaben, { wechsel = false } = {}) {
+async function zahlungMitEinnahme(vorgaben, { wechsel = false, neuerDialog = false } = {}) {
   /** @type {any} */
   const welt = globalThis;
   const { splitHooks } = await import('../public/pages/split-expenses/state.ts');
@@ -956,7 +957,10 @@ async function zahlungMitEinnahme(vorgaben, { wechsel = false } = {}) {
       return { data: { id: 7, payer_id: 1, payee_id: 3, amount: '10.00', currency: 'EUR' } };
     },
     get: async (/** @type {string} */ pfad) => {
-      if (!pfad.includes('settlement-income-defaults')) return { data: [] };
+      if (!pfad.includes('settlement-income-defaults')) {
+        if (neuerDialog) welt.__modalContextId = () => 'neue-ausgabe';
+        return { data: [] };
+      }
       ablauf.push('Vorgaben');
       pfade.push(pfad);
       return vorgaben();
@@ -972,6 +976,7 @@ async function zahlungMitEinnahme(vorgaben, { wechsel = false } = {}) {
   } finally {
     clearPermissions();
     delete welt.__openModal;
+    delete welt.__modalContextId;
     delete welt.__refocusAfterRender;
     if (fensterVorher === undefined) delete welt.window; else welt.window = fensterVorher;
     delete welt.__apiStub;
@@ -1002,6 +1007,15 @@ test('Einnahme (#2593): laden die Vorgaben, folgt der zweite Schritt ohne Meldun
 test('Einnahme (#2593): der zweite Schritt gehoert zur Gruppe der Zahlung, auch wenn inzwischen eine andere offen ist', async () => {
   const { pfade } = await zahlungMitEinnahme(async () => { throw Object.assign(new Error('Server'), { status: 500 }); }, { wechsel: true });
   assert.deepEqual(pfade, ['/split-expenses/groups/2/settlement-income-defaults?payee_id=3']);
+});
+
+test('Einnahme (#2593): der zweite Schritt verdraengt keinen Dialog, der inzwischen offen ist', async () => {
+  const { fehler, pfade, titel } = await zahlungMitEinnahme(async () => ({ data: {
+    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owners: [], accounts: [], categories: [],
+  } }), { neuerDialog: true });
+  assert.equal(fehler, null);
+  assert.deepEqual(titel, ['splitExpenses.registerPayment'], 'openModal() schloesse den offenen Dialog samt Eingaben');
+  assert.deepEqual(pfade, []);
 });
 
 test('Einnahme (#2593): eine abgelaufene Sitzung bleibt bei der Anmeldung, ohne eigene Meldung', async () => {

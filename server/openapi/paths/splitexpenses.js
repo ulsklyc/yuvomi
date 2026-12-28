@@ -703,7 +703,7 @@ function settlementIncomePaths() {
             account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
             category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },
             date: { type: 'string', maxLength: 10, description: 'Optional booking date (`YYYY-MM-DD`); defaults to today in the household time zone.' },
-            visibility: { type: 'string', enum: ['private', 'shared', 'shared_amount'], description: 'Optional Budget visibility in personal mode.' },
+            visibility: { type: 'string', enum: ['private', 'shared', 'shared_amount'], description: 'Budget visibility in personal mode; `private` to the owner by default.' },
           },
         }),
         responses: answers(201, 'Linked Budget income created, `{ data: { settlement, budget_entry } }`', {
