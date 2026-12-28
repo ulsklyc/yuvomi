@@ -360,3 +360,67 @@ test('a large group still adds up', async () => {
   assert.deepEqual(columnSums(file, 'Balance: '), shown.balances);
   assert.deepEqual(columnSums(file, 'Share: '), shown.shares);
 });
+
+/** A household's own subcategory of Food, as the category manager stores it. */
+function mkSubcategory(/** @type {string} */ key, /** @type {string} */ name) {
+  db.prepare("INSERT INTO budget_subcategories (key, category_key, name, sort_order) VALUES (?, 'food', ?, 99)").run(key, name);
+}
+
+async function subcategoriesOf(/** @type {any} */ group, /** @type {any} */ opts = undefined) {
+  const res = await call('GET', `/groups/${group}/export?format=json`, opts);
+  assert.equal(res.status, 200, res.text);
+  const file = await csvOf(group, opts);
+  return {
+    text: res.text + file.res.text,
+    data: res.body.data,
+    header: file.header,
+    json: Object.fromEntries(res.body.data.expenses.map((/** @type {any} */ e) => [e.title, [e.budget_subcategory, e.subcategory_name]])),
+    csv: Object.fromEntries(file.rows.map((r) => [r.Type === 'Expense' ? r.Title : r.Type, r.Subcategory])),
+  };
+}
+
+test('both formats name the subcategory of an expense, a guest by its key', async () => {
+  const group = await mkGroup('Sub', [GUEST]);
+  db.prepare('INSERT OR REPLACE INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, ?, ?)').run(GUEST, group, OWNER);
+  mkSubcategory('food_sweets', "Grandma's Sweets");
+  const base = { amount: '2.00', payer_id: OWNER, participants: [OWNER, GUEST] };
+  await mkExpense(group, { ...base, title: 'Shipped', budget_category: 'food', budget_subcategory: 'groceries' });
+  await mkExpense(group, { ...base, title: 'Own', budget_category: 'food', budget_subcategory: 'food_sweets' });
+  await mkExpense(group, { ...base, title: 'None', budget_category: 'food' });
+  await mkSettlement(group, { payer_id: GUEST, payee_id: OWNER, amount: '1.00' });
+
+  const member = await subcategoriesOf(group);
+  assert.deepEqual(member.json, { Shipped: ['groceries', 'Groceries'], Own: ['food_sweets', "Grandma's Sweets"], None: [null, null] });
+  assert.deepEqual(member.csv, { Shipped: 'Groceries', Own: "Grandma's Sweets", None: '', Settlement: '' });
+  // Appended behind the person columns: every column of before keeps its place.
+  assert.equal(member.header.indexOf('Subcategory'), member.header.length - 1);
+  assert.equal(member.header.indexOf('Status'), 12);
+
+  const guest = await subcategoriesOf(group, { as: GUEST });
+  assert.deepEqual(guest.json, { Shipped: ['groceries', 'groceries'], Own: ['food_sweets', 'food_sweets'], None: [null, null] });
+  assert.deepEqual(guest.csv, { Shipped: 'groceries', Own: 'food_sweets', None: '', Settlement: '' });
+  assert.doesNotMatch(guest.text, /Grandma/);
+
+  db.prepare("UPDATE budget_subcategories SET name = 'Treats' WHERE key = 'food_sweets'").run();
+  const renamed = await subcategoriesOf(group);
+  assert.deepEqual(renamed.json.Own, ['food_sweets', 'Treats']);
+  assert.equal(renamed.csv.Own, 'Treats');
+
+  // The routes refuse to delete a subcategory in use; an orphaned key still shows.
+  db.prepare("DELETE FROM budget_subcategories WHERE key = 'food_sweets'").run();
+  const deleted = await subcategoriesOf(group);
+  assert.deepEqual(deleted.json.Own, ['food_sweets', 'food_sweets']);
+  assert.equal(deleted.csv.Own, 'food_sweets');
+});
+
+test('a subcategory name is as safe in the CSV as a category name', async () => {
+  const group = await mkGroup('Sub cells');
+  const names = ['=1+1', '+1', '-1', '@a', 'Comma, "Quote"\nline'];
+  for (const [i, name] of names.entries()) {
+    mkSubcategory(`food_cell${i}`, name);
+    await mkExpense(group, { title: `c${i}`, amount: '1.00', payer_id: OWNER, participants: [OWNER], budget_category: 'food', budget_subcategory: `food_cell${i}` });
+  }
+  const { csv, json } = await subcategoriesOf(group);
+  assert.deepEqual(Object.values(csv), ["'=1+1", "'+1", "'-1", "'@a", 'Comma, "Quote"\nline']);
+  assert.deepEqual(Object.values(json).map((v) => v[1]), names, 'JSON carries the name as stored');
+});

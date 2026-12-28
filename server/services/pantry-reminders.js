@@ -36,8 +36,8 @@ const log = createLogger('PantryReminders');
  * die den Chip "läuft bald ab" gelb färbt: die Meldung kündigt genau diesen
  * Zustandswechsel an. Zwei Zahlen dafür wären zwei Wahrheiten - der Haushalt
  * bekäme die Nachricht an einem anderen Tag, als die Liste den Artikel
- * markiert, und keiner der beiden Tage wäre erklärbar. Ein Guard in
- * test/test-frontend-audit.js hält die Definitionen zusammen; dasselbe Muster
+ * markiert, und keiner der beiden Tage wäre erklärbar.
+ * test:pantry-expiry-reminders hält die Definitionen zusammen; dasselbe Muster
  * wie WARRANTY_ALERT_DAYS im Inventar.
  */
 export const EXPIRY_REMINDER_OFFSET_DAYS = 7;

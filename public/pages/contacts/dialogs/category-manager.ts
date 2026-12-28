@@ -4,7 +4,7 @@
 
 import '/components/category-manager/index.ts';
 import { api } from '/api.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';

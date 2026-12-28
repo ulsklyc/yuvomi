@@ -3,10 +3,11 @@
  * ihr Raster haelt `budget_series_ended` fest, und der Neustart nimmt es auf.
  */
 import {
-  cents, effectiveMonthly, replaceResponsibles, seedSeriesResponsibles, seriesDatesBefore, seriesDatesInMonth, seriesRow,
+  effectiveMonthly, replaceResponsibles, seedSeriesResponsibles, seriesDatesBefore, seriesDatesInMonth, seriesRow,
   validateSubcategory,
 } from './helpers.js';
 import { todayKey } from '../../utils/timezone.js';
+import { roundForAccount } from './account-amount.ts';
 
 /**
  * Traegt die Anfrage einen anderen Rhythmus als `before`?
@@ -218,7 +219,8 @@ export function applyRestartValues(database, anchor, grid, next, today) {
     for (const old of replaced) write.run(next.visibility, anchor.id, old);
   }
   const share = grid.recurrence_virtual
-    ? effectiveMonthly(anchor.amount, grid.recurrence_interval, grid.recurrence_interval_count) : cents(anchor.amount);
+    ? effectiveMonthly(anchor.amount, grid.recurrence_interval, grid.recurrence_interval_count)
+    : roundForAccount(anchor.amount, next.account === undefined ? anchor.account_id : next.account); // as the PUT rounded `next.amount`
   /** @type {Record<string, unknown>} */
   const changed = {};
   if (next.title !== anchor.title) changed.title = next.title;

@@ -422,10 +422,11 @@ test('Planzeile mit `budget: read`: aus dem Knopf wird ein Kasten, Soll und Ist 
       const html = plans.renderRows([plan]);
       assert.match(html, /<button type="button" class="budget-plan-row /);
       assert.match(html, /budget\.planEditAction/);
+      assert.match(html, /<i data-lucide="pencil"[^>]*aria-hidden="true"/, 'the row shows that it opens (#1505)');
     });
     withAccess({ budget: 'read' }, () => {
       const html = plans.renderRows([plan]);
-      assert.doesNotMatch(html, /<button/);
+      assert.doesNotMatch(html, /<button|pencil/);
       assert.doesNotMatch(html, /budget\.planEditAction/);
       assert.match(html, /<div class="budget-plan-row budget-plan-row--tone-under budget-plan-row--static"/);
       assert.match(html, /Kat:food/);
@@ -1615,7 +1616,7 @@ test('R20: genau auf Plan ist kein "knapp" - kurz davor schon, darueber rot', ()
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: Setzen und Loeschen eines Plans reichen den
 // Kontext von VOR der Anfrage hinein. Gefahren wird je Weg der echte
 // Klick-Handler an einem Attrappen-Panel; die Anfrage wechselt den Kontext.

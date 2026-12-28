@@ -94,6 +94,8 @@ test('memberRow shows reset-member-layout for active members (including self) an
 
   const formerRow = markupOf(memberRow(member(3, 'Former', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { aligned: true }));
   assert.doesNotMatch(formerRow, /data-action="reset-member-layout"/);
+  assert.match(formerRow, /data-action="reactivate-member"/);
+  assert.match(formerRow, /data-reactivate-user="3"/);
   assert.match(formerRow, /data-action="remove-member"/);
 });
 

@@ -204,6 +204,7 @@ test('der Knopf an der Person: Einchecken fuehrt, nach dem Besuch "Erneut einche
   await withHousekeeping({ workers }, ({ container }) => {
     const knopf = (/** @type {number} */ id) => {
       const btn = one(container, `[data-worker-check="${id}"]`);
+      assert.equal(btn.hasAttribute('disabled'), false, 'der Knopf ist der einzige Weg hinein UND hinaus (#1133)');
       return [btn.classList.contains('btn--primary') ? 'primary' : 'secondary', btn.textContent.trim()];
     };
     assert.deepEqual(knopf(1), ['primary', 'housekeeping.checkIn'], 'noch nicht da: Einchecken fuehrt');
@@ -235,6 +236,29 @@ test('ein Besuch geht mit Rueckgaengig statt Rueckfrage und nennt seinen Tag', a
     assert.equal(undos.length, 1, 'Loeschen mit Rueckweg');
     assert.match(undos[0].message, /^housekeeping\.visitDeletedNamed\{"date":"[^"]+"\}$/, 'der Satz nennt den Tag');
     assert.ok(!page.asked.some((a) => a.startsWith('DELETE')), 'am Server geschieht bis zum Ende der Frist nichts');
+  });
+});
+
+test('Bezahlen fragt auf jedem Weg vorher, und ein Nein bucht nichts (#1136)', async () => {
+  /** @type {any[][]} */
+  const questions = [];
+  let answer = false;
+  const globals = { __confirmOverModal: (/** @type {any[]} */ ...q) => { questions.push(q); return answer; } };
+  await withHousekeeping({ tab: 'reports', globals }, async (page) => {
+    const paid = () => page.asked.filter((a) => a.endsWith('/pay')).length;
+    await page.tap('[data-pay-visit="31"]');
+    await page.tap('[data-open-visit="31"]');
+    const { panel } = page.openDialog();
+    one(panel, '#visit-report-pay').click();
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.equal(questions.length, 2, 'die Zeile und der Bericht fragen beide');
+    assert.equal(paid(), 0, 'zweimal Nein');
+    await page.hk.payVisit(visitRow({ payment_task_id: 8 }), async () => {});
+    await page.hk.payVisit(visitRow({ payment_task_id: null }), async () => {});
+    assert.deepEqual(questions.slice(2).map((q) => q[1]?.detail), ['housekeeping.markPaidConfirmDetailTask', 'housekeeping.markPaidConfirmDetail'], 'die Frage nennt die Zahlungsaufgabe, wenn es eine gibt');
+    answer = true;
+    await page.hk.payVisit(visitRow({}), async () => {});
+    assert.equal(paid(), 1);
   });
 });
 
@@ -468,4 +492,30 @@ test('Tarif-Typ: das Feld des anderen Typs ist gesperrt, nicht nur versteckt - b
       assert.deepEqual([Boolean(daily.disabled), Boolean(hourly.disabled)], [rate_type === 'daily', rate_type === 'hourly'], `${rate_type}: nach dem Umschalten`);
     });
   }
+});
+
+// #2095, #2111: wer nur Tag und Monat nannte, bekommt nirgends das Platzhalterjahr 2000 zu sehen.
+test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "Jahr unbekannt" vor und schickt es mit', async () => {
+  /** @type {any[]} */
+  const sent = [];
+  for (const unknown of [true, false]) {
+    const workers = [workerRow({ birth_date: '2000-03-15', birth_year_unknown: unknown })];
+    // Das Leseblatt bekommt, wer Personal nicht verwalten darf.
+    await withHousekeeping({ access: 'read', tab: 'staff', workers }, async (page) => {
+      await page.tap('[data-open-worker]');
+      const row = page.openDialog().panel.querySelectorAll('.housekeeping-report-details > div').find((el) => el.querySelector('dt')?.textContent === 'housekeeping.workerBirthDate');
+      assert.ok(row, 'die Zeile steht da');
+      assert.equal(/2000/.test(row.textContent), !unknown, `Profil: ${row.textContent}`);
+    });
+    await withHousekeeping({
+      tab: 'staff', workers,
+      write: (_method, _path, body) => { sent.push(body); return { data: {} }; },
+    }, async (page) => {
+      await page.tap('[data-edit-worker]');
+      const { panel } = page.openDialog();
+      assert.equal(/** @type {any} */ (one(panel, '#housekeeping-worker-birth-date-year-unknown')).checked, unknown);
+      await page.submit('#housekeeping-worker-form');
+    });
+  }
+  assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });

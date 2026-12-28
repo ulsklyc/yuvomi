@@ -17,7 +17,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const recurrenceScope = await import('../public/utils/recurrence-scope.ts');
-const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
+const { truncateRuleBefore, shiftSeriesStart, shiftSeriesEnd, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
         followingMeansWholeSeries, requiresWholeSeriesConfirmation } = recurrenceScope;
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
@@ -234,6 +234,225 @@ test('shiftEndForStart: ganztägig mehrtägig, Dauer in Tagen erhalten', () => {
     shiftEndForStart('2026-07-08', '2026-07-22', '2026-07-24', true),
     '2026-07-10'
   );
+});
+
+// --- shiftEndForStart: the night of a clock change (#3918) ---
+// The clock changes on other nights in Europe and in North America, so every case runs in a zone on
+// each side of UTC, whatever TZ the suite itself runs under.
+for (const [zone, spring, autumn] of /** @type {[string, string[], string[]][]} */ ([
+  ['Europe/Berlin', ['2026-03-28', '2026-03-29'], ['2026-10-24', '2026-10-25']],
+  ['America/New_York', ['2026-03-07', '2026-03-08'], ['2026-10-31', '2026-11-01']],
+])) {
+  test(`shiftEndForStart keeps the two times of the form across a clock change (#3918, ${zone})`, () => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      for (const [from, to] of [spring, autumn]) {
+        assert.equal(shiftEndForStart('2026-09-12T23:00', `${from}T23:00`, `${to}T07:00`, false), '2026-09-13T07:00', from);
+        // The other way round: the new start of the series is the night of the change itself.
+        assert.equal(shiftEndForStart(`${from}T23:00`, '2026-09-12T23:00', '2026-09-13T07:00', false), `${to}T07:00`, from);
+        // Over several days.
+        assert.equal(shiftEndForStart('2026-09-12T23:00', `${from}T23:00`, `${to.slice(0, 8)}${String(Number(to.slice(8)) + 2).padStart(2, '0')}T07:00`, false), '2026-09-15T07:00', from);
+        assert.equal(shiftEndForStart('2026-09-12', from, to, true), '2026-09-13', from);
+      }
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+}
+
+// What the server hands the form for such a night depends on its own zone and on how the series is
+// stored. Whatever it shows, a length nobody touched stays the length of the series.
+test('shiftSeriesEnd: an untouched length is the one of the series, for every stored form and server zone (#3918)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const { setDisplayTimeZone, wallInZone } = await import('../public/shared/timezone.ts');
+  const before = process.env.TZ;
+  const shownEnds = new Set();
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const serverZone of ['UTC', 'Europe/Berlin']) for (const [day, next] of [['2026-10-24', '2026-10-25'], ['2027-03-27', '2027-03-28']]) {
+      process.env.TZ = serverZone;
+      for (const [start_datetime, end_datetime, tzid] of /** @type {[string, string, string | null][]} */ ([
+        ['2026-09-12T23:00', '2026-09-13T07:00', null],
+        ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', 'Europe/Berlin'],
+        ['2026-09-12T21:00:00Z', '2026-09-13T05:00:00Z', null],
+      ])) {
+        const master = { id: 1, start_datetime, end_datetime, tzid, recurrence_rule: 'FREQ=WEEKLY' };
+        const [night] = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), day, next, null, { householdZone: 'Europe/Berlin' }))
+          .filter((e) => wallInZone(e.start_datetime, null).startsWith(day));
+        const shown = { allDay: false, start: wallInZone(night.start_datetime, null), end: wallInZone(night.end_datetime, null) };
+        shownEnds.add(shown.end.slice(11));
+        const name = `${serverZone}, ${start_datetime}, ${tzid}, ${day}`;
+        const end = (/** @type {any} */ edited) => shiftSeriesEnd('2026-09-12T23:00', shown, edited, master);
+        assert.equal(end(shown), '2026-09-13T07:00', name);
+        // The end follows a moved start by the shown length: still nobody chose another one.
+        const earlier = (/** @type {string} */ wall) => new Date(Date.parse(`${wall}Z`) - 3600000).toISOString().slice(0, 16);
+        assert.equal(end({ allDay: false, start: earlier(shown.start), end: earlier(shown.end) }), '2026-09-13T07:00', name);
+        // A length typed in the form counts as it stands there.
+        assert.equal(end({ allDay: false, start: `${day}T23:00`, end: `${next}T09:15` }), '2026-09-13T09:15', name);
+      }
+    }
+    assert.deepEqual([...shownEnds].sort(), ['06:00', '07:00', '08:00'], 'the nights really differ');
+  } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
+
+// Neither rule is right everywhere, because the form does not know the zone of the server. What it must
+// not do is spoil a series the plain elapsed length (the rule before #3918) had right. Measured on an
+// ordinary night after saving: server zone x stored form x first night x opened night x edit.
+test('shiftSeriesEnd: no series ends up worse than with the elapsed length of the form (#3918)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const { setDisplayTimeZone, wallInZone } = await import('../public/shared/timezone.ts');
+  const HOUR = 3600000;
+  const ms = (/** @type {string} */ wall) => Date.parse(`${wall}Z`);
+  const plus = (/** @type {string} */ wall, /** @type {number} */ hours) => new Date(ms(wall) + hours * HOUR).toISOString().slice(0, 16);
+  /** @typedef {{ start: string, end: string }} Span */
+  const length = (/** @type {Span} */ span) => ms(span.end) - ms(span.start);
+  const moved = (/** @type {number} */ hours) => (/** @type {Span} */ span) => ({ start: plus(span.start, hours), end: plus(span.end, hours) });
+  const edits = [
+    moved(0), moved(24), moved(7 * 24), moved(-1),
+    (/** @type {Span} */ span) => ({ start: span.start, end: `${span.end.slice(0, 11)}09:15` }),
+    (/** @type {Span} */ span) => ({ start: `${span.start.slice(0, 11)}22:00`, end: span.end }),
+  ];
+  const before = process.env.TZ;
+  /** The occurrence of `day` as the form shows it. @returns {Span | undefined} */
+  const shownOn = (/** @type {any} */ master, /** @type {string} */ serverZone, /** @type {string} */ day) => {
+    process.env.TZ = serverZone;
+    const around = [-24, 24].map((hours) => plus(`${day}T00:00`, hours).slice(0, 10));
+    const all = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), around[0], around[1], null, { householdZone: 'Europe/Berlin' }));
+    process.env.TZ = 'Europe/Berlin';
+    return all.map((e) => ({ start: wallInZone(e.start_datetime, null), end: wallInZone(e.end_datetime, null) }))
+      .find((span) => span.start.startsWith(day));
+  };
+  const ordinary = (/** @type {any} */ master, /** @type {string} */ serverZone) => {
+    for (let i = 0; i < 8; i++) {
+      const span = shownOn(master, serverZone, `2027-01-${16 + i}`);
+      if (span) return span;
+    }
+    return undefined;
+  };
+  let measured = 0;
+  let better = 0;
+  const worse = [];
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    process.env.TZ = 'Europe/Berlin';
+    for (const serverZone of ['UTC', 'Europe/Berlin']) for (const form of ['naive', 'tzid', 'utc'])
+      for (const first of ['2026-09-12', '2026-10-17', '2026-10-24', '2026-03-28'])
+        for (const night of ['2026-11-14', '2026-10-24', '2027-03-27', first]) for (const [index, edit] of edits.entries()) {
+          const [start_datetime, end_datetime] = [`${first}T23:00`, plus(`${first}T23:00`, 8)]
+            .map((wall) => (form === 'naive' ? wall : new Date(wall).toISOString()));
+          const master = { id: 1, all_day: 0, recurrence_rule: 'FREQ=WEEKLY', tzid: form === 'tzid' ? 'Europe/Berlin' : null, start_datetime, end_datetime };
+          const shown = shownOn(master, serverZone, night);
+          const usual = ordinary(master, serverZone);
+          if (!shown || !usual) continue;
+          const edited = edit(shown);
+          const wanted = length(edited) === length(shown) ? length(usual) : length(edited);
+          const start = shiftSeriesStart(start_datetime, shown.start, edited.start, false, 'FREQ=WEEKLY', 'FREQ=WEEKLY', master.tzid);
+          const elapsed = Date.parse(edited.end) - Date.parse(edited.start);
+          const plain = wallInZone(new Date(Date.parse(start) + elapsed).toISOString(), null);
+          const end = shiftSeriesEnd(start, { allDay: false, ...shown }, { allDay: false, ...edited }, master);
+          const right = (/** @type {string | null} */ saved) => {
+            const after = ordinary({ ...master, start_datetime: start, end_datetime: saved }, serverZone);
+            return Boolean(after) && length(/** @type {Span} */ (after)) === wanted;
+          };
+          measured += 1;
+          if (right(plain) && !right(end)) worse.push([serverZone, form, first, night, index, plain, end].join(' '));
+          if (!right(plain) && right(end)) better += 1;
+        }
+    assert.equal(measured, 564);
+    assert.deepEqual(worse, []);
+    assert.ok(better >= 86, `and the nights of #3918 are right: ${better}`);
+  } finally {
+    setDisplayTimeZone(null);
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
+
+// Without a zone there is only the clock: the zone of the server process must not decide (#3970).
+test('a series without a zone ends at the same time on the clock in every night and server zone (#3970)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const before = process.env.TZ;
+  try {
+    for (const serverZone of ['UTC', 'Europe/Berlin', 'America/New_York']) {
+      process.env.TZ = serverZone;
+      for (const [first, day, last] of [
+        ['2026-10-24T23:00', '2026-11-14', '2026-11-15T07:00'],
+        ['2026-09-12T23:00', '2026-10-24', '2026-10-25T07:00'],
+        ['2026-09-12T23:00', '2027-03-27', '2027-03-28T07:00'],
+      ]) {
+        const end_datetime = `${first.slice(0, 8)}${Number(first.slice(8, 10)) + 1}T07:00`;
+        const master = { id: 1, all_day: 0, tzid: null, start_datetime: first, end_datetime, recurrence_rule: 'FREQ=WEEKLY' };
+        const [shown] = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), day, day, null, { householdZone: 'Europe/Berlin' }));
+        assert.deepEqual([shown.start_datetime, shown.end_datetime], [`${day}T23:00`, last], `${serverZone}, ${first}`);
+      }
+    }
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
+
+test('shiftSeriesEnd: without a zone the end typed in the form is the end of the series, in any night (#3970, #4051)', async () => {
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    // The series begins in the hour the clock change repeats; the occurrence of 27 October is open.
+    const master = { start_datetime: '2026-10-25T02:30', end_datetime: '2026-10-25T03:30', tzid: null };
+    const shown = { allDay: false, start: '2026-10-27T02:30', end: '2026-10-27T03:30' };
+    // Synced in with its instants, it must not end before its start either.
+    const stored = { start_datetime: '2026-10-25T00:30:00Z', end_datetime: '2026-10-25T02:30:00Z', tzid: 'Europe/Berlin' };
+    for (const time of ['03:00', '03:10', '03:29']) {
+      assert.equal(shiftSeriesEnd(master.start_datetime, shown, { ...shown, end: `2026-10-27T${time}` }, stored), `2026-10-25T${time}`);
+    }
+    for (const time of ['03:00', '03:10', '03:29', '03:30', '04:15']) {
+      assert.equal(shiftSeriesEnd(master.start_datetime, shown, { ...shown, end: `2026-10-27T${time}` }, master), `2026-10-25T${time}`);
+    }
+    const night = { start_datetime: '2026-10-24T23:00', end_datetime: '2026-10-25T07:00', tzid: null };
+    const open = { allDay: false, start: '2026-11-14T23:00', end: '2026-11-15T07:00' };
+    assert.equal(shiftSeriesEnd(night.start_datetime, open, { ...open, end: '2026-11-15T08:15' }, night), '2026-10-25T08:15');
+  } finally {
+    setDisplayTimeZone(null);
+  }
+});
+
+test('an end that is a day without a time stays that day in every occurrence and for the whole series (#4051)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const master = { id: 1, all_day: 0, tzid: null, start_datetime: '2026-10-24T12:00', end_datetime: '2026-10-24', recurrence_rule: 'FREQ=WEEKLY' };
+  const [shown] = /** @type {any[]} */ (expandRecurringEvents(/** @type {any} */ ([master]), '2026-10-31', '2026-10-31', null, { householdZone: 'Europe/Berlin' }));
+  assert.deepEqual([shown.start_datetime, shown.end_datetime], ['2026-10-31T12:00', '2026-10-31']);
+  const form = { allDay: false, start: '2026-10-31T12:00', end: '2026-10-31' };
+  assert.equal(shiftSeriesEnd('2026-10-24T13:00', form, { ...form, start: '2026-10-31T13:00' }, master), '2026-10-24');
+});
+
+test('shiftSeriesEnd: an occurrence of another length does not change the series unless its length is edited (#3970)', () => {
+  const master = { start_datetime: '2026-09-12T10:00', end_datetime: '2026-09-12T11:00', tzid: null };
+  const shown = { allDay: false, start: '2026-09-19T10:00', end: '2026-09-19T12:00' };
+  assert.equal(shiftSeriesEnd(master.start_datetime, shown, shown, master), '2026-09-12T11:00');
+  assert.equal(shiftSeriesEnd(master.start_datetime, shown, { ...shown, end: '2026-09-19T12:30' }, master), '2026-09-12T12:30');
+});
+
+test('shiftSeriesEnd: saving only the title of a series that begins in such a night keeps its end (#3918)', async () => {
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const [first, last] of [['2026-10-24T23:00', '2026-10-25T07:00'], ['2026-03-28T23:00', '2026-03-29T07:00']]) {
+      // Opened on an ordinary night, as a server in UTC shows it.
+      const form = { allDay: false, start: '2026-11-14T23:00', end: '2026-11-15T07:00' };
+      assert.equal(shiftSeriesEnd(first, form, form, { start_datetime: first, end_datetime: last }), last);
+    }
+    // 02:30 does not exist in this night, and an empty time sends the bare day: both still give an end.
+    const form = { allDay: false, start: '2026-03-29T02:30', end: '2026-03-29T04:00' };
+    assert.equal(shiftSeriesEnd('2026-03-29T02:30', null, form, { start_datetime: '2026-09-13T02:30', end_datetime: '2026-09-13T04:00' }), '2026-03-29T04:00');
+    assert.equal(shiftSeriesEnd('2026-03-29T00:00', null, { allDay: false, start: '2026-04-05', end: '2026-04-05T04:00' }, { start_datetime: '2026-09-13T00:00', end_datetime: null }), '2026-03-29T04:00');
+  } finally {
+    setDisplayTimeZone(null);
+  }
 });
 
 // --------------------------------------------------------

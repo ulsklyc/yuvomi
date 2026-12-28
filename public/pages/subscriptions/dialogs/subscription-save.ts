@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, captureModalContext } from '/components/modal.js';
+import { closeModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
@@ -119,7 +119,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     precision: Boolean(targetCurrency),
   } as AmountCheck);
   if (amountProblem) fieldErrors.push(amountProblem);
-  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
   // Was die eigenen Pruefungen oben schon nennen, steht nicht doppelt.
   for (const entry of constraintErrors(panel.querySelector<HTMLFormElement>('#subscription-form'))) {
     if (!fieldErrors.some(([field]) => field === entry[0])) fieldErrors.push(entry);
@@ -128,40 +128,43 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
 
   const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
   submit.disabled = true;
+  // Der Dialog und die Seite dieser Handlung, vor jedem await gemerkt: auch die Frage
+  // unten ist eines, und eine spaete Antwort trifft nur ihre eigenen (#3876).
+  const dialog = captureModalContext();
+  const owner = pageOwner();
+  // Read once: the answer below is about these values, and the fields stay open while it is awaited.
+  const payments = {
+    auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
+    enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
+    next_payment_date: parseDateInput(dateInput.value),
+    billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
+    cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
+    end_date: endDate,
+    occurrence_count: occurrenceCount,
+  };
   // Automatic renewal with a date before today asks first (#1233); cancelled, the form stays open.
   let missed: MissedAnswer | undefined;
   try {
-    missed = await missedPaymentsChoice({
-      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
-      enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
-      next_payment_date: parseDateInput(dateInput.value),
-      billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
-      cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
-      end_date: endDate,
-      occurrence_count: occurrenceCount,
-    }, existing);
+    missed = await missedPaymentsChoice(payments, existing, dialog);
+  } catch (err) {
+    reportError(err, { owner, dialog });
+    return;
   } finally {
     submit.disabled = false;
   }
   if (missed === null || readOnly()) return;
   submit.disabled = true;
-  // Der Dialog und die Seite dieser Handlung, vor jeder Anfrage gemerkt (reportError).
-  const dialog = captureModalContext();
-  const owner = pageOwner();
   try {
     const file = panel.querySelector<HTMLInputElement>('#subscription-logo')!.files![0];
     const logoData = searchedLogoData || (file ? await fileToDataUrl(file) : existing?.logo_data || null);
     const payload: Record<string, unknown> = {
+      ...payments,
       name: panel.querySelector<HTMLInputElement>('#subscription-name')!.value.trim(),
       description: panel.querySelector<HTMLInputElement>('#subscription-description')!.value.trim() || null,
       amount: parseAmountInput(panel.querySelector<HTMLInputElement>('#subscription-amount')!.value),
       currency: panel.querySelector<HTMLSelectElement>('#subscription-currency')!.value.trim().toUpperCase(),
-      billing_cycle: panel.querySelector<HTMLSelectElement>('#subscription-cycle')!.value,
-      cycle_interval: Number(panel.querySelector<HTMLInputElement>('#subscription-interval')!.value),
-      next_payment_date: parseDateInput(dateInput.value),
       reminder_days: Number(panel.querySelector<HTMLInputElement>('#subscription-reminder')!.value),
       reminder_enabled: panel.querySelector<HTMLInputElement>('#subscription-reminder-enabled')!.checked,
-      auto_renew: panel.querySelector<HTMLInputElement>('#subscription-auto-renew')!.checked,
       category_id: Number(panel.querySelector<HTMLInputElement>('#subscription-category')!.value) || null,
       payment_method_id: Number(panel.querySelector<HTMLInputElement>('#subscription-method')!.value) || null,
       website_url: existing?.website_url || null,
@@ -171,10 +174,7 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
       // Konto/Benutzername des Dienstes (#1004) - unverschluesselt und
       // absichtlich KEIN Passwortfeld; die Grenze steht in docs/SCOPE.md.
       account_username: panel.querySelector<HTMLInputElement>('#subscription-account')!.value.trim() || null,
-      enabled: panel.querySelector<HTMLInputElement>('#subscription-enabled')!.checked,
       end_type: endType,
-      end_date: endDate,
-      occurrence_count: occurrenceCount,
     };
     if (missed) payload.missed = missed;
     // Konto und Sichtbarkeit nur, wenn der Dialog sie zeigt (#1277, #1701):

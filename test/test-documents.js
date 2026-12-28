@@ -13,6 +13,8 @@ import { createShoppingDocumentsApp } from './shopping-documents-app.js';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
+const { ODT, ODS, ODP, openDocument, zip, dataUrl } = await import('./opendocument-fixtures.js');
+const { ATTACHMENT_MIME, parseAttachment } = await import('../server/routes/calendar/helpers.js');
 const {
   MIGRATIONS,
   get,
@@ -101,6 +103,59 @@ test('preview: Dokumente landen nicht im HTTP-Cache des Geraets', async () => {
     const res = await fetchPreview(id);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'no-store', `Dokument ${id}`);
+  }
+});
+
+/** @param {string} originalName @param {string} sentType @param {Buffer} bytes */
+function upload(originalName, sentType, bytes) {
+  return fetch(`http://127.0.0.1:${port}/api/v1/documents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: originalName, original_name: originalName, content_data: dataUrl(sentType, bytes) }),
+  });
+}
+
+test('OpenDocument: upload and download return the same bytes, as a download and never inline (#3797)', async () => {
+  const cases = [
+    ['Übersicht "2026".odt', ODT, ODT],
+    ['Haushalt.ods', 'application/zip', ODS],
+    ['Folien.odp', 'application/octet-stream', ODP],
+  ];
+  for (const [name, sent, type] of cases) {
+    const bytes = openDocument(type);
+    const created = await upload(name, sent, bytes);
+    assert.equal(created.status, 201, name);
+    const { data } = await created.json();
+    assert.equal(data.mime_type, type);
+
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/documents/${data.id}/download`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), type);
+    assert.equal(res.headers.get('content-disposition'), `attachment; filename="${encodeURIComponent(name)}"`);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
+    assert.equal((await fetchPreview(data.id)).status, 415);
+  }
+});
+
+test('OpenDocument: a renamed ZIP and a template are refused and nothing is stored (#3797)', async () => {
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM family_documents').get().n;
+  const before = count();
+  const renamed = await upload('Fotos.odt', ODT, zip([{ name: 'a.txt', data: 'made up' }]));
+  assert.equal(renamed.status, 400);
+  assert.equal((await renamed.json()).reason, 'documents_file_content_mismatch');
+  const template = await upload('Vorlage.ott', `${ODT}-template`, openDocument(`${ODT}-template`));
+  assert.equal(template.status, 400);
+  assert.equal((await template.json()).reason, 'documents_file_type_not_allowed');
+  assert.equal(count(), before);
+});
+
+test('OpenDocument: a calendar attachment takes the three formats too (#3797)', () => {
+  for (const [ext, type] of [['odt', ODT], ['ods', ODS], ['odp', ODP]]) {
+    assert.ok(ATTACHMENT_MIME.has(type), type);
+    const read = parseAttachment(dataUrl('application/octet-stream', openDocument(type)), `plan.${ext}`);
+    assert.equal(read.error, null, ext);
+    assert.equal(read.value.mime, type);
   }
 });
 

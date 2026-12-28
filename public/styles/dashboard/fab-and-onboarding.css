@@ -46,7 +46,7 @@
  * 45 Grad (gemessen `matrix(0.707, 0.707, ...)`, Bounding-Box 92x92 statt
  * 92x40). Am runden FAB sieht die Icon-Drehung aus wie die alte - ein Kreis
  * in einer Farbe hat keine Lage -, nur der Schatten wandert nicht mehr mit.
- * Guard in test-motion.js: keine Drehung auf einem Knoten, der Text trägt. */
+ * Guard in test:motion-computed: keine Drehung auf einem Knoten, der Text trägt. */
 .page-fab[aria-expanded="true"] > svg,
 .page-fab[aria-expanded="true"] > i {
   transform: rotate(45deg);

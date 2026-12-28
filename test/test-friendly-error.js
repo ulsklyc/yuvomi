@@ -397,6 +397,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'documents_folder_not_found', 'documents_selected_folder_not_found', 'documents_document_not_found',
     'dms_account_not_found', 'dms_document_not_found',
     'recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found',
+    'pantry_target_not_found',
     'meals_selected_recipe_not_found',
     'subscriptions_subscription_not_found', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
     'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
@@ -419,7 +420,8 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'rewards_money_account_not_found', 'rewards_money_plan_not_found',
     'quick_links_link_not_found',
     'recipe_providers_account_not_found',
-    'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_selected_calendar_not_found',
+    'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_comment_not_found',
+    'calendar_selected_calendar_not_found',
     'caldav_account_not_found', 'outlook_account_not_found',
     'displays_display_not_found', 'displays_device_not_found',
   ].sort());
@@ -742,6 +744,7 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
     ['members_username_taken', 'settings.memberErrorUsernameTaken'],
     ['members_member_not_found', 'settings.memberErrorGone'],
+    ['account_already_active', 'settings.memberAlreadyActiveError'],
     ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
     ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
     // SSO-Verknuepfung im Konto-Blatt (#1909); die echte Antwort misst

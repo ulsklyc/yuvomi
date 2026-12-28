@@ -1,4 +1,5 @@
 # GET /api/v1/auth/me 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/preferences 200
 # GET /api/v1/reminders?entity_type=task&entity_id=26 200
 # GET /api/v1/reminders?entity_type=task&entity_id=41 200
@@ -189,6 +190,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">
@@ -3908,7 +3911,7 @@
               </i>
             </button>
           </div>
-          <textarea :value class="input" id="task-description" name="description" placeholder="Optionale Details…" rows="6">
+          <textarea :value class="input input--grows" id="task-description" name="description" placeholder="Optionale Details…" rows="3">
           </textarea>
           <small class="form-hint">
             Markdown wird unterstützt.
@@ -4083,7 +4086,7 @@
                   </span>
                 </button>
               </div>
-              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
               <p class="form-hint">
                 Vorhandene Dokumente verknüpfen oder neue Dateien hochladen (max. 5 MB).
               </p>

@@ -188,6 +188,18 @@
   min-width: 0;
 }
 
+.schedule-day-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.schedule-day-group__head > .form-label {
+  min-width: 0;
+  margin-block-end: 0;
+}
+
 .schedule-day-rows {
   display: flex;
   flex-direction: column;
@@ -1354,6 +1366,22 @@
     background: transparent;
     box-shadow: none;
     color: transparent;
+  }
+
+  /* A week that names a year ("28.12.2026 - 03.01.2027") is longer than the
+   * room beside the other tools in every language: it gets a line of its own,
+   * and a second one where even that is too narrow (#4013). */
+  .page-toolbar.schedule-toolbar > .schedule-nav:has(> .schedule-overview__stepper--year) {
+    flex-wrap: wrap;
+  }
+
+  .schedule-nav > .schedule-overview__stepper--year {
+    flex-basis: 100%;
+  }
+
+  .schedule-overview__stepper--year > .schedule-overview__week-label {
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 

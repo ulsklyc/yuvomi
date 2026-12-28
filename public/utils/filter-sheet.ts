@@ -29,7 +29,7 @@
 
 import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { durationToken } from '/utils/motion-tokens.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR, safeHexColor } from '/utils/color.ts';
 import { initials, sharedSurname } from '/utils/initials.ts';

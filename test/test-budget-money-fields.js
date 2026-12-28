@@ -99,3 +99,20 @@ test('Ein Abo mit null Zahlungen und unlesbarem Betrag nennt beide Fehler auf ei
     assert.equal(writes(page).length, 0, 'geschickt wird nichts');
   });
 });
+
+test('#1689: a new loan starts as borrowed, a stored one keeps its direction', async () => {
+  const cases = /** @type {[string, any, string, string][]} */ ([
+    ['new', null, 'borrowed', 'budget.loanLenderLabel'],
+    ['stored as lent', { ...DARLEHEN, direction: 'lent' }, 'lent', 'budget.loanBorrowerLabel'],
+    ['stored before the direction existed', { ...DARLEHEN, direction: undefined }, 'lent', 'budget.loanBorrowerLabel'],
+    ['stored as borrowed', { ...DARLEHEN, direction: 'borrowed' }, 'borrowed', 'budget.loanLenderLabel'],
+  ]);
+  for (const [name, loan, direction, label] of cases) {
+    await withBudget(mitDarlehen(), async (page) => {
+      (await darlehen()).openLoanModal(loan);
+      const dialog = /** @type {any} */ (await page.dialog());
+      const chosen = [...dialog.querySelectorAll('#lm-direction option')].filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+      assert.deepEqual([chosen, String(dialog.querySelector('#lm-borrower-label').textContent).trim()], [[direction], label], name);
+    });
+  }
+});

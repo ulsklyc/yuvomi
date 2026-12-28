@@ -21,6 +21,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { useLivePublic } from './live-public-loader.js';
 
 const dbmod = await import('../server/db.js');
 const { default: itemsRouter } = await import('../server/routes/inventory/items.js');
@@ -75,6 +76,17 @@ test('POST mit vollständigen Garantiedaten legt genau eine Erinnerung an, Erste
   assert.ok(reminder, 'Erinnerung sollte existieren');
   assert.equal(reminder.created_by, A);
   assert.equal(reminder.remind_at, '2100-12-02T09:00');
+});
+
+test('die Garantie meldet sich an dem Tag, ab dem die Liste die Zeile faerbt', async () => {
+  useLivePublic();
+  const { DATE_STATUS_ALERT_DAYS } = await import('../public/utils/date-status.ts');
+  const r = await call('POST', '/items', /** @type {any} */ ({
+    body: { name: 'Ofen', purchase_date: FUTURE_PURCHASE, warranty_months: 24 },
+  }));
+  const end = '2101-01-01';
+  const day = reminderFor(r.body.data.id).remind_at.slice(0, 10);
+  assert.equal((Date.parse(end) - Date.parse(day)) / 86_400_000, DATE_STATUS_ALERT_DAYS);
 });
 
 test('POST ohne Kaufdatum oder ohne Garantiemonate legt keine Erinnerung an', async () => {

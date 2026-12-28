@@ -12,7 +12,7 @@ import {
   confirmModal,
   openModal,
   dialogInitialFocus,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
 import { validateAll, wireBlurValidation } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import {

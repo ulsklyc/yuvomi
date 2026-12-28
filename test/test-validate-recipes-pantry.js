@@ -553,6 +553,9 @@ test('import from the shopping list: list_id a whole number, items a list of row
     [{ list_id: LIST, items: [{ shopping_item_id: 1, quantity: 'x' }] }, { path: 'body/items/0/quantity', rule: 'type' }],
     [{ list_id: LIST, items: [{ shopping_item_id: 1, unit: 'bogus' }] }, { path: 'body/items/0/unit', rule: 'enum' }],
     [{ list_id: LIST, items: [{ shopping_item_id: 1, expires_on: 5 }] }, { path: 'body/items/0/expires_on', rule: 'type' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, target_item_id: '1' }] }, { path: 'body/items/0/target_item_id', rule: 'type' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, target_item_id: 0 }] }, { path: 'body/items/0/target_item_id', rule: 'minimum' }],
+    [{ list_id: LIST, items: [{ shopping_item_id: 1, create_new: 'yes' }] }, { path: 'body/items/0/create_new', rule: 'type' }],
   ])) {
     assertRefused(await call('POST', route, { json }), [field]);
   }

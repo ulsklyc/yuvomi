@@ -493,3 +493,50 @@ test('the filter sheet chips carry each category icon (#1991)', async () => {
     assert.match(opened.at(-1).content, /data-lucide="bike"/);
   });
 });
+
+test('"/" springt in die Suche, nicht waehrend des Tippens und nicht mehr nach dem Verlassen der Seite', async () => {
+  await withContacts({}, async ({ container, doc }) => {
+    const search = at(container, '#contacts-search');
+    const press = (/** @type {any} */ target) => {
+      const e = /** @type {any} */ (Object.assign(new PlainEvent('keydown', { bubbles: true }), { key: '/' }));
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    assert.equal(press(at(container, '#contacts-list')), true);
+    assert.equal(doc.activeElement, search);
+    assert.equal(press(search), false, 'im Feld ist "/" ein Zeichen');
+    doc.activeElement?.blur?.();
+    container.remove();
+    assert.equal(press(doc.body), false, 'die Seite ist weg, der Lauscher auch');
+  });
+});
+
+test('die Trefferzahl einer Suche wird angesagt', async () => {
+  await withContacts({}, async ({ container }) => {
+    const status = at(container, '#contacts-status');
+    assert.deepEqual([status.getAttribute('role'), status.getAttribute('aria-live')], ['status', 'polite']);
+    const before = status.textContent;
+    await typeSearch(container, 'zzz-niemand');
+    assert.notEqual(status.textContent, before);
+    assert.equal(rowIds(container).length, 0);
+  });
+});
+
+test('Auswahlmodus: er ist aus, bis ihn jemand waehlt, und Loeschen hat einen Rueckweg', async () => {
+  const contacts = [contactRow({ id: 42 }), contactRow({ id: 7, name: 'Mitglied', family_user_id: 3, family_active: 1 })];
+  await withContacts({ contacts }, async ({ container, tap, state, asked }) => {
+    const cancel = at(container, '#contacts-select-cancel');
+    assert.equal(cancel.hidden, true);
+    assert.equal(container.querySelector('[data-select]'), null, 'keine Haken in Ruhe');
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    assert.equal(cancel.hidden, false);
+    assert.equal(at(container, '[data-select="7"]').hasAttribute('disabled'), true, 'ein aktives Mitglied ist nicht waehlbar');
+    await tap('[data-select="42"]');
+    assert.deepEqual([...state.selected], [42]);
+    const { deleteSelected } = await import('../public/pages/contacts/select-mode.ts');
+    await deleteSelected();
+    assert.deepEqual(rowIds(container), ['7'], 'sofort weg');
+    assert.ok(!asked.some((/** @type {string} */ a) => a.startsWith('DELETE')), 'am Server bis zum Ende der Frist nichts');
+    assert.equal(cancel.hidden, true, 'und der Modus ist zu Ende');
+  });
+});
