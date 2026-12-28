@@ -851,7 +851,7 @@ test('#1000: gelesen gilt die zuletzt gewaehlte Datei, auch wenn die erste spaet
 });
 
 test('#1000: der Schluessel einer Kategorie gilt vor dem Namen, den eine andere traegt', async () => {
-  const meta = structuredClone(META);
+  const meta = /** @type {any} */ (structuredClone(META));
   // Umbenannt ist erlaubt: "housing" heisst jetzt wie der Schluessel von "food" und steht davor.
   const housing = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'housing');
   const food = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'food');
