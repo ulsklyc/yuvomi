@@ -2142,7 +2142,7 @@ test('D5: „noch N Termine" steht mit allen Pluralformen in jeder Sprache, der 
   const dir = new URL('../public/locales/', import.meta.url);
   const extra = { cs: ['few', 'many'], pl: ['few', 'many'], ru: ['few', 'many'], uk: ['few', 'many'], ar: ['two', 'few', 'many'] };
   const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 27);
+  assert.equal(files.length, 28);
   for (const name of files) {
     const lang = name.replace(/\.json$/, '');
     const dashboard = JSON.parse(readFileSync(new URL(name, dir), 'utf8')).dashboard ?? {};
