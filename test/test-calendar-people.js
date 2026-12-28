@@ -113,12 +113,15 @@ const eventNodes = (/** @type {string} */ html, connected = true) => [...html.ma
 /** Where focus goes when the page redraws from one state to the other: [column, day], or 'page'. */
 const focusAfter = (/** @type {object[]} */ before, /** @type {number} */ from, /** @type {object[]} */ after) => {
   const page = { id: 'main-content', hasAttribute: () => true };
-  const drawn = eventNodes(draw({ events: after }));
+  const opened = eventNodes(draw({ events: before }), false);
+  let drawn = opened;
   const saved = globalThis.document;
   globalThis.document = /** @type {any} */ ({ body: {}, getElementById: (/** @type {string} */ id) => (id === 'main-content' ? page : null), getElementsByTagName: () => drawn });
   try {
+    const memo = rememberFocus(opened[from]);
+    drawn = eventNodes(draw({ events: after }));
     /** @type {any} */
-    const target = focusRestoreTarget(rememberFocus(eventNodes(draw({ events: before }), false)[from]));
+    const target = focusRestoreTarget(memo);
     return target === page ? 'page' : [target.dataset.copyColumn, target.dataset.copyDate];
   } finally {
     globalThis.document = saved;
@@ -137,6 +140,8 @@ test('focus returns to the copy it came from, and follows an event to another co
   // Saving one occurrence of a shared series gives it a new id: the others are not it.
   assert.equal(focusAfter([on([ANNA, BEN]), on([ANNA, BEN], '2026-12-24')], 0,
     [on([ANNA, BEN], '2026-12-22', 9), on([ANNA, BEN], '2026-12-24')]), 'page', 'never another occurrence');
+  assert.equal(focusAfter([on([ANNA]), on([ANNA], '2026-12-24')], 0,
+    [on([ANNA], '2026-12-22', 9), on([ANNA], '2026-12-24')]), 'page', 'never another occurrence, with one person either');
   assert.equal(focusAfter([on([ANNA])], 0, [on([ANNA, BEN], '2026-12-24')].map((e) => ({ ...e, id: 9 }))), 'page');
 });
 

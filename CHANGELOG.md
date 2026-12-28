@@ -202,6 +202,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
   asks for a name.
+- **Calendar: the keyboard focus no longer jumps to another date of a series.** After saving only one
+  date of a repeating event while one other date was in view, the focus landed on that other date.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
