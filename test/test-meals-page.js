@@ -372,7 +372,7 @@ test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen sch
     try {
       await drop('lunch');
       assert.deepEqual(questions, [pageT('meals.replaceExistingConfirm')], 'belegt: die Rueckfrage erscheint');
-      assert.deepEqual(writes, [], 'Abbrechen schreibt nichts');
+      assert.deepEqual(writes.map(({ path }) => path), [], 'Abbrechen schreibt nichts');
       assert.deepEqual(asked.filter((path) => /^(?:PUT|DELETE|PATCH) /.test(path)), []);
       assert.deepEqual(lunch(), ['Linsensuppe']);
 
