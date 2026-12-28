@@ -243,6 +243,7 @@ export interface Settlement {
   currency: string;
   reversed_at?: string | null;
   can_reverse?: boolean;
+  can_add_income?: boolean;
   budget_income?: SettlementBudgetIncome | null;
   budget_income_recorded?: boolean;
 }

@@ -682,7 +682,7 @@ function settlementIncomePaths() {
           GROUP_ID,
           { name: 'payee_id', in: 'query', required: false, schema: DIGIT_TEXT, description: 'User ID of the person receiving the settlement.' },
         ],
-        responses: answers(200, 'Prefilled defaults, the possible owners (the payee and the caller), active accounts, and income categories', {
+        responses: answers(200, 'Prefilled defaults with the owner (`owner_id`, `owner_name`), active accounts, and income categories', {
           403: apiError('Split-expense guests cannot access Budget income defaults'),
           404: apiError('Group not found or not visible to the caller'),
         }),
@@ -692,14 +692,14 @@ function settlementIncomePaths() {
       post: op({
         summary: 'Add a recorded settlement to the Budget as a confirmed income entry',
         tag: 'SplitExpenses',
-        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Denied for split-expense guests (`403`) and without `budget: write` (`403`).',
+        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Allowed for the receiver, the payer, group owners/admins and whoever recorded the payment, with write access to the `budget` module; other members (`budget_income_forbidden`) and split-expense guests are refused with `403`. Whoever books it for the receiver is the creator of the entry and may edit or delete it, as with every Budget entry.',
         params: [GROUP_ID, SETTLEMENT_ID],
         stateChanging: true,
         requestBody: body({
           properties: {
             title: { type: 'string', maxLength: MAX_TITLE, description: 'Optional title; defaults to the payer name or group name.' },
             amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount in the currency of the chosen account (the household currency without one); defaults to the number of the settlement amount.' },
-            owner_id: bodyId('Owner of the Budget income entry: the settlement payee (default) or the caller, both only as household members. Anyone else is refused with `400`, `budget_owner_invalid`.'),
+            owner_id: bodyId('Owner of the Budget income entry: always the settlement payee (default). Only when the payee is no household member (a split guest) it must be sent and be the caller. Anyone else is refused with `400`, `budget_owner_invalid`.'),
             account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
             category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },
             date: { type: 'string', maxLength: 10, description: 'Optional booking date (`YYYY-MM-DD`); defaults to today in the household time zone.' },
@@ -707,7 +707,7 @@ function settlementIncomePaths() {
           },
         }),
         responses: answers(201, 'Linked Budget income created, `{ data: { settlement, budget_entry } }`', {
-          403: apiError('Split-expense guest or no write access to the `budget` module'),
+          403: apiError('Not the receiver, the payer, a group owner/admin or who recorded the payment (`budget_income_forbidden`), split-expense guest, or no write access to the `budget` module'),
           404: apiError('Group or settlement not found in this group'),
           409: apiError('Settlement is reversed (`settlement_reversed`) or already linked (`budget_income_exists`)'),
         }),
@@ -759,7 +759,7 @@ function movementPaths() {
     '/api/v1/split-expenses/groups/{id}/activity': {
       get: op({
         summary: 'Get group activity feed',
-        description: 'Newest first (`created_at` descending, `id` ascending within the same second). Page through every entry with the cursor: pass `before_at` and `before_id` from `pagination.next_cursor` of the previous page; entries added meanwhile appear at the top and shift nothing. Without a cursor the endpoint behaves as before (`limit`, `offset`). `pagination.next_cursor` is null when `has_more` is false. Cursor and a non-zero `offset` together answer 400. Entries of type `payment_registered` carry a `settlement` object: payer, payee, amount, `reversed_at` (null while active) and `can_reverse` for the caller. Entries of type `ledger_restored` (migration v226) and `ledger_removed` (migration v227), both without an actor, carry `metadata.title`, `metadata.amount_minor`, `metadata.currency` and the decimal `metadata.amount` (ISO 4217 minor units). Entries of type `expense_created`, `recurring_generated` and `expense_deleted` carry an `expense` object with `id` and `deleted_at` (null while active); title and amount are in `metadata`, as they were when the entry was written.',
+        description: 'Newest first (`created_at` descending, `id` ascending within the same second). Page through every entry with the cursor: pass `before_at` and `before_id` from `pagination.next_cursor` of the previous page; entries added meanwhile appear at the top and shift nothing. Without a cursor the endpoint behaves as before (`limit`, `offset`). `pagination.next_cursor` is null when `has_more` is false. Cursor and a non-zero `offset` together answer 400. Entries of type `payment_registered` carry a `settlement` object: payer, payee, amount, `reversed_at` (null while active) and `can_reverse` for the caller. Except for split-expense guests it also says whether the caller can book it as Budget income (`can_add_income`), and names the linked income (`budget_income`) or, when the caller may not read that entry, only that there is one (`budget_income_recorded`). Entries of type `ledger_restored` (migration v226) and `ledger_removed` (migration v227), both without an actor, carry `metadata.title`, `metadata.amount_minor`, `metadata.currency` and the decimal `metadata.amount` (ISO 4217 minor units). Entries of type `expense_created`, `recurring_generated` and `expense_deleted` carry an `expense` object with `id` and `deleted_at` (null while active); title and amount are in `metadata`, as they were when the entry was written.',
         tag: 'SplitExpenses',
         params: [
           GROUP_ID,

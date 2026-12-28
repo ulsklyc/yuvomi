@@ -935,8 +935,10 @@ test('Einnahme (#2593): kein "Als Einnahme", wo schon eine verknuepft ist, die m
       Object.assign(split.state, { activity: [zahlung(1, 7, extra)], activityCursor: null, activityLoadingMore: false, groupStatus: 'active' });
       return /data-add-settlement-income="7"/.test(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())));
     };
-    assert.equal(knopf({}), true);
-    assert.equal(knopf({ budget_income_recorded: true }), false);
+    assert.equal(knopf({ can_add_income: true }), true);
+    // Wer an der Zahlung nicht beteiligt ist und sie nicht aendern darf, bekommt keinen Knopf.
+    assert.equal(knopf({ can_add_income: false }), false);
+    assert.equal(knopf({ budget_income_recorded: true, can_add_income: false }), false);
     // Das Abzeichen bleibt: wer fuer jemand anderen gebucht hat, saehe sonst gar nichts.
     assert.match(markupOf(split.renderActivity()), /split-activity-income">splitExpenses\.settlementIncomeLinked</);
     knopf({});

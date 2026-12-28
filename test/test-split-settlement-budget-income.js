@@ -220,40 +220,79 @@ test('confirmed budget-income validates inputs and prevents duplicates or revers
   assert.equal(onRev.body.reason, 'settlement_reversed');
 });
 
-test('the income belongs to the receiver of the payment or to who books it, never to a third person', async () => {
-  // Admin is a household member outside this group, Carol one inside it.
+test('the income belongs to the receiver of the payment, whoever books it', async () => {
+  // Admin is a household member outside this group, Carol one inside it, Alice books.
   const outsider = db.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
   const s = await recordSettlement(ALICE.id, BOB.id, '11.00');
   const before = budgetEntryCount();
-  for (const owner of [CAROL.id, outsider]) {
+  for (const owner of [CAROL.id, outsider, ALICE.id]) {
     const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: owner });
     assert.equal(refused.status, 400, `owner ${owner}`);
     assert.equal(refused.body.reason, 'budget_owner_invalid');
   }
   assert.equal(budgetEntryCount(), before);
-  assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income_recorded, undefined);
 
-  // The dialog offers exactly these: the receiver first, then the caller, nobody twice.
-  const ids = async (/** @type {{ call: ReturnType<typeof as> }} */ who) => (await who.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`))
-    .body.data.owners.map((/** @type {any} */ o) => o.id);
-  assert.deepEqual(await ids(ALICE), [BOB.id, ALICE.id]);
-  assert.deepEqual(await ids(BOB), [BOB.id]);
+  const defs = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`);
+  assert.deepEqual([defs.body.data.owner_id, defs.body.data.owner_name], [BOB.id, 'Bob']);
 
-  // Both remain possible: for oneself, though someone else received the money ...
-  const own = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: ALICE.id });
-  assert.equal(own.body.data?.budget_entry.owner_id, ALICE.id, JSON.stringify(own.body));
-  // ... and for the receiver, also by default.
-  const s2 = await recordSettlement(ALICE.id, BOB.id, '12.00');
-  const forBob = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s2.id}/budget-income`, {});
+  const forBob = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {});
   assert.equal(forBob.body.data?.budget_entry.owner_id, BOB.id, JSON.stringify(forBob.body));
 });
 
 test('a payment to a split guest can only be booked for oneself', async () => {
   const s = await recordSettlement(ALICE.id, GUEST_ID, '9.00');
   const defs = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${GUEST_ID}`);
-  assert.deepEqual([defs.body.data.owner_id, defs.body.data.owners.map((/** @type {any} */ o) => o.id)], [ALICE.id, [ALICE.id]]);
-  const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: GUEST_ID });
-  assert.equal(refused.body.reason, 'budget_owner_invalid');
+  assert.deepEqual([defs.body.data.owner_id, defs.body.data.owner_name], [ALICE.id, 'Alice']);
+  for (const body of [{ owner_id: GUEST_ID }, { owner_id: CAROL.id }, {}]) {
+    const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, body);
+    assert.equal(refused.body.reason, 'budget_owner_invalid', JSON.stringify(body));
+  }
+  const own = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: ALICE.id });
+  assert.equal(own.body.data?.budget_entry.owner_id, ALICE.id, JSON.stringify(own.body));
+});
+
+test('only the receiver, the payer and who may change the payment can book it', async () => {
+  // Plain members (the group role is called `guest`, the accounts are household members): neither manages the group nor recorded these payments (Alice did).
+  const [dora, emil, fred] = [await createMember('dora', 'Dora'), await createMember('emil', 'Emil'), await createMember('fred', 'Fred')];
+  for (const u of [dora, emil, fred]) {
+    assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'guest' })).status, 201);
+  }
+  const path = (/** @type {any} */ s) => `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`;
+  const offered = async (/** @type {{ call: ReturnType<typeof as> }} */ who, /** @type {any} */ s) => (await activityItemFor(who, s.id)).settlement.can_add_income;
+
+  const s = await recordSettlement(dora.id, emil.id, '14.00');
+  const before = budgetEntryCount();
+  for (const body of [{}, { owner_id: fred.id }, { owner_id: emil.id }]) {
+    const refused = await fred.call('POST', path(s), body);
+    assert.equal(refused.status, 403, JSON.stringify(refused.body));
+    assert.equal(refused.body.reason, 'budget_income_forbidden');
+  }
+  assert.equal(budgetEntryCount(), before);
+  assert.equal(await offered(fred, s), false);
+
+  // The receiver finds the payment free, then the offer is gone for everybody.
+  assert.equal(await offered(emil, s), true);
+  assert.equal((await emil.call('POST', path(s), {})).body.data?.budget_entry.owner_id, emil.id);
+  assert.equal(await offered(emil, s), false);
+  assert.equal(await offered(ALICE, s), false);
+
+  // The payer and a manager book it for the receiver.
+  for (const who of [dora, ALICE]) {
+    const next = await recordSettlement(dora.id, emil.id, '14.00');
+    assert.equal(await offered(who, next), true);
+    assert.equal((await who.call('POST', path(next), {})).body.data?.budget_entry.owner_id, emil.id);
+  }
+  // So does the member who recorded a payment between two others; a guest is never offered it.
+  const recorded = await fred.call('POST', `/split-expenses/groups/${GROUP}/settlements`, { payer_id: dora.id, payee_id: emil.id, amount: '5.00', currency: 'EUR' });
+  assert.equal(recorded.status, 201, JSON.stringify(recorded.body));
+  assert.equal(await offered(fred, recorded.body.data), true);
+  assert.equal(await offered(GUEST, recorded.body.data), undefined);
+  assert.equal((await fred.call('POST', path(recorded.body.data), {})).body.data?.budget_entry.owner_id, emil.id);
+
+  // A reversed payment offers nothing.
+  const gone = await recordSettlement(dora.id, emil.id, '3.00');
+  assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${gone.id}/reverse`, {})).status, 200);
+  assert.equal(await offered(emil, gone), false);
 });
 
 test('reversing a settlement never silently deletes its linked income', async () => {

@@ -997,7 +997,7 @@ test('Einnahme (#2593): laedt nur der zweite Schritt nicht, meldet die App die Z
 
 test('Einnahme (#2593): laden die Vorgaben, folgt der zweite Schritt ohne Meldung', async () => {
   const { fehler, toasts, titel } = await zahlungMitEinnahme(async () => ({ data: {
-    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owners: [{ id: 3, display_name: 'Emma' }], accounts: [], categories: [],
+    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Emma', accounts: [], categories: [],
   } }));
   assert.equal(fehler, null);
   assert.deepEqual(titel, ['splitExpenses.registerPayment', 'splitExpenses.addSettlementIncomeTitle']);
@@ -1011,7 +1011,7 @@ test('Einnahme (#2593): der zweite Schritt gehoert zur Gruppe der Zahlung, auch 
 
 test('Einnahme (#2593): der zweite Schritt verdraengt keinen Dialog, der inzwischen offen ist', async () => {
   const { fehler, pfade, titel } = await zahlungMitEinnahme(async () => ({ data: {
-    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owners: [{ id: 3, display_name: 'Emma' }], accounts: [], categories: [],
+    owner_id: 3, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Emma', accounts: [], categories: [],
   } }), { neuerDialog: true });
   assert.equal(fehler, null);
   assert.deepEqual(titel, ['splitExpenses.registerPayment'], 'openModal() schloesse den offenen Dialog samt Eingaben');
@@ -1021,7 +1021,7 @@ test('Einnahme (#2593): der zweite Schritt verdraengt keinen Dialog, der inzwisc
 test('Einnahme (#2593): nach einer Zahlung an einen Gast kommt der zweite Schritt nicht von allein', async () => {
   // Der Gast hat kein Budget: vorgeschlagen waere der Zahler selbst, also eine Einnahme aus einer Ausgabe.
   const { fehler, toasts, titel } = await zahlungMitEinnahme(async () => ({ data: {
-    owner_id: 1, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owners: [{ id: 1, display_name: 'Alex' }], accounts: [], categories: [],
+    owner_id: 1, account_id: null, account_source: 'none', category: 'x', date: '2026-12-26', currency: 'EUR', owner_name: 'Alex', accounts: [], categories: [],
   } }));
   assert.equal(fehler, null);
   assert.deepEqual(titel, ['splitExpenses.registerPayment']);

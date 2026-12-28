@@ -18,7 +18,7 @@ import { householdMemberSql } from '../../services/household-members.js';
 import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
 import { todayKey } from '../../utils/timezone.js';
 import { householdCurrency } from '../../utils/household-currency.js';
-import { Refusal, isSplitGuest, userId } from './core.ts';
+import { Refusal, isSplitGuest, mayChangeGroupRecord, userId } from './core.ts';
 
 type Db = ReturnType<typeof import('../../db.js').get>;
 
@@ -152,6 +152,21 @@ function defaultIncomeAccount(
   return { accountId: null, source: 'none' };
 }
 
+/**
+ * Who may book a payment as income: its receiver, its payer, and whoever may
+ * change it. A payment has room for one income, so an uninvolved member could
+ * otherwise take it from the receiver.
+ */
+export function mayBookSettlementIncome(
+  settlement: { group_id: number; payer_id: number; payee_id: number; created_by: number },
+  req: any,
+  manages?: boolean,
+): boolean {
+  if (isSplitGuest(req)) return false;
+  const me = userId(req);
+  return settlement.payee_id === me || settlement.payer_id === me || mayChangeGroupRecord(settlement, req, manages);
+}
+
 export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unknown) {
   const me = userId(req);
   const mode = resolveBudgetMode(database);
@@ -162,12 +177,7 @@ export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unk
     ? requested
     : me;
   const { accountId, source } = defaultIncomeAccount(database, ownerId, me, mode);
-  const owners = database.prepare(`
-    SELECT u.id, u.display_name
-    FROM users u
-    WHERE ${householdMemberSql('u')} AND u.id IN (?, ?)
-    ORDER BY u.id = ? DESC
-  `).all(ownerId, me, ownerId);
+  const owner = database.prepare('SELECT display_name FROM users WHERE id = ?').get(ownerId) as { display_name: string } | undefined;
   const accounts = listAccounts(false, budgetFilter(req, 'e', { scoped: false }) as any)
     .map((a: any) => ({ id: a.id, name: a.name, currency: a.currency ?? null }));
   const categories = database.prepare(
@@ -175,12 +185,12 @@ export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unk
   ).all();
   return {
     owner_id: ownerId,
+    owner_name: owner?.display_name ?? '',
     account_id: accountId,
     account_source: source,
     category: defaultIncomeCategory(database),
     date: todayKey(database),
     currency: householdCurrency(database),
-    owners,
     accounts,
     categories,
   };
@@ -255,9 +265,10 @@ export function createLinkedSettlementIncome(
   if (!Number.isInteger(ownerId) || ownerId <= 0 || !isHouseholdMember(database, ownerId)) {
     throw new Refusal(400, 'Income owner must be an active household member.', 'budget_owner_invalid');
   }
-  // Nobody else's budget: a third person would never hear of the entry.
-  if (ownerId !== Number(settlement.payee_id) && ownerId !== me) {
-    throw new Refusal(400, 'Income owner must be the receiver of the settlement or yourself.', 'budget_owner_invalid');
+  // The money is the receiver's. Only a receiver without a budget here (a guest) leaves it to who books it.
+  const allowedOwner = isHouseholdMember(database, Number(settlement.payee_id)) ? Number(settlement.payee_id) : me;
+  if (ownerId !== allowedOwner) {
+    throw new Refusal(400, 'Income owner must be the receiver of the settlement, or yourself when the receiver is a guest.', 'budget_owner_invalid');
   }
 
   let accountId: number | null = null;

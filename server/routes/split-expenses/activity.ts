@@ -8,7 +8,7 @@ import { decorateMoney, minorToDecimal } from '../../services/split-expenses.js'
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { canManageGroup, isSplitGuest, mayChangeGroupRecord, pathId, requireGroupAccess } from './core.ts';
-import { budgetIncomeMeta } from './settlement-budget.ts';
+import { budgetIncomeMeta, mayBookSettlementIncome } from './settlement-budget.ts';
 
 /**
  * Verlauf einer Gruppe, neueste zuerst (#1309: jeder Eintrag erreichbar).
@@ -106,6 +106,7 @@ function attachSettlementState(rows: any[], groupId: number, req: any) {
       currency: s.currency,
       reversed_at: s.reversed_at ?? null,
       can_reverse: !s.reversed_at && mayChangeGroupRecord(s, req, manages),
+      ...(isSplitGuest(req) ? {} : { can_add_income: !s.reversed_at && s.budget_entry_id == null && mayBookSettlementIncome(s, req, manages) }),
       ...(linkedIncome ? { budget_income: linkedIncome } : {}),
       // Linked, but not for this viewer to read: the page offers no second income.
       ...(!linkedIncome && s.budget_entry_id != null && !isSplitGuest(req) ? { budget_income_recorded: true } : {}),

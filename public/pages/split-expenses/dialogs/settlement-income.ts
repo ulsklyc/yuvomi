@@ -22,12 +22,12 @@ import type { Settlement } from '../types.ts';
 
 interface IncomeDefaults {
   owner_id: number;
+  owner_name: string;
   account_id: number | null;
   account_source: 'last_income' | 'default_account' | 'none';
   category: string;
   date: string;
   currency: string;
-  owners: Array<{ id: number; display_name: string }>;
   accounts: Array<{ id: number; name: string; currency: string | null }>;
   categories: Array<{ key: string; name: string }>;
 }
@@ -57,9 +57,9 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
   if (signal.aborted) return;
   const defaults: IncomeDefaults | undefined = defaultsRes?.data;
   if (!defaults) return;
-  // Paid to someone without a budget here (a guest): the only owner left would be
-  // the caller, so do not suggest it unasked. The activity still offers the step.
-  if (justSaved && !defaults.owners.some((owner) => owner.id === settlement.payee_id)) return;
+  // Paid to someone without a budget here (a guest): the owner would be the
+  // caller, so do not suggest it unasked. The activity still offers the step.
+  if (justSaved && defaults.owner_id !== settlement.payee_id) return;
 
   const defaultTitle = t('splitExpenses.settlementIncomeDefaultTitle', { payer: settlement.payer_name || '' }).trim();
   const initialAmount = amountToInput(settlement.amount, settlement.currency);
@@ -77,7 +77,7 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
           <label class="form-field"><span class="form-label">${t('splitExpenses.date')}</span><yuvomi-datepicker name="date" type="date" value="${defaults.date}"></yuvomi-datepicker></label>
         </div>
         <div class="split-form-row">
-          <label class="form-field"><span class="form-label">${t('splitExpenses.incomeOwner')}</span><select class="form-input" name="owner_id">${defaults.owners.map((owner) => html`<option value="${owner.id}" ?selected=${owner.id === defaults.owner_id}>${owner.display_name}</option>`)}</select></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.incomeOwner')}</span><input class="form-input" name="owner" value="${defaults.owner_name}" readonly></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.incomeAccount')}</span><select class="form-input" name="account_id"><option value="" ?selected=${defaults.account_id == null}>${t('splitExpenses.noAccount')}</option>${defaults.accounts.map((acc) => html`<option value="${acc.id}" ?selected=${acc.id === defaults.account_id}>${acc.currency ? `${acc.name} (${acc.currency})` : acc.name}</option>`)}</select></label>
         </div>
         <p class="form-hint field-hint--warn" id="split-income-currency-warn" role="status" ?hidden=${!currencyMismatch(String(defaults.account_id ?? ''))}>
@@ -112,7 +112,7 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
         const payload = {
           title: raw.title?.trim() || defaultTitle,
           amount: decimalString(raw.amount || ''),
-          owner_id: Number(raw.owner_id),
+          owner_id: defaults.owner_id,
           account_id: raw.account_id ? Number(raw.account_id) : null,
           category: raw.category || defaults.category,
           date: raw.date || defaults.date,

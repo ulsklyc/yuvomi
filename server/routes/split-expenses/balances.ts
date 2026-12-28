@@ -12,7 +12,7 @@ import { groupBalanceRows, minorToDecimal, parseMoneyToMinor, simplifyDebts } fr
 import { memberOrderSql } from '../../services/household-members.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { Refusal, activity, archivedRefusal, documentViewer, mayChangeGroupRecord, memberRole, pathId, refuseSplitGuest, requireGroupAccess, sendRefusal, sendWriteFailure, settlementForViewer, settlementReversal, userId } from './core.ts';
-import { createLinkedSettlementIncome, removeLinkedIncomeOnReversal, settlementIncomeDefaults } from './settlement-budget.ts';
+import { createLinkedSettlementIncome, mayBookSettlementIncome, removeLinkedIncomeOnReversal, settlementIncomeDefaults } from './settlement-budget.ts';
 
 /**
  * Was jede Person in der Gruppe bezahlt hat und was davon ihr eigener Anteil
@@ -168,6 +168,9 @@ export function registerBalanceRoutes(router: any) {
       const settlementId = pathId(req, 'settlementId');
       const settlement = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlementId, groupId);
       if (!settlement) return res.status(404).json({ error: 'Settlement not found.', code: 404 });
+      if (!mayBookSettlementIncome(settlement, req)) {
+        throw new Refusal(403, 'Only the receiver, the payer or whoever may change the settlement can book it.', 'budget_income_forbidden');
+      }
       const archived = archivedRefusal(groupId);
       if (archived) return sendRefusal(res, archived);
       const entry = withTx(db.get(), () => {
