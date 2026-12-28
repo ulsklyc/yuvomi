@@ -128,8 +128,9 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
 }
 
 export function renderLinkedIncomeBadge(settlement: Settlement): ReturnType<typeof html> | typeof nothing {
-  if (!settlement.budget_income) return nothing;
-  const key = settlement.budget_income.edited
+  // Recorded, but not for this viewer to read: the badge says that much, no details.
+  if (!settlement.budget_income && !settlement.budget_income_recorded) return nothing;
+  const key = settlement.budget_income?.edited
     ? 'splitExpenses.settlementIncomeLinkedEdited'
     : 'splitExpenses.settlementIncomeLinked';
   return html`<span class="split-activity-income">${t(key)}</span>`;

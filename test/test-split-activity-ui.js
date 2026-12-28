@@ -937,5 +937,9 @@ test('Einnahme (#2593): kein "Als Einnahme", wo schon eine verknuepft ist, die m
     };
     assert.equal(knopf({}), true);
     assert.equal(knopf({ budget_income_recorded: true }), false);
+    // Das Abzeichen bleibt: wer fuer jemand anderen gebucht hat, saehe sonst gar nichts.
+    assert.match(markupOf(split.renderActivity()), /split-activity-income">splitExpenses\.settlementIncomeLinked</);
+    knopf({});
+    assert.doesNotMatch(markupOf(split.renderActivity()), /split-activity-income/);
   } finally { Object.assign(split.state, vorher); }
 });
