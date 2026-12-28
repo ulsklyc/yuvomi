@@ -30,6 +30,7 @@ const dbmod = await import('../server/db.js');
 const {
   flushOutbound, pendingDeletions, processPendingShoppingCreations, todoUidFor,
 } = await import('../server/services/caldav-todo-outbound.js');
+const { runSerialized } = await import('../server/utils/sync-lock.js');
 const { sync } = await import('../server/services/caldav-reminders-sync.js');
 const { loadItemTags, setItemTags } = await import('../server/utils/task-tags.js');
 const db = dbmod.get();
@@ -71,6 +72,14 @@ function reset() {
   db.prepare('DELETE FROM caldav_reminder_selection').run();
   db.prepare('DELETE FROM caldav_accounts').run();
 }
+
+// Der Sofortversuch der Route laeuft nach der Antwort, ohne await, gegen
+// 127.0.0.1:9. Unter Last haelt er die Sperre noch, wenn der naechste Fall
+// `flushOutbound({ createClient })` ruft. Dieselbe Art (`flush`) reiht sich
+// hinter den laufenden Versuch ein und uebernimmt dessen Ergebnis, also laeuft
+// die Attrappe nie (#3995). Eine eigene Art wartet den laufenden Versuch ab
+// und startet keinen zweiten. Dieselbe Wache wie in test-shopping-move-carry.
+const settled = () => runSerialized('caldav-todo', 'settle', async () => null);
 
 function account() {
   return Number(db.prepare(`INSERT INTO caldav_accounts (name, caldav_url, username, password)
@@ -440,6 +449,7 @@ test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt'
   const item = mirroredItem(a, acc, { name: 'Milch' });
 
   await call('PATCH', `/items/${item.id}`, { list_id: c });
+  await settled();
 
   const client = fakeClient();
   await flushOutbound({ createClient: async () => client });
@@ -447,6 +457,33 @@ test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt'
   assert.equal(client.calls.created.length, 0);
   const after = row(item.id);
   assert.deepEqual([after.list_id, after.name, after.external_source], [c, 'Milch', 'local'], 'lokal nicht geloescht');
+});
+
+test('Ein langsamer Sofortversuch des vorigen Falls nimmt der Attrappe nicht ihren Lauf', async () => {
+  reset();
+  const acc = account();
+  const a = list('Alt');
+  const c = list('Nur hier');
+  mirror(acc, URL_A, a);
+  const item = mirroredItem(a, acc, { name: 'Milch' });
+
+  // Der Sofortversuch des vorigen Falls haelt die Sperre noch. Drei Aufrufe
+  // derselben Art: die ersten beiden laufen, der dritte reiht sich ein und
+  // laeuft nie. Genau das sah `calls.deleted` leer, obwohl die Route das
+  // Loeschen vorgemerkt hatte.
+  let release = () => {};
+  const holding = runSerialized('caldav-todo', 'flush', () => new Promise((resolve) => { release = resolve; }));
+  await call('PATCH', `/items/${item.id}`, { list_id: c });
+  const waiting = settled();
+  release();
+  await holding;
+  await waiting;
+
+  const client = fakeClient();
+  await flushOutbound({ createClient: async () => client });
+
+  assert.deepEqual(client.calls.deleted.map((o) => o.url), [`${URL_A}todo-1.ics`]);
+  assert.equal(client.calls.created.length, 0);
 });
 
 test('Lokal -> gespiegelt: der Artikel entsteht in der Collection der Zielliste', async () => {
@@ -458,6 +495,7 @@ test('Lokal -> gespiegelt: der Artikel entsteht in der Collection der Zielliste'
   const item = localItem(c, { name: 'Salz' });
 
   await call('PATCH', `/items/${item.id}`, { list_id: b });
+  await settled();
 
   const client = fakeClient();
   await flushOutbound({ createClient: async () => client });
