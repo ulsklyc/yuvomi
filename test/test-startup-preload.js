@@ -165,7 +165,14 @@ test('die Vorab-Ladungen stehen hinter den Blaettern und den Startskripten', () 
 
 test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte warten auf sie', () => {
   const deferred = builtDocument().querySelectorAll('head script[defer]');
-  assert.deepEqual(deferred.map((/** @type {any} */ el) => plain(el, 'src')).sort(), ['/lucide-scope.js', '/lucide.min.js']);
+  // Die Reihenfolge ist die Zusage: lucide-scope.js biegt das createIcons des Bundles um und steigt still aus,
+  // wenn es davor laeuft - dann durchsucht jeder `createIcons({ el })` wieder das ganze Dokument.
+  assert.deepEqual(deferred.map((/** @type {any} */ el) => plain(el, 'src')), ['/lucide.min.js', '/lucide-scope.js']);
+  assert.deepEqual(deferred.filter((/** @type {any} */ el) => el.getAttribute('async') !== null), [], '`async` schlaegt `defer` und gibt die Reihenfolge auf');
+  const every = [...builtDocument().querySelectorAll('script[src]')].map((/** @type {any} */ el) => plain(el, 'src'));
+  for (const src of ['/lucide.min.js', '/lucide-scope.js']) assert.equal(every.filter((s) => s === src).length, 1, `${src}: ein zweites Bundle ueberschreibt den Patch`);
+  const early = every.slice(0, every.indexOf('/lucide-scope.js'));
+  assert.ok(every.filter((s) => /^\/assets\//.test(s)).every((s) => !early.includes(s)), 'ein Modul vor dem Patch zeichnet noch mit dem ungepatchten Bundle');
   for (const el of deferred) assert.equal(el.getAttribute('fetchpriority'), 'high', `${plain(el, 'src')}: ohne hohe Prioritaet laedt es hinter allen modulepreloads`);
 });
 

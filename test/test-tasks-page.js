@@ -822,6 +822,63 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
   }
 });
 
+/** Packt die aufgeschobenen Eintraege der Zeilenmenues aus, wie das Oeffnen des Menues es tut. @param {any} root */
+function menusOpen(root) {
+  for (const tpl of root.querySelectorAll('template[data-popover-entries]')) tpl.replaceWith(tpl.content);
+}
+
+test('#748: eine Teilaufgabe laesst sich im Zeilenmenue umbenennen und mit Rueckweg loeschen', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const prompts = [];
+  /** @type {any[]} */
+  const undos = [];
+  g.__undoStub = (/** @type {any} */ opts) => { undos.push(opts); };
+  g.__promptModal = (/** @type {unknown[]} */ ...args) => { prompts.push(args); return 'Tonne raus'; };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, subtasks: [{ id: 71, title: 'Tonnne', status: 'open' }], subtask_total: 1 })] }, async (page) => {
+      menusOpen(page.container);
+      const item = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const [rename, remove] = ['rename-subtask', 'delete-subtask'].map((action) => one(item, `.popover-menu [data-action="${action}"]`));
+      assert.ok(remove.classList.contains('popover-menu__item--danger') && !rename.classList.contains('popover-menu__item--danger'), 'nur Loeschen ist der rote Eintrag');
+      rename.click();
+      await page.quiet();
+      assert.equal(prompts.length, 1, 'Umbenennen fragt nach dem neuen Titel');
+      assert.ok(page.asked.includes('PUT /tasks/71') || page.asked.includes('PATCH /tasks/71'), `und schreibt ihn: ${page.asked}`);
+      // Loeschen: keine Rueckfrage, die Zeile tritt ab, der Server erfaehrt es erst nach der Frist (utils/undo-delete.ts).
+      menusOpen(page.container);
+      const row = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const deletes = () => page.asked.filter((/** @type {string} */ a) => a.startsWith('DELETE'));
+      one(row, '[data-action="delete-subtask"]').click();
+      await settle(5);
+      assert.deepEqual([undos.length, row.hidden, page.opened.length, deletes()], [1, true, 0, []], 'sofort weg, ohne Dialog, noch nicht geloescht');
+      assert.match(undos[0].message, /common\.deletedNamed/);
+      undos[0].restore();
+      assert.equal(row.hidden, false, 'Rueckgaengig holt sie zurueck');
+      await undos[0].commit({ keepalive: false });
+      await page.quiet();
+      assert.deepEqual(deletes(), ['DELETE /tasks/71'], 'nach der Frist');
+    });
+  } finally {
+    delete g.__promptModal;
+    delete g.__undoStub;
+  }
+});
+
+test('#868: die Aufgabenliste zaehlt das Nav-Badge nicht selbst - ihre Liste ist gefiltert', async () => {
+  const { navBadgeRoutes, resetNavBadges, setNavBadge } = await import('../public/utils/nav-badges.ts');
+  resetNavBadges();
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, due_date: '2020-01-01' }), taskRow({ id: 8, due_date: '2020-01-02' })] }, async () => {
+      assert.ok(!navBadgeRoutes().includes('/tasks'), `gesetzt: ${navBadgeRoutes()}`);
+      setNavBadge('/tasks', 2);
+      assert.ok(navBadgeRoutes().includes('/tasks'), 'Gegenprobe: ein gesetztes Badge steht in der Liste');
+    });
+  } finally {
+    resetNavBadges();
+  }
+});
+
 test('das Aufgabenformular traegt fuer Datum und Uhrzeit den geteilten Waehler, kein natives Feld (#442)', async () => {
   // Freies Tippen samt Trennzeichen lebt im Bauteil, nicht im Formular.
   const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);

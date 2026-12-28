@@ -13,8 +13,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, candidates, flat, live, masters, nameOf, one, within } from './drawn-app.js';
+import { appCss, candidates, flat, live, masters, nameOf, one, within, withShell } from './drawn-app.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
+import { withOverview } from './overview-harness/index.js';
+import { MODULE_ICON, moduleIconHTML } from '../public/nav-icons.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
 
 /** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
@@ -432,4 +434,286 @@ test('R24 G0-Inv-5 / G4-Notizen-P3-2: die Notizkarte hat den Kartenradius, ihr C
   assert.equal(val(css, /** @type {El} */ (one(m.root, '.note-card')), 'border-radius', DESKTOP), token('--radius-lg'));
   const box = elementOf(parseHtml('<article class="note-card"><button class="note-md-box"></button></article>'), '.note-md-box');
   assert.equal(len(val(css, box, 'font-size', DESKTOP)), 20, 'der Haken in em waechst mit');
+});
+
+// ------------------------------------------------------------------
+// Herkunft, Felder und Knopfzeilen auf jeder gezeichneten Seite
+// ------------------------------------------------------------------
+
+test('ein Siegel nennt seine Herkunft, und jede Seite hat hoechstens einen Absender im Kopf', () => {
+  const nameless = new Set();
+  let seals = 0;
+  for (const { m, css, els } of drawing('.module-seal:not(.module-seal--head)')) {
+    for (const el of els) {
+      seals += 1;
+      if (val(css, el, '--seal-accent', DESKTOP) == null) nameless.add(`${m.page}: ${nameOf(el)}`);
+    }
+  }
+  assert.ok(seals >= 400, `Reichweite: ${seals} Siegel`);
+  assert.deepEqual([...nameless], [], 'an einer Mischstelle benennt jedes Siegel sein Modul (--seal-accent)');
+  const heads = drawing('.module-seal--head');
+  assert.ok(pagesOf(heads).length >= 5, `Reichweite: ${pagesOf(heads)}`);
+  // Zwei Traeger des Kopf-Siegels: der Titel und die Gruppenleiste. Beide auf einer Seite hiesse zweimal Absender.
+  assert.deepEqual(heads.filter(({ els }) => els.length > 1).map(({ m }) => `${m.page}/${m.state}`), []);
+});
+
+test('ein Personenzeichen steht nur an einem Siegel', () => {
+  // Ob es ueberhaupt erscheint (Person vorhanden, Haushalt > 1), entscheidet utils/seal-pair.ts: test:initials.
+  const marks = drawing('.seal-pair__who');
+  assert.ok(marks.flatMap(({ els }) => els).length >= 50, 'Reichweite');
+  for (const { m, els } of marks) {
+    for (const el of els) {
+      const pair = /** @type {El} */ (el.parentElement);
+      assert.ok(pair.classList.contains('seal-pair') && pair.children.some((c) => c.classList.contains('module-seal')), `${m.page}: ${nameOf(el)} ohne Siegel`);
+    }
+  }
+});
+
+/** Das Zeichen in `host`: die eigene Zeichnung (gleich in welcher Reihenfolge der Attribute) oder der Name bei Lucide. @param {El} host */
+function glyph(host) {
+  const svg = host.querySelector('svg');
+  if (svg) return JSON.stringify([...svg.descendants()].map((el) => [el.tag, [...el.attrs].sort()]));
+  return host.querySelector('[data-lucide]')?.getAttribute('data-lucide') ?? null;
+}
+
+test('ein Modul fuehrt EIN Zeichen: in der Leiste, im Kachelkopf und in den Einstellungen dasselbe', async () => {
+  // Notizen war einmal in der Leiste ein Zettel und im Kachelkopf eine Stecknadel.
+  /** @type {Record<string, string>} */
+  const icons = MODULE_ICON;
+  /** @param {string} id */
+  const drawn = (id) => glyph(/** @type {any} */ (parseHtml(moduleIconHTML(icons[id]))));
+  /** @type {string[]} */
+  const wrong = [];
+  /** @param {string} id @param {El} host @param {string} where */
+  const check = (id, host, where) => {
+    if (glyph(host) == null || glyph(host) !== drawn(id)) wrong.push(`${where}: ${id}`);
+  };
+  let tiles = 0;
+  for (const { m, els } of drawing('.widget__header .module-seal')) {
+    for (const el of els) {
+      const id = Object.keys(icons).find((key) => el.closest(`.widget--${key}`));
+      if (!id) continue;
+      tiles += 1;
+      check(id, el, `Kachel (${m.state})`);
+    }
+  }
+  assert.ok(tiles >= 40, `Reichweite: ${tiles} Kacheln`);
+  for (const page of ['settings-modules-active', 'settings-modules-navigation']) {
+    const rows = master(page).root.querySelectorAll('[data-module-row-id]').filter((row) => (row.getAttribute('data-module-row-id') ?? '') in icons);
+    assert.ok(rows.length >= 12, `Reichweite: ${page} mit ${rows.length} Zeilen`);
+    for (const row of rows) check(String(row.getAttribute('data-module-row-id')), row, page);
+  }
+  await withShell({ width: 1280 }, ({ $ }) => {
+    const items = $('.nav-sidebar').querySelectorAll('[data-nav-id]').filter((el) => String(el.getAttribute('data-nav-id')) in icons);
+    assert.ok(items.length >= 9, `Reichweite: ${items.length} Ziele`);
+    for (const item of items) check(String(item.getAttribute('data-nav-id')), item, 'Seitenleiste');
+  });
+  assert.deepEqual([...new Set(wrong)], []);
+});
+
+test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Folge', () => {
+  // Der sichtbare Knopf daneben oeffnet ihn; ohne beides steht die Tastatur auf einem unsichtbaren, namenlosen Ziel.
+  const loose = new Set();
+  const pages = new Set();
+  for (const { m, els } of drawing('input[type="file"].sr-only')) {
+    for (const el of els) {
+      pages.add(m.page);
+      if (el.id && m.root.querySelector(`label[for="${el.id}"]`)) continue;
+      const named = String(el.getAttribute('aria-label') ?? '').trim() || el.getAttribute('aria-labelledby');
+      if (!named || el.getAttribute('tabindex') !== '-1') loose.add(`${m.page}: ${nameOf(el)}`);
+    }
+  }
+  assert.ok(pages.size >= 12, `Reichweite: ${[...pages]}`);
+  assert.deepEqual([...loose], []);
+});
+
+test('ein Formularfeld traegt nur form-Klassen, die ein Stylesheet kennt', () => {
+  // `form-select` stand an zwoelf Feldern und in keinem Blatt: sie fielen auf die Browservorgabe zurueck (19px hoch).
+  /** @type {Map<string, Set<string>>} */
+  const known = new Map();
+  const unknown = new Set();
+  let fields = 0;
+  for (const { m, els } of drawing('select[class], input[class], textarea[class]')) {
+    if (!known.has(m.sheet)) known.set(m.sheet, new Set(appCss(m.sheet).rules.flatMap((r) => r.selector.match(/\.[A-Za-z_][\w-]*/g) ?? []).map((c) => c.slice(1))));
+    for (const el of els) {
+      for (const name of el.className.split(/\s+/).filter((c) => c.startsWith('form-'))) {
+        fields += 1;
+        if (!known.get(m.sheet)?.has(name)) unknown.add(`${m.page}: <${el.tag} class="${name}">`);
+      }
+    }
+  }
+  assert.ok(fields >= 300, `Reichweite: ${fields} Felder`);
+  assert.deepEqual([...unknown], []);
+});
+
+test('jede rechtsbuendige Knopfzeile sagt, ob sie umbricht, und ein Dialogknopf bricht seinen Text um (#872)', () => {
+  // Ohne flex-wrap waechst die Zeile nach links aus ihrem Rahmen, und der Rahmen schneidet sie ab.
+  const silent = new Set();
+  const rows = new Set();
+  const stiff = new Set();
+  let buttons = 0;
+  for (const m of MASTERS) {
+    const css = appCss(m.sheet);
+    for (const env of [PHONE, DESKTOP]) {
+      for (const el of candidates(css, /** @type {any} */ (m.root), 'justify-content', /end/)) {
+        if (!/(?:footer|actions)\b/.test(el.className) || !/flex/.test(val(css, el, 'display', env) ?? '') || !/end/.test(val(css, el, 'justify-content', env) ?? '')) continue;
+        // Eine Reihe aus Symbolknoepfen hat feste Breiten; #872 sind Knoepfe mit Text.
+        if (!el.querySelectorAll('button, a').some((b) => b.textContent.trim())) continue;
+        rows.add(el.className);
+        if (val(css, el, 'flex-wrap', env) == null) silent.add(`${m.page}: ${nameOf(el)}`);
+      }
+    }
+    for (const row of m.root.querySelectorAll('.modal-panel__footer, .modal-actions')) {
+      for (const group of row.children.filter((el) => el.tag === 'div')) {
+        // Die einreihige Fusszeile (--one-row) bricht nicht um, sie schrumpft: Gruppe und beschriftete Knoepfe duerfen unter ihre Textbreite.
+        const shrinks = val(css, group, 'min-width', PHONE) === '0' && group.querySelectorAll('.btn:not(.btn--icon)')
+          .filter((b) => !b.classList.contains('modal-panel__delete'))
+          .every((b) => val(css, b, 'min-width', PHONE) === '0' && val(css, b, 'overflow-wrap', PHONE) === 'anywhere');
+        if (val(css, group, 'flex-wrap', PHONE) !== 'wrap' && !shrinks) stiff.add(`${m.page}: ${nameOf(group)}`);
+      }
+      for (const btn of row.querySelectorAll('.btn')) {
+        buttons += 1;
+        if (val(css, btn, 'white-space', PHONE) !== 'normal') stiff.add(`${m.page}: ${nameOf(btn)}`);
+      }
+    }
+  }
+  assert.ok(rows.size >= 12, `Reichweite: ${rows.size} Knopfzeilen`);
+  assert.ok(buttons >= 100, `Reichweite: ${buttons} Dialogknoepfe`);
+  assert.deepEqual([...silent], [], 'eine rechtsbuendige Knopfzeile ohne flex-wrap');
+  assert.deepEqual([...stiff], [], 'ein zu breiter Knopf im Dialog wird abgeschnitten');
+});
+
+test('das aktive Segment ist ueberall dieselbe Pille: Flaeche, Schatten und Tinte zusammen', () => {
+  const lift = token('--seg-active-shadow');
+  const well = token('--seg-active-bg');
+  const halves = new Set();
+  const filled = new Set();
+  let pills = 0;
+  for (const m of MASTERS) {
+    const css = appCss(m.sheet);
+    const env = m.env;
+    for (const el of candidates(css, /** @type {any} */ (m.root), 'background-color', /--seg-active-bg/)) {
+      if (val(css, el, 'background-color', env) !== well) continue;
+      pills += 1;
+      const text = val(css, el, 'pointer-events', env) !== 'none';
+      if (val(css, el, 'box-shadow', env) !== lift) halves.add(`${m.page}: ${nameOf(el)} ohne Schatten`);
+      if (text && !/^color-mix\(in srgb, .+ 70%, .+\)$/.test(val(css, el, 'color', env) ?? '')) halves.add(`${m.page}: ${nameOf(el)} ohne Tinte`);
+    }
+    // Der Vollton gehoert dem Filter-Chip, nicht dem Umschalter.
+    for (const el of m.root.querySelectorAll('.segmented__item.is-active')) {
+      if (val(css, el, 'color', env) === token('--color-ink-on-vivid')) filled.add(`${m.page}: ${nameOf(el)}`);
+    }
+  }
+  assert.ok(pills >= 40, `Reichweite: ${pills} Pillen`);
+  assert.deepEqual([...halves], []);
+  assert.deepEqual([...filled], []);
+});
+
+test('Kueche: ein leerer Platz verschwindet am Telefon, und am Desktop schneidet das Raster keine Karte ab', () => {
+  const m = master('meals');
+  const css = appCss(m.sheet);
+  const slots = m.root.querySelectorAll('.meal-slot');
+  const empty = slots.filter((el) => el.classList.contains('meal-slot--empty'));
+  assert.ok(empty.length >= 10 && empty.length < slots.length, `Reichweite: ${empty.length} von ${slots.length} leer`);
+  for (const el of slots) {
+    assert.equal(val(css, el, 'display', PHONE) === 'none', empty.includes(el), `am Telefon: ${nameOf(el)}`);
+    // Der Radius-Beschnitt gehoert an das Kind, das eine Flaeche an die Ecke malt.
+    for (const env of [PHONE, DESKTOP]) assert.doesNotMatch(`${val(css, el, 'overflow', env)} ${val(css, el, 'overflow-x', env)} ${val(css, el, 'overflow-y', env)}`, /hidden|clip/, nameOf(el));
+  }
+  // Mit auto-Zeilen war der Platz nur so hoch wie seine Mindesthoehe: bei 650px Fensterhoehe 27 Karten abgeschnitten.
+  assert.equal(val(css, /** @type {El} */ (one(m.root, '.week-grid')), 'grid-auto-rows', DESKTOP), 'min-content');
+});
+
+test('beide Leisten zeigen die Modultoene als Legende, und der aktive Eintrag spricht mit der Stimme', async () => {
+  // Bis 2026-08-17 hing die Legende an einem Breakpoint: am Telefon waren alle Zeichen grau.
+  const css = appCss('');
+  for (const [width, sel, env] of /** @type {const} */ ([[1280, '.nav-sidebar', DESKTOP], [390, '.nav-bottom', PHONE]])) {
+    await withShell({ width, path: '/tasks' }, ({ $, updateNav }) => {
+      updateNav('/tasks');
+      /** @type {El[]} */
+      const items = $(sel).querySelectorAll('.nav-item');
+      // Den Modulton setzt die Shell per style.setProperty; die Kaskade liest das Attribut.
+      for (const item of items) item.setAttribute('style', [.../** @type {any} */ (item).style.props].map(([k, v]) => `${k}: ${v}`).join('; '));
+      const tones = new Set();
+      let current = 0;
+      for (const item of items) {
+        // Das Zeichen erbt von seiner Mulde, wenn es selbst keine Farbe traegt.
+        const well = item.querySelector('.nav-item__icon-well');
+        if (!well) continue; // die Kontozeile traegt ein Portraet
+        const icon = item.querySelector('.nav-item__icon');
+        const color = (icon && val(css, icon, 'color', env)) ?? val(css, well, 'color', env);
+        const own = val(css, item, '--item-module-accent', env);
+        if (item.getAttribute('aria-current') === 'page') {
+          current += 1;
+          assert.equal(color, token('--color-accent'), `${sel}: der aktive Eintrag`);
+        } else if (own) {
+          tones.add(color);
+          assert.equal(color, own, `${sel}: ${item.getAttribute('data-nav-id')}`);
+        }
+        // Text braucht 4,5:1, und sieben der neun Familientoene reissen das auf der Kapsel.
+        const label = item.querySelector('.nav-item__label');
+        if (label && own) assert.notEqual(val(css, label, 'color', env), own, `${sel}: das Label bleibt Text in Textfarbe`);
+      }
+      assert.equal(current, 1, `Reichweite: ${sel} hat einen aktiven Eintrag`);
+      assert.ok(tones.size >= (width === 390 ? 2 : 9), `Reichweite: ${sel} mit ${tones.size} Toenen`);
+    });
+  }
+});
+
+test('Aufgaben: der Mehr-Knopf der Zeile steht auf jedem Geraet, und der einer Teilaufgabe ist ein volles Ziel (#925, #748)', () => {
+  // Unter 640px war er einmal weg; die erste Teilaufgabe liess sich dort nicht anlegen (R18/D6).
+  const rows = drawing('.task-card__inline-action');
+  assert.ok(rows.flatMap(({ els }) => els).length >= 20, 'Reichweite');
+  for (const { m, css, els } of rows) {
+    for (const el of els) {
+      for (const env of [PHONE, WIDE, DESKTOP]) assert.notEqual(val(css, el, 'display', env), 'none', `${m.page}/${m.state} ${env.viewport}px`);
+    }
+  }
+  const actions = drawing('.subtask-item__action');
+  assert.ok(actions.length > 0, 'Reichweite: Teilaufgaben mit Aktion');
+  for (const { css, els } of actions) for (const el of els) assert.ok(px(val(css, el, 'min-height', PHONE)) >= 44, nameOf(el));
+});
+
+// ------------------------------------------------------------------
+// Die Wand
+// ------------------------------------------------------------------
+
+test('Wand: Groessen haengen an der knappen Seite, und hochkant traegt eine Zeile zwei Titelzeilen', () => {
+  const HEIGHT = /(?<![\w.])(?:\d*\.)?\d+[dsl]?vh\b/i;
+  const css = appCss('dashboard.css');
+  const tall = [...new Set(css.rules.flatMap((r) => r.decls.filter((d) => HEIGHT.test(d.value)).map((d) => d.prop)))];
+  assert.ok(tall.length > 0, 'Reichweite: das Blatt kennt Hoehen-Einheiten');
+  /** Quer und hochkant dieselbe Tafel. @param {string} orientation @returns {Env} */
+  const turned = (orientation) => ({ ...DESKTOP, media: { ...DESKTOP.media, orientation } });
+  for (const state of ['admin-wall', 'admin-wall-timer']) {
+    const wall = /** @type {El} */ (one(master('dashboard', state).root, '.dashboard--wall'));
+    // vh wuechse hochkant mit der langen Seite. Nur die ganze Bildschirmhoehe ist keine Skala.
+    const scaled = tall.flatMap((prop) => candidates(css, /** @type {any} */ (wall), prop, HEIGHT)
+      .filter((el) => !(/^(?:min-|max-)?height$/.test(prop) && /^100[ds]vh$/.test(val(css, /** @type {El} */ (el), prop, DESKTOP) ?? '')))
+      .map((el) => `${nameOf(el)} ${prop}`));
+    assert.deepEqual(scaled, [], state);
+    /** @param {string} sel @param {string} prop @param {string} orientation */
+    const read = (sel, prop, orientation) => val(css, /** @type {El} */ (one(wall, sel)), prop, turned(orientation));
+    assert.deepEqual([read('.wall-row__title', '-webkit-line-clamp', 'landscape'), read('.wall-row__title', '-webkit-line-clamp', 'portrait')], ['1', '2'], state);
+    assert.deepEqual([read('.wall-weather__desc', 'white-space', 'landscape'), read('.wall-weather__desc', 'white-space', 'portrait')], ['nowrap', 'normal'], 'die Wetterzeile bricht nur hochkant um');
+    assert.equal(read('.wall-weather__desc', '-webkit-line-clamp', 'portrait'), '2');
+  }
+});
+
+test('Wand: Leisten und Plus-Knopf treten ab, der Knopf verschwindet aus dem Dokument', async () => {
+  const css = appCss('dashboard.css');
+  for (const wall of [true, false]) {
+    await withShell({ width: 1280, wall }, ({ $ }) => {
+      for (const env of [PHONE, DESKTOP]) {
+        const shown = ['.nav-sidebar', '.nav-bottom'].filter((sel) => val(css, $(sel), 'display', env) !== 'none');
+        assert.equal(shown.length, wall ? 0 : 1, `${env.viewport}px, Wand ${wall ? 'an' : 'aus'}: ${shown}`);
+      }
+    });
+  }
+  // Per CSS versteckt war er schon einmal unerreichbar (#634): die Uebersicht nimmt ihn heraus.
+  for (const wall of [true, false]) {
+    await withOverview({ width: 1280, wall, user: { id: 1, role: 'admin' } }, ({ doc }) => {
+      assert.equal(doc.querySelectorAll('.page-fab').length > 0, !wall, `Wand ${wall ? 'an' : 'aus'}`);
+    });
+  }
 });
