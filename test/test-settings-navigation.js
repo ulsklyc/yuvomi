@@ -4608,7 +4608,8 @@ test('#2359: the color pickers of a module are built when it opens, with their i
   const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
   /** @type {string[]} */
   const hydrated = [];
-  await withStage({ globals: { lucide: { createIcons: (/** @type {any} */ options) => hydrated.push(String(options?.el?.id)) } } }, async ({ doc }) => {
+  await withStage({}, async ({ doc, window: win }) => {
+    Object.assign(win, { lucide: { createIcons: (/** @type {any} */ options) => hydrated.push(String(options?.el?.id)) } });
     const root = /** @type {any} */ (doc.createElement('main'));
     doc.body.append(root);
     draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
