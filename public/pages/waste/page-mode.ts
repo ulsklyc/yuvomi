@@ -126,9 +126,9 @@ export function showLoadError() {
  */
 export async function reloadAndRender({ warn = true }: { warn?: boolean } = {}) {
   const { signal } = wasteState._pageController ?? {};
-  await loadData();
+  const fresh = await loadData(signal);
   if (signal?.aborted) return;
-  if (state.error) {
+  if (!fresh) {
     if (!state.loaded) showLoadError();
     else if (warn) showToast(t('common.savedReloadFailed'), 'warning', RELOAD_FAILED_TOAST_MS);
     return;

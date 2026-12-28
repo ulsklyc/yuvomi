@@ -9,6 +9,7 @@ import { html } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { btnLoading } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
@@ -270,6 +271,7 @@ export function openImportWizard(source: WasteSource | null = null) {
         if (isReimport) body.expected_version = previewData.expected_version;
         else body.name = panel.querySelector<HTMLInputElement>('#wiz-name')?.value.trim() || t('waste.importDefaultSourceName');
 
+        const stopLoading = btnLoading(panel.querySelector<HTMLButtonElement>('#wiz-commit')!);
         const modalContext = captureModalContext();
         try {
           const endpoint = isReimport ? `/waste/sources/${source.id}/reimport/commit` : '/waste/import/commit';
@@ -280,6 +282,7 @@ export function openImportWizard(source: WasteSource | null = null) {
           const { added, changed, removed } = res.data.diff;
           showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
         } catch (err) {
+          stopLoading();
           if (isSelectedTypeGone(err)) {
             showError(importErrorText(err));
             await refreshImportTypeChoices(panel);

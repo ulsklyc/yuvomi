@@ -217,6 +217,9 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
           (onDone || renderStaff)(content!);
         } catch (err) {
           stopLoading();
+          // A refusal may be about the receipt itself (gone meanwhile): then the next try uploads again.
+          const status = (err as { status?: number })?.status ?? 0;
+          if (status >= 400 && status < 500) uploaded = null;
           // Der Dialog bleibt offen mit der Eingabe; nur der Satz (#1909).
           showToast(errorSentence(err), 'danger');
         }

@@ -1066,14 +1066,15 @@ function withYearlyDayCounts(database, rows) {
 
 /**
  * The yearly day that is exactly the lead time of the entry after the reminder, or null. With a lead
- * of a year or more it is not the next one (#4107). A reminder somebody set on the calendar entry
- * has a lead of its own and meets no yearly day here.
+ * of a year or more it is not the next one (#4107). Only for the reminder of the entry itself, which
+ * belongs to whoever created it: another member's reminder has a lead of its own.
  * @param {any} day
- * @param {string} remindAt
+ * @param {any} row
  * @param {string} zone
  */
-function dayOfOwnReminder(day, remindAt, zone) {
-  const due = new Date(remindAt).getTime() + getOffsetMinutes(day) * 60000;
+function dayOfOwnReminder(day, row, zone) {
+  if ((row.assigned_from ?? row.created_by) !== day.created_by) return null;
+  const due = new Date(row.remind_at).getTime() + getOffsetMinutes(day) * 60000;
   const date = Number.isNaN(due) ? null : utcToWall(new Date(due).toISOString(), zone)?.date;
   return date && nextBirthdayDate(day.birth_date, date) === date ? date : null;
 }
@@ -1084,7 +1085,7 @@ function addYearlyDayCounts(database, rows) {
   if (ids.length === 0) return;
   const list = sqlInList(ids);
   const days = new Map(database.prepare(`
-    SELECT calendar_event_id, name, birth_date, kind, reminder_offset, reminder_custom_amount, reminder_custom_unit FROM birthdays
+    SELECT calendar_event_id, created_by, name, birth_date, kind, reminder_offset, reminder_custom_amount, reminder_custom_unit FROM birthdays
      WHERE kind != 'birthday' AND year_unknown = 0 AND calendar_event_id IN (${list.sql})
   `).all(list.param).map((/** @type {any} */ day) => [day.calendar_event_id, day]));
   if (days.size === 0) return;
@@ -1092,7 +1093,7 @@ function addYearlyDayCounts(database, rows) {
   const zone = householdTimeZone(database);
   for (const row of rows) {
     const day = row.entity_type === 'event' ? days.get(row.entity_id) : null;
-    const from = day && (dayOfOwnReminder(day, row.remind_at, zone) ?? utcToWall(row.remind_at, zone)?.date);
+    const from = day && (dayOfOwnReminder(day, row, zone) ?? utcToWall(row.remind_at, zone)?.date);
     if (from) row.entity_title = eventTitle(day.name, locale, day.kind, nextBirthdayAge(day.birth_date, from));
   }
 }

@@ -642,6 +642,7 @@ test('ein gescheitertes Nachladen behauptet keinen leeren Stand und sagt es', as
     await page.tap('#waste-upcoming-list button');
     assert.match(host.textContent, /waste\.loadErrorTitle/);
     assert.equal(all(page.container, '.waste-onboarding').length, 0);
+    assert.deepEqual(first.toasts, [], 'nichts wurde gespeichert, also behauptet es auch kein Satz');
   });
   // Mit Daten: die Liste bleibt stehen, und die Seite warnt.
   const w = watched();
@@ -654,5 +655,37 @@ test('ein gescheitertes Nachladen behauptet keinen leeren Stand und sagt es', as
     assert.ok(broken, 'Reichweite: gespeichert, dann scheitert das Laden');
     assert.ok(w.toasts.some(([text, kind]) => text === 'common.savedReloadFailed' && kind === 'warning'), JSON.stringify(w.toasts));
     assert.equal(all(page.container, '.waste-occurrence-row').length, 2, 'die Liste bleibt');
+  });
+});
+
+test('zwei Ladelaeufe zugleich: der gescheiterte nimmt dem gelungenen nicht das Bild', async () => {
+  const { __test } = await import('../public/pages/waste/index.ts');
+  /** @type {Array<() => void>} */
+  const waiting = [];
+  let runs = 0;
+  let late = false;
+  const w = watched();
+  const answers = {
+    '/waste/types': () => {
+      if (!late) return { data: FULL.types };
+      runs += 1;
+      const fails = runs === 2;
+      return new Promise((resolve, reject) => {
+        waiting.push(() => (fails ? reject(Object.assign(new Error('x'), { status: 500, data: {} })) : resolve({ data: [...FULL.types, typeRow({ id: 9, name: 'Neu', sort_order: 9 })] })));
+      });
+    },
+  };
+  await withWaste({ ...FULL, answers, yuvomi: w.yuvomi }, async (page) => {
+    late = true;
+    const good = __test.reloadAndRender();
+    const bad = __test.reloadAndRender();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(waiting.length, 2, 'Reichweite: beide laufen');
+    waiting[1]();
+    await bad;
+    waiting[0]();
+    await good;
+    assert.match(one(page.container, '.waste-types-section').textContent, /Neu/, 'der gelungene Lauf zeichnet');
+    assert.equal(w.toasts.length, 1, 'gewarnt hat nur der gescheiterte');
   });
 });

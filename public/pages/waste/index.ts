@@ -57,7 +57,7 @@ export async function render(container: HTMLElement, { signal: routeSignal = nul
   wasteState._container!.querySelector('.waste-page')?.classList.add('waste-page--loading');
   bindEvents();
 
-  await loadData();
+  const fresh = await loadData(signal);
   // A stale load: the page was left, or a second render() already started,
   // while this one's requests were in flight (M-13 der Auditrunde -
   // `waste.js` ignorierte bisher als einzige Seite ausser dashboard.js den
@@ -66,7 +66,7 @@ export async function render(container: HTMLElement, { signal: routeSignal = nul
   if (signal.aborted) return;
   state.loading = false;
 
-  if (state.error) {
+  if (!fresh) {
     wasteState._container!.querySelector('.waste-page')?.classList.remove('waste-page--loading');
     showLoadError();
     return;

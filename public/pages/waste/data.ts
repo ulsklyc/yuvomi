@@ -13,8 +13,11 @@ import { UPCOMING_WINDOW_DAYS } from './constants.ts';
 import { state, wasteHooks } from './state.ts';
 import type { ApiErrorLike } from './types.ts';
 
-export async function loadData() {
-  state.error = null;
+/**
+ * Loads everything and says whether it worked. The answer belongs to this load, not to the shared
+ * `state.error`: two loads can overlap. An aborted one (page left, new render) writes nothing.
+ */
+export async function loadData(signal?: AbortSignal): Promise<boolean> {
   try {
     const from = todayKey();
     const to = addLocalDays(from, UPCOMING_WINDOW_DAYS);
@@ -24,13 +27,17 @@ export async function loadData() {
       api.get(`/waste/occurrences?from=${from}&to=${to}`),
       api.get('/waste/sources'),
     ]);
+    if (signal?.aborted) return false;
     state.types = typesRes.data;
     state.schedules = schedulesRes.data;
     state.occurrences = occRes.data;
     state.sources = sourcesRes.data;
     state.loaded = true;
+    state.error = null;
+    return true;
   } catch (err) {
-    state.error = err;
+    if (!signal?.aborted) state.error = err;
+    return false;
   }
 }
 
