@@ -33,7 +33,7 @@ import { topLevelSection, updateBranding, setAppVersion, setAppName } from '/she
 import { syncWallMode } from '/utils/wall-mode.ts';
 import { applyModuleAccentForRoute, updateThemeColorForRoute, darkSchemeQuery, refreshThemeColorForTheme, applyChosenTheme, setThemeColor } from '/shell/router/page-style.ts';
 import { focusMainContentAfterNavigation } from '/shell/router/focus.ts';
-import { showToast, feedbackScope } from '/utils/toast-show.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { t, initI18n } from '/i18n.js';
 import { forgetZonePrefs } from '/utils/household-zone-hint.ts';
 import { clearApiCache } from '/sw-register.ts';
@@ -53,6 +53,7 @@ import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import { isModuleDisabled, setDisabledModules, setHiddenModules, setModuleOrder, setMobileNavOrder, refreshThirdPartyModules, navItems } from '/shell/router/nav-items.ts';
 import * as shellTheme from '/shell/theme.ts';
+import { moduleGlobal } from '/shell/module-app.ts';
 import '/components/datepicker/index.ts';
 import '/shell/router/global-events.ts';
 
@@ -271,32 +272,9 @@ shellTheme.registerTheme({
   restoreThemeColor: () => updateThemeColorForRoute(currentRoute()),
 });
 
-// Globale Exporte: eine Sicht auf die Shell-Module, keine zweite Fassung.
-// Explizit statt gespreizt: die register*-Funktionen bleiben privat, sonst
-// koennte ein Drittmodul die Navigation umhaengen.
-window.yuvomi = {
-  navigate: shellNavigation.navigate,
-  openSearch: shellNavigation.openSearch,
-  replacePageFab: shellNavigation.replacePageFab,
-  clearSession: shellNavigation.clearSession,
-  takeStartPreferences: shellNavigation.takeStartPreferences,
-  isModuleDisabled: shellModules.isModuleDisabled,
-  moduleOrder: shellModules.moduleOrder,
-  setDisabledModules: shellModules.setDisabledModules,
-  setHiddenModules: shellModules.setHiddenModules,
-  setModuleOrder: shellModules.setModuleOrder,
-  setMobileNavOrder: shellModules.setMobileNavOrder,
-  refreshThirdPartyModules: shellModules.refreshThirdPartyModules,
-  invalidateModuleCounts: shellModules.invalidateModuleCounts,
-  primeModuleCountsFrom: shellModules.primeModuleCountsFrom,
-  applyTheme: shellTheme.applyTheme,
-  setThemeColor: shellTheme.setThemeColor,
-  restoreThemeColor: shellTheme.restoreThemeColor,
-  showToast,
-  // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
-  // utils/toast-show.ts): VOR dem `await` nehmen, als `{ scope }` reichen.
-  feedbackScope,
-};
+// Das Global fuer Drittmodule (MODULES.md, "Talking to the app"): zwei zugesagte Funktionen,
+// die uebrigen abgekuendigt. Der neue Weg ist `context.app`. Beides steht in shell/module-app.ts.
+window.yuvomi = moduleGlobal();
 
 // Legacy-Alias: Drittanbieter-Module unter modules/ wurden ggf. gegen die alte
 // globale API `window.oikos` geschrieben. Ohne diesen Alias würfen ihre Aufrufe
