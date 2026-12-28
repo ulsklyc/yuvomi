@@ -210,8 +210,8 @@ function followSeriesStarts(database, subId, series, windowStart) {
   }
 
   const moves = [], drops = [];
-  for (const [prefix, rows] of rowsBySeries) {
-    const { tzid, occurrences } = series.get(prefix);
+  for (const [prefix, { tzid, occurrences }] of series) {
+    const rows = rowsBySeries.get(prefix) ?? [];
     const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart
       && (utcToWall(row.feedStart, tzid)?.date ?? row.day) !== row.day;
     if (!rows.some(legacy)) continue;
@@ -289,7 +289,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     // RECURRENCE-ID-Overrides zusammenführen: der Master behält die RRULE (sonst
     // überschreibt ein geändertes Einzel-Vorkommen die Serie), verschobene
     // Instanzen bleiben als eigenständige Termine erhalten (#549).
-    const normalized = normalizeRecurrenceOverrides(events);
+    const normalized = /** @type {any[]} */ (normalizeRecurrenceOverrides(events));
     const flatEvents = [];
     const series = new Map();
     // Vor dem ersten Schreiben: ueber der Grenze bleibt der bisherige Stand stehen.

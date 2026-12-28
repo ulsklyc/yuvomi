@@ -757,7 +757,7 @@ await (async () => {
       while (new Date(`${shiftDateKey(todayKey(syncDb), monday)}T00:00:00Z`).getUTCDay() !== 1) monday++;
       for (const { name, rule, was, now } of [
         { name: 'taeglich in UTC, 23:00 auf 01:00', rule: 'FREQ=DAILY;COUNT=3', was: `:${inDays(20)}T230000Z`, now: `:${inDays(20)}T010000Z` },
-        { name: 'taeglich in Berlin, 23:30 auf 01:15', rule: 'FREQ=DAILY;COUNT=3', was: `;TZID=Europe/Berlin:${inDays(20)}T233000`, now: `;TZID=Europe/Berlin:${inDays(20)}T011500` },
+        { name: 'taeglich in Lagos, 23:30 auf 01:15', rule: 'FREQ=DAILY;COUNT=3', was: `;TZID=Africa/Lagos:${inDays(20)}T233000`, now: `;TZID=Africa/Lagos:${inDays(20)}T011500` },
         { name: 'jeden Wochentag in Berlin, 23:30 auf 01:15', rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5', was: `;TZID=Europe/Berlin:${inDays(monday)}T233000`, now: `;TZID=Europe/Berlin:${inDays(monday)}T011500` },
         { name: 'jeden Wochentag in Chicago, 23:30 auf 00:15', rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5', was: `;TZID=America/Chicago:${inDays(monday)}T233000`, now: `;TZID=America/Chicago:${inDays(monday)}T001500` },
         { name: 'woechentlich ohne BYDAY in Chicago, 19:00 auf 20:30', rule: 'FREQ=WEEKLY;COUNT=3', was: `;TZID=America/Chicago:${inDays(20)}T190000`, now: `;TZID=America/Chicago:${inDays(20)}T203000` },
