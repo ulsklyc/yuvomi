@@ -705,7 +705,8 @@ function documentsThumbnailPaths() {
         summary: 'Fetch the thumbnail of a document',
         tag: 'Documents',
         params: [documentId()],
-        description: 'Subject to the same visibility rules as the document itself. Only a document linked from a DMS has one.',
+        description: 'Subject to the same visibility rules as the document itself. A document linked from a DMS or stored in Google Drive has one, taken from that service without reading the file; local and WebDAV documents have none. '
+          + 'Every answer is `no-store`.',
         responses: {
           200: { description: 'The image bytes', content: { 'image/*': { schema: { type: 'string', format: 'binary' } } } },
           400: BAD_REQUEST,
@@ -714,6 +715,7 @@ function documentsThumbnailPaths() {
           415: { description: 'The document has no thumbnail' },
           500: SERVER_ERROR,
           502: { description: 'The thumbnail could not be loaded' },
+          503: { description: 'A restore is running' },
         },
       }),
     },
