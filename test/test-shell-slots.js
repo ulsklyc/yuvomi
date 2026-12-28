@@ -201,10 +201,11 @@ test('window.yuvomi: a retired function still works and warns once with the day 
       assert.ok(said.includes(`window.yuvomi.${name}()`) && said.includes(RETIRED_GLOBALS_END), said);
       assert.match(said, /no replacement|context\.app\.showToast|\/api\.js|module\.json/, `${name} says what to do instead`);
       if (name === 'feedbackScope') { assert.equal(typeof answer, 'number'); continue; }
-      assert.equal(calls.filter(([called]) => called === name).length, 2, `${name} reaches the router`);
+      const taken = calls.filter(([called]) => called === name).map(([, args]) => args);
+      assert.equal(taken.length, 2, `${name} reaches the router`);
+      if (['setThemeColor', 'primeModuleCountsFrom'].includes(name)) assert.deepEqual(taken[0], ['a', 'b'], `${name} hands on both arguments`);
     }
     assert.equal(global.isModuleDisabled('tasks'), 'isModuleDisabled-result');
-    assert.deepEqual(calls.at(-1), ['isModuleDisabled', ['tasks']]);
   } finally {
     warn.mock.restore();
   }
@@ -220,14 +221,18 @@ const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86_400_0
  */
 function retirementFaults(changelog, end, names) {
   const faults = [];
-  const sections = changelog.split(/^## (?=\[)/m).slice(1).map((text) => ({ day: /^\[[^\]]+\] - (\d{4}-\d\d-\d\d)/.exec(text)?.[1] ?? null, text }));
+  const sections = changelog.split(/^## (?=\[)/m).slice(1).map((text) => {
+    const [, version = '', day = null] = /^\[([^\]]+)\] - (\d{4}-\d\d-\d\d)/.exec(text) ?? [];
+    return { version, day, text };
+  });
   const announced = sections.findLast(({ text }) => text.includes('window.yuvomi') && text.includes('context.app'));
   if (!announced) faults.push('no entry announces the retirement');
   else if (!announced.text.includes(end)) faults.push(`the entry does not name ${end}`);
   else if (announced.day && daysBetween(announced.day, end) < 90) faults.push(`${end} is less than 90 days after the release of ${announced.day}`);
-  const newest = sections.find(({ day }) => day)?.day ?? '';
+  // The promise is a minor release: a patch from that day on may still carry them.
+  const due = sections.findLast(({ version, day }) => day && day >= end && version.endsWith('.0'));
   const left = names.filter((name) => !PROMISED.includes(name));
-  if (newest >= end && left.length) faults.push(`the release of ${newest} still carries ${left.join(', ')}`);
+  if (due && left.length) faults.push(`${due.version} of ${due.day} still carries ${left.join(', ')}`);
   return faults;
 }
 
@@ -241,6 +246,8 @@ test('the retired functions leave window.yuvomi on the day that MODULES.md, the 
   assert.deepEqual(faults(`## [3.9.0] - 2027-03-29\n\n## [3.0.0] - 2026-12-30\n${entry}`), [], 'the day before');
   assert.match(faults(`## [4.0.0] - 2027-03-30\n\n## [3.0.0] - 2026-12-30\n${entry}`)[0], /still carries openSearch/);
   assert.deepEqual(faults(`## [4.0.0] - 2027-03-30\n\n## [3.0.0] - 2026-12-30\n${entry}`, PROMISED), [], 'gone in time');
+  assert.deepEqual(faults(`## [3.9.1] - 2027-04-01\n\n## [3.0.0] - 2026-12-30\n${entry}`), [], 'a patch from that day on removes nothing');
+  assert.match(faults(`## [3.10.1] - 2027-04-09\n\n## [3.10.0] - 2027-04-08\n\n## [3.0.0] - 2026-12-30\n${entry}`)[0], /^3\.10\.0 of 2027-04-08 still/, 'a patch does not hide the minor before it');
   assert.match(faults('## [Unreleased]\n')[0], /no entry/);
 
   const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');

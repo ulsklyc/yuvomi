@@ -23,7 +23,9 @@ import { readFileSync } from './read-source.js';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 const { MODULE_KEYS } = await import('../server/scopes.js');
-const { PERMISSION_MODULES } = await import('../server/authorize/index.ts');
+const { PERMISSION_MODULES, PERMISSION_WIDGETS, permissionCatalog } = await import('../server/authorize/index.ts');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
+const { widgetLabel } = await import('../public/pages/dashboard/widgets.ts');
 const { KITCHEN_CHILD_IDS, KITCHEN_CHILD_LABEL_KEYS } = await import('../public/shell/module-order.ts');
 const { TOGGLEABLE_MODULES, normalizeMobileNavOrder } = await import('../server/settings/values.ts');
 const { MODULE_ICON } = await import('../public/nav-icons.ts');
@@ -89,6 +91,79 @@ test('admin-permissions.ts zeichnet jedes Permissions-Modul in seinem eigenen To
 
   assert.equal(dots.length, modules.length, 'je abweichendem Modul ein Punkt');
   assert.deepEqual(dots.map((style, i) => `${modules[i].key} ${style}`), modules.map(({ key }) => `${key} background:var(--module-${key})`), 'Module ohne eigenen Akzentpunkt in der Rechte-Verwaltung');
+});
+
+// --------------------------------------------------------------------------
+// Dashboard-Widgets: im Raster, sperrbar in den Rechten, benannt im Rechteblatt
+// --------------------------------------------------------------------------
+// Fehlt ein Widget in den Rechten, kann ein Admin es als einziges nicht sperren;
+// fehlt es im Rechteblatt, steht in seiner Zeile der rohe Slug (aus test-permissions).
+const EMPTY_RIGHTS = () => ({ data: { modules: {}, widgets: {}, capabilities: {} } });
+
+test('jedes Dashboard-Widget ist sperrbar und im Rechteblatt benannt', async () => {
+  assert.deepEqual([...WIDGET_IDS].sort(), PERMISSION_WIDGETS.map((w) => w.id).sort(), 'WIDGET_IDS (utils/dashboard-widgets.ts) und PERMISSION_WIDGETS (server/authorize/catalog.ts)');
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
+  const catalog = { ...permissionCatalog(), roles: ['parent'], members: [] };
+  const names = await drawnSheet(render, (path) => (path === '/permissions/catalog' ? { data: catalog } : EMPTY_RIGHTS()),
+    (container) => Object.fromEntries(container.querySelectorAll('select[data-group^="widget:"]').map((el) => [String(el.getAttribute('data-group')).slice('widget:'.length), String(el.getAttribute('aria-label'))])));
+  assert.deepEqual(Object.keys(names).sort(), [...WIDGET_IDS].sort(), 'je Widget eine Zeile');
+  // t() liefert hier den Schluessel; ohne Eintrag bleibt der Slug selbst stehen.
+  assert.deepEqual(Object.keys(names).filter((id) => !/^\w+(\.\w+)+$/.test(names[id])), [], 'Widgets, deren Zeile nur den Slug zeigt');
+  assert.equal(names.pantry, widgetLabel('pantry'), 'die Vorratskachel heisst im Rechteblatt wie im Dashboard');
+});
+
+test('das Widget eines Fremdmoduls heisst im Rechteblatt, wie das Modul es uebersetzt', async () => {
+  // Der Name steht unter der Modul-Id, dem Teil VOR dem Doppelpunkt der Widget-Id.
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
+  const catalog = {
+    roles: ['parent'], members: [], capabilities: [],
+    modules: [{ key: 'ext:demo-ext', label: 'Demo' }],
+    widgets: [{ id: 'demo-ext:summary', module: 'ext:demo-ext', labelKey: 'widget.summary', label: 'Summary' }],
+  };
+  // extension-i18n.ts nimmt die echte i18n (relativer Import), nicht den Stub des Loaders.
+  const { clearExtensionLocaleBundles, setExtensionLocaleBundles } = await import('../public/utils/extension-i18n.ts');
+  setExtensionLocaleBundles('demo-ext', { defaultLocale: 'en', trees: { en: { widget: { summary: 'Uebersicht' } } } });
+  try {
+    const name = await drawnSheet(render, (path) => (path === '/permissions/catalog' ? { data: catalog } : EMPTY_RIGHTS()),
+      (container) => container.querySelector('select[data-group="widget:demo-ext:summary"]')?.getAttribute('aria-label'));
+    assert.equal(name, 'Uebersicht');
+  } finally { clearExtensionLocaleBundles('demo-ext'); }
+});
+
+test('eine Wahl fuer ein Fremdmodul schickt seinen ganzen Schluessel (#1009)', async () => {
+  // Der Schluessel traegt selbst einen Doppelpunkt: `module:ext:demo-ext`,
+  // `widget:demo-ext:summary`. Am zweiten abgeschnitten wies der Server ihn ab.
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
+  const catalog = {
+    roles: ['parent'], members: [], capabilities: [],
+    modules: [{ key: 'ext:demo-ext', label: 'Demo' }],
+    widgets: [{ id: 'demo-ext:summary', module: 'ext:demo-ext', label: 'Uebersicht' }],
+  };
+  /** @type {any[]} */
+  const sent = [];
+  await withStage({}, async ({ doc }) => {
+    const container = doc.createElement('div');
+    doc.body.append(container);
+    hooks.__apiStub = apiStub({
+      get: (path) => (path === '/permissions/catalog' ? { data: catalog } : EMPTY_RIGHTS()),
+      put: (path, body) => { sent.push([path, body]); return { data: {} }; },
+    }).stub;
+    try {
+      await render(/** @type {any} */ (container));
+      await settle();
+      for (const [group, value] of [['widget:demo-ext:summary', 'none'], ['module:ext:demo-ext', 'read']]) {
+        const select = container.querySelector(`select[data-group="${group}"]`);
+        assert.ok(select, `${group} hat eine Zeile`);
+        select.value = value;
+        select.dispatchEvent({ type: 'change', bubbles: true });
+        await settle();
+      }
+    } finally { delete hooks.__apiStub; }
+  });
+  assert.deepEqual(sent, [
+    ['/permissions/role/parent', { modules: {}, widgets: { 'demo-ext:summary': 'none' }, capabilities: {} }],
+    ['/permissions/role/parent', { modules: { 'ext:demo-ext': 'read' }, widgets: { 'demo-ext:summary': 'none' }, capabilities: {} }],
+  ]);
 });
 
 // --------------------------------------------------------------------------
