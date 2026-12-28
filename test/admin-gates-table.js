@@ -118,6 +118,7 @@ export const ROWS = [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],
+    ['POST', '/users/:id/reactivate', `/users/${NO_ID}/reactivate`],
   ]),
   // --- server/index.js -------------------------------------------------------
   ...middlewareRows('server/index.js', '', ADMIN_REQUIRED, [
