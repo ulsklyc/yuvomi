@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Prontas para importar: {{ready}}, com erros: {{failed}}",
         "importResult": "Registros a importar: {{total}}; importados: {{imported}}; ignorados: {{skipped}}; erros: {{failed}}",
         "importLogLine": "Linha {{line}}: {{reason}}",
+        "importReasonAbove": "está acima da linha de cabeçalho",
         "importReasonColumns": "número de colunas incorreto",
         "importReasonDate": "não é possível ler a data",
         "importReasonAmount": "não é possível ler o valor",

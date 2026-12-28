@@ -2305,6 +2305,7 @@
         "importPreviewCount": "Готово до імпорту: {{ready}}, з помилками: {{failed}}",
         "importResult": "Записів для імпорту: {{total}}; імпортовано: {{imported}}; пропущено: {{skipped}}; помилок: {{failed}}",
         "importLogLine": "Рядок {{line}}: {{reason}}",
+        "importReasonAbove": "розташовано над рядком заголовків",
         "importReasonColumns": "неправильна кількість стовпців",
         "importReasonDate": "дату не вдалося прочитати",
         "importReasonAmount": "суму не вдалося прочитати",

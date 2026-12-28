@@ -2121,6 +2121,7 @@
         "importPreviewCount": "可匯入：{{ready}}，有錯誤：{{failed}}",
         "importResult": "待匯入紀錄：{{total}}；已匯入：{{imported}}；已略過：{{skipped}}；錯誤：{{failed}}",
         "importLogLine": "第 {{line}} 行：{{reason}}",
+        "importReasonAbove": "位於標題列上方",
         "importReasonColumns": "欄數不正確",
         "importReasonDate": "無法讀取日期",
         "importReasonAmount": "無法讀取金額",

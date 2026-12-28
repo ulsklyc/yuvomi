@@ -2121,6 +2121,7 @@
         "importPreviewCount": "İçe aktarmaya hazır: {{ready}}, hatalı: {{failed}}",
         "importResult": "İçe aktarılacak kayıt: {{total}}; aktarılan: {{imported}}; atlanan: {{skipped}}; hata: {{failed}}",
         "importLogLine": "Satır {{line}}: {{reason}}",
+        "importReasonAbove": "başlık satırının üstünde",
         "importReasonColumns": "sütun sayısı yanlış",
         "importReasonDate": "tarih okunamıyor",
         "importReasonAmount": "tutar okunamıyor",

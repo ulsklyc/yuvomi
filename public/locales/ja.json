@@ -2121,6 +2121,7 @@
         "importPreviewCount": "取り込み可能: {{ready}}、エラーあり: {{failed}}",
         "importResult": "対象レコード: {{total}}、取り込み: {{imported}}、スキップ: {{skipped}}、エラー: {{failed}}",
         "importLogLine": "{{line}}行目: {{reason}}",
+        "importReasonAbove": "見出し行より上にあります",
         "importReasonColumns": "列の数が違います",
         "importReasonDate": "日付を読み取れません",
         "importReasonAmount": "金額を読み取れません",

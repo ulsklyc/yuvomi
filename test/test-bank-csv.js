@@ -517,7 +517,7 @@ test('a wide account line and opening balance above the header are passed over (
   assert.equal(table.records.length, 1);
   assert.equal(table.records[0].line, 4);
   const { rows, failed } = mapRows(table, picked(table), none, 'EUR');
-  assert.deepEqual(failed, []);
+  assert.deepEqual(failed, [{ line: 2, problem: 'above', title: 'Opening balance' }], 'passed over, and said');
   assert.deepEqual(rows.map((r) => [r.date, r.title, r.amount]), [['2026-01-02', 'Shop', -3.5]]);
 
   // Same shape with comma and tab delimiters, German headers, and multiple wide preamble lines.
@@ -532,7 +532,7 @@ test('a wide account line and opening balance above the header are passed over (
     const t = readTable(text);
     assert.deepEqual(t.header, expectedHeader, name);
     const parsed = mapRows(t, picked(t), none, 'EUR');
-    assert.deepEqual(parsed.failed, [], name);
+    assert.deepEqual(parsed.failed.map((f) => f.problem), /balance|saldo/.test(text) ? ['above'] : [], name);
     assert.deepEqual(parsed.rows.map((r) => r.title), [expectedTitle], name);
   }
 });
@@ -579,7 +579,7 @@ test('repeated headers and subtotals mid-file do not drop bookings above them (#
   assert.deepEqual(t3.header, ['Date', 'Text', 'Amount']);
   const r3 = mapped(t3);
   assert.deepEqual(r3.rows.map((r) => r.title), ['Jan', 'Feb']);
-  assert.deepEqual(r3.failed.map((f) => [f.line, f.problem]), [[5, 'date']]);
+  assert.deepEqual(r3.failed.map((f) => [f.line, f.problem]), [[2, 'above'], [5, 'date']]);
 
   // Different-named monthly section headers sharing column names keep every month.
   const sections = 'January;Text;Amount\n2026-01-02;Jan;-1.00\nFebruary;Text;Amount\n2026-02-02;Feb;-2.00\n';
@@ -638,6 +638,33 @@ test('bookings above a repeated header stay, whatever the file ends in (#4022)',
     const table = readTable(lines.join('\n'), ';');
     assert.deepEqual([table.header.join(';'), table.records.length], [lines[0], kept], name);
   }
+});
+
+test('a booking above the chosen header is reported, never dropped in silence (#4022)', () => {
+  // From the shape alone these are the account line of #4022: a currency, one booking, a line in words.
+  for (const [lines, above] of /** @type {[string[], [number, string][]][]} */ ([
+    [['Date;Text;EUR', '2026-01-02;Shop 1;-3.50', 'Subtotal;January;carried', '2026-01-03;Shop 2;-4.00', '2026-01-04;Shop 3;-5.00'], [[2, 'Shop 1']]],
+    [['Account;DE00', 'Balance;1234.56', 'Date;Text;Amount', '2026-01-03;Shop 2;-4.00', '2026-01-04;Shop 3;-5.00'], []],
+  ])) {
+    const table = readTable(lines.join('\n'), ';');
+    const { rows, failed } = mapRows(table, { ...picked(table), date: 0, title: 1, amount: 2, dateFormat: 'iso', decimal: '.' }, none, 'EUR');
+    assert.deepEqual(rows.map((r) => r.title), ['Shop 2', 'Shop 3'], lines[0]);
+    assert.deepEqual(failed, above.map(([line, title]) => ({ line, problem: 'above', title })), lines[0]);
+  }
+});
+
+test('an account line below the header does not become the header (#4022)', () => {
+  const table = readTable('Datum;Text;Betrag\nGiro;Hauptkonto;EUR\n02.01.2026;Miete;-800,00\n03.01.2026;Laden;-3,50\nSpar;Tagesgeld;EUR\n02.01.2026;Zins;1,00', ';');
+  assert.deepEqual(table.header, ['Datum', 'Text', 'Betrag']);
+  assert.deepEqual(mapRows(table, { ...picked(table), date: 0, dateFormat: 'dmy', decimal: ',' }, none, 'EUR').rows.map((r) => r.title), ['Miete', 'Laden', 'Zins']);
+});
+
+test('lines with a date and an unreadable amount above the chosen header are reported too (#4022)', () => {
+  const lines = ['Datum;Text;Betrag', '02.01.2026;Miete;800,00 S', '03.01.2026;Laden;3,50 S', 'Februar;Text;Betrag', '02.02.2026;Lohn;800,00 H', 'Kontostand;28.02.2026;100,00'];
+  const table = readTable(lines.join('\n'), ';');
+  const { rows, failed } = mapRows(table, { ...picked(table), date: 0, title: 1, amount: 2, dateFormat: 'dmy', decimal: ',' }, none, 'EUR');
+  const said = [...rows, ...failed].map((r) => r.title);
+  for (const title of ['Miete', 'Laden', 'Lohn']) assert.ok(said.includes(title), title);
 });
 
 test('an amount with its currency is not taken for the description', () => {
@@ -778,7 +805,7 @@ test('property: no file throws, every record is a row or a failure, and rows kee
     for (const m of [last, any]) {
       if (missingChoices(m).length) continue;
       const { rows, failed } = mapRows(table, m, none, 'EUR');
-      assert.equal(rows.length + failed.length, table.records.length);
+      assert.equal(rows.length + failed.length, table.records.length + table.passedOver.length);
       imported += rows.length;
       for (const r of rows) {
         assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);

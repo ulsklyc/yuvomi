@@ -2398,6 +2398,7 @@
         "importPreviewCount": "جاهزة للاستيراد: {{ready}}، بها أخطاء: {{failed}}",
         "importResult": "السجلات المطلوب استيرادها: {{total}}؛ المستوردة: {{imported}}؛ المتخطاة: {{skipped}}؛ الأخطاء: {{failed}}",
         "importLogLine": "السطر {{line}}: {{reason}}",
+        "importReasonAbove": "فوق صف العناوين",
         "importReasonColumns": "عدد أعمدة خاطئ",
         "importReasonDate": "تعذّرت قراءة التاريخ",
         "importReasonAmount": "تعذّرت قراءة المبلغ",

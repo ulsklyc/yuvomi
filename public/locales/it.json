@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Pronte da importare: {{ready}}, con errori: {{failed}}",
         "importResult": "Record da importare: {{total}}; importati: {{imported}}; saltati: {{skipped}}; errori: {{failed}}",
         "importLogLine": "Riga {{line}}: {{reason}}",
+        "importReasonAbove": "si trova sopra la riga di intestazione",
         "importReasonColumns": "numero di colonne errato",
         "importReasonDate": "data illeggibile",
         "importReasonAmount": "importo illeggibile",

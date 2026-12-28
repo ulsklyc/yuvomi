@@ -2140,6 +2140,7 @@
         "importPreviewCount": "Handa nang i-import: {{ready}}, may error: {{failed}}",
         "importResult": "Mga record na i-import: {{total}}; na-import: {{imported}}; nilaktawan: {{skipped}}; error: {{failed}}",
         "importLogLine": "Linya {{line}}: {{reason}}",
+        "importReasonAbove": "nasa itaas ng hanay ng mga pamagat",
         "importReasonColumns": "maling bilang ng column",
         "importReasonDate": "hindi mabasa ang petsa",
         "importReasonAmount": "hindi mabasa ang halaga",

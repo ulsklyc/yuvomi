@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Prêtes à importer : {{ready}}, en erreur : {{failed}}",
         "importResult": "Enregistrements à importer : {{total}} ; importés : {{imported}} ; ignorés : {{skipped}} ; erreurs : {{failed}}",
         "importLogLine": "Ligne {{line}} : {{reason}}",
+        "importReasonAbove": "se trouve au-dessus de la ligne d’en-tête",
         "importReasonColumns": "nombre de colonnes incorrect",
         "importReasonDate": "date illisible",
         "importReasonAmount": "montant illisible",

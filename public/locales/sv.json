@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Klara att importera: {{ready}}, med fel: {{failed}}",
         "importResult": "Poster att importera: {{total}}; importerade: {{imported}}; överhoppade: {{skipped}}; fel: {{failed}}",
         "importLogLine": "Rad {{line}}: {{reason}}",
+        "importReasonAbove": "står ovanför rubrikraden",
         "importReasonColumns": "fel antal kolumner",
         "importReasonDate": "datumet går inte att läsa",
         "importReasonAmount": "beloppet går inte att läsa",
