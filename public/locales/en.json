@@ -986,6 +986,7 @@
         "addIngredient": "Add ingredient",
         "ingredientNamePlaceholder": "Ingredient",
         "ingredientQtyPlaceholder": "Quantity",
+        "ingredientQtyExample": "e.g. 500 g",
         "ingredientCategoryLabel": "Category",
         "ingredientCategoryDefault": "Miscellaneous",
         "removeIngredient": "Remove ingredient",

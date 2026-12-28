@@ -986,6 +986,7 @@
         "addIngredient": "Hozzávaló hozzáadása",
         "ingredientNamePlaceholder": "Hozzávaló",
         "ingredientQtyPlaceholder": "Mennyiség",
+        "ingredientQtyExample": "pl. 500 g",
         "ingredientCategoryLabel": "Kategória",
         "ingredientCategoryDefault": "Egyéb",
         "removeIngredient": "Hozzávaló eltávolítása",

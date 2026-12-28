@@ -986,6 +986,7 @@
         "addIngredient": "Ingrediënt toevoegen",
         "ingredientNamePlaceholder": "Ingrediënt",
         "ingredientQtyPlaceholder": "Hoeveelheid",
+        "ingredientQtyExample": "bijv. 500 g",
         "ingredientCategoryLabel": "Categorie",
         "ingredientCategoryDefault": "Overig",
         "removeIngredient": "Ingrediënt verwijderen",

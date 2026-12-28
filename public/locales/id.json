@@ -1005,6 +1005,7 @@
         "addIngredient": "Tambah bahan",
         "ingredientNamePlaceholder": "Bahan",
         "ingredientQtyPlaceholder": "Jumlah",
+        "ingredientQtyExample": "mis. 500 g",
         "ingredientCategoryLabel": "Kategori",
         "ingredientCategoryDefault": "Lainnya",
         "removeIngredient": "Hapus bahan",

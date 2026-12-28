@@ -986,6 +986,7 @@
         "addIngredient": "材料を追加",
         "ingredientNamePlaceholder": "材料",
         "ingredientQtyPlaceholder": "量",
+        "ingredientQtyExample": "例: 500 g",
         "ingredientCategoryLabel": "カテゴリ",
         "ingredientCategoryDefault": "その他",
         "removeIngredient": "材料を削除",

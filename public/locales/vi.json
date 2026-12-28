@@ -986,6 +986,7 @@
         "addIngredient": "Thêm nguyên liệu",
         "ingredientNamePlaceholder": "Nguyên liệu",
         "ingredientQtyPlaceholder": "Số lượng",
+        "ingredientQtyExample": "ví dụ: 500 g",
         "ingredientCategoryLabel": "Danh mục",
         "ingredientCategoryDefault": "Khác",
         "removeIngredient": "Xóa nguyên liệu",

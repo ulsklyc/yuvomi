@@ -986,6 +986,7 @@
         "addIngredient": "新增食材",
         "ingredientNamePlaceholder": "食材",
         "ingredientQtyPlaceholder": "數量",
+        "ingredientQtyExample": "例如：500 克",
         "ingredientCategoryLabel": "分類",
         "ingredientCategoryDefault": "其他",
         "removeIngredient": "移除食材",

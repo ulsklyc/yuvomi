@@ -1139,6 +1139,7 @@
         "addIngredient": "Добавить ингредиент",
         "ingredientNamePlaceholder": "Ингредиент",
         "ingredientQtyPlaceholder": "Количество",
+        "ingredientQtyExample": "напр. 500 г",
         "ingredientCategoryLabel": "Категория",
         "ingredientCategoryDefault": "Разное",
         "removeIngredient": "Удалить ингредиент",

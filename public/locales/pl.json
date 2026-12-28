@@ -1158,6 +1158,7 @@
         "addIngredient": "Dodaj składnik",
         "ingredientNamePlaceholder": "Składnik",
         "ingredientQtyPlaceholder": "Ilość",
+        "ingredientQtyExample": "np. 500 g",
         "ingredientCategoryLabel": "Kategoria",
         "ingredientCategoryDefault": "Inne",
         "removeIngredient": "Usuń składnik",

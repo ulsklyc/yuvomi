@@ -986,6 +986,7 @@
         "addIngredient": "सामग्री जोड़ें",
         "ingredientNamePlaceholder": "सामग्री",
         "ingredientQtyPlaceholder": "मात्रा",
+        "ingredientQtyExample": "जैसे 500 ग्राम",
         "ingredientCategoryLabel": "श्रेणी",
         "ingredientCategoryDefault": "विविध",
         "removeIngredient": "सामग्री हटाएं",

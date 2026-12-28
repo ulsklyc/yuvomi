@@ -1005,6 +1005,7 @@
         "addIngredient": "재료 추가",
         "ingredientNamePlaceholder": "재료",
         "ingredientQtyPlaceholder": "수량",
+        "ingredientQtyExample": "예: 500 g",
         "ingredientCategoryLabel": "카테고리",
         "ingredientCategoryDefault": "기타",
         "removeIngredient": "재료 제거",

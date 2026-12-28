@@ -1213,6 +1213,7 @@
         "addIngredient": "إضافة مكون",
         "ingredientNamePlaceholder": "المكون",
         "ingredientQtyPlaceholder": "الكمية",
+        "ingredientQtyExample": "مثال: 500 غ",
         "ingredientCategoryLabel": "الفئة",
         "ingredientCategoryDefault": "متنوعات",
         "removeIngredient": "إزالة المكون",

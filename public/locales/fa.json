@@ -1005,6 +1005,7 @@
         "addIngredient": "افزودن ماده",
         "ingredientNamePlaceholder": "ماده",
         "ingredientQtyPlaceholder": "مقدار",
+        "ingredientQtyExample": "مثلاً ۵۰۰ گرم",
         "ingredientCategoryLabel": "دسته",
         "ingredientCategoryDefault": "متفرقه",
         "removeIngredient": "حذف ماده",

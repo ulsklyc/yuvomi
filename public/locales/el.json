@@ -986,6 +986,7 @@
         "addIngredient": "Προσθήκη υλικού",
         "ingredientNamePlaceholder": "Υλικό",
         "ingredientQtyPlaceholder": "Ποσότητα",
+        "ingredientQtyExample": "π.χ. 500 g",
         "ingredientCategoryLabel": "Κατηγορία",
         "ingredientCategoryDefault": "Διάφορα",
         "removeIngredient": "Αφαίρεση υλικού",

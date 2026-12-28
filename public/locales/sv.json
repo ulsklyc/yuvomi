@@ -986,6 +986,7 @@
         "addIngredient": "Tillsätt ingrediens",
         "ingredientNamePlaceholder": "Ingrediens",
         "ingredientQtyPlaceholder": "Kvantitet",
+        "ingredientQtyExample": "t.ex. 500 g",
         "ingredientCategoryLabel": "Kategori",
         "ingredientCategoryDefault": "Övrigt",
         "removeIngredient": "Ta bort ingrediensen",

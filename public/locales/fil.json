@@ -1005,6 +1005,7 @@
         "addIngredient": "Magdagdag ng sangkap",
         "ingredientNamePlaceholder": "Sangkap",
         "ingredientQtyPlaceholder": "Dami",
+        "ingredientQtyExample": "hal. 500 g",
         "ingredientCategoryLabel": "Kategorya",
         "ingredientCategoryDefault": "Iba pa",
         "removeIngredient": "Alisin ang sangkap",

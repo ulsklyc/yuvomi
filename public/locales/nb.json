@@ -986,6 +986,7 @@
         "addIngredient": "Legg til ingrediens",
         "ingredientNamePlaceholder": "Ingrediens",
         "ingredientQtyPlaceholder": "Antall",
+        "ingredientQtyExample": "f.eks. 500 g",
         "ingredientCategoryLabel": "Kategori",
         "ingredientCategoryDefault": "Diverse",
         "removeIngredient": "Fjern ingrediens",

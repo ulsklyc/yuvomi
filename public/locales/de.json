@@ -1005,6 +1005,7 @@
         "addIngredient": "Zutat hinzufügen",
         "ingredientNamePlaceholder": "Zutat",
         "ingredientQtyPlaceholder": "Menge",
+        "ingredientQtyExample": "z. B. 500 g",
         "ingredientCategoryLabel": "Kategorie",
         "ingredientCategoryDefault": "Sonstiges",
         "removeIngredient": "Zutat entfernen",

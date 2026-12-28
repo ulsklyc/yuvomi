@@ -986,6 +986,7 @@
         "addIngredient": "Malzeme ekle",
         "ingredientNamePlaceholder": "Malzeme",
         "ingredientQtyPlaceholder": "Miktar",
+        "ingredientQtyExample": "örn. 500 g",
         "ingredientCategoryLabel": "Kategori",
         "ingredientCategoryDefault": "Çeşitli",
         "removeIngredient": "Malzemeyi kaldır",
