@@ -16,8 +16,7 @@
 .document-form,
 .document-viewer,
 .dms-results,
-.dms-result,
-.documents-context-menu {
+.dms-result {
   --module-accent: var(--active-module-accent, var(--module-documents));
 }
 

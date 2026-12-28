@@ -10,7 +10,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
-import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
+import { mayImportMealPlan, announceTransfer, nothingTransferredMessage, transferMessage } from '/utils/kitchen-transfer.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -20,7 +20,7 @@ import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
 import { reportError } from '../errors.ts';
 
-type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped' };
+type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped'; usual?: boolean };
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
@@ -65,9 +65,10 @@ export function openMealPlanImport(container: HTMLElement) {
       // preview:true nur, statt zu schreiben - der Dialog sagt, was passiert.
       const previewEl = panel.querySelector('#shopping-import-preview');
       // Je Name, nicht je Zeile, und mit dem Schluessel, nach dem der Server
-      // weglaesst: was hier abgewaehlt ist, bleibt es auch, wenn der Zeitraum
-      // sich aendert (#3792).
+      // weglaesst: was hier abgewaehlt oder fuer uebliche Zutaten wieder
+      // aktiviert ist, bleibt es auch, wenn der Zeitraum sich aendert (#3792).
       const leftOut = new Map<string, string>();
+      const included = new Map<string, string>();
       let previewRun = 0;
       let listDrawn = false;
       let noneChosen = false;
@@ -78,18 +79,29 @@ export function openMealPlanImport(container: HTMLElement) {
         listDrawn = true;
         draw(panel.querySelector('#shopping-import-items')!, choices.length ? html`
           <p class="form-hint" id="shopping-import-items-hint">${t('shopping.importMealsChoose')}</p>
-          <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => html`
+          <ul class="shopping-import-items" aria-labelledby="shopping-import-items-hint">${choices.map((item) => {
+            const key = ingredientMatchKey(item.name);
+            const checked = item.usual ? included.has(key) : !leftOut.has(key);
+            return html`
             <li><label class="shopping-import-row">
-              <input type="checkbox" .checked=${live(!leftOut.has(ingredientMatchKey(item.name)))} @change=${(event: Event) => {
-                if ((event.currentTarget as HTMLInputElement).checked) leftOut.delete(ingredientMatchKey(item.name));
-                else leftOut.set(ingredientMatchKey(item.name), item.name);
+              <input type="checkbox" .checked=${live(checked)} @change=${(event: Event) => {
+                const on = (event.currentTarget as HTMLInputElement).checked;
+                // One answer per name: another member may have marked it since the last preview.
+                leftOut.delete(key);
+                included.delete(key);
+                if (item.usual && on) included.set(key, item.name);
+                if (!item.usual && !on) leftOut.set(key, item.name);
                 return updatePreview();
               }}>
-              <span class="shopping-import-items__name">${item.name}</span>
+              <span class="shopping-import-items__name">${item.name}${item.usual ? html` <span class="shopping-import-items__usual">${t('shopping.usuallyAtHome')}</span>` : nothing}</span>
               ${item.quantity ? html`<span class="shopping-import-items__quantity">${item.quantity}</span>` : nothing}
-            </label></li>`)}</ul>` : nothing);
+            </label></li>`;
+          })}</ul>` : nothing);
       }
-      const excluded = () => (leftOut.size ? { exclude: [...leftOut.values()] } : {});
+      const selection = () => ({
+        ...(leftOut.size ? { exclude: [...leftOut.values()] } : {}),
+        ...(included.size ? { include: [...included.values()] } : {}),
+      });
       async function updatePreview() {
         const from = panel.querySelector('#shopping-import-from')?.value || '';
         const to = panel.querySelector('#shopping-import-to')?.value || '';
@@ -101,7 +113,7 @@ export function openMealPlanImport(container: HTMLElement) {
         previewRun += 1;
         const run = previewRun;
         try {
-          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true, ...excluded() });
+          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true, ...selection() });
           if (run !== previewRun) return;
           const items: PreviewItem[] = data.data?.items ?? [];
           drawItems(items);
@@ -109,6 +121,7 @@ export function openMealPlanImport(container: HTMLElement) {
           const added = Number(data.data?.added) || 0;
           const updated = Number(data.data?.updated) || 0;
           const skipped = Number(data.data?.skipped) || 0;
+          const usual = Number(data.data?.usual_skipped) || 0;
           const meals = Number(data.data?.meals) || 0;
           // Zwei Zahlachsen, eine Pluralmechanik: t() dekliniert nur über
           // `count`. Die Mahlzeiten-Angabe kommt deshalb als eigener, selbst
@@ -128,7 +141,8 @@ export function openMealPlanImport(container: HTMLElement) {
           if (skipped) parts.push(t(added || updated ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
           noneChosen = !added && !updated && items.some((item) => item.outcome !== 'skipped');
           if (noneChosen) previewEl.textContent = t('shopping.importMealsNoneChosen');
-          else previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
+          else if (transferred) previewEl.textContent = parts.join(' ');
+          else previewEl.textContent = usual ? nothingTransferredMessage({ usual }) : t('shopping.importMealsEmpty');
         } catch (err) {
           if (run !== previewRun) return;
           noneChosen = false;
@@ -151,15 +165,17 @@ export function openMealPlanImport(container: HTMLElement) {
         const modalContext = captureModalContext();
         try {
           const listId = state.activeListId;
-          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to, ...excluded() });
+          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to, ...selection() });
+          const usual = Number(data.data?.usual_skipped) || 0;
+          const skipped = Number(data.data?.skipped) || 0;
           if (!data.data?.transferred) {
             // Die Antwort steht dort, wo die Vorschau sie schon sagte.
-            if (previewEl) previewEl.textContent = t('shopping.importMealsEmpty');
+            if (previewEl) previewEl.textContent = usual ? nothingTransferredMessage({ usual }) : t('shopping.importMealsEmpty');
             return;
           }
           if (!data.data.added && !data.data.updated) {
             closeModal({ force: true, context: modalContext });
-            showToast(t('kitchen.transferAllPresent'), 'info');
+            showToast(nothingTransferredMessage({ skipped, usual }), 'info');
             return;
           }
           await reloadAfterSave(() => Promise.all([loadLists(), loadItems(state.activeListId)]));
@@ -176,7 +192,7 @@ export function openMealPlanImport(container: HTMLElement) {
           const listName = state.lists.find((l) => l.id === listId)?.name ?? '';
           announceTransfer({
             message: transferMessage('meals.transferSuccess', {
-              added: Number(data.data.added) || 0, updated: Number(data.data.updated) || 0, skipped: Number(data.data.skipped) || 0, list: listName,
+              added: Number(data.data.added) || 0, updated: Number(data.data.updated) || 0, skipped, usual, list: listName,
             }),
             addedIds: data.data.added_ids ?? [],
             ingredientIds: data.data.ingredient_ids ?? [],

@@ -81,7 +81,10 @@ export function editorAction(button: HTMLElement) {
   if (kind === 'pick-shift-icon') { pickShiftIcon(button); return; }
   if (kind === 'add-pattern-day-row') {
     const rows = button.closest('[data-day-group]')?.querySelector('.schedule-day-rows');
-    if (rows) draw(rows, dayRowHtml(Number(button.dataset.position), null, true), 'beforeend');
+    if (!rows) return;
+    draw(rows, dayRowHtml(Number(button.dataset.position), null, true), 'beforeend');
+    // The plus stands above the rows: what it added is the next thing to fill in.
+    rows.lastElementChild?.querySelector<HTMLElement>('select[data-day]')?.focus();
     return;
   }
   if (kind === 'remove-pattern-day-row') {

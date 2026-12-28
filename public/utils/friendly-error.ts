@@ -245,6 +245,12 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Ein abgeschlossenes Abo laesst sich nicht als bezahlt markieren (#2011).
   ['subscriptions_subscription_completed', 'subscriptions.errorSubscriptionCompleted'],
   ['subscriptions_no_exchange_rate', 'subscriptions.errorNoExchangeRate'],
+  // The earlier payments (#1056).
+  ['subscriptions_history_range', 'subscriptions.errorHistoryRange'],
+  ['subscriptions_history_not_past', 'subscriptions.errorHistoryNotPast'],
+  ['subscriptions_history_too_long', 'subscriptions.errorHistoryTooLong'],
+  ['subscriptions_history_too_many', 'subscriptions.errorHistoryTooMany'],
+  ['subscriptions_history_changed', 'subscriptions.errorHistoryChanged'],
   ['subscriptions_category_not_found', 'subscriptions.errorCategoryGone'],
   ['subscriptions_payment_method_not_found', 'subscriptions.errorPaymentMethodGone'],
   // Nicht die Kategorie, um die es geht, sondern die im Abo-Dialog GEWAEHLTE:
@@ -512,6 +518,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
   ['members_username_taken', 'settings.memberErrorUsernameTaken'],
   ['members_member_not_found', 'settings.memberErrorGone'],
+  ['account_already_active', 'settings.memberAlreadyActiveError'],
   ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
   ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
   // Home-Assistant-Bindung im Mitglieder-Dialog: die ID hat nicht 32 Hex-
@@ -588,6 +595,11 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Der Server hat geantwortet, fuehrt aber von https auf http.
   ['remote_redirect_refused', 'settings.remoteErrorRedirect'],
   ['remote_failed', 'settings.remoteErrorFailed'],
+  // The last run of a CalDAV account (#3530): one calendar or list was not read,
+  // or the run failed on this server and not at the remote one.
+  ['caldav_sync_failed', 'settings.caldavSyncFailed'],
+  ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
+  ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],
