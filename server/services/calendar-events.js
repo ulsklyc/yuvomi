@@ -14,6 +14,7 @@ import {
 import { legacyOccurrenceKeyFor } from './legacy-occurrence-key.js';
 import { personAvatarUrlSql } from './person-avatar.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { isEndBeforeStart } from '../../public/shared/date.ts';
 
 const DEFAULT_EXPANSION_ITERATIONS = 1000;
 export const MAX_EXPANSION_ITERATIONS = 100000;
@@ -352,6 +353,48 @@ export function occurrenceClock(event, householdZone = null) {
 export function seriesReadingZone(database, event) {
   if (!event?.tzid || event.all_day || hasExplicitZone(event.start_datetime)) return null;
   return householdTimeZone(database);
+}
+
+/**
+ * The form in which start and end of an event are compared: the household wall time that gets
+ * stored, to the minute; for an all-day event the date.
+ * @param {string|null|undefined} value
+ * @param {boolean} allDay
+ * @param {string} zone
+ * @returns {string|null}
+ */
+function comparableEventTime(value, allDay, zone) {
+  if (!value) return null;
+  const raw = String(value);
+  if (allDay) return raw.slice(0, 10);
+  if (hasExplicitZone(raw)) {
+    const wall = utcToWall(raw, zone);
+    if (wall) return `${wall.date}T${wall.time.slice(0, 5)}`;
+  }
+  return raw.slice(0, 16);
+}
+
+/**
+ * Would this write leave the event with its end before its start? The one rule of every route
+ * that writes an event or an occurrence, the same as in the dialog (`isEndBeforeStart`).
+ *
+ * `previous` is what is stored so far (null for a new event). Compared by value, not by what was
+ * sent: a client that sends the whole event back must still be able to rename one that was
+ * stored with its end before its start.
+ *
+ * @typedef {{ start_datetime?: string|null, end_datetime?: string|null, all_day?: boolean|number|null }} EventRange
+ * @param {EventRange} next
+ * @param {EventRange|null} previous
+ * @param {string} zone household time zone
+ * @returns {boolean}
+ */
+export function introducesEndBeforeStart(next, previous, zone) {
+  const allDay = Boolean(next.all_day);
+  const at = (/** @type {string|null|undefined} */ value) => comparableEventTime(value, allDay, zone);
+  const [start, end] = [at(next.start_datetime), at(next.end_datetime)];
+  if (previous && allDay === Boolean(previous.all_day)
+    && start === at(previous.start_datetime) && end === at(previous.end_datetime)) return false;
+  return start !== null && isEndBeforeStart(start, end);
 }
 
 // --------------------------------------------------------

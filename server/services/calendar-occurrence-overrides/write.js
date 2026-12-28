@@ -7,6 +7,7 @@
 import {
   dropInheritedEventReminders, eventAuthorId, fanOutEventReminders,
 } from '../event-reminder-fanout.js';
+import { introducesEndBeforeStart } from '../calendar-events.js';
 import {
   hasExplicitZone, householdTimeZone, storedToInstantMsPrecise,
 } from '../../utils/timezone.js';
@@ -23,11 +24,13 @@ import {
 } from './core.js';
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
-export function assertValidEffectiveInterval(values) {
-  if (!values.end_datetime) return;
-  const start = wallTimeMs(values.start_datetime);
-  const end = wallTimeMs(values.end_datetime);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+/**
+ * @param {import('../calendar-events.js').EventRange} values what the write would leave
+ * @param {import('../calendar-events.js').EventRange|null} previous what is stored so far
+ * @param {string} zone household time zone
+ */
+export function assertValidEffectiveInterval(values, previous, zone) {
+  if (introducesEndBeforeStart(values, previous, zone)) {
     throw new CalendarOccurrenceError(
       'end_datetime must not precede the effective start_datetime.',
       { status: 400, code: 'invalid_occurrence_interval' },
@@ -394,7 +397,7 @@ export function upsertOccurrenceOverride(database, {
     const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
     const { master, base, forms, existing } = slot;
     const materialized = materializeScalarChanges(slot.current, changes);
-    assertValidEffectiveInterval(materialized);
+    assertValidEffectiveInterval(materialized, slot.current, householdTimeZone(database));
     const people = effectiveAssignmentState(database, slot, assignments);
     const files = effectiveAttachmentState(slot, attachment, createAttachment);
     const remindersWereOwned = slot.existingFields.includes('reminders');

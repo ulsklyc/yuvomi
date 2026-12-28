@@ -195,6 +195,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **A whole series that begins in the hour a clock change repeats can be saved** (#4051). Setting an
+  end such as 03:00 on a later occurrence of a series from 02:30 was refused as lying before the
+  start. The occurrence routes now use the same end-before-start rule as `POST` and `PUT
+  /api/v1/calendar`: an end that is only the start day is accepted, and an occurrence already stored
+  with its end before its start can be renamed. An appointment sent with `Z` or an offset whose end
+  reads earlier than its start on the household clock is still refused: that clock cannot say which
+  of the two passes of the hour is meant.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
