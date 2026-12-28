@@ -21156,7 +21156,7 @@ const ALIAS_PENDING = new Set([
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
   // The two fields of a comment: always .input, unseen while the component set className.
-  '../public/components/task-detail/comments.ts',
+  '../public/components/comments/thread.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {

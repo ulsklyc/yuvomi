@@ -416,6 +416,26 @@ A task and its sub-steps saved under a name, to make new tasks from. A template 
 
 **Using it** (`POST /api/v1/tasks/templates/:id/tasks`) creates an open task and its sub-steps in one transaction, without due date or assignee, with the household's default points and the category `misc` (or the first one, if the household deleted it). `visibility` and `locked` come from the request; from a private template the task is private whatever it says. `sync_target` is checked as in `POST /api/v1/tasks` and applies to the task, not its sub-steps. The app sends the caller's personal defaults (below), the reminder list only while `GET /tasks/sync-targets` offers it.
 
+### Comments on records (migration v317, #3799)
+One table for the conversation at a record, starting with calendar events. Task and expense comments
+keep their own tables.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| entity_type | TEXT | `calendar_event` / `budget_entry` / `document`, NOT NULL |
+| entity_id | INTEGER | the record; no foreign key, a trigger removes the comments of a deleted event |
+| user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| comment | TEXT | NOT NULL, max 5000 characters |
+| created_at | TEXT | ISO 8601, default now |
+| updated_at | TEXT | NULL until someone edits |
+| held_key, held_at | TEXT | a Google event that left one calendar and may return from another |
+
+API: `GET/POST /api/v1/calendar/{id}/comments`, `PATCH/DELETE /api/v1/calendar/{id}/comments/{commentId}`.
+Rights, mentions and undo as for task comments; who may see the event may read them. A recurring event
+has one thread for the series. Nothing is written to a synced calendar. A synced event that is deleted
+loses its comments. A Google event that moves to another calendar keeps them if the whole household
+could see it.
+
 ### Task Comments (migration v149, #734)
 A conversation about a task, next to the task. Modelled on `expense_comments` (v44), which answers the
 same question for a shared expense.
@@ -1756,7 +1776,7 @@ Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud,
 | created_at | TEXT | ISO 8601 |
 | last_sync | TEXT | ISO 8601, nullable |
 | reminders_discovered_at | TEXT | ISO 8601, nullable (migration v125) - `NULL` means no reminder-list discovery has run for this account yet |
-| last_sync_error_reason, _params, _at | TEXT | How the last calendar run ended, nullable: case, its parameters as JSON, time (migration v316, #3530). `NULL`: clean |
+| last_sync_error_reason, _params, _at | TEXT | How the last calendar run ended, nullable: case, its parameters as JSON, time (migration v318, #3530). `NULL`: clean |
 | last_reminders_error_reason, _params, _at | TEXT | The same for the reminder run |
 | UNIQUE | | (caldav_url, username) |
 
@@ -6615,7 +6635,9 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   every check, since checked rows sort last); a list someone else renamed or deleted updates the
   tab row, and a deleted active list hands over to the first remaining one. The mechanism is two-layered: a per-list change
   counter (`shopping_list_changes`) that database triggers bump on every insert/update/delete of
-  `shopping_items` (both lists when an item moves) and on a list rename, so no writer has to
+  `shopping_items` (both lists when an item moves), on a list rename and, for every list with an
+  unpriced item of that name, on a changed purchase (migration v316, #3280: its estimate follows
+  the purchase history), so no writer has to
   announce itself; and `GET /api/v1/shopping/versions`, which the page polls every 10 s while
   the tab is visible and immediately on `visibilitychange`/`focus`, reloading only a list whose
   number moved - through the same items request it used to open the list, so there is still one
@@ -6625,7 +6647,8 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   router's abort signal (#976). Own edits cost no reload: the item write routes answer with
   `list_change: { list_id, before, after }`, and the page advances its mark when `before` is the
   version it last saw - if someone else wrote in between, `before` differs and the next poll
-  reloads. The items answer carries `version`, and the page hands it to the feed as the state it
+  reloads. Where the write also moved the estimate of another item of the list, the answer says
+  `estimates_moved` and the page reloads (#3280). The items answer carries `version`, and the page hands it to the feed as the state it
   holds (`hold`): on open, the versions poll and the items request run side by side and neither
   order is the safe one, so the mark becomes whatever the page actually loaded - a lower value
   makes the next poll reload the change that fell between the two answers, a higher one saves a
@@ -6877,6 +6900,7 @@ Responsive grid with colored sticky notes. Phones use one readable column; wider
 - Pin → appears at top + on dashboard
 - Creator shown (profile photo if set, else coloured avatar with initials)
 - Markdown rendering: the card renders the full set the editor toolbar offers — headings (`#`–`###`), ordered/unordered lists, checklists (`- [ ]` / `- [x]`), blockquotes, dividers, inline code, links (safe schemes only), **bold**, *italic*, ~~strikethrough~~, and underline. Shared renderer (`renderMarkdownLight`), so the dashboard pinboard preview shows the same formatting
+- **Nested lists and code blocks (#3794):** bulleted, numbered and checklist items nest in each other up to four levels. Two columns more indent than the list above is one level deeper (a tab reaches the next multiple of four); an item indented past the fourth level stays on it. A blank line ends a list, nested or not. Lines between two ``` fences are a code block: nothing in it is read as Markdown, the language behind the opening fence is dropped, and an unclosed fence runs to the end of the note. A code block ends a list. The stored text is never changed by any of this
 - **Shared formatting toolbar (#731):** the toolbar above the content field is `.md-toolbar`, a shared component (`public/utils/markdown-toolbar.ts`, `public/styles/markdown-toolbar.css`) rather than part of this module, because task notes carry the same one. Its labels live under `markdown.*` for the same reason. The placeholder text a button inserts on an empty selection — `Text`, `Code`, `Link text`, `url` — is translated: it lands in the note itself, so it is interface text like any other
 - **Tappable checklists (#704):** a rendered `- [ ]` box is a real control on the card and in the reader, not decoration. Ticking one rewrites exactly its own source line via `PATCH /api/v1/notes/:id/check`, so two members ticking different items in the same minute both keep their tick — a full-body `PUT` would have let the later save drop the earlier one silently. The box is addressed by the source line number the renderer leaves on it (`data-md-line`), never by its text, because two items reading "Milk" are otherwise indistinguishable; the client sends the line it saw as `expect`, and a mismatch is answered with `409` instead of a tick in the wrong row. The renderer keeps the inert `aria-hidden` box unless a caller opts in, so the dashboard — which shows a truncated excerpt whose line numbers are not the note's — stays decorative, and so does the reader while the editor holds unsaved text. The box names itself after its item (markers stripped) rather than wrapping it: an item may contain a link, and an `<a>` inside a `<button>` is not valid HTML. The route states a target rather than a toggle, so a repeated request is a no-op rather than a second flip - relevant because `PATCH` is deliberately outside the `Idempotency-Key` mechanism (see [Retry-safe writes](#retry-safe-writes-idempotency-key-822))
 - Reader mode (v1.25.0): opening an existing note shows a rendered Markdown reader by default; a Read/Edit toggle (segmented control) switches to the editor and back within the same modal. New notes open directly in the editor. Both panes stay mounted, so the toggle never discards unsaved input and the reader reflects live edits. Cancel/Save are hidden in read mode, while **Delete stays available in both modes (v1.36.0)** — previously the whole footer disappeared, leaving an opened note without a single object action

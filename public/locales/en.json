@@ -4264,7 +4264,7 @@
         "logPortionsInvalid": "Enter from 0.01 to 99 portions.",
         "logSuccess": "{{name}} logged as eaten",
         "logNeedsServings": "Edit the recipe and enter how many servings it makes first.",
-        "logNeedsServingsSource": "Enter how many servings the recipe makes in {{provider}} first.",
+        "logNeedsServingsSource": "In {{provider}}, first enter how many servings the recipe makes.",
         "servingsInvalid": "A whole number from 1 to 99.",
         "moreDetailsHint": "Nutrition, notes, image, link",
         "servingsTimes": "× {{value}}",
