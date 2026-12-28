@@ -2799,6 +2799,7 @@
         "feedExportRegenerateConfirmDetail": "Thiết bị và dịch vụ dùng liên kết cũ sẽ không nhận cập nhật nữa và, tuỳ ứng dụng, vẫn hiện trạng thái cuối hoặc không hiện gì cho tới khi nhập địa chỉ mới ở đó.",
         "feedExportDisableConfirm": "Tắt luồng? Các đăng ký hiện có sẽ không còn nhận được cập nhật.",
         "feedExportDisableConfirmDetail": "Liên kết lập tức không trả về gì nữa. Bật lại sau này sẽ tạo địa chỉ mới mà mọi người đăng ký phải tự nhập bằng tay.",
+        "feedEndReaderConfirmDetail": "Liên kết lập tức không trả về gì nữa. Bạn chỉ có quyền đọc nên không thể tự bật lại.",
         "feedExportHint": "Bất kỳ ai biết liên kết này đều có thể xem các sự kiện hiển thị của bạn. Chỉ chia sẻ với thiết bị của riêng bạn.",
         "feedExportShowAssignees": "Hiển thị người được giao trong tiêu đề",
         "feedExportShowAssigneesHint": "Thêm các thành viên gia đình được giao vào tiêu đề của mọi sự kiện mà nguồn cấp này xuất ra, ví dụ “Tiệc hồ bơi (Mẹ, Bố)”. Có hiệu lực ngay với các đăng ký hiện có.",

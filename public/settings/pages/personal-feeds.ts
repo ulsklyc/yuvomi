@@ -87,8 +87,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.feedExportSubscribe'),
       regenerate: () => t('settings.feedExportRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.feedExportDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: t('settings.feedExportDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.feedExportDisableConfirmDetail')) => confirmModal(t('settings.feedExportDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.feedExportRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.feedExportRegenerate'), detail: t('settings.feedExportRegenerateConfirmDetail') }),
   },
@@ -106,8 +106,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.feedExportSubscribe'),
       regenerate: () => t('settings.feedExportRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.feedExportDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: t('settings.feedExportDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.feedExportDisableConfirmDetail')) => confirmModal(t('settings.feedExportDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.feedExportRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.feedExportRegenerate'), detail: t('settings.feedExportRegenerateConfirmDetail') }),
   },
@@ -125,8 +125,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.inventoryFeedSubscribe'),
       regenerate: () => t('settings.inventoryFeedRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.inventoryFeedDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.inventoryFeedDisable'), detail: t('settings.inventoryFeedDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.inventoryFeedDisableConfirmDetail')) => confirmModal(t('settings.inventoryFeedDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.inventoryFeedDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.inventoryFeedRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.inventoryFeedRegenerate'), detail: t('settings.inventoryFeedRegenerateConfirmDetail') }),
   },
@@ -144,8 +144,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.cycleFeedSubscribe'),
       regenerate: () => t('settings.cycleFeedRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.cycleFeedDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.cycleFeedDisable'), detail: t('settings.cycleFeedDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.cycleFeedDisableConfirmDetail')) => confirmModal(t('settings.cycleFeedDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.cycleFeedDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.cycleFeedRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.cycleFeedRegenerate'), detail: t('settings.cycleFeedRegenerateConfirmDetail') }),
   },
@@ -163,8 +163,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.scheduleFeedSubscribe'),
       regenerate: () => t('settings.scheduleFeedRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.scheduleFeedDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.scheduleFeedDisable'), detail: t('settings.scheduleFeedDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.scheduleFeedDisableConfirmDetail')) => confirmModal(t('settings.scheduleFeedDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.scheduleFeedDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.scheduleFeedRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.scheduleFeedRegenerate'), detail: t('settings.scheduleFeedRegenerateConfirmDetail') }),
   },
@@ -182,8 +182,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.wasteFeedSubscribe'),
       regenerate: () => t('settings.wasteFeedRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.wasteFeedDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.wasteFeedDisable'), detail: t('settings.wasteFeedDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.wasteFeedDisableConfirmDetail')) => confirmModal(t('settings.wasteFeedDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.wasteFeedDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.wasteFeedRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.wasteFeedRegenerate'), detail: t('settings.wasteFeedRegenerateConfirmDetail') }),
   },
@@ -201,8 +201,8 @@ export const FEEDS = Object.freeze({
       subscribe: () => t('settings.feedExportSubscribe'),
       regenerate: () => t('settings.feedExportRegenerate'),
     },
-    confirmDisable: () => confirmModal(t('settings.feedExportDisableConfirm'),
-      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: t('settings.feedExportDisableConfirmDetail') }),
+    confirmDisable: (detail = t('settings.feedExportDisableConfirmDetail')) => confirmModal(t('settings.feedExportDisableConfirm'),
+      { danger: true, confirmLabel: t('settings.feedExportDisable'), detail: detail }),
     confirmRegenerate: () => confirmModal(t('settings.feedExportRegenerateConfirm'),
       { danger: true, confirmLabel: t('settings.feedExportRegenerate'), detail: t('settings.feedExportRegenerateConfirmDetail') }),
   },
@@ -318,7 +318,8 @@ async function loadFeed(host: HTMLElement, part: keyof typeof FEEDS) {
     const next = input.checked;
     // Aus heisst: der Link liefert sofort nichts mehr, und ein spaeteres An
     // erzeugt eine neue Adresse - dieselbe Rueckfrage wie der fruehere Knopf.
-    if (!next && !await feed.confirmDisable()) {
+    // A reader cannot switch it on again (#4101): the question says so.
+    if (!next && !await feed.confirmDisable(feed.mayIssue() ? undefined : t('settings.feedEndReaderConfirmDetail'))) {
       input.checked = true;
       return;
     }

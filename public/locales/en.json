@@ -2865,6 +2865,7 @@
         "feedExportRegenerateConfirmDetail": "Devices and services using the old link stop receiving updates and, depending on the app, either keep showing their last state or show nothing until the new address is entered there.",
         "feedExportDisableConfirm": "Disable the feed? Existing subscriptions will no longer receive updates.",
         "feedExportDisableConfirmDetail": "The link stops delivering anything immediately. Turning it back on later creates a new address that every subscriber has to enter by hand.",
+        "feedEndReaderConfirmDetail": "The link stops delivering anything immediately. You have read-only access, so you cannot turn it back on yourself.",
         "feedExportHint": "Anyone who knows this link can read your visible events. Only share it with your own devices.",
         "feedExportShowAssignees": "Show assigned people in the title",
         "feedExportShowAssigneesHint": "Adds the assigned family members to the title of every event this feed exports - e.g. “Pool party (Mom, Dad)”. Takes effect immediately for existing subscriptions.",

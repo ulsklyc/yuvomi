@@ -2865,6 +2865,7 @@
         "feedExportRegenerateConfirmDetail": "Els dispositius i els serveis que facin servir l'enllaç antic deixaran de rebre actualitzacions i, segons l'aplicació, o bé continuaran mostrant l'últim estat o bé no mostraran res fins que no s'hi indiqui l'adreça nova.",
         "feedExportDisableConfirm": "Vols desactivar el canal? Les subscripcions existents deixaran de rebre actualitzacions.",
         "feedExportDisableConfirmDetail": "L'enllaç deixa de servir res immediatament. Si el tornes a activar més endavant, es crearà una adreça nova que cada subscriptor haurà d'introduir manualment.",
+        "feedEndReaderConfirmDetail": "L'enllaç deixa de servir res immediatament. Només tens accés de lectura, així que no el podràs tornar a activar tu mateix.",
         "feedExportHint": "Qualsevol persona que conegui aquest enllaç pot llegir els teus esdeveniments visibles. Comparteix-lo només amb els teus dispositius.",
         "feedExportShowAssignees": "Mostra les persones assignades al títol",
         "feedExportShowAssigneesHint": "Afegeix els membres de la família assignats al títol de cada esdeveniment que exporta aquest canal (p. ex. «Festa a la piscina (mare, pare)»). S'aplica immediatament a les subscripcions existents.",

@@ -6051,11 +6051,13 @@ async function withFeedSection(part, level, data, fn) {
   const s = stage();
   /** @type {string[]} */
   const sent = [];
+  /** @type {string[]} */
+  const asked = [];
   let current = data;
   const api = apiStub({ get: async (path) => (path === '/waste/types' ? { data: [{ id: 1, name: 'Bio', color: '#16A34A' }] } : { data: current }) });
   const restoreHooks = installGlobals({
     __apiStub: { ...api.stub, delete: async (/** @type {string} */ path) => { sent.push(path); current = null; return { data: null }; } },
-    __confirmModal: async () => true,
+    __confirmModal: async (/** @type {string} */ _question, /** @type {{ detail: string }} */ { detail }) => { asked.push(detail); return true; },
     Event: PlainEvent,
   });
   const restore = () => { clearPermissions(); restoreHooks(); s.restore(); };
@@ -6065,7 +6067,7 @@ async function withFeedSection(part, level, data, fn) {
     s.doc.body.insertAdjacentHTML('beforeend', `<section data-part="${part}"></section>`);
     const section = s.doc.querySelector('section');
     await render(section);
-    await fn({ section, sent, settle, path: /** @type {any} */ (FEEDS)[part].path, one: (/** @type {string} */ selector) => section.querySelector(selector) });
+    await fn({ section, sent, asked, settle, path: /** @type {any} */ (FEEDS)[part].path, one: (/** @type {string} */ selector) => section.querySelector(selector) });
   });
   restore();
 }
@@ -6075,7 +6077,7 @@ test('#4101: with read access a feed that is on can be ended; renewing it and it
   assert.equal(Object.keys(FEEDS).length, 7, 'every personal feed');
   const data = { url: 'https://x.test/feed/x.ics', showAssignees: true, includeBirthdays: true, type_ids: null };
   for (const part of Object.keys(FEEDS)) {
-    await withFeedSection(part, 'read', data, async ({ section, sent, settle, path, one }) => {
+    await withFeedSection(part, 'read', data, async ({ section, sent, asked, settle, path, one }) => {
       const input = one('[data-feed-switch]');
       assert.equal(input.disabled, false, `${part}: the switch ends the address`);
       assert.ok(one('[data-feed-copy]'), `${part}: the address stays readable`);
@@ -6088,12 +6090,18 @@ test('#4101: with read access a feed that is on can be ended; renewing it and it
       input.dispatchEvent(new Event('change'));
       await settle(20);
       assert.deepEqual(sent, [path]);
+      assert.deepEqual(asked, ['settings.feedEndReaderConfirmDetail'], `${part}: the question promises no way back on`);
       assert.equal(one('[data-feed-switch]').disabled, true, `${part}: off, and switching on needs write access`);
       assert.equal(one('[data-feed-switch]').checked, false);
     });
-    await withFeedSection(part, 'write', data, async ({ section, one }) => {
+    await withFeedSection(part, 'write', data, async ({ section, sent, asked, settle, one }) => {
       assert.ok(one('[data-feed-regen]'), part);
       assert.ok([...section.querySelectorAll('input[role="switch"]')].every((el) => !el.disabled), part);
+      one('[data-feed-switch]').checked = false;
+      one('[data-feed-switch]').dispatchEvent(new Event('change'));
+      await settle(20);
+      assert.equal(sent.length, 1, part);
+      assert.match(asked[0], /DisableConfirmDetail$/, `${part}: with write access the question names the new address`);
     });
     await withFeedSection(part, 'write', null, async ({ one }) => assert.equal(one('[data-feed-switch]').disabled, false, part));
   }

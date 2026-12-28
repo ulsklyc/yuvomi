@@ -190,8 +190,9 @@ function moduleForPath(path) {
  *     who lost write access can still revoke a link they passed on. Ending
  *     only: `/regenerate` issues a new link and stays at `write`, and so do the
  *     options under the same path (`PUT /calendar/feed`). Exact paths without
- *     folding, as above. Sessions only: a token limited to modules is refused
- *     by the routes themselves (`refuseScopedCredential`).
+ *     folding, as above. Sessions only: a token limited to modules keeps its 403,
+ *     here with `read` and from the routes with `write`
+ *     (`refuseScopedCredential`).
  *
  * `pattern`/`flags` sind die Teile eines RegExp als Text, damit die Kopie im
  * Client vergleichbar bleibt; `methods: null` heisst jede Methode.
