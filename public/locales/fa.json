@@ -4494,7 +4494,7 @@
         "descriptionLabel": "توضیحات",
         "categoryLabel": "دسته",
         "fileLabel": "فایل",
-        "fileHint": "PDF، تصاویر، متن و فایل‌های Office تا {{size}} مگابایت.",
+        "fileHint": "PDF، تصاویر، متن، فایل‌های Office و OpenDocument تا {{size}} مگابایت.",
         "visibilityLabel": "نمایانی",
         "statusLabel": "وضعیت",
         "allowedMembersLabel": "اعضای مجاز",

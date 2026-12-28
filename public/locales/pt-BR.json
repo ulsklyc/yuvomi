@@ -4432,7 +4432,7 @@
         "descriptionLabel": "Descrição",
         "categoryLabel": "Categoria",
         "fileLabel": "Arquivo",
-        "fileHint": "PDF, imagens, texto e arquivos do Office de até {{size}} MB.",
+        "fileHint": "PDF, imagens, texto, arquivos do Office e OpenDocument de até {{size}} MB.",
         "visibilityLabel": "Visibilidade",
         "statusLabel": "Status",
         "allowedMembersLabel": "Membros com acesso",

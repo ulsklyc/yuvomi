@@ -4494,7 +4494,7 @@
         "descriptionLabel": "Mô tả",
         "categoryLabel": "Danh mục",
         "fileLabel": "Tệp",
-        "fileHint": "Tệp PDF, hình ảnh, văn bản và Office lên đến {{size}} MB.",
+        "fileHint": "Tệp PDF, hình ảnh, văn bản, Office và OpenDocument lên đến {{size}} MB.",
         "visibilityLabel": "Khả năng hiển thị",
         "statusLabel": "Trạng thái",
         "allowedMembersLabel": "Thành viên được phép",

@@ -4494,7 +4494,7 @@
         "descriptionLabel": "설명",
         "categoryLabel": "카테고리",
         "fileLabel": "파일",
-        "fileHint": "PDF, 이미지, 텍스트 및 오피스 파일 최대 {{size}}MB.",
+        "fileHint": "PDF, 이미지, 텍스트, 오피스 및 OpenDocument 파일 최대 {{size}}MB.",
         "visibilityLabel": "공개 범위",
         "statusLabel": "상태",
         "allowedMembersLabel": "허용된 구성원",
