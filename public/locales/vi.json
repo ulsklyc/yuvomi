@@ -2182,6 +2182,8 @@
         "tabsAriaLabel": "Các phần Cài đặt",
         "sectionContactSync": "Đồng bộ hóa Liên hệ",
         "sectionDesign": "Giao diện",
+        "largeTextLabel": "Chữ lớn hơn",
+        "largeTextHint": "Chỉ dành cho bạn, trên mọi thiết bị bạn đã đăng nhập.",
         "sectionAppName": "Tên ứng dụng",
         "sectionModules": "Các mô-đun",
         "modulesTitle": "Mô-đun đang hoạt động",

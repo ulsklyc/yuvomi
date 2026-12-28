@@ -14,7 +14,7 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { splitHooks } from '../state.ts';
+import { splitHooks, splitState } from '../state.ts';
 import { dialogBody, isSplitGuest, loadedGroupId, paymentParams, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, rejectSplitAmount } from './split-form.ts';
@@ -119,6 +119,7 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
         };
         const dialog = captureModalContext();
         await api.post(`/split-expenses/groups/${groupId}/settlements/${settlement.id}/budget-income`, payload);
+        splitState._onBudgetEntriesChange?.();
         const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await refreshDashboard();

@@ -2368,6 +2368,8 @@
         "tabAccount": "Учётная запись",
         "tabsAriaLabel": "Разделы настроек",
         "sectionDesign": "Внешний вид",
+        "largeTextLabel": "Крупный текст",
+        "largeTextHint": "Только для вас, на всех устройствах, где вы вошли в систему.",
         "sectionAppName": "Название приложения",
         "sectionShopping": "Покупки",
         "shoppingCategoriesLabel": "Категории покупок",

@@ -2231,6 +2231,8 @@
         "tabBackup": "مدیریت پشتیبان",
         "tabsAriaLabel": "بخش‌های تنظیمات",
         "sectionDesign": "طراحی",
+        "largeTextLabel": "متن بزرگ‌تر",
+        "largeTextHint": "فقط برای شما، در هر دستگاهی که وارد شده باشید.",
         "sectionAppName": "نام برنامه",
         "sectionModules": "ماژول‌ها",
         "modulesTitle": "ماژول‌های فعال",

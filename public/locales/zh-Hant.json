@@ -2180,6 +2180,8 @@
         "tabAccount": "帳戶",
         "tabsAriaLabel": "設定類別",
         "sectionDesign": "外觀",
+        "largeTextLabel": "放大文字",
+        "largeTextHint": "僅對你生效，適用於你登入的每一部裝置。",
         "sectionAppName": "應用名稱",
         "sectionShopping": "購物",
         "shoppingCategoriesLabel": "購物分類",

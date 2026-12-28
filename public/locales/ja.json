@@ -2180,6 +2180,8 @@
         "tabAccount": "アカウント",
         "tabsAriaLabel": "設定カテゴリー",
         "sectionDesign": "デザイン",
+        "largeTextLabel": "文字を大きくする",
+        "largeTextHint": "自分だけに適用され、サインインしているすべてのデバイスで有効です。",
         "sectionAppName": "アプリ名",
         "sectionShopping": "買い物",
         "shoppingCategoriesLabel": "買い物カテゴリー",

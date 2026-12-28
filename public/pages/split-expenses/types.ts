@@ -328,6 +328,7 @@ export interface SplitModuleState {
   _pendingPrefill: SplitPrefill | null;
   _statusTablist: ReturnType<typeof wireTablist> | null;
   _onAddableChange: (() => void) | null;
+  _onBudgetEntriesChange: (() => void) | null;
   _groupPickerOpen: boolean;
   _groupSearch: ReturnType<typeof wirePageSearch> | null;
   _activityGeneration: number;
@@ -339,4 +340,5 @@ export interface SplitRenderOptions {
   user?: SplitUser | null;
   embedded?: boolean;
   onAddableChange?: (() => void) | null;
+  onBudgetEntriesChange?: (() => void) | null;
 }
