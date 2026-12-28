@@ -31,6 +31,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { litDocument } = await import('./lit-document.mjs');
 
 // --------------------------------------------------------------------------
 // Ein Formular-Doppel
@@ -142,8 +143,13 @@ class FakeEl {
   focus() {}
 }
 
-// loadSyncTargets baut die Ziel-Optionen mit document.createElement.
-globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeEl(tag) };
+// loadSyncTargets baut die Ziel-Optionen mit document.createElement; der
+// Kommentar-Thread in openEventDetail (#3799) zeichnet mit lit-html.
+globalThis.document = globalThis.document ?? /** @type {any} */ ({
+  createElement: (/** @type {string} */ tag) => new FakeEl(tag),
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
+});
 
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
 // (components/user-multi-select.ts); der Loader stubt die Komponente, also
