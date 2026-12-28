@@ -168,7 +168,7 @@ test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it
   const bare = new Set(DRAWN.filter((m) => !framed.has(m.page) && !BEFORE_SHELL.test(m.page)).map((m) => m.page.replace(/^settings-.*/, 'settings')));
   assert.deepEqual([...bare].sort(), [...COMPOSITION_PENDING], 'a page behind the shell without a frame, or a migrated one still on the list');
   // The comparison alone would let the list grow with the page. Lower the number when a page moves (PAGE-011).
-  assert.ok(COMPOSITION_PENDING.length <= 3, `PAGE-011: ${COMPOSITION_PENDING.length} pages without a frame`);
+  assert.equal(COMPOSITION_PENDING.length, 3, `PAGE-011: ${COMPOSITION_PENDING.length} pages without a frame`);
   /** @type {Set<string>} */
   const wrong = new Set();
   let panels = 0;
