@@ -6588,7 +6588,9 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   every check, since checked rows sort last); a list someone else renamed or deleted updates the
   tab row, and a deleted active list hands over to the first remaining one. The mechanism is two-layered: a per-list change
   counter (`shopping_list_changes`) that database triggers bump on every insert/update/delete of
-  `shopping_items` (both lists when an item moves) and on a list rename, so no writer has to
+  `shopping_items` (both lists when an item moves), on a list rename and, for every list with an
+  unpriced item of that name, on a changed purchase (migration v313, #3280: its estimate follows
+  the purchase history), so no writer has to
   announce itself; and `GET /api/v1/shopping/versions`, which the page polls every 10 s while
   the tab is visible and immediately on `visibilitychange`/`focus`, reloading only a list whose
   number moved - through the same items request it used to open the list, so there is still one
@@ -6598,7 +6600,8 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   router's abort signal (#976). Own edits cost no reload: the item write routes answer with
   `list_change: { list_id, before, after }`, and the page advances its mark when `before` is the
   version it last saw - if someone else wrote in between, `before` differs and the next poll
-  reloads. The items answer carries `version`, and the page hands it to the feed as the state it
+  reloads. Where the write also moved the estimate of another item of the list, the answer says
+  `estimates_moved` and the page reloads (#3280). The items answer carries `version`, and the page hands it to the feed as the state it
   holds (`hold`): on open, the versions poll and the items request run side by side and neither
   order is the safe one, so the mark becomes whatever the page actually loaded - a lower value
   makes the next poll reload the change that fell between the two answers, a higher one saves a

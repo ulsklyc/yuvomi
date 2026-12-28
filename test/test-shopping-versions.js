@@ -375,6 +375,17 @@ test('a write that leaves the history as it was moves no other list (#3280)', as
   assert.equal(versionOf(other), before, 'no reload for an unchanged history, none for reading');
 });
 
+test('every purchase trigger finds its items through the index, not by reading all lists (#3280)', () => {
+  const triggers = /** @type {{ name: string, sql: string }[]} */ (db.prepare(
+    "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'shopping_purchases'").all());
+  assert.equal(triggers.length, 3);
+  for (const { name, sql } of triggers) {
+    const select = String(/SELECT DISTINCT[\s\S]*?(?=\s+ON CONFLICT)/.exec(sql)?.[0]).replace(/\b(NEW|OLD)\.item_name/g, "'Milch'");
+    const plan = /** @type {{ detail: string }[]} */ (db.prepare(`EXPLAIN QUERY PLAN ${select}`).all()).map((step) => step.detail).join('; ');
+    assert.match(plan, /SEARCH shopping_items USING (COVERING )?INDEX idx_shopping_items_unpriced_name/, `${name}: ${plan}`);
+  }
+});
+
 test('the name is compared as the estimate compares it: ASCII case only (#3280)', async () => {
   const shop = await newList('Umlaut');
   const other = await newList('Umlaut 2');
