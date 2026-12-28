@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { drawChartOnce } from '/utils/chart-motion.ts';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
@@ -18,7 +18,8 @@ import { vitalUnitText, vitalValueText, type VitalMetric } from '../format.ts';
 import { RANGE_LABELS, VITAL_RANGES, VITAL_SHEET_CHART, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { wireTablistKeys } from '../ui-parts.ts';
-import { vitals } from '../vitals-state.ts';
+import { vitals, vitalPeriodFailed, vitalPeriodReady } from '../vitals-state.ts';
+import { mountAreaLoadError } from '../common.ts';
 import { chartMarkup, readingTime } from './vital-chart.ts';
 import { openVitalModal } from '../dialogs/vital.ts';
 import type { VitalRow } from '../types.ts';
@@ -129,8 +130,8 @@ export function refreshVitalSheet() {
 
 export function vitalSheetMarkup(metric: VitalMetric) {
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
-  }) as unknown as VitalSeries;
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts,
+  });
   // Eine Metrik ohne jeden Wert (aus „Weitere Messwerte") hat keinen
   // Zeitraum, durch den man blaettern koennte - das Blatt sagt nur das, und
   // „Erfassen" im Kopf ist der Weg zum ersten Wert.
@@ -158,6 +159,16 @@ export function vitalSheetMarkup(metric: VitalMetric) {
 
 function renderVitalSheet(host: HTMLElement | null) {
   if (!host) return;
+  if (vitals.error) {
+    // The page behind shows the failed load; the sheet says the same.
+    mountAreaLoadError({ ...vitals, root: host }, 'vitals', () => healthHooks.retryVitals!());
+    return;
+  }
+  const failed = vitalPeriodFailed();
+  if (!vitalPeriodReady() && !failed) {
+    showVitalPeriodLoading(host, [host.querySelector('.health-vital-sheet__chart')]);
+    return;
+  }
   const metric = vitalMetric(vitals.sheetType) || VITAL_METRICS[0];
   // Der Fokus lag auf einem Knopf, den der Neuaufbau ersetzt - er kommt an
   // denselben Knopf zurueck statt auf <body>.
@@ -167,6 +178,8 @@ function renderVitalSheet(host: HTMLElement | null) {
       : active!.dataset?.sheetStep ? `[data-sheet-step="${active!.dataset.sheetStep}"]` : null)
     : null;
   draw(host, vitalSheetMarkup(metric));
+  const chart = host.querySelector<HTMLElement>('.health-vital-sheet__chart');
+  if (failed && chart) mountVitalPeriodError(chart);
   drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector<HTMLElement>('.health-chart__lines') });
   wireTablistKeys(host);
   attachSegmentIndicator(host.querySelector<HTMLElement>('.health-vital-sheet__ranges')!, { key: 'health-vital-sheet-range' });
@@ -193,6 +206,32 @@ function renderVitalSheet(host: HTMLElement | null) {
       const row = vitals.rows.find((r) => r.id === id);
       if (row) openVitalModal({ row, onClose: () => backToVitalSheet(metric.type) });
     }));
+}
+
+/**
+ * A period on its way: `controls` name it at once, so a second tap is no
+ * surprise, and `busy` (what still shows the period before) says it is loading.
+ * The next draw brings fresh nodes and ends both.
+ */
+export function showVitalPeriodLoading(controls: Element | null, busy: (Element | null)[]) {
+  if (!controls) return;
+  const label = controls.querySelector('.health-vitals__period');
+  if (label) label.textContent = vitalPeriodText(computeVitalSeries([], { type: VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }));
+  controls.querySelectorAll<HTMLElement>('.health-vitals__range').forEach((btn) => {
+    const on = btn.dataset.tabId === vitals.range;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-selected', String(on));
+    btn.setAttribute('tabindex', on ? '0' : '-1');
+  });
+  for (const el of busy) el?.setAttribute('aria-busy', 'true');
+}
+
+/** The load error of one period, in the place of its chart. */
+export function mountVitalPeriodError(host: HTMLElement) {
+  mountAreaLoadError({ ...vitals, root: host, error: vitals.periodError?.error }, 'vitals', () => {
+    vitals.periodError = null;
+    healthHooks.renderVitalsShell!();
+  });
 }
 
 /** Der Zeitraum ueber dem Diagramm; ein Tag mit Wochentag (#1699). */

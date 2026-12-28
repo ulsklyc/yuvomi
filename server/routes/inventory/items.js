@@ -112,16 +112,20 @@ function categoryTracksOdometer(key) {
   return db.get().prepare('SELECT tracks_odometer FROM inventory_categories WHERE key = ?').get(key)?.tracks_odometer === 1;
 }
 
+function findLocation(/** @type {number} */ id) {
+  return db.get().prepare('SELECT * FROM inventory_locations WHERE id = ?').get(id);
+}
+
 /**
  * Ortspfad fuer die Anzeige, z. B. "Keller · Regal 2" fuer einen Unterort,
  * "Garage" fuer einen Top-Ebene-Ort. NULL fuer ortlose Gegenstaende.
  */
-function locationPath(locationId) {
+function locationPath(locationId, find = findLocation) {
   if (locationId == null) return null;
-  const loc = db.get().prepare('SELECT * FROM inventory_locations WHERE id = ?').get(locationId);
+  const loc = find(locationId);
   if (!loc) return null;
   if (loc.parent_id == null) return loc.name;
-  const parent = db.get().prepare('SELECT name FROM inventory_locations WHERE id = ?').get(loc.parent_id);
+  const parent = find(loc.parent_id);
   return parent ? `${parent.name} · ${loc.name}` : loc.name;
 }
 
@@ -201,11 +205,13 @@ function loadItems({ category, locationId, status, q } = {}, budget, viewer) {
   const byItem = loadDocumentLinks(db.get(), { ...DOCS, ownerIds: rows.map((r) => r.id), viewer });
   const entriesByItem = loadLinkedEntriesForItems(rows.map((r) => r.id), budget);
   const datesByItem = loadTrackedDatesForItems(rows.map((r) => r.id));
+  const locations = new Map(db.get().prepare('SELECT * FROM inventory_locations').all().map((/** @type {{id: number}} */ l) => [l.id, l]));
+  const findLoaded = (/** @type {number} */ id) => locations.get(id);
   return rows.map((row) => {
     const linkedEntries = entriesByItem.get(row.id) || [];
     return {
       ...row,
-      location_path: locationPath(row.location_id),
+      location_path: locationPath(row.location_id, findLoaded),
       attachments: documentLinksOf(byItem, row.id, viewer),
       linked_entries: linkedEntries,
       linked_entries_total: computeTotal(linkedEntries),

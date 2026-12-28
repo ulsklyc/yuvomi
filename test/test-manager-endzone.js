@@ -49,7 +49,8 @@ const { __test: subscriptions } = /** @type {any} */ (await import('../public/pa
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
 const { sortableSet } = await import('../public/utils/sortable.ts');
-const { __test: family } = await import('../public/settings/pages/admin-family.ts');
+const { memberRow } = await import('../public/settings/pages/admin-family/members.ts');
+const { inviteRow } = await import('../public/settings/pages/admin-family/invites.ts');
 
 // ---------------------------------------------------------------------------
 // Lesen des Markups
@@ -355,38 +356,43 @@ const member = (id, name, extra = {}) => ({
 });
 
 test('Familie: Mitgliedszeile endet [Mehr][Griff], der Zeilentipp bearbeitet, Entfernen danger im Menue (R22 D13)', () => {
-  const row = family.memberHtml(member(2, 'Zoe', { birth_date: '2010-04-05', phone: '0170 1', email: 'z@x.de' }), 1, { orderable: true, aligned: true });
+  const row = markupOf(memberRow(member(2, 'Zoe', { birth_date: '2010-04-05', phone: '0170 1', email: 'z@x.de' }), 1, { orderable: true, aligned: true }));
   const zone = endzone(row);
   assertD10(zone, { sortable: true }, 'Mitglied');
   assert.deepEqual(zone, ['more', 'handle'], 'kein Stift neben Mehr und Griff');
   // Der Name ist der Knopf der Zeile: er traegt Bearbeiten, seine Flaeche deckt die Zeile (settings.css).
-  assert.match(row, /<button type="button" class="settings-member__name settings-member__open" data-edit-user="2" data-member-name aria-label="[^"]*Zoe[^"]*">Zoe<\/button>/);
+  assert.match(row, /<button type="button" class="settings-member__name settings-member__open" data-member-name data-edit-user="2" aria-label="[^"]*Zoe[^"]*">Zoe<\/button>/);
   assert.doesNotMatch(row, /edit-2|pencil/, 'kein Stift-Zeichen');
   // Der Geburtstag steht nicht in der Zeile, Telefon und Adresse schon.
   assert.doesNotMatch(row, /05\.04|2010|memberBirthday/);
   assert.match(row, /z@x\.de/);
   const items = menuItems(row);
-  assert.deepEqual(items.map((x) => x.action), ['remove-member']);
-  assert.ok(items[0].danger);
-  assert.match(items[0].tag, /data-delete-user="2"/);
+  assert.deepEqual(items.map((x) => x.action), ['reset-member-layout', 'remove-member']);
+  assert.ok(!items[0].danger);
+  assert.match(items[0].tag, /data-reset-layout="2"/);
   assert.match(items[0].tag, /data-name="Zoe"/);
+  assert.ok(items[1].danger);
+  assert.match(items[1].tag, /data-delete-user="2"/);
+  assert.match(items[1].tag, /data-name="Zoe"/);
   assert.doesNotMatch(row, /row-action--danger/);
 });
 
-test('Familie: die eigene Zeile haelt den Platz des Mehr-Knopfs frei, der Griff bleibt zuletzt', () => {
-  const row = family.memberHtml(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true });
-  assert.deepEqual(endzone(row), ['handle']);
+test('Familie: die eigene Zeile hat Layout zuruecksetzen im Mehr-Menue, der Griff bleibt zuletzt', () => {
+  const row = markupOf(memberRow(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true }));
+  assert.deepEqual(endzone(row), ['more', 'handle']);
+  assert.deepEqual(menuItems(row).map((x) => x.action), ['reset-member-layout']);
   assert.match(row, /data-edit-user="1"/, 'auch die eigene Zeile oeffnet per Tipp');
-  assert.ok(row.indexOf('settings-member__slot') < row.indexOf('settings-member__drag'), 'der freie Platz steht vor dem Griff');
-  // Ehemalig: kein Bearbeiten, der Platzhalter des Griffs am Ende.
-  const former = family.memberHtml(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true });
+  assert.ok(row.indexOf('popover-menu__trigger') < row.indexOf('settings-member__drag'), 'das Mehr-Menue steht vor dem Griff');
+  // Ehemalig: kein Bearbeiten, kein Layout-Zuruecksetzen, der Platzhalter des Griffs am Ende.
+  const former = markupOf(memberRow(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true }));
   assert.deepEqual(endzone(former), ['more']);
+  assert.deepEqual(menuItems(former).map((x) => x.action), ['remove-member']);
   assert.doesNotMatch(former, /data-edit-user/, 'Ehemalige lassen sich nicht bearbeiten');
   assert.ok(former.indexOf('popover-menu__trigger') < former.indexOf('settings-member__drag--none'));
 });
 
 test('Familie: Einladung widerrufen steht im Mehr-Menue (danger)', () => {
-  const row = family.inviteHtml({ id: 9, display_name: 'Oma', family_role: 'other', role: 'member', expires_at: '2026-12-01T00:00:00Z' });
+  const row = markupOf(inviteRow({ id: 9, display_name: 'Oma', family_role: 'other', role: 'member', expires_at: '2026-12-01T00:00:00Z' }));
   assert.deepEqual(endzone(row), ['more']);
   const items = menuItems(row);
   assert.deepEqual(items.map((x) => x.action), ['revoke-invite']);

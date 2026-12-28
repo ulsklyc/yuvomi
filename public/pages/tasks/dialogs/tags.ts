@@ -4,7 +4,8 @@
 
 import { html } from 'lit-html';
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, getLocale } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

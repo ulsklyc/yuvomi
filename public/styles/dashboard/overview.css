@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Dashboard-Shell + Today-Cockpit + Overview
  * Layout-Wurzel: vertikaler Stack aus Overview, Cockpit und Widget-Grid.
@@ -298,10 +298,10 @@
 }
 
 /* EINE FEINE LINIE JE STUNDE, auf der gewichteten Achse (D7): vor dem Knie
- * stehen die Linien enger - sie zeigen, dass die Vergangenheit gestaucht,
- * nicht weggelassen ist. Ein Hintergrund in gleichen Schritten (frueher je
- * Spur) kann das nicht; die Linien liegen als eigene Ebene unter den Spuren,
- * von der Achse bis zum Ende der letzten. */
+ * stehen die Linien enger - sie zeigen, dass die Vergangenheit gestaucht, nicht
+ * weggelassen ist. Ein Hintergrund in gleichen Schritten kann das nicht; die
+ * Linien liegen als eigene Ebene unter den Spuren, von der Achse bis zum Ende
+ * der letzten. */
 .today-timeline__grid {
   position: absolute;
   inset-block: var(--tl-axis) 0;
@@ -915,8 +915,8 @@
   border-top: none;
 }
 
-/* Rechts, so breit wie sein Text - auch der Aufklapp-Knopf, der sonst ueber
- * die ganze Breite lief und sein Chevron 1100px vom Wort entfernt trug. */
+/* Rechts, so breit wie sein Text - auch der Aufklapp-Knopf: ueber die ganze
+ * Breite stuende sein Chevron 1100px neben dem Wort. */
 .today-cockpit__foot > .today-cockpit__more {
   width: auto;
   margin-inline-start: auto;
@@ -1050,6 +1050,12 @@
   overflow-wrap: normal;
   word-break: normal;
   hyphens: manual;
+}
+
+/* Under larger text (#2886) one long word is wider than the column between seal
+ * and time on a narrow phone: it breaks instead of being cut off. */
+html[data-large-text] .today-cockpit-card__value {
+  overflow-wrap: break-word;
 }
 
 /* Modul-Label als ruhiger Untertitel (Footnote, Sekundaerfarbe) - nie versal,

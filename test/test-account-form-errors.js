@@ -8,14 +8,13 @@
  *           (`required`/`minlength` ohne `novalidate`).
  *        3. Das SMTP-Blatt speicherte Port 99999 und den Absender "keine-mail"
  *           und zeigte den englischen Text von nodemailer.
- *        Gemessen werden die reinen Regeln (als Programm), beim SMTP-Blatt auch ihre
- *        Verdrahtung; das Konto-Blatt selbst faehrt test:settings-account-browser.
+ *        Gemessen werden die reinen Regeln (als Programm); die Blaetter selbst fahren
+ *        test:settings-account-browser und test:settings-admin-sheets-browser.
  * Ausfuehren: npm run test:account-form-errors
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsLeafSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -28,7 +27,6 @@ const account = {
   ...await import('../public/settings/pages/personal-account/profile.ts'),
 };
 const { __test: smtp } = await import('../public/settings/pages/admin-email.ts');
-const smtpSrc = settingsLeafSource('../public/settings/pages/admin-email.ts');
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const keyIn = (key) => key.split('.').reduce((node, part) => node?.[part], de);
 
@@ -79,11 +77,41 @@ test('SMTP: der Test nennt den Fall in der Sprache der Seite, nie den Text von n
   }
   assert.equal(smtp.testFailureKey('__proto__'), 'email.testFailedUnknown');
   assert.equal(smtp.testFailureKey(undefined), 'email.testFailedUnknown');
-  assert.doesNotMatch(smtpSrc, /res\?\.error|error\?\.message/, 'der Text des Servers kam bis auf die Seite');
-  assert.match(smtpSrc, /error\?\.data\?\.reason === 'email_no_recipient'\) showNoRecipient\(\)/,
-    'ohne eigene Adresse verweist der Test auf Konto -> E-Mail');
-  assert.match(smtpSrc, /link\.href = ACCOUNT_PATH;/);
-  assert.match(smtpSrc, /const ACCOUNT_PATH = '\/settings\/personal\/account';/);
-  // Vor dem Speichern UND vor dem Test geprueft.
-  assert.equal((smtpSrc.match(/if \(!validate\(\)\) return;/g) ?? []).length, 2);
+});
+
+// #3311: die Verlaufskarte zeichnet sich auch dann neu, wenn gerade neue
+// Wiederherstellungscodes dastehen. Ein Screenreader soll dabei nur die
+// Statuszeile ansagen (leer, nicht ladbar), nie die bis zu 50 Zeilen.
+test('#3311: die Zeilen des Verlaufs stehen in keiner Live-Region, die Statuszeile schon', async () => {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const { signInChangesCard, renderSignInChanges } = await import('../public/settings/sign-in-changes.ts');
+  const { draw } = await import('../public/utils/lit-draw.ts');
+  const doc = new FakeDocument();
+  draw(/** @type {any} */ (doc.body), signInChangesCard());
+  const history = /** @type {any} */ (doc.querySelector('#sign-in-changes'));
+  const live = '[aria-live], [role="status"], [role="alert"], [role="log"]';
+  // Die Region muss vor ihrem Text da sein, sonst sagt ihn niemand an.
+  const status = doc.querySelector(live);
+  assert.ok(status, 'die Karte bringt eine Statuszeile mit');
+  const announced = () => [...doc.querySelectorAll(live)].map((region) => region.textContent.trim()).join('');
+  const show = async (/** @type {() => Promise<unknown>} */ get) => {
+    /** @type {any} */ (globalThis).__apiStub = { get };
+    await renderSignInChanges(history);
+  };
+  const row = { kind: 'password_changed', actor: 'self', device: 'Windows', changed_at: '2026-12-01T10:00:00Z' };
+  try {
+    await show(async () => ({ data: [] }));
+    assert.equal(announced(), 'signInChanges.empty');
+
+    await show(async () => ({ data: [row, row] }));
+    assert.match(history.textContent, /signInChanges\.password_changed/, 'die Zeilen stehen in der Karte');
+    assert.equal(announced(), '', 'mit Zeilen sagt die Karte nichts an');
+
+    await show(async () => { throw new Error('offline'); });
+    assert.equal(announced(), 'signInChanges.unavailable');
+    assert.doesNotMatch(history.textContent, /password_changed/, 'keine veralteten Zeilen neben der Absage');
+    assert.equal(doc.querySelector(live), status, 'die Region bleibt dieselbe');
+  } finally {
+    delete /** @type {any} */ (globalThis).__apiStub;
+  }
 });

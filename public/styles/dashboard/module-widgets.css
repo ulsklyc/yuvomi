@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Belohnungen-Widget: der eigene Weg zur Praemie
  *
@@ -576,7 +576,7 @@
   padding: var(--space-1h) var(--space-2h);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-warning) var(--tint-surface), transparent);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
   font-size: var(--type-secondary);
   font-weight: var(--font-weight-medium);
   align-self: flex-start;

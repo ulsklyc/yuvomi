@@ -5,6 +5,8 @@
 
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
+import { withTimeSuffix } from '/utils/date-format.ts';
+import { calendarMetaIconHtml } from './dates.ts';
 import { state } from './state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarTaskPriority, CalendarWasteOccurrence } from './state.ts';
 import { _dayIndex, eventsOnDay, passesPersonFilters } from './filters-model.ts';
@@ -17,7 +19,8 @@ import { scheduleEntriesOnDay, wasteOccurrencesOnDay } from './overlays.ts';
  */
 export function filterTasksForCalendar(tasks: CalendarTask[]): CalendarTask[] {
   return tasks.filter(
-    (t) => t.due_date && t.status !== 'done' && !t.archived_at
+    // Routines stay out of the calendar (#1713): they have their own tab in Tasks.
+    (t) => t.due_date && t.status !== 'done' && !t.archived_at && !t.is_routine
   );
 }
 
@@ -40,12 +43,24 @@ export function holidaysOnDay(dateStr: string): CalendarHoliday[] {
   });
 }
 
+/** Plain-text label for tooltips and accessible names; unchanged when a single region is configured. */
+export function holidayTitleText(h: CalendarHoliday): string {
+  return h.regions?.length ? `${h.name} (${h.regions.join(', ')})` : h.name;
+}
+
+/** Markup inside a holiday band: one region code stands before the name, where truncation spares it; several follow the name. */
+export function holidayLabelHtml(h: CalendarHoliday): string {
+  if (h.regions?.length !== 1) return `<span>${esc(holidayTitleText(h))}</span>`;
+  return `<span class="cal-holiday__region">${esc(h.regions[0])}</span><span>${esc(h.name)}</span>`;
+}
+
 /** Rendert einen read-only Task-Chip für Kalenderansichten. In der Monatsansicht
  *  (interactive:false) ist die Tageszelle selbst der Drill-in-Button; die Chips
  *  sind dort nur visuelles Signal und dürfen kein eigenes role/tabindex tragen -
  *  sonst entsteht ein fokussierbarer Button im Zellen-Button (Audit P1).
  *  icon:false lässt das Zeichen weg: die Monats-Bars sind nach Kanon
- *  icon-frei, Woche/Tag/Agenda behalten es als Termin/Aufgabe-Unterscheidung.
+ *  icon-frei, Woche/Tag behalten es als Termin/Aufgabe-Unterscheidung (die
+ *  Liste zeigt Zeilen, renderTaskRow).
  *  DAS ZEICHEN IST DER OFFENE RING (R23, Critique G1): hier stand
  *  `check-square`, ein abgehaktes Kaestchen - eine offene Aufgabe sah im
  *  Kalender erledigt aus. Der Kalender zeigt nur offene Aufgaben, also traegt
@@ -102,6 +117,26 @@ export function renderTaskChip(task: CalendarTask, { interactive = true, icon = 
     ${dot}
     <span>${label}${esc(timeStr)}</span>
   </div>`;
+}
+
+/**
+ * Die Zeile einer Aufgabe in Agenda und Tagesliste (#1466): dieselbe Zeile wie
+ * ein Termin, mit dem offenen Ring an der Stelle der Farbkante. Der Ring ist
+ * ein Zeichen (`--static`, fuer Screenreader stumm) und kein Haekchen - ein
+ * Tipp irgendwo auf die Zeile oeffnet die Aufgabe.
+ */
+export function renderTaskRow(task: CalendarTask, day: string): string {
+  const priority = task.priority || 'none';
+  const time = taskTimeLabel(task);
+  return `
+    <div class="list-row agenda-task" data-task-id="${task.id}" data-date="${esc(day)}" role="button" tabindex="0" aria-label="${esc(taskChipAriaLabel(task))}">
+      <span class="check-ring check-ring--static agenda-task__glyph" aria-hidden="true"></span>
+      <div class="agenda-task__body">
+        <div class="agenda-event__title">${priority !== 'none' ? `<span class="priority-dot priority-dot--${priority}" aria-hidden="true"></span>` : ''}<span>${esc(task.title)}</span></div>
+        ${time ? `<div class="agenda-event__meta"><span class="calendar-meta-item calendar-meta-item--time">${calendarMetaIconHtml('clock')}<span>${esc(withTimeSuffix(time))}</span></span></div>` : ''}
+      </div>
+    </div>
+  `;
 }
 
 /** What stands on one day: the rows the agenda and the phone month list show. */

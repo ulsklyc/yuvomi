@@ -189,22 +189,31 @@ class YuvomiDatepicker extends HTMLElement {
       if (!allow.test(e.key)) e.preventDefault();
     });
 
-    // Blur: normalise and mirror validity (min/max bounds included)
+    // Blur: normalise and mirror validity (min/max bounds included). Emits
+    // only when the ISO value or the validity actually CHANGE across the
+    // blur (#3453): a focus change with no typing (arrow-down into the
+    // calendar, a day click) blurred the field unchanged but still fired
+    // input+change with the stale value - any consumer that saves or
+    // reloads on change without comparing did that on a mere tab-out.
     sub.input.addEventListener('blur', () => {
+      const wasIso = sub.iso;
+      const wasInvalid = sub.wrap.classList.contains('is-invalid');
       const raw = sub.input.value.trim();
       const iso = parse(raw);
+      let nowInvalid: boolean;
       if (raw && (!iso || this._outOfRange(sub.kind, iso))) {
         sub.wrap.classList.add('is-invalid');
         sub.input.setAttribute('aria-invalid', 'true');
         sub.iso = '';               // out of bounds is not kept as valid
-        this._emit();
-        return;
+        nowInvalid = true;
+      } else {
+        sub.wrap.classList.remove('is-invalid');
+        sub.input.setAttribute('aria-invalid', 'false');
+        sub.iso = iso;
+        if (iso) sub.input.value = format(iso);
+        nowInvalid = false;
       }
-      sub.wrap.classList.remove('is-invalid');
-      sub.input.setAttribute('aria-invalid', 'false');
-      sub.iso = iso;
-      if (iso) sub.input.value = format(iso);
-      this._emit();
+      if (sub.iso !== wasIso || nowInvalid !== wasInvalid) this._emit();
     });
 
     // Live typing: keep the ISO value up to date without rewriting the display. Red comes

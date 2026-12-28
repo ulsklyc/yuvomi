@@ -33,8 +33,9 @@ import {
   cleanupStagedUpload,
   stageDocumentUpload,
 } from '../../../services/document-storage.js';
-import { markEventOutbound, flushOutbound, waitsForUpload } from '../../../services/calendar-outbound.js';
-import { uploadsLocalEvents } from '../../../services/apple-calendar.js';
+import { markEventOutbound, deletionTakesSeries, flushOutbound, waitsForUpload } from '../../../services/calendar-outbound.js';
+import { icloudRemovalRefusal, uploadsLocalEvents } from '../../../services/apple-calendar.js';
+import { afterAppleEdit } from '../../../services/icloud-removal.js';
 import { SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../../services/calendar-events.js';
 import { newNonMembers, nonMemberMessage } from '../../../services/household-members.js';
 import { documentViewer } from '../../../services/document-links.js';
@@ -69,8 +70,8 @@ import {
   ATTACHMENT_CHANGE_REFUSAL,
   caldavTarget,
   caldavTargetOffered,
-  googleTarget,
-  outlookTarget,
+  googleTargetOffered,
+  outlookTargetOffered,
   parseAssignedTo,
   setEventAssignments,
   serializeEvent,
@@ -178,6 +179,7 @@ function registerEventReadRoute(router: any) {
            -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,
@@ -206,13 +208,31 @@ function registerEventReadRoute(router: any) {
     if (!event) return sendEventGone(res);
     const database = db.get();
     const resolved = resolveProjectedEventRows(database, [event])[0];
-    res.json({ data: serializeEvent(resolved, {
-      viewer: documentViewer(req),
-      database,
-      actorId: getUserId(req),
-      isAdmin: isAdminRequest(req),
-    } as any) });
+    res.json({ data: {
+      ...serializeEvent(resolved, {
+        viewer: documentViewer(req),
+        database,
+        actorId: getUserId(req),
+        isAdmin: isAdminRequest(req),
+      } as any),
+      ...foreignOccurrenceFields(req, event),
+    } });
   });
+}
+
+/**
+ * A changed occurrence of a series in a synced calendar cannot be deleted on
+ * its own (queueEventDeletion refuses it). The app asks here before it offers
+ * the series instead, and gets the series only if this person may delete it.
+ */
+function foreignOccurrenceFields(req: any, event: any) {
+  const shared = getUserId(req) ? deletionTakesSeries(db.get(), event) : null;
+  if (!shared) return {};
+  const series = shared.seriesId === null ? null : loadVisibleEvent(shared.seriesId, req);
+  return {
+    foreign_series_occurrence: true,
+    foreign_series_id: series && mayEditEventNow(req, series) ? shared.seriesId : null,
+  };
 }
 
 function registerEventCreateRoute(router: any) {
@@ -257,8 +277,8 @@ function registerEventCreateRoute(router: any) {
       // Erst die Form, dann der Inhalt: ein Paar aus der eingeschalteten Auswahl (#1860).
       const vCaldavForm = caldavTarget(req.body);
       const vCaldav: any = vCaldavForm.error ? vCaldavForm : caldavTargetOffered(db.get(), vCaldavForm.value as any);
-      const vGoogle = googleTarget(req.body);
-      const vOutlook: any = outlookTarget(req.body);
+      const vGoogle = googleTargetOffered(db.get(), req.body);
+      const vOutlook: any = outlookTargetOffered(db.get(), req.body);
       const vLocalCalendar = validateCalendarId(db.get(), req.body.local_calendar_id);
       // Eine Person ohne Konto lief bis in den Fremdschluessel von
       // `event_assignments` (500); dieselbe Pruefung wie an den Vorkommen (#2810).
@@ -398,6 +418,7 @@ function registerEventCreateRoute(router: any) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,
              ${localCalendarColorSql()} AS local_calendar_color,
@@ -596,12 +617,12 @@ function eventUpdateFields(req: any, row: any, vAttachment: any) {
   if (vCaldav && !vCaldav.error) checks.push(caldavTargetOffered(db.get(), vCaldav.value, row));
   // Google-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
   const googleProvided = req.body.target_google_calendar_id !== undefined;
-  const vGoogle = googleProvided ? googleTarget(req.body) : null;
+  const vGoogle = googleProvided ? googleTargetOffered(db.get(), req.body, row) : null;
   if (vGoogle) checks.push(vGoogle);
   // Outlook-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
   const outlookProvided = req.body.target_outlook_account_id !== undefined
     || req.body.target_outlook_calendar_id !== undefined;
-  const vOutlook: any = outlookProvided ? outlookTarget(req.body) : null;
+  const vOutlook: any = outlookProvided ? outlookTargetOffered(db.get(), req.body, row) : null;
   if (vOutlook) checks.push(vOutlook);
   const localCalendarProvided = req.body.local_calendar_id !== undefined;
   if (localCalendarProvided && resolveLocalCalendarId(db.get(), row.id) === null) {
@@ -726,6 +747,26 @@ function eventUpdateTargets(row: any, { vCaldav, vGoogle, vOutlook, vLocalCalend
   };
 }
 
+/** Soll dieses Schreiben den Termin aus iCloud nehmen? Ein schon lokaler ist es bereits. */
+const leavesIcloud = (req: any, row: any) => req.body.remove_from_icloud === true && row.external_source === 'apple';
+
+/** `remove_from_icloud` gegen eine Zeile: eine Absage, oder null. */
+function icloudRemovalCheck(req: any, database: any, row: any) {
+  if (!leavesIcloud(req, row)) return null;
+  if (normalizeVisibility(req.body.visibility, row.visibility) === 'all') {
+    return refuse((r) => r.status(400).json({
+      error: 'remove_from_icloud: an event everyone sees would be uploaded again.', code: 400, reason: 'calendar_icloud_removal_needs_visibility',
+    }));
+  }
+  const refusal = icloudRemovalRefusal(database, row);
+  if (!refusal) return null;
+  return refuse((r) => r.status(409).json(refusal === 'part-of-series' ? {
+    error: 'This occurrence shares its iCloud entry with its series and cannot be removed alone.', code: 409, reason: 'calendar_icloud_part_of_series',
+  } : {
+    error: 'There is no way to this event in iCloud: no connection is set up, or its entry is not known.', code: 409, reason: 'calendar_icloud_not_connected',
+  }));
+}
+
 /** Die ganze Pruefung gegen eine Zeile: die Werte fuer das Schreiben oder eine Absage. */
 function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const { req, database, recurrence_rule, all_day, replacementRequested, removalRequested } = input;
@@ -763,7 +804,13 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
     recurrence_rule: regelDanach,
   }, zoneOpts.zone);
 
-  const targets = eventUpdateTargets(row, fields);
+  const removalRefusal = icloudRemovalCheck(req, database, row);
+  if (removalRefusal) return removalRefusal;
+  // Aus iCloud entfernt, wird die Zeile lokal, und ein Ziel gaelte wieder. Nur
+  // eines, das diese Anfrage nennt - kein altes, das an ihr bisher ruhte.
+  const targets = eventUpdateTargets(leavesIcloud(req, row) ? {
+    local_calendar_id: row.local_calendar_id,
+  } : row, fields);
   if (fields.localCalendarProvided && (targets.caldavAccountId || targets.googleTargetId)) {
     return refuse((r) => r.status(400).json({ error: 'Choose either a sync target or a local calendar.', code: 400 }));
   }
@@ -986,6 +1033,7 @@ function applyEventUpdate(
     previous: { visibility: stored.visibility },
     attachmentSet: replacementRequested,
   });
+  afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
   return stored;
 }
 
@@ -1073,6 +1121,7 @@ function loadUpdatedEvent(id: number) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,
              ${localCalendarColorSql()} AS local_calendar_color,
@@ -1194,8 +1243,12 @@ function registerEventUpdateRoute(router: any) {
 
       // Ein lokaler Termin, der erst jetzt ein Sync-Ziel bekam oder noch auf
       // seinen Upload wartet, geht ebenfalls sofort hinauf (#2565).
-      if (pending || waitsForUpload(updated)) {
+      const leaving = leavesIcloud(req, rowBeforeWrite ?? event);
+      if (pending || waitsForUpload(updated) || leaving || req.body.remove_from_icloud === false) {
         flushOutbound()
+          // Erst wenn iCloud ihn hergegeben hat, wartet er auf den Upload zu
+          // einem Ziel, das diese Anfrage nennt.
+          .then(() => (leaving && waitsForUpload(loadUpdatedEvent(id)) ? flushOutbound() : null))
           .catch((e) => log.warn('Änderung vorgemerkt, Sofortversuch fehlgeschlagen:', e.message));
       }
     } catch (err) {

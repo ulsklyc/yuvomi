@@ -135,7 +135,7 @@ const GRID_PRESS_SLOP = 10;
  * ANGELEGT WIRD BEIM LOSLASSEN, und das `touchend` wird verworfen: das
  * Formular geht sonst unter dem Finger auf, und der Klick, den der Browser dem
  * Loslassen nachschickt, landete auf dem Hintergrund des neuen Blatts - der
- * schliesst es (components/modal.js).
+ * schliesst es (components/modal/).
  *
  * WAEHREND DES DRUCKS STEHT EIN PLATZHALTER DER KOMMENDEN STARTZEIT in der
  * Spalte (`.cal-press-ghost`, calendar.css): er blendet ueber die Haltezeit

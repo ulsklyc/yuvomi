@@ -5,10 +5,12 @@
 
 import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.ts';
-import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
-import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.ts';
+import { beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
+import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view/index.ts';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.ts';
+import { copyAddress, locationToCopy, mapsLink, openInMaps } from '/utils/maps.ts';
 import { resolveEventColor } from '/shared/event-color.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
@@ -28,13 +30,14 @@ import { applyEventFormPreferences, loadLocalCalendars, loadUsers } from './data
 import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, reminderOwnerId, reminderWhenText } from './reminders.ts';
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
-import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
+import { openDuplicateEvent } from './event-duplicate.ts';
+import { buildEventModalContent, icsSourceHint, openEventModal, wireEventForm } from './event-form.ts';
 import type { CalendarEventDetail } from './event-form.ts';
 import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
 
-/** One action of the detail sheet as openDetailView takes it (components/detail-view.ts). */
+/** One action of the detail sheet as openDetailView takes it (components/detail-view/index.ts). */
 type DetailAction = {
   id: string;
   label: string;
@@ -268,7 +271,7 @@ export function unbreakable(text: string) {
 }
 
 /**
- * Der Kopf der Termin-Leseansicht (components/detail-view.ts `detailHeadEl`):
+ * Der Kopf der Termin-Leseansicht (components/detail-view/index.ts `headMarkup`):
  * Farbpunkt des Kalenders, die Zeit in Worten, die Personen als Avatare. Ein
  * frei eingetragener Name ohne Konto (`assigned_name`) hat kein Bild und
  * bleibt deshalb eine Zeile (`renderEventDetail`).
@@ -285,38 +288,32 @@ export function eventDetailHead(ev: CalendarEventDetail) {
   };
 }
 
-/**
- * Die Kartensuche zu einem Ortstext, oder '' wenn es nichts zu suchen gibt.
- *
- * Über `fmtLocation`, damit eine ICS-escapte, mehrzeilige Adresse als eine
- * Zeile gesucht wird. Gebaut wird lokal; nichts verlässt das Gerät, bevor
- * jemand die Aktion antippt (#1110).
- */
+/** Die Kartensuche zu einem Ortstext, oder '' wenn es nichts zu suchen gibt. */
 export function eventMapUrl(location: string | null | undefined) {
-  const query = fmtLocation(location ?? '').trim();
-  return query ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}` : '';
+  return mapsLink(location)?.href ?? '';
 }
 
 /**
- * Ort in einer Karte öffnen (#1110) - als ausdrückliche Aktion, nicht als Link
- * auf dem Ortstext: `location` ist Freitext, und "Zoom" oder "Raum 3B" sind
- * keine Adresse. Die Aktion behauptet das nie, der Link wird erst beim Antippen
- * benutzt. Dieselbe Suche wie die Adresse in Kontakte.
+ * Ort in einer Karte öffnen (#1110) und ihn kopieren (#2535) - als ausdrückliche
+ * Aktionen, nicht als Link auf dem Ortstext: `location` ist Freitext, und "Zoom"
+ * oder "Raum 3B" sind keine Adresse. Die Aktion behauptet das nie, der Link wird
+ * erst beim Antippen benutzt. Welche Karten-App, entscheidet utils/maps.ts.
  *
- * ALS FOLGEAKTION DER ORT-ZEILE (R10 L6, A2 P3), nicht mehr in der Fusszeile:
- * dort stand sie neben Loeschen und Bearbeiten und brach den Fuss auf drei
- * Reihen (mobil 133px). Sie schreibt nichts und gehoert deshalb auch einem
+ * ALS FOLGEAKTIONEN DER ORT-ZEILE (R10 L6, A2 P3), nicht mehr in der Fusszeile:
+ * dort stand die Karte neben Loeschen und Bearbeiten und brach den Fuss auf drei
+ * Reihen (mobil 133px). Sie schreiben nichts und gehoeren deshalb auch einem
  * Nur-lesen-Nutzer - kein `readOnly()` hier.
  */
 function mapRowAction(ev: CalendarEventDetail) {
-  const mapUrl = eventMapUrl(ev.location);
-  if (!mapUrl) return null;
-  return {
-    id: 'detail-open-map',
-    label: t('calendar.openInMap'),
-    icon: 'map-pin',
-    onClick: () => window.open(mapUrl, '_blank', 'noopener'),
-  };
+  const location = fmtLocation(ev.location).trim();
+  if (!location) return null;
+  // Ein Besprechungslink bekommt keine Karte (utils/maps.ts), aber bleibt unveraendert kopierbar.
+  return [
+    ...(eventMapUrl(ev.location)
+      ? [{ id: 'detail-open-map', label: t('calendar.openInMap'), icon: 'map-pin', onClick: () => openInMaps(location) }]
+      : []),
+    { id: 'detail-copy-address', label: t('common.copyAddress'), icon: 'copy', onClick: () => copyAddress(locationToCopy(ev.location)) },
+  ];
 }
 
 /**
@@ -538,6 +535,40 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     });
   }
 
+  // Beides steht unter den Angaben, auch nach dem Nachtragen der Erinnerungen
+  // (`view.update` ersetzt ALLE Zeilen).
+  const icsHint = icsSourceHint(ev);
+  const hints = [
+    ...(icsHint ? [{ icon: 'rss', label: '', value: icsHint, multiline: true }] : []),
+    // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
+    ...(locked && !readOnly() && ev.creator_name
+      ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
+      : []),
+  ];
+
+  // DUPLIZIEREN FOLGT DEM SCHREIBRECHT AM KALENDER, nicht dem Recht am
+  // Original (#1632): die Kopie ist ein neuer Termin, auch von einem fremden
+  // oder abonnierten. Wie bei Rezepten im Fuss-Mehr (R24).
+  if (!readOnly()) {
+    actions.push({
+      id: 'detail-duplicate',
+      label: t('calendar.duplicateEvent'),
+      icon: 'copy',
+      more: true,
+      onClick: async ({ close }) => {
+        await close({ force: true });
+        // Wie beim Bearbeiten: das Formular braucht Erinnerungen und Kontext,
+        // und wer inzwischen anderes geoeffnet hat, bekommt es nicht darueber.
+        const wish = beginModalOpen();
+        await formReady;
+        if (wish.aborted) return;
+        openDuplicateEvent(ev, reminders);
+        // Greift nur, wenn kein Dialog aufging: sonst haelt das Formular den Fokus.
+        refocusAfterRender();
+      },
+    });
+  }
+
   const view = openDetailView({
     title: ev.title,
     // Kopf statt Farbstreifen (R18): Farbpunkt, Zeit in Worten, Personen.
@@ -549,14 +580,11 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
     pane: pane ?? undefined,
     sections: [
       ...renderEventDetail(ev, reminders),
-      // Fremd ohne Recht (R23): der Grund, warum Bearbeiten fehlt.
-      ...(locked && !readOnly() && ev.creator_name
-        ? [{ icon: 'eye', label: '', value: t('common.foreignReadOnlyHint', { name: ev.creator_name }), multiline: true }]
-        : []),
+      ...hints,
     ],
     actions,
     // Ohne `edit` baut die geteilte Ansicht keinen Bearbeiten-Knopf
-    // (components/detail-view.ts) - dasselbe Muster wie in der Aufgabenansicht.
+    // (components/detail-view/index.ts) - dasselbe Muster wie in der Aufgabenansicht.
     edit: locked ? undefined : {
       label: t('common.edit'),
       title: t('calendar.editEvent'),
@@ -589,7 +617,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // selbst, wenn der Nutzer inzwischen etwas anderes geöffnet hat.
   await remindersReady;
   const shown = remindersShownInDetail(ev, reminders);
-  if (shown.length) view.update(renderEventDetail(ev, shown));
+  if (shown.length) view.update([...renderEventDetail(ev, shown), ...hints]);
 }
 
 /**

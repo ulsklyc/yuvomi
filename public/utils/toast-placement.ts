@@ -161,9 +161,11 @@ type YieldInput = {
  * Was als offener Dialog zaehlt: jede Dialogrolle, sichtbar und nicht inert -
  * und die Tafel des geteilten Modals. Dort traegt seit D7 das native `<dialog>`
  * die Rolle (implizit, ohne Attribut); gemessen wird aber die Tafel, nicht der
- * Knoten ueber dem ganzen Bild.
+ * Knoten ueber dem ganzen Bild. `.dialog-surface` sind die nativen Dialoge, die
+ * sich selbst oeffnen (Symbolwahl, Avatar-Zuschnitt, #3821): sie liegen ueber
+ * dem Stapel und verdeckten die Meldung, statt dass sie ausweicht.
  */
-export const DIALOG_SELECTOR = '[role="dialog"], .modal-panel';
+export const DIALOG_SELECTOR = '[role="dialog"], .modal-panel, .dialog-surface';
 
 /**
  * DIE DETAILSPALTE VON LISTE+DETAIL ZAEHLT WIE EIN DIALOG (Re-Critique
@@ -425,7 +427,7 @@ function openDialogs(): Element[] {
   return [...document.querySelectorAll(DIALOG_SELECTOR)].filter(isOpen);
 }
 
-const isModal = (d: Element): boolean => d.getAttribute('aria-modal') === 'true' || d.classList.contains('modal-panel');
+const isModal = (d: Element): boolean => d.getAttribute('aria-modal') === 'true' || d.matches('.modal-panel, .dialog-surface');
 
 /**
  * Die offenen Detailspalten - nur, solange kein modaler Dialog offen ist

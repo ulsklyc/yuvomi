@@ -16,7 +16,8 @@ import {
   isSsoOnlyAccount,
   OIDC_PASSWORD_SENTINEL,
 } from '../services/oidc.js';
-import { avatarColors, canSignIn, ssoLinkCandidates, syncFamilyMemberArtifacts } from './users-shared.ts';
+import { avatarColors, canSignIn, invalidateUserSessions, ssoLinkCandidates, syncFamilyMemberArtifacts } from './users-shared.ts';
+import { recordSsoProvider } from './sso-provider.ts';
 import { recordSignInChange, sendSignInChangePush } from '../services/sign-in-changes.js';
 
 // `Database` aus ../authorize/catalog.ts tippt `.get()` als `unknown` und braeche
@@ -27,11 +28,22 @@ type OidcClaims = {
   sub: string;
   iss?: string;
   email?: string;
-  email_verified?: boolean;
+  email_verified?: unknown;
   name?: string;
   preferred_username?: string;
   username?: string;
 };
+
+/**
+ * What the provider says about the address: verified, not verified, or nothing at
+ * all (`null`). Some providers write the claim as a string. Anything that is
+ * neither a yes nor missing is a no, never "nothing said": the opt-in
+ * OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM covers a missing claim only.
+ */
+function emailVerified(claim: unknown): boolean | null {
+  if (claim === undefined || claim === null) return null;
+  return claim === true || claim === 'true';
+}
 
 /**
  * Bringt einen Claim-Wert auf das app-weite Username-Format
@@ -101,7 +113,8 @@ function sanitizeOidcUsername(raw: unknown) {
  *   kein Konto eindeutig und sicher benennt.
  */
 export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcClaims, { userAgent }: { userAgent?: string } = {}) {
-  const { sub, iss, email_verified, name, preferred_username, username: usernameClaim } = claims;
+  const verified = emailVerified(claims.email_verified);
+  const { sub, iss, name, preferred_username, username: usernameClaim } = claims;
   // Die Adresse EINMAL normalisieren und denselben Wert fuers Verknuepfen und
   // fuer den Kontakt nehmen: verglich die Verknuepfung die rohe Adresse und
   // speicherte der Kontakt die getrimmte, verfehlte `'  a@x.de '` das lokale
@@ -114,17 +127,17 @@ export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcCla
 
   // 1. Bestehenden OIDC-Nutzer über den eindeutigen sub finden
   const existing = database.prepare('SELECT * FROM users WHERE oidc_sub = ?').get(sub);
-  if (existing) return existing;
+  if (existing) return recordSsoProvider(database, existing, provider);
 
   // 2. Linking an bestehenden lokalen Account — ausschließlich bei verifizierter
   //    E-Mail oder explizitem Opt-in via OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM.
-  //    Family-User-E-Mails hängen an contacts.email (Primär) bzw.
-  //    contact_emails.value (Sekundär). Wer in Frage kommt, sagt
+  //    Family-User-E-Mails hängen an contacts.email (Primär); eine weitere
+  //    Adresse (contact_emails.value) zählt nur bei Admins. Wer in Frage kommt, sagt
   //    `ssoLinkCandidates` (dieselbe Funktion fragt `assertSsoOnlyAllowed`):
   //    noch nicht gebundene Konten ohne die Gäste der geteilten Ausgaben, über
   //    die eine Regel aus utils/email-match.js (Leerraum, Tab, NBSP, A-Z).
   const trustMissingVerified = process.env.OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM === 'true';
-  if (email && (email_verified === true || (trustMissingVerified && email_verified !== false))) {
+  if (email && (verified === true || (trustMissingVerified && verified === null))) {
     const candidates = ssoLinkCandidates(database, email);
 
     // Mehrere Konten tragen die Adresse: abweisen, nicht raten und nicht still
@@ -209,13 +222,13 @@ export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcCla
   //    Einladung, Ersteinrichtung und Admin rufen `syncFamilyMemberArtifacts`
   //    in DERSELBEN Transaktion wie das INSERT, sonst kennt der Haushalt die
   //    Adresse des neuen Mitglieds nicht. Uebernommen werden nur Name und eine
-  //    VERIFIZIERTE Adresse - strikt `email_verified === true`, das Opt-in
+  //    VERIFIZIERTE Adresse - strikt, was der Anbieter bestätigt, das Opt-in
   //    OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM gilt dem Verknuepfen, nicht dem
   //    Kontakt. Kein Bild (eine fremde URL, die CSP laesst nur eigene Bilder
   //    zu), kein Geburtsdatum (ein Geburtstag, den die Person hier nie
   //    eingetragen hat) und bewusst nur hier, beim ANLEGEN: Schritt 1 gibt ein
   //    bekanntes Konto unveraendert zurueck, bis D#848 den Abgleich regelt.
-  const contactEmail = email_verified === true && typeof email === 'string' && email.length <= MAX_TITLE
+  const contactEmail = verified === true && typeof email === 'string' && email.length <= MAX_TITLE
     ? email
     : undefined;
 
@@ -255,13 +268,15 @@ export function linkOidcAccount(
   database: SqliteConnection, userId: number,
   { sub, iss, userAgent }: { sub: string; iss?: string; userAgent?: string },
 ) {
-  const user = database.prepare('SELECT id, oidc_sub FROM users WHERE id = ?').get(userId);
+  const user = database.prepare('SELECT id, oidc_sub, oidc_provider FROM users WHERE id = ?').get(userId);
   if (!user) return { ok: false, reason: 'user_gone' };
 
   // Schon verknüpft: denselben sub erneut zu binden ist folgenlos, ein anderer
   // wäre ein stiller Wechsel des Zugangs - der gehört über das Lösen.
   if (user.oidc_sub) {
-    return user.oidc_sub === sub ? { ok: true } : { ok: false, reason: 'already_linked' };
+    if (user.oidc_sub !== sub) return { ok: false, reason: 'already_linked' };
+    recordSsoProvider(database, user, iss || process.env.OIDC_ISSUER || null);
+    return { ok: true };
   }
 
   // Der sub ist der Identitätsanker: hinge er an zwei Konten, entschiede die
@@ -291,7 +306,7 @@ export function linkOidcAccount(
  */
 export function unlinkOidcAccount(
   database: SqliteConnection, userId: number,
-  { userAgent, fingerprint }: { userAgent?: string; fingerprint?: string } = {},
+  { userAgent, fingerprint, exceptSid }: { userAgent?: string; fingerprint?: string; exceptSid?: string } = {},
 ) {
   const user = database
     .prepare('SELECT id, oidc_sub, password_hash FROM users WHERE id = ?').get(userId);
@@ -324,6 +339,8 @@ export function unlinkOidcAccount(
   withTx(database, () => {
     database.prepare('UPDATE users SET oidc_sub = NULL, oidc_provider = NULL WHERE id = ?').run(userId);
     recordSignInChange(database, userId, 'oidc_unlinked', userAgent);
+    // Whoever came in over the link that is gone does not stay signed in.
+    invalidateUserSessions(userId, exceptSid as string, database);
   });
   sendSignInChangePush(database, userId, 'oidc_unlinked', fingerprint);
   return { ok: true };

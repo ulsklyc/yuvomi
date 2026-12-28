@@ -4,7 +4,7 @@
  */
 
 import { html } from 'lit-html';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { state, subsHooks } from '../state.ts';
 import { categoryLabel, dialogBody, paymentMethodLabel } from '../common.ts';
