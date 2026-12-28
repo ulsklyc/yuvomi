@@ -5,7 +5,11 @@ export default {
     // paused one that ran before does not. Nothing stored tells them apart: pausing
     // removes the expected entry and the reminder, and one that ran may have no
     // payment yet. 0 for every existing row, which therefore keeps not being asked.
-    up: `
-    ALTER TABLE budget_subscriptions ADD COLUMN never_started INTEGER NOT NULL DEFAULT 0 CHECK (never_started IN (0, 1));
-`,
+    // Guarded like 312: a second run on a drifted database must not fail.
+    up(database: import('../authorize/index.ts').Database) {
+      const columns = database.prepare('PRAGMA table_info(budget_subscriptions)').all() as { name: string }[];
+      if (!columns.some((c) => c.name === 'never_started')) {
+        database.exec('ALTER TABLE budget_subscriptions ADD COLUMN never_started INTEGER NOT NULL DEFAULT 0 CHECK (never_started IN (0, 1))');
+      }
+    },
   };
