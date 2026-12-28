@@ -182,3 +182,60 @@ test('leaving the page ends the polling and any waiting load', async (t) => {
   assert.equal(state.polls, asked);
   assert.equal(state.loads, 0);
 });
+
+test('when the first question failed, the first answer loads the page once: a change in between may be missing (#3936)', async (t) => {
+  let down = true;
+  const { state } = await start(t, { fetchVersions: async () => {
+    if (down) throw new Error('offline');
+    return [{ area: 'tasks', version: 7 }];
+  } });
+  await advance(10_000);
+  assert.equal(state.loads, 0, 'nothing is loaded while the server does not answer');
+  down = false;
+  await advance(10_000);
+  assert.equal(state.loads, 1);
+  await advance(30_000);
+  assert.equal(state.loads, 1, 'and only once');
+});
+
+test('a server that is down later does not load the page for nothing (#3936)', async (t) => {
+  const { state } = await start(t);
+  state.down = true;
+  await advance(20_000);
+  state.down = false;
+  await advance(30_000);
+  assert.equal(state.loads, 0);
+});
+
+/** keepPlace() in a tree of test/fake-dom.js, whose size and overflow a case sets. */
+async function withPage(/** @type {string} */ markup, /** @type {(page: { doc: any, root: any, draw: (html: string) => void }) => Promise<void>} */ fn) {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const g = /** @type {any} */ (globalThis);
+  const before = { document: g.document, CSS: g.CSS };
+  const doc = /** @type {any} */ (new FakeDocument());
+  // Whatever has an id is a box of 100 px with 1000 px in it.
+  doc.rectOf = (/** @type {any} */ el) => (el.id ? { left: 0, top: 0, width: 100, height: 100, scrollHeight: 1000 } : null);
+  g.document = doc;
+  g.CSS = { escape: (/** @type {string} */ v) => v };
+  doc.body.insertAdjacentHTML('beforeend', '<div class="page"></div>');
+  const root = doc.querySelector('.page');
+  const draw = (/** @type {string} */ html) => { root.replaceChildren(); root.insertAdjacentHTML('beforeend', html); };
+  draw(markup);
+  try { await fn({ doc, root, draw }); } finally {
+    for (const [name, value] of Object.entries(before)) if (value === undefined) delete g[name]; else g[name] = value;
+  }
+}
+
+test('a place scrolled to the very top stays there, although the redraw scrolls on its own (#3937)', async () => {
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  const grid = '<div id="day-scroll" class="grid"><p>00:00</p></div>';
+  await withPage(grid, async ({ root, draw }) => {
+    for (const top of [0, 40]) {
+      root.querySelector('#day-scroll').scrollTop = top;
+      await keepPlace(root, () => { draw(grid); root.querySelector('#day-scroll').scrollTop = 480; });
+      assert.equal(root.querySelector('#day-scroll').scrollTop, top);
+    }
+    await keepPlace(root, () => { draw(`${grid}<div id="new"></div>`); root.querySelector('#new').scrollTop = 90; });
+    assert.equal(root.querySelector('#new').scrollTop, 90, 'what was not there before keeps the place the page gave it');
+  });
+});

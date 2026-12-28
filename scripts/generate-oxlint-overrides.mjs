@@ -44,8 +44,6 @@ const CHANNEL_DELIVERY = 'server/services/channel-delivery.js';
 const HTML_STRING_WRITE = "HTML-STRING-WRITE: no innerHTML/outerHTML assignment; use insertAdjacentHTML or the DOM API, user data through esc().";
 const UTC_DAY_KEY = "UTC-DAY-KEY: toISOString().slice(0, 10) is the UTC day, not the household's; use the helpers in server/utils/timezone.js.";
 const LOG_PLUS_500 = "LOG-PLUS-500: a catch block answers 500 itself; pass the error on to the central error handler.";
-const TX_ASYNC_FN = "TX-ASYNC-FN: db.transaction() and withTx() need a synchronous function; both throw on a returned promise and roll back, and code after the first await runs outside the transaction.";
-const TX_AWAIT_INSIDE = "TX-AWAIT-INSIDE: an await inside a db.transaction() or withTx() body runs after the commit.";
 const TX_MANUAL = "TX-MANUAL: manual BEGIN/COMMIT/ROLLBACK; use withTx() from server/db/tx.ts, which also runs on node:sqlite and nests as a savepoint.";
 const ERROR_TEXT = "ERROR-TEXT: the text of an exception goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
 const ERROR_TEXT_2 = "ERROR-TEXT: inside a catch block the text of a caught value goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
@@ -60,12 +58,6 @@ const UTC_SELECTORS = [
 ];
 const LOG_500_SELECTORS = [
   { selector: "CatchClause CallExpression[callee.property.name='status'][arguments.0.value=500]", message: LOG_PLUS_500 },
-];
-const TX_ASYNC_SELECTORS = [
-  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function[async=true]", message: TX_ASYNC_FN },
-];
-const TX_AWAIT_SELECTORS = [
-  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function:not([async=true]) AwaitExpression", message: TX_AWAIT_INSIDE },
 ];
 const TX_MANUAL_SELECTORS = [
   { selector: "CallExpression[callee.property.name='exec'][arguments.0.value=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i]", message: TX_MANUAL },
@@ -592,8 +584,8 @@ export const RULES = [
   { rule: 'html-string-write', tag: 'HTML-STRING-WRITE', on: null, selectors: HTML_SELECTORS },
   { rule: 'utc-day-key', tag: 'UTC-DAY-KEY', on: null, selectors: UTC_SELECTORS },
   { rule: 'log-plus-500', tag: 'LOG-PLUS-500', on: null, selectors: LOG_500_SELECTORS },
-  { rule: 'tx-async-fn', tag: 'TX-ASYNC-FN', on: null, selectors: TX_ASYNC_SELECTORS },
-  { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: TX_AWAIT_SELECTORS },
+  { rule: 'tx-async-fn', tag: 'TX-ASYNC-FN', on: null, selectors: [], code: true },
+  { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: [], code: true },
   { rule: 'tx-manual', tag: 'TX-MANUAL', on: null, selectors: TX_MANUAL_SELECTORS },
   { rule: 'error-text', tag: 'ERROR-TEXT', on: null, selectors: ERROR_TEXT_SELECTORS },
   { rule: 'driver-gate', tag: 'DRIVER-GATE', on: null, selectors: DRIVER_GATE_SELECTORS },

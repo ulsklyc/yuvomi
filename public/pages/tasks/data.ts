@@ -106,6 +106,19 @@ export async function refreshTaskList(container: HTMLElement, interrupted: () =>
   // The history loads its first 50 again on every redraw: one grown with "load
   // more" would shrink under the reader. It waits for their next step.
   if (state.viewMode === 'history' && state.history.entries.length > 50) return true;
+  if (state.viewMode === 'history') {
+    // "Load more" is under way: the first 50 would replace what it brings.
+    if (state.history.loading) return false;
+    // It asks for its own rows first. The place is taken when they are here, not before:
+    // whoever scrolled or chose a field meanwhile stays there (#3937).
+    const view = taskState.viewSwitchSeq;
+    let placed: Promise<void> | null = null;
+    const fresh = await taskHooks.renderTaskList!(container, { quietDraw: (draw) => {
+      if (view === taskState.viewSwitchSeq && !interrupted()) placed = keepPlace(container, draw);
+    } });
+    await placed;
+    return fresh === true && placed !== null;
+  }
   await keepPlace(container, () => taskHooks.renderTaskList!(container));
   return true;
 }
