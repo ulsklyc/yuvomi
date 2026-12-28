@@ -118,9 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
-- **Reordering tasks right after another action no longer drops the move** (#3930). A list that was
-  still loading no longer draws the old order over the new one: it asks again once the move is saved, so
-  a task just added or ticked off shows as well. A second move after a redraw is saved too.
+- **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
+  phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -199,6 +198,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **Reordering tasks right after another action no longer drops the move** (#3930). A list that was
+  still loading no longer draws the old order over the new one: it asks again once the move is saved, so
+  a task just added or ticked off shows as well. A second move after a redraw is saved too.
 - **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
   offered a reminder list for new tasks, could not load it and offered a retry that could not help.
   The field is now left out for them.
