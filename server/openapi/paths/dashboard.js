@@ -26,7 +26,7 @@ export function dashboardPaths() {
         description: 'One `{ area, version }` per area (`calendar`, `rewards`, `tasks`). The number says *that* an area changed, never *what*, and counts '
           + 'only what the calling account sees: '
           + 'database triggers move it on every change to tasks, their assignments, tags, completions and rotation order, to reward '
-          + 'bookings and requests, to events, their assignments and skipped days, and to the name, colour or picture of a member '
+          + 'bookings, requests, the reward catalogue and who takes part, to events, their assignments and skipped days, and to the name, colour or picture of a member '
           + 'or a member who leaves, whoever writes (app, API, MCP, CalDAV and calendar syncs). '
           + 'A client polls it and reloads its own data when a number goes up. An area the caller may not read is not listed. '
           + 'A successful write may carry the header `X-Live-Receipt` (`area:before:after`, comma separated) with what that '

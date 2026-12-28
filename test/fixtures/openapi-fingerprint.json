@@ -88,7 +88,7 @@
 ["paths /api/v1/backup/webdav/test","97a57b490ba87eb203dc213dfea2d87fdbd8bc3a1cd66fd495b9c564775802e7"],
 ["paths /api/v1/backup/webdav/files","ff829e72e46b90577f2d1ca4d1a6fb830849b7df7f1551a797f4f0207ccfb92d"],
 ["paths /api/v1/backup/webdav/trigger","ace3ff993f3a609c8a7af2afe9b192058ac1fef2108163d4232a5a7ec15a3f20"],
-["paths /api/v1/dashboard/versions","16555fe261c55cd4ae61edec3c8a29e30f01768179c7a8035d8ff43c29467167"],
+["paths /api/v1/dashboard/versions","0bf0e71a9938ecc2ee8cbfca6a0768a45a73627de6a06d2fa34543699b340f59"],
 ["paths /api/v1/dashboard","34a6cb5995f217cd9f5963a55cdb26397261b98bcc89666aafc4c3a80bf33171"],
 ["paths /api/v1/tasks","147bad4ce4da033c4c6c04f03e46bfdbefda145484060a53f7f0ca5858c5ba7a"],
 ["paths /api/v1/tasks/meta/options","488af7175017bf927b6689af9c09b6352ace6850da830193eeb3e414be36f303"],

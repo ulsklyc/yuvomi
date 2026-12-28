@@ -6585,7 +6585,9 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   order is the safe one, so the mark becomes whatever the page actually loaded - a lower value
   makes the next poll reload the change that fell between the two answers, a higher one saves a
   pointless reload. A receipt or a held state that arrives before the first versions answer is
-  kept and applied to it, in order. Own edits also survive a reload: the intent overlay (see the check-intent rules in
+  kept and applied to it, in order. A number below the mark is a late answer only when the mark
+  moved while that poll was under way; otherwise the server holds an older state (a restored
+  backup, #3945), and the page reloads and follows from there. Own edits also survive a reload: the intent overlay (see the check-intent rules in
   `public/pages/shopping/sync.ts`) keeps a pending tap on top of an older server answer, and a row
   removed locally stays out of every answer that started before its DELETE was confirmed - during
   the undo window and for a load still in flight when the window closes - because the receipt

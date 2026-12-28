@@ -42,10 +42,14 @@ async function login(username, password) {
 
 const admin = await login('admin', 'adminpass123');
 
+// The API answers 300 requests a minute per address, and this file asks more.
+let requests = 0;
+
 /** @param {{ cookie: string, csrfToken: string }} session */
 function as(session) {
-  const headers = { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
+  const common = { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
   return async (/** @type {string} */ method, /** @type {string} */ path, /** @type {unknown} */ body = undefined) => {
+    const headers = { ...common, 'X-Forwarded-For': `10.0.${Math.floor(requests++ / 250)}.1` };
     const res = await fetch(`${BASE}/api/v1${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
   };
@@ -204,7 +208,8 @@ test('writing back what is already there moves nothing, and a rolled back write 
 
 test('every column of a watched row table is either watched or listed as bookkeeping', () => {
   // A new column that a screen shows must join the trigger (in a new migration).
-  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: /** @type {string[]} */ ([]) })) {
+  for (const [table, skipped] of Object.entries({ ...BOOKKEEPING, reward_redemptions: ['updated_at'], task_rotation_pool: /** @type {string[]} */ ([]),
+    reward_catalog: ['created_by', 'created_at', 'updated_at'], reward_participants: ['created_at', 'updated_at'] })) {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`trg_live_${table}_au`);
     for (const { name } of db.prepare(`PRAGMA table_info(${table})`).all()) {
       assert.equal(sql.includes(`NEW.${name} IS NOT OLD.${name}`), !skipped.includes(name), `${table}.${name}`);
@@ -397,8 +402,10 @@ test('the triggers and the row rule name the same readers, for every kind of row
 });
 
 test('every watched table tells the readers of its reading query, before and after the write, and nobody else', async () => {
-  const { readerRowVisible, readerVisibleWhere, rowReader } = await import('../server/authorize/index.ts');
+  const { readerRowVisible, readerVisibleWhere, rowReader, taskReader } = await import('../server/authorize/index.ts');
   const { liveVersions } = await import('../server/services/live-versions.ts');
+  const { completionFeed } = await import('../server/services/task-completions.js');
+  const { default: rewardsRouter } = await import('../server/routes/rewards.js');
   const { calendarSources } = await import('../server/services/calendar-selection.js');
   const { moneyParams, moneyReader, moneyVisibleSql } = await import('../server/services/reward-money.js');
   const [owner, helper, other, wall] = ['owner', 'helper', 'other', 'wall'].map((name) => insert(`INSERT INTO users (username, display_name, password_hash) VALUES ('w-${name}', '${name}', 'x')`));
@@ -414,7 +421,9 @@ test('every watched table tells the readers of its reading query, before and aft
     tables.add(table);
     const [before, saw] = [numbers(area), accounts.map(reads)];
     write();
-    const [after, see] = [numbers(area), accounts.map(reads)];
+    compare(table, name, [before, saw], [numbers(area), accounts.map(reads)]);
+  };
+  const compare = (/** @type {string} */ table, /** @type {string} */ name, /** @type {[unknown[], boolean[]]} */ [before, saw], /** @type {[unknown[], boolean[]]} */ [after, see]) => {
     const told = accounts.filter((_, i) => after[i] !== before[i]);
     const expected = accounts.filter((_, i) => saw[i] || see[i]);
     if (told.join() !== expected.join()) wrong.push(`${table}, ${name}: told ${told}, expected ${expected}`);
@@ -422,6 +431,9 @@ test('every watched table tells the readers of its reading query, before and aft
 
   const feedOf = (/** @type {number} */ shared) => insert(`INSERT INTO ics_subscriptions (name, url, created_by, shared) VALUES ('w', 'https://example.invalid/w${shared}.ics', ${other}, ${shared})`);
   const feeds = [null, feedOf(0), feedOf(1)];
+  // What GET /tasks/completions lists, and GET /rewards/ledger through the route itself (#3969).
+  const completionListed = (/** @type {number} */ taskId) => (/** @type {number} */ user) =>
+    completionFeed(db, { reader: taskReader(request(user)), limit: 200 }).entries.some((/** @type {{ task_id: number }} */ entry) => entry.task_id === taskId);
   const reads = {
     tasks: (/** @type {number} */ id) => (/** @type {number} */ user) => {
       const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
@@ -450,13 +462,15 @@ test('every watched table tells the readers of its reading query, before and aft
       const name = `${visibility}, assigned ${assigned.length}, ${JSON.stringify(origin)}`;
       const go = (/** @type {string} */ of, /** @type {string} */ what, /** @type {string} */ sql, /** @type {any[]} */ ...args) => step(of, area, reads[area](id), `${name}: ${what}`, () => run(sql, ...args));
 
+      const completion = (/** @type {string} */ what, /** @type {string} */ sql, /** @type {any[]} */ ...args) => step('task_completions', area, completionListed(id), `${name}: ${what}`, () => run(sql, ...args));
+
       if (tasks) {
         go('task_tags', 'added', "INSERT INTO task_tags (task_id, tag, tag_key) VALUES (?, 'A', 'a')", id);
         go('task_tags', 'changed', "UPDATE task_tags SET tag = 'B' WHERE task_id = ?", id);
         go('task_tags', 'removed', 'DELETE FROM task_tags WHERE task_id = ?', id);
-        go('task_completions', 'added', "INSERT INTO task_completions (task_id, series_id, user_id, completed_at) VALUES (?, ?, 1, '2030-01-02T10:00:00Z')", id, id);
-        go('task_completions', 'changed', "UPDATE task_completions SET completed_at = '2030-01-03T10:00:00Z' WHERE task_id = ?", id);
-        go('task_completions', 'removed', 'DELETE FROM task_completions WHERE task_id = ?', id);
+        completion('added', "INSERT INTO task_completions (task_id, series_id, user_id, completed_at) VALUES (?, ?, 1, '2030-01-02T10:00:00Z')", id, id);
+        completion('changed', "UPDATE task_completions SET completed_at = '2030-01-03T10:00:00Z' WHERE task_id = ?", id);
+        completion('removed', 'DELETE FROM task_completions WHERE task_id = ?', id);
         go('task_rotation_pool', 'added', 'INSERT INTO task_rotation_pool (task_id, user_id, position) VALUES (?, ?, 0)', id, helper);
         go('task_rotation_pool', 'changed', 'UPDATE task_rotation_pool SET position = 1 WHERE task_id = ?', id);
         go('task_rotation_pool', 'removed', 'DELETE FROM task_rotation_pool WHERE task_id = ?', id);
@@ -490,18 +504,81 @@ test('every watched table tells the readers of its reading query, before and aft
   step('local_calendars', 'calendar', ownListed, 'renamed', () => run("UPDATE local_calendars SET name = 'X' WHERE id = ?", own));
   step('local_calendars', 'calendar', ownListed, 'deleted', () => run('DELETE FROM local_calendars WHERE id = ?', own));
 
-  // Points are listed for everyone (GET /rewards/ledger); money as moneyVisibleSql() says.
-  for (const unit of ['points', 'money']) for (const user of [helper, wall, 1]) {
-    let entry = 0;
-    const listed = (/** @type {number} */ account) => {
-      const reader = moneyReader(request(account));
-      return !!db.prepare(`SELECT 1 FROM reward_ledger l WHERE l.id = @entry AND (l.unit = 'points' OR ${moneyVisibleSql(reader, 'l.user_id')})`).get({ entry, ...moneyParams(reader) });
+  // Points are asked of GET /rewards/ledger itself, as each account; money follows moneyVisibleSql().
+  const app = express();
+  app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { Object.assign(req, request(Number(req.headers['x-as']))); next(); });
+  app.use('/api/v1/rewards', rewardsRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    for (const unit of ['points', 'money']) for (const user of [helper, wall, 1]) {
+      let entry = 0;
+      const listed = async (/** @type {number} */ account) => {
+        if (unit === 'points') {
+          const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/rewards/ledger?limit=500`, { headers: { 'X-As': String(account) } });
+          assert.equal(res.status, 200);
+          return (await res.json()).data.some((/** @type {{ id: number }} */ row) => row.id === entry);
+        }
+        const reader = moneyReader(request(account));
+        return !!db.prepare(`SELECT 1 FROM reward_ledger l WHERE l.id = @entry AND ${moneyVisibleSql(reader, 'l.user_id')}`).get({ entry, ...moneyParams(reader) });
+      };
+      const look = async () => /** @type {[unknown[], boolean[]]} */ ([numbers('rewards'), await Promise.all(accounts.map(listed))]);
+      const each = {
+        booked: () => { entry = insert(`INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (${user}, 5, 'bonus', '${unit}', ${unit === 'money' ? "'EUR'" : 'NULL'})`); },
+        changed: () => run('UPDATE reward_ledger SET delta = 6 WHERE id = ?', entry),
+        'handed on': () => run('UPDATE reward_ledger SET user_id = ? WHERE id = ?', other, entry),
+        removed: () => run('DELETE FROM reward_ledger WHERE id = ?', entry),
+      };
+      tables.add('reward_ledger');
+      for (const [what, write] of Object.entries(each)) {
+        const before = await look();
+        write();
+        const after = await look();
+        assert.ok(before[1].includes(true) || after[1].includes(true), `${unit} ${what}: reach, somebody reads the row`);
+        compare('reward_ledger', `${unit} ${what}`, before, after);
+      }
+    }
+
+    // The catalogue and who takes part, as GET /rewards answers each account (#3982).
+    const ask = async (/** @type {number} */ account, /** @type {string} */ path) => {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/rewards/${path}`, { headers: { 'X-As': String(account) } });
+      assert.equal(res.status, 200);
+      return (await res.json()).data;
     };
-    step('reward_ledger', 'rewards', listed, `${unit} booked`, () => { entry = insert(`INSERT INTO reward_ledger (user_id, delta, type, unit, currency) VALUES (${user}, 5, 'bonus', '${unit}', ${unit === 'money' ? "'EUR'" : 'NULL'})`); });
-    step('reward_ledger', 'rewards', listed, `${unit} changed`, () => run('UPDATE reward_ledger SET delta = 6 WHERE id = ?', entry));
-    step('reward_ledger', 'rewards', listed, `${unit} handed on`, () => run('UPDATE reward_ledger SET user_id = ? WHERE id = ?', other, entry));
-    step('reward_ledger', 'rewards', listed, `${unit} removed`, () => run('DELETE FROM reward_ledger WHERE id = ?', entry));
-  }
+    let item = 0;
+    const offered = async (/** @type {number} */ account) => (await ask(account, 'catalog?all=1')).some((/** @type {{ id: number }} */ row) => row.id === item);
+    const enrolled = async (/** @type {number} */ account) => (await ask(account, 'overview')).balances.some((/** @type {{ id: number }} */ row) => row.id === helper);
+    const add = (/** @type {number} */ active) => () => { item = insert(`INSERT INTO reward_catalog (name, cost, is_active) VALUES ('Cinema', 5, ${active})`); };
+    const change = (/** @type {string} */ set) => () => run(`UPDATE reward_catalog SET ${set} WHERE id = ?`, item);
+    const drop = () => run('DELETE FROM reward_catalog WHERE id = ?', item);
+    const takesPart = (/** @type {number} */ on) => () => run('INSERT INTO reward_participants (user_id, enabled) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled', helper, on);
+    /** @type {[string, (account: number) => Promise<boolean>, string, () => unknown, number[]][]} */
+    const steps = [
+      ['reward_catalog', offered, 'offered', add(1), accounts],
+      ['reward_catalog', offered, 'dearer', change('cost = 6'), accounts],
+      ['reward_catalog', offered, 'taken off', change('is_active = 0'), accounts],
+      ['reward_catalog', offered, 'renamed while off', change("name = 'Theatre'"), [1]],
+      ['reward_catalog', offered, 'offered again', change('is_active = 1'), accounts],
+      ['reward_catalog', offered, 'removed', drop, accounts],
+      ['reward_catalog', offered, 'added while off', add(0), [1]],
+      ['reward_catalog', offered, 'removed while off', drop, [1]],
+      ['reward_participants', enrolled, 'not enrolled, kept', takesPart(0), []],
+      ['reward_participants', enrolled, 'enrolled', takesPart(1), accounts],
+      ['reward_participants', enrolled, 'a goal', () => { add(1)(); run('UPDATE reward_participants SET goal_catalog_id = ? WHERE user_id = ?', item, helper); }, accounts],
+      ['reward_participants', enrolled, 'switched off', takesPart(0), accounts],
+      ['reward_participants', enrolled, 'enrolled again', takesPart(1), accounts],
+      ['reward_participants', enrolled, 'removed', () => run('DELETE FROM reward_participants WHERE user_id = ?', helper), accounts],
+    ];
+    for (const [table, listed, what, write, expected] of steps) {
+      tables.add(table);
+      const look = async () => /** @type {[unknown[], boolean[]]} */ ([numbers('rewards'), await Promise.all(accounts.map(listed))]);
+      const before = await look();
+      write();
+      const after = await look();
+      assert.deepEqual(accounts.filter((_, at) => before[1][at] || after[1][at]), expected, `${table} ${what}: who reads the row`);
+      compare(table, what, before, after);
+    }
+  } finally { server.close(); }
 
   // A waiting reward is counted for everyone (GET /rewards/overview), money as moneyVisibleSql() says.
   for (const kind of ['reward', 'withdrawal', 'deposit']) for (const user of [helper, wall, 1]) {
@@ -721,7 +798,7 @@ test('whatever the order of the writes in a transaction, only the readers before
 });
 
 // --------------------------------------------------------------------------
-// Members, rotation order and requests (migration 309)
+// Members, rotation order, requests and rewards (migration 309)
 // --------------------------------------------------------------------------
 const ALL = { tasks: 1, calendar: 1, rewards: 1 };
 const STILL = { tasks: 0, calendar: 0, rewards: 0 };
@@ -786,6 +863,21 @@ test('through the route: a member who leaves is no longer named next, and the op
   assert.deepEqual(await moved(async () => assert.equal((await call('DELETE', `/auth/users/${b}`)).status, 200)), ALL);
   assert.ok(db.prepare('SELECT deactivated_at FROM users WHERE id = ?').get(b)?.deactivated_at);
   assert.equal(await next(), c);
+});
+
+test('through the routes: a reward and who takes part move the rewards of everyone, a save of the same does not (#3982)', async () => {
+  const rewardsOnly = { ...STILL, rewards: 1 };
+  const kim = (await call('POST', '/auth/users', { username: 'kim', display_name: 'Kim', password: 'kimpass12345' })).body.user.id;
+  let id = 0;
+  assert.deepEqual(await moved(async () => { id = (await call('POST', '/rewards/catalog', { name: 'Ice cream', cost: 20 })).body.data.id; }), rewardsOnly, 'a new reward');
+  const patch = (/** @type {object} */ body) => async () => assert.equal((await call('PATCH', `/rewards/catalog/${id}`, body)).status, 200);
+  assert.deepEqual(await moved(patch({ cost: 25 })), rewardsOnly, 'another price');
+  assert.deepEqual(await moved(patch({ cost: 25 })), STILL, 'the same price again');
+  const enrol = (/** @type {boolean} */ enabled) => async () => assert.equal((await call('PUT', `/rewards/participants/${kim}`, { enabled })).status, 200);
+  assert.deepEqual(await moved(enrol(true)), rewardsOnly, 'takes part');
+  assert.deepEqual(await moved(enrol(true)), STILL, 'takes part already');
+  assert.deepEqual(await moved(async () => assert.equal((await call('PUT', `/rewards/participants/${kim}/goal`, { catalog_id: id })).status, 200)), rewardsOnly, 'a goal');
+  assert.ok((await moved(async () => assert.equal((await call('DELETE', `/rewards/catalog/${id}`)).status, 200))).rewards > 0, 'gone, and with it the goal');
 });
 
 test('a second run of migration 309 leaves the same triggers', async () => {
