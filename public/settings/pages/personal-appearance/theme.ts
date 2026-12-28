@@ -3,18 +3,17 @@
  * Purpose: light, dark or system on this device (the segment) and larger text for this member
  *          (the switch), with their events.
  * Dependencies: lit-html, /settings/components.ts, /settings/preferences-cache.ts,
- *          /utils/large-text.ts, /utils/toast-show.ts, /shell/theme.ts, /utils/tablist.ts, /utils/segment-indicator.ts, ./common.ts.
+ *          /utils/large-text.ts, /shell/theme.ts, /utils/tablist.ts, /utils/segment-indicator.ts, ./common.ts.
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { settingSwitchRowTemplate } from '/settings/components.ts';
+import { bindInstantSwitch, settingSwitchRowTemplate } from '/settings/components.ts';
 import { savePreferences } from '/settings/preferences-cache.ts';
 import { applyTheme } from '/shell/theme.ts';
-import { saveLargeText } from '/utils/large-text.ts';
+import { isLargeTextOn, onLargeTextChange, pendingLargeText, saveLargeText } from '/utils/large-text.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireTablist } from '/utils/tablist.ts';
-import { showToast } from '/utils/toast-show.ts';
 import { safeStorageGet, safeStorageSet } from './common.ts';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
@@ -88,19 +87,25 @@ function chooseTheme(value: string): void {
   }
 }
 
+function syncLargeTextToggle(toggle: HTMLInputElement): void {
+  const next = pendingLargeText();
+  toggle.checked = next ?? isLargeTextOn();
+  toggle.disabled = next !== null;
+}
+
 /** The size follows the server's yes, so it never says more than the account holds (#2886). */
 function bindLargeText(toggle: HTMLInputElement | null): void {
-  toggle?.addEventListener('change', async () => {
-    const on = toggle.checked;
-    toggle.disabled = true;
-    try {
-      await saveLargeText(on, () => savePreferences({ large_text: on }));
-    } catch {
-      toggle.checked = !on;
-      showToast(t('settings.preferenceSaveFailed'), 'danger');
-    } finally {
-      toggle.disabled = false;
+  if (!toggle) return;
+  syncLargeTextToggle(toggle);
+  const stop = onLargeTextChange(() => {
+    if (!toggle.isConnected) {
+      stop();
+      return;
     }
+    syncLargeTextToggle(toggle);
+  });
+  bindInstantSwitch(toggle, {
+    save: (on) => saveLargeText(on, () => savePreferences({ large_text: on })),
   });
 }
 

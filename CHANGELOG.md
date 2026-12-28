@@ -195,6 +195,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Larger text switch keeps its pending choice, reports why a save failed, and leaves the sign-in screen at the default size** (#4013).
+  Leaving and returning to Settings -> Appearance while a larger-text save is still running now
+  shows the pending choice instead of the cached answer and reverts if the save fails. Refused or
+  offline saves show the matching error sentence through `bindInstantSwitch()`. Opening `/login`
+  after a session expired while the app was closed no longer applies the previous member's device
+  copy before the first paint. Fixed sizes under `html[data-large-text]` in `reset.css` now read
+  named tokens next to `--root-size-large`.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
