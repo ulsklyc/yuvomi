@@ -1,5 +1,5 @@
 export default {
-    version: 314,
+    version: 313,
     description: 'subscriptions: remember one that was created paused and never switched on (#3858)',
     // Switched on for the first time it asks about its old date like a new one; a
     // paused one that ran before does not. Nothing stored tells them apart: pausing
