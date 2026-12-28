@@ -1262,6 +1262,22 @@ test('#4006: PUT /:id laesst den Betrag in Ruhe und speichert einen gesendeten i
   assert.equal(await amountAfter({ amount: 1.234, account_id: null }), 1.23);
 });
 
+test('#4006: another account alone still rounds to its decimals', async () => {
+  const id = insertEntry({ title: 'a', amount: 1.234, date: '2038-05-03', account_id: currencyAccount('KWD') });
+  const r = await call('PUT', `/${id}`, { body: { account_id: currencyAccount('EUR') } });
+  assert.equal(r.body.data.amount, 1.23);
+});
+
+test('#4006: a series on a three-decimal account, restarted with its own amount, leaves changed occurrences alone', async () => {
+  const kwd = currencyAccount('KWD');
+  const anchor = insertSeries('three decimals', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  db.prepare('UPDATE budget_entries SET amount = 1.234, account_id = ? WHERE id = ? OR recurrence_parent_id = ?').run(kwd, anchor, anchor);
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: false } })).status, 200);
+  db.prepare('UPDATE budget_entries SET amount = 2.5 WHERE recurrence_parent_id = ?').run(anchor);
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: true, amount: 1.234 } })).status, 200);
+  assert.deepEqual(db.prepare('SELECT DISTINCT amount FROM budget_entries WHERE recurrence_parent_id = ?').pluck().all(anchor), [2.5]);
+});
+
 test('#4006: PATCH /:id/confirm speichert den korrigierten Betrag in den Stellen des Kontos', async () => {
   for (const [currency, expected] of [['KWD', -1.235], ['EUR', -1.23]]) {
     const id = insertEntry({ amount: -5, date: '2038-05-02', is_pending: 1, account_id: currencyAccount(String(currency)) });

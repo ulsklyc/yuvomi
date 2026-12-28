@@ -1245,7 +1245,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? (linkedPayment ? linkedSign * Math.abs(Number(amount)) : Number(amount))
       : (entry.recurrence_full_amount != null ? entry.recurrence_full_amount : entry.amount);
     const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount)
-      : amount === undefined && (entry.is_recurring || !finalRecurring) ? configuredFull : roundForAccount(configuredFull, accountProvided ? accountValue : entry.account_id);
+      : amount === undefined && (entry.is_recurring || !finalRecurring) && !(accountProvided && accountValue !== entry.account_id) ? configuredFull : roundForAccount(configuredFull, accountProvided ? accountValue : entry.account_id);
     const nextFull   = finalVirtual ? cents(configuredFull) : null;
 
     // Sichtbarkeit umschaltbar (privat/geteilt); owner_id bleibt fix (#476/#505).
