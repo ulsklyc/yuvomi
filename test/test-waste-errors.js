@@ -685,11 +685,13 @@ test('Import uebernehmen sperrt seinen Knopf fuer die Dauer der Anfrage, ein Feh
   const { d } = await assistentMitVorschau([['papier', [2]]]);
   /** @type {string[]} */
   const stand = [];
-  globalThis.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
+  /** @type {any} */
+  const g = globalThis;
+  g.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
   try {
     await mit({ post: async () => { stand.push('Anfrage'); throw fehler(500); } }, () => d.klick('#wiz-commit'));
   } finally {
-    delete globalThis.__btnLoading;
+    delete g.__btnLoading;
   }
   assert.deepEqual(stand, ['gesperrt', 'Anfrage', 'frei']);
 });
