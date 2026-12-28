@@ -563,6 +563,24 @@ await (async () => {
         assert(shown(rows.filter((r) => r !== kept)) === expected(DAYS), shown(rows));
       });
 
+      await atest('Sync: eine geaenderte Zeile hinter dem Serienende haelt die Uebernahme nach Start nicht offen (#3145)', async () => {
+        body = feed('open@test');
+        const { id, ids } = subscribed('open@test');
+        // Die letzte alte Zeile: ihr Schluessel ist kein Tag der Serie mehr.
+        syncDb.prepare("UPDATE calendar_events SET title = 'Mine', user_modified = 1 WHERE id = ?").run(ids[9]);
+        await sync(id);
+        const kept = rowsOf(id).find((r) => r.id === ids[9]);
+        assert(kept?.title === 'Mine' && kept.people === '1', JSON.stringify(kept));
+        // Der Anbieter schiebt die Serie erst auf 23:45, dann auf 00:30 am selben Tag.
+        const old = rowsOf(id).filter((r) => r !== kept && r.id !== ids[9]).map((r) => r.id);
+        body = feed('open@test').replaceAll('T190000', 'T234500');
+        await sync(id);
+        body = feed('open@test').replaceAll('T190000', 'T003000');
+        await sync(id);
+        const rows = rowsOf(id).filter((r) => r.id !== ids[9]);
+        assert(JSON.stringify(rows.map((r) => r.id)) === JSON.stringify(old), JSON.stringify(rows));
+      });
+
       // Kommentare gehoeren der Serie (#3799): der Trigger auf calendar_events
       // nimmt sie mit der Zeile weg, an der sie zufaellig haengen.
       const READER = { userId: 1, wall: false };
@@ -729,6 +747,43 @@ await (async () => {
               `${row.start}: Zeile ${stays.id} statt ${row.id}`);
           }
           assert(kept === 8, `${kept} Tage verglichen`);
+        });
+      }
+
+      // Verschiebt der Anbieter die Uhrzeit, bleibt jedes Vorkommen auf seinem Tag
+      // bei seiner Zeile. Allein nach dem naechsten Start naehme es die des Vortags.
+      const inDays = (/** @type {number} */ n) => shiftDateKey(todayKey(syncDb), n).replaceAll('-', '');
+      let monday = 20;
+      while (new Date(`${shiftDateKey(todayKey(syncDb), monday)}T00:00:00Z`).getUTCDay() !== 1) monday++;
+      for (const { name, rule, was, now } of [
+        { name: 'taeglich in UTC, 23:00 auf 01:00', rule: 'FREQ=DAILY;COUNT=3', was: `:${inDays(20)}T230000Z`, now: `:${inDays(20)}T010000Z` },
+        { name: 'taeglich in Berlin, 23:30 auf 01:15', rule: 'FREQ=DAILY;COUNT=3', was: `;TZID=Europe/Berlin:${inDays(20)}T233000`, now: `;TZID=Europe/Berlin:${inDays(20)}T011500` },
+        { name: 'jeden Wochentag in Berlin, 23:30 auf 01:15', rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5', was: `;TZID=Europe/Berlin:${inDays(monday)}T233000`, now: `;TZID=Europe/Berlin:${inDays(monday)}T011500` },
+        { name: 'jeden Wochentag in Chicago, 23:30 auf 00:15', rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=5', was: `;TZID=America/Chicago:${inDays(monday)}T233000`, now: `;TZID=America/Chicago:${inDays(monday)}T001500` },
+        { name: 'woechentlich ohne BYDAY in Chicago, 19:00 auf 20:30', rule: 'FREQ=WEEKLY;COUNT=3', was: `;TZID=America/Chicago:${inDays(20)}T190000`, now: `;TZID=America/Chicago:${inDays(20)}T203000` },
+      ]) {
+        await atest(`Sync: Uhrzeit im Feed verschoben, ${name} - jede Zeile bleibt (#3145)`, async () => {
+          const feed = (/** @type {string} */ start) => [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${name}`, `DTSTART${start}`, `RRULE:${rule}`,
+            'SUMMARY:Shift', 'END:VEVENT', 'END:VCALENDAR', '',
+          ].join('\r\n');
+          const id = syncDb.prepare(`
+            INSERT INTO ics_subscriptions (name, url, color, created_by) VALUES (?, ?, '#123456', 1)
+          `).run(name, `http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+          body = feed(was);
+          await sync(id);
+          const before = after(id);
+          for (const row of before) {
+            syncDb.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(row.id);
+            syncDb.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, 1)").run(row.id, row.start);
+          }
+          body = feed(now);
+          await sync(id);
+          const then = after(id);
+          assert(before.length > 2 && JSON.stringify(then.map((r) => r.id)) === JSON.stringify(before.map((r) => r.id)),
+            `${JSON.stringify(before)} -> ${JSON.stringify(then)}`);
+          assert(then.every((r) => r.people === 1 && r.reminders === 1), JSON.stringify(then));
+          assert(then.every((r, i) => r.start !== before[i].start), 'die neue Uhrzeit kam nicht an');
         });
       }
       body = icsWith('Zahnarzt');

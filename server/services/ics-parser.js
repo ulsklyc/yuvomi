@@ -593,6 +593,15 @@ function applyDuration(dtstart, dur, allDay) {
 }
 
 /**
+ * Bestimmt die Regel, wie der Parser sie liest, den Wochentag selbst?
+ * @param {string} rrule
+ */
+function rulePicksWeekday(rrule) {
+  const rule = parseRRule(rrule);
+  return !!rule && (rule.byday.length > 0 || !!rule.bydayOrdinal);
+}
+
+/**
  * @param {any} vevent @param {string} windowStart @param {string} windowEnd
  * @param {ReturnType<typeof createExpansionBudget>} [budget]  one for ALL series of a run
  */
@@ -633,8 +642,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // den 1. verschieden. Wo die Regel einen Wochentag bestimmt (auch als
   // Ordinal), nannte sie den gemeinten Ortstag. Gefragt wird die GELESENE Regel:
   // ein `BYDAY=1MO,3MO` oder `5FR` wendet der Parser nicht an.
-  const rulePicksDay = !!parsedRule && (parsedRule.byday.length > 0 || !!parsedRule.bydayOrdinal);
-  let keyDay = seriesDay !== startDate && !rulePicksDay ? startDate : null;
+  let keyDay = seriesDay !== startDate && !rulePicksWeekday(vevent.rrule) ? startDate : null;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
   //
@@ -764,4 +772,4 @@ function providerStatusOf(ev) {
   return s === 'TENTATIVE' || s === 'CONFIRMED' || s === 'CANCELLED' ? s : null;
 }
 
-export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };
+export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, rulePicksWeekday, normalizeRecurrenceOverrides };

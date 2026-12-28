@@ -20,12 +20,12 @@ import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assig
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
 import { remindAtCompareKey } from '../utils/reminder-schedule.js';
-import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
+import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday } from './ics-parser.js';
 import { isBlockedAddress, readPrivateNetworkOptIn, createGuardedLookup, BlockedAddressError } from '../utils/ssrf.js';
 import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
-import { isValidTimeZone } from '../utils/timezone.js';
+import { isValidTimeZone, utcToWall } from '../utils/timezone.js';
 
 const log = createLogger('ICS');
 
@@ -167,7 +167,7 @@ function syncWindow() {
 
 // So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
 const DST_SHIFT_MS = 2 * 3600000;
-const SERIES_ROW_KEY = /^(.*__)\d{4}-\d{2}-\d{2}$/;
+const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
 
 /**
  * ERST DER GLEICHE START, DANN DER SCHLUESSEL (#3145). Die alte Rechnung auf
@@ -179,34 +179,46 @@ const SERIES_ROW_KEY = /^(.*__)\d{4}-\d{2}-\d{2}$/;
  * behielten ueber sie hinweg die UTC-Uhrzeit des DTSTART. Gemessen wird am Feed-Stand,
  * nicht an dem, was jemand von Hand verschoben hat.
  *
+ * NUR SOLANGE EINE ZEILE DER ALTEN RECHNUNG IM FENSTER STEHT, also hoechstens
+ * beim ersten Abgleich: ihr Schluessel nennt einen anderen Tag als der Ortstag
+ * ihres Starts. Danach zaehlt allein der Schluessel. Verschiebt der Anbieter die
+ * Uhrzeit, naehme sonst jedes Vorkommen die Zeile seines Nachbarn. Regeln ohne
+ * eigenen Wochentag kommen nie her, ihr Schluessel hat sich nicht geaendert.
+ *
  * Wer seinen Schluessel an eine andere Zeile abgibt und selbst kein Vorkommen
  * hat, geht wie jede Zeile, die der Feed nicht mehr kennt; von Hand geaenderte
  * bleiben unter einem eigenen Schluessel stehen.
  *
  * @param {Connection} database
  * @param {number} subId
- * @param {Map<string, {uid: string, dtstart: string}[]>} series  Vorkommen je `uid__`
+ * @param {Map<string, {tzid: string, occurrences: {uid: string, dtstart: string}[]}>} series  je `uid__`
+ * @param {string} windowStart
  * @returns {number}  entfernte und umbenannte Zeilen
  */
-function followSeriesStarts(database, subId, series) {
+function followSeriesStarts(database, subId, series, windowStart) {
   if (!series.size) return 0;
   const rowsBySeries = new Map();
   for (const row of database.prepare(`
     SELECT id, external_calendar_id AS uid, start_datetime, feed_original, user_modified
     FROM calendar_events WHERE subscription_id = ?
   `).all(subId)) {
-    const prefix = SERIES_ROW_KEY.exec(row.uid ?? '')?.[1];
+    const [, prefix, day] = SERIES_ROW_KEY.exec(row.uid ?? '') ?? [];
     if (!prefix || !series.has(prefix)) continue;
     const feedStart = row.feed_original ? JSON.parse(row.feed_original).start_datetime : row.start_datetime;
     if (!rowsBySeries.has(prefix)) rowsBySeries.set(prefix, []);
-    rowsBySeries.get(prefix).push({ ...row, at: Date.parse(feedStart) });
+    rowsBySeries.get(prefix).push({ ...row, day, feedStart, at: Date.parse(feedStart) });
   }
 
   const moves = [], drops = [];
   for (const [prefix, rows] of rowsBySeries) {
+    const { tzid, occurrences } = series.get(prefix);
+    const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart
+      && (utcToWall(row.feedStart, tzid)?.date ?? row.day) !== row.day;
+    if (!rows.some(legacy)) continue;
     const byUid = new Map(rows.map((/** @type {any} */ row) => [row.uid, row]));
+    const uids = new Set(occurrences.map((/** @type {any} */ ev) => ev.uid));
     const claimed = new Set(), taken = new Set();
-    for (const ev of series.get(prefix) ?? []) {
+    for (const ev of occurrences) {
       const at = Date.parse(ev.dtstart);
       const off = (/** @type {any} */ row) => Math.abs(row.at - at);
       const near = (/** @type {any} */ row) => row && !claimed.has(row) && off(row) <= DST_SHIFT_MS;
@@ -219,7 +231,10 @@ function followSeriesStarts(database, subId, series) {
       taken.add(ev.uid);
     }
     for (const row of rows) {
-      if (claimed.has(row) || !taken.has(row.uid)) continue;
+      if (claimed.has(row)) continue;
+      // Eine geaenderte Zeile ohne Vorkommen gibt auch einen freien alten
+      // Schluessel ab, sonst gaelte die Serie weiter als nicht umgeschrieben.
+      if (!taken.has(row.uid) && !(row.user_modified && legacy(row) && !uids.has(row.uid))) continue;
       if (row.user_modified) moves.push({ row, uid: `${row.uid}~${row.id}` });
       else drops.push(row);
     }
@@ -282,7 +297,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     for (const ev of normalized) {
       if (ev.rrule) {
         const occurrences = withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget));
-        series.set(`${ev.uid}__`, occurrences);
+        if (ev.tzid && rulePicksWeekday(ev.rrule)) series.set(`${ev.uid}__`, { tzid: ev.tzid, occurrences });
         flatEvents.push(...occurrences);
       } else if (ev.dtstart >= windowStart && ev.dtstart <= windowEnd) {
         flatEvents.push(ev);
@@ -360,7 +375,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     let changedEvents = 0;
 
     withTx(database, () => {
-      changedEvents += followSeriesStarts(database, sub.id, series);
+      changedEvents += followSeriesStarts(database, sub.id, series, windowStart);
       // #459: die Standard-Zuweisung trifft nur NEUE Zeilen (nicht
       // rueckwirkend, kein Wiederkehren nach manuellem Entfernen). Gemerkt wird
       // die Zeile, nicht die UID: eine Serie kann eine UID weiterreichen.
