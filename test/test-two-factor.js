@@ -771,6 +771,17 @@ test('account limit: codes count per account over new sign-ins and recovery code
   assert.equal(twoFactor.getStatus(db, user.id).recovery_remaining, codes.length, 'a refused request spends no recovery code');
 });
 
+test('account limit: reset mails are counted per name or address, known or not, whatever address asks', async () => {
+  const user = seedAccount('limit-reset');
+  /** @param {string} identifier */
+  const ask = async (identifier) => (await call('POST', '/forgot-password', { body: { identifier } })).status;
+  for (const name of [user.username, `nobody-${randomUUID().slice(0, 8)}`]) {
+    for (let i = 0; i < 10; i++) assert.equal(await ask(i % 2 ? name : ` ${name.toUpperCase()} `), 200, name);
+    assert.equal(await ask(name), 429, name);
+  }
+  assert.equal(await ask('somebody-else'), 200);
+});
+
 test('account limit: a right code clears the code counter', async () => {
   const user = seedAccount('limit-code-ok');
   const { codes } = enableFor(user, Date.now() - 10 * 60_000);

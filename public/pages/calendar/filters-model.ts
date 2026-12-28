@@ -113,6 +113,20 @@ function matchesPeopleFilter(item: PersonFilterItem) {
 }
 
 /**
+ * Does the People view (#1062) draw this person's column (or the one of the unassigned entries)?
+ *
+ * The chosen people are the columns, and "assigned to me" only narrows the entries inside them:
+ * an entry of mine and of a chosen person has to stand in that person's column (#3871).
+ * Without a choice "assigned to me" leaves my own column.
+ */
+export function showsPerson(id: number | typeof UNASSIGNED): boolean {
+  const chosen = state.people.size > 0;
+  if (chosen && !state.people.has(id)) return false;
+  if (!state.assignedToMe || state.currentUserId == null) return true;
+  return chosen ? id !== UNASSIGNED : id === state.currentUserId;
+}
+
+/**
  * Beide Personen-Achsen in einem Praedikat - „mir" und die Auswahl.
  *
  * Ebenen-Eintraege sind keine Antwort auf „wessen Termin" (#1054): ein

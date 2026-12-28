@@ -14,7 +14,6 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createRetryState } from '/settings/components.ts';
-import { expandModuleOrder } from '/shell/module-order.ts';
 import { setHiddenModules, setMobileNavOrder, setModuleOrder } from '/shell/modules.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { sortableSet } from '/utils/sortable.ts';
@@ -45,9 +44,9 @@ const saveFailed = (error: unknown) => showToast(errorSentence(error, 'settings.
 /**
  * Zeichnet das Blatt und haelt es am Leben, bis es neu geladen wird.
  *
- * @param unrendered Order-Ids, die gespeichert sind, hier aber keine Zeile haben (buildOrderPayload)
+ * @param savedOrder die gespeicherte Reihenfolge, auch mit dem, was hier keine Zeile hat (buildOrderPayload)
  */
-function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], unrendered: string[]) {
+function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], savedOrder: string[]) {
   const state: NavigationState = {
     rows,
     mobile: mobilePlaces(preferences.mobile_nav_order, rows),
@@ -93,7 +92,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    */
   const save = async (withPlaces = false) => {
     const payload = {
-      ...buildOrderPayload(shownOrder(state.rows), unrendered),
+      ...buildOrderPayload(shownOrder(state.rows), savedOrder),
       hidden_modules: hiddenModuleIds(state.rows),
       ...(withPlaces ? buildMobileNavigationPayload(state.mobile) : {}),
     };
@@ -214,7 +213,8 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const [preferencesResult, modulesResult] = await Promise.allSettled([
     getPreferences(),
-    user?.role === 'admin' ? api.get('/modules?admin=1') : Promise.resolve({ data: [] }),
+    // Ein Mitglied bekommt die eingeschalteten Module, ein Admin auch die uebrigen samt Zustand.
+    api.get(user?.role === 'admin' ? '/modules?admin=1' : '/modules'),
   ]);
   navSortables.clear();
 
@@ -226,7 +226,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
    *
    * Die Drittanbieter-Liste ist der andere Fall und bleibt tolerant: fehlt sie,
    * fehlen ein paar Zeilen, aber nichts wird falsch geschrieben - ihre Ids
-   * ueberleben ueber `unrendered`. */
+   * ueberleben ueber die gespeicherte Reihenfolge. */
   if (preferencesResult.status !== 'fulfilled' || !preferencesResult.value) {
     draw(container, html`${createRetryState({
       message: loadErrorSentence((preferencesResult as PromiseRejectedResult).reason) ?? t('common.errorGeneric'),
@@ -237,11 +237,9 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const preferences = preferencesResult.value;
   const thirdPartyModules: ThirdPartyModule[] = modulesResult.status === 'fulfilled' ? (modulesResult.value?.data ?? []) : [];
   const rows = buildRows(preferences, thirdPartyModules);
-  /* Was in der gespeicherten Reihenfolge steht, hier aber keine Zeile hat.
-   * Fuer ein Mitglied sind das seine Drittanbieter-Module: `/modules?admin=1`
-   * beantwortet ihm der Server nicht, also kennt dieses Blatt sie nicht - und
-   * duerfte sie deshalb erst recht nicht aus seiner Reihenfolge streichen. */
-  const known = new Set(expandModuleOrder(rows.map((row) => row.orderId)));
-  const unrendered = (Array.isArray(preferences.module_order) ? preferences.module_order : []).filter((id) => !known.has(id));
-  showNavigation(container, preferences, rows, unrendered);
+  /* Die gespeicherte Reihenfolge faehrt mit: ein Mitglied sieht Drittanbieter-Module,
+   * die gerade ausgeschaltet oder defekt sind, hier nicht (`/modules` nennt sie ihm
+   * nicht), und dasselbe gilt fuer alle, wenn die Liste nicht zu laden war. Ein
+   * Speichern laesst sie an ihrem Platz. */
+  showNavigation(container, preferences, rows, Array.isArray(preferences.module_order) ? preferences.module_order : []);
 }

@@ -14,10 +14,12 @@ import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.ts';
 import { wireServingsSteppers, servingsStepperHtml, setServingsValue } from '/utils/servings-stepper.ts';
 import { recipeHeroEl } from '/utils/recipe-thumb.ts';
-import { readOnly, mayPlanRecipe, mayTakeFromPantry } from '../access.ts';
+import { readOnly, mayPlanRecipe, mayTakeFromPantry, mayLogRecipe } from '../access.ts';
+import { statedNutrients, nutritionListMarkup } from './nutrition.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
+import { recipeDetailStockSummaryEl } from './cookable-filter.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
@@ -76,6 +78,10 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
     ? detailSection(t('recipes.notesLabel'), html`<p class="recipe-detail__notes">${recipe.notes}</p>`)
     : nothing;
 
+  // Werte je Portion (#1327): nur die angegebenen, ohne Angabe kein Abschnitt.
+  const stated = statedNutrients(recipe).length > 0;
+  const nutrition = stated ? detailSection(t('recipes.nutritionLabel'), nutritionListMarkup(recipe)) : nothing;
+
   // Die beiden Kreislauf-Ausgänge stehen im Detail, nicht in der Zeile, und
   // sind dort BESCHRIFTET. Grund: derselbe Weg hieß im Modul dreimal etwas
   // anderes - ein 24px-Glyph im Essensplan, ein 48px-Glyph im Vorrat, ein
@@ -95,6 +101,11 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   const addToMeals = mayPlanRecipe()
     ? html`<button class="btn btn--secondary" type="button" data-action="add-to-meals" data-id="${recipe.id}">${t('recipes.addToMeals')}</button>`
     : nothing;
+  // Schreibt in das Gesundheits-Tagebuch, nicht in die Kueche: ohne dieses
+  // Recht (oder ohne einen einzigen Wert) kein Knopf.
+  const logEaten = stated && mayLogRecipe()
+    ? html`<button class="btn btn--secondary" type="button" data-action="log-eaten" data-id="${recipe.id}">${t('recipes.logEaten')}</button>`
+    : nothing;
   const addToShopping = shoppingTransferButton(recipe, ingredients);
   const takeFromPantry = pantryTakeButton(recipe, ingredients);
   const recipeHref = externalHref(recipe.recipe_url);
@@ -103,11 +114,11 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
     : nothing;
 
   // Bei `read` ohne Einkaufsrecht und ohne Link bliebe eine leere Leiste.
-  const actions = [addToMeals, addToShopping, takeFromPantry, link].every((part) => part === nothing)
+  const actions = [addToMeals, addToShopping, takeFromPantry, logEaten, link].every((part) => part === nothing)
     ? nothing
-    : html`<div class="recipe-detail__actions" data-recipe-id="${recipe.id}">${addToMeals}${addToShopping}${takeFromPantry}${link}</div>`;
+    : html`<div class="recipe-detail__actions" data-recipe-id="${recipe.id}">${addToMeals}${addToShopping}${takeFromPantry}${logEaten}${link}</div>`;
 
-  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${preparation}${notes}${actions}`, detail.ownerDocument));
+  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${preparation}${nutrition}${notes}${actions}`, detail.ownerDocument));
   if (ingredients.length) {
     wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
       state.servingsChoice.set(recipe.id, value);
@@ -166,9 +177,10 @@ function ingredientsSectionEl(recipe: Recipe) {
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
     : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
+  const summary = recipeDetailStockSummaryEl(recipe);
   const bulk = pantryMatchBulkEl(recipe);
   return detailSection(t('recipes.ingredientsLabel'),
-    html`<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
+    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
     { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 
@@ -187,10 +199,10 @@ function rescaleIngredientSections(recipe: Recipe, value: number, factor: number
   }
 }
 
-/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu (Aufklapper + Spalte). */
+/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu: in der Spalte und im offenen Blatt, das ausserhalb der Seite liegt. */
 export function renderIngredientSections(recipe: Recipe) {
-  const sections = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const sections = document.querySelectorAll(
+    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   // Die Icons des neuen Abschnitts bringt elementsOf() mit (ingredientsSectionEl).
   for (const el of sections) el.replaceWith(...elementsOf(ingredientsSectionEl(recipe), el.ownerDocument));
   syncPantryTakeButton(recipe);
@@ -205,8 +217,8 @@ export function renderIngredientSections(recipe: Recipe) {
  * @param {any} recipe
  */
 function syncPantryTakeButton(recipe: Recipe) {
-  const bars = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const bars = document.querySelectorAll(
+    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   for (const bar of bars) {
     const current = bar.querySelector('[data-action="take-from-pantry"]');
     const markup = pantryTakeButton(recipe, recipe.ingredients ?? []);

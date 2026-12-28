@@ -90,7 +90,12 @@ export async function visitOverview({ memo, stored, answer, prefs, user }) {
   const row = () => /** @type {FakeElement | null} */ (/** @type {any} */ (globalThis.document).querySelector('[data-route="/shopping?list=7"]'));
   const page = await renderOverview({
     user, prefs, memo: memo ? stored : null,
-    dashboard: (path) => { overview.push({ path, drawn: Boolean(row()), row: row() }); return structuredClone(answer); },
+    dashboard: (path) => {
+      // Die Laufnummern (#2994) sind keine Nachfrage nach der Uebersicht.
+      if (path === '/dashboard/versions') return { data: [] };
+      overview.push({ path, drawn: Boolean(row()), row: row() });
+      return structuredClone(answer);
+    },
     before: () => {
       const container = /** @type {FakeElement} */ (/** @type {any} */ (globalThis.document).querySelector('#main-content > div'));
       const write = container.insertAdjacentHTML;
@@ -129,7 +134,7 @@ export async function refreshSlices(widgetConfig, old) {
       asked.push(path);
       if (path === '/waste/occurrences/next') return { data: [{ type: { id: 1, name: 'Papier' }, next: { date_key: '2026-11-05' } }] };
       if (path === '/waste/sources') return { data: [] };
-      if (path === '/health/cycle/periods') return { data: [{ start_date: '2026-10-29' }] };
+      if (path === '/health/cycle/periods?user_id=7') return { data: [{ start_date: '2026-10-29' }] };
       if (path === '/health/cycle/settings') return { data: {} };
       if (path.startsWith('/dashboard')) return { urgentTasks: [] };
       return { data: [] };
@@ -139,7 +144,7 @@ export async function refreshSlices(widgetConfig, old) {
     /** @type {Array<{ waste: any, cycle: any }>} */
     const stamps = [];
     const { ses } = await overviewSession({
-      steps: ['slices', 'refresh'], widgetConfig, data: { waste: old.waste, cycle: old.cycle, schedule: null },
+      steps: ['slices', 'refresh'], widgetConfig, user: { id: 7, role: 'member', display_name: 'Lea' }, data: { waste: old.waste, cycle: old.cycle, schedule: null },
       overviewRequest: (/** @type {string} */ query) => query,
       rememberOverview: () => stamps.push({ waste: ses.data.waste, cycle: ses.data.cycle }),
       closeLeavingRows: async () => {}, rebuildDashboard() {}, dashboardShellHtml: () => '',

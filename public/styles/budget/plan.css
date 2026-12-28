@@ -46,7 +46,8 @@
     align-items: start;
   }
 
-  #budget-plan-body > .budget-plan__historic-note {
+  #budget-plan-body > .budget-plan__historic-note,
+  #budget-plan-body > .budget-conversion-note {
     grid-column: 1 / -1;
   }
 

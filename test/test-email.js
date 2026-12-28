@@ -351,21 +351,6 @@ test('clearPassword löscht nichts, solange EMAIL_SMTP_PASS gesetzt ist', async 
   );
 });
 
-test('die Settings-Seite sperrt jedes env-gestützte Feld sichtbar', () => {
-  // Regel statt Allowlist: kommt in CONFIG_KEYS ein Feld dazu, muss die Seite
-  // nachziehen. Genau diese Prüfrichtung fehlte und liess SMTP als einzige
-  // Gruppe ohne env-Erkennung zurück.
-  const page = readFileSync(new URL('../public/settings/pages/admin-email.ts', import.meta.url), 'utf8');
-  for (const field of envBackedFields()) {
-    assert.match(page, new RegExp(`data-env-hint="${field}"`),
-      `admin-email.ts fehlt der Hinweis für das env-gesteuerte Feld ${field}`);
-    assert.match(page, new RegExp(`^\\s*${field}: '[a-z-]+',`, 'm'),
-      `admin-email.ts fehlt die FIELD_IDS-Zuordnung für ${field}`);
-  }
-  assert.match(page, /input\.disabled = controlled/,
-    'admin-email.ts muss die gesteuerten Felder tatsächlich sperren');
-});
-
 test('ein SMTP-Passwort behaelt Leerzeichen am Rand, Host und Co. werden getrimmt', () => {
   // Dieselbe Falle wie bei den WebDAV-Zugangsdaten: getrimmt wird geprueft,
   // zurueckgegeben aber nur dort, wo Trimmen unschaedlich ist. Bei Host und

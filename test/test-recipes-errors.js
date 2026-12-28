@@ -77,7 +77,7 @@ const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.ts';
 const { openModal } = await import(MODAL);
 /** Der Griff des offenen Formulars, wie openRecipeModal() ihn an saveRecipe() gibt: gebunden an den Dialog von jetzt. */
 const griff = () => openModal({});
@@ -974,7 +974,7 @@ test('Seite: das letzte Rezept der gewaehlten Quelle ist weg - der Quellenfilter
 // #1997: die ERFOLGSWEGE. Eine Antwort, die erst kommt, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, darf nur den EIGENEN
 // schliessen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (dort am echten Modul
+// closeModal({ context }) in components/modal/ (dort am echten Modul
 // gemessen, test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder
 // Erfolgsweg reicht den VOR der Anfrage gemerkten Kontext hinein, und die
 // Zuordnen-Wege zeichnen nur auf der Seite, die noch steht, und tragen den
@@ -1057,9 +1057,12 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
           isConnected: true,
         };
         globalThis.__isOwnModalOpen = () => eigenerOffen;
+        // Spalte und offenes Blatt: gesucht wird im Dokument (#3816), nicht nur in der Seite.
+        const imDokument = document.querySelectorAll;
         try {
           await mitSeite({}, async () => {
             page.setContainerForTest(seite);
+            document.querySelectorAll = /** @type {any} */ (seite.querySelectorAll);
             await mit({
               get: (path) => (path === '/pantry' ? PANTRY : { data: [] }),
               put: async () => {
@@ -1070,6 +1073,7 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
             }, lauf);
           });
         } finally {
+          document.querySelectorAll = imDokument;
           delete globalThis.__isOwnModalOpen;
         }
         const label = `${name}, ${fall}`;

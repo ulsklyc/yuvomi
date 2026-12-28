@@ -7,6 +7,7 @@ import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
 import { withTx } from '../db/tx.ts';
 import { buildSplits, insertExpenseLedger, membershipRefusal, SplitInputError } from './split-expenses.js';
+import { isActiveAccount } from './household-members.js';
 import { todayKey } from '../utils/timezone.js';
 import { addInterval, nextRunNotBefore } from '../utils/interval-date.js';
 
@@ -68,6 +69,12 @@ function resolveRecurringSplits(database, recurring) {
   // Beteiligten ueberhaupt IDs sind.
   const refusal = membershipRefusal(database, recurring.group_id, recurring.payer_id, splits.map((split) => split.user_id));
   if (refusal) throw new RecurringNotBookable('not_a_member', refusal);
+  // A deactivated account keeps its row in the group, so the balances stay, but
+  // nothing new is booked in its name (#3783).
+  const people = [recurring.payer_id, ...splits.map((/** @type {{ user_id: number }} */ split) => split.user_id)];
+  if (people.some((/** @type {number} */ id) => !isActiveAccount(database, id))) {
+    throw new RecurringNotBookable('former_member', 'The payer or a participant is deactivated.');
+  }
   return splits;
 }
 
@@ -182,6 +189,10 @@ function rememberFailure(database, recurring) {
 // ganzen Lauf: eine einzige unbuchbare Serie rollte alle zurueck, kein Termin
 // rueckte vor, und jede Stunde scheiterte der Lauf an derselben Serie neu.
 //
+// A run books at most 100 dates, and everybody gets a turn: first the oldest date
+// of each account in each group, then the second oldest of each, and so on. By
+// date alone, one long backlog would keep the rent of everybody else waiting.
+//
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
 /**
@@ -196,7 +207,7 @@ function processDueRecurringExpenses(database, today, book = generateRecurringEx
     FROM recurring_expenses r
     JOIN expense_groups g ON g.id = r.group_id
     WHERE r.paused_at IS NULL AND r.next_run_date <= ? AND g.status = 'active'
-    ORDER BY r.next_run_date ASC, r.id ASC
+    ORDER BY ROW_NUMBER() OVER (PARTITION BY r.group_id, r.created_by ORDER BY r.next_run_date, r.id), r.next_run_date, r.id
     LIMIT 100
   `).all(day);
   const result = { generated: 0, paused: 0, failed: 0 };

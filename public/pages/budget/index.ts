@@ -11,6 +11,7 @@ import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { setFallbackCurrency } from '/utils/money.ts';
+import { normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from './constants.ts';
 import { state, budgetMod, budgetHooks } from './state.ts';
@@ -58,6 +59,9 @@ export async function render(container: HTMLElement, { user }: { user?: { access
       state.currency = prefsRes.data?.currency ?? 'EUR';
       setFallbackCurrency(state.currency);
       state.budgetMode = prefsRes.data?.budget_mode === 'personal' ? 'personal' : 'shared';
+      state.budgetMonthStart = normalizeBudgetMonthStart(prefsRes.data?.budget_month_start);
+      // Which month is the running one is only known now (#2063).
+      state.month = currentMonth();
       state.members = Array.isArray(usersRes.data) ? usersRes.data : (usersRes.data?.users ?? []);
     } catch { /* Fallback auf EUR */ }
   }
@@ -136,8 +140,8 @@ export async function render(container: HTMLElement, { user }: { user?: { access
   syncCurrentButton();
 
   if (user?.access_scope !== 'split_guest') {
-    // Konten einmalig beim Mount laden (Salden sind monatsunabhängig; kein
-    // Nachladen pro Monatswechsel). Namensliste versorgt die Transaktions-Meta.
+    // Konten beim Mount laden (Salden sind monatsunabhängig). Ein Monatswechsel lädt sie nur
+    // mit Fremdwährung nach (loadMonth). Namensliste versorgt die Transaktions-Meta.
     await Promise.all([loadMonth(state.month), loadAccounts()]);
   } else {
     state.summary = { income: 0, expenses: 0, balance: 0, byCategory: [] };

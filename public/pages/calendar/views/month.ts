@@ -18,7 +18,7 @@ import { monthShiftMarksHtml, navigateToWasteOccurrence, renderWasteChip, schedu
 import { eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar, reloadForView } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
-import { switchToDayView, syncTodayButton, updateLabel } from '../period-title.ts';
+import { getRowWeekNumber, switchToDayView, syncTodayButton, updateLabel } from '../period-title.ts';
 import { announceMonthDay, focusFirstDayEntry, focusMonthCell, monthGridKeyTarget, monthRovingDate } from './month-keys.ts';
 import { closeCalendarSearch } from '../search.ts';
 import { MONTH_DAY_MAX_CHIPS, scheduleMonthFit } from './month-fit.ts';
@@ -59,6 +59,10 @@ export function renderMonthView(container: HTMLElement) {
   });
   const selWeek = Math.floor(days.findIndex((d) => d.date === state.cursor) / 7);
 
+  // KW-Spalte (#2878) nur im ungeteilten Monat: am Telefon gehoert die Breite
+  // den sieben Tagen.
+  const weekNumbers = !split;
+
   const focusDate = monthRovingDate(days.map((d) => d.date), days.find((d) => d.inMonth)?.date);
 
   container.replaceChildren();
@@ -68,9 +72,10 @@ export function renderMonthView(container: HTMLElement) {
   // je Woche eine role=row, der Tag als gridcell mit roving tabindex - die
   // Pfeile bewegen den Tag, Tab verlaesst das Raster (wireMonthGridKeys).
   container.insertAdjacentHTML('beforeend', `
-    <div class="${monthViewClasses(state.monthTitles, { split, collapsed: split && calState._monthCollapsed })}" style="--month-weeks:${weeks}"
+    <div class="${monthViewClasses(state.monthTitles, { split, collapsed: split && calState._monthCollapsed, weekNumbers })}" style="--month-weeks:${weeks}"
          role="grid" aria-labelledby="cal-label" aria-readonly="true">
       <div class="month-weekdays" role="row">
+        ${weekNumbers ? `<div class="month-weekday" role="columnheader"><span class="sr-only">${t('calendar.viewWeek')}</span></div>` : ''}
         ${weekdayOrder(state.weekStart).map((idx) => `<div class="month-weekday" role="columnheader" aria-label="${esc(DAY_NAMES_LONG()[idx])}">${DAY_NAMES_SHORT()[idx]}</div>`).join('')}
       </div>
       <div class="month-grid${split ? '' : ' page-scrollport'}" data-scroll-port="calendar-month" id="month-grid" role="rowgroup">
@@ -81,6 +86,7 @@ export function renderMonthView(container: HTMLElement) {
           const band = split ? null : bandSegments(week.map((d) => d.date));
           return `
         <div class="month-grid__row${band?.laneCount ? ' month-grid__row--bands' : ''}" role="row">
+          ${weekNumbers ? monthWeekNumberHtml(week[0].date) : ''}
           ${week.map(({ date, inMonth }, i) => renderMonthDay(date, inMonth, {
             selected: split && date === state.cursor,
             selWeek:  split && w === selWeek,
@@ -279,12 +285,13 @@ function wireMonthGridKeys(grid: HTMLElement, { split }: { split: boolean }) {
  * die beiden auseinander, und genau diese Doppelung hat der Kalender 2026-08
  * schon einmal bezahlt (siehe MOBILE_MEDIA_QUERY).
  */
-export function monthViewClasses(monthTitles: boolean, { split = false, collapsed = false }: { split?: boolean; collapsed?: boolean } = {}) {
+export function monthViewClasses(monthTitles: boolean, { split = false, collapsed = false, weekNumbers = false }: { split?: boolean; collapsed?: boolean; weekNumbers?: boolean } = {}) {
   return [
     'month-view',
     monthTitles ? 'month-view--titles'    : '',
     split       ? 'month-view--split'     : '',
     collapsed   ? 'month-view--collapsed' : '',
+    weekNumbers ? 'month-view--weeknums'  : '',
   ].filter(Boolean).join(' ');
 }
 
@@ -297,6 +304,16 @@ export function monthDayClasses(date: string, inMonth: boolean, todayKey: string
     selected            ? 'month-day--selected' : '',
     selWeek             ? 'month-day--selweek'  : '',
   ].filter(Boolean).join(' ');
+}
+
+/**
+ * Die Kalenderwoche vor einer Zeile (#2878): Zeilenkopf des Rasters, ohne
+ * Tab-Stopp und ohne Klickziel - die Pfeiltasten bewegen weiter den Tag.
+ */
+function monthWeekNumberHtml(firstDay: string) {
+  const week = getRowWeekNumber(firstDay);
+  const name = esc(t('calendar.weekOfYear', { week }));
+  return `<div class="month-weeknum" role="rowheader" title="${name}"><span aria-hidden="true">${week}</span><span class="sr-only">${name}</span></div>`;
 }
 
 /**
