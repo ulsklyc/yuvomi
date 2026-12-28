@@ -65,6 +65,8 @@ export async function render(container: HTMLElement, context: DocumentsRouteCont
   docState._pageController.signal.addEventListener('abort', () => {
     docState._thumbObserver?.disconnect();
     docState._thumbObserver = null;
+    // Das Menue haengt im Body: nach "Zurueck" stuende es sonst ueber der naechsten Seite.
+    closeContextMenu();
   }, { once: true });
   // Der Modulzustand ueberlebt den Seitenwechsel, also auch das gewaehlte Archiv.
   // Vor dem ersten Zeichnen, damit das Segment zeigt, was geladen wird.
