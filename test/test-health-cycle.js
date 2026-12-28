@@ -2489,11 +2489,11 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', asy
 // Der Aufklapper der Trends als Template (Phase 4, Schritt 2c)
 // --------------------------------------------------------
 // cycle-trends.ts zeichnet seine Details mit advancedSectionTemplate()
-// (ui-parts.ts), dem Zwilling von advancedSection() aus components/modal.js.
+// (ui-parts.ts), dem Zwilling von advancedSection() aus components/modal/.
 // Der Golden Master sieht die Trends-Details nicht (kein Zustand mit genug
 // Zyklen); diese Probe haelt die beiden Schreibweisen gleich - jede Variante
 // gegen das echte Original, nicht gegen den Stub des Testladers.
-test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
+test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal/advanced-section.ts)', async () => {
   const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
   const { advancedSectionTemplate } = await import('../public/pages/health/ui-parts.ts');
   const { parseHtml } = await import('./fake-dom.js');

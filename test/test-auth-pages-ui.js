@@ -474,6 +474,107 @@ test('/login: ein leeres Feld bekommt die Meldung und den Fokus', async () => {
   }
 });
 
+/** Die Antwort auf die Frage nach den Anmeldewegen. @param {object} body */
+const ways = (body) => (/** @type {Asked} */ { path }) => (path.endsWith('/auth/oidc/config') ? { body } : undefined);
+const asksWays = (/** @type {Page} */ page) => page.asked.filter((r) => r.path.endsWith('/auth/oidc/config')).length;
+
+test('/login nur SSO: der Gast holt das Formular hervor und meldet sich damit an (#847)', async () => {
+  // Der Server laesst Gaeste der geteilten Ausgaben ausdruecklich weiter herein: das Formular ist
+  // versteckt, nicht weggelassen.
+  await on(login, { answer: (r) => (r.path.endsWith('/auth/login') ? { body: { user: { id: 7 } } } : ssoOnly(r)) }, async (page) => {
+    assert.ok(visible(page.$('#sso-only-block a[href="/api/v1/auth/oidc/start"]')), 'SSO ist der Hauptweg');
+    assert.ok(!visible(page.$('#auth-form')), 'das Formular tritt zurueck');
+    page.$('#show-password-form').click();
+    assert.ok(visible(page.$('#auth-form')));
+    assert.ok(!page.container.querySelector('#show-password-form'), 'der Knopf hat seine Arbeit getan');
+    page.hasFocus(page.$('#username'));
+    page.fill({ '#username': 'gast', '#password': 'geheim' });
+    page.$('#auth-form').requestSubmit();
+    await settle();
+    assert.deepEqual(page.writes().map((r) => r.body), [{ username: 'gast', password: 'geheim' }]);
+    assert.deepEqual(page.navigated, ['/']);
+  });
+});
+
+test('/login nur SSO: den Gast-Weg zeigt die Seite nur, wenn der Server ihn meldet (#962)', async () => {
+  for (const guest of [false, undefined]) {
+    await on(login, { answer: ways({ enabled: true, password_login_enabled: false, guest_password_login_enabled: guest }) }, async (page) => {
+      assert.ok(visible(page.$('#sso-only-block')), 'die Seite steht in der SSO-Fassung');
+      assert.ok(!page.container.querySelector('#show-password-form'), `guest_password_login_enabled: ${guest}`);
+    });
+  }
+});
+
+test('/login fragt die Anmeldewege einmal, vor dem Zeichnen, und endet nie ohne Weg hinein', async () => {
+  for (const [name, answer, sso] of /** @type {[string, Answer, boolean][]} */ ([
+    ['beide Wege', bothWays, true],
+    // Ohne SSO gilt die Sperre nicht: sonst stuende die Seite ganz ohne Weg da.
+    ['Sperre ohne SSO', ways({ enabled: false, password_login_enabled: false }), false],
+    ['keine Antwort', ({ path }) => { if (path.endsWith('/auth/oidc/config')) throw new Error('offline'); return undefined; }, false],
+  ])) {
+    /** @type {any} */
+    let root;
+    /** @type {string[]} */
+    const beforePaint = [];
+    await on((container) => { root = container; return login(container); }, {
+      answer: (r) => { if (!root.querySelector('#auth-form')) beforePaint.push(r.path); return answer(r); },
+    }, async (page) => {
+      assert.ok(visible(page.$('#auth-form')), `${name}: das Formular steht da`);
+      assert.ok(!page.container.querySelector('#sso-only-block'), name);
+      assert.equal(page.container.querySelectorAll('a[href="/api/v1/auth/oidc/start"]').length, sso ? 1 : 0, name);
+      assert.equal(asksWays(page), 1, `${name}: eine Frage`);
+      assert.equal(beforePaint.length, 1, `${name}: nur sie haelt das Zeichnen auf (${beforePaint.join(', ')})`);
+    });
+  }
+});
+
+test('/login nach einer SSO-Absage: jeder Grund hat seinen eigenen Satz, in jeder Sprache', async () => {
+  // Bis #654 lief jeder `oidc_`-Fehler in die Sammelmeldung. Wer sie liest, sucht den Fehler
+  // bei seinem Passwort - hier fehlt das Konto, oder die Adresse benennt keines eindeutig
+  // (GHSA-6pmj-w42g-g6qv), und ein neuer Versuch endet genauso.
+  for (const [reason, key] of [
+    ['oidc_signup_disabled', 'ssoNoAccount'],
+    ['oidc_sign_in_blocked', 'accountCannotSignIn'],
+    ['oidc_email_ambiguous', 'ssoEmailAmbiguous'],
+    ['oidc_link_required', 'ssoLinkRequired'],
+    ['oidc_failed', 'ssoError'],
+  ]) {
+    await on(login, { search: `?error=${reason}`, answer: bothWays }, ({ $ }) => {
+      const alert = $('[role="alert"]');
+      assert.ok(visible(alert), `${reason}: die Meldung steht da`);
+      assert.equal(alert.textContent.trim(), `login.${key}`, reason);
+    });
+    for (const { file, dict } of locales) assert.ok(String(dict.login?.[key] ?? '').length > 0, `${file}: login.${key} fehlt`);
+  }
+  await on(login, { search: '?error=irgendwas' }, ({ $ }) => assert.ok(!visible($('[role="alert"]')), 'ein fremder Wert meldet nichts'));
+});
+
+test('/login: nur die Absage "Passwort-Anmeldung abgeschaltet" zeichnet neu, jede andere 403 sagt ihren Grund', async () => {
+  const refusal = (/** @type {string | undefined} */ reason) => {
+    let asked = 0;
+    // Die erste Frage nach den Wegen bleibt ohne Antwort: so kommt das Formular ueberhaupt auf den Schirm.
+    return (/** @type {Asked} */ r) => {
+      if (r.path.endsWith('/auth/login')) return { status: 403, body: { error: 'x', code: 403, reason } };
+      if (r.path.endsWith('/auth/oidc/config')) { asked += 1; if (asked === 1) throw new Error('timeout'); }
+      return ssoOnly(r);
+    };
+  };
+  for (const reason of ['password_login_disabled', 'account_cannot_sign_in', undefined]) {
+    await on(login, { answer: refusal(reason) }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim' });
+      await page.submit();
+      if (reason === 'password_login_disabled') {
+        assert.equal(asksWays(page), 2, 'die Wege sind neu gefragt');
+        assert.ok(visible(page.$('#sso-only-block')) && !visible(page.$('#auth-form')), 'und die Seite zeigt den Weg, den es gibt');
+        return;
+      }
+      assert.equal(asksWays(page), 1, `${reason}: kein Neuzeichnen, es verschluckte den Grund`);
+      assert.equal(page.$('#form-error').textContent, 'login.accountCannotSignIn', String(reason));
+      assert.ok(visible(page.$('#form-error')));
+    });
+  }
+});
+
 // ------------------------------------------------------------------ /join
 
 const JOIN_OK = { '#join-username': 'kim', '#join-display-name': 'Kim', '#join-password': 'langgenug', '#join-confirm': 'langgenug' };

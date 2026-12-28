@@ -5,7 +5,7 @@
  */
 
 import { html } from 'lit-html';
-import { askOverModal, openModal, promptModal } from '/components/modal.js';
+import { askOverModal, openModal, promptModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { overlayHost } from '/utils/overlay-host.ts';

@@ -7,7 +7,7 @@
 
 import { html } from 'lit-html';
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, whenModalClosed, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, whenModalClosed, captureModalContext } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';

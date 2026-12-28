@@ -10,12 +10,12 @@ import { getReadableTextColor } from '/utils/color.ts';
 import { calHooks, calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
-import { chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
+import { chipAssigneeTitleSuffix, chipPersonMarks, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
 import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, multiDayPositionText } from '../bands.ts';
 import { monthShiftMarksHtml, navigateToWasteOccurrence, renderWasteChip, scheduleEntriesOnDay, scheduleEntryLabel, wasteOccurrencesOnDay } from '../overlays.ts';
-import { eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
+import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar, reloadForView } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { getRowWeekNumber, switchToDayView, syncTodayButton, updateLabel } from '../period-title.ts';
@@ -350,7 +350,7 @@ export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth:
     return `<div class="${classes}" data-id="${ev.id}" data-start="${esc(band.startKey)}" data-end="${esc(band.endKey)}"
          data-lane="${lane}" data-first="${first}" data-last="${last}"${occurrenceAttr(ev)}
          style="grid-column:${first + 1} / span ${span};grid-row:${lane + 1};${out ? `--band-span:${span};--band-out-start:${outStart};--band-out-end:${outEnd};` : ''}${eventSurfaceStyle(ev)}"
-         title="${title}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
+         title="${title}">${chipPersonMarks(ev)}${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -389,8 +389,8 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   const taskShown = dayTasks.slice(0, Math.max(0, MONTH_DAY_MAX_CHIPS - holShown.length - evShown.length));
 
   const holHtml = holShown.map((h) => `
-    <div class="month-day__holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
-      <span>${esc(h.name)}</span>
+    <div class="month-day__holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+      ${holidayLabelHtml(h)}
     </div>
   `).join('');
 
@@ -399,16 +399,16 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   const wasteHtml = dayWaste.map((occ) => renderWasteChip(occ, { className: 'month-day__holiday', icon: false })).join('');
 
   // Monatsgrid-Kanon (Apple Kalender / Fantastical): flache getönte Bar mit dem
-  // Titel und denselben Glyphen wie jede andere Ansicht (eventGlyphsHtml). Der
-  // Avatar-Stack lebt in Woche, Tag und Liste; die "Wer"-Information bleibt für
-  // Tooltip/Screenreader im title-Attribut erhalten. Der Titel bleibt das
-  // LETZTE Kind (document-guards liest ihn als `span:last-child`).
+  // Titel und denselben Glyphen wie jede andere Ansicht (eventGlyphsHtml).
+  // Zugewiesene Personen stehen als 2px-Kante unten im Chip (chipPersonMarks);
+  // ihre Namen bleiben im title-Attribut. Der Titel bleibt das LETZTE Kind
+  // (document-guards liest ihn als `span:last-child`).
   const evHtml = evShown.map((ev) => `
     <div class="month-day__event"
          data-id="${ev.id}"
          style="${eventSurfaceStyle(ev)}"${occurrenceAttr(ev)}
          title="${esc(ev.title)}${eventLocalCalendarDisplayName(ev) ? ' · ' + esc(eventLocalCalendarDisplayName(ev)) : ''}${chipAssigneeTitleSuffix(ev)}"
-    >${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
+    >${chipPersonMarks(ev)}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
   `).join('');
 
   const taskHtml = taskShown.map((tk) => renderTaskChip(tk, { interactive: false, icon: false })).join('');
@@ -428,7 +428,7 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   return `
     <div class="${classes}" data-date="${date}" data-total="${total}"
          role="gridcell" tabindex="${focusable ? '0' : '-1'}"${isToday ? ' aria-current="date"' : ''}${split ? ` aria-selected="${selected ? 'true' : 'false'}"` : ''}>
-      <span class="sr-only month-day__label">${esc(monthDayAriaLabel(date, labelTotal, evs, { tasks: dayTasks, others: [...dayHols.map((h) => h.name), ...daySchedule.map(scheduleEntryLabel)], isToday }))}</span>
+      <span class="sr-only month-day__label">${esc(monthDayAriaLabel(date, labelTotal, evs, { tasks: dayTasks, others: [...dayHols.map(holidayTitleText), ...daySchedule.map(scheduleEntryLabel)], isToday }))}</span>
       <div class="month-day__visual" aria-hidden="true">
       <div class="month-day__number">${new Date(date + 'T00:00:00').getDate()}</div>
       ${scheduleHtml}
