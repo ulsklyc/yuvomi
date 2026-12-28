@@ -2,7 +2,7 @@
  * Module: types of the shared read view (phase 4, R3)
  * Purpose: the options a caller passes and the state the parts share. Types only: the parts import them
  *          with `import type`, nothing of this file is left at run time.
- * Dependencies: /components/modal.js (type of the focus note)
+ * Dependencies: /components/dialog-focus.ts (type of the focus note)
  */
 import type { rememberFocus } from '/components/dialog-focus.ts';
 

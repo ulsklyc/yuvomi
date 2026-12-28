@@ -19,6 +19,7 @@ globalThis.localStorage = /** @type {any} */ ({
 });
 
 const { __test: cal } = await import('../public/pages/calendar/index.ts');
+const { rememberFocus, focusRestoreTarget } = await import('../public/components/dialog-focus.ts');
 const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 const ANNA = { id: 1, display_name: 'Anna', color: '#1D4ED8' };
@@ -91,6 +92,54 @@ test('several assignees: the event stands in each of their columns, unassigned i
   assert.match(cell(html, '2026-12-22', 1), /class="cal-people__time">[^<]*17:00/);
 });
 
+test('every copy of a shared event is told apart, so focus finds the one it came from (#3875)', () => {
+  const html = draw({ events: [ev(1, 'Trip', '2026-12-22', '2026-12-23', [ANNA, BEN])] });
+  const copies = [...html.matchAll(/<div class="cal-people__event" data-id="1"([^>]*?) style=/g)].map((m) => m[1].trim());
+  assert.equal(copies.length, 4);
+  assert.equal(new Set(copies).size, 4);
+  assert.equal(copies[0], 'data-copy-column="1" data-copy-date="2026-12-22"');
+});
+
+/** The drawn events as elements, with the data fields and the row the focus search reads. */
+const eventNodes = (/** @type {string} */ html, connected = true) => [...html.matchAll(/<div class="(cal-people__event)"([^>]*)>/g)].map(([, cls, attrs]) => {
+  const dataset = Object.fromEntries([...attrs.matchAll(/ data-([\w-]+)="([^"]*)"/g)]
+    .map(([, name, value]) => [name.replace(/-(\w)/g, (_m, c) => c.toUpperCase()), value]));
+  /** @type {any} */
+  const node = { tagName: 'DIV', id: '', isConnected: connected, dataset, focus() {}, getAttribute: () => cls, hasAttribute: () => true };
+  node.closest = () => node;
+  return node;
+});
+
+/** Where focus goes when the page redraws from one state to the other: [column, day], or 'page'. */
+const focusAfter = (/** @type {object[]} */ before, /** @type {number} */ from, /** @type {object[]} */ after) => {
+  const page = { id: 'main-content', hasAttribute: () => true };
+  const drawn = eventNodes(draw({ events: after }));
+  const saved = globalThis.document;
+  globalThis.document = /** @type {any} */ ({ body: {}, getElementById: (/** @type {string} */ id) => (id === 'main-content' ? page : null), getElementsByTagName: () => drawn });
+  try {
+    /** @type {any} */
+    const target = focusRestoreTarget(rememberFocus(eventNodes(draw({ events: before }), false)[from]));
+    return target === page ? 'page' : [target.dataset.copyColumn, target.dataset.copyDate];
+  } finally {
+    globalThis.document = saved;
+  }
+};
+
+test('focus returns to the copy it came from, and follows an event to another column or day (#3875)', () => {
+  const on = (/** @type {object[]} */ who, day = '2026-12-22', id = 1) => ev(id, 'Trip', `${day}T10:00`, `${day}T11:00`, who);
+  assert.deepEqual(focusAfter([on([ANNA, BEN])], 1, [on([ANNA, BEN])]), ['2', '2026-12-22'], 'the same copy');
+  assert.deepEqual(focusAfter([on([ANNA])], 0, [on([BEN])]), ['2', '2026-12-22'], 'another person');
+  assert.deepEqual(focusAfter([on([ANNA, BEN])], 1, [on([ANNA])]), ['1', '2026-12-22'], 'only the other copy is left');
+  assert.deepEqual(focusAfter([on([ANNA])], 0, [on([ANNA], '2026-12-24')]), ['1', '2026-12-24'], 'moved to another day');
+  // Two occurrences of a series: the one that was open changes the person.
+  const series = (/** @type {object[]} */ first) => [on(first), on([ANNA], '2026-12-23')];
+  assert.deepEqual(focusAfter(series([ANNA]), 0, series([BEN])), ['2', '2026-12-22'], 'one occurrence of a series');
+  // Saving one occurrence of a shared series gives it a new id: the others are not it.
+  assert.equal(focusAfter([on([ANNA, BEN]), on([ANNA, BEN], '2026-12-24')], 0,
+    [on([ANNA, BEN], '2026-12-22', 9), on([ANNA, BEN], '2026-12-24')]), 'page', 'never another occurrence');
+  assert.equal(focusAfter([on([ANNA])], 0, [on([ANNA, BEN], '2026-12-24')].map((e) => ({ ...e, id: 9 }))), 'page');
+});
+
 test('the person filter picks the columns; a shared event does not bring a hidden one back', () => {
   const events = [ev(1, 'Swim', '2026-12-22', '2026-12-22', [ANNA, BEN]), ev(2, 'Bins', '2026-12-22', '2026-12-22')];
   const onlyBen = draw({ events, people: new Set([2]) });
@@ -98,6 +147,23 @@ test('the person filter picks the columns; a shared event does not bring a hidde
   assert.ok(!onlyBen.includes('>Bins<'));
   assert.deepEqual(columns(draw({ events, people: new Set([1, 'none']) })), ['none', '1']);
   assert.deepEqual(columns(draw({ events, assignedToMe: true })), ['1']);
+});
+
+test('"assigned to me" with chosen people keeps their columns and only narrows the entries inside', () => {
+  const events = [
+    ev(1, 'Swim', '2026-12-22', '2026-12-22', [ANNA, BEN]),
+    ev(2, 'Chess', '2026-12-22', '2026-12-22', [BEN]),
+    ev(3, 'Bins', '2026-12-22', '2026-12-22'),
+  ];
+  const ben = draw({ events, assignedToMe: true, people: new Set([2]) });
+  assert.deepEqual(columns(ben), ['2']);
+  assert.deepEqual(titles(cell(ben, '2026-12-22', 2)), ['Swim']);
+  const both = draw({ events, assignedToMe: true, people: new Set([1, 2]) });
+  assert.deepEqual(columns(both), ['1', '2']);
+  assert.deepEqual(titles(cell(both, '2026-12-22', 1)), ['Swim']);
+  assert.deepEqual(titles(cell(both, '2026-12-22', 2)), ['Swim']);
+  // Nothing unassigned is mine: the family column would always be empty.
+  assert.deepEqual(columns(draw({ events, assignedToMe: true, people: new Set([2, 'none']) })), ['2']);
 });
 
 test('somebody who is no household member but is assigned gets a column of their own, without a "+"', () => {

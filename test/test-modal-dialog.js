@@ -1,6 +1,6 @@
 /**
  * Tests: das geteilte Modal laeuft auf einem nativen <dialog> (D7, Critique 2026-10-16)
- * Modul: /public/components/modal.js, /public/utils/overlay-host.ts
+ * Modul: /public/components/modal/, /public/utils/overlay-host.ts
  * Ausfuehren: npm run test:modal-dialog
  *
  * Bis hierher war das Overlay ein `div` ausserhalb der Top-Layer: `#app` blieb
@@ -175,7 +175,7 @@ function installDocument() {
 }
 
 installDocument();
-const { openModal, closeModal } = await import('../public/components/modal.js');
+const { openModal, closeModal } = await import('../public/components/modal/index.ts');
 const { dockNextModal } = await import('../public/components/modal/dock.ts');
 const { overlayHost } = await import('../public/utils/overlay-host.ts');
 
@@ -196,6 +196,35 @@ test('openModal legt den Dialog per showModal() in die Top-Layer', async () => {
   assert.deepEqual(overlay.calls, ['showModal'], 'kein showModal(): der Hintergrund bleibt bedienbar und vorlesbar');
   assert.equal(overlay.open, true);
   await closeModal({ force: true });
+});
+
+test('die Statusleiste dunkelt mit dem Dialog ab und kommt mit seinem Ende zurueck; ohne Router geht er genauso auf und zu', async () => {
+  const { registerTheme } = await import('../public/shell/theme.ts');
+  const { OVERLAY_THEME_COLOR } = await import('../public/components/modal/top-layer.ts');
+  /** @type {unknown[][]} */
+  const calls = [];
+  await fresh();
+  try {
+    registerTheme({
+      applyTheme: () => {},
+      setThemeColor: (...args) => { calls.push(['set', ...args]); },
+      restoreThemeColor: () => { calls.push(['restore']); },
+    });
+    open();
+    assert.deepEqual(calls, [['set', OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR]]);
+    await closeModal({ force: true });
+    assert.deepEqual(calls.slice(1), [['restore']]);
+
+    registerTheme(/** @type {any} */ (null));
+    installDocument();
+    const overlay = open();
+    assert.equal(overlay.open, true, 'ohne Router oeffnet der Dialog');
+    await closeModal({ force: true });
+    assert.equal(overlay.open, false, 'und schliesst');
+    assert.equal(calls.length, 2, 'niemand rief die abgemeldete Shell');
+  } finally {
+    registerTheme(/** @type {any} */ (null));
+  }
 });
 
 test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des Browsers', async () => {
