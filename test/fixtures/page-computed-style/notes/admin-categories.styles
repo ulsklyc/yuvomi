@@ -9686,14 +9686,15 @@ dialog#shared-modal-overlay.modal-overlay
               box-sizing: border-box
               margin-bottom: 20px
               user-select: text
-              h4.cat-group__title
+              h3.cat-group__title
                 box-sizing: border-box
                 margin-top: 0px
                 margin-bottom: 8px
                 user-select: text
                 color: rgb(99, 97, 91)
+                font-size: 18.72px
                 font-weight: 600
-                line-height: 19.36px
+                line-height: 22.6512px
               ul.cat-list
                 display: flex
                 box-sizing: border-box
@@ -9709,14 +9710,15 @@ dialog#shared-modal-overlay.modal-overlay
               box-sizing: border-box
               margin-bottom: 20px
               user-select: text
-              h4.cat-group__title
+              h3.cat-group__title
                 box-sizing: border-box
                 margin-top: 0px
                 margin-bottom: 8px
                 user-select: text
                 color: rgb(99, 97, 91)
+                font-size: 18.72px
                 font-weight: 600
-                line-height: 19.36px
+                line-height: 22.6512px
               ul.cat-list
                 display: flex
                 box-sizing: border-box

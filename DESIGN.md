@@ -4065,7 +4065,9 @@ unter den Falz schob. Vier Antworten, je eine Bauart, gemessen bei 390x844:
   seit R22 (D6) EINE Werkzeugzeile: Zeitraum (der Reset liegt mobil auf dem Wert), Woche/Tag
   und die Personen als ein Knopf mit den Gesichtern der Gewaehlten (`renderAvatarStack`), der
   das Personenblatt des Kalenders oeffnet (`openFilterSheet`) - bis R21 Ansicht und Chipreihe
-  in Zeile 1, der Stepper in Zeile 2. Seit R24 S7b steht diese Zeile IM KOPF (Center-Slot
+  in Zeile 1, der Stepper in Zeile 2. Passt der Zeitraum am Telefon nicht ganz neben die
+  Werkzeuge (viele Personen, lange Woerter, groessere Schrift), steht er in einer eigenen Zeile
+  darueber statt gekuerzt zu werden (#4073). Seit R24 S7b steht diese Zeile IM KOPF (Center-Slot
   `.schedule-nav`, siehe "EIN Wochenraster"). Auswertung: Person und Zeitraum nebeneinander ohne
   Kartenflaeche, die Aktionen darunter (257 -> 104px). Feld-Labels, die dabei weichen,
   bleiben im Baum (geclippt), nie `display: none`.

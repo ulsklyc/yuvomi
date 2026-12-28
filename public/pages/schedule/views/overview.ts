@@ -219,8 +219,6 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
   const weekLabel = scheduleMod.overview.viewMode === 'day'
     ? dateText(weekDays[0])
     : dateRangeText(weekDays[0], weekDays[weekDays.length - 1]);
-  // At the turn of the year the week carries full dates; on a phone it then stands on its own line.
-  const namesYear = weekDays.length > 1 && weekDays.some((day) => day.slice(0, 4) !== todayKey().slice(0, 4));
   const viewToggle = html`<div class="segmented schedule-overview__mode" role="group" aria-label="${t('calendar.viewWeek')}/${t('calendar.viewDay')}">
     <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'week' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="week" aria-pressed="${scheduleMod.overview.viewMode === 'week' ? 'true' : 'false'}">${t('calendar.viewWeek')}</button>
     <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'day' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="day" aria-pressed="${scheduleMod.overview.viewMode === 'day' ? 'true' : 'false'}">${t('calendar.viewDay')}</button>
@@ -230,17 +228,17 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
   // Haushaltshilfe. Markup und Reset-Regel aus dem EINEN Baustein
   // (utils/period-stepper.ts); "Heute" steht nur, wenn der heutige Tag NICHT
   // zu sehen ist. Die Reihenfolge steht im MARKUP (= Tab-Folge).
-  // Drei Kinder des Center-Slots im Kopf (renderPage): Zeitraum, Woche/Tag,
-  // Personen. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
-  return html`<div class="schedule-overview__stepper${namesYear ? ' schedule-overview__stepper--year' : ''}" role="group" aria-label="${weekLabel}">${foreign(periodStepperHtml({
+  // Der Center-Slot des Kopfs (renderPage): Zeitraum, dann Woche/Tag und
+  // Personen in einem Kasten, der nur am Telefon einer ist. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
+  return html`<div class="schedule-overview__stepper" role="group" aria-label="${weekLabel}">${foreign(periodStepperHtml({
       prev: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.prevDay' : 'calendar.prevWeek'), keys: periodArrowKeys().prev, attrs: { 'data-action': 'overview-week', 'data-direction': 'prev' } },
       value: { className: `schedule-overview__week-label${showsToday ? '' : ' period-stepper__value--away'}`, text: weekLabel, live: true },
       next: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.nextDay' : 'calendar.nextWeek'), keys: periodArrowKeys().next, attrs: { 'data-action': 'overview-week', 'data-direction': 'next' } },
       reset: { label: t('calendar.today'), current: showsToday, attrs: { 'data-action': 'overview-week', 'data-direction': 'today' } },
     }))}
     </div>
-    ${viewToggle}
-    ${overviewPeopleButtonHtml()}`;
+    <div class="schedule-overview__tools">${viewToggle}
+    ${overviewPeopleButtonHtml()}</div>`;
 }
 
 export function renderOverview(): Markup {

@@ -504,7 +504,10 @@ function liveLabReport(report: LabReportRow) {
  * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
  */
 function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
-  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) return;
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) {
+    savedWhileDeleted.set(saved.id, saved);
+    return;
+  }
   const target = liveLabReport(report);
   const results = target.results || [];
   target.results = results.some((row) => row.id === saved.id)
@@ -512,6 +515,9 @@ function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false
     : (added ? [...results, saved] : results);
   report.results = target.results;
 }
+
+/** Answers for a value that is waiting to be deleted: undo shows what the server holds (#4095). */
+const savedWhileDeleted = new Map<number, LabResultRow>();
 
 function putLabResultBack(report: LabReportRow, removed: LabResultRow, idx: number) {
   const target = liveLabReport(report);
@@ -535,6 +541,7 @@ function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: n
   if (idx === -1) return;
   const [removed] = results.splice(idx, 1);
   markPendingDelete('labResults', id);
+  savedWhileDeleted.delete(id);
   const live = liveLabReport(report);
   if (live !== report) live.results = (live.results || []).filter((row) => row.id !== id);
   if (panel.querySelector('#lab-results-editor')) {
@@ -548,7 +555,7 @@ function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: n
       `/health/results/${id}`, keepalive),
     restore: (err: unknown) => restoreOrReload(err, 'health.labs.saveError', healthHooks.reloadLabs, () => {
       pendingDeletes.labResults.delete(id);
-      redrawShownEditor(putLabResultBack(report, removed, idx));
+      redrawShownEditor(putLabResultBack(report, savedWhileDeleted.get(id) ?? removed, idx));
       syncLabsAfterResultChange();
     }),
     message: t('health.labs.results.deleted'),

@@ -81,7 +81,8 @@ test('am Finger misst jedes geteilte Bedienelement die volle Zielhoehe, in jedem
 test('Einstellungen: der Weg zurueck steht am Telefon im Kopf, die Brotkrumen erst daneben ab 768px', () => {
   // Der alte Fall verlangte 48px unter 768px von einem Element, das dort gar nicht gezeichnet wird.
   assert.deepEqual(offenders('.settings-breadcrumb', 100, (el, read) => read(el, 'display', PHONE) !== 'none' && 'am Telefon da'), []);
-  assert.deepEqual(offenders('.settings-breadcrumb__link', 300, (el, read) => side(read, el, 'height', at(PHONE, { width: 800 })) < 40 && 'unter 40px'), []);
+  assert.deepEqual(offenders('.settings-breadcrumb__link', 300, (el, read) => side(read, el, 'height', at(PHONE, { width: 800 })) < 48 && 'unter 48px'), []);
+  assert.deepEqual(offenders('.settings-breadcrumb__link', 300, (el, read) => side(read, el, 'height', DESKTOP) !== 40 && 'am Zeiger nicht 40px'), []);
 });
 
 test('Essensplan: am Finger stehen die Aktionen der Karte da, in lesbarer Tinte', () => {
@@ -225,12 +226,7 @@ test('Ueberschriften beginnen mit einer h1 und steigen Stufe um Stufe ab', () =>
   const headless = MASTERS.filter((m) => m.root.querySelector('h2, h3') && m.root.querySelectorAll('h1').length !== 1);
   assert.deepEqual(headless.filter((m) => !['split-expenses', 'subscriptions'].includes(m.page)).map((m) => `${m.page}/${m.state}`).sort(),
     ['housekeeping/admin-error', 'shell/admin-page-crash', 'shell/admin-session-unreachable']);
-  // Bestand, den der alte Fall nicht sah (er las Geburtstage und Navigation): faellt ein Eintrag weg, geht er hier heraus.
-  assert.deepEqual([...jumps].sort(), [
-    'components-budget: h2 -> h4 <h4 class="cat-group__title">', 'notes: h2 -> h4 <h4 class="cat-group__title">',
-    'settings-admin-displays: h1 -> h3 <h3 class="settings-card__title">', 'settings-module-calendar-sync: h2 -> h4 <h4 class="settings-provider__name">',
-    'settings-module-contacts: h1 -> h3 <h3 class="settings-status-summary__title">',
-  ]);
+  assert.deepEqual([...jumps].sort(), []);
 });
 
 // ------------------------------------------------------------------
