@@ -631,7 +631,9 @@ test('the filter sheet: people first (mine, then chips), sources and layers as s
     }
     const order = sheet.querySelectorAll('[data-filter-mine], [data-filter="person"], [data-filter-source], [data-filter-layer]').map((el) => (el.hasAttribute('data-filter-mine') ? 'mine' : el.hasAttribute('data-filter') ? 'person' : el.hasAttribute('data-filter-source') ? 'source' : 'layer'));
     assert.deepEqual([...new Set(order)], ['mine', 'person', 'source', 'layer']);
-    assert.ok(sheet.textContent.includes('common.filtersResetDefault'), 'the one reset text');
+    const { defaultFilterLabels } = await import('../public/utils/filter-sheet.ts');
+    assert.equal(defaultFilterLabels().reset, 'common.filtersResetDefault');
+    assert.equal(sheet.querySelector('[data-filter-sheet-reset]')?.textContent, defaultFilterLabels().reset, 'the one reset text of all sheets (D2)');
     assert.ok(sheet.querySelector('[data-filter-manage-calendars]'));
   });
   await withCalendar({ view: 'month', width, calendars: [] }, (page) => {
@@ -653,8 +655,7 @@ test('beside the sidebar the sheet carries layers only, the count and the reset 
       const { renderToolbar } = await import('../public/pages/calendar/toolbar.ts');
       renderToolbar();
       const button = page.at('#cal-filters');
-      const { defaultFilterLabels } = await import('../public/utils/filter-sheet.ts');
-      assert.equal(button.getAttribute('aria-label'), defaultFilterLabels().active(rail ? 1 : 4), 'the count, in the words every filter button uses');
+      assert.equal(button.getAttribute('aria-label'), `calendar.filtersActive{"count":${rail ? 1 : 4}}`, 'the name says the count');
       assert.equal(button.textContent.trim(), rail ? '1' : '4');
       const sheet = openFilters(page);
       assert.equal(sheet.querySelectorAll('[data-filter-mine], [data-filter="person"], [data-filter-source]').length > 0, !rail);
