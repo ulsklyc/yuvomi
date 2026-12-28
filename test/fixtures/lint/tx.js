@@ -32,3 +32,5 @@ db.transaction(nested);                                                         
 withTx(db, plain);                                                                 // allowed
 (function (/** @type {Function} */ stored) { withTx(db, stored); })(plain);        // allowed: a parameter of the same name
 await stored(); await declared();                                                  // allowed: no transaction
+let later = async () => 6; later = async () => 7;
+withTx(db, later);                                                                 // allowed: assigned again, the name stands for no one function

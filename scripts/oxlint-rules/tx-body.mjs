@@ -9,8 +9,8 @@
  *          or the await is reported, by name the argument: the function itself may be fine for
  *          its other callers.
  *          On for every linted file, both hard.
- * Blind:   a function from another file, a member (`jobs.work`), a parameter, `bind()`, a name
- *          that is assigned later, an aliased import of withTx, and a synchronous function that
+ * Blind:   a function from another file, a member (`jobs.work`), a parameter, `bind()`, a choice
+ *          (`a ? b : c`), a name that is assigned again, an aliased import of withTx, and a synchronous function that
  *          returns a promise. The type of withTx() (TypeScript callers) and its thenable guard
  *          (every caller, when it runs) catch these.
  * WHY: selectors until 28 Dec 2026; a selector cannot follow a name (#2686).
@@ -40,7 +40,9 @@ function functionNamed(source, id) {
   for (let hops = 0; hops < 5; hops += 1) {
     let variable = null;
     for (let scope = source.getScope(name); scope && !variable; scope = scope.upper) variable = scope.set.get(name.name) ?? null;
-    const def = variable?.defs[0];
+    // An overloaded function has one definition per signature; the one with a body counts.
+    const def = variable?.defs.find((/** @type {any} */ d) => d.node.body) ?? variable?.defs[0];
+    if (variable?.references.some((/** @type {any} */ r) => r.isWrite() && !r.init)) return null;
     if (def?.type === 'FunctionName') return def.node;
     if (def?.type !== 'Variable' || def.node.id.type !== 'Identifier') return null;
     const init = bare(def.node.init);

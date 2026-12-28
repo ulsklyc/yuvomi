@@ -35,13 +35,13 @@
  *   --init    fills a missing or empty baseline completely (one-time start).
  *   --rename  first moves the keys of a renamed file to its new path, in the baseline and in the
  *             reasons, counts unchanged. Only a plain rename: the old file is gone, the new one
- *             has no key of the same rule yet. A split is moved by hand.
+ *             has no key yet. A split is moved by hand. Not checked: that the new file is new.
  * Erasable TS syntax only (runs through type stripping on Node 24.12+ and 26, no build).
  */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type Counts = Record<string, number>;
@@ -473,8 +473,11 @@ function checkReasons(counts: Counts, reasons: Reasons) {
 /** Moves the keys of a renamed file, or stops with exit 2 and writes nothing. */
 function rename(from: string | undefined, to: string | undefined) {
   if (!from || !to || from.startsWith('--') || to.startsWith('--')) return fail('--rename needs two paths: --rename <old> <new>.');
+  if (args.indexOf('--rename') !== args.lastIndexOf('--rename') || args.includes('--init')) fail('--rename moves one file at a time and does not go with --init.');
   const [old, next] = [posix(from), posix(to)];
-  if (existsSync(resolve(root, old))) fail(`${old} still exists; --rename moves the keys of a file that is gone, a split is moved by hand.`);
+  // By the listing of the folder: on a disk that ignores case, x.js still "exists" as X.js.
+  const oldPath = resolve(root, old);
+  if (existsSync(oldPath) && readdirSync(dirname(oldPath)).includes(basename(oldPath))) fail(`${old} still exists; --rename moves the keys of a file that is gone, a split is moved by hand.`);
   if (!existsSync(resolve(root, next))) fail(`${next} does not exist.`);
   if (!existsSync(baselinePath)) fail('lint-baseline.json is missing (one-time: --init).');
   const move = <T>(entries: Record<string, T>, name: string) => {
@@ -482,15 +485,15 @@ function rename(from: string | undefined, to: string | undefined) {
     const result: Record<string, T> = {};
     for (const [key, value] of Object.entries(entries)) {
       const own = key.startsWith(`${old}\t`);
-      const target = own ? `${next}\t${ruleOf(key)}` : key;
-      if (own && target in entries) fail(`${next} already has a key for ${ruleOf(key)} in ${name}; move it by hand.`);
+      if (key.startsWith(`${next}\t`)) fail(`${next} already has keys in ${name}; move them by hand.`);
       if (own) moved += 1;
-      result[target] = value;
+      result[own ? `${next}\t${ruleOf(key)}` : key] = value;
     }
     return { moved, result: Object.fromEntries(Object.entries(result).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
   };
-  const keys = move(JSON.parse(readFileSync(baselinePath, 'utf8')) as Counts, 'lint-baseline.json');
-  if (keys.moved === 0) fail(`no baseline key names ${old}.`);
+  const counts: Counts = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  if (!Object.keys(counts).some((key) => key.startsWith(`${old}\t`))) fail(`no baseline key names ${old}.`);
+  const keys = move(counts, 'lint-baseline.json');
   const why = move(readReasons(), 'lint-baseline-reasons.json');
   write(keys.result);
   if (why.moved > 0) writeFileSync(reasonsPath, `${JSON.stringify(why.result, null, 1)}\n`);

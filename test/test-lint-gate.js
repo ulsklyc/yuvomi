@@ -108,11 +108,24 @@ test('--rename refuses what is no plain rename and leaves the baseline alone (#2
     };
     refused(/--rename needs two paths/, '--rename', 'server/x.js');
     refused(/--rename needs two paths/, '--rename', 'server/x.js', '--update');
+    refused(/one file at a time/, '--rename', 'server/x.js', 'server/z.js', '--rename', 'server/a.js', 'server/b.js');
+    refused(/one file at a time/, '--rename', 'server/x.js', 'server/z.js', '--init');
     refused(/server\/x\.js still exists/, '--rename', 'server/x.js', 'server/y.js');
     rmSync(x);
     refused(/server\/z\.js does not exist/, '--rename', 'server/x.js', 'server/z.js');
-    refused(/server\/y\.js already has a key/, '--rename', 'server/x.js', 'server/y.js');
+    refused(/server\/y\.js already has keys/, '--rename', 'server/x.js', 'server/y.js');
     refused(/no baseline key names server\/w\.js/, '--rename', 'server/w.js', 'server/y.js');
     assert.equal(existsSync(join(dir, 'lint-baseline-reasons.json')), false, 'no reasons file appears');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--rename takes a change of upper and lower case, also where the disk does not tell them apart (#2686)', () => {
+  const dir = project('export const f = (d) => d.toISOString().slice(0, 10);\n');
+  try {
+    assert.equal(run(dir, '--init').code, 0);
+    renameSync(join(dir, 'server', 'x.js'), join(dir, 'server', 'X.js'));
+    const r = run(dir, '--rename', 'server/x.js', 'server/X.js');
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(baselineOf(dir), { [`server/X.js\t${UTC}`]: 1 });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -6,7 +6,8 @@
  *        Fassung, nicht dem Namen - oder abgelehnt (`false`). esbuild und
  *        fsevents sind abgelehnt (#2686): das Programm von esbuild liegt in
  *        `@esbuild/<plattform>`, das Skript kopiert es nur an einen zweiten
- *        Ort, und fsevents bringt sein Binaerformat fertig mit.
+ *        Ort (wer mit `--omit=optional` installiert, dem fehlt es fuer den
+ *        Build), und fsevents bringt sein Binaerformat fertig mit.
  *
  *        DAS PROBLEM, GEGEN DAS DIESER TEST STEHT: Dependabot hebt die
  *        Abhaengigkeit und den Lockfile an, aber `allowScripts` fasst es nie
