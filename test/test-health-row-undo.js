@@ -701,6 +701,34 @@ test('#4085: a unit added while a new value is on its way does not store the val
   await answer(1, { id: 6, analyte: 'Iron', value_num: 80, unit: 'ug/dL' });
 }));
 
+test('#4085: another analyte typed into a form that went on as an edit is a new value again', () => withLabForm(async ({ field, save, sent, answer }) => {
+  field('#res-analyte').value = 'Iron';
+  field('#res-value').value = '80';
+  save().click();
+  field('#res-value').value = '5';
+  await answer(0, { id: 6, analyte: 'Iron', value_num: 80 });
+  field('#res-analyte').value = 'Zinc';
+  field('#res-analyte').dispatchEvent({ type: 'input', bubbles: true });
+  assert.equal(save().dataset.action, 'res-add', 'the form offers to add');
+  assert.deepEqual([field('#res-analyte').value, field('#res-value').value], ['Zinc', '5'], 'and keeps its input');
+  save().click();
+  assert.deepEqual(sent.slice(1), [['POST', '/health/labs/2/results', { analyte: 'Zinc', value_num: 5 }]], 'the stored value is not overwritten');
+  await answer(1, { id: 7, analyte: 'Zinc', value_num: 5 });
+}));
+
+test('#4085: the same holds when no input event came before the tap', () => withLabForm(async ({ field, save, sent, answer }) => {
+  field('#res-analyte').value = 'Iron';
+  field('#res-value').value = '80';
+  save().click();
+  field('#res-value').value = '5';
+  await answer(0, { id: 6, analyte: 'Iron', value_num: 80 });
+  field('#res-analyte').value = 'Zinc';
+  save().click();
+  assert.equal(sent[1][0], 'POST');
+  await answer(1, { id: 7, analyte: 'Zinc', value_num: 5 });
+  assert.equal(field('#res-analyte').value, '', 'and its form starts afresh');
+}));
+
 test('#4085: deleting another value keeps what is typed in the form', () => withLabForm(async ({ field, open }) => {
   const keep = g.__undoStub;
   g.__undoStub = () => {};

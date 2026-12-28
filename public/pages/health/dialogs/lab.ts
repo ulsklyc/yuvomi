@@ -186,8 +186,11 @@ const draftKey = (host: Element, reportId: number, editing: LabResultRow | null)
 /** The keys of the saves that are still out. */
 const draftsOut: Set<string> = new Set();
 
-/** The editor drawn last: a report opened again within the undo window has another panel. */
-let shownEditor: { panel: HTMLElement; reportId: number; editing: LabResultRow | null } | null = null;
+/**
+ * The editor drawn last: a report opened again within the undo window has another
+ * panel. `wentOn`: the answer to an add made this form an edit, not the person.
+ */
+let shownEditor: { panel: HTMLElement; reportId: number; editing: LabResultRow | null; wentOn: boolean } | null = null;
 
 /** The save button of the open form waits while this entry is on its way. */
 function syncSaveButton(host: Element, reportId: number, editing: LabResultRow | null) {
@@ -207,13 +210,13 @@ function syncShownSaveButton() {
  */
 function redrawShownEditor(report: LabReportRow) {
   if (shownEditor?.reportId !== report.id) return;
-  const { panel, editing } = shownEditor;
+  const { panel, editing, wentOn } = shownEditor;
   const host = panel.querySelector('#lab-results-editor');
   if (!host) return;
   // Without its row the form turns into a new entry: then everything in it stays.
   const rowGone = Boolean(editing) && !report.results?.some((row) => row.id === editing!.id);
   redrawKeepingInput(host, RESULT_FIELD_SELECTORS,
-    () => renderResultEditor(panel, report, { editId: editing?.id ?? null }),
+    () => renderResultEditor(panel, report, { editId: editing?.id ?? null, wentOn }),
     (sel) => rowGone || fieldEdited(host, editing, sel as ResultField));
   host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
   syncShownSaveButton();
@@ -224,16 +227,17 @@ function redrawShownEditor(report: LabReportRow) {
  * something else by now - another row, the next value, the report opened again -
  * keeps it (#4085). `addedId`: a new value whose form was changed since the tap
  * goes on as an edit of the stored row, so the change does not add it again.
+ * With another analyte it is a new value again (wireResultEditor).
  */
 function showSavedResult(report: LabReportRow, sent: { panel: HTMLElement; key: string; text: string }, addedId?: number) {
   if (shownEditor?.reportId !== report.id) return;
   const { panel, reportId, editing } = shownEditor;
   const host = panel.querySelector('#lab-results-editor');
   const own = host && panel === sent.panel;
-  if (own && draftText(host, reportId, editing) === sent.text) {
+  if (own && (draftText(host, reportId, editing) === sent.text || draftText(host, reportId, null) === sent.text)) {
     renderResultEditor(panel, report);
   } else if (own && addedId != null && !editing && draftKey(host, reportId, editing) === sent.key) {
-    redrawKeepingInput(host, RESULT_FIELD_SELECTORS, () => renderResultEditor(panel, liveLabReport(report), { editId: addedId }));
+    redrawKeepingInput(host, RESULT_FIELD_SELECTORS, () => renderResultEditor(panel, liveLabReport(report), { editId: addedId, wentOn: true }));
     host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
   } else redrawShownEditor(liveLabReport(report));
 }
@@ -241,7 +245,7 @@ function showSavedResult(report: LabReportRow, sent: { panel: HTMLElement; key: 
 // Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
 // Vorschau) und verdrahtet ihn. Für einen noch nicht gespeicherten Befund nur
 // ein Hinweis (Analyten über die nested-Endpunkte, wie beim Einnahmeplan).
-export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null }: { editId?: number | null } = {}) {
+export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null, wentOn = false }: { editId?: number | null; wentOn?: boolean } = {}) {
   const host = panel.querySelector('#lab-results-editor');
   if (!host) return;
   if (!report || !report.id) {
@@ -253,7 +257,7 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
   // the editor of the form that was opened again.
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
-  if (panel.isConnected !== false) shownEditor = { panel, reportId: report.id, editing };
+  if (panel.isConnected !== false) shownEditor = { panel, reportId: report.id, editing, wentOn };
   const list = results.length
     ? html`<ul class="health-results-list">${results.map((r) => resultEditRowMarkup(r, { editing: r.id === editing?.id }))}</ul>`
     : html`<div class="health-results-empty">${t('health.labs.results.none')}</div>`;
@@ -261,7 +265,7 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
   draw(host, html`
     ${list}
     ${resultFormMarkup(editing)}`);
-  wireResultEditor(panel, report, editing);
+  wireResultEditor(panel, report, editing, wentOn);
 }
 
 /**
@@ -333,7 +337,7 @@ export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { edit
     </li>`;
 }
 
-function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: LabResultRow | null = null) {
+function wireResultEditor(panel: HTMLElement, report: LabReportRow, drawnFor: LabResultRow | null = null, wentOn = false) {
   const host = panel.querySelector('#lab-results-editor')!;
   installPopoverMenus(host as HTMLElement);
 
@@ -353,7 +357,21 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
   updatePreview();
 
   const reportId = report.id!;
-  host.querySelector('.health-results-add')?.addEventListener('input', () => syncSaveButton(host, reportId, editing));
+  // A form that went on as an edit by itself must not overwrite the stored value
+  // with the next one: another analyte is a new value (#4085).
+  const analyteEl = host.querySelector<HTMLInputElement>('#res-analyte');
+  const editedRow = () => (wentOn && analyteEl?.value.trim() !== drawnFor?.analyte ? null : drawnFor);
+  host.querySelector('.health-results-add')?.addEventListener('input', (e) => {
+    // An input method is still composing: a redraw would cut it off.
+    if (drawnFor && !editedRow() && !(e as InputEvent).isComposing) {
+      const caret = analyteEl?.selectionStart ?? null;
+      redrawKeepingInput(host, RESULT_FIELD_SELECTORS, () => renderResultEditor(panel, report));
+      if (e.target === analyteEl) host.querySelector<HTMLInputElement>('#res-analyte')?.setSelectionRange?.(caret, caret);
+      syncShownSaveButton();
+      return;
+    }
+    syncSaveButton(host, reportId, editedRow());
+  });
 
   host.querySelectorAll<HTMLElement>('[data-result-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
@@ -366,6 +384,7 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
 
   host.querySelector('[data-action="res-add"], [data-action="res-save"]')?.addEventListener('click', async (e: Event) => {
     const addBtn = e.currentTarget as HTMLButtonElement;
+    const editing = editedRow();
     const analyte = host.querySelector<HTMLInputElement>('#res-analyte')?.value.trim();
     const valueRaw = valueEl?.value;
     if (!analyte) {
