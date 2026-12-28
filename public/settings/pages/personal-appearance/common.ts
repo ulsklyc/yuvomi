@@ -16,6 +16,7 @@ export type AppearancePreferences = {
   timezone?: string | null;
   timezone_effective?: string | null;
   module_colors?: Record<string, { light?: string; dark?: string }>;
+  large_text?: boolean;
   offModules?: string[];
 };
 

@@ -4,14 +4,14 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { wireBlurValidation } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { advancedSection } from '/components/modal/advanced-section.ts';
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
-import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
+import { requiresWholeSeriesConfirmation, isLocalRecurringSeries } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -20,7 +20,7 @@ import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml, toggleRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
-import { nowFields, wallInZone } from '/shared/timezone.ts';
+import { hasExplicitZone, isValidTimeZone, nowFields, wallInZone } from '/shared/timezone.ts';
 import { OPENDOCUMENT_EXTENSIONS, OPENDOCUMENT_TYPES } from '/shared/opendocument.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
@@ -30,7 +30,7 @@ import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnl
 import { openIconPickerDialog } from './icon-picker.ts';
 import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
 import { addDurationToDateTime } from './time-text.ts';
-import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
+import { eventTimeBaselines, eventTimesFromForm, eventTimesUntouched, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
 import type { CalendarReminder } from './reminders.ts';
 import { applyDefaultSyncTarget, canLeaveIcloud, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { newEventStartValues, wireCalendarPresets } from './calendar-presets.ts';
@@ -233,12 +233,32 @@ function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | nu
   return attachmentState;
 }
 
+/**
+ * The clock a series' recurrence rule is counted on, matching `occurrenceClock()` on the server (#3920).
+ * Where the save sends the times of the form, the server stores them without an offset: the one the start has
+ * now no longer counts, the zone of the series stays. That is so for changed times, and always for a series
+ * of our own (`shiftSeriesStart()`).
+ */
+function ruleZoneOf(event: CalendarEventDetail | null | undefined, changed = false): string | null {
+  const rewritten = changed || isLocalRecurringSeries(event);
+  if (!event || (event.all_day && !rewritten)) return null;
+  if (isValidTimeZone(event.tzid)) return event.tzid;
+  const start = rewritten ? '' : String(event.start_datetime ?? '');
+  if (!hasExplicitZone(start)) return String(event.tzid ?? '').trim() ? 'UTC' : null;
+  const offset = /([+-])(\d{2}):?(\d{2})$/.exec(start);
+  if (!offset || (offset[2] === '00' && offset[3] === '00')) return 'UTC';
+  const fixed = `${offset[1]}${offset[2]}:${offset[3]}`;
+  if (isValidTimeZone(fixed)) return fixed;
+  const gmt = `Etc/GMT${offset[1] === '+' ? '-' : '+'}${Number(offset[2])}`;
+  return offset[3] === '00' && isValidTimeZone(gmt) ? gmt : null;
+}
+
 /** The day of the start for the nth weekday: it counts in the zone of the series, where the time can decide it (#2876). */
-function ruleDateOf(panel: HTMLElement, tzid: string | null | undefined): string {
+function ruleDateOf(panel: HTMLElement, zone: string | null | undefined): string {
   if (panel.querySelector<HTMLInputElement>('#modal-allday')?.checked) return readDateInput(panel, '#modal-allday-start');
   const date = readDateInput(panel, '#modal-start-date');
   const time = parseTimeInput(panel.querySelector<HTMLInputElement>('#modal-start-time')?.value ?? '');
-  return date && time ? wallInZone(`${date}T${time}`, tzid).slice(0, 10) : date;
+  return date && time ? wallInZone(`${date}T${time}`, zone).slice(0, 10) : date;
 }
 
 export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null, assign }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null; assign?: number[] }) {
@@ -254,7 +274,8 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
       panel,
       panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
-    getRuleDate: () => ruleDateOf(panel, event?.tzid),
+    // Asked for the first time while the form is being wired: nothing is touched yet.
+    getRuleDate: () => ruleDateOf(panel, ruleZoneOf(isEdit ? event : null, eventTimeBaselines.has(panel) && !eventTimesUntouched(panel))),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
   wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
@@ -467,14 +488,14 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   };
   wireDateFollow('#modal-start-date', '#modal-end-date');
   wireDateFollow('#modal-allday-start', '#modal-allday-end');
-  panel.querySelector('#modal-start-date')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-  panel.querySelector('#modal-allday-start')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-  panel.querySelector('#modal-start-time')?.addEventListener('change', recurrenceBinding.refreshStartDate);
-
   // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
   // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
   // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
   const durationMemory = wireDurationMemory(panel);
+  // After the end has followed: a changed end counts too, see ruleZoneOf().
+  for (const id of ['start-date', 'allday-start', 'start-time', 'end-date', 'allday-end', 'end-time']) {
+    panel.querySelector(`#modal-${id}`)?.addEventListener('change', recurrenceBinding.refreshStartDate);
+  }
 
   panel.querySelector('#modal-cancel')!.addEventListener('click', closeModal as EventListener);
 
@@ -920,7 +941,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
       // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
       startDate,
-      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, event.tzid).slice(0, 10) : startDate,
+      ruleDate: isEdit && !event.all_day ? wallInZone(event.start_datetime, ruleZoneOf(event)).slice(0, 10) : startDate,
       // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
       // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
       seriesZone: isEdit ? event.tzid : null,

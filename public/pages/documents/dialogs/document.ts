@@ -3,7 +3,7 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { advancedSectionMarkup, hintFoldMarkup } from '/utils/fold-markup.ts';
 import { t } from '/i18n.js';
 import { withOpenDocumentExtensions } from '/shared/opendocument.ts';

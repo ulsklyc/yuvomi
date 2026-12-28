@@ -429,6 +429,11 @@ export function expandRecurringEvents(
     const hasLength = endMs !== null && Number.isFinite(endMs - startMs);
     const durationMs = hasLength ? endMs - startMs : null;
     const endWithoutLength = endMs === null || hasLength ? event.end_datetime : null;
+    // Without a zone on either end there is no elapsed time, only the clock: the length is counted
+    // on it, so the end does not follow the zone of the server process (#3970).
+    const wallMs = (/** @type {string} */ text) => Date.parse(text.includes('T') ? `${text}Z` : text);
+    const wallLengthMs = hasLength && !isAllDay && !hasExplicitZone(startText) && !hasExplicitZone(endText)
+      ? wallMs(endText) - wallMs(startText) : NaN;
     // Duration in days for all-day events (for date-only end calculation)
     const durationDays = isAllDay && durationMs !== null ? Math.round(durationMs / 86400000) : 0;
 
@@ -622,6 +627,13 @@ export function expandRecurringEvents(
             const d = new Date(currentDate + 'T00:00:00');
             d.setDate(d.getDate() + durationDays);
             newEnd = Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          } else if (Number.isFinite(wallLengthMs) && !hasExplicitZone(newStart)) {
+            // An end that is a day without a time stays one: as midnight it would lie before the start (#4051).
+            const dayOnly = !endText.includes('T') && startText.includes('T');
+            const endDate = dayOnly
+              ? new Date(wallMs(newStart.slice(0, 10)) + wallMs(endText) - wallMs(startText.slice(0, 10)))
+              : new Date(wallMs(newStart) + wallLengthMs);
+            newEnd = Number.isNaN(endDate.getTime()) ? null : endDate.toISOString().slice(0, dayOnly ? 10 : 16);
           } else {
             const endDate = new Date(new Date(newStart).getTime() + durationMs);
             /* DAS ENDE MUSS DIE SPEICHERFORM DES STARTS TRAGEN, DEN ES BEGLEITET.

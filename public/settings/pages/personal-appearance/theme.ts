@@ -1,14 +1,20 @@
 /**
  * Module: appearance sheet, section "design"
- * Purpose: light, dark or system on this device: the segment and its events.
- * Dependencies: lit-html, /shell/theme.ts, /utils/tablist.ts, /utils/segment-indicator.ts, ./common.ts.
+ * Purpose: light, dark or system on this device (the segment) and larger text for this member
+ *          (the switch), with their events.
+ * Dependencies: lit-html, /settings/components.ts, /settings/preferences-cache.ts,
+ *          /utils/large-text.ts, /utils/toast-show.ts, /shell/theme.ts, /utils/tablist.ts, /utils/segment-indicator.ts, ./common.ts.
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { settingSwitchRowTemplate } from '/settings/components.ts';
+import { savePreferences } from '/settings/preferences-cache.ts';
 import { applyTheme } from '/shell/theme.ts';
+import { saveLargeText } from '/utils/large-text.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireTablist } from '/utils/tablist.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { safeStorageGet, safeStorageSet } from './common.ts';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
@@ -24,7 +30,7 @@ function currentTheme(): string {
   return safeStorageGet('yuvomi-theme', 'system') || 'system';
 }
 
-export function themeSection(): Markup {
+export function themeSection(largeText: boolean): Markup {
   const theme = currentTheme();
   return html`
     <section class="settings-section">
@@ -53,6 +59,14 @@ export function themeSection(): Markup {
             </div>
           </div>
         </div>
+        ${settingSwitchRowTemplate({
+          attrs: { id: 'large-text-toggle' },
+          label: t('settings.largeTextLabel'),
+          checked: largeText,
+          icon: 'a-large-small',
+          description: t('settings.largeTextHint'),
+          descriptionId: 'large-text-hint',
+        })}
       </div>
     </section>
   `;
@@ -74,7 +88,24 @@ function chooseTheme(value: string): void {
   }
 }
 
+/** The size follows the server's yes, so it never says more than the account holds (#2886). */
+function bindLargeText(toggle: HTMLInputElement | null): void {
+  toggle?.addEventListener('change', async () => {
+    const on = toggle.checked;
+    toggle.disabled = true;
+    try {
+      await saveLargeText(on, () => savePreferences({ large_text: on }));
+    } catch {
+      toggle.checked = !on;
+      showToast(t('settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+}
+
 export function bindTheme(container: HTMLElement): void {
+  bindLargeText(container.querySelector<HTMLInputElement>('#large-text-toggle'));
   // Geteilte gleitende Kapsel (Re-Critique 2026-09-27, D8).
   const themeToggle = container.querySelector('#theme-toggle');
   if (themeToggle) attachSegmentIndicator(themeToggle);

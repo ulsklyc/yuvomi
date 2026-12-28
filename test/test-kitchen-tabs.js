@@ -55,6 +55,19 @@ test('getLastKitchenRoute: ignoriert ungültige gespeicherte Route', () => {
   assert.equal(getLastKitchenRoute(), '/meals');
 });
 
+test('getLastKitchenRoute: ohne Router gilt jedes Modul als an, mit ihm entscheidet der Haushalt', async () => {
+  const { registerModules } = await import('../public/shell/modules.ts');
+  global.sessionStorage._d = { 'yuvomi-kitchen-tab': '/recipes' };
+  try {
+    registerModules(/** @type {any} */ (null));
+    assert.equal(getLastKitchenRoute(), '/recipes', 'ohne Router wirft nichts');
+    registerModules(/** @type {any} */ ({ isModuleDisabled: (/** @type {string} */ m) => m === 'recipes' || m === 'meals' }));
+    assert.equal(getLastKitchenRoute(), '/shopping', 'der abgeschaltete Merker und der abgeschaltete Essensplan fallen weg');
+  } finally {
+    registerModules(/** @type {any} */ (null));
+  }
+});
+
 test('isKitchenRoute: erkennt Kitchen-Routen', () => {
   assert.equal(isKitchenRoute('/meals'), true);
   assert.equal(isKitchenRoute('/recipes'), true);

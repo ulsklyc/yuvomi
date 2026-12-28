@@ -188,6 +188,8 @@ export const sharedSchemas = {
       foreign_series_occurrence: { type: 'boolean', description: 'Only in `GET /calendar/{id}`, and only as true: the event is a changed occurrence of a series in a synced CalDAV or iCloud calendar. The provider keeps both in one object, so `DELETE /calendar/{id}` answers 409 with reason `calendar_foreign_series_occurrence`.' },
       foreign_series_id: { type: ['integer', 'null'], description: 'Only next to `foreign_series_occurrence`: the event id of the series, which can be deleted as a whole. Null when the caller may not see or change it, or when only occurrences of the series are known.' },
       birthday_name: { type: 'string', description: 'Only on an event generated from the birthdays module.' },
+      named_in_birthday: { type: 'boolean', description: 'Only on a generated event, and only as true: the caller is assigned because the birthday of someone else names them, which gives no right to change the event.' },
+      birthday_person_ids: { type: 'array', items: { type: 'integer' }, description: 'Only on a changed occurrence of a synced birthday that a sync imported: the people the birthday names, for a person filter. They are not assigned to the occurrence and get no right to change it. Empty when the birthday names nobody.' },
       birthday_date: { type: ['string', 'null'], format: 'date', description: 'Only on a generated event. Null when the year of birth is unknown.' },
       birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day'], description: 'Only on a generated event.' },
       name_day: { type: ['string', 'null'], pattern: '^\\d{2}-\\d{2}$', description: '`MM-DD`, only on a generated event.' },

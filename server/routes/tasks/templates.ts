@@ -10,7 +10,8 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
-import { defaultTaskPoints, loadTaskCategories, pathId } from './core.ts';
+import { defaultTaskPoints, loadTaskCategories, pathId, pushToCalDAV } from './core.ts';
+import { resolveTaskSyncTarget } from './crud.ts';
 
 /** Most sub-steps one template holds. */
 const MAX_STEPS = 100;
@@ -98,13 +99,16 @@ export function registerTemplateRoutes(router: any) {
     res.status(204).end();
   });
 
-  // POST /api/v1/tasks/templates/:id/tasks  Body: { visibility?, locked? } -> { data: { id } }
+  // POST /api/v1/tasks/templates/:id/tasks  Body: { visibility?, locked?, sync_target? } -> { data: { id } }
   router.post('/templates/:id/tasks', validateRequest(), (req: any, res: any) => {
     const me = req.authUserId || req.session.userId;
     const template = findTemplate(me, pathId(req));
     if (!template) return res.status(404).json(NOT_FOUND);
     const { title, steps } = present(template);
     const visibility = templateTaskVisibility(template, req.body.visibility);
+    // The check of POST /tasks (#695). Sub-steps take no list of their own, as there.
+    const list = resolveTaskSyncTarget(req.body.sync_target ?? '');
+    if (!list.ok) return res.status(400).json({ error: list.error, code: 400 });
 
     // A template keeps no category. 'misc' unless the household deleted it.
     const categories = loadTaskCategories() as { key: string }[];
@@ -119,8 +123,13 @@ export function registerTemplateRoutes(router: any) {
         .lastInsertRowid);
       // Inserted in template order: readers sort by created_at, ties fall to the id.
       for (const step of steps) insert.run(step, category, me, parentId, 0, 'all', 0);
+      if (list.target) {
+        db.get().prepare('UPDATE tasks SET target_caldav_account_id = ?, target_caldav_list_url = ? WHERE id = ?')
+          .run(list.target.accountId, list.target.listUrl, parentId);
+      }
       return parentId;
     });
     res.status(201).json({ data: { id } });
+    if (list.target) pushToCalDAV('New task from a template');
   });
 }

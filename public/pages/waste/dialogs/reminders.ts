@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
 import { btnLoading } from '/components/form-feedback.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { reportError } from '../data.ts';

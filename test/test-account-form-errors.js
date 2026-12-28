@@ -70,7 +70,7 @@ test('SMTP: Port 1-65535 und ein Absender mit Adresse, gesperrte Felder bleiben 
 });
 
 test('SMTP: der Test nennt den Fall in der Sprache der Seite, nie den Text von nodemailer', () => {
-  for (const reason of ['not_configured', 'auth', 'connection', 'tls', 'rejected']) {
+  for (const reason of ['not_configured', 'auth', 'connection', 'tls', 'rejected', 'greeting', 'stalled']) {
     const key = smtp.testFailureKey(reason);
     assert.notEqual(key, 'email.testFailedUnknown', reason);
     assert.equal(typeof keyIn(key), 'string', `${key} fehlt in de.json`);

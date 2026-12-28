@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';

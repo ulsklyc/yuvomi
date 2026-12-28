@@ -11,6 +11,7 @@ import { withTx } from '../../db/tx.ts';
 import { hashPassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
+import { budgetDetailsVisibleWhere, resolveBudgetMode } from '../../authorize/index.ts';
 import {
   documentLinksFor, documentLinksOf, documentRefForViewer, documentViewer as accountDocumentViewer, loadDocumentLinks, replaceDocumentLinks,
 } from '../../services/document-links.js';
@@ -599,8 +600,25 @@ export function serializeExpenseList(expenses: any[], viewer: any) {
  * Dokuments.
  */
 export function settlementForViewer(row: any, req: any) {
+  const { budget_entry_snapshot: _snap, budget_entry_id: rawEntryId, ...rest } = row;
+  let visibleEntryId: number | null | undefined;
+  if (rawEntryId != null && !isSplitGuest(req)) {
+    const database = db.get();
+    const mode = resolveBudgetMode(database);
+    if (mode !== 'personal') {
+      visibleEntryId = rawEntryId;
+    } else {
+      // Same rule as the activity (settlement-budget.ts): the link says what the
+      // money was for, so an amount-only entry stays unnamed too.
+      const visible = database.prepare(
+        `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${budgetDetailsVisibleWhere('e', '?', { mode })}`,
+      ).get(rawEntryId, userId(req));
+      if (visible) visibleEntryId = rawEntryId;
+    }
+  }
   return {
-    ...decorateMoney(row),
+    ...decorateMoney(rest),
+    ...(visibleEntryId !== undefined ? { budget_entry_id: visibleEntryId } : {}),
     proof_document_id: documentRefForViewer(db.get(), row.proof_document_id, documentViewer(req)),
   };
 }

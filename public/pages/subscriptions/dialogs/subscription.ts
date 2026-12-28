@@ -4,7 +4,7 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { closeModal, openModal } from '/components/modal.js';
+import { closeModal, openModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, fieldDefault, foreign, imageSource } from '/utils/lit-draw.ts';
