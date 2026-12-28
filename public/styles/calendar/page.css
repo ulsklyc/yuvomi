@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 
 /* --------------------------------------------------------
  * Modul-Akzent
@@ -36,11 +36,10 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
-   * direkten Kindern. Das frühere Seiten-Padding (space-6/space-8 ab 1024px,
-   * space-10 ab 1440px) ist entfallen: es setzte den sticky Kopf 24px vom
-   * oberen Rand ab, obwohl er top:0 klebt, und machte den Kalender mit 1200px
-   * als einziges Modul schmaler als die kanonischen 1280px. */
+  /* Full-bleed-Root (Issue #577): die Content-Spalte kommt über
+   * --page-inline-pad auf den direkten Kindern, nicht über ein Polster der
+   * Seite. Ein Polster setzte den sticky Kopf vom oberen Rand ab, obwohl er an
+   * top:0 klebt. */
   overflow: hidden;
 }
 

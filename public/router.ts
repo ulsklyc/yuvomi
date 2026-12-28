@@ -20,10 +20,10 @@ import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown
 import { canAccessNavModule } from '/permissions.ts';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
 import { whenHistorySettled, historyStepPending, consumeOverlayMarker, closeAllOverlays } from '/utils/overlay-history.ts';
-import { leaveModalRoute } from '/components/modal.js';
+import { leaveModalRoute } from '/components/modal/lifecycle.ts';
 import { syncPreferencesOnce, startSessionPolling, initPushAndReport, stopThirdPartyModulePolling, displaySettingsSync, syncThirdPartyModules } from '/shell/router/session-sync.ts';
 import { loadReminderStyles, offlineSession } from '/shell/router/offline.ts';
-import { init as initReminders, stop as stopReminders } from '/reminders.ts';
+import { answerPushTaps, init as initReminders, stop as stopReminders } from '/reminders.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.ts';
 import { showSessionUnreachable } from '/utils/session-unreachable.ts';
 import { rememberLeavingPage, scrollTargetFor, updateNavForEntry } from '/shell/router/scroll-ports.ts';
@@ -83,6 +83,8 @@ const navigate = createNavigate(routerState, {
   syncWallMode, applyModuleAccentForRoute, updateThemeColorForRoute, updateBranding,
   focusMainContentAfterNavigation, showToast, t,
 });
+
+answerPushTaps(() => routerState.currentUser !== null);
 
 /* ES GIBT ZWEI ABGAENGE, UND SIE TEILEN SICH KEINEN CODE.
  *
@@ -232,8 +234,8 @@ function clearClientSession() {
 // Die Shell als Import (Phase 4, B2, Entscheidung E2): Seiten importieren
 // public/shell/navigation.ts, modules.ts und theme.ts statt window.yuvomi zu lesen.
 // Der Router haelt den Zustand und registriert seine Funktionen dort, bevor die
-// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen aus (Drittmodule
-// und noch nicht umgezogene Aufrufer, Ratsche SHELL-GLOBAL).
+// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen fuer Drittmodule
+// aus. Eigener Code liest es nicht mehr (Lint SHELL-GLOBAL).
 shellNavigation.registerNavigation({
   navigate,
   // Die globale Suche fuer Seiten, die einen eigenen Einstieg anbieten (die

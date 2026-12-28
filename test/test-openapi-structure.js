@@ -474,6 +474,7 @@ test('calendar occurrence endpoints expose route-specific requests and occurrenc
     'target_outlook_account_id',
     'target_outlook_calendar_id',
     'recurrence_rule',
+    'local_calendar_id',
     'confirmed_orphan_count',
   ]);
   assert.equal(onlyMutation.properties.recurrence_rule, undefined);

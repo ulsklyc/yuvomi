@@ -50,10 +50,11 @@ export const BIRTHDAYS = [
  * @typedef {{
  *   birthdays?: Record<string, unknown>[],
  *   members?: Record<string, unknown>[],
- *   user?: { id: number } | null,
  *   search?: string,
  *   split?: boolean,
  *   modules?: Record<string, string>,
+ *   capabilities?: Record<string, string>,
+ *   userId?: number,
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
  * } & StageOptions} BirthdaysRenderOptions
  */
@@ -71,7 +72,7 @@ let pageStart = null;
  * @param {BirthdaysRenderOptions} [options]
  */
 export async function renderBirthdays({
-  birthdays = BIRTHDAYS, members = [], user = null, search = '', split = true, modules = { calendar: 'write', contacts: 'write' }, answers = {}, ...stageOptions
+  birthdays = BIRTHDAYS, members = [], search = '', split = true, modules = { calendar: 'write', contacts: 'write' }, capabilities = {}, userId = 1, answers = {}, ...stageOptions
 } = {}) {
   const mode = { split };
   /** @type {Array<() => void>} */
@@ -142,12 +143,12 @@ export async function renderBirthdays({
     s.restore();
   };
   const { page, rendering } = await orCleanUp(restore, async () => {
-    setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+    setPermissions({ admin: false, modules, widgets: {}, capabilities });
     const page = await import('../public/pages/birthdays/index.ts');
     pageState = page.__test.state;
     pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
     Object.assign(pageState, structuredClone(pageStart));
-    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal, user });
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal, user: { id: userId } });
     await settle(40);
     return { page, rendering };
   });

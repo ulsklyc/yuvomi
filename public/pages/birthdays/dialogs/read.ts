@@ -2,7 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';

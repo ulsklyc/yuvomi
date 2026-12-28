@@ -2,12 +2,15 @@ import express from 'express';
 import birthdayFeedRouter from './birthday-feed.js';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
+import { CONTACT_NAME_COLUMNS, contactNamer } from '../services/contact-names.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { collectErrors, date as validateDate, oneOf, str, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
-import { mayReadModule } from '../authorize/index.ts';
+import { todayKey } from '../utils/timezone.js';
+import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import { memberOrderSql, newNonMembers, nonMemberMessage } from '../services/household-members.js';
 import { personAvatarUrlSql } from '../services/person-avatar.js';
+import { dropInheritedEventReminders } from '../services/event-reminder-fanout.js';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -223,14 +226,28 @@ function replaceBirthdayPeople(database, birthdayId, ids) {
   const removed = database.prepare('DELETE FROM birthday_people WHERE birthday_id = ?').run(birthdayId).changes;
   // The sync mirrors named people only, so taking the last one away empties the events here.
   if (removed && !ids.length) {
-    database.prepare(`
-      DELETE FROM event_assignments WHERE event_id IN (
-        SELECT calendar_event_id FROM birthdays WHERE id = ?
-        UNION SELECT name_day_calendar_event_id FROM birthdays WHERE id = ?)
-    `).run(birthdayId, birthdayId);
+    const events = database.prepare('SELECT calendar_event_id, name_day_calendar_event_id FROM birthdays WHERE id = ?').get(birthdayId);
+    for (const eventId of Object.values(events ?? {}).filter(Boolean)) {
+      const gone = database.prepare('DELETE FROM event_assignments WHERE event_id = ? RETURNING user_id').all(eventId);
+      dropInheritedEventReminders(database, eventId, gone.map((/** @type {{ user_id: number }} */ row) => row.user_id));
+    }
   }
   const ins = database.prepare('INSERT OR IGNORE INTO birthday_people (birthday_id, user_id) VALUES (?, ?)');
   for (const userId of ids) ins.run(birthdayId, userId);
+}
+
+/**
+ * The birthday of somebody else is changed and deleted like an event of theirs:
+ * with `calendar_edit_others`. Own is what the account created, and the birthday
+ * of the account itself.
+ * @param {any} req @param {any} res @param {any} birthday
+ */
+function refuseForeignBirthday(req, res, birthday) {
+  const me = Number(req.authUserId || req.session?.userId);
+  const own = Number(birthday.created_by) === me || Number(birthday.family_user_id) === me;
+  if (mayChangeRecord(db.get(), req, 'calendar_edit_others', own)) return false;
+  sendNotOwner(res);
+  return true;
 }
 
 function loadBirthday(id) {
@@ -239,8 +256,10 @@ function loadBirthday(id) {
 
 
 function sortHydrated(rows) {
+  const from = new Date();
+  const today = todayKey(db.get(), from);
   return rows
-    .map((row) => withBirthdayPeople(hydrateBirthday(db.get(), row)))
+    .map((row) => withBirthdayPeople(hydrateBirthday(db.get(), row, from, today)))
     .sort((a, b) => a.days_until - b.days_until || a.name.localeCompare(b.name));
 }
 
@@ -332,12 +351,13 @@ function isContactLinkConflict(err) {
 function withContactLinks(req, birthdays) {
   if (contactsHidden(req)) return birthdays;
   const rows = db.get().prepare(`
-    SELECT c.id, c.name,
+    SELECT c.id, ${CONTACT_NAME_COLUMNS},
            EXISTS (SELECT 1 FROM birthdays b WHERE ${contactBirthdayMatch('c')}) AS linked
       FROM contacts c
      WHERE NOT EXISTS (SELECT 1 FROM housekeeping_workers hw WHERE hw.user_id = c.family_user_id)
   `).all();
-  const names = new Map(rows.map((row) => [row.id, row.name]));
+  const namer = contactNamer(db.get());
+  const names = new Map(rows.map((row) => [row.id, namer.shown(row)]));
   const byName = new Map();
   for (const row of rows) {
     if (row.linked) continue;
@@ -479,6 +499,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const id = parseInt(req.params.id, 10);
     const existing = loadBirthday(id);
     if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+    if (refuseForeignBirthday(req, res, existing)) return;
 
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
@@ -564,6 +585,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
   const existing = loadBirthday(id);
   if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
+  if (refuseForeignBirthday(req, res, existing)) return;
 
   withTx(db.get(), () => {
     deleteBirthdayArtifacts(db.get(), existing);

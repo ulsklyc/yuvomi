@@ -4,7 +4,10 @@ import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
 import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
+import { CONTACT_NAME_COLUMNS, contactNamer } from './contact-names.ts';
 import { householdDisabledModules } from './household-modules.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
+import { dropInheritedEventReminders } from './event-reminder-fanout.js';
 
 const BIRTHDAY_COLOR = '#E11D48';
 const BIRTHDAY_RRULE = 'FREQ=YEARLY;INTERVAL=1';
@@ -313,6 +316,67 @@ function deleteCalendarEvent(database, eventId) {
 }
 
 /**
+ * The household settings one sync run reads: each once per run instead of once
+ * per birthday, and only when something asks. Holds for a synchronous run only,
+ * which writes no setting itself; never keep it across requests.
+ *
+ * @param {any} database
+ * @param {Date} from
+ */
+function syncRun(database, from) {
+  let formats;
+  let today;
+  let timeZone;
+  const events = new Map();
+  const reminders = new Map();
+  /** @type {Map<number, number[]>} */
+  const people = new Map();
+  /** @type {Map<number, number[]>} */
+  const assignees = new Map();
+  /** A preloaded value is handed out once; after that the caller reads afresh. */
+  const take = (/** @type {Map<number, any>} */ map, /** @type {number} */ id) => {
+    const value = map.get(id);
+    map.delete(id);
+    return value;
+  };
+  return {
+    formats: () => (formats ??= resolveHouseholdFormats(database)),
+    today: () => (today ??= todayKey(database, from)),
+    timeZone: () => (timeZone ??= householdTimeZone(database)),
+    /** The events, reminders, named people and assignees of all these birthdays in one query each instead of one per birthday. */
+    preload(/** @type {any[]} */ birthdays, /** @type {number} */ userId) {
+      const ids = birthdays.flatMap((b) => [b.calendar_event_id, b.name_day_calendar_event_id]).filter(Boolean);
+      if (!ids.length) return;
+      const list = sqlInList(ids);
+      /** @param {Map<number, number[]>} into @param {number[]} keys @param {string} sql @param {any} param */
+      const fill = (into, keys, sql, param) => {
+        for (const key of keys) into.set(key, []);
+        for (const row of /** @type {{key: number, user_id: number}[]} */ (database.prepare(sql).all(param))) into.get(row.key)?.push(row.user_id);
+      };
+      const own = sqlInList(birthdays.map((b) => b.id));
+      fill(people, birthdays.map((b) => b.id), `SELECT birthday_id AS key, user_id FROM birthday_people WHERE birthday_id IN (${own.sql}) ORDER BY user_id`, own.param);
+      fill(assignees, ids, `SELECT event_id AS key, user_id FROM event_assignments WHERE event_id IN (${list.sql}) ORDER BY user_id`, list.param);
+      for (const event of /** @type {{id: number}[]} */ (database.prepare(`SELECT * FROM calendar_events WHERE id IN (${list.sql})`).all(list.param))) {
+        events.set(event.id, event);
+      }
+      for (const id of ids) reminders.set(id, []);
+      for (const row of /** @type {{entity_id: number}[]} */ (database.prepare(`
+        SELECT * FROM reminders
+        WHERE entity_type = 'event' AND entity_id IN (${list.sql}) AND created_by = ?
+        ORDER BY created_at DESC
+      `).all(list.param, userId))) {
+        reminders.get(row.entity_id)?.push(row);
+      }
+    },
+    event: (/** @type {number} */ id) => take(events, id),
+    reminders: (/** @type {number} */ id) => take(reminders, id),
+    /** Read by both events of a birthday, and no sync writes it. */
+    people: (/** @type {number} */ id) => people.get(id),
+    assignees: (/** @type {number} */ id) => take(assignees, id),
+  };
+}
+
+/**
  * Mirrors `birthday_people` onto the synced calendar event's `event_assignments`
  * so the calendar's person filter narrows birthdays naturally (#2233).
  *
@@ -327,22 +391,22 @@ function deleteCalendarEvent(database, eventId) {
  * @param {any} birthdayId
  * @param {any} eventId
  */
-function syncBirthdayEventAssignments(database, birthdayId, eventId) {
+function syncBirthdayEventAssignments(database, birthdayId, eventId, /** @type {ReturnType<typeof syncRun>} */ run) {
   if (!eventId) return;
-  const wanted = database.prepare(
-    'SELECT user_id FROM birthday_people WHERE birthday_id = ? ORDER BY user_id ASC'
-  ).all(birthdayId).map((/** @type {{ user_id: number }} */ r) => r.user_id);
+  const wanted = run.people(birthdayId) ?? userIds(database, 'SELECT user_id FROM birthday_people WHERE birthday_id = ? ORDER BY user_id', birthdayId);
   if (!wanted.length) return;
-  const have = database.prepare(
-    'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id ASC'
-  ).all(eventId).map((/** @type {{ user_id: number }} */ r) => r.user_id);
+  const have = run.assignees(eventId) ?? userIds(database, 'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id', eventId);
   if (wanted.length === have.length && wanted.every((/** @type {number} */ id, /** @type {number} */ i) => id === have[i])) return;
   database.prepare('DELETE FROM event_assignments WHERE event_id = ?').run(eventId);
   const ins = database.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)');
   for (const userId of wanted) ins.run(eventId, userId);
+  dropInheritedEventReminders(database, eventId, have.filter((/** @type {number} */ id) => !wanted.includes(id)));
 }
 
-function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
+/** @param {any} database @param {string} sql @param {any} id @returns {number[]} */
+const userIds = (database, sql, id) => database.prepare(sql).all(id).map((/** @type {{ user_id: number }} */ row) => row.user_id);
+
+function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventIdField = isNameDay ? 'name_day_calendar_event_id' : 'calendar_event_id';
   const linkedEventId = birthday[eventIdField];
@@ -364,7 +428,7 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
     return null;
   }
 
-  const { locale, dateFormat } = resolveHouseholdFormats(database);
+  const { locale, dateFormat } = run.formats();
   const payload = {
     title: isNameDay ? nameDayEventTitle(birthday.name, locale) : eventTitle(birthday.name, locale),
     description: isNameDay
@@ -382,7 +446,8 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
   };
 
   if (linkedEventId) {
-    const existing = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(linkedEventId);
+    const existing = run.event(linkedEventId)
+      ?? database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(linkedEventId);
     if (existing) {
       // `external_source` wird bewusst NICHT auf 'local' zurückgesetzt. Das tat
       // diese Anweisung seit dem ersten Geburtstags-Commit, lange bevor es einen
@@ -465,7 +530,7 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
           linkedEventId,
         );
       }
-      syncBirthdayEventAssignments(database, birthday.id, linkedEventId);
+      syncBirthdayEventAssignments(database, birthday.id, linkedEventId, run);
       return linkedEventId;
     }
   }
@@ -491,18 +556,15 @@ function syncBirthdayCalendarEvent(database, birthday, kind = 'birthday') {
 
   database.prepare(`UPDATE birthdays SET ${eventIdField} = ? WHERE id = ?`)
     .run(result.lastInsertRowid, birthday.id);
-  syncBirthdayEventAssignments(database, birthday.id, result.lastInsertRowid);
+  syncBirthdayEventAssignments(database, birthday.id, result.lastInsertRowid, run);
   return result.lastInsertRowid;
 }
 
-function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'birthday') {
+function syncBirthdayReminder(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventId = isNameDay ? birthday.name_day_calendar_event_id : birthday.calendar_event_id;
   const sourceDate = isNameDay ? `2000-${birthday.name_day}` : birthday.birth_date;
   if (!eventId || (isNameDay && !birthday.name_day)) return null;
-  const today = todayKey(database, from);
-  const tz    = householdTimeZone(database);
-
   if (birthday.reminder_offset === '') {
     database.prepare(`
       DELETE FROM reminders
@@ -512,8 +574,8 @@ function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'bir
   }
 
   const offsetMin = getOffsetMinutes(birthday);
-  const desired = birthdayReminderAt(sourceDate, offsetMin, today, tz);
-  const existing = database.prepare(`
+  const desired = birthdayReminderAt(sourceDate, offsetMin, run.today(), run.timeZone());
+  const existing = run.reminders(eventId) ?? database.prepare(`
     SELECT * FROM reminders
     WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?
     ORDER BY created_at DESC
@@ -543,13 +605,13 @@ function syncBirthdayReminder(database, birthday, from = new Date(), kind = 'bir
   return result.lastInsertRowid;
 }
 
-function syncBirthdayArtifacts(database, birthday, from = new Date()) {
-  const calendarEventId = syncBirthdayCalendarEvent(database, birthday);
+function syncBirthdayArtifacts(database, birthday, from = new Date(), run = syncRun(database, from)) {
+  const calendarEventId = syncBirthdayCalendarEvent(database, birthday, run);
   let refreshed = { ...birthday, calendar_event_id: calendarEventId };
-  syncBirthdayReminder(database, refreshed, from);
-  const nameDayCalendarEventId = syncBirthdayCalendarEvent(database, refreshed, 'name_day');
+  syncBirthdayReminder(database, refreshed, run);
+  const nameDayCalendarEventId = syncBirthdayCalendarEvent(database, refreshed, run, 'name_day');
   refreshed = { ...refreshed, name_day_calendar_event_id: nameDayCalendarEventId };
-  syncBirthdayReminder(database, refreshed, from, 'name_day');
+  syncBirthdayReminder(database, refreshed, run, 'name_day');
   return refreshed;
 }
 
@@ -631,8 +693,8 @@ function retitleBirthdayEvents(database) {
  * steht in sync_config (#829). Ohne Verbindung bliebe es beim Rueckfall auf die
  * Umgebung, und die Uebersicht zaehlte westlich von UTC abends einen Tag zu wenig.
  */
-function hydrateBirthday(database, row, from = new Date()) {
-  const today = todayKey(database, from);
+// A list passes `today` in, so the household time zone is read once for all rows.
+function hydrateBirthday(database, row, from = new Date(), today = todayKey(database, from)) {
   const next_birthday = nextBirthdayDate(row.birth_date, today);
   return {
     ...row,
@@ -700,7 +762,9 @@ function syncAllBirthdayReminders(database, userId, from = new Date()) {
   const birthdays = database.prepare(`
     SELECT * FROM birthdays WHERE created_by = ? ORDER BY birth_date ASC
   `).all(userId);
-  birthdays.forEach((birthday) => syncBirthdayArtifacts(database, birthday, from));
+  const run = syncRun(database, from);
+  run.preload(birthdays, userId);
+  birthdays.forEach((birthday) => syncBirthdayArtifacts(database, birthday, from, run));
 }
 
 /**
@@ -746,7 +810,7 @@ function linkSuggestionFields(database, contact) {
 
 function listBirthdayImportCandidates(database) {
   const rows = database.prepare(`
-    SELECT c.id, c.name, c.birthday, c.birthday_year_unknown,
+    SELECT c.id, ${CONTACT_NAME_COLUMNS}, c.birthday, c.birthday_year_unknown,
            EXISTS(SELECT 1 FROM birthdays b WHERE ${contactBirthdayMatch('c')}) AS already_imported
     FROM contacts c
     WHERE NOT EXISTS (
@@ -755,13 +819,16 @@ function listBirthdayImportCandidates(database) {
     ORDER BY c.name COLLATE NOCASE ASC
   `).all();
 
+  // Only the shown name follows the household's order (#3791); the suggestion
+  // below compares the stored one.
+  const names = contactNamer(database);
   const withBirthday = [];
   const withoutBirthday = [];
   for (const r of rows) {
-    if (r.birthday && String(r.birthday).trim()) {
+    if (birthdayFromContact(r)) {
       withBirthday.push({
         id: r.id,
-        name: r.name,
+        name: names.shown(r),
         birthday: r.birthday,
         // Der Kontakt kennt nur Tag und Monat (#2095): die Liste zeigt das Jahr
         // nicht, der Import uebernimmt die Marke.
@@ -775,10 +842,10 @@ function listBirthdayImportCandidates(database) {
     } else {
       // Auch ohne Datum verknuepfbar (R22, D7: der Geburtstag-Dialog bietet
       // jeden Kontakt an, der noch keinen Eintrag traegt).
-      withoutBirthday.push({ id: r.id, name: r.name, already_imported: r.already_imported === 1 });
+      withoutBirthday.push({ id: r.id, name: names.shown(r), already_imported: r.already_imported === 1 });
     }
   }
-  return { withBirthday, withoutBirthday };
+  return { withBirthday: names.sorted(withBirthday, 'name'), withoutBirthday: names.sorted(withoutBirthday, 'name') };
 }
 
 /**
@@ -819,13 +886,11 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     if (!Number.isInteger(id)) { skipped++; continue; }
 
     const contact = getContact.get(id);
-    if (!contact || !contact.birthday || !String(contact.birthday).trim()) { skipped++; continue; }
+    const date = contact && birthdayFromContact(contact);
+    if (!date) { skipped++; continue; }
     if (alreadyLinked.get(id)) { skipped++; continue; }
 
-    // "Jahr unbekannt" geht mit (#2095). A value that is no full date is copied
-    // as it stands, as before; the follow leaves such a contact alone.
-    const date = birthdayFromContact(contact)
-      ?? { birthDate: contact.birthday, yearUnknown: contact.birthday_year_unknown === 1 ? 1 : 0 };
+    // "Jahr unbekannt" geht mit (#2095).
     const newId = insert.run(contact.name, date.birthDate, date.yearUnknown, userId, id).lastInsertRowid;
     syncBirthdayArtifacts(database, load.get(newId), from);
     imported++;

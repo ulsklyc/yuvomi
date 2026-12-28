@@ -45,6 +45,8 @@ export interface Birthday {
   contact_name?: string | null;
   /** One unlinked contact of the same name, with read access to contacts. */
   suggested_contact_id?: number | null;
+  /** Who created the entry: with `family_user_id` it decides whose it is (`mayChangeBirthday`). */
+  created_by?: number | null;
   family_user_id?: number | null;
   family_display_name?: string | null;
   family_avatar_color?: string | null;
@@ -93,11 +95,11 @@ type PageSearch = ReturnType<typeof wirePageSearch>;
 export interface BirthdaysState {
   birthdays: Birthday[];
   members: BirthdayMember[];
-  currentUserId: number | null;
   onlyMine: boolean;
   query: string;
   loading: boolean;
   _container: HTMLElement | null;
+  _userId: number | null;
   _md: MasterDetail | null;
   _search: PageSearch | null;
 }

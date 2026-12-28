@@ -980,6 +980,21 @@ test('POST/PUT/GET birthdays: person_ids syncs people and calendar event_assignm
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM event_assignments WHERE event_id = ?').get(eventId).n, 0);
 });
 
+test('a person taken off a birthday loses the reminder inherited from its event, not one of their own (#2233)', async () => {
+  const add = (/** @type {string} */ name) => Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')`).run(name, name).lastInsertRowid);
+  const [cara, dan] = [add('bp_cara'), add('bp_dan')];
+  for (const rest of [[dan], []]) {
+    const created = await call('POST', '/', { name: 'Inherited', birth_date: '1971-04-02', person_ids: [cara, dan] });
+    const { id, calendar_event_id: event } = created.body.data;
+    const remind = db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from) VALUES ('event', ?, '2027-04-01T08:00:00Z', ?, ?)`);
+    remind.run(event, cara, USER);
+    remind.run(event, dan, null);
+    await call('PUT', `/${id}`, { person_ids: rest });
+    const left = db.prepare('SELECT created_by FROM reminders WHERE entity_type = \'event\' AND entity_id = ? AND created_by IN (?, ?)').pluck().all(event, cara, dan);
+    assert.deepEqual(left, [dan], `left: ${JSON.stringify(rest)}`);
+  }
+});
+
 test('a birthday that names nobody keeps the assignees set on its calendar event (#2233)', async () => {
   const created = await call('POST', '/', { name: 'Hand Assigned', birth_date: '1975-03-02' });
   const { id, calendar_event_id: eventId } = created.body.data;
@@ -990,4 +1005,38 @@ test('a birthday that names nobody keeps the assignees set on its calendar event
   assert.deepEqual(assigned(), [Number(USER)], 'the sync on GET leaves them alone');
   await call('PUT', `/${id}`, { name: 'Hand Assigned Edited', person_ids: [] });
   assert.deepEqual(assigned(), [Number(USER)], 'saving without ever naming anybody leaves them alone');
+});
+
+// Every GET syncs every birthday: a household setting is read per run, not per row.
+test('GET /birthdays: the number of settings reads does not grow with the number of birthdays', async (t) => {
+  const settingsReads = async () => {
+    const prepare = db.prepare.bind(db);
+    let count = 0;
+    const spy = t.mock.method(db, 'prepare', (/** @type {string} */ sql) => {
+      if (sql.includes('sync_config')) count += 1;
+      return prepare(sql);
+    });
+    await call('GET', '/');
+    spy.mock.restore();
+    return count;
+  };
+  const add = (/** @type {string} */ name) => db.prepare(`INSERT INTO birthdays (name, birth_date, created_by) VALUES (?, '1990-05-05', ?)`).run(name, USER);
+  add('Settings One');
+  const few = await settingsReads();
+  add('Settings Two');
+  add('Settings Three');
+  assert.equal(await settingsReads(), few);
+});
+
+test('GET /birthdays: events and reminders are not read one birthday at a time', async (t) => {
+  await call('GET', '/');
+  const prepare = db.prepare.bind(db);
+  let perBirthday = 0;
+  const spy = t.mock.method(db, 'prepare', (/** @type {string} */ sql) => {
+    if (/FROM calendar_events WHERE id = \?|entity_id = \? AND created_by|FROM birthday_people WHERE birthday_id = \?|FROM event_assignments WHERE event_id = \?/.test(sql)) perBirthday += 1;
+    return prepare(sql);
+  });
+  await call('GET', '/');
+  spy.mock.restore();
+  assert.equal(perBirthday, 0);
 });

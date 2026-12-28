@@ -4,7 +4,7 @@
  *          and the code with which another one gets in without a password. A
  *          household with SSO only has no password that somebody could type into an
  *          app (docs/SPEC.md, signed-in devices).
- * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.ts,
+ * Dependencies: /api.js, /i18n.js, /components/modal/index.ts, /utils/date-format.ts,
  * /utils/friendly-error.ts, /utils/html.ts.
  */
 
@@ -12,7 +12,8 @@ import { api } from '/api.js';
 import { html } from 'lit-html';
 import { draw, imageSource } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { clockText, dateTimeText } from '/utils/date-format.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { esc } from '/utils/html.ts';

@@ -534,8 +534,8 @@
   color: var(--color-text-primary);
 }
 
-/* No width here: `svg.chart` (panel.css) sets it, minus the gutter inset. In `@layer legacy` a
- * `width: 100%` lost to that rule by specificity; in `@layer pages` it would win and change the
+/* No width here: `svg.chart` (panel.css) sets it, minus the gutter inset. A
+ * `width: 100%` here would win from `@layer pages` and change the
  * axis scale (computed-style golden master, phase 4 inventory PR 2). */
 .inventory-chart {
   height: auto;

@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldErrors } from '/components/form-feedback.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
@@ -17,7 +18,7 @@ import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { state } from '../state.ts';
-import { readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
@@ -122,7 +123,7 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
 export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, ein
   // bestehender Geburtstag geht als Leseansicht auf (Muster aus notes.js).
-  if (readOnly()) {
+  if (mode === 'edit' && birthday ? !mayChangeBirthday(birthday) : readOnly()) {
     if (mode === 'edit' && birthday) openBirthdayReadModal(birthday);
     return;
   }

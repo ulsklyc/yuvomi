@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Reduced Transparency — layout.css Fallbacks
  * glass.css deckt Glass-Komponenten ab; diese drei Elemente
@@ -247,12 +247,10 @@
 
 /* --------------------------------------------------------
  * Icon-Größen-Utilities
- * Größen für Lucide-Icons (<i data-lucide>). Klassen werden
- * vom Lucide-Renderer auf das erzeugte <svg> übertragen.
+ * Größen für Lucide-Icons (<i data-lucide>). Klassen werden vom Lucide-Renderer
+ * auf das erzeugte <svg> übertragen.
  *
- * Genau ein Name pro Stufe — die Werte stehen als --icon-* in
- * tokens.css. Die früheren Aliase (.icon-xs, .icon-11, .icon-base,
- * .icon-2xl) trugen dieselben Werte wie sm/md/xl und sind entfernt;
+ * Genau ein Name pro Stufe — die Werte stehen als --icon-* in tokens.css.
  * Icon-Größen niemals inline per style="width:…" setzen.
  * -------------------------------------------------------- */
 .icon-sm { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }

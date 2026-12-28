@@ -14,10 +14,10 @@ function sortByProximity(list: Birthday[]) {
 
 export function filteredBirthdays() {
   const q = state.query.trim().toLowerCase();
-  const mineOnly = state.onlyMine && state.currentUserId != null;
+  const mineOnly = state.onlyMine && state._userId != null;
   const list = state.birthdays.filter((birthday) => {
     if (mineOnly) {
-      const namesMe = (birthday.people ?? []).some((p) => Number(p.id) === Number(state.currentUserId));
+      const namesMe = (birthday.people ?? []).some((p) => Number(p.id) === Number(state._userId));
       if (!namesMe) return false;
     }
     if (!q) return true;
