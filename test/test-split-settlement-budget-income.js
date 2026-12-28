@@ -681,11 +681,15 @@ test('an income on an account with three decimals is booked as entered (#3996)',
     assert.equal(linked.body.data?.budget_entry.amount, Number(amount), `${amount}: ${JSON.stringify(linked.body)}`);
   }
   // Without an amount: the number of the payment, with the decimals of the currency it is booked in.
-  for (const [accountId, expected] of [[account, 2.345], [null, 2.35]]) {
+  // Half a cent goes up, and the decimals are those the payment is stored with (IQD: three).
+  for (const [accountId, currency, minor, expected] of /** @type {Array<[number | null, string, number, number]>} */ ([
+    [account, 'KWD', 2345, 2.345], [account, 'IQD', 1234, 1.234], [null, 'KWD', 2345, 2.35], [null, 'KWD', 2675, 2.68], [null, 'KWD', 1005, 1.01],
+  ])) {
+    db.prepare('UPDATE budget_accounts SET currency = ? WHERE id = ?').run(currency, account);
     const s = await recordSettlement(BOB.id, ALICE.id, '15.00');
-    db.prepare("UPDATE settlements SET amount_minor = 2345, currency = 'KWD' WHERE id = ?").run(s.id);
+    db.prepare('UPDATE settlements SET amount_minor = ?, currency = ? WHERE id = ?').run(minor, currency, s.id);
     const linked = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { account_id: accountId, owner_id: ALICE.id });
-    assert.equal(linked.body.data?.budget_entry.amount, expected, JSON.stringify(linked.body));
+    assert.equal(linked.body.data?.budget_entry.amount, expected, `${minor} ${currency}: ${JSON.stringify(linked.body)}`);
   }
 });
 

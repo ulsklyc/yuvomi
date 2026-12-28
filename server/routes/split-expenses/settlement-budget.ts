@@ -13,9 +13,9 @@ import {
   resolveBudgetMode,
   visibleWhere,
 } from '../../authorize/index.ts';
-import { accountFractionDigits, accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
+import { accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
 import { householdMemberSql } from '../../services/household-members.js';
-import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
+import { minorToDecimal, minorUnit, parseMoneyToMinor } from '../../services/split-expenses.js';
 import { todayKey } from '../../utils/timezone.js';
 import { householdCurrency } from '../../utils/household-currency.js';
 import { Refusal, isSplitGuest, mayChangeGroupRecord, userId } from './core.ts';
@@ -286,7 +286,9 @@ function parsePositiveAmount(rawAmount: unknown, currency: string): number {
 
 /** The number of the payment, with the decimals of the currency it is booked in. */
 function settlementAmountIn(settlement: { amount_minor: number; currency: string }, currency: string): number {
-  const value = Number(Number(minorToDecimal(settlement.amount_minor, settlement.currency)).toFixed(accountFractionDigits(currency)));
+  // Rounded in whole minor units: 2.675 as a floating point number lies below the half.
+  const minor = Math.round(settlement.amount_minor * 10 ** (minorUnit(currency) - minorUnit(settlement.currency)));
+  const value = Number(minorToDecimal(minor, currency));
   if (value <= 0) throw new Refusal(400, 'Amount must be greater than zero.', 'amount_invalid');
   return value;
 }
