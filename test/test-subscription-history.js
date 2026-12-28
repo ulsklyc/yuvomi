@@ -110,6 +110,16 @@ test('the due dates run backwards from the next payment, on its rhythm', () => {
   assert.deepEqual(dates('9999-01-02', 'weekly', 1, '2026-01-01', '2026-01-14')?.length, 2, 'a next payment far ahead');
 });
 
+test('a next payment far ahead costs no long walk, on every rhythm', () => {
+  for (const cycle of ['daily', 'weekly', 'monthly', 'yearly']) {
+    const started = performance.now();
+    const dates = pastDueDates({ next_payment_date: '9999-12-31', billing_cycle: cycle, cycle_interval: 1 }, '2020-02-01', '2021-02-28');
+    assert.ok(performance.now() - started < 500, cycle);
+    if (cycle === 'monthly') assert.deepEqual(dates?.slice(0, 3), ['2020-02-29', '2020-03-31', '2020-04-30']);
+    if (cycle === 'yearly') assert.deepEqual(dates, ['2020-12-31']);
+  }
+});
+
 test('preview writes nothing and names each due date', async () => {
   const { id } = await create();
   const before = entries().length;

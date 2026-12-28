@@ -171,6 +171,9 @@ test('Earlier payments: with an account the preview says that they move its bala
   const text = (/** @type {number | null} */ account) => String(markupOf(resultMarkup(preview(account), new Map([['2025-01-15', 'paid']]), () => {})));
   assert.match(text(4), /subscriptions\.historyBalance/);
   assert.doesNotMatch(text(null), /subscriptions\.historyBalance/);
+  const recorded = { ...preview(null), rows: [{ date: '2025-01-15', status: 'existing' }] };
+  assert.doesNotMatch(String(markupOf(resultMarkup(recorded, new Map(), () => {}))), /5[.,]00/, 'a recorded one may have had another price');
+  assert.match(text(null), /5[.,]00/);
 });
 
 test('Earlier payments: the dialog follows a save, but not one whose form is no longer open', async () => {
