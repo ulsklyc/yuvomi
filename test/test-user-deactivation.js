@@ -15,7 +15,7 @@
  *        Regel "ein Ehemaliger kommt auf keinem Weg mehr hinein" ist eine
  *        Aussage ueber jeden Weg, und jeder Weg ist deshalb ein eigener Test -
  *        Passwort, SSO (per `sub` und per Adresse), API-Token, bestehende
- *        Sitzung, die sechs Abo-Adressen, die Stellvertretung am Wandtablett,
+ *        Sitzung, die sieben Abo-Adressen, die Stellvertretung am Wandtablett,
  *        der Passwort-Reset. Dazu die Zustellung: Push, Mail, Kanaele.
  *
  *        Wie der Anbieter hineinkommt: `openid-client` wird per `mock.module`

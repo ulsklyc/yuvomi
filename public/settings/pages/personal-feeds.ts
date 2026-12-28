@@ -10,7 +10,7 @@
  * an der eigenen users-Zeile (calendar_feed_token, Migration 61;
  * inventory_deadlines_feed_token, Migration 144; cycle_feed_token,
  * Migration 180; schedule_feed_token, Migration 183; waste_feed_token;
- * birthday_feed_token, Migration 249), und alle sieben Routen
+ * birthday_feed_token, Migration 249; meal_feed_token), und alle sieben Routen
  * tragen serverseitig bewusst keinen
  * Admin-Check. Die ersten beiden lagen trotzdem auf `sync-calendar`, das
  * adminOnly ist - in einem Haushalt mit fuenf Mitgliedern konnte also genau

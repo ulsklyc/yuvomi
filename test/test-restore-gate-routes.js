@@ -99,7 +99,7 @@ const dbmod = await import('../server/db.js');
  *
  * Ein Router-Mount, den `needsDatabase()` nicht als Ganzes deckt, zaehlt mit
  * den Routen seines Routers (Mount plus Routenpfad, `kind: 'mounted'`): die
- * sechs ICS-Feeds stehen seit #2810 (Gruppe 13) in server/routes/ics-feeds.js
+ * sieben ICS-Feeds stehen seit #2810 (Gruppe 13) in server/routes/ics-feeds.js
  * unter `app.use('/feed', ...)`, und `/feed` selbst liefert nichts - gedeckt
  * sein muss jede Feed-Adresse darunter.
  */

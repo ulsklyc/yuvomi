@@ -2310,6 +2310,8 @@
         "tabBackup": "Správa záloh",
         "tabsAriaLabel": "Oblasti nastavení",
         "sectionDesign": "Vzhled",
+        "largeTextLabel": "Větší text",
+        "largeTextHint": "Jen pro vás, na každém zařízení, kde se přihlásíte.",
         "sectionAppName": "Název aplikace",
         "sectionModules": "Moduly",
         "modulesTitle": "Aktivní moduly",

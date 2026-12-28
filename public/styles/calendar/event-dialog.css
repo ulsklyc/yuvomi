@@ -72,6 +72,18 @@
   grid-column: span 2;
 }
 
+/* Larger text (#2886) on a phone: date and time do not fit beside each
+ * other, the time goes under its date. */
+@media (max-width: 639px) {
+  html[data-large-text] .cal-when:not(.cal-when--dates) {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  html[data-large-text] .cal-when:not(.cal-when--dates) > yuvomi-datepicker[type="time"] {
+    grid-column: 2;
+  }
+}
+
 .event-icon-picker {
   position: relative;
 }

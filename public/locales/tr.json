@@ -2180,6 +2180,8 @@
         "tabAccount": "Hesap",
         "tabsAriaLabel": "Ayar bölümleri",
         "sectionDesign": "Görünüm",
+        "largeTextLabel": "Daha büyük yazı",
+        "largeTextHint": "Yalnızca sizin için, oturum açtığınız tüm cihazlarda.",
         "sectionAppName": "Uygulama adı",
         "sectionShopping": "Alışveriş",
         "shoppingCategoriesLabel": "Alışveriş Kategorileri",
