@@ -1036,6 +1036,31 @@ test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () =
   }
 });
 
+// The overview links to `?due=today`; the page said "Tasks" and "Filter 3" and nothing else (#1503).
+test('"Due by today" stands on the page while it filters, and its chip takes it off again (#1503)', async () => {
+  await withTasks({ search: '?due=today', tasks: [taskRow()] }, async (page) => {
+    const row = () => one(page.container, '#tasks-due-row');
+    assert.equal(row().hidden, false, 'the filter is named without opening the sheet');
+    const chip = one(row(), '[data-clear-due-today]');
+    assert.match(String(chip.textContent), /tasks\.filterDueToday/);
+    assert.equal(chip.getAttribute('aria-label'), 'subscriptions.removeFilter{"label":"tasks.filterDueToday"}');
+    one(page.container, '[data-view="history"]').click();
+    assert.equal(row().hidden, false, 'the row goes with the old body, not before it');
+    await page.quiet();
+    assert.equal(row().hidden, true, 'the history has no filter');
+    one(page.container, '[data-view="list"]').click();
+    await page.quiet();
+    assert.equal(row().hidden, false);
+    const before = page.asked.length;
+    one(row(), '[data-clear-due-today]').click();
+    await page.quiet();
+    assert.equal(page.state.dueToday, false);
+    assert.equal(row().hidden, true);
+    assert.equal(row().querySelector('[data-clear-due-today]'), null);
+    assert.ok(page.asked.slice(before).some((path) => path.includes('/tasks')), 'the list is loaded again');
+  });
+});
+
 test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
   const { tasks } = JSON.parse(readFileSync(new URL('../public/locales/ar.json', import.meta.url), 'utf8'));
   assert.equal(new Intl.PluralRules('ar').select(7), 'few');
