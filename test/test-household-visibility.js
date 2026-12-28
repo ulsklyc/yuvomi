@@ -104,6 +104,46 @@ test('without the right to entries of others a birthday of theirs stays as it is
   assert.equal((await KID.call('DELETE', `/birthdays/${own.body.data.id}`)).status, 204);
 });
 
+test('being named in a birthday gives no right to its calendar event (#2233)', async () => {
+  const made = await ANNA.call('POST', '/birthdays', { name: 'Aunt Bea', birth_date: '1960-03-04', name_day: '09-20', person_ids: [KID.id] });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const { id, calendar_event_id: birthday, name_day_calendar_event_id: nameDay } = made.body.data;
+  const assigned = (/** @type {number} */ event) => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(event).map((/** @type {any} */ row) => row.user_id);
+  for (const event of [birthday, nameDay]) {
+    assert.deepEqual(assigned(event), [KID.id], 'the calendar shows it under the named person');
+    assert.equal((await KID.call('PUT', `/calendar/${event}`, { visibility: 'private' })).status, 403);
+    assert.equal((await KID.call('DELETE', `/calendar/${event}`)).status, 403);
+  }
+  assert.equal(db.prepare('SELECT visibility FROM calendar_events WHERE id = ?').get(birthday).visibility, 'all');
+  // Its author may, and that copies the first assignee into `assigned_to`: still no right, neither
+  // on a local event nor on one that iCloud mirrors, where no sync ever clears the column.
+  const read = async () => (await KID.call('GET', `/calendar/${birthday}`)).body.data;
+  for (const mirrored of [false, true]) {
+    if (mirrored) db.prepare("UPDATE calendar_events SET external_source = 'apple', external_calendar_id = 'x-1' WHERE id = ?").run(birthday);
+    assert.equal((await ANNA.call('PUT', `/calendar/${birthday}`, { color: '#112233' })).status, 200, 'its author as before');
+    assert.equal((await KID.call('PUT', `/calendar/${birthday}`, { title: 'Mine' })).status, 403, `mirrored: ${mirrored}`);
+    assert.equal((await KID.call('DELETE', `/calendar/${birthday}`)).status, 403, `mirrored: ${mirrored}`);
+    assert.equal((await read()).named_in_birthday, true, 'the client is told');
+  }
+  // Taken off again, nothing of it stays behind on the event.
+  for (const people of [[BEN.id], []]) {
+    db.prepare('UPDATE calendar_events SET assigned_to = ? WHERE id = ?').run(KID.id, birthday);
+    db.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(birthday, KID.id);
+    assert.equal((await ANNA.call('PUT', `/birthdays/${id}`, { person_ids: people })).status, 200);
+    assert.equal((await KID.call('PUT', `/calendar/${birthday}`, { title: 'Mine' })).status, 403, JSON.stringify(people));
+  }
+  await ANNA.call('PUT', `/birthdays/${id}`, { person_ids: [KID.id] });
+  db.prepare("UPDATE calendar_events SET external_source = 'local', external_calendar_id = NULL WHERE id = ?").run(birthday);
+
+  // The birthday of the account itself stays its own, named or not.
+  db.prepare('UPDATE birthdays SET family_user_id = ? WHERE id = ?').run(KID.id, id);
+  assert.equal((await read()).named_in_birthday, undefined);
+  assert.equal((await KID.call('PUT', `/calendar/${birthday}`, { color: '#445566' })).status, 200);
+  // And an event somebody was given by hand stays theirs to change.
+  const byHand = await ANNA.call('POST', '/calendar', { title: 'Swimming', start_datetime: '2026-03-04T10:00:00Z', assigned_to: [KID.id] });
+  assert.equal((await KID.call('PUT', `/calendar/${byHand.body.data.id}`, { title: 'Swim' })).status, 200);
+});
+
 test('a category or place that holds items of others is deleted only with the right to them', async () => {
   const cat = (await KID.call('POST', '/inventory/categories', { name: 'Tools' })).body.data;
   const loc = (await KID.call('POST', '/inventory/locations', { name: 'Cellar' })).body.data;
