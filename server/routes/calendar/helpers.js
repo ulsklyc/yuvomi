@@ -4,6 +4,7 @@
  *        genutzt werden. Aufgeteilt aus server/routes/calendar.js (God-File-Split).
  */
 
+import { namedInBirthdayMark } from '../../services/birthday-people.ts';
 import {
   STORAGE_CONFIG_CHANGED_MESSAGE,
   StorageError,
@@ -567,6 +568,8 @@ export function serializeEvent(event, context = null) {
       birthday_date: birthday_date ?? null,
       birthday_event_kind: birthday_event_kind ?? 'birthday',
       name_day: name_day ?? null,
+      // Assigned by name only: the client offers no change the server would refuse (ownsEvent).
+      ...namedInBirthdayMark(context, event.id, assigned_users),
     } : {}),
     assigned_users,
     ...(documentHidden ? { attachment_name: null, attachment_mime: null, attachment_size: null } : {}),
