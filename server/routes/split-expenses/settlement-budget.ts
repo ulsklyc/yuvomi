@@ -49,8 +49,9 @@ function incomeEntrySnapshot(entry: {
   account_id: number | null;
   owner_id: number | null;
   visibility: string;
-}) {
+}, bookedBy: number) {
   return JSON.stringify({
+    booked_by: bookedBy,
     title: entry.title,
     amount: Number(entry.amount),
     category: entry.category,
@@ -62,14 +63,28 @@ function incomeEntrySnapshot(entry: {
   });
 }
 
-/** Responsible people, receipts and inventory links hang on the entry and would go with it. */
+/**
+ * What hangs on the entry and would go, or lose its hold, with it: responsible people, receipts,
+ * inventory links and the occurrences or the remembered rhythm of a series that was ended again.
+ */
 function hasAdditions(database: Db, entryId: number): boolean {
   return Boolean(database.prepare(`
     SELECT 1 FROM budget_entry_responsibles WHERE entry_id = @id
     UNION ALL SELECT 1 FROM budget_entry_attachments WHERE entry_id = @id
     UNION ALL SELECT 1 FROM inventory_item_entries WHERE entry_id = @id
+    UNION ALL SELECT 1 FROM budget_entries WHERE recurrence_parent_id = @id
+    UNION ALL SELECT 1 FROM budget_series_ended WHERE anchor_id = @id
     LIMIT 1
   `).get({ id: entryId }));
+}
+
+function readSnapshot(settlement: { budget_entry_snapshot?: string | null }): Record<string, unknown> | null {
+  try {
+    const snap = JSON.parse(settlement.budget_entry_snapshot || 'null');
+    return snap && typeof snap === 'object' ? snap : null;
+  } catch {
+    return null;
+  }
 }
 
 function isLinkedIncomeEdited(
@@ -77,14 +92,8 @@ function isLinkedIncomeEdited(
   settlement: { budget_entry_snapshot?: string | null },
   entry: BudgetEntryRow,
 ): boolean {
-  if (!settlement.budget_entry_snapshot) return true;
-  let snap: Record<string, unknown>;
-  try {
-    snap = JSON.parse(settlement.budget_entry_snapshot);
-  } catch {
-    return true;
-  }
-  if (!snap || typeof snap !== 'object') return true;
+  const snap = readSnapshot(settlement);
+  if (!snap) return true;
   // Created as a single booked entry: a series or a planned one is a later change.
   if (entry.is_recurring || entry.is_pending) return true;
   if (hasAdditions(database, entry.id)) return true;
@@ -96,6 +105,22 @@ function isLinkedIncomeEdited(
     || (snap.account_id ?? null) !== (entry.account_id ?? null)
     || (snap.owner_id ?? null) !== (entry.owner_id ?? null)
     || snap.visibility !== entry.visibility;
+}
+
+/**
+ * May this person remove the income along with its payment? In a personal budget its owner may,
+ * and who booked it for them while it is as it was booked: that takes back the own booking and
+ * is no right to the entry. The right to reverse the payment comes on top (the route checks it).
+ */
+function mayRemoveWithPayment(
+  database: Db,
+  settlement: { budget_entry_snapshot?: string | null },
+  entry: BudgetEntryRow,
+  me: number,
+  edited: boolean,
+): boolean {
+  if (resolveBudgetMode(database) !== 'personal' || canEditEntry(entry, { id: me })) return true;
+  return !edited && readSnapshot(settlement)?.booked_by === me;
 }
 
 function defaultIncomeCategory(database: Db): string {
@@ -233,11 +258,7 @@ export function budgetIncomeMeta(
   if (!settlement.budget_entry_id || !entry || !canSeeLinkedIncome(database, entry, req)) {
     return null;
   }
-  const me = userId(req);
-  const mode = resolveBudgetMode(database);
   const edited = isLinkedIncomeEdited(database, settlement, entry);
-  // Same rule as removeLinkedIncomeOnReversal: someone else's income only while it is as booked.
-  const canRemove = mode !== 'personal' || canEditEntry(entry, { id: me }) || !edited;
   return {
     id: entry.id,
     title: entry.title,
@@ -248,7 +269,7 @@ export function budgetIncomeMeta(
     owner_id: entry.owner_id ?? null,
     category: entry.category,
     edited,
-    can_remove: canRemove,
+    can_remove: mayRemoveWithPayment(database, settlement, entry, userId(req), edited),
   };
 }
 
@@ -343,7 +364,7 @@ export function createLinkedSettlementIncome(
 
   // The receiver is owner AND creator, as of every entry of their own: canEditEntry gives the
   // creator every write right, and a personal budget is not the payer's to change. Who booked
-  // it is not on the entry.
+  // it stands in the snapshot at the payment.
   const insert = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
@@ -355,17 +376,16 @@ export function createLinkedSettlementIncome(
 
   const entryId = Number(insert.lastInsertRowid);
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entryId) as BudgetEntryRow;
-  const snapshot = incomeEntrySnapshot(entry);
+  const snapshot = incomeEntrySnapshot(entry, me);
   database.prepare('UPDATE settlements SET budget_entry_id = ?, budget_entry_snapshot = ? WHERE id = ?')
     .run(entryId, snapshot, settlement.id);
   return entry;
 }
 
 /**
- * Removes the linked income together with its payment, if asked for. The caller has the right to
- * reverse the payment (the route checks it). In a personal budget that right reaches someone
- * else's income only while it is as it was booked; once its owner changed it or added to it, it
- * is theirs and stays (`kept`), also with `confirm_edited_budget_income`.
+ * Removes the linked income together with its payment, if asked for and allowed
+ * (mayRemoveWithPayment). Otherwise it stays (`kept`), also with
+ * `confirm_edited_budget_income`, and the payment is reversed all the same.
  */
 export function removeLinkedIncomeOnReversal(
   database: Db,
@@ -384,8 +404,7 @@ export function removeLinkedIncomeOnReversal(
   }
 
   const edited = isLinkedIncomeEdited(database, settlement, entry);
-  const someoneElses = resolveBudgetMode(database) === 'personal' && !canEditEntry(entry, { id: userId(req) });
-  if (someoneElses && edited) return 'kept';
+  if (!mayRemoveWithPayment(database, settlement, entry, userId(req), edited)) return 'kept';
   if (entry.transfer_entry_id != null) {
     throw new Refusal(409, 'The linked budget entry is a transfer and cannot be removed here.', 'budget_entry_transfer');
   }

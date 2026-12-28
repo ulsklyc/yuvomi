@@ -207,8 +207,9 @@ export function registerBalanceRoutes(router: any) {
    * Linked budget income (#2593): never deleted silently. Only when the caller
    * sends `remove_budget_income: true` (and `confirm_edited_budget_income: true`
    * if the entry was edited after creation) is the linked entry removed in the
-   * same transaction. In a personal budget someone else's income goes only while
-   * unchanged; otherwise it stays and the answer says `budget_income_kept`.
+   * same transaction. In a personal budget someone else's income goes only if
+   * the caller booked it and it is unchanged; otherwise it stays and the answer
+   * says `budget_income_kept`.
    */
   router.post('/groups/:id/settlements/:settlementId/reverse', validateRequest(), (req: any, res: any) => {
     try {

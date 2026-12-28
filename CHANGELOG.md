@@ -33,9 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the budget and are not there for guests. Amount, date, title, category and account
   (defaulting to the receiver's last visible manual income entry account, or their first active
   budget account) are prefilled and editable. The income belongs to the receiver; only when that
-  is a guest it is your own. In personal budgets it is theirs alone, also when you booked it for
-  them: you can neither read, change nor delete it. Reversing the payment can remove it only while
-  they have not changed it; otherwise it stays and the answer says `budget_income_kept`.
+  is a guest it is your own. In personal budgets it starts private to them, and booking it for
+  them gives you no right to it. When you reverse the payment, their income stays. Over the API
+  you can take back one you booked yourself while it is unchanged (`remove_budget_income`);
+  otherwise the answer says `budget_income_kept`.
   The amount is in the currency of the chosen account; the dialog says so when it differs from the
   settlement.
   Reversing a settlement never silently changes the budget: it offers the option to remove the

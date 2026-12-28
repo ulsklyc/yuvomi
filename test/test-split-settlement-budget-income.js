@@ -505,7 +505,7 @@ test('in personal mode an income booked for someone else is private to that pers
     assert.equal((await BOB.call('PUT', `/budget/${entryId}`, { title: 'Bob keeps this to himself' })).status, 200);
     assert.equal((await activityItemFor(BOB, s.id)).settlement.budget_income.title, 'Bob keeps this to himself');
     const alice = (await activityItemFor(ALICE, s.id)).settlement;
-    assert.equal(alice.budget_income, undefined, 'having booked it is a write right, not a view');
+    assert.equal(alice.budget_income, undefined, 'having booked it gives no view of it');
     assert.equal(alice.budget_income_recorded, true);
   } finally {
     db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_mode', 'shared')").run();
@@ -559,7 +559,7 @@ test('in personal mode who booked the income for the receiver gets no right to i
   });
 });
 
-test('in personal mode reversing removes the untouched income for who may reverse the payment, and for the receiver', async () => {
+test('in personal mode reversing removes the untouched income for who booked it, and for the receiver', async () => {
   await inPersonalMode(async () => {
     for (const who of [ALICE, BOB]) {
       const { settlementId, entryId } = await bookedForBob();
@@ -567,6 +567,60 @@ test('in personal mode reversing removes the untouched income for who may revers
       assert.equal(rev.status, 200, JSON.stringify(rev.body));
       assert.deepEqual([rev.body.data.budget_income_removed, rev.body.data.budget_income_kept], [true, undefined]);
       assert.equal(entryRow(entryId), undefined);
+    }
+  });
+});
+
+test('in personal mode the right to reverse the payment does not reach an income someone else booked', async () => {
+  await inPersonalMode(async () => {
+    // Carol manages the group and neither pays, receives nor books.
+    const byAlice = await bookedForBob();
+    // Alice recorded this payment, but Bob booked his income himself, for the household to see.
+    const s = await recordSettlement(ALICE.id, BOB.id, '33.00');
+    const own = await BOB.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { visibility: 'shared' });
+    assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income.can_remove, false);
+    for (const [who, settlementId, entryId] of /** @type {Array<[any, number, number]>} */ ([
+      [CAROL, byAlice.settlementId, byAlice.entryId], [ALICE, s.id, own.body.data.budget_entry.id],
+    ])) {
+      const rev = await reverse(who, settlementId, { remove_budget_income: true, confirm_edited_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.deepEqual([rev.body.data.budget_income_removed, rev.body.data.budget_income_kept], [undefined, true]);
+      assert.ok(entryRow(entryId));
+    }
+  });
+});
+
+test('a receipt, an inventory link and a series that was ended again count as a change of the income', async () => {
+  await inPersonalMode(async () => {
+    const doc = db.prepare("INSERT INTO family_documents (name, original_name, mime_type, file_size, content_data, created_by) VALUES ('Receipt', 'r.pdf', 'application/pdf', 1, 'x', ?)").run(BOB.id).lastInsertRowid;
+    const item = db.prepare("INSERT INTO inventory_items (name, created_by) VALUES ('Bike', ?)").run(BOB.id).lastInsertRowid;
+    const put = async (/** @type {number} */ id, /** @type {Record<string, unknown>} */ body) => {
+      const res = await BOB.call('PUT', `/budget/${id}`, body);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    };
+    /** @type {Record<string, (id: number) => Promise<unknown> | unknown>} */
+    const additions = {
+      receipt: (id) => db.prepare('INSERT INTO budget_entry_attachments (entry_id, document_id, created_by) VALUES (?, ?, ?)').run(id, doc, BOB.id),
+      inventory: (id) => db.prepare('INSERT INTO inventory_item_entries (item_id, entry_id, created_by) VALUES (?, ?, ?)').run(item, id, BOB.id),
+      'ended series': async (id) => {
+        await put(id, { is_recurring: true });
+        await put(id, { is_recurring: false });
+      },
+      'occurrence of a series': async (id) => {
+        await put(id, { is_recurring: true });
+        assert.equal((await BOB.call('GET', '/budget?month=2027-01')).status, 200);
+        await put(id, { is_recurring: false });
+        db.prepare('DELETE FROM budget_series_ended WHERE anchor_id = ?').run(id);
+        assert.ok(db.prepare('SELECT 1 FROM budget_entries WHERE recurrence_parent_id = ?').get(id), 'the occurrence is there');
+      },
+    };
+    for (const [what, add] of Object.entries(additions)) {
+      const { settlementId, entryId } = await bookedForBob();
+      assert.equal((await activityItemFor(BOB, settlementId)).settlement.budget_income.edited, false, what);
+      await add(entryId);
+      assert.equal((await activityItemFor(BOB, settlementId)).settlement.budget_income.edited, true, what);
+      assert.equal((await reverse(ALICE, settlementId, { remove_budget_income: true })).body.data?.budget_income_kept, true, what);
+      assert.ok(entryRow(entryId), what);
     }
   });
 });
