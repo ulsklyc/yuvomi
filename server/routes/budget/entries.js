@@ -20,6 +20,7 @@ import { foldSearchText } from '../../services/search.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import { assertDocumentLinkTargetsAvailable, documentViewer, sendDocumentLinkRefusal } from '../../services/document-links.js';
 import { fallbackTitle, refusedSplit, sendSplitFailure, splitNewEntry } from './entry-create.js';
+import { roundForAccount } from './account-amount.ts';
 import { attachmentsFor, replaceAttachments, withAttachments } from './attachments.js';
 import { answerSeries } from './series-answer.js';
 import {
@@ -772,9 +773,6 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         : finalAmount)
       : (base.full_amount ?? base.amount))
     : null;
-  const storeAmount    = shareFromOccurrence
-    ? cents(finalAmount)
-    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? cents(finalAmount) : finalAmount);
   const finalRrule     = recurrence_rule !== undefined ? (recurrence_rule || null) : parent.recurrence_rule;
 
   // SICHTBARKEIT GILT BEWUSST RUECKWIRKEND, fuer die ganze Serie (#476/#505,
@@ -804,6 +802,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
     accountValue = accountRef.value;
   }
+  const storeAmount    = shareFromOccurrence
+    ? cents(finalAmount)
+    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? roundForAccount(finalAmount, accountProvided ? accountValue : parent.account_id) : finalAmount);
 
   // Schnitt bei HEUTE, nicht am Monatsersten (#973, zweite Runde).
   //
@@ -1238,13 +1239,13 @@ router.put('/:id', validateRequest(), (req, res) => {
       : entry.is_pending;
     if (finalRecurring || linkedPayment) finalPending = 0;
     // Konfigurierter Periodenbetrag (vorzeichenbehaftet): neue Eingabe, sonst bisheriger Vollbetrag.
-    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859):
-    // Ein Client, der den Typ-Umschalter umgeht, darf eine Ausgabe nicht zur Einnahme
-    // machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
+    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859): wer den Typ-Umschalter
+    // umgeht, darf keine Ausgabe zur Einnahme machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
     const configuredFull = amount !== undefined
       ? (linkedPayment ? linkedSign * Math.abs(Number(amount)) : Number(amount))
       : (entry.recurrence_full_amount != null ? entry.recurrence_full_amount : entry.amount);
-    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount) : cents(configuredFull);
+    const nextAmount = entry.transfer_entry_id ? configuredFull : finalVirtual ? effectiveMonthly(configuredFull, finalInterval, finalCount)
+      : amount === undefined && (entry.is_recurring || !finalRecurring) && !(accountProvided && accountValue !== entry.account_id) ? configuredFull : roundForAccount(configuredFull, accountProvided ? accountValue : entry.account_id);
     const nextFull   = finalVirtual ? cents(configuredFull) : null;
 
     // Sichtbarkeit umschaltbar (privat/geteilt); owner_id bleibt fix (#476/#505).
@@ -1429,7 +1430,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   }
   const nextAmount = corrected === null
     ? entry.amount
-    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : cents(entry.amount < 0 ? -corrected : corrected);
+    : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : roundForAccount(entry.amount < 0 ? -corrected : corrected, entry.account_id);
 
   withTx(db.get(), () => {
   db.get().prepare(`
