@@ -6,7 +6,7 @@
 
 import { createLogger } from '../../logger.js';
 import { withTx } from '../../db/tx.ts';
-import { holdGoogleComments, releaseHeldGoogleComments } from '../event-comments.ts';
+import { holdGoogleComments, releaseHeldGoogleComments, returnHeldGoogleComments } from '../event-comments.ts';
 import * as outbound from '../calendar-outbound/index.js';
 import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { googleReading, isEcho } from '../outbound-echo.js';
@@ -101,6 +101,7 @@ async function runSync(conn, createCalendar) {
   // --------------------------------------------------------
   const inboundStart = new Date().toISOString();
   for (const calendarId of calendarIds) {
+    returnHeldGoogleComments(conn);
     const stillSelected = selectionWatch(conn, calendarId);
     const meta     = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     const calRefId = meta?.refId ?? null;

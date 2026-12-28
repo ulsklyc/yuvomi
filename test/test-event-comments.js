@@ -288,6 +288,24 @@ test('Google: a whole run keeps the comment of a moved event', async () => {
   feed = { 'run-a': [{ id: 'run1', status: 'cancelled' }], 'run-b': [googleItem('run1')] };
   await sync({ createCalendar });
   assert.deepEqual(await texts(BEN, googleRow('run1').id), ['moving rooms']);
+
+  // Back to A, while a third calendar cannot be read: the run fails, the comment is there.
+  __test.setCalendarEnabled(db, 'run-c', true, { name: 'C' });
+  const failing = () => {
+    const calendar = createCalendar();
+    const { list } = calendar.events;
+    calendar.events.list = async (/** @type {any} */ params) => {
+      if (params.calendarId === 'run-c') throw Object.assign(new Error('gone'), { code: 404 });
+      return list(params);
+    };
+    return calendar;
+  };
+  feed = { 'run-a': [], 'run-b': [{ id: 'run1', status: 'cancelled' }] };
+  await assert.rejects(sync({ createCalendar: failing }));
+  assert.equal(googleRow('run1'), undefined);
+  feed = { 'run-a': [googleItem('run1')], 'run-b': [] };
+  await assert.rejects(sync({ createCalendar: failing }));
+  assert.deepEqual(await texts(BEN, googleRow('run1').id), ['moving rooms']);
 });
 
 test('ICS: a series shares its thread, keeps it when occurrences change, loses it with the series', async () => {

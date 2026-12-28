@@ -147,11 +147,10 @@ export function holdGoogleComments(database: Database, externalId: string, calRe
 }
 
 /**
- * The end of a Google run: held comments go back to the row that carries their event id.
- * What was already held when this run began (`runStart`) and still has no row belonged to
- * a deleted event.
+ * Held comments go back to the row that carries their event id. Runs before each calendar
+ * is read, so a later one that keeps failing does not hide comments of an event already back.
  */
-export function releaseHeldGoogleComments(database: Database, runStart: string): void {
+export function returnHeldGoogleComments(database: Database): void {
   database.prepare(`
     UPDATE comments SET
            entity_id = (SELECT e.id FROM calendar_events e
@@ -159,5 +158,13 @@ export function releaseHeldGoogleComments(database: Database, runStart: string):
            held_key = NULL, held_at = NULL
      WHERE held_key IN (SELECT 'google:' || external_calendar_id FROM calendar_events WHERE external_source = 'google')
   `).run();
+}
+
+/**
+ * The end of a complete Google run. What was already held when this run began (`runStart`)
+ * and still has no row belonged to a deleted event.
+ */
+export function releaseHeldGoogleComments(database: Database, runStart: string): void {
+  returnHeldGoogleComments(database);
   database.prepare("DELETE FROM comments WHERE held_key LIKE 'google:%' AND held_at < ?").run(runStart);
 }
