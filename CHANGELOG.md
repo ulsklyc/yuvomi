@@ -113,6 +113,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
   exports is read back without any choice, as plain entries (not a restore). An amount in another
   currency than the account is reported, not converted.
+- **For module authors: every entry of a module now gets `app`** with `navigate(path)` and
+  `showToast(message, type, duration, action)`: the page as `context.app`, a dashboard widget and a
+  settings sheet in their second argument. Until now a module could open another page or show a
+  message only through the undocumented global `window.yuvomi`. A success message that arrives
+  after the person moved on no longer appears in the next module. For a module that also runs on
+  older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
+  MODULES.md.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
@@ -164,6 +171,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Changing pages takes less work**, most of all when leaving a long list such as documents or
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
+
+### Deprecated
+- **For module authors: `window.yuvomi` keeps `navigate` and `showToast`; its other 17 functions are
+  deprecated and will be removed in the first minor release on or after 2027-03-30**, at least 90
+  days after this release. They are switches of the app itself, such as `setModuleOrder` or
+  `clearSession`, and were never documented. Until then each works as before and logs one warning
+  per page load that says what to use instead. For the two that stay, `context.app` is the new way.
+  `window.oikos` is the same object, and it can no longer be written to: a module that replaces a
+  function on it gets an error.
 
 ### Fixed
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in

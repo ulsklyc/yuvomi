@@ -7473,12 +7473,12 @@ modules/
 | Field | Required | Description |
 |-------|----------|-------------|
 | `id` | ✅ | Lowercase letters, numbers, hyphens. Must match the folder name. |
-| `entry` | ✅ | Relative `.js` file exporting `render(container, context)`. |
+| `entry` | ✅ | Relative `.js` file exporting `render(container, context)`; `context` is `{ user, page, signal, app }`. |
 | `name` | | Display name shown in navigation and Settings. |
 | `version` | | Semver string, displayed in Settings. |
 | `description` | | Short description shown in Settings. |
 | `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. |
-| `settings.entry` | | Relative `.js` file exporting `render(container, { section, user, query })`; adds a sheet under Settings → Modules. The module `style` is not loaded there. |
+| `settings.entry` | | Relative `.js` file exporting `render(container, { section, user, query, app })`; adds a sheet under Settings → Modules. The module `style` is not loaded there. |
 | `settings.sections` | with `settings` | Non-empty array of `mine` and/or `household`, no duplicates, no default. `mine` is shown to members with access to the module, `household` only to administrators. Visibility only; the module API enforces permissions. |
 | `settings.labelKey` | | i18n key for the sheet title; falls back to the navigation label. |
 | `icon` | | Lucide icon name for the module's navigation entry. |
@@ -7491,11 +7491,13 @@ modules/
 | `page.composition` | | Composition mode of the module page: `reading` \| `data` \| `dashboard` \| `form` \| `split` \| `full` (#929, [`PAGE-COMPOSITION.md`](PAGE-COMPOSITION.md)). The router mounts the module in the declared `.app-page--<mode>` root; `render()` receives that root as `container`. |
 | `page.width` | | `reading` \| `content` \| `wide`; refines the measure inside a measured mode, ignored by `split` and `full`. `page.navigation` / `page.responsive` accept `standard` only. |
 | `capabilities.permissions` | | Registers the module as `ext:<module-id>` in household permissions, with optional per-widget keys (#919). Required when widgets or an API prefix are declared. |
-| `capabilities.widgets[]` | | Dashboard widgets (`<module-id>:<widget-id>`): `entry` exporting `renderWidget(container, { size, options, user })`, `defaultSize`, `defaultVisible`, optional `optionsSchema` (up to 8 keys). |
+| `capabilities.widgets[]` | | Dashboard widgets (`<module-id>:<widget-id>`): `entry` exporting `renderWidget(container, { size, options, user, app })`, `defaultSize`, `defaultVisible`, optional `optionsSchema` (up to 8 keys). |
 | `capabilities.api.prefix` | | Exactly `/api/extensions/<module-id>`; any other prefix, including a core path, is rejected and the module loads as errored, so it cannot take over a core token scope. |
 | `i18n.defaultLocale` | | Fallback language for `locales/{locale}.json` shipped with the module; lookup order is UI locale, this default, `en`, `de`, then the static manifest labels. |
 
 The full contract for every optional block lives in [`MODULES.md`](../MODULES.md); this table names the fields so the data model is complete.
+
+**What a module gets from the app (`app`, `public/shell/module-app.ts`):** a frozen object with `navigate(path)` and `showToast(message, type, duration, action)`, handed to the page, to each widget and to each settings section. A toast is tied to the module that was open when the entry started, so a late success does not appear in the next module; errors and warnings do. `window.yuvomi` (and `window.oikos`, the same object) carries the same two functions for modules that also run on older versions. Its other 17 functions are deprecated, warn once each and go away in the first minor release on or after 2027-03-30 ([DECISIONS.md](DECISIONS.md) entry 25).
 
 **Where a third-party module is controlled:**
 - **Settings → Modules → Active modules** (admin-only): enable/disable an individual third-party module without restarting the server. Enabling needs a browser session (`PATCH` with `enabled: true` answers `403 module_session_required` to API tokens and MCP); disabling by token stays. Each third-party row carries a **Details** disclosure (id, version, description, source - GitHub address, ZIP upload or "Copied to the server" when there is no install record - install date, who installed it (`install.installedByName`, "A former member" when that account is gone), folder `modules/<id>`; on narrow screens it opens as its own row under the title) and, only on rows whose module carries an install record and only while `GET /modules/install/info` (read by this page too) reports `webInstall: true` and not `writable: false`, a **delete** action with a confirmation (`DELETE` refuses a hand-copied folder with `409 not_web_installed` and a folder name that is no valid module id with `400 bad_id`). The switch's error toast reads the `reason` the same way as the install page (`409 busy` while an install or delete runs, `503 not_writable` when the record cannot be written). Deleting removes the folder and the id from `third_party_disabled_modules`, and leaves the `ext:<id>` permission rows and the dashboard widget configurations alone (both tolerate unknown modules), so a reinstall of the same id comes back with them. A symlinked `modules/<id>` is refused rather than deleted through. Without any third-party module the card shows an empty state that links to Add custom module.
