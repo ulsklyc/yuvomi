@@ -12,7 +12,7 @@ import { dateText } from '/utils/date-format.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
-import { state, splitHooks } from './state.ts';
+import { state, splitHooks, splitState } from './state.ts';
 import { dialogBody, money, paymentParams, readOnly } from './common.ts';
 import { loadGroupData, loadGroups, refreshDashboard } from './data.ts';
 import type { Settlement } from './types.ts';
@@ -110,6 +110,7 @@ export async function reverseSettlement(settlementId: number) {
   }
   try {
     const res = await api.post(`/split-expenses/groups/${groupId}/settlements/${settlementId}/reverse`, body);
+    if (res?.data?.budget_income_removed) splitState._onBudgetEntriesChange?.();
     // Its owner changed it while the question was open: the payment is reversed, the income stays.
     if (res?.data?.budget_income_kept && settlement.budget_income) {
       showToast(t('splitExpenses.reverseLinkedIncomeReadOnly', linkedIncomeParams(settlement)), 'warning');
