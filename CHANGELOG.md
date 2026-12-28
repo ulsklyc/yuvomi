@@ -189,12 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A subscription's expected entry no longer changes currency without its amount** (#3867).
-  Without an exchange rate, 10 EUR could turn into 10 USD. Now the change of the subscription's
-  account is refused and nothing is saved, and so is "Mark as renewed" for an entry on an account in
-  another currency. Undoing a renewal, bringing an archived account back or changing its currency
-  no longer move an entry to an account in another currency without a rate. Entries already stored
-  with a wrong amount are not rewritten without a rate.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
