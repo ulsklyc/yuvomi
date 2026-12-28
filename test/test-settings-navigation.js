@@ -1292,7 +1292,7 @@ test('a module hidden after the choice does not move the place that was chosen (
     const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
       .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
     const hiddenThen = hiddenModuleIds(rows);
-    const chosen = mobilePlaces(stored, rows).map((id, slot) => (slot === index ? 'birthdays' : id));
+    const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
     setHidden(rows, hide, true);
     const shown = mobilePlaces(chosen, rows);
     assert.deepEqual(placesToSave(stored, rows, shown, { index, orderId: 'birthdays', hiddenThen }), expected, `${stored} / ${index} / ${hide}`);
