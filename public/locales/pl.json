@@ -5504,6 +5504,8 @@
         "testFailedNotConfigured": "Najpierw wpisz host SMTP i adres nadawcy.",
         "testFailedAuth": "Serwer odrzucił nazwę użytkownika lub hasło.",
         "testFailedConnection": "Serwer jest nieosiągalny pod tym hostem i portem.",
+        "testFailedNoGreeting": "Połączono z serwerem, ale nie wysłał powitania. Sprawdź, czy port pasuje do szyfrowania.",
+        "testFailedStalled": "Połączono z serwerem, ale na etapie {{step}} przestał odpowiadać lub zamknął połączenie.",
         "testFailedTls": "Nie udało się nawiązać szyfrowanego połączenia. Sprawdź szyfrowanie i port.",
         "testFailedRejected": "Serwer nie przyjął wiadomości testowej. Sprawdź adres nadawcy.",
         "testFailedUnknown": "Nie udało się wysłać wiadomości testowej.",

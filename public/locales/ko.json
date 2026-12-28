@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "먼저 SMTP 호스트와 보내는 주소를 입력하세요.",
         "testFailedAuth": "서버가 사용자 이름 또는 비밀번호를 거부했습니다.",
         "testFailedConnection": "이 호스트와 포트로 서버에 연결할 수 없습니다.",
+        "testFailedNoGreeting": "서버에 연결했지만 인사 메시지를 보내지 않았습니다. 포트가 암호화 방식과 맞는지 확인하세요.",
+        "testFailedStalled": "서버에 연결했지만 {{step}} 단계에서 응답이 멈추었거나 연결이 닫혔습니다.",
         "testFailedTls": "암호화 연결에 실패했습니다. 암호화 방식과 포트를 확인하세요.",
         "testFailedRejected": "서버가 테스트 메일을 받지 않았습니다. 보내는 주소를 확인하세요.",
         "testFailedUnknown": "테스트 메일을 보낼 수 없습니다.",

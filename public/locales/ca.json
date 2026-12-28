@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Introdueix primer el servidor SMTP i l'adreça del remitent.",
         "testFailedAuth": "El servidor ha rebutjat el nom d'usuari o la contrasenya.",
         "testFailedConnection": "No s'ha pogut connectar amb el servidor en aquest amfitrió i port.",
+        "testFailedNoGreeting": "S'ha arribat al servidor, però no ha enviat cap salutació. Comprova que el port correspongui al xifratge.",
+        "testFailedStalled": "S'ha arribat al servidor, però al pas {{step}} ha deixat de respondre o ha tancat la connexió.",
         "testFailedTls": "La connexió xifrada ha fallat. Comprova el xifratge i el port.",
         "testFailedRejected": "El servidor no ha acceptat el correu electrònic de prova. Comprova l'adreça del remitent.",
         "testFailedUnknown": "No s'ha pogut enviar el correu electrònic de prova.",

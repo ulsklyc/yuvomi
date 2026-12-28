@@ -5376,6 +5376,8 @@
         "testFailedNotConfigured": "Nejprve zadej SMTP server a adresu odesílatele.",
         "testFailedAuth": "Server odmítl uživatelské jméno nebo heslo.",
         "testFailedConnection": "Server není na tomto hostiteli a portu dostupný.",
+        "testFailedNoGreeting": "Server byl dosažen, ale neposlal uvítání. Zkontroluj, zda port odpovídá šifrování.",
+        "testFailedStalled": "Server byl dosažen, ale v kroku {{step}} přestal odpovídat nebo ukončil spojení.",
         "testFailedTls": "Šifrované spojení se nepodařilo. Zkontroluj šifrování a port.",
         "testFailedRejected": "Server testovací e-mail nepřijal. Zkontroluj adresu odesílatele.",
         "testFailedUnknown": "Testovací e-mail se nepodařilo odeslat.",

@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Ilagay muna ang SMTP host at sender address.",
         "testFailedAuth": "Tinanggihan ng server ang username o password.",
         "testFailedConnection": "Hindi maabot ang server sa host at port na ito.",
+        "testFailedNoGreeting": "Naabot ang server pero wala itong ipinadalang pagbati. Suriin kung tugma ang port sa encryption.",
+        "testFailedStalled": "Naabot ang server, pero sa hakbang na {{step}} ay tumigil itong sumagot o isinara ang koneksyon.",
         "testFailedTls": "Nabigo ang naka-encrypt na koneksyon. Suriin ang encryption at port.",
         "testFailedRejected": "Hindi tinanggap ng server ang test email. Suriin ang sender address.",
         "testFailedUnknown": "Hindi maipadala ang test email.",

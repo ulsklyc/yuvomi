@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Inserisci prima l’host SMTP e l’indirizzo del mittente.",
         "testFailedAuth": "Il server ha rifiutato nome utente o password.",
         "testFailedConnection": "Il server non è raggiungibile a questo host e porta.",
+        "testFailedNoGreeting": "Il server è stato raggiunto ma non ha inviato alcun saluto. Controlla che la porta corrisponda alla cifratura.",
+        "testFailedStalled": "Il server è stato raggiunto, ma al passaggio {{step}} ha smesso di rispondere o ha chiuso la connessione.",
         "testFailedTls": "La connessione cifrata non è riuscita. Controlla cifratura e porta.",
         "testFailedRejected": "Il server non ha accettato l’email di prova. Controlla l’indirizzo del mittente.",
         "testFailedUnknown": "Impossibile inviare l’email di prova.",

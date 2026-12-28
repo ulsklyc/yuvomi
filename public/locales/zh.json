@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "请先填写 SMTP 主机和发件人地址。",
         "testFailedAuth": "服务器拒绝了用户名或密码。",
         "testFailedConnection": "无法通过此主机和端口连接到服务器。",
+        "testFailedNoGreeting": "已连接到服务器，但服务器未发送问候消息。请检查端口与加密方式是否匹配。",
+        "testFailedStalled": "已连接到服务器，但在 {{step}} 步骤时服务器停止响应或关闭了连接。",
         "testFailedTls": "加密连接失败。请检查加密方式和端口。",
         "testFailedRejected": "服务器未接受测试邮件。请检查发件人地址。",
         "testFailedUnknown": "无法发送测试邮件。",

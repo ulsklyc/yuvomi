@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Vul eerst de SMTP-host en het afzenderadres in.",
         "testFailedAuth": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
         "testFailedConnection": "De server is op deze host en poort niet bereikbaar.",
+        "testFailedNoGreeting": "De server is bereikt, maar stuurde geen begroeting. Controleer of de poort bij de versleuteling past.",
+        "testFailedStalled": "De server is bereikt, maar bij de stap {{step}} gaf hij geen antwoord meer of sloot hij de verbinding.",
         "testFailedTls": "De versleutelde verbinding is mislukt. Controleer versleuteling en poort.",
         "testFailedRejected": "De server heeft de testmail niet geaccepteerd. Controleer het afzenderadres.",
         "testFailedUnknown": "De testmail kon niet worden verzonden.",

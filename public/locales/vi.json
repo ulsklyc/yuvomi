@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Hãy nhập máy chủ SMTP và địa chỉ người gửi trước.",
         "testFailedAuth": "Máy chủ đã từ chối tên người dùng hoặc mật khẩu.",
         "testFailedConnection": "Không thể kết nối máy chủ ở máy chủ và cổng này.",
+        "testFailedNoGreeting": "Đã kết nối được tới máy chủ nhưng máy chủ không gửi lời chào. Hãy kiểm tra cổng có khớp với kiểu mã hóa không.",
+        "testFailedStalled": "Đã kết nối được tới máy chủ, nhưng ở bước {{step}} máy chủ ngừng trả lời hoặc đóng kết nối.",
         "testFailedTls": "Không thể tạo kết nối mã hóa. Hãy kiểm tra kiểu mã hóa và cổng.",
         "testFailedRejected": "Máy chủ không nhận email thử. Hãy kiểm tra địa chỉ người gửi.",
         "testFailedUnknown": "Không thể gửi email thử.",

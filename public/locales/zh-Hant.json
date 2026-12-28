@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "請先填寫 SMTP 主機和寄件者地址。",
         "testFailedAuth": "伺服器拒絕了使用者名稱或密碼。",
         "testFailedConnection": "無法透過此主機和連接埠連線到伺服器。",
+        "testFailedNoGreeting": "已連上伺服器，但伺服器未傳送問候訊息。請確認連接埠與加密方式相符。",
+        "testFailedStalled": "已連上伺服器，但在 {{step}} 步驟時伺服器停止回應或關閉了連線。",
         "testFailedTls": "加密連線失敗。請檢查加密方式和連接埠。",
         "testFailedRejected": "伺服器未接受測試郵件。請檢查寄件者地址。",
         "testFailedUnknown": "無法傳送測試郵件。",

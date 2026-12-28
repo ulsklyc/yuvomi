@@ -5236,6 +5236,8 @@
         "testFailedNotConfigured": "Ange först SMTP-värd och avsändaradress.",
         "testFailedAuth": "Servern avvisade användarnamnet eller lösenordet.",
         "testFailedConnection": "Servern går inte att nå på den här värden och porten.",
+        "testFailedNoGreeting": "Servern nåddes men skickade ingen hälsning. Kontrollera att porten passar krypteringen.",
+        "testFailedStalled": "Servern nåddes, men vid steget {{step}} slutade den svara eller stängde anslutningen.",
         "testFailedTls": "Den krypterade anslutningen misslyckades. Kontrollera kryptering och port.",
         "testFailedRejected": "Servern tog inte emot testmejlet. Kontrollera avsändaradressen.",
         "testFailedUnknown": "Testmejlet kunde inte skickas.",
