@@ -2471,70 +2471,94 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
   assert.equal(input.checked, true);
 });
 
-test('a refused switch shows what the server has, not what it stood on before (#3967)', async () => {
+test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', async () => {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  /** @type {{ body: { disabled_modules: string[] }, ok: () => void, fail: () => void }[]} */
+  /** @type {string[]} */
+  let server = [];
+  /** @type {{ sent: string[], answer: (ok: boolean, list?: string[]) => Promise<void> }[]} */
   const puts = [];
+  const lamp = { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' };
+  let listFails = false;
   const api = apiStub({
-    get: (path) => ({ data: path === '/preferences' ? { disabled_modules: [] } : path.startsWith('/modules?') ? [] : { webInstall: false } }),
+    get: (path) => {
+      if (path === '/preferences') return { data: { disabled_modules: [...server] } };
+      if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
+      if (listFails) throw new Error('no list');
+      return { data: [{ ...lamp }] };
+    },
+    patch: (_path, body) => { Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
     put: (_path, body) => new Promise((resolve, reject) => {
-      const sent = /** @type {{ disabled_modules: string[] }} */ (body);
-      puts.push({ body: sent, ok: () => resolve({ data: { disabled_modules: [...sent.disabled_modules] } }), fail: () => reject(new Error('refused')) });
+      const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
+      puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
+        if (ok) { server = list; resolve({ data: { disabled_modules: [...list] } }); } else reject(new Error('refused'));
+        await settle();
+      } });
     }),
   });
   const restore = installGlobals({ __apiStub: api.stub, CSS: { escape: String } });
   try {
     await withStage({}, async () => {
+      const IDS = ['tasks', 'notes', 'contacts', 'meals'];
       const open = async () => {
         resetPreferencesCache();
+        server = [];
         puts.length = 0;
         const container = document.createElement('div');
         document.body.append(container);
         await render(container);
-        const box = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (container.querySelector(`[data-built-in-module-toggle="${id}"]`));
-        const flip = async (/** @type {string} */ id) => {
-          box(id).checked = !box(id).checked;
-          box(id).dispatchEvent(/** @type {any} */ ({ type: 'change', bubbles: true }));
+        const box = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (container.querySelector(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"], [data-third-party-module-toggle="${id}"])`));
+        const flip = async (/** @type {string[]} */ ...ids) => {
+          for (const id of ids) {
+            box(id).checked = !box(id).checked;
+            box(id).dispatchEvent(/** @type {any} */ ({ type: 'change', bubbles: true }));
+          }
           await settle();
         };
-        const shown = () => ['tasks', 'notes'].map((id) => [box(id).checked, box(id).disabled, Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled'))]);
-        const answer = async (/** @type {number} */ index, /** @type {'ok' | 'fail'} */ how) => { puts[index][how](); await settle(); };
-        return { flip, shown, answer };
+        /** The sheet agrees with the server: switches free, state and row alike. */
+        const agrees = (/** @type {string} */ why) => {
+          assert.deepEqual(IDS.filter((id) => !box(id).checked), IDS.filter((id) => server.includes(id)), why);
+          assert.deepEqual(IDS.filter((id) => box(id).disabled), [], `${why}: nothing stays locked`);
+          for (const id of ['tasks', 'notes', 'contacts']) {
+            assert.equal(Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled')), server.includes(id), `${why}: the row of ${id}`);
+          }
+        };
+        return { flip, agrees, box };
       };
-      const OFF = [false, false, true];
-      const ON = [true, false, false];
 
-      // The second save carries both; it is answered first, then the first one is refused.
       let sheet = await open();
-      await sheet.flip('tasks');
-      await sheet.flip('notes');
-      assert.deepEqual(puts.map(({ body }) => body.disabled_modules.toSorted()), [['tasks'], ['notes', 'tasks']]);
-      await sheet.answer(1, 'ok');
-      await sheet.answer(0, 'fail');
-      assert.deepEqual(sheet.shown(), [OFF, OFF], 'the server has both off');
-      await sheet.flip('contacts');
-      assert.deepEqual(puts[2].body.disabled_modules.toSorted(), ['contacts', 'notes', 'tasks'], 'the next switch turns nothing on again');
-
-      // The answer to an older save comes after that of a newer one: the newer one counts.
-      sheet = await open();
-      await sheet.flip('tasks');
-      await sheet.flip('notes');
-      await sheet.flip('contacts');
-      await sheet.answer(2, 'ok');
-      await sheet.answer(0, 'ok');
-      await sheet.answer(1, 'fail');
-      assert.deepEqual(sheet.shown(), [OFF, OFF]);
+      await sheet.flip('tasks', 'notes', 'contacts', 'meals');
+      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']], 'the others wait');
+      assert.deepEqual(IDS.map((id) => sheet.box(id).disabled), [true, true, true, true], 'and are locked until it is their turn');
+      await puts[0].answer(false);
+      assert.deepEqual(puts[1].sent, ['notes'], 'the refused one is not carried along');
+      await puts[1].answer(true);
+      await puts[2].answer(false);
+      assert.deepEqual(puts[3].sent, ['meals', 'notes']);
+      await puts[3].answer(true);
+      sheet.agrees('refused, saved, refused, saved');
       await sheet.flip('health');
-      assert.deepEqual(puts[3].body.disabled_modules.toSorted(), ['contacts', 'health', 'notes', 'tasks']);
+      assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
+      // Another device switched the contacts off: also the refused one after it shows that.
+      await sheet.flip('contacts');
+      await puts[4].answer(true, ['contacts', 'health', 'meals', 'notes']);
+      await puts[5].answer(false);
+      sheet.agrees('switched elsewhere, then refused here');
 
-      // Nothing was saved: both go back.
+      // A module of the household's own changes nothing of the list; without the module list the sheet is loaded again, after the last save.
       sheet = await open();
-      await sheet.flip('tasks');
+      listFails = true;
+      await sheet.flip('lamp', 'tasks');
+      assert.deepEqual(puts.map(({ sent }) => sent), [[]]);
+      await puts[0].answer(true);
+      const before = sheet.box('tasks');
+      assert.deepEqual([puts[1].sent, before.isConnected], [['tasks'], true], 'not loaded again while a switch is being saved');
+      listFails = false;
+      await puts[1].answer(true);
+      assert.notEqual(sheet.box('tasks'), before, 'loaded again');
+      sheet.agrees('after loading again');
       await sheet.flip('notes');
-      await sheet.answer(1, 'fail');
-      await sheet.answer(0, 'fail');
-      assert.deepEqual(sheet.shown(), [ON, ON]);
+      assert.deepEqual(puts[2].sent, ['notes', 'tasks']);
     });
   } finally {
     restore();
