@@ -7,6 +7,7 @@ import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queu
 import { CONTACT_NAME_COLUMNS, contactNamer } from './contact-names.ts';
 import { householdDisabledModules } from './household-modules.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { dropInheritedEventReminders } from './event-reminder-fanout.js';
 
 const BIRTHDAY_COLOR = '#E11D48';
 const BIRTHDAY_RRULE = 'FREQ=YEARLY;INTERVAL=1';
@@ -328,6 +329,10 @@ function syncRun(database, from) {
   let timeZone;
   const events = new Map();
   const reminders = new Map();
+  /** @type {Map<number, number[]>} */
+  const people = new Map();
+  /** @type {Map<number, number[]>} */
+  const assignees = new Map();
   /** A preloaded value is handed out once; after that the caller reads afresh. */
   const take = (/** @type {Map<number, any>} */ map, /** @type {number} */ id) => {
     const value = map.get(id);
@@ -338,11 +343,19 @@ function syncRun(database, from) {
     formats: () => (formats ??= resolveHouseholdFormats(database)),
     today: () => (today ??= todayKey(database, from)),
     timeZone: () => (timeZone ??= householdTimeZone(database)),
-    /** The events and reminders of all these birthdays in two queries instead of two per birthday. */
+    /** The events, reminders, named people and assignees of all these birthdays in one query each instead of one per birthday. */
     preload(/** @type {any[]} */ birthdays, /** @type {number} */ userId) {
       const ids = birthdays.flatMap((b) => [b.calendar_event_id, b.name_day_calendar_event_id]).filter(Boolean);
       if (!ids.length) return;
       const list = sqlInList(ids);
+      /** @param {Map<number, number[]>} into @param {number[]} keys @param {string} sql @param {any} param */
+      const fill = (into, keys, sql, param) => {
+        for (const key of keys) into.set(key, []);
+        for (const row of /** @type {{key: number, user_id: number}[]} */ (database.prepare(sql).all(param))) into.get(row.key)?.push(row.user_id);
+      };
+      const own = sqlInList(birthdays.map((b) => b.id));
+      fill(people, birthdays.map((b) => b.id), `SELECT birthday_id AS key, user_id FROM birthday_people WHERE birthday_id IN (${own.sql}) ORDER BY user_id`, own.param);
+      fill(assignees, ids, `SELECT event_id AS key, user_id FROM event_assignments WHERE event_id IN (${list.sql}) ORDER BY user_id`, list.param);
       for (const event of /** @type {{id: number}[]} */ (database.prepare(`SELECT * FROM calendar_events WHERE id IN (${list.sql})`).all(list.param))) {
         events.set(event.id, event);
       }
@@ -357,8 +370,51 @@ function syncRun(database, from) {
     },
     event: (/** @type {number} */ id) => take(events, id),
     reminders: (/** @type {number} */ id) => take(reminders, id),
+    /** Read by both events of a birthday, and no sync writes it. */
+    people: (/** @type {number} */ id) => people.get(id),
+    assignees: (/** @type {number} */ id) => take(assignees, id),
   };
 }
+
+/**
+ * Mirrors `birthday_people` onto the synced calendar event's `event_assignments`
+ * so the calendar's person filter narrows birthdays naturally (#2233).
+ *
+ * Does NOT call `setEventAssignments()`: that also fans out event reminders to
+ * assignees, and birthday reminder ownership stays with the creator.
+ *
+ * A birthday that names nobody leaves the event alone: this runs on every
+ * GET /birthdays, and assignees set in the calendar must survive it. Clearing
+ * the named people is the route's job.
+ *
+ * @param {any} database
+ * @param {any} birthdayId
+ * @param {any} eventId
+ */
+function syncBirthdayEventAssignments(database, birthdayId, eventId, /** @type {ReturnType<typeof syncRun>} */ run) {
+  if (!eventId) return;
+  const wanted = run.people(birthdayId) ?? userIds(database, 'SELECT user_id FROM birthday_people WHERE birthday_id = ? ORDER BY user_id', birthdayId);
+  if (!wanted.length) return;
+  const have = run.assignees(eventId) ?? userIds(database, 'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id', eventId);
+  if (wanted.length === have.length && wanted.every((/** @type {number} */ id, /** @type {number} */ i) => id === have[i])) return;
+  assignBirthdayEvent(database, eventId, wanted);
+}
+
+/**
+ * Replaces who is assigned to a birthday's event. `assigned_to` goes with it: a PUT in the calendar
+ * copies the first assignee there, and it would keep the right to the event for somebody taken off.
+ * @param {any} database @param {any} eventId @param {number[]} wanted
+ */
+export function assignBirthdayEvent(database, eventId, wanted) {
+  const have = userIds(database, 'DELETE FROM event_assignments WHERE event_id = ? RETURNING user_id', eventId);
+  database.prepare('UPDATE calendar_events SET assigned_to = NULL WHERE id = ? AND assigned_to IS NOT NULL').run(eventId);
+  const ins = database.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)');
+  for (const userId of wanted) ins.run(eventId, userId);
+  dropInheritedEventReminders(database, eventId, have.filter((/** @type {number} */ id) => !wanted.includes(id)));
+}
+
+/** @param {any} database @param {string} sql @param {any} id @returns {number[]} */
+const userIds = (database, sql, id) => database.prepare(sql).all(id).map((/** @type {{ user_id: number }} */ row) => row.user_id);
 
 function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
@@ -484,6 +540,7 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
           linkedEventId,
         );
       }
+      syncBirthdayEventAssignments(database, birthday.id, linkedEventId, run);
       return linkedEventId;
     }
   }
@@ -509,6 +566,7 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
 
   database.prepare(`UPDATE birthdays SET ${eventIdField} = ? WHERE id = ?`)
     .run(result.lastInsertRowid, birthday.id);
+  syncBirthdayEventAssignments(database, birthday.id, result.lastInsertRowid, run);
   return result.lastInsertRowid;
 }
 

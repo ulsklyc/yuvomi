@@ -81,6 +81,7 @@ export interface CalendarEvent {
   local_calendar_color?: string | null;
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
+  named_in_birthday?: boolean;
   target_google_calendar_id?: string | null;
   target_caldav_account_id?: number | null;
   attachment_document_id: number | null;
