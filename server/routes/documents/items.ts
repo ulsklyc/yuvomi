@@ -6,7 +6,6 @@
  *          registerDocumentRoutes are called by index.ts on the one router.
  */
 
-import { createHash } from 'node:crypto';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { fetchThumbnail as fetchDriveThumbnail } from '../../services/google-drive-storage.js';
@@ -337,36 +336,18 @@ async function resolveDmsThumbnail(account: any, storageKey: string) {
 }
 
 // no-store wie beim Viewer: ein Vorschaubild zeigt die erste Seite eines
-// Dokuments, und der Browser-Cache ueberlebt das Abmelden. Drive ist die
-// Ausnahme, siehe sendDriveThumbnail().
-function sendThumbnail(res: any, thumb: { buffer: Buffer; mime: string }, cacheControl = 'no-store') {
+// Dokuments, und der Browser-Cache ueberlebt das Abmelden.
+function sendThumbnail(res: any, thumb: { buffer: Buffer; mime: string }) {
   res.setHeader('Content-Type', thumb.mime);
   res.setHeader('Content-Length', String(thumb.buffer.length));
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
   res.end(thumb.buffer);
 }
 
-/**
- * Drive's own thumbnail (#2061). Cacheable like the recipe pictures (#2048):
- * `private, no-cache`, so every use comes back through sign-in and the
- * visibility check before a 304, and no other account is served the copy.
- *
- * THE ETAG COMES FROM THE ROW, not from the bytes, so a 304 costs no call to
- * Google. The row changes with every edit here; a file replaced in Drive
- * itself does not touch it, so the day is part of the tag and such a picture
- * is at most a day old.
- */
-async function sendDriveThumbnail(req: any, res: any, doc: any) {
-  const day = Math.floor(Date.now() / 86_400_000);
-  const etag = `"${createHash('sha256').update(`${doc.id}|${doc.storage_key}|${doc.updated_at}|${day}`).digest('hex').slice(0, 32)}"`;
-  const cacheControl = 'private, no-cache';
-  if (req.get('If-None-Match') === etag) {
-    res.setHeader('Cache-Control', cacheControl);
-    res.setHeader('ETag', etag);
-    return res.status(304).end();
-  }
+/** Drive's own thumbnail (#2061), asked for on every request: nothing of it is kept, here or in the browser. */
+async function sendDriveThumbnail(res: any, doc: any) {
   let thumb = null;
   try {
     thumb = await fetchDriveThumbnail(db.get(), doc.storage_key);
@@ -380,8 +361,7 @@ async function sendDriveThumbnail(req: any, res: any, doc: any) {
     }
   }
   if (!thumb) return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
-  res.setHeader('ETag', etag);
-  sendThumbnail(res, thumb, cacheControl);
+  sendThumbnail(res, thumb);
 }
 
 /**
@@ -768,7 +748,7 @@ function registerDocumentFileRoutes(router: any) {
       const id = pathId(req);
       const doc = getVisibleDocument(id, req, true);
       if (!doc) return res.status(404).json({ error: 'Document not found.', code: 404 });
-      if (doc.storage_backend === 'google_drive') return await sendDriveThumbnail(req, res, doc);
+      if (doc.storage_backend === 'google_drive') return await sendDriveThumbnail(res, doc);
       if (doc.storage_backend !== 'dms') {
         return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
       }

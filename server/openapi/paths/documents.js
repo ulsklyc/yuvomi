@@ -704,15 +704,11 @@ function documentsThumbnailPaths() {
       get: op({
         summary: 'Fetch the thumbnail of a document',
         tag: 'Documents',
-        params: [documentId(), {
-          name: 'v', in: 'query', required: false, schema: { type: 'string' },
-          description: 'The document\'s `updated_at`, so that a changed document has a new address. Not read by the server.',
-        }],
+        params: [documentId()],
         description: 'Subject to the same visibility rules as the document itself. A document linked from a DMS or stored in Google Drive has one, taken from that service without reading the file; local and WebDAV documents have none. '
-          + 'For a Drive document the response carries `Cache-Control: private, no-cache` and an `ETag`, so a client revalidates on every use and `If-None-Match` answers `304` without a request to Google. A DMS thumbnail and every error stay `no-store`.',
+          + 'Every answer is `no-store`.',
         responses: {
           200: { description: 'The image bytes', content: { 'image/*': { schema: { type: 'string', format: 'binary' } } } },
-          304: { description: 'Not modified (Drive documents, matching `If-None-Match`)' },
           400: BAD_REQUEST,
           401: UNAUTHORIZED,
           404: { description: 'Document not found, or its DMS account is gone' },

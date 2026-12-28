@@ -116,7 +116,7 @@ test.beforeEach(() => {
   actor = adminId;
 });
 
-const thumbnail = (/** @type {number | bigint} */ id, headers = {}) => fetch(`${base}/${id}/thumbnail?v=2026-12-01T00:00:00Z`, { headers });
+const thumbnail = (/** @type {number | bigint} */ id) => fetch(`${base}/${id}/thumbnail`);
 
 test('a Drive folder draws from the thumbnails: no file is read in full', async () => {
   const ids = [addDocument('grid-1'), addDocument('grid-2', { mime: 'image/jpeg' }), addDocument('grid-3')];
@@ -125,7 +125,8 @@ test('a Drive folder draws from the thumbnails: no file is read in full', async 
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('content-type'), 'image/png');
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
-    assert.equal(res.headers.get('cache-control'), 'private, no-cache');
+    assert.equal(res.headers.get('cache-control'), 'no-store', 'the picture shows the first page: no copy outlives the sign-out');
+    assert.equal(res.headers.get('etag'), null);
     assert.deepEqual(Buffer.from(await res.arrayBuffer()), PNG);
   }
   assert.deepEqual(drive.reads.map((/** @type {any} */ args) => args.alt ?? args.fields), Array(3).fill('thumbnailLink,trashed'));
@@ -138,32 +139,13 @@ test('a Drive folder draws from the thumbnails: no file is read in full', async 
   assert.equal(drive.reads.at(-1).alt, 'media');
 });
 
-test('a revalidation is answered without Google, until the document changes', async () => {
-  const id = addDocument('cached');
-  const first = await thumbnail(id);
-  const etag = first.headers.get('etag');
-  assert.ok(etag);
-  resetDrive();
-
-  const again = await thumbnail(id, { 'If-None-Match': etag });
-  assert.equal(again.status, 304);
-  assert.equal(drive.reads.length + drive.requests.length, 0);
-
-  db.prepare("UPDATE family_documents SET storage_key = 'cached-new' WHERE id = ?").run(id);
-  const replaced = await thumbnail(id, { 'If-None-Match': etag });
-  assert.equal(replaced.status, 200);
-  assert.notEqual(replaced.headers.get('etag'), etag);
-});
-
-test('a private document is not served to another account, not even as 304', async () => {
+test('a private document is not served to another account', async () => {
   const id = addDocument('private-doc', { visibility: 'private' });
-  const etag = (await thumbnail(id)).headers.get('etag');
+  assert.equal((await thumbnail(id)).status, 200);
   resetDrive();
 
   actor = bobId;
-  const res = await thumbnail(id, { 'If-None-Match': etag });
-  assert.equal(res.status, 404);
-  assert.equal(res.headers.get('etag') === etag, false);
+  assert.equal((await thumbnail(id)).status, 404);
   assert.equal(drive.reads.length + drive.requests.length, 0);
 });
 

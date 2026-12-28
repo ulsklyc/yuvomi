@@ -425,9 +425,8 @@ test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#206
   const drive = (/** @type {number} */ id) => localDoc({ id, storage_backend: 'google_drive', file_size: 40 * MB });
   const loads = [drive(1), drive(2), localDoc({ id: 3, storage_backend: 'webdav' })].map((doc) => store.load(doc));
   await tick();
-  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail?v=2026-09-25%2010%3A00%3A00`));
-  // Anders als die Datei darf das Vorschaubild liegen bleiben, aber nur mit Rueckfrage.
-  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-cache', 'no-cache']);
+  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail`));
+  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-store', 'no-store'], 'keine Kopie im Browser-Cache');
   net.calls[0].resolve(net.ok());
   net.calls[1].resolve({ ok: false, status: 415 });
   assert.deepEqual(await Promise.all(loads), ['data:image/webp;base64,AA', null, null]);

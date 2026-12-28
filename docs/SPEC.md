@@ -3711,11 +3711,10 @@ page). The server asks Drive for `thumbnailLink` on every call and never stores 
 requests the link (at 640 px) only over https from `lh<n>.googleusercontent.com`,
 `lh<n>.google.com`, `drive.google.com` or `docs.google.com`, checks every redirect the same way
 before following it, sends the access token to nothing else, and passes on only a PNG, JPEG, WebP
-or GIF of at most 2 MB whose bytes match its type. The answer is `private, no-cache` with an ETag
-from the document row and the day, so `304` costs no call to Google, every use passes the
-visibility check, and a file replaced in Drive itself shows its new picture within a day. Without a
-thumbnail (none yet, revoked grant, quota) the card keeps its category glyph. WebDAV documents have
-no grid thumbnail.
+or GIF of at most 2 MB whose bytes match its type. The answer is `no-store`, like
+a DMS thumbnail: the picture shows the first page, and the browser cache outlives the sign-out. The
+page keeps it in memory while it is open. Without a thumbnail (none yet, revoked grant, quota) the
+card keeps its category glyph. WebDAV documents have no grid thumbnail.
 
 In the link picker the preview is rendered page-shaped (72×96, top-anchored crop) so the header of
 the document stays readable, and selecting it opens a full-size preview layered over the picker with

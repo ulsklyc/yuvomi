@@ -14,8 +14,6 @@
  *        mit `cache: 'no-store'` - so legt auch der HTTP-Cache des Browsers
  *        keine Kopie auf die Platte (die Vorschau-Route selbst antwortet mit
  *        `private, max-age=300`, das gilt fuer den Viewer, nicht fuer die Liste).
- *        Ausnahme ist das Vorschaubild aus Drive: es darf im HTTP-Cache liegen,
- *        aber jede Verwendung fragt beim Server nach (#2061).
  *        Der Service Worker reicht `/api/v1/documents` ohnehin nur durch
  *        (API_CACHE_WHITELIST in sw.js; Guard in test-documents-ux.js).
  *
@@ -124,14 +122,11 @@ export function documentThumbKey(doc: ThumbDocument): string {
 
 /**
  * Was fuer eine Vorschau geholt wird: die lokale Datei (dieselbe Route wie der
- * Viewer) oder das Vorschaubild von Drive; dessen `?v=` gibt einem geaenderten
- * Dokument eine neue Adresse.
+ * Viewer) oder das Vorschaubild von Drive.
  */
 export function documentThumbUrl(doc: ThumbDocument): string {
   const base = `/api/v1/documents/${encodeURIComponent(doc.id)}`;
-  return documentStorageBackend(doc) === 'google_drive'
-    ? `${base}/thumbnail?v=${encodeURIComponent(doc.updated_at || '')}`
-    : `${base}/preview`;
+  return `${base}/${documentStorageBackend(doc) === 'google_drive' ? 'thumbnail' : 'preview'}`;
 }
 
 /** Ein erwartbarer Grund, warum ein Dokument keine Vorschau hat. */
@@ -206,13 +201,14 @@ export function createDocumentThumbs({
   }
 
   async function fetchFile(doc: ThumbDocument): Promise<ThumbBlob> {
-    // Keine Kopie im HTTP-Cache: siehe Modulkopf.
-    const init: RequestInit = { credentials: 'same-origin', cache: 'no-store', signal };
-    // Das Drive-Vorschaubild darf liegen bleiben, mit Rueckfrage (304).
-    if (documentStorageBackend(doc) === 'google_drive') init.cache = 'no-cache';
     let response: ThumbResponse;
     try {
-      response = await fetchImpl(documentThumbUrl(doc), init);
+      response = await fetchImpl(documentThumbUrl(doc), {
+        credentials: 'same-origin',
+        // Keine Kopie im HTTP-Cache: siehe Modulkopf.
+        cache: 'no-store',
+        signal,
+      });
     } catch (error) {
       // Ein abgebrochener oder gescheiterter Netzabruf. Der TypeError kommt
       // hier nur aus fetch() selbst - der eigene Code steht ausserhalb.
