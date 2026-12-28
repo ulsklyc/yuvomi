@@ -97,9 +97,11 @@ try {
     const [second, first] = container.querySelectorAll('.caldav-calendar-name');
     equal(first.textContent, 'Personal', 'der Name, den der Router liefert');
     equal(second.textContent, 'https://dav.example.com/Contacts/shared/'.repeat(2), 'ohne Namen steht die Adresse da, als Name und als Herkunft');
-    const card = container.querySelector('.settings-status-summary').textContent;
-    assert(card.includes('Test-Konto') && card.includes('https://dav.example.com/'), `Kontoadresse fehlt: ${card}`);
-    assert(card.includes('settings.lastSyncValue'), `letzter Abgleich fehlt: ${card}`);
+    equal(container.querySelector('.settings-status-summary__title').textContent, 'Test-Konto');
+    const [lastSync, address, ...rest] = container.querySelectorAll('.settings-status-summary__details li').map((/** @type {any} */ li) => li.textContent);
+    assert(lastSync.startsWith('settings.lastSyncValue'), `letzter Abgleich fehlt: ${lastSync}`);
+    equal(address, 'https://dav.example.com/', 'die Kontoadresse, wie die API sie liefert');
+    equal(rest.length, 0, 'sonst keine Zeile');
   }));
 
   await asyncTest('ein Haken schaltet genau dieses Adressbuch in der Datenbank um, und zurueck (#534)', () => withSheet(async ({ container, toasts }) => {
