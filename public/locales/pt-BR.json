@@ -4133,6 +4133,8 @@
         "logTitle": "Registrar {{name}} como consumido",
         "logPortionsLabel": "Porções consumidas",
         "logPersonLabel": "Para quem",
+        "logPersonSelf": "Eu",
+        "logPeopleLoadError": "Não foi possível carregar para quem você pode registrar. Este registro será salvo para você.",
         "logPortionsInvalid": "Digite de 0,01 a 99 porções.",
         "logSuccess": "{{name}} registrado como consumido",
         "logNeedsServings": "Primeiro edite a receita e informe quantas porções ela rende.",

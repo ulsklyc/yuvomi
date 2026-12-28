@@ -4133,6 +4133,8 @@
         "logTitle": "將 {{name}} 記錄為已食用",
         "logPortionsLabel": "食用份數",
         "logPersonLabel": "記錄給誰",
+        "logPersonSelf": "我",
+        "logPeopleLoadError": "無法載入可記錄的對象清單。此記錄將記在你名下。",
         "logPortionsInvalid": "請輸入 0.01 到 99 份。",
         "logSuccess": "已將 {{name}} 記錄為已食用",
         "logNeedsServings": "請先編輯食譜，填寫可做幾份。",

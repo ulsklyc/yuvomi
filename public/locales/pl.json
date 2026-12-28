@@ -4515,6 +4515,8 @@
         "logTitle": "Zapisz {{name}} jako zjedzone",
         "logPortionsLabel": "Zjedzone porcje",
         "logPersonLabel": "Dla kogo",
+        "logPersonSelf": "Ja",
+        "logPeopleLoadError": "Nie udało się wczytać osób, dla których możesz zapisywać. Ten wpis zostanie zapisany dla Ciebie.",
         "logPortionsInvalid": "Wpisz od 0,01 do 99 porcji.",
         "logSuccess": "Zapisano {{name}} jako zjedzone",
         "logNeedsServings": "Najpierw edytuj przepis i podaj, ile porcji z niego wychodzi.",

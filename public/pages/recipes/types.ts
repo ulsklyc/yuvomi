@@ -87,6 +87,7 @@ type RecipesSearch = ReturnType<typeof wirePageSearch>;
 export interface RecipesModuleState {
   _container: HTMLElement | null;
   _userId: number | null;
+  _userName: string | null;
   _stepperSeq: number;
   _search: RecipesSearch;
   _md: RecipesMasterDetail | null;

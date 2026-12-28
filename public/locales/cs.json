@@ -5247,6 +5247,8 @@
         "logTitle": "Zapsat {{name}} jako snězené",
         "logPortionsLabel": "Snězené porce",
         "logPersonLabel": "Pro koho",
+        "logPersonSelf": "Já",
+        "logPeopleLoadError": "Nepodařilo se načíst osoby, pro které můžete zapisovat. Tento záznam se zapíše pro vás.",
         "logPortionsInvalid": "Zadejte 0,01 až 99 porcí.",
         "logSuccess": "{{name}} zapsáno jako snězené",
         "logNeedsServings": "Nejprve upravte recept a zadejte, kolik porcí z něj je.",
