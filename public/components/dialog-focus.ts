@@ -271,7 +271,7 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   const runden = [
     { keys: alle, mitKlasse: true },
     ...(eintrag.length < alle.length
-      ? [{ keys: eintrag, mitKlasse: true }, { keys: [...identitaet, 'copyColumn'], mitKlasse: true }]
+      ? [{ keys: eintrag, mitKlasse: true }]
       : []),
     ...(engerAlsAlle ? [{ keys: identitaet, mitKlasse: true }] : []),
     // Der klassenlose Anlauf nur bei STARKER Identitaet: eine Aktion UND ein

@@ -130,10 +130,13 @@ test('focus returns to the copy it came from, and follows an event to another co
   assert.deepEqual(focusAfter([on([ANNA, BEN])], 1, [on([ANNA, BEN])]), ['2', '2026-12-22'], 'the same copy');
   assert.deepEqual(focusAfter([on([ANNA])], 0, [on([BEN])]), ['2', '2026-12-22'], 'another person');
   assert.deepEqual(focusAfter([on([ANNA, BEN])], 1, [on([ANNA])]), ['1', '2026-12-22'], 'only the other copy is left');
-  assert.deepEqual(focusAfter([on([ANNA, BEN])], 1, [on([ANNA, BEN], '2026-12-24')]), ['2', '2026-12-24'], 'moved to another day');
+  assert.deepEqual(focusAfter([on([ANNA])], 0, [on([ANNA], '2026-12-24')]), ['1', '2026-12-24'], 'moved to another day');
   // Two occurrences of a series: the one that was open changes the person.
   const series = (/** @type {object[]} */ first) => [on(first), on([ANNA], '2026-12-23')];
   assert.deepEqual(focusAfter(series([ANNA]), 0, series([BEN])), ['2', '2026-12-22'], 'one occurrence of a series');
+  // Saving one occurrence of a shared series gives it a new id: the others are not it.
+  assert.equal(focusAfter([on([ANNA, BEN]), on([ANNA, BEN], '2026-12-24')], 0,
+    [on([ANNA, BEN], '2026-12-22', 9), on([ANNA, BEN], '2026-12-24')]), 'page', 'never another occurrence');
   assert.equal(focusAfter([on([ANNA])], 0, [on([ANNA, BEN], '2026-12-24')].map((e) => ({ ...e, id: 9 }))), 'page');
 });
 
