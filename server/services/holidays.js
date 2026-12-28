@@ -978,11 +978,18 @@ async function syncNow(database, force = false) {
   // the repair mark below lets a later run try again. Public holidays computed
   // here need no network and still go through.
   let unreachable = false;
+  // Rows stored for the whole country name the days of single regions too, and
+  // the calendar shows them below a region. Once a year of a region is here they
+  // go, unless the whole country is configured itself: the pruning below waits
+  // for a run without a failure.
+  const dropCountrywide = database.prepare("DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ? AND (subdivision IS NULL OR subdivision = '')");
+  const countrywide = new Set(fetchTargets.filter((t) => t.subdivision === null).map((t) => t.country));
   for (const target of fetchTargets) {
     for (const year of years) {
       for (const type of enabledTypes) {
         if (unreachable && !(type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country))) continue;
         const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
+        if (!res.failed && target.subdivision && !countrywide.has(target.country)) dropCountrywide.run(type, target.country, year);
         total += res.count;
         anyFailed ||= res.failed;
         anyFetched ||= !res.failed;

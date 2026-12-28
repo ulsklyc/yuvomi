@@ -1253,6 +1253,8 @@ test('holiday_extra_regions: validates shape, country/subdivision/group prefix, 
   assert.deepEqual(readSetting(db, 'holiday_extra_regions', USER_IDS.admin), [{ country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' }]);
   assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: 'AT-9', group: null, color: '#0066CC' }] }, effects)?.kind, 'invalid');
   assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: 'DE-NW', group: 'CH-BE-VS', color: '#0066CC' }] }, effects)?.kind, 'invalid');
+  // The Netherlands name their groups after the country, below a province too.
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'NL', subdivision: 'NL-ZH', group: 'NL-MI', color: '#0066CC' }] }, effects), null);
   assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: null, group: null, color: 'blue' }] }, effects)?.kind, 'invalid');
   assert.equal(writeSettings(db, admin, { holiday_extra_regions: [
     { country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' },

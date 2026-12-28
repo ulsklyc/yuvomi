@@ -2095,6 +2095,33 @@ test('sync: a dead holiday service costs one request, not one per region, year a
   assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
 });
 
+test('sync: from the whole country to a region, the fetched years lose the other regions even when the run breaks off', async () => {
+  // Without a region the source also names the days of single regions.
+  const source = (/** @type {number} */ deadFrom) => async (/** @type {any} */ url) => {
+    const u = new URL(String(url));
+    const year = Number(u.searchParams.get('validFrom')?.slice(0, 4));
+    if (year >= deadFrom) throw new DOMException('This operation was aborted', 'AbortError');
+    const names = u.searchParams.get('subdivisionCode') ? ['Labour Day'] : ['Labour Day', 'Corpus Christi'];
+    return okJson(names.map((text, i) => ({ startDate: `${year}-05-0${i + 1}`, endDate: `${year}-05-0${i + 1}`, name: [{ language: 'EN', text }] })));
+  };
+  const shown = () => getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-31`).map((h) => h.name);
+  setConfig({ holiday_country: 'DE', holiday_show_public: '1', language: 'en' });
+  __setFetchImpl(source(9999));
+  await sync(true);
+  assert.deepEqual(shown(), ['Labour Day', 'Corpus Christi']);
+
+  setConfig({ holiday_subdivision: 'DE-BE' });
+  __setFetchImpl(source(THIS_YEAR + 1));
+  await captureConsole(async () => { await sync(true); });
+  assert.deepEqual(shown(), ['Labour Day']);
+
+  // With the whole country as a further region its rows stay.
+  setConfig({ holiday_extra_regions: JSON.stringify([{ country: 'DE', subdivision: null, group: null, color: '#0066CC' }]) });
+  __setFetchImpl(source(9999));
+  await sync(true);
+  assert.deepEqual(shown(), ['Labour Day', 'Corpus Christi']);
+});
+
 test('sync: single-region scope string is unchanged', async () => {
   __setFetchImpl(makeApiMock());
   setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '0', language: 'en' });

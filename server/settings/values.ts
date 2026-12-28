@@ -489,8 +489,7 @@ export function validateHolidayExtraRegions(input: unknown): { regions: HolidayE
     }
     let group: string | null = null;
     if (entry.group !== undefined && entry.group !== null && entry.group !== '') {
-      const prefix = `${subdivision ?? entry.country}-`;
-      if (typeof entry.group !== 'string' || !SUBDIVISION_RE.test(entry.group) || !entry.group.startsWith(prefix)) {
+      if (typeof entry.group !== 'string' || !SUBDIVISION_RE.test(entry.group) || !entry.group.startsWith(`${entry.country}-`)) {
         return { error: 'Invalid group code in holiday_extra_regions (e.g. CH-BE-VS).' };
       }
       group = entry.group;
