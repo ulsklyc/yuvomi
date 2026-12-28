@@ -665,7 +665,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // Ein Originalstart zaehlt nur, wenn die Schleife ihn an seinem Ortstag selbst
   // erzeugt (Review zu #2300): faellt DTSTART in eine Umstellung, liest
   // `formatICSDate` den Start mit der alten Uhr, die Vorkommen stehen dann eine
-  // Stunde neben der Absage - dort bleibt es beim alten Tag, wie auf main.
+  // Stunde neben der Absage - dort zaehlt ihr Ortstag.
   const loopMakes = (key) => {
     const day = utcToWall(key, vevent.tzid)?.date;
     return !!day && instantKey(localToUTCOccurrence(`${day}T${wall.time}`, vevent.tzid)) === key;
@@ -674,6 +674,9 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     const key = (wall && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
     if (key && key.length > 10 && loopMakes(key)) exactKeys.add(key);
     else if (wall && raw.isDate) exDays.add(raw.legacy);
+    // Beginnt die Serie in einer uebersprungenen Stunde, stehen die Vorkommen neben
+    // der Uhrzeit der Ausnahme: dann trifft sie ihren Ortstag (#4076).
+    else if (key && key.length > 10) exDays.add(utcToWall(key, vevent.tzid)?.date ?? raw.legacy);
     else if (raw.legacy) exdateSet.add(raw.legacy);
   }
   // UNTIL ALS ZEITPUNKT, WO ES EINER IST (#1269) - dieselbe Unterscheidung wie

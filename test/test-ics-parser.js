@@ -497,6 +497,18 @@ test('expandRRULE: eine Ausnahme nur als alter Tag zaehlt den UTC-Tag des Vorkom
     walls('America/Chicago', occ));
 });
 
+test('expandRRULE: beginnt die Serie in der uebersprungenen Stunde, trifft die Ausnahme ihren Ortstag (#4076)', () => {
+  // 02:30 gibt es am 28. Maerz nicht, die Vorkommen stehen eine Stunde neben der Ausnahme.
+  for (const [zone, start, off, expected] of [
+    ['Europe/Berlin', '20270328T023000', '20270329T023000', '2027-03-28,2027-03-30'],
+    ['America/Chicago', '20270314T023000', '20270315T023000', '2027-03-14,2027-03-16'],
+  ]) {
+    const occ = expandRRULE(googleSeries(zone, start, 'FREQ=DAILY;COUNT=3', [`EXDATE;TZID=${zone}:${off}`]), '2027-03-01', '2027-04-30');
+    const days = occ.map((/** @type {any} */ o) => wallIn(zone, o.dtstart).slice(4, 14)).join();
+    assert(days === expected, `${zone}: ${days}`);
+  }
+});
+
 test('expandRRULE: ohne BYDAY bleiben Tag und Schluessel, die Uhrzeit haelt ueber die Umstellung (#3145)', () => {
   const ev = googleSeries('America/Chicago', '20261026T190000', 'FREQ=WEEKLY;COUNT=2');
   const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');

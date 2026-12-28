@@ -170,6 +170,16 @@ const DST_SHIFT_MS = 2 * 3600000;
 const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
 
 /**
+ * Lief der letzte Abgleich, bevor Migration 321 die Rechnung auf Ortstage einfuehrte?
+ * @param {Connection} database
+ * @param {{ last_sync?: string | null }} sub
+ */
+function lastSyncBeforeRepair(database, sub) {
+  const repair = database.prepare('SELECT applied_at FROM schema_migrations WHERE version = 321').get();
+  return !!repair && !!sub.last_sync && Date.parse(sub.last_sync) < Date.parse(repair.applied_at);
+}
+
+/**
  * ERST DER GLEICHE START, DANN DER SCHLUESSEL (#3145). Die alte Rechnung auf
  * UTC-Tagen schrieb bei mehreren Wochentagen die Zeile `uid__Dienstag` mit dem
  * Start von Montagabend. Allein nach dem Schluessel wanderte sie auf Dienstag
@@ -184,6 +194,10 @@ const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
  * ihres Starts. Danach zaehlt allein der Schluessel. Verschiebt der Anbieter die
  * Uhrzeit, naehme sonst jedes Vorkommen die Zeile seines Nachbarn. Regeln ohne
  * eigenen Wochentag kommen nie her, ihr Schluessel hat sich nicht geaendert.
+ * Im Winter liegt eine alte Zeile von 00:30 um 23:30 auf dem Tag ihres
+ * Schluessels und verraet sich nicht (#4076): beim ersten Abgleich nach
+ * Migration 321 gilt deshalb jede Serie als alt, deren DTSTART in UTC auf einen
+ * anderen Tag faellt.
  *
  * Wer seinen Schluessel an eine andere Zeile abgibt und selbst kein Vorkommen
  * hat, geht wie jede Zeile, die der Feed nicht mehr kennt; von Hand geaenderte
@@ -191,11 +205,12 @@ const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
  *
  * @param {Connection} database
  * @param {number} subId
- * @param {Map<string, {tzid: string, occurrences: {uid: string, dtstart: string}[]}>} series  je `uid__`
+ * @param {Map<string, {tzid: string, occurrences: {uid: string, dtstart: string}[], shifted: boolean}>} series  je `uid__`, `shifted`: DTSTART faellt in UTC auf einen anderen Tag
  * @param {string} windowStart
+ * @param {boolean} [unrepaired]  der letzte Abgleich lief noch mit der alten Rechnung
  * @returns {number}  entfernte und umbenannte Zeilen
  */
-function followSeriesStarts(database, subId, series, windowStart) {
+function followSeriesStarts(database, subId, series, windowStart, unrepaired = false) {
   if (!series.size) return 0;
   const rowsBySeries = new Map();
   for (const row of database.prepare(`
@@ -210,11 +225,11 @@ function followSeriesStarts(database, subId, series, windowStart) {
   }
 
   const moves = [], drops = [];
-  for (const [prefix, { tzid, occurrences }] of series) {
+  for (const [prefix, { tzid, occurrences, shifted }] of series) {
     const rows = rowsBySeries.get(prefix) ?? [];
     const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart?.includes('T')
       && (utcToWall(row.feedStart, tzid)?.date ?? row.day) !== row.day;
-    if (!rows.some(legacy)) continue;
+    if (!rows.some(legacy) && !(unrepaired && shifted)) continue;
     const byUid = new Map(rows.map((/** @type {any} */ row) => [row.uid, row]));
     const uids = new Set(occurrences.map((/** @type {any} */ ev) => ev.uid));
     const claimed = new Set(), taken = new Set();
@@ -297,7 +312,11 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     for (const ev of normalized) {
       if (ev.rrule) {
         const occurrences = withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget));
-        if (ev.tzid && rulePicksWeekday(ev.rrule)) series.set(`${ev.uid}__`, { tzid: ev.tzid, occurrences });
+        if (ev.tzid && rulePicksWeekday(ev.rrule)) {
+          const wall = ev.dtstart.includes('T') ? utcToWall(ev.dtstart, ev.tzid) : null;
+          const shifted = !!wall && wall.date !== ev.dtstart.slice(0, 10);
+          series.set(`${ev.uid}__`, { tzid: ev.tzid, occurrences, shifted });
+        }
         flatEvents.push(...occurrences);
       } else if (ev.dtstart >= windowStart && ev.dtstart <= windowEnd) {
         flatEvents.push(ev);
@@ -375,7 +394,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     let changedEvents = 0;
 
     withTx(database, () => {
-      changedEvents += followSeriesStarts(database, sub.id, series, windowStart);
+      changedEvents += followSeriesStarts(database, sub.id, series, windowStart, lastSyncBeforeRepair(database, sub));
       // #459: die Standard-Zuweisung trifft nur NEUE Zeilen (nicht
       // rueckwirkend, kein Wiederkehren nach manuellem Entfernen). Gemerkt wird
       // die Zeile, nicht die UID: eine Serie kann eine UID weiterreichen.
