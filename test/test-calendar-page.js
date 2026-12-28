@@ -543,18 +543,49 @@ test('the docked phone head names the place; for a screen reader the <h1> does (
   });
 });
 
-test('drawn while the search is open the sidebar makes room, drawn after it it comes back', async () => {
-  await withCalendar({ view: 'week', width: WIDE }, async (page) => {
+/** Tippt in das Suchfeld und wartet die Antwort ab. @param {Page} page @param {string} text */
+const search = async (page, text) => {
+  const input = page.at('#cal-search-input');
+  input.focus();
+  input.value = text;
+  input.dispatchEvent({ type: 'input' });
+  await until(() => page.calState.searchActive === (text !== ''), 'the search');
+  await page.quiet();
+  return input;
+};
+const FOUND = { '/calendar/search': { data: [SWIM], total: 1 } };
+
+test('a search takes the sidebar away and its end brings it back; the field one types in stays the same', async () => {
+  await withCalendar({ view: 'week', width: WIDE, answers: FOUND, local: [['yuvomi:calendar:assigned-to-me:1', 'true']] }, async (page) => {
     const rail = () => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), page.at('#cal-sidebar').hidden];
+    page.state.assignedToMe = true;
+    page.resized();
     assert.deepEqual(rail(), [true, false]);
-    page.calState.searchActive = true;
-    const { renderSidebar } = await import('../public/pages/calendar/sidebar.ts');
-    renderSidebar();
+    const input = await search(page, 'schwimmen');
+    page.resized();
     assert.deepEqual(rail(), [false, true]);
-    page.calState.searchActive = false;
-    renderSidebar();
+    assert.ok(page.container.querySelector('#cal-body [data-id="1"]'), 'reach: the results stand');
+    assert.ok(page.at('#cal-search-input') === input, 'a field built anew would drop the cursor and an open composition');
+    assert.ok(page.doc.activeElement === input);
+    assert.match(String(page.at('#cal-filters').getAttribute('aria-label')), /"count":1/, 'the switches are in the sheet now, so the button counts them');
+    await search(page, '');
+    page.resized();
     assert.deepEqual(rail(), [true, false]);
+    assert.doesNotMatch(String(page.at('#cal-filters').getAttribute('aria-label')), /\d/);
   });
+});
+
+test('a filter changed during a search ends it: the calendar never stands under a term it does not answer', async () => {
+  for (const width of [WIDE, DESKTOP, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      await search(page, 'schwimmen');
+      flip(/** @type {FakeElement} */ (openFilters(page).querySelector('[data-filter-layer="birthdays"]')), false);
+      await page.quiet();
+      assert.ok(page.container.querySelector('#month-grid'), 'reach: the calendar is drawn');
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, ''], String(width));
+      assert.equal(page.state.layerBirthdays, false);
+    });
+  }
 });
 
 // --------------------------------------------------------

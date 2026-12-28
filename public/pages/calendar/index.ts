@@ -72,14 +72,16 @@ import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeople
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, periodGhost, periodSpan, stepFromSwipe } from './views/period-swipe.ts';
-import { sidebarWanted, wireSidebar } from './sidebar.ts';
+import { renderSidebar, sidebarWanted, wireSidebar } from './sidebar.ts';
 import { renderView } from './views/dispatch.ts';
-import { renderToolbar } from './toolbar.ts';
+import { renderToolbar, syncFilterCount } from './toolbar.ts';
 import { bindPageListeners } from './page-listeners.ts';
 
-// The two hooks of state.ts (calHooks): lower parts draw the view and the toolbar through them.
+// The hooks of state.ts (calHooks): lower parts draw the view, the toolbar and the sidebar through them.
 calHooks.renderView = renderView;
 calHooks.renderToolbar = renderToolbar;
+calHooks.renderSidebar = renderSidebar;
+calHooks.syncFilterCount = syncFilterCount;
 
 // --------------------------------------------------------
 // Entry Point

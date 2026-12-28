@@ -308,6 +308,8 @@ export interface CalendarPageVars {
 export interface CalendarHooks {
   renderView: (() => void) | null;
   renderToolbar: (() => void) | null;
+  renderSidebar: (() => void) | null;
+  syncFilterCount: (() => void) | null;
 }
 
 // --------------------------------------------------------
@@ -488,4 +490,8 @@ export const calHooks: CalendarHooks = {
   renderView: null,
   /** Builds the toolbar again (toolbar.ts); called by the sidebar and the filter sheet. */
   renderToolbar: null,
+  /** Draws the sidebar again (sidebar.ts); called when a search starts. */
+  renderSidebar: null,
+  /** The count on the filter button alone (toolbar.ts); called by the sidebar during a search. */
+  syncFilterCount: null,
 };

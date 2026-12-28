@@ -290,7 +290,11 @@ export function wireSidebar(signal?: AbortSignal) {
       if (now) renderSidebar();
       // Der Zaehler am Filterknopf haengt daran, ob die Leiste steht
       // (activeFilterCount) - beim Wechsel der Breite neu, nicht beim Aufbau.
-      if (!first) calHooks.renderToolbar!();
+      if (first) return;
+      // A search takes the sidebar away while one is typing: building the head
+      // anew would replace the field, its cursor and an open composition (#4038).
+      if (calState.searchActive) calHooks.syncFilterCount!();
+      else calHooks.renderToolbar!();
     });
     calState._sidebarObserver.observe(page);
     signal?.addEventListener('abort', () => calState._sidebarObserver?.disconnect(), { once: true });

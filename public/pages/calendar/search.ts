@@ -26,6 +26,7 @@ export function onCalendarSearchInput(raw: string | null | undefined): void {
     calState.searchActive  = true;
     calState.searchQuery   = '';
     calState.searchResults = [];
+    calHooks.renderSidebar!(); // makes room for the results (#4038)
   }
   runCalendarSearch(raw);
 }

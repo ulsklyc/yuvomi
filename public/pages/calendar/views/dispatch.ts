@@ -20,6 +20,7 @@ import { renderDayView } from './day.ts';
 import { renderPeopleView } from './people.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
+import { closeCalendarSearch } from '../search.ts';
 
 // --------------------------------------------------------
 // Ansicht-Dispatcher
@@ -77,6 +78,9 @@ export function viewSwapDirection(from: CalendarView, to: CalendarView): number 
 export function renderView() {
   const body = calState._container!.querySelector<HTMLElement>('#cal-body');
   if (!body) return;
+  // Drawing the calendar replaces the results, so the search ends here and its
+  // term goes too - after a filter, a save or a delete just as after paging (#4038).
+  if (calState.searchActive) closeCalendarSearch({ restoreView: false });
   /* Das Lesemass der Seite folgt der ANSICHT, denn hier wechselt der Koerper
    * seine Natur: die Agenda ist eine Zeilenliste und will die Lesebahn, das
    * Monatsgitter ist eine Flaeche und will die ganze Content-Spalte. Ein
