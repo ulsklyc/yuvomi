@@ -548,3 +548,24 @@ test('#821: der Toast geht mit einem Wisch, ein Druck faengt den Zeiger noch nic
     removeDom();
   }
 });
+
+/* context.app eines Drittmoduls (public/shell/module-app.ts) reicht Frist und Aktion weiter. */
+test('context.app.showToast: duration and action arrive', async () => {
+  const { polite } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { moduleApp } = await import('../public/shell/module-app.ts');
+    let undone = 0;
+    moduleApp().showToast('Entry removed', 'default', 9000, { label: 'Bring back', onClick: () => { undone += 1; } });
+    const [toast] = toastsIn(polite);
+    const button = [...toast.walk()].find((el) => el.tagName === 'BUTTON' && el.textContent.includes('Bring back'));
+    assert.ok(button, 'the action has its button');
+    mock.timers.tick(8900);
+    assert.equal(leaving(toast), false, 'the given duration, not the default of 3000');
+    button.dispatch('click');
+    assert.equal(undone, 1);
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
