@@ -2121,6 +2121,7 @@
         "importPreviewCount": "A punt per importar: {{ready}}, amb errors: {{failed}}",
         "importResult": "Registres per importar: {{total}}; importats: {{imported}}; omesos: {{skipped}}; errors: {{failed}}",
         "importLogLine": "Línia {{line}}: {{reason}}",
+        "importReasonAbove": "és per sobre de la fila de capçalera",
         "importReasonColumns": "el nombre de columnes no és correcte",
         "importReasonDate": "no es pot llegir la data",
         "importReasonAmount": "no es pot llegir l'import",
