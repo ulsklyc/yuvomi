@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
 import { createPreferencesApp, PREFERENCES_PREFIX } from './preferences-app.js';
-import { DESKTOP, PHONE, elementOf, sheet } from './css-cascade.js';
+import { DESKTOP, PHONE, elementOf, parseHtml, sheet } from './css-cascade.js';
 import { readFileSync } from './read-source.js';
 
 const actor = { userId: 1, role: 'member' };
@@ -87,10 +87,11 @@ function device(stored = {}) {
  * Runs the classic head script on a device, the way the browser does before any stylesheet.
  * @param {ReturnType<typeof device>} dev
  * @param {string} [pathname]
+ * @param {unknown[]} [metas] the theme-color metas of the page
  */
-function firstPaint(dev, pathname = '/tasks') {
+function firstPaint(dev, pathname = '/tasks', metas = []) {
   vm.runInNewContext(readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8'), {
-    document: { documentElement: dev.documentElement, querySelectorAll: () => [], querySelector: () => null },
+    document: { documentElement: dev.documentElement, querySelectorAll: () => metas, querySelector: () => null },
     localStorage: dev.localStorage,
     sessionStorage: device().localStorage,
     location: { pathname },
@@ -256,4 +257,20 @@ test('event dialog on a phone: an error does not pull the "To" label beside the 
   assert.equal(flow('', PHONE), 'row dense');
   assert.equal(flow(' data-large-text', DESKTOP), 'row dense');
   assert.equal(flow(' data-large-text', PHONE, ' cal-when--dates'), 'row dense');
+});
+
+test('the chosen theme colours the status bar before the first paint, on the app and on the offline page', () => {
+  for (const name of ['index.html', 'offline.html']) {
+    const page = readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
+    const metas = () => [...parseHtml(page).querySelectorAll('meta[name="theme-color"]')];
+    const [light, dark] = metas();
+    const colour = (/** @type {any} */ m) => m.getAttribute('content');
+    assert.deepEqual([light, dark].map((m) => m.getAttribute('media')), ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'], name);
+    assert.ok(parseHtml(page).querySelector('script[src="/theme-init.js"]'), `${name} runs the script`);
+    for (const [choice, want] of /** @type {[string | null, string[]][]} */ ([['dark', [colour(dark), colour(dark)]], ['light', [colour(light), colour(light)]], [null, [colour(light), colour(dark)]]])) {
+      const drawn = metas();
+      firstPaint(device(choice ? { 'yuvomi-theme': choice } : {}), '/tasks', drawn);
+      assert.deepEqual(drawn.map(colour), want, `${name}: ${choice}`);
+    }
+  }
 });
