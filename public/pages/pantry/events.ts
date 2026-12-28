@@ -8,16 +8,17 @@ import { readOnly, READ_SAFE_ACTIONS } from './common.ts';
 import { sendToShopping } from './to-shopping.ts';
 import { shoppingEntry, toggleProduct, productEntryOf } from './views/product.ts';
 import { adjustQuantity } from './quantity.ts';
-import { removeItem, removeProduct } from './delete.ts';
+import { removeItem, removeProduct, deleteProduct } from './delete.ts';
 import { openItemReadModal, openItemModal } from './dialogs/item.ts';
+import { openProductModal, openMergeModal } from './dialogs/product.ts';
 
 /**
  * Wisch zum Zeilenende loescht - mit dem Rueckweg, den removeItem() schon hat
- * (Undo-Toast). Die Karte federt zurueck statt hinauszufliegen: removeItem()
- * blendet die Zeile selbst aus und holt sie bei "Rueckgaengig" wieder.
+ * (Undo-Toast). Die Zeile verlaesst die Liste, also laeuft die Flaeche zur
+ * vollen Breite (#1804); "Rueckgaengig" holt die Zeile wieder.
  */
 export function wirePantrySwipe(list: HTMLElement) {
-  // Regel 3 in utils/module-access.js: bei Nur-lesen bleibt die VERDRAHTUNG
+  // Regel 3 in utils/module-access.ts: bei Nur-lesen bleibt die VERDRAHTUNG
   // aus, samt Wisch-Hinweis. Ein Riegel in `run` kaeme zu spaet - die Zeile
   // waere schon weggewischt, bevor jemand fragt.
   if (readOnly()) return null;
@@ -26,6 +27,7 @@ export function wirePantrySwipe(list: HTMLElement) {
     ignore: '.pantry-stepper, .pantry-row__cart, .popover-menu__trigger',
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => {
         // A product without batches carries `product-<id>` (emptyProductMarkup).
         const product = state.products.find((p) => `product-${p.id}` === row.dataset.swipeId);
@@ -59,9 +61,13 @@ export function onListClick(e: MouseEvent) {
     if (product) sendToShopping([product], btn, [shoppingEntry(product)]);
     return;
   }
-  if (btn.dataset.action === 'delete-product') {
+  // The more button of a product row (#1448, step 5).
+  if (btn.dataset.action === 'delete-product' || btn.dataset.action === 'edit-product' || btn.dataset.action === 'merge-product') {
     const product = state.products.find((p) => p.id === Number(btn.dataset.id));
-    if (product) removeProduct(product);
+    if (!product) return;
+    if (btn.dataset.action === 'edit-product') openProductModal(product);
+    else if (btn.dataset.action === 'merge-product') openMergeModal(product);
+    else deleteProduct(product);
     return;
   }
 

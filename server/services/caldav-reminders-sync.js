@@ -9,7 +9,7 @@
  */
 
 import { createLogger } from '../logger.js';
-import { CALDAV_CALENDAR_UNREADABLE, classifyCaldavFailure, recordCaldavOutcome } from './caldav-outcome.js';
+import { NOTHING_LISTED, PART_UNREADABLE, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
 const log = createLogger('CalDAV-Reminders');
 
 import { withTx } from '../db/tx.ts';
@@ -305,22 +305,30 @@ function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModu
     throw new ReminderListAssigneeError('Default assignees can only be set for a list mapped to Tasks.');
   }
 
-  let targetListId = sel.target_list_id;
-  if (newModule === 'shopping' && newEnabled === 1) {
-    targetListId = ensureShoppingList(conn, sel);
-  }
+  const oldModule = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
+  const released = withTx(conn, () => {
+    // Das alte Modul gibt die Liste ab: seine Einträge bleiben, ohne Abgleich (#3111).
+    const detached = newModule === oldModule ? 0
+      : todoOutbound.detachListRows(conn, accountId, listUrl, oldModule);
 
-  conn.prepare(`
-    UPDATE caldav_reminder_selection
-    SET enabled = ?, target_module = ?, target_list_id = ?
-    WHERE account_id = ? AND list_url = ?
-  `).run(newEnabled, newModule, targetListId, accountId, listUrl);
-  if (defaultAssigneeUserIds !== undefined) {
-    writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
-  }
+    let targetListId = sel.target_list_id;
+    if (newModule === 'shopping' && newEnabled === 1) {
+      targetListId = ensureShoppingList(conn, sel);
+    }
 
-  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}`);
-  return { success: true };
+    conn.prepare(`
+      UPDATE caldav_reminder_selection
+      SET enabled = ?, target_module = ?, target_list_id = ?
+      WHERE account_id = ? AND list_url = ?
+    `).run(newEnabled, newModule, targetListId, accountId, listUrl);
+    if (defaultAssigneeUserIds !== undefined) {
+      writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
+    }
+    return detached;
+  });
+
+  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}, released=${released}`);
+  return { success: true, released };
 }
 
 // --------------------------------------------------------
@@ -769,13 +777,15 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     return { success: true, syncedAccounts: 0, syncedItems: 0, failedAccounts: [] };
   }
 
-  // #3530: ohne eingeschaltete Liste ist das keine Absage, sondern nichts zu
-  // tun - ein frueherer Fehler gilt dafuer als behoben.
+  // Without a selected list there is nothing to fail (#3530), as in the event run.
+  const unused = new Set();
   for (const account of accounts) {
     const enabled = conn.prepare(
       'SELECT 1 FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1 LIMIT 1'
     ).get(account.id);
-    if (!enabled) recordCaldavOutcome(conn, account.id, 'reminders', null);
+    if (enabled) continue;
+    unused.add(account.id);
+    recordOutcome(conn, account.id, 'reminders', null);
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -794,6 +804,7 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     tally: { items: 0, pushed: 0 },
   };
   let successfulAccounts = 0;
+  /** @type {import('./caldav-outcome.js').FailedAccount[]} */
   const failedAccounts = [];
 
   for (const account of accounts) {
@@ -814,22 +825,11 @@ async function runSync(conn, { createClient: makeClient } = {}) {
 
       const result = await syncReminderAccount(conn, account, enabledLists, run);
       if (!result) continue;
-      successfulAccounts++;
-      // #3530: siehe syncAccount() (caldav-sync/run.js).
-      if (result.incomplete) {
-        recordCaldavOutcome(conn, account.id, 'reminders', 'One or more reminder lists could not be fetched.',
-          { reason: CALDAV_CALENDAR_UNREADABLE });
-        failedAccounts.push({ id: account.id, name: account.name, reason: 'caldav_sync_calendar_unreadable' });
-      } else {
-        recordCaldavOutcome(conn, account.id, 'reminders', null);
-      }
+      settleOutcome(conn, account, 'reminders', result.failure, failedAccounts);
+      if (!result.skipped) successfulAccounts++;
     } catch (/** @type {any} */ err) {
       log.error(`Reminders sync failed for account ${account.id}:`, err.message);
-      const failure = classifyCaldavFailure(err);
-      recordCaldavOutcome(conn, account.id, 'reminders', err, failure);
-      failedAccounts.push({
-        id: account.id, name: account.name, reason: failure?.reason ?? null, ...(failure?.params && { params: failure.params }),
-      });
+      if (!unused.has(account.id)) settleOutcome(conn, account, 'reminders', syncFailureOf(err), failedAccounts);
     }
   }
 
@@ -846,14 +846,15 @@ async function runSync(conn, { createClient: makeClient } = {}) {
 /**
  * Ein Konto in einem Lauf, dessen Auswahlzeilen schon gelesen sind: Auflistung,
  * Abruf der eingeschalteten Listen, Hierarchie, Prune, Rückrichtung, Uploads
- * und Mitnahmen. `false`, wenn der Lauf das Konto auslässt (zaehlt dann nicht
- * als synchronisiert); sonst `incomplete` (#3530): eine Liste, deren Abruf scheiterte.
+ * und Mitnahmen. `false`, wenn nichts abzurufen war; `skipped`, wenn der Lauf das
+ * Konto auslässt. Beide zählen nicht als synchronisiert. `failure` (#3530) steht
+ * danach an der Kontokarte.
  *
  * @param {Connection} conn
  * @param {ReminderAccountRow} account
  * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
  * @param {ReminderRun} run
- * @returns {Promise<{incomplete: boolean}|false>}
+ * @returns {Promise<{failure: import('./caldav-outcome.js').SyncFailure|null, skipped?: boolean}|false>}
  */
 async function syncReminderAccount(conn, account, enabledLists, run) {
   const { clientFactory, clientFor } = run;
@@ -875,7 +876,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       `Account ${account.id}: the server listed no collections, but ${enabledLists.length} reminder ` +
       `list(s) are selected. Skipping this run - assuming an incomplete answer rather than a deleted account.`
     );
-    return false;
+    return { failure: NOTHING_LISTED, skipped: true };
   }
   reconcileListedCollections(conn, account, serverCals);
 
@@ -906,7 +907,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     // geschrieben (applySyncedCompletions).
     completionTransitions: new Map(),
   };
-  // #3530: nur ein gescheiterter Abruf, keine veraltete Auswahl (oben).
+  // Only a failed fetch counts for the card (#3530), not a list that is gone from the server.
   let fetchFailed = false;
 
   for (const sel of enabledLists) {
@@ -926,6 +927,14 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
       acc.incompleteModules.add(module);
       fetchFailed = true;
+      continue;
+    }
+
+    // Während des Abrufs dem anderen Modul zugeordnet (#3111): dieser Lauf las
+    // die Liste noch für das alte und hängte dessen gelöste Einträge wieder an.
+    // Das neue Modul liest sie im nächsten Lauf.
+    if (!todoOutbound.listStillServes(conn, module, account.id, sel.list_url)) {
+      acc.incompleteModules.add(module);
       continue;
     }
 
@@ -1060,7 +1069,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
 
   conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
-  return { incomplete: fetchFailed };
+  return { failure: fetchFailed ? PART_UNREADABLE : null };
 }
 
 /**
@@ -1329,12 +1338,8 @@ function getStatus(conn) {
     return {
       id:           acc.id,
       name:         acc.name,
-      lastSync:        acc.last_sync,
-      // #3530: eigene Spalten fuer diese Richtung, siehe caldav-outcome.js.
-      lastError:       acc.last_reminders_error ?? null,
-      lastErrorReason: acc.last_reminders_error_reason ?? null,
-      lastErrorParams: acc.last_reminders_error_params ? JSON.parse(acc.last_reminders_error_params) : null,
-      lastErrorAt:     acc.last_reminders_error_at ?? null,
+      lastSync:     acc.last_sync,
+      ...outcomeFields(acc, 'reminders'),
       enabledLists,
     };
   });

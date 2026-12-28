@@ -9,6 +9,7 @@
 // --------------------------------------------------------
 
 import { sameCredentialOrigin } from './credential-origin.js';
+import { createRemoteFetch } from './remote-fetch.js';
 
 /**
  * @param {{caldav_url: string, username: string, password: string}} account
@@ -20,8 +21,8 @@ import { sameCredentialOrigin } from './credential-origin.js';
  * lives only in its text. The refusal is recorded at the fetch instead and set
  * as `status` on what createDAVClient throws, so a route can answer with the
  * class (remoteFailure in server/utils/http.js, Phase 0 section H) without
- * reading the message. The fetch reads `globalThis.fetch` at call time, so a
- * test that replaces it still reaches every request.
+ * reading the message. The fetch is the one of ./remote-fetch.js: the server is
+ * an entered address, and so is every address it names in its answers.
  */
 /**
  * @param {any} params
@@ -29,13 +30,14 @@ import { sameCredentialOrigin } from './credential-origin.js';
  */
 async function discoverDAVAccount(params, trace = null) {
   const { createDAVClient } = await import('tsdav');
+  const remoteFetch = createRemoteFetch(params.serverUrl);
   // The status of the LAST request only: an earlier probe's 404 (a
   // `/.well-known/` miss) must not dress up a later network error or a later
   // success, so every answer overwrites it and a failed fetch clears it.
   let refused;
   const recording = async (...args) => {
     try {
-      const res = await globalThis.fetch(...args);
+      const res = await remoteFetch(...args);
       refused = res?.status >= 400 ? res.status : undefined;
       if (trace && !trace.done) noteDiscovery(trace, args[0], args[1], res);
       return res;
@@ -47,7 +49,7 @@ async function discoverDAVAccount(params, trace = null) {
   try {
     const client = await createDAVClient({ ...params, fetch: recording });
     if (trace) trace.done = true;
-    return client;
+    return { client, fetch: remoteFetch };
   } catch (err) {
     if (refused && err instanceof Error && err.status === undefined) err.status = refused;
     throw err;
@@ -86,14 +88,14 @@ function noteDiscovery(trace, input, init, res) {
 
 export async function createCalDAVClient(account) {
   const discovered = {};
-  const client = await discoverDAVAccount({
+  const { client, fetch } = await discoverDAVAccount({
     serverUrl:          account.caldav_url,
     credentials:        { username: account.username, password: account.password },
     authMethod:         'Basic',
     defaultAccountType: 'caldav',
   }, discovered);
   return withHttpRefusalsAsErrors(withCalendarObjectUrlFilter(
-    withConfiguredCalendar(withWritePrivileges(client), account, discovered)));
+    withConfiguredCalendar(withWritePrivileges(client), account, discovered)), { fetch });
 }
 
 /**
@@ -384,13 +386,13 @@ export function writableFromColumn(value) {
  * @returns {Promise<object>} tsdav-Client
  */
 export async function createCardDAVClient(account) {
-  const client = await discoverDAVAccount({
+  const { client, fetch } = await discoverDAVAccount({
     serverUrl:          account.carddav_url,
     credentials:        { username: account.username, password: account.password },
     authMethod:         'Basic',
     defaultAccountType: 'carddav',
   });
-  return withHttpRefusalsAsErrors(withVCardsByAddress(client));
+  return withHttpRefusalsAsErrors(withVCardsByAddress(client), { fetch });
 }
 
 /**
@@ -687,9 +689,10 @@ const LISTING_OPERATIONS = ['fetchCalendars', 'fetchAddressBooks'];
  *
  * @param {object} client
  * @param {{fetch?: Function}} [opts] das `fetch`, mit dem der Client gebaut
- *        wurde, falls die Factory ihm eins mitgibt. Das Mitlesen ersetzt den
- *        `fetch`-Parameter des Aufrufs; ohne diese Angabe ginge die Auflistung
- *        am clientweiten `fetch` vorbei.
+ *        wurde. Das Mitlesen ersetzt den `fetch`-Parameter des Aufrufs, die
+ *        Auflistung ginge sonst am clientweiten `fetch` vorbei - und damit an
+ *        den Regeln aus ./remote-fetch.js. Einen Ersatz gibt es nicht: ohne
+ *        `fetch` fragt die Auflistung nichts an.
  */
 export function withHttpRefusalsAsErrors(client, { fetch: clientFetch } = {}) {
   const overrides = {};
@@ -710,7 +713,7 @@ export function withHttpRefusalsAsErrors(client, { fetch: clientFetch } = {}) {
     if (typeof client[name] !== 'function') continue;
     const call = client[name].bind(client);
     overrides[name] = async (params = {}) => {
-      const baseFetch = params?.fetch ?? clientFetch ?? globalThis.fetch;
+      const baseFetch = params?.fetch ?? clientFetch;
       let first = null;
       const recordingFetch = async (...args) => {
         const pending = baseFetch(...args);

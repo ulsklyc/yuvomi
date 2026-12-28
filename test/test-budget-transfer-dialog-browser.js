@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { fileURLToPath } from 'node:url';
 import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';
@@ -106,7 +106,7 @@ async function request(method, path, body) {
 
 async function openTransferEditor(page, entry) {
   await page.evaluate(async entry => {
-    const { closeModal } = await import('/components/modal.js');
+    const { closeModal } = await import('/components/modal/index.ts');
     const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
     await closeModal({ force: true });
     const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;
@@ -146,7 +146,7 @@ test('a transfer save finishing after another dialog opens leaves that dialog op
     await page.$eval('#bt-save', el => el.click());
     await page.waitForFunction(() => Boolean(window.__releaseTransferSave));
     await page.evaluate(async () => {
-      const { openModal, closeModal } = await import('/components/modal.js');
+      const { openModal, closeModal } = await import('/components/modal/index.ts');
       await closeModal({ force: true });
       openModal({ title: 'Another dialog', content: '<p id="replacement-dialog">Keep open</p>' });
       window.__releaseTransferSave();
@@ -162,8 +162,7 @@ test('a transfer save finishing after another dialog opens leaves that dialog op
   }
 });
 
-// Codex an #3349: bis Stufe C fing der Token-Vergleich (isModalContextCurrent) den
-// Reiterwechsel ab, weil writeTabToUrl die Adresse per replaceState aendert. Der
+// Codex an #3349: writeTabToUrl aendert die Adresse per replaceState. Der
 // Oeffnungswunsch (beginModalOpen) sieht kein replaceState - der Wechsel muss ihn
 // selbst beenden, sonst geht die Umbuchung ueber dem neuen Reiter auf.
 test('a transfer answer arriving after a budget tab change opens no dialog', async () => {
@@ -389,7 +388,7 @@ test('editing a transfer opens with the source currency amount step', async () =
   const entry = (await res.json()).data;
   await withTransfer(async page => {
     await page.evaluate(async entry => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.ts');
       const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
       await closeModal({ force: true });
       const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;

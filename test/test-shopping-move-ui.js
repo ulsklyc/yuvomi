@@ -146,7 +146,7 @@ test('Mit mehreren Listen ist die Liste eine EIGENE Formularzeile unter Menge un
 
   // Menge und Kategorie bleiben nebeneinander, wie ohne das Feld.
   const paarEnde = mengeKategorie.indexOf('<div class="form-rows">');
-  assert.ok(paarEnde > 0, 'nach dem Paar folgt der Traeger der Formularzeile (utils/form-row.js)');
+  assert.ok(paarEnde > 0, 'nach dem Paar folgt der Traeger der Formularzeile (utils/form-row.ts)');
   const paar = mengeKategorie.slice(0, paarEnde);
   assert.ok(paar.includes('id="item-details-qty"') && paar.includes('id="item-details-cat"'));
   assert.ok(!paar.includes('item-details-list'), 'die Liste steht NICHT im Paar');

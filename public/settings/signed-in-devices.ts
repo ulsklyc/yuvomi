@@ -4,13 +4,16 @@
  *          and the code with which another one gets in without a password. A
  *          household with SSO only has no password that somebody could type into an
  *          app (docs/SPEC.md, signed-in devices).
- * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.ts,
+ * Dependencies: /api.js, /i18n.js, /components/modal/index.ts, /utils/date-format.ts,
  * /utils/friendly-error.ts, /utils/html.ts.
  */
 
 import { api } from '/api.js';
+import { html } from 'lit-html';
+import { draw, imageSource } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { clockText, dateTimeText } from '/utils/date-format.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { esc } from '/utils/html.ts';
@@ -244,12 +247,7 @@ export function bindSignedInDevices(container: HTMLElement) {
       const deadline = pairingDeadline(Date.now());
       // The image is created only with the code: an <img> without a source in the
       // markup would be a broken image as soon as someone shows the panel earlier.
-      const qr = document.createElement('img');
-      qr.src = data.qr;
-      qr.alt = t('settings.devicesPairQrAlt');
-      qr.width = 200;
-      qr.height = 200;
-      card.querySelector<HTMLElement>('#device-pairing-qr')!.replaceChildren(qr);
+      draw(card.querySelector<HTMLElement>('#device-pairing-qr')!, html`<img ${imageSource(data.qr)} alt="${t('settings.devicesPairQrAlt')}" width="200" height="200">`);
       card.querySelector<HTMLElement>('#device-pairing-code')!.textContent = groupPairingCode(data.code);
       card.querySelector<HTMLAnchorElement>('#device-pairing-open')!.href = data.link;
       card.querySelector<HTMLElement>('#device-pairing-expiry')!.textContent = t('settings.devicesPairValidUntil', { time: clockText(new Date(deadline)) });

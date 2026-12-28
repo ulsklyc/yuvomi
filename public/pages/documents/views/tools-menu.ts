@@ -20,7 +20,7 @@ import { renderDocuments } from './list.ts';
  * der Filterzeile standen sie mobil ausserhalb des Bilds (x=1020 und x=1203
  * auf 375px). Im Kopf stehen sie auf jeder Breite an derselben Stelle.
  *
- * Das geteilte popover-menu-Vokabular (utils/popover-menu.js) bringt Top-Layer,
+ * Das geteilte popover-menu-Vokabular (utils/popover-menu.ts) bringt Top-Layer,
  * Light-Dismiss, Esc, Pfeiltasten und den Fokus aufs gewaehlte Element mit.
  * Die Sortierung ist eine Einfachauswahl mit Haken (menuitemradio) wie der
  * Rezepte-Quellenfilter; die Richtung eine zweite, weil "Name" absteigend

@@ -6,9 +6,9 @@ import { api } from '/api.js';
 import {
   openModal as openSharedModal,
   closeModal,
-  refocusAfterRender,
   captureModalContext,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -400,7 +400,7 @@ function openDmsPreview({ item, src, canOpen, onLink }: { item: DmsSearchItem; s
 
   panel.appendChild(layer);
   // Die Auswahl darunter ist gesperrt, solange die Vorschau offen ist
-  // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
+  // (utils/background-inert.ts); freigegeben VOR der Fokus-Rueckgabe.
   releaseBackground = inertOutside(layer);
   if (window.lucide) lucide.createIcons({ el: layer });
   close.focus();

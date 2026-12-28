@@ -20,7 +20,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 import { SERIAL, loadSteps, parseChain, runSteps } from '../scripts/run-tests-parallel.mjs';
@@ -430,14 +430,19 @@ test('ein haengender Schritt faellt ueber den Timeout, samt seiner Enkelprozesse
   }
 });
 
-/** Startet den Runner als Programm, ohne auf ihn zu warten. */
-function startRunner(args, env = process.env) {
-  const child = spawn(process.execPath, [RUNNER, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+/**
+ * Startet den Runner als Programm, ohne auf ihn zu warten.
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string[]} [nodeArgs]
+ */
+function startRunner(args, env = process.env, nodeArgs = []) {
+  const child = spawn(process.execPath, [...nodeArgs, RUNNER, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (chunk) => { out += chunk; });
   child.stderr.on('data', (chunk) => { out += chunk; });
   const done = once(child, 'close').then(([code, signal]) => ({ code, signal, out }));
-  return { child, done };
+  return { child, done, output: () => out };
 }
 
 const logsLine = (out) => out.match(/^Logs: (.+)$/m)?.[1];
@@ -613,12 +618,16 @@ test('ein Abbruch wartet auf die Gruppen und toetet, was SIGTERM ignoriert', { s
   }
 });
 
-/** Startet den Runner mit einem Schritt, der samt Enkel SIGTERM ignoriert, und wartet, bis beide stehen. */
-async function startStubborn(args) {
+/**
+ * Startet den Runner mit einem Schritt, der samt Enkel SIGTERM ignoriert, und wartet, bis beide stehen.
+ * @param {string[]} args
+ * @param {{ nodeArgs?: string[], env?: NodeJS.ProcessEnv }} [opts]
+ */
+async function startStubborn(args, { nodeArgs = [], env = process.env } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yuvomi-runner-signal-'));
   writeFileSync(join(dir, 'stur.cjs'), STUBBORN);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node stur.cjs' } }));
-  const run = startRunner(['--package', join(dir, 'package.json'), '--logs', join(dir, 'logs'), ...args]);
+  const run = startRunner(['--package', join(dir, 'package.json'), '--logs', join(dir, 'logs'), ...args], env, nodeArgs);
   const pids = [];
   const cleanup = () => {
     for (const pid of pids) try { process.kill(pid, 'SIGKILL'); } catch { /* schon weg */ }
@@ -660,10 +669,20 @@ test('zwei Signale kurz nacheinander behalten die Karenz', { skip: NUR_POSIX }, 
   }
 });
 
+/* Ohne Eskalation endet der Lauf erst nach der Karenz. Gemessen wird deshalb
+ * gegen sie und nicht gegen eine knappe Zeit: unter Last braucht auch der
+ * eskalierte Abbruch Sekunden (5032 ms gesehen, die Meldung stand da; #3380). */
+const LONG_GRACE = '120';
+const ESCALATED_MS = 60_000;
+
 test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: NUR_POSIX }, async () => {
-  const s = await startStubborn(['--grace', '30']);
+  const s = await startStubborn(['--grace', LONG_GRACE]);
   try {
     s.run.child.kill('SIGINT');
+    // Ab der Meldung zaehlt die Sekunde im Runner, nicht ab dem Senden.
+    for (const deadline = Date.now() + ESCALATED_MS; !s.run.output().includes('Abbruch (SIGINT)'); await pause(10)) {
+      assert.ok(Date.now() < deadline, `das erste Signal kam nicht an\n${s.run.output()}`);
+    }
     await pause(1300);
     for (const pid of s.pids) assert.equal(isRunning(pid), true, `Prozess ${pid} ist vor dem zweiten Signal tot`);
     const t1 = Date.now();
@@ -671,10 +690,56 @@ test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: N
     const result = await s.run.done;
     const elapsed = Date.now() - t1;
     assert.equal(result.code, 130, result.out);
-    assert.ok(elapsed < 5000, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert`);
+    assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert\n${result.out}`);
     for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Signal weiter`);
   } finally {
     s.cleanup();
+  }
+});
+
+test('ein zweites Ctrl+C eskaliert auch bei blockierter Event-Loop (#3380)', { skip: NUR_POSIX }, async () => {
+  const hookDir = mkdtempSync(join(tmpdir(), 'yuvomi-runner-block-'));
+  const goFile = join(hookDir, 'block.go');
+  const ackFile = join(hookDir, 'block.ack');
+  const blocker = join(hookDir, 'block.mjs');
+  writeFileSync(blocker, [
+    'import { existsSync, writeFileSync } from \'node:fs\';',
+    'const timer = setInterval(() => {',
+    '  if (!existsSync(process.env.BLOCK_GO)) return;',
+    '  clearInterval(timer);',
+    '  writeFileSync(process.env.BLOCK_ACK, \'1\');',
+    '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);',
+    '}, 10);',
+    'timer.unref();',
+    '',
+  ].join('\n'));
+  let s;
+  try {
+    s = await startStubborn(['--grace', LONG_GRACE], {
+      nodeArgs: ['--import', pathToFileURL(blocker).href],
+      env: { ...process.env, BLOCK_GO: goFile, BLOCK_ACK: ackFile },
+    });
+    writeFileSync(goFile, '1');
+    for (const deadline = Date.now() + 5000; !existsSync(ackFile); await pause(10)) {
+      assert.ok(Date.now() < deadline, 'block.ack kam nicht');
+    }
+    // Erstes Ctrl+C unter npm: Terminal + npm liefern zwei SIGINT; 1.3 s spaeter das zweite Ctrl+C.
+    s.run.child.kill('SIGINT');
+    await pause(5);
+    s.run.child.kill('SIGINT');
+    await pause(1300);
+    const t2 = Date.now();
+    s.run.child.kill('SIGINT');
+    const result = await s.run.done;
+    const elapsed = Date.now() - t2;
+    assert.equal(result.code, 130, result.out);
+    assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Ctrl+C - es hat nicht eskaliert\n${result.out}`);
+    for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Ctrl+C weiter`);
+  } finally {
+    s?.cleanup();
+    rmSync(hookDir, { recursive: true, force: true });
   }
 });
 

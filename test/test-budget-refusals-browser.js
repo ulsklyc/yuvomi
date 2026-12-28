@@ -67,11 +67,11 @@ before(async () => {
   // sein Zustand auch, genau wie beim Wechsel zu einer anderen Seite und zurueck.
   window.__enter = () => render(document.getElementById('c'), { user: { id: ${A}, role: 'admin' } });
   window.__toasts = [];
-  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => { window.__toasts.push({ message, kind }); } };
   await window.__enter();
   window.__ready = true;
 </script></body></html>`));
-  // showToast ist ein Modul (utils/toast-show.js); die Sonde liest Rueckmeldungen
+  // showToast ist ein Modul (utils/toast-show.ts); die Sonde liest Rueckmeldungen
   // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
   // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
   app.get('/utils/toast-show.ts', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined

@@ -7,7 +7,7 @@
  *        (Vollton-Regel, Sidebar-Legende) und `test:kitchen-tabs`.
  * Dependencies: keine. Das ist Absicht, siehe unten.
  *
- * SIE STAND PRIVAT IN router.js, und wer sie ausserhalb der Leisten brauchte,
+ * SIE STAND PRIVAT IM ROUTER, und wer sie ausserhalb der Leisten brauchte,
  * hatte keinen Zugriff: die MODUL-LISTE DER EINSTELLUNGEN fiel deshalb fuer
  * jede eingebaute Zeile auf `--color-accent` zurueck. Solange ihre Scheibe eine
  * 16-%-Waschung war, ist das niemandem aufgefallen - achtzehn blasse

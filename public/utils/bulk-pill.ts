@@ -348,7 +348,7 @@ export function clearBulkPill() {
  * Ab der Split-Schwelle zeigt deshalb die Detailspalte die Auswahl: dieselbe
  * Spezifikation wie `setBulkPill` (Subjekt, Aktionen, Rueckfrage, Fokus), nur
  * als Ueberschrift mit Knoepfen. WELCHE der beiden Flaechen gilt, entscheidet
- * der Baustein Liste + Detail (`setSelectionBulk` in utils/master-detail.js),
+ * der Baustein Liste + Detail (`setSelectionBulk` in utils/master-detail.ts),
  * nicht die Seite.
  *
  * @param host  der Traeger in der Detailspalte

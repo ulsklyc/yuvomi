@@ -3,7 +3,7 @@
  *
  * Lag in pages/meals.js; seit das Rezept selbst Portionen kennt und sein
  * Leseblatt umrechnet, braucht ihn eine zweite Seite. Ein geteiltes Util statt
- * eines Cross-Page-Imports (Begruendung wie utils/recipe-to-meal.js).
+ * eines Cross-Page-Imports (Begruendung wie utils/recipe-to-meal.ts).
  */
 
 import { toDecimalString, breaksOffAtSeparator, toStoredNumber } from '/utils/money.ts';
@@ -143,7 +143,7 @@ export function scaleQuantityText(quantity: string, factor: number): string {
  * server/services/shopping-import.js mit einer ASCII-Regex wieder ein. Eine in
  * nativen Ziffern geschriebene Menge („۲۰۰۰ g") kaeme dort nicht an - die Zutat
  * liesse sich nicht mehr mit anderen zusammenzaehlen. Begruendung und der Weg zu
- * einem saubereren Endzustand stehen bei `toStoredNumber` in utils/money.js.
+ * einem saubereren Endzustand stehen bei `toStoredNumber` in utils/money.ts.
  */
 function formatScaledQuantity(value: number): string {
   return toStoredNumber(value);

@@ -14,7 +14,7 @@ import express from 'express';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, MAX_SHORT } from '../../api/formats.ts';
-import { uniqueKey } from './helpers.js';
+import { refuseTakingFromOthers, uniqueKey } from './helpers.js';
 import { validateRequest } from '../../api/validate-request.ts';
 
 const router = express.Router();
@@ -96,6 +96,7 @@ router.delete('/:key', validateRequest(), (req, res) => {
   }
   const cat = db.get().prepare('SELECT * FROM inventory_categories WHERE key = ?').get(req.params.key);
   if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'inventory_category_not_found' });
+  if (refuseTakingFromOthers(req, res, 'category', cat.key)) return;
 
   const result = withTx(db.get(), () => {
     const reassigned = db.get()

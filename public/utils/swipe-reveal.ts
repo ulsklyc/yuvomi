@@ -1,13 +1,13 @@
 /**
  * The content of a swipe panel, held back in a `<template>` until the first
- * swipe: the lit twin of `deferredRevealHtml` in utils/swipe-row.js (the same
+ * swipe: the lit twin of `deferredRevealHtml` in utils/swipe-row.ts (the same
  * element, the same attribute, held by test:lit-draw). lit keeps no part
  * inside `<template>` content (LIT-BINDING), so the template is built as a
  * node and its content drawn into it, through the same fragment path as
  * `draw()` (#3338).
  *
  * ITS ICONS STAY PLACEHOLDERS (`icons: false`): the panel is seen only during
- * a swipe, and `expandSwipeReveals` in utils/swipe-row.js materialises its
+ * a swipe, and `expandSwipeReveals` in utils/swipe-row.ts materialises its
  * icons when it hangs the content in (R22, D22). Materialising them at draw
  * time would cost two icons per row on every list build.
  *

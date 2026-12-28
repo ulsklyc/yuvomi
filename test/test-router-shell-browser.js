@@ -1,5 +1,5 @@
 /**
- * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.js)
+ * Module: behaviour tests of the router's shell (Phase 4, R4, before the cut of public/router.ts)
  * Purpose: what the shell around a page promises - addresses and titles, keys, navigation, the
  *          more sheet, the search, focus and scroll, the contract of `window.yuvomi` - checked in
  *          the running app (test/router-harness.js). The groups follow the cut (4a-4d): each cut
@@ -51,6 +51,33 @@ afterEach(async () => {
 
 after(async () => { await harness?.close(); });
 
+/**
+ * Timers of exactly this length wait for the case instead of the clock: a slow machine cannot run
+ * into one between two steps. Before the first load. A cleared one is gone, as with the real clock.
+ * @param {Awaited<ReturnType<typeof app>>} tab
+ * @param {number} length
+ * @returns {Promise<() => Promise<number>>} runs those that are still set, and says how many
+ */
+async function holdTimers(tab, length) {
+  await tab.page.evaluateOnNewDocument((held) => {
+    const win = /** @type {any} */ (window);
+    /** @type {Map<number, () => void>} */
+    const waiting = new Map();
+    const later = window.setTimeout;
+    const clear = window.clearTimeout;
+    let last = 0;
+    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
+      if (ms !== held) return later(() => run(...args), ms);
+      last -= 1;
+      waiting.set(last, () => run(...args));
+      return last;
+    };
+    win.clearTimeout = (/** @type {number | undefined} */ id) => { if (!waiting.delete(Number(id))) clear(id); };
+    win.__runTimers = () => { const due = [...waiting.values()]; waiting.clear(); for (const run of due) run(); return due.length; };
+  }, length);
+  return async () => Number(await tab.page.evaluate('window.__runTimers()'));
+}
+
 const SIDEBAR = '.nav-sidebar [data-route]';
 const TABBAR = '.nav-bottom [data-route]';
 const PALETTE = '.search-overlay--visible';
@@ -101,7 +128,7 @@ test('4a: accent and status bar colour follow the module and a theme switch with
   assert.ok(notes.accent && tasks.accent, 'both modules set an accent');
   assert.notEqual(tasks.accent, notes.accent, 'another module, another accent');
 
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.applyTheme('dark'));
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/theme.js'))).applyTheme('dark'));
   await tab.until('document.documentElement.getAttribute("data-theme") === "dark"', 'the dark theme');
   const dark = await read();
   assert.notEqual(dark.canvas, tasks.canvas, 'the theme did switch');
@@ -125,6 +152,8 @@ test('4a: the sheet of the page stands before the page draws, and the one left b
 // Replaces: health-nav "Keyboard-Shortcut g h".
 test('4a: the key chords lead to their pages, and a field keeps its keys', async () => {
   const tab = await app();
+  // A chord waits one second for its next key.
+  await holdTimers(tab, 1000);
   await tab.load('/notes');
   await tab.press('g', 't');
   await tab.arrived('/tasks');
@@ -242,21 +271,21 @@ test('4b: switching a module off and reordering redraw the navigation at once, o
   await desktop.load('/notes');
   const before = routes(await desktop.read(SIDEBAR));
   assert.ok(before.includes('/waste') && before.indexOf('/calendar') < before.indexOf('/tasks'), 'the starting order');
-  await desktop.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
-    yuvomi.setModuleOrder(['tasks', 'calendar']);
-    yuvomi.setDisabledModules(['waste']);
+  await desktop.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
+    shell.setModuleOrder(['tasks', 'calendar']);
+    shell.setDisabledModules(['waste']);
   });
   await desktop.until('![...document.querySelectorAll(".nav-sidebar [data-route=\\"/waste\\"]")].length', 'waste to leave the sidebar');
   const after = routes(await desktop.read(SIDEBAR));
   assert.deepEqual([...after].sort(), before.filter((r) => r !== '/waste').sort(), 'only waste is gone');
   assert.ok(after.indexOf('/tasks') < after.indexOf('/calendar'), 'the new order');
-  assert.equal(await desktop.page.evaluate(() => /** @type {any} */ (window).yuvomi.isModuleDisabled('waste')), true);
+  assert.equal(await desktop.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).isModuleDisabled('waste')), true);
 
   const phone = await app({ device: 'mobile' });
   await phone.load('/');
   const bar = routes(await phone.read(TABBAR));
-  await phone.page.evaluate(() => /** @type {any} */ (window).yuvomi.setMobileNavOrder(['notes', 'tasks', 'health']));
+  await phone.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).setMobileNavOrder(['notes', 'tasks', 'health']));
   await phone.until('document.querySelector(".nav-bottom [data-route=\\"/notes\\"]")', 'notes in the tab bar');
   const own = routes(await phone.read(TABBAR));
   assert.notDeepEqual(own, bar);
@@ -328,12 +357,12 @@ test('4b: a count changed by a module is asked again and shown, and survives a r
   for (const holder of [dashboard, dashboard.data ?? {}]) for (const key of Object.keys(holder)) if (/overdue/i.test(key) && typeof holder[key] === 'number') holder[key] = overdue;
   tab.stub('GET', '/api/v1/dashboard', dashboard);
   tab.takeRequests();
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.invalidateModuleCounts());
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).invalidateModuleCounts());
   await tab.until(`[...document.querySelectorAll('.nav-sidebar [data-route="/tasks"] [class*="badge"]')].some((b) => b.textContent.trim() === '${overdue}')`, 'the new count');
   assert.deepEqual(tab.takeRequests().filter((r) => r.startsWith('GET /api/v1/dashboard')).length, 1, 'asked once');
   assert.match((await badge()).label ?? '', /7/, 'the name says the number');
 
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.setModuleOrder(['tasks', 'calendar']));
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).setModuleOrder(['tasks', 'calendar']));
   await tab.until('document.querySelectorAll(".nav-sidebar [data-route]").length && [...document.querySelectorAll(".nav-sidebar [data-route]")].findIndex((e) => e.dataset.route === "/tasks") < [...document.querySelectorAll(".nav-sidebar [data-route]")].findIndex((e) => e.dataset.route === "/calendar")', 'the redraw');
   assert.equal((await badge()).text, String(overdue), 'the redraw keeps the count');
 });
@@ -427,6 +456,8 @@ test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus bac
 //   search-palette "Palette: Kacheln ..." (places before data).
 test('4c: the search finds a page, asks the server for data, leads there, and remembers the place', async () => {
   const tab = await app();
+  // The search asks 300 ms after the last key.
+  const ask = await holdTimers(tab, 300);
   await tab.load('/notes');
   tab.stub('GET', '/api/v1/search', { tasks: [], events: [], notes: [], contacts: [], recipes: [] });
   await openPalette(tab);
@@ -434,6 +465,7 @@ test('4c: the search finds a page, asks the server for data, leads there, and re
   const answered = tab.page.waitForResponse((res) => res.url().includes('/api/v1/search'));
   await tab.page.keyboard.type('Inventar');
   await tab.until('[...document.querySelectorAll("#search-results .search-result__title")].some((e) => e.textContent.trim() === "Inventar")', 'the page as a hit');
+  assert.ok(await ask() > 0, 'the case is real: the search waits after a key');
   await answered;
   const asked = tab.takeRequests().filter((r) => r.includes('/search'));
   assert.deepEqual(asked, ['GET /api/v1/search?q=Inventar'], 'one request for the whole word');
@@ -490,9 +522,9 @@ test('4c: a new page starts at its top with the focus on the content, the way ba
   assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'main-content');
   const scroller = '(() => { const main = document.querySelector("main#main-content"); return [main, ...main.querySelectorAll("*"), document.scrollingElement].filter((el) => el.scrollHeight > el.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement && el.scrollHeight > el.clientHeight + 200)[0]; })()';
   assert.ok(await tab.page.evaluate(`Boolean(${scroller})`), 'the notes page is long enough to scroll');
-  await tab.page.evaluate(`(${scroller}).scrollTop = 180`);
+  // The router notes the place on the scroll event (captured on the document, so before this one).
+  await tab.page.evaluate(`new Promise((done) => { const port = ${scroller}; port.addEventListener('scroll', done, { once: true }); port.scrollTop = 180; }).then(() => {})`);
   await tab.until(`Math.abs((${scroller}).scrollTop - 180) < 2`, 'the scrolled notes page');
-  await tab.page.evaluate('new Promise((r) => setTimeout(r, 250))');
   await tab.go('/housekeeping');
   // Here `main` itself scrolls and survives the change of page.
   await tab.page.evaluate('document.querySelector("main#main-content").scrollTop = 150');
@@ -692,6 +724,40 @@ test('4c: a page that keeps unsaved work holds the address and itself', async ()
 });
 
 /**
+ * What the service worker sends when a push message is tapped (sw.js), and the answer of the window.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} url
+ */
+const tapPush = (tab, url) => tab.page.evaluate((address) => new Promise((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (event) => resolve(event.data.ok);
+  setTimeout(() => resolve('no answer'), 1000);
+  navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_PAGE', url: address }, ports: [port2] }));
+}), url);
+
+// The reminders do not run for every window (#3834): the answer to the worker does not hang on them.
+test('4c: every window answers a tap on a push message, and one without a session leaves the load to the worker', async () => {
+  const tab = await app();
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'an ordinary session');
+  await tab.arrived('/notes');
+
+  const me = await tab.page.evaluate(async () => (await fetch('/api/v1/auth/me')).json());
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/tasks');
+  assert.equal(await tapPush(tab, '/notes'), true, 'started from the stored state');
+  await tab.arrived('/notes');
+
+  tab.stub('GET', '/api/v1/auth/me', { ...me, user: { ...me.user, access_scope: 'split_guest' } });
+  await tab.load('/budget');
+  assert.equal(await tapPush(tab, '/budget'), true, 'a guest of the shared expenses');
+
+  const out = await app({ signedIn: false });
+  await out.load('/login');
+  assert.equal(await tapPush(out, '/notes'), false, 'nobody is signed in');
+  assert.equal(await out.page.evaluate('location.pathname'), '/login');
+});
+
+/**
  * Scrolls the open page down, presses its own entry in the sidebar and tells whether the page stayed.
  * @param {Awaited<ReturnType<typeof openRouterApp>>} tab
  */
@@ -716,11 +782,11 @@ test('4b: a redrawn navigation works like the first one, and the rows of the pag
   const tab = await app();
   await tab.page.setViewport({ width: 1280, height: 600 });
   await tab.load('/housekeeping');
-  const redraw = () => tab.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
+  const redraw = () => tab.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
     const old = document.querySelector('.nav-sidebar__items [data-route="/housekeeping"]');
-    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
-    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+    shell.setModuleOrder(['housekeeping', 'tasks']);
+    shell.setModuleOrder(['tasks', 'housekeeping']);
     return old?.isConnected;
   });
   assert.equal(await redraw(), false, 'the entries were replaced');
@@ -728,10 +794,10 @@ test('4b: a redrawn navigation works like the first one, and the rows of the pag
 
   const overview = await app();
   await overview.load('/');
-  await overview.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
-    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
-    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+  await overview.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
+    shell.setModuleOrder(['housekeeping', 'tasks']);
+    shell.setModuleOrder(['tasks', 'housekeeping']);
   });
   await overview.page.$eval('main [data-route][data-object-kind="task"]', (row) => /** @type {HTMLElement} */ (row).click());
   await overview.until(`document.querySelector('${DIALOG}')`, 'the task over the overview');
@@ -778,10 +844,10 @@ test('4c: Back closes an open search first, the page behind it only with the nex
   const tab = await app({ device: 'mobile' });
   await tab.load('/tasks');
   await tab.go('/notes');
-  await tab.page.evaluate(() => {
+  await tab.page.evaluate(async () => {
     const w = /** @type {any} */ (window);
     w.__page = document.querySelector('main#main-content')?.firstElementChild;
-    w.yuvomi.openSearch();
+    (await import(/** @type {string} */ ('/shell/navigation.js'))).openSearch();
   });
   await tab.until(`document.querySelector('${PALETTE}')`, 'the search');
   await tab.page.evaluate('history.back()');
@@ -798,35 +864,76 @@ test('4c: Back closes an open search first, the page behind it only with the nex
 // 4d: the entry and its contract
 // ---------------------------------------------------------------------------
 
-test('4d: window.yuvomi and its old name window.oikos are one contract over the shell modules', async () => {
+/** The two functions third-party modules may count on (MODULES.md, "Talking to the app"). */
+const PROMISED = ['navigate', 'showToast'];
+
+test('4d: window.yuvomi and its old name window.oikos are one frozen object: two promised functions, the others warn', async () => {
   const tab = await app();
+  /** @type {string[]} */
+  const warnings = [];
+  tab.page.on('console', (msg) => { if (msg.text().includes('window.yuvomi.')) warnings.push(msg.text()); });
   await tab.load('/notes');
-  const contract = await tab.page.evaluate(`(async () => {
-    const [nav, mods, theme] = await Promise.all(['/shell/navigation.js', '/shell/modules.js', '/shell/theme.js'].map((p) => import(p)));
-    const shell = { ...nav, ...mods, ...theme };
+  await tab.go('/tasks');
+  await tab.go('/notes');
+  const contract = await tab.page.evaluate(() => {
+    const own = /** @type {any} */ (window).yuvomi;
     return {
-      alias: window.oikos === window.yuvomi,
-      names: Object.keys(window.yuvomi).sort(),
-      functions: Object.values(window.yuvomi).every((v) => typeof v === 'function'),
-      foreign: Object.keys(window.yuvomi).filter((k) => window.yuvomi[k] !== shell[k]).sort(),
-      registrars: Object.keys(window.yuvomi).filter((k) => /^register/.test(k)),
+      alias: /** @type {any} */ (window).oikos === own, frozen: Object.isFrozen(own), names: Object.keys(own).sort(),
+      functions: Object.values(own).every((v) => typeof v === 'function'),
     };
-  })()`);
+  });
+  // The names beside the promised two leave with RETIRED_GLOBALS_END (public/shell/module-app.ts).
   assert.deepEqual(contract, {
-    alias: true,
-    // Third-party modules call these by name; the list only grows (docs/SPEC.md).
+    alias: true, frozen: true, functions: true,
     names: ['applyTheme', 'clearSession', 'feedbackScope', 'invalidateModuleCounts', 'isModuleDisabled', 'moduleOrder', 'navigate',
       'openSearch', 'primeModuleCountsFrom', 'refreshThirdPartyModules', 'replacePageFab', 'restoreThemeColor', 'setDisabledModules',
       'setHiddenModules', 'setMobileNavOrder', 'setModuleOrder', 'setThemeColor', 'showToast', 'takeStartPreferences'],
-    functions: true,
-    foreign: ['feedbackScope', 'showToast'],
-    registrars: [],
   });
+  assert.deepEqual(warnings, [], 'the app itself uses none of the retired ones');
+  assert.equal(await tab.page.evaluate(() => /** @type {any} */ (window).oikos.isModuleDisabled('tasks')), false, 'a retired one still answers');
+  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.isModuleDisabled('tasks'));
+  assert.equal(warnings.length, 1, 'and says so once');
+});
+
+test('4d: the page of a third-party module gets context.app: it moves without a load, and its late success stays out of the next page', async () => {
+  const tab = await app();
+  const ENTRY = '/api/v1/modules/assets/app-probe/index.js';
+  tab.stub('GET', '/api/v1/modules', { data: [{
+    id: 'app-probe', name: 'Probe', version: '1.0.0', enabled: true, status: 'enabled', icon: 'box', accent: '#6366F1',
+    page: { composition: 'reading', width: 'reading', navigation: 'standard', responsive: 'standard' },
+    route: { path: '/m/app-probe', entry: ENTRY, style: null }, menu: { show: true, label: 'Probe', icon: 'box', order: 100 },
+  }] });
+  tab.stubScript(ENTRY, `export function render(container, context) {
+    window.__probe = context;
+    const title = document.createElement('h1');
+    title.textContent = 'Probe';
+    container.replaceChildren(title);
+  }`);
+  await tab.load('/m/app-probe');
+  const got = await tab.page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__sameDocument = true;
+    return { keys: Object.keys(w.__probe).sort(), app: Object.keys(w.__probe.app).sort(), frozen: Object.isFrozen(w.__probe.app) };
+  });
+  assert.deepEqual(got, { keys: ['app', 'page', 'signal', 'user'], app: PROMISED, frozen: true });
+
+  const toasts = () => tab.page.$$eval('.toast-container .toast', (all) => all.map((el) => el.textContent?.trim()));
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('In the module', 'success'));
+  assert.deepEqual(await toasts(), ['In the module']);
+
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).__probe.app.navigate('/notes'); });
+  await tab.until('location.pathname === "/notes" && !document.querySelector(".extension-page")', 'the notes instead of the module');
+  assert.equal(await tab.page.evaluate(() => /** @type {any} */ (window).__sameDocument), true, 'the app was not loaded again');
+  // One after the other: a new toast takes the place of the one before it and would hide it here.
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('Late success', 'success'));
+  assert.deepEqual(await toasts(), []);
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('Late error', 'danger'));
+  assert.deepEqual(await toasts(), ['Late error']);
 });
 
 /**
  * Puts the shell's own request for the counts into the hand of the case. On the overview the
- * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.js,
+ * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.ts,
  * refreshModuleCountsUnlessPageProvides). The page hands its answer over once the weather and
  * the preferences are there too; on a slow runner that took longer, and the shell asked a
  * second time, as it should (main and #3491 red, 22 Dec 2026). So this timer waits for
@@ -835,17 +942,8 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
  * @param {{ holdAnswer?: boolean }} [opts] `holdAnswer`: the first /dashboard, the one of the page, gets no answer
  */
 async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
+  const run = await holdTimers(tab, 1500);
   await tab.page.evaluateOnNewDocument((hold) => {
-    const win = /** @type {any} */ (window);
-    /** @type {Array<() => void>} */
-    const waiting = [];
-    const later = window.setTimeout;
-    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
-      if (ms !== 1500) return later(() => run(...args), ms);
-      waiting.push(() => run(...args));
-      return 0;
-    };
-    win.__runFallback = () => { const due = waiting.splice(0); for (const run of due) run(); return due.length; };
     if (!hold) return;
     const real = window.fetch;
     let first = true;
@@ -859,8 +957,7 @@ async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
   }, holdAnswer);
   /** Lets the shell look now, and gives a request time to leave. */
   return async function fallback() {
-    const due = await tab.page.evaluate('window.__runFallback()');
-    assert.ok(Number(due) > 0, 'the case is real: the shell had set its timer');
+    assert.ok(await run() > 0, 'the case is real: the shell had set its timer');
     await tab.page.evaluate('new Promise((r) => setTimeout(r, 300))');
   };
 }
@@ -896,4 +993,422 @@ test('4d: an overview without an answer leaves the shell to ask for its counts i
   assert.equal(countsAsked(asked), 1, 'the page asked and waits');
   await fallback();
   assert.equal(countsAsked(tab.takeRequests()), 1, 'now the shell asks, once');
+});
+
+// ---------------------------------------------------------------------------
+// One document belongs to one account: another one starts with a fresh page load
+// ---------------------------------------------------------------------------
+
+const LOGOUT = '.nav-account__logout';
+
+/** Another member of the household, as the server answers for it. */
+const OTHER = { id: 9902, username: 'bea', display_name: 'Bea Muster', role: 'member', access_scope: 'household' };
+
+/** @param {Awaited<ReturnType<typeof app>>} tab @param {string} path */
+const answerOf = (tab, path) => tab.page.evaluate(async (p) => (await fetch(`/api/v1${p}`)).json(), path);
+
+/**
+ * A tab of the signed-in account on the overview, marked so that a fresh load shows. The sessions
+ * are stubs: the one of the suite lives on.
+ */
+async function sharedTab() {
+  const tab = await app();
+  // The tour would open over the overview.
+  await tab.page.evaluateOnNewDocument(() => { try { localStorage.setItem('yuvomi-onboarded', '1'); } catch { /* opaque origin */ } });
+  await tab.load('/');
+  const me = await answerOf(tab, '/auth/me');
+  await mark(tab);
+  return { tab, me };
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const mark = (tab) => tab.page.evaluate(() => { /** @type {any} */ (window).__sameDocument = true; });
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+const sameDocument = (tab) => tab.page.evaluate(() => /** @type {any} */ (window).__sameDocument === true);
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+function noSession(tab) {
+  tab.stub('GET', '/api/v1/auth/me', { error: 'Not authenticated.', code: 401 }, 401);
+}
+
+/** The form of the sign-in page stands. @param {Awaited<ReturnType<typeof app>>} tab */
+async function onSignIn(tab) {
+  await tab.until("location.pathname === '/login' && document.querySelector('#username')?.checkVisibility()", 'the sign-in page');
+}
+
+/** @param {Awaited<ReturnType<typeof app>>} tab */
+async function signOut(tab) {
+  tab.stub('POST', '/api/v1/auth/logout', { ok: true });
+  await tab.page.waitForSelector('.nav-sidebar__account-trigger', { visible: true });
+  await tab.page.click('.nav-sidebar__account-trigger');
+  await tab.page.waitForSelector(LOGOUT, { visible: true });
+  await tab.page.click(LOGOUT);
+  await tab.until(`document.querySelector('${DIALOG}')`, 'the question');
+  noSession(tab);
+  await clickPastDeadTime(tab.page, `${DIALOG} #confirm-modal-ok`);
+  await onSignIn(tab);
+}
+
+/** The session ends by itself: the next request of the page is refused. @param {Awaited<ReturnType<typeof app>>} tab */
+async function sessionEnds(tab) {
+  noSession(tab);
+  tab.stub('GET', '/api/v1/notes', { error: 'Not authenticated.', code: 401 }, 401);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/notes'); });
+  await onSignIn(tab);
+  tab.takeErrors(); // the refused request, as the browser logs it
+  tab.stub('GET', '/api/v1/notes', { data: [] }); // refused once, not for whoever signs in next
+}
+
+/**
+ * Whose session the server knows from here on.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {any} me the answer of `/auth/me` @param {object} [user]
+ */
+function sessionOf(tab, me, user) {
+  const answer = user ? { ...me, user: { ...me.user, ...user } } : me;
+  tab.stub('GET', '/api/v1/auth/me', answer);
+  tab.stub('POST', '/api/v1/auth/login', answer);
+  return answer;
+}
+
+/** Types name and password. @param {Awaited<ReturnType<typeof app>>} tab */
+async function fillIn(tab) {
+  await tab.page.waitForSelector('#username', { visible: true });
+  await tab.page.type('#username', 'bea');
+  await tab.page.type('#password', 'a-password');
+}
+
+/** Types name and password and sends the form. @param {Awaited<ReturnType<typeof app>>} tab */
+async function signIn(tab) {
+  await fillIn(tab);
+  await tab.page.keyboard.press('Enter');
+}
+
+/**
+ * Where a button stands. Asked before the form is sent: while a document is on its way, the browser
+ * answers no question about the page, but clicks and keys still reach it.
+ * @param {Awaited<ReturnType<typeof app>>} tab @param {string} selector
+ */
+const centre = (tab, selector) => tab.page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+
+/** The text of the page. @param {Awaited<ReturnType<typeof app>>} tab */
+const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.textContent ?? '');
+
+/** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
+const LATE_PAGES = [
+  {
+    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+  },
+  {
+    path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],
+    /** @param {any} real @param {number} which */
+    body: (real, which) => ({ ...real, data: [{ ...real.data[0], id: 9000 + which, has_photo: false, family_avatar_data: null, name: ['Adawert', 'Beawert'][which], display_name: ['Adawert', 'Beawert'][which], first_name: '', last_name: ['Adawert', 'Beawert'][which] }] }),
+  },
+];
+
+for (const { path, asks, texts, body } of LATE_PAGES) {
+  test(`account: what was still loading on ${path} for one account never shows for the next`, async () => {
+    const { tab, me } = await sharedTab();
+    const real = await answerOf(tab, asks);
+    // Contacts opens the first one beside the list on a wide screen, and asks for it by itself.
+    for (const which of [0, 1]) tab.stub('GET', `/api/v1${asks}/${9000 + which}`, { data: body(real, which).data[0] });
+    const first = tab.hold('GET', `/api/v1${asks}`);
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !first.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(first.asked() > 0, 'the page of the first account asks');
+    await signOut(tab);
+    sessionOf(tab, me, OTHER);
+    const second = tab.hold('GET', `/api/v1${asks}`);
+    await signIn(tab);
+    // The address is '/' before the load begins, with the sign-in page still in sight: until the
+    // document has changed, that counts as an arrival.
+    await tab.until('!window.__sameDocument', 'a fresh load');
+    await tab.arrived('/');
+    await tab.page.evaluate((target) => { void /** @type {any} */ (window).yuvomi.navigate(target); }, path);
+    await tab.until(`location.pathname === ${JSON.stringify(path)}`, `the address ${path}`);
+    for (let i = 0; i < 100 && !second.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.ok(second.asked() > 0, 'the page of the second account asks');
+    await second.answer(body(real, 1));
+    await tab.until(`document.querySelector('main#main-content')?.textContent.includes(${JSON.stringify(texts[1])})`, 'the value of the second account');
+    // Asked in the document of the first account: a fresh load cancelled it, nobody takes it.
+    await first.answer(body(real, 0));
+    await new Promise((r) => { setTimeout(r, 500); });
+    const text = await pageText(tab);
+    assert.ok(!text.includes(texts[0]), 'nothing of the first account');
+    assert.ok(text.includes(texts[1]), 'the second account keeps its own');
+  });
+}
+
+for (const [way, leave, before] of /** @type {const} */ ([['signing out', signOut, '/'], ['the end of the session', sessionEnds, '/notes']])) {
+  test(`account: after ${way} another account starts with a fresh load, the same one does not`, async () => {
+    const { tab, me } = await sharedTab();
+    await leave(tab);
+    sessionOf(tab, me);
+    await signIn(tab);
+    await tab.arrived('/');
+    assert.equal(await sameDocument(tab), true, 'the same account goes on in the page it had');
+    await leave(tab);
+    sessionOf(tab, me, OTHER);
+    await signIn(tab);
+    await tab.until('!window.__sameDocument', 'a fresh load');
+    await tab.arrived('/');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'the account row names the new account');
+    // The addresses of the first account are still behind Back. They belong to the new document as
+    // well: no browser brings the old one back from its cache.
+    await mark(tab);
+    await tab.page.goBack();
+    await tab.arrived(before);
+    assert.equal(await sameDocument(tab), true, 'Back stays in the new document');
+    assert.ok((await tab.read('.nav-sidebar__account-trigger')).some((el) => /Bea Muster/.test(`${el.text} ${el.label}`)), 'Back stays with the new account');
+  });
+}
+
+test('account: signed in elsewhere as another account, the tab left on the sign-in page starts afresh', async () => {
+  const { tab, me } = await sharedTab();
+  await sessionEnds(tab);
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/tasks'); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/tasks');
+});
+
+test('account: the first sign-in of a page loads nothing twice', async () => {
+  const { tab, me } = await sharedTab();
+  noSession(tab);
+  await tab.load('/login');
+  await mark(tab);
+  sessionOf(tab, me, OTHER);
+  await signIn(tab);
+  await tab.arrived('/');
+  assert.equal(await sameDocument(tab), true);
+});
+
+test('account: a start from the stored state of one account gives way to the session of another', async () => {
+  const { tab, me } = await sharedTab();
+  const dialogs = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { dialogs.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.load('/settings/personal/account?from=menu');
+  await mark(tab);
+  // Unsaved input of the first account: neither kept nor asked about.
+  const field = 'main#main-content form input[type="text"]:not([readonly]):not([disabled])';
+  await tab.page.waitForSelector(field, { visible: true });
+  await tab.page.type(field, 'x');
+  sessionOf(tab, me, OTHER);
+  await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+  await tab.until('!window.__sameDocument', 'a fresh load');
+  await tab.arrived('/settings/personal/account');
+  assert.equal(await tab.page.evaluate('location.search'), '?from=menu', 'the address keeps its query');
+  assert.deepEqual(dialogs, [], 'no question of the browser');
+});
+
+/**
+ * A page of the first account from the stored state, and the moment before the fresh load stands
+ * still once another account is confirmed: the offline cache hangs and its deadline waits for the
+ * case. The page still answers then, which it does not while the new document is on its way.
+ * @param {string} path
+ */
+async function heldHandover(path) {
+  const { tab, me } = await sharedTab();
+  const asked = /** @type {string[]} */ ([]);
+  tab.page.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
+  tab.stub('GET', '/api/v1/auth/me', { ...me, offlineSnapshot: true });
+  await tab.page.evaluateOnNewDocument(() => { CacheStorage.prototype.keys = () => new Promise(() => {}); });
+  const deadline = await holdTimers(tab, 2000);
+  await tab.load(path);
+  await mark(tab);
+  return {
+    tab,
+    async confirmOther() {
+      sessionOf(tab, me, OTHER);
+      await tab.page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await tab.until('document.querySelector("#app").inert', 'the old page gives way');
+    },
+    openLayers: () => tab.page.$$eval('dialog[open], [popover]:popover-open', (all) => all.length),
+    /** @param {string} lands */
+    async finish(lands) {
+      await deadline();
+      await tab.until('!window.__sameDocument', 'a fresh load');
+      await tab.arrived(lands);
+      assert.deepEqual(asked, [], 'no question of the browser');
+    },
+  };
+}
+
+test('account: a dialog the first account left open is gone before the next one could save it', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/notes');
+  tab.stub('POST', '/api/v1/notes', { data: { id: 9001 } }, 201);
+  await tab.press('n');
+  const title = `${DIALOG} #note-title`;
+  await tab.page.waitForSelector(title, { visible: true });
+  await tab.page.type(`${DIALOG} #note-content`, 'Adawert');
+  await tab.page.type(title, 'Adawert');
+  const save = await centre(tab, `${DIALOG} #note-modal-save`);
+  await confirmOther();
+  tab.takeRequests();
+  const left = await openLayers();
+  await tab.page.keyboard.press('Enter');
+  await tab.page.mouse.click(save.x, save.y);
+  await new Promise((r) => { setTimeout(r, 200); });
+  const sent = tab.takeRequests().filter((r) => !r.startsWith('GET '));
+  assert.deepEqual({ left, sent }, { left: 0, sent: [] }, 'nothing open is left, neither click nor Enter saves');
+  await finish('/notes');
+});
+
+test('account: a dialog the first account was still waiting for never opens', async () => {
+  const { tab, confirmOther, openLayers, finish } = await heldHandover('/');
+  const categories = tab.hold('GET', '/api/v1/notes/categories');
+  await tab.page.click('#fab-main');
+  await tab.page.waitForSelector('[data-new-route="/notes"]', { visible: true });
+  await tab.page.click('[data-new-route="/notes"]');
+  for (let i = 0; i < 100 && !categories.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(categories.asked() > 0, 'the dialog waits for its answer');
+  await confirmOther();
+  assert.ok(await categories.answer({ data: [], meta: {} }) > 0, 'the old page still takes the answer');
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await openLayers(), 0);
+  await finish('/');
+});
+
+test('account: a page the first account was on the way to is not drawn any more', async () => {
+  const { tab, confirmOther, finish } = await heldHandover('/notes');
+  const style = tab.hold('GET', '/styles/contacts.css');
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).yuvomi.navigate('/contacts'); });
+  for (let i = 0; i < 100 && !style.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(style.asked() > 0, 'the page is loading');
+  await confirmOther();
+  await style.pass();
+  await new Promise((r) => { setTimeout(r, 500); });
+  assert.equal(await tab.page.$eval('#app', (el) => el.children.length), 0, 'nothing of the first account comes back');
+  await finish('/contacts');
+});
+
+/** The three ways to sign in on the page; `go` sends, and returns where its button stands. */
+const WAYS = [
+  {
+    name: 'password', sends: '/api/v1/auth/login',
+    /** @param {Awaited<ReturnType<typeof app>>} tab */
+    async go(tab) {
+      await fillIn(tab);
+      const at = await centre(tab, '#auth-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'second factor', sends: '/api/v1/auth/2fa/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/login', { twoFactorRequired: true, recoveryAvailable: false });
+      tab.stub('POST', '/api/v1/auth/2fa/verify', answer);
+      await signIn(tab);
+      await tab.page.waitForSelector('#two-factor-code');
+      await tab.page.type('#two-factor-code', '123456');
+      const at = await centre(tab, '#two-factor-btn');
+      await tab.page.keyboard.press('Enter');
+      return at;
+    },
+  },
+  {
+    name: 'passkey', sends: '/api/v1/auth/passkeys/login/verify',
+    /** @param {Awaited<ReturnType<typeof app>>} tab @param {object} answer */
+    async go(tab, answer) {
+      tab.stub('POST', '/api/v1/auth/passkeys/login/options', { data: { challenge: 'AAAA' } });
+      tab.stub('POST', '/api/v1/auth/passkeys/login/verify', answer);
+      await tab.page.evaluate(() => {
+        const bytes = new Uint8Array([1]).buffer;
+        navigator.credentials.get = async () => /** @type {any} */ ({
+          id: 'AQ', rawId: bytes, type: 'public-key', getClientExtensionResults: () => ({}),
+          response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: null },
+        });
+      });
+      await tab.page.waitForSelector('#passkey-login:not([disabled])', { visible: true });
+      const at = await centre(tab, '#passkey-login');
+      await tab.page.click('#passkey-login');
+      return at;
+    },
+  },
+];
+
+for (const { name, sends, go } of WAYS) {
+  test(`account: until the fresh page stands, the sign-in page sends nothing again (${name})`, async () => {
+    const { tab, me } = await sharedTab();
+    if (name === 'passkey') tab.stub('GET', '/api/v1/auth/passkeys/config', { data: { enabled: true, login_enabled: true } });
+    await signOut(tab);
+    const answer = sessionOf(tab, me, OTHER);
+    const page = tab.hold('GET', '/');
+    const at = await go(tab, answer);
+    for (let i = 0; i < 100 && !page.asked(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    assert.equal(page.asked(), 1, 'the fresh page is asked for');
+    tab.takeRequests();
+    await tab.page.mouse.click(at.x, at.y);
+    await tab.page.keyboard.press('Enter');
+    await new Promise((r) => { setTimeout(r, 200); });
+    assert.deepEqual(tab.takeRequests().filter((r) => r === `POST ${sends}` || r.startsWith('POST /api/v1/auth/')), [], 'neither click nor Enter sends');
+    await page.pass();
+    await tab.until('!window.__sameDocument', 'the fresh page');
+    await tab.arrived('/');
+  });
+}
+
+// #3737: rotating from landscape back to portrait on a later bottom-nav tab must not widen the
+// layout viewport or leave Blink zoomed out while the tab indicator still sits at its landscape x.
+test('4b: rotating back from landscape to portrait keeps the mobile viewport at scale 1 (#3737)', async () => {
+  const portrait = { width: 412, height: 915, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const landscape = { width: 915, height: 412, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
+  const measure = () => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    scale: window.visualViewport?.scale ?? 1,
+    navOverflowX: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowX : null;
+    })(),
+    navOverflowY: (() => {
+      const nav = document.querySelector('.nav-bottom');
+      return nav ? getComputedStyle(nav).overflowY : null;
+    })(),
+  });
+
+  for (const route of ['/tasks', '/settings']) {
+    const tab = await app({ device: 'mobile' });
+    await tab.page.setViewport(portrait);
+    await tab.load(route);
+    // Ensure the indicator has been positioned at the portrait tab before rotating.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.dataset.placed === "1" && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator on ${route}`,
+    );
+
+    await tab.page.setViewport(landscape);
+    // Wait until the indicator moves past the portrait width in landscape so the test actually
+    // exercises the transient overflow condition on rotation back to portrait.
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right > 412); })()',
+      `the landscape tab indicator past 412px on ${route}`,
+    );
+
+    await tab.page.setViewport(portrait);
+    const immediate = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: immediate.innerWidth, scrollWidth: immediate.scrollWidth, scale: immediate.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: rotating back to portrait must not expand scrollWidth or zoom out`,
+    );
+    assert.equal(immediate.navOverflowX, 'clip', `${route}: .nav-bottom clips horizontal overflow`);
+    assert.equal(immediate.navOverflowY, 'visible', `${route}: .nav-bottom keeps vertical shadows unclipped`);
+
+    await tab.until(
+      '(() => { const i = document.querySelector(".nav-bottom__indicator"); return Boolean(i && i.getBoundingClientRect().right <= 412); })()',
+      `the portrait tab indicator to settle on ${route}`,
+    );
+    const settled = await tab.page.evaluate(measure);
+    assert.deepEqual(
+      { innerWidth: settled.innerWidth, scrollWidth: settled.scrollWidth, scale: settled.scale },
+      { innerWidth: 412, scrollWidth: 412, scale: 1 },
+      `${route}: settled portrait viewport stays at scale 1`,
+    );
+  }
 });

@@ -14,12 +14,12 @@ import { wirePeriodSwipe } from '/utils/period-swipe.ts';
 import { openNewSplitExpense } from '/pages/split-expenses/index.ts';
 import { openSubscriptionModal } from '/pages/subscriptions/index.ts';
 import { openAddPlan } from '../plans.ts';
-import { parseLocalDateKey, todayKey } from '/shared/date.ts';
+import { todayKey } from '/shared/date.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { tabCaps, writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
-import { currentMonth, stepAnchor, addMonths, anchorForMonth, reportPeriodLabel, formatMonthLabel } from '../format.ts';
+import { currentMonth, stepAnchor, addMonths, anchorForMonth, reportPeriodLabel, formatMonthLabel, monthOfDay, periodRangeText, reportRangeText } from '../format.ts';
 import { loadMonth, requestedMonth, reloadMonth } from '../data.ts';
 import { menuRadio } from '../views/ledger-tools.ts';
 import { openLoanModal } from '../dialogs/loan-save.ts';
@@ -42,7 +42,7 @@ type TargetEvent = Event & { target: any; currentTarget: any };
  * statt Quelltext zu lesen.
  */
 export function monthNav(): Markup {
-  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
+  // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.ts).
   // Links/Rechts blaettern am Stepper (wirePeriodArrowKeys); die Knoepfe sagen es an.
   const keys = periodArrowKeys();
   return html`${foreign(periodStepperHtml({
@@ -133,10 +133,10 @@ export function syncStatsRange(): void {
 function reportShowsToday() {
   const today = todayKey();
   if (state.range === 'year') {
-    return parseLocalDateKey(state.reportAnchor).getFullYear() === parseLocalDateKey(today).getFullYear();
+    return monthOfDay(state.reportAnchor).slice(0, 4) === monthOfDay(today).slice(0, 4);
   }
   if (state.range === 'month') {
-    return state.reportAnchor.slice(0, 7) === currentMonth();
+    return monthOfDay(state.reportAnchor) === currentMonth();
   }
   // Woche: die Grenzen meldet der Server (onPeriod), erst dann ist Containment
   // pruefbar. Bis dahin (erster Bildaufbau) faellt es auf Ankergleichheit
@@ -183,7 +183,7 @@ export function resetSessionFilters(target: BudgetPageState): void {
 const bodyEl = (): HTMLElement => budgetMod._container!.querySelector<HTMLElement>('#budget-body')!;
 
 // `swap: false` setzt der Wisch, der sein eigenes Hereingleiten mitbringt
-// (utils/period-swipe.js) - kein zweiter Uebergang darueber.
+// (utils/period-swipe.ts) - kein zweiter Uebergang darueber.
 // Liefert, ob der Schritt GEZEICHNET hat: ein ueberholter laesst das alte
 // Panel stehen, und der Wisch darf es dann nicht hereingleiten lassen.
 export async function stepPeriod(dir: number, { swap = true }: { swap?: boolean } = {}): Promise<boolean> {
@@ -247,7 +247,7 @@ export async function changeTab(id: string, { direction = 0 }: { direction?: num
   // Neuaufbau desselben Reiters (Filter, Speichern) nicht.
   swapContent(budgetMod._container!.querySelector('#budget-body'), budgetHooks.renderBody!, { direction });
   if (prev === 'reports' && id !== 'reports') {
-    const ym = state.reportAnchor.slice(0, 7);
+    const ym = monthOfDay(state.reportAnchor);
     if (ym !== requestedMonth()) {
       await loadMonth(ym);
       if (state.activeTab === id) budgetHooks.renderBody!();
@@ -282,7 +282,7 @@ export function wireNav(): void {
   // Tab: Budget und Plan rechnen in Monaten, die Berichte in ihrer gewählten
   // Auflösung. Vorher trugen die Berichte einen zweiten Stepper im Panel.
   // Der neue Zeitraum kommt von der Seite, zu der man blaettert (swapPeriod,
-  // utils/period-stepper.js) - vorher ein harter Schnitt.
+  // utils/period-stepper.ts) - vorher ein harter Schnitt.
   // WISCHEN BLAETTERT DEN ZEITRAUM WIE IM KALENDER (R17, Bewegung): auf den
   // Reitern mit Zeitachse (`TAB_CAPS.month`: Budget, Plan, Berichte) holt ein
   // waagerechter Wisch den naechsten bzw. vorigen Zeitraum - derselbe Stepper
@@ -311,7 +311,7 @@ export function wireNav(): void {
       budgetHooks.renderBody!();
     },
   });
-  // Die gleitende Auswahl-Kapsel (utils/segment-indicator.js) - dieselbe
+  // Die gleitende Auswahl-Kapsel (utils/segment-indicator.ts) - dieselbe
   // Bewegung wie jede Segment- und Tab-Leiste der App (Kanon, Runde 7 D8).
   // Beide Leisten leben im Kopf und ueberstehen jeden Tabwechsel; die Kapsel
   // folgt dem Aktiv-Wechsel von wireTablist selbst.
@@ -338,7 +338,7 @@ export function wireNav(): void {
   findPageFab('fab-new-budget')!.addEventListener('click', addHandler);
   // Geteilte Tablist-Verhaltensschicht (Klick + Pfeiltasten/Home/End + Roving-
   // Tabindex + ARIA) — dieselbe Grammatik wie Rewards/Haushaltshilfe statt einer
-  // modul-eigenen Nachbildung (utils/tablist.js). wireTablist malt den aktiven
+  // modul-eigenen Nachbildung (utils/tablist.ts). wireTablist malt den aktiven
   // Tab (sub-tab--active/aria/tabindex); renderBody übernimmt nur noch den Inhalt.
   budgetMod._tablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')!, {
     activeId: state.activeTab,
@@ -358,9 +358,18 @@ export function updateLabel(): void {
   // Die Kurzform fuer die Titelzeile mobil (layout.css, `--period-inline`):
   // neben dem Large Title bleiben dem Label rund 96px, „September 2026"
   // braucht 128. Nur der Monat hat eine; Jahr und Woche stehen wie sie sind.
-  const ym = reports ? (state.range === 'month' ? state.reportAnchor.slice(0, 7) : null) : state.month;
+  const ym = reports ? (state.range === 'month' ? monthOfDay(state.reportAnchor) : null) : state.month;
   const [y, m] = ym ? ym.split('-') : [];
   lbl.setAttribute('data-short', ym ? formatMonthYear(y, m, { month: 'short' }) : lbl.textContent);
+  // The days behind the name stand under it, off the calendar month (#2063).
+  const range = reports ? reportRangeText() : periodRangeText(state.month);
+  if (range) {
+    const line = document.createElement('span');
+    line.className = 'budget-nav__days';
+    line.textContent = range;
+    // The space keeps name and days two words where the label is read aloud.
+    lbl.append(' ', line);
+  }
 }
 
 // --------------------------------------------------------

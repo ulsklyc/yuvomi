@@ -23,11 +23,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import vm from 'node:vm';
 import { appSources, readAppSource } from './app-sources.js';
+import { FakeDocument } from './fake-dom.js';
+import { createPageFab, setPageFabAction } from '../public/utils/fab.ts';
 
 const ROOT       = fileURLToPath(new URL('../', import.meta.url));
-const PUBLIC_DIR = path.join(ROOT, 'public');
-const BUNDLE     = path.join(PUBLIC_DIR, 'lucide.min.js');
+const BUNDLE     = path.join(ROOT, 'node_modules/lucide/dist/umd/lucide.min.js');
 
 /**
  * Die Icons, die das Bundle kennt.
@@ -48,17 +50,10 @@ const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.s
 /**
  * Alle benutzten Icon-Namen samt Fundstelle.
  *
- * Drei Schreibweisen: das Attribut im Markup, die `icon:`-Eigenschaft der
+ * Zwei Schreibweisen: das Attribut im Markup und die `icon:`-Eigenschaft der
  * datengetriebenen Listen (Modul-Registry, Gesundheits-Reiter, Formatierungs-
- * leiste), die spaeter genau dieses Attribut bauen - und die Vorschlagsreihe
- * der Symbolauswahl (#873).
- *
- * DIE DRITTE STEHT HIER, WEIL DER GUARD SIE SONST NICHT SAEHE. `SUGGESTIONS`
- * in components/icon-picker.ts ist eine nackte Liste von Zeichenketten: kein
- * `data-lucide`, kein `icon:`, also fuer die beiden Muster darueber unsichtbar.
- * Ein Lucide-Update, das einen dieser Namen fallen laesst, haette eine leere
- * Kachel im Raster hinterlassen - und der Guard waere gruen geblieben, weil er
- * die Liste nie gelesen hat.
+ * leiste), die spaeter genau dieses Attribut bauen. Die Vorschlagsreihe der
+ * Symbolauswahl (#873) misst test-icon-picker-request.js am gerufenen Dialog.
  */
 function usedIcons() {
   const used = new Map();
@@ -70,22 +65,8 @@ function usedIcons() {
     const src = readAppSource(file);
     for (const m of src.matchAll(/data-lucide="([a-z0-9-]+)"/g)) add(m[1], file);
     for (const m of src.matchAll(/\bicon:\s*['"]([a-z0-9-]+)['"]/g)) add(m[1], file);
-    for (const name of suggestionNames(src)) add(name, file);
   }
   return used;
-}
-
-/**
- * Die Namen aus einem `const SUGGESTIONS = [...]`-Block.
- *
- * Ueber den Block und nicht ueber jede Zeichenkette der Datei: `'film'` ist ein
- * Icon-Name, `'input'` ein Selektor, und ein Muster, das beide einsammelt,
- * meldete lauter Fehlalarme.
- */
-function suggestionNames(src) {
-  const block = src.match(/const SUGGESTIONS = \[([\s\S]*?)\];/);
-  if (!block) return [];
-  return [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
 }
 
 test('das Bundle wird ueberhaupt gelesen', () => {
@@ -98,14 +79,11 @@ test('das Bundle wird ueberhaupt gelesen', () => {
   }
 });
 
-test('es werden ueberhaupt Icon-Namen gefunden', () => {
-  const used = usedIcons();
-  assert.ok(used.size > 100, `nur ${used.size} benutzte Namen gefunden - greift die Suche noch?`);
-});
-
 test('jeder benutzte Icon-Name steht im gebuendelten Lucide', () => {
   const icons   = bundledIcons();
-  const missing = [...usedIcons()]
+  const used    = usedIcons();
+  assert.ok(used.size > 100, `nur ${used.size} benutzte Namen gefunden - greift die Suche noch?`);
+  const missing = [...used]
     .filter(([name]) => !icons.has(toPascal(name)))
     .map(([name, files]) => `${name} (${[...files].join(', ')})`);
 
@@ -113,4 +91,89 @@ test('jeder benutzte Icon-Name steht im gebuendelten Lucide', () => {
     'Diese Namen kennt das gebuendelte Lucide nicht. Der Knopf bleibt ohne Icon, ohne dass\n'
     + 'etwas bricht. Entweder einen vorhandenen Namen waehlen oder das Bundle erneuern -\n'
     + 'aber dann diesen Guard erneut laufen lassen, weil ein Update Altnamen fallen laesst.');
+});
+
+// ------------------------------------------------------------------
+// Der Seiten-FAB bringt sein Zeichen fertig mit (#3415)
+// ------------------------------------------------------------------
+
+/**
+ * The bundle and lucide-scope.js as index.html loads them, on a fresh document.
+ * @param {() => void} run
+ */
+function withLucide(run) {
+  const before = { window: globalThis.window, document: globalThis.document, lucide: globalThis.lucide };
+  Object.assign(globalThis, { window: globalThis, document: new FakeDocument() });
+  try {
+    for (const file of [BUNDLE, path.join(ROOT, 'public/lucide-scope.js')]) {
+      vm.runInThisContext(readFileSync(file, 'utf8'), { filename: file });
+    }
+    run();
+  } finally {
+    Object.assign(globalThis, before);
+  }
+}
+
+/**
+ * A drawn glyph as data: tag, attributes, children.
+ * @param {Element} el
+ * @returns {{ tag: string, attrs: Record<string, string | null>, children: unknown[] }}
+ */
+function shape(el) {
+  return {
+    tag: el.tagName.toLowerCase(),
+    attrs: Object.fromEntries(el.getAttributeNames().sort().map((name) => [name, el.getAttribute(name)])),
+    children: [...el.children].map(shape),
+  };
+}
+
+/**
+ * What `createIcons` draws from the placeholder the FAB used to carry.
+ * @param {string} name
+ */
+function drawnByCreateIcons(name) {
+  const holder = document.createElement('button');
+  const i = document.createElement('i');
+  i.dataset.lucide = name;
+  i.setAttribute('aria-hidden', 'true');
+  holder.appendChild(i);
+  // lucide-scope.js reads `node.attributes`, which the fake DOM does not carry.
+  Object.defineProperty(i, 'attributes', { get: () => i.getAttributeNames().map((n) => ({ name: n, value: i.getAttribute(n) })) });
+  window.lucide.createIcons({ el: holder });
+  return shape(holder.children[0]);
+}
+
+test('createPageFab liefert den Knopf mit gezeichnetem Zeichen, wie createIcons es zeichnet', () => {
+  withLucide(() => {
+    assert.deepEqual([...createPageFab().children].map(shape), [drawnByCreateIcons('plus')]);
+    assert.deepEqual([...createPageFab({ icon: 'calendar-plus' }).children].map(shape), [drawnByCreateIcons('calendar-plus')]);
+  });
+});
+
+test('ein spaeterer Zeichenwechsel am FAB zeichnet das neue Zeichen', () => {
+  withLucide(() => {
+    const fab = createPageFab({ id: 'x-fab' });
+    const word = document.createElement('span');
+    word.className = 'toolbar-new-btn__label';
+    fab.appendChild(word);
+
+    setPageFabAction(fab, { icon: 'gift', label: 'Bonus' });
+    assert.deepEqual([...fab.children].map(shape), [drawnByCreateIcons('gift'), shape(word)]);
+
+    setPageFabAction(fab, { label: 'Bonus' });
+    assert.deepEqual(shape(fab.children[0]), drawnByCreateIcons('gift'), 'ohne icon bleibt das Zeichen');
+  });
+});
+
+test('ohne Lucide traegt der FAB den Platzhalter, den updateNav() nachzeichnet', () => {
+  const before = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window: {}, document: new FakeDocument() });
+  try {
+    const nav = document.createElement('div');
+    nav.appendChild(createPageFab({ icon: 'calendar-plus' }));
+    // The router's selector: it draws only the `<i>` placeholders.
+    assert.deepEqual([...nav.querySelectorAll('i[data-lucide]')].map((i) => i.getAttribute('data-lucide')), ['calendar-plus']);
+  } finally {
+    Object.assign(globalThis, before);
+  }
 });

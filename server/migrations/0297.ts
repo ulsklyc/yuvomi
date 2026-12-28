@@ -1,28 +1,17 @@
 export default {
-    version: 297,
-    description: 'CalDAV: a failed sync is visible, not just in the server log (#3530)',
-    up: `
-      -- CardDAV has had this since migration 93 (carddav_accounts.last_error,
-      -- carddav_accounts.last_error_at); CalDAV had no such column, so a sync
-      -- that started failing after a password change on the server kept
-      -- showing "Connected" and the last successful date, with a success
-      -- toast on every manual "Sync now" - the only trace was a log line.
-      -- NULL: the account's last run was clean.
-      --
-      -- EVENTS AND REMINDERS GET THEIR OWN COLUMNS, not one shared pair: both
-      -- run on the same schedule against the same server, and a clean run of
-      -- one direction cleared the still-standing error of the other.
-      -- _reason/_params hold the case (CASE_PARAMS, #1909; built by
-      -- classifyCaldavFailure(), server/services/caldav-outcome.js) for the
-      -- translated sentence; _error keeps the raw text for the log and the
-      -- API, as CardDAV and the recipe providers (migration 255) already do.
-      ALTER TABLE caldav_accounts ADD COLUMN last_sync_error TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_sync_error_reason TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_sync_error_params TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_sync_error_at TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_reminders_error TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_reminders_error_reason TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_reminders_error_params TEXT;
-      ALTER TABLE caldav_accounts ADD COLUMN last_reminders_error_at TEXT;
-    `,
-  };
+  version: 297,
+  description: 'pantry: batch version column for optimistic concurrency (#3388)',
+  // OPTIMISTIC CONCURRENCY FOR PATCH /api/v1/pantry/:id (#3388).
+  // The stepper writes an absolute quantity; a late PATCH arriving after a
+  // timeout or a parked outbox step facing an ABA sequence on another device
+  // cannot be caught by the client alone. Every write to a batch (PUT, PATCH,
+  // take, take/undo, shopping import merge/undo, recipe take/undo) increments
+  // `version` by 1 in SQL so `PATCH` with `expected_version` refuses stale
+  // writes with 409 and the current batch.
+  up(db: import('../authorize/index.ts').Database) {
+    const cols = db.prepare('PRAGMA table_info(pantry_items)').all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'version')) {
+      db.exec('ALTER TABLE pantry_items ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+    }
+  },
+};

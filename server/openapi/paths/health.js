@@ -2,21 +2,18 @@ import { op, idParam, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIME_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
+  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
   SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
 } from '../../services/health-fields.js';
-import {
-  BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
-  TEST_RESULT_VALUES,
-} from '../../../public/shared/health-cycle.js';
+import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/shared/health-cycle.js,
+// (server/services/health-fields.js, public/shared/health-cycle/,
 // public/shared/vital-units.ts), nie als Abschrift.
 // ---------------------------------------------------------------------------
 
@@ -127,7 +124,7 @@ const PERSON_QUERY = {
  */
 const boundQuery = (name, column) => ({
   name, in: 'query', required: false, schema: { type: 'string' },
-  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`. ${QUERY_NOTE}`,
+  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`.${name === 'to' && column.endsWith('_at') ? ' A bare day sorts before every time of that day; `YYYY-MM-DD~` takes the whole day in.' : ''} ${QUERY_NOTE}`,
 });
 /** @param {string} column */
 const boundQueries = (column) => [boundQuery('from', column), boundQuery('to', column)];
@@ -198,6 +195,7 @@ const MED_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
   active: flag('Taken currently; left out on create: active. Until #2810 an invalid value on create became the default silently.'),
+  end_date: { ...OPTIONAL_DAY, description: 'Last day of intake (`YYYY-MM-DD`, household calendar; a past day is allowed): no doses or reminders after it. `null` or `""` means no end. Independent of `active`; a schedule\'s own `end_date` still applies, the earlier one wins.' },
   prn: flag('As-needed medication; left out on create: not as-needed. Until #2810 an invalid value on create became the default silently.'),
   min_interval_hours: number(`As-needed: the least gap between two doses in hours, above 0 and at most ${MAX_INTERVAL_HOURS}.`, { exclusiveMinimum: 0, maximum: MAX_INTERVAL_HOURS }),
   prn_dose_qty: number('As-needed: the dose, not negative.', { minimum: 0 }),
@@ -455,7 +453,15 @@ const CYCLE_IMPORT_RESPONSES = {
 function healthRecordPaths() {
   return {
     '/api/v1/health/vitals': {
-      get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
+      get: checked({
+        summary: 'List vital measurements',
+        tag: 'Health',
+        params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at'), {
+          name: 'latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 },
+          description: `Answer only the newest readings, this many of every type, plus those between \`from\` and \`to\` when one of the two is given. The answer then also holds \`unit_counts\`: \`{ type, unit, count }\` over all readings the other filters match, whatever \`from\` and \`to\` say. ${QUERY_NOTE}`,
+        }],
+        description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).',
+      }),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
@@ -508,6 +514,18 @@ function healthRecordPaths() {
           },
         }),
         description: 'Body: { scheduled_at?, schedule_id?, status, taken_at?, dose_qty?, note?, stock_deduct? }; `status` is required (#2810), `null` stands for `pending`. Only a `taken` entry keeps `taken_at`: sent alongside `pending` or `skipped`, it is dropped and stored as null. `stock_deduct` (not negative) lowers the recorded stock in the same transaction as the log entry, never below 0, and only for a `taken` entry; a medication without recorded stock keeps none (#2069). One entry per planned occurrence: when an entry for the same `schedule_id` and `scheduled_at` exists, it is updated and the answer is `200`, and stock is deducted only when it turns `taken`; when it leaves `taken`, what its booking took off (`stock_deducted`) goes back onto the stock (#3176). Such a repeat replaces `status` (up to v2.93 a left-out one was `pending` and reset a taken entry; now it is a 400 with `reason: validation` and `fields`) and `taken_at`; a left-out `taken_at` keeps the stored time of an entry that stays `taken`, a left-out `dose_qty` or `note` keeps the stored one, and a left-out `stock_deduct` deducts nothing. Send an `Idempotency-Key` to retry an as-needed dose safely. The answer carries `stock_deducted`: what actually came off the stock (0 without recorded stock or with stock at or below 0, less than asked when the stock ran out, never negative) - the amount the entry keeps as `stock_deducted` (#3176) and `POST /logs/{id}/undo` credits back. Two fields share the name: `data.stock_deducted` is the booking stored on the entry (what is still off the stock for it, `null` when it is not taken or was booked before #3176), the top-level `stock_deducted` is what this one request took off (0 for a repeat that books nothing).' + TAKEN_NOW + WALL_CLOCK_INPUT,
+      }),
+    },
+    '/api/v1/health/logs': {
+      get: checked({
+        summary: 'Page through the dose log of all medications',
+        tag: 'Health',
+        params: [
+          PERSON_QUERY,
+          { name: 'before', in: 'query', required: false, schema: { type: 'string', pattern: '^[0-9T :-]{1,16}_[0-9]+$' }, description: `The \`next_cursor\` of the page before: entries older than it. ${QUERY_NOTE}` },
+          { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `Entries per page, 20 without it. ${QUERY_NOTE}` },
+        ],
+        description: 'Newest first, by the time of the entry (planned, else taken, else created), over the medications the caller may read (same scope as `GET /medications`, applied to every page). Answers `{ data, next_cursor }`; `next_cursor` is `null` on the last page (#2879). Each entry carries `missed`: true for a planned dose still `pending` after its day in the household time zone, false for today\'s, for entries without a planned time and for a time before the medication or schedule existed, after the medication\'s `end_date` or outside the schedule\'s dates.',
       }),
     },
     '/api/v1/health/logs/{id}': {
@@ -773,6 +791,9 @@ function healthPreventionAndNutritionPaths() {
     '/api/v1/health/nutrition/entries': {
       get: checked({ summary: 'List logged nutrition entries', tag: 'Health', params: [PERSON_QUERY, ...DAY_QUERIES, { name: 'meal_type', in: 'query', required: false, schema: { type: 'string', enum: [...MEAL_TYPES] }, description: `Only this meal. ${QUERY_NOTE}` }], description: 'Scoped to the viewer; `?user_id=` filters to a family member (their `all`-visible rows, or every row if the viewer is a caregiver for that person). `from`/`to` compare the DATE part of `consumed_at`, which is household wall-clock time rather than an instant.' }),
       post: checked({ summary: 'Log a nutrition entry', tag: 'Health', stateChanging: true, requestBody: body({ required: ['title', 'consumed_at'], properties: { ...nutritionEntryFields(), user_id: OWNER } }), description: 'The eight nutrients are stored as VALUES, never as a reference to a recipe: editing a recipe next month must not rewrite what somebody ate last week (docs/DECISIONS.md entry 8). A nutrient left out stays null ("not stated") and is not zero. Without `visibility` the row takes the OWNER\'s default, not the caller\'s.' }),
+    },
+    '/api/v1/health/nutrition/entries/from-recipe': {
+      post: checked({ summary: 'Log portions of a recipe as eaten', tag: 'Health', stateChanging: true, requestBody: body({ required: ['recipe_id', 'portions', 'consumed_at'], properties: { recipe_id: { type: 'integer', minimum: 1, description: 'The recipe that was eaten.' }, portions: { type: 'number', minimum: 0.01, maximum: MAX_LOG_PORTIONS, description: 'How many portions were eaten; fractions such as 1.5 are fine.' }, consumed_at: wallClock, meal_type: oneOf(MEAL_TYPES, 'The meal; `null` or left out means none.', { nullable: true }), user_id: OWNER } }), description: 'Writes one intake entry: the recipe title, and each per-portion value of the recipe times `portions` (a value the recipe does not state stays null, 0 stays 0). The numbers are COPIED: editing or deleting the recipe later does not change the entry. The visibility is the OWNER\'s default. Needs write access to `health` and read access to `meals` (403 otherwise, for the recipe with `reason: cross_module_access`). 404 `recipes_recipe_not_found`; 400 `health_nutrition_recipe_no_servings` for a recipe without a number of portions; 400 when a product exceeds ' + MAX_NUTRIENT + '.' }),
     },
     '/api/v1/health/nutrition/entries/{id}': {
       patch: checked({ summary: 'Update a nutrition entry', tag: 'Health', params: [NUTRITION_ENTRY_ID], stateChanging: true, requestBody: body({ properties: nutritionEntryFields({ create: false }) }), description: 'Only the fields present are changed. Sending a nutrient as null clears it back to "not stated"; sending 0 states zero.' + WALL_CLOCK_INPUT }),

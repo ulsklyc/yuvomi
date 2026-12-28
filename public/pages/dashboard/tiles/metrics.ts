@@ -176,7 +176,7 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
         return {
           id, route, icon: widgetIcon('rewards'), label: t('nav.rewards'),
           value: t('dashboard.metricPoints', { count: Number(own.balance) || 0 }),
-          note: rewardGoalLabel(own.balance, r.catalog),
+          note: rewardGoalLabel(own.balance, r.catalog, own.goal_id),
         };
       }
       // Die Zahl offener Freigaben steht an GENAU EINER Stelle: im
@@ -379,8 +379,9 @@ export function selectMetricTiles(data: MetricsData, currency: string, shown = n
     .slice(0, METRIC_TILE_COUNT);
 
   // Weniger als zwei Kacheln sind keine Kachelreihe, sondern eine einsame
-  // Karte - dann traegt das Modul-Widget die Zahl besser.
-  return tiles.length < 2 ? [] : tiles;
+  // Karte - dann traegt das Modul-Widget die Zahl besser. Die geteilten
+  // Ausgaben haben keines: ihre offene Forderung steht auch allein.
+  return tiles.length > 1 || tiles[0]?.id === 'split-expenses' ? tiles : [];
 }
 
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,

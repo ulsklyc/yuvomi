@@ -1,73 +1,82 @@
 /**
- * Modul: CalDAV - das Ergebnis eines Kontos je Sync-Richtung
- * Zweck: Termin-Sync (caldav-sync/run.js) und Reminder-Sync
- *        (caldav-reminders-sync.js) schreiben beide auf dieselbe Kontozeile,
- *        aber seit Migration 297 in eigene Spalten (#3530): ein sauberer Lauf
- *        der einen Richtung darf den noch stehenden Fehler der anderen nicht
- *        loeschen - genau das tat die gemeinsame Spalte vorher.
- * Abhaengigkeiten: server/utils/http.js (remoteFailure)
+ * Module: CalDAV - how the last run of a direction ended for an account (#3530)
+ * Purpose: the event sync (caldav-sync/run.js) and the reminder sync
+ *          (caldav-reminders-sync.js) run against the same account, each with its
+ *          own columns: a clean run of one leaves the failure of the other.
+ * Dependencies: server/utils/http.js (remoteFailure)
  */
 import { createLogger } from '../logger.js';
 import { remoteFailure } from '../utils/http.js';
 
 const log = createLogger('CalDAV');
 
-/** Dieselbe Deckelung wie bei CardDAV (`last_error`). */
-const MAX_SYNC_ERROR_LENGTH = 500;
+/** @typedef {{ reason: string, params?: { status: number } }} SyncFailure  the case, never the text of the server: it carries its address (#1909) */
+/** @typedef {'sync'|'reminders'} Direction */
+/** @typedef {{ id: number, name: string } & SyncFailure} FailedAccount */
+
+/** One calendar or list could not be fetched; the rest of the account went through. @type {SyncFailure} */
+export const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
+
+/** The server names no collection although some are selected: an incomplete answer. @type {SyncFailure} */
+export const NOTHING_LISTED = { reason: 'caldav_no_calendars' };
 
 /**
- * Eine Kalender- oder Listenantwort liess sich fuer dieses eine Objekt nicht
- * lesen, der Rest des Kontos aber schon (#3530): kein Verbindungsfehler im
- * Sinn von remoteFailure() (der Lauf selbst ist nicht gescheitert), sondern
- * genau dieser eine, fehlende Teil. Eigener Satz (friendly-error.ts), weil
- * "die Verbindung schlug fehl" hier falsch waere.
- */
-export const CALDAV_CALENDAR_UNREADABLE = 'caldav_sync_calendar_unreadable';
-
-/**
- * Der Fall eines gescheiterten Laufs (#1909): die Klasse der Verbindung
- * (remoteFailure(), server/utils/http.js) - oder, wenn die keine erkennt
- * (ein lokaler Fehler, die Datenbank statt des Servers), kein Fall: die Karte
- * sagt dann ihren allgemeinen Satz (errorSentence()-Vorgabe).
+ * The case of a failed run. An error of this server (the database) is none of
+ * the remote ones and gets the general case.
  * @param {unknown} err
- * @returns {{ reason: string, params?: { status: number } } | null}
+ * @returns {SyncFailure}
  */
-export function classifyCaldavFailure(err) {
+export function syncFailureOf(err) {
   const failure = remoteFailure(err);
-  if (!failure) return null;
-  return { reason: failure.reason, ...(failure.params && { params: failure.params }) };
+  if (!failure) return { reason: 'caldav_sync_failed' };
+  return failure.params ? { reason: failure.reason, params: failure.params } : { reason: failure.reason };
 }
 
-/** Spalten je Richtung - nie aus einer Variablen gebaut, damit jede Abfrage ein Literal bleibt. */
-const STATEMENTS = {
-  sync: `UPDATE caldav_accounts
-         SET last_sync_error = ?, last_sync_error_reason = ?, last_sync_error_params = ?, last_sync_error_at = ?
-         WHERE id = ?`,
-  reminders: `UPDATE caldav_accounts
-         SET last_reminders_error = ?, last_reminders_error_reason = ?, last_reminders_error_params = ?, last_reminders_error_at = ?
-         WHERE id = ?`,
+// Written out per direction, so that no column name comes from a variable.
+const RECORD = {
+  sync: 'UPDATE caldav_accounts SET last_sync_error_reason = ?, last_sync_error_params = ?, last_sync_error_at = ? WHERE id = ?',
+  reminders: 'UPDATE caldav_accounts SET last_reminders_error_reason = ?, last_reminders_error_params = ?, last_reminders_error_at = ? WHERE id = ?',
 };
 
 /**
- * Haelt fest, wie der letzte Lauf EINER Richtung fuer dieses Konto ausging
- * (#3530). NULL heisst "zuletzt lief alles durch" und muss deshalb aktiv
- * gesetzt werden, sonst bliebe ein behobener Fehler stehen.
+ * Keeps how the run of one direction ended; `null` clears an earlier failure.
  * @param {any} conn
  * @param {number} accountId
- * @param {'sync'|'reminders'} direction
- * @param {Error|string|null} error
- * @param {{ reason: string, params?: object } | null} [failure]
+ * @param {Direction} direction
+ * @param {SyncFailure | null} failure
  */
-export function recordCaldavOutcome(conn, accountId, direction, error, failure = null) {
+export function recordOutcome(conn, accountId, direction, failure) {
   try {
-    const message = error
-      ? String(error instanceof Error ? error.message : error).slice(0, MAX_SYNC_ERROR_LENGTH)
-      : null;
-    conn.prepare(STATEMENTS[direction]).run(
-      message, failure?.reason ?? null, failure?.params ? JSON.stringify(failure.params) : null,
-      message ? new Date().toISOString() : null, accountId
+    conn.prepare(RECORD[direction]).run(
+      failure?.reason ?? null, failure?.params ? JSON.stringify(failure.params) : null,
+      failure ? new Date().toISOString() : null, accountId,
     );
   } catch (err) {
-    log.error(`Failed to record ${direction} outcome for account ${accountId}:`, /** @type {any} */ (err)?.message);
+    log.error(`Failed to record the ${direction} outcome of account ${accountId}:`, /** @type {any} */ (err)?.message);
   }
+}
+
+/**
+ * Keeps the outcome of one account of a run and notes a failure for the answer.
+ * @param {any} conn
+ * @param {{ id: number, name: string }} account
+ * @param {Direction} direction
+ * @param {SyncFailure | null} failure
+ * @param {FailedAccount[]} failed
+ */
+export function settleOutcome(conn, account, direction, failure, failed) {
+  recordOutcome(conn, account.id, direction, failure);
+  if (failure) failed.push({ id: account.id, name: account.name, ...failure });
+}
+
+/**
+ * The three fields as the routes answer them.
+ * @param {any} row  a row of caldav_accounts
+ * @param {Direction} direction
+ */
+export function outcomeFields(row, direction) {
+  const [reason, params, at] = direction === 'sync'
+    ? [row.last_sync_error_reason, row.last_sync_error_params, row.last_sync_error_at]
+    : [row.last_reminders_error_reason, row.last_reminders_error_params, row.last_reminders_error_at];
+  return { lastErrorReason: reason ?? null, lastErrorParams: params ? JSON.parse(params) : null, lastErrorAt: at ?? null };
 }

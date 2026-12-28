@@ -1,5 +1,8 @@
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
+import { draw, elementsOf } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import {
   createInlineError,
@@ -7,7 +10,7 @@ import {
   createSettingRow,
   createStatusSummary,
 } from '/settings/components.ts';
-import { withBusy } from '/utils/ux.js';
+import { withBusy } from '/utils/tactile.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
@@ -18,7 +21,7 @@ type CaldavAccount = {
   name: string;
   caldavUrl: string | null;
   lastSync: string | null;
-  lastError?: string | null;
+  /** How the reminder run ended; the account itself carries the outcome of the calendar run. */
   lastErrorReason?: string | null;
   lastErrorParams?: unknown;
 };
@@ -73,13 +76,8 @@ function isICloudAccount(url: string | null | undefined) {
   return host === 'icloud.com' || host.endsWith('.icloud.com');
 }
 
-function showToast(message: string, tone = 'default') {
-  window.yuvomi?.showToast(message, tone);
-}
-
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.pageSyncReminders')}</h2>
       <div class="settings-card">
@@ -95,6 +93,13 @@ function renderPage(container: HTMLElement) {
   `);
 }
 
+type ListPatch = { enabled?: boolean; targetModule?: string; defaultAssigneeUserIds?: number[] };
+
+/** Schreibt eine Eigenschaft der Liste; jede Stelle der Zeile speichert fuer sich. */
+function patchList(account: CaldavAccount, list: ReminderList, change: ListPatch) {
+  return api.patch(`/calendar/caldav/accounts/${account.id}/reminder-lists`, { listUrl: list.listUrl, ...change });
+}
+
 /**
  * Die Standard-Personen einer Liste (#1221): wer eine neu eingelesene Aufgabe
  * aus ihr bekommt. Derselbe Knopf wie in der Kalenderzeile (assignee-menu.js),
@@ -107,10 +112,7 @@ function buildListAssigneeMenu(account: CaldavAccount, list: ReminderList, host:
     host,
     triggerClass: 'form-input caldav-reminder-assignees',
     save: async (ids) => {
-      await api.patch(`/calendar/caldav/accounts/${account.id}/reminder-lists`, {
-        listUrl: list.listUrl,
-        defaultAssigneeUserIds: ids,
-      });
+      await patchList(account, list, { defaultAssigneeUserIds: ids });
       list.defaultAssigneeUserIds = ids;
     },
     onSaved: () => showToast(t('settings.reminderMapUpdated'), 'success'),
@@ -120,64 +122,29 @@ function buildListAssigneeMenu(account: CaldavAccount, list: ReminderList, host:
   return trigger;
 }
 
-function buildTargetSelect(account: CaldavAccount, list: ReminderList) {
-  const select = document.createElement('select');
-  select.className = 'form-input caldav-reminder-module';
-
-  const tasksOption = document.createElement('option');
-  tasksOption.value = 'tasks';
-  tasksOption.textContent = t('settings.caldavReminderMapTasks');
-  tasksOption.selected = list.targetModule === 'tasks';
-
-  const shoppingOption = document.createElement('option');
-  shoppingOption.value = 'shopping';
-  shoppingOption.textContent = t('settings.caldavReminderMapShopping');
-  shoppingOption.selected = list.targetModule === 'shopping';
-
-  select.append(tasksOption, shoppingOption);
-
-  select.addEventListener('change', async () => {
+function buildReminderRow(account: CaldavAccount, list: ReminderList) {
+  const chooseModule = async () => {
     const previous = list.targetModule;
     select.disabled = true;
     try {
-      await api.patch(`/calendar/caldav/accounts/${account.id}/reminder-lists`, {
-        listUrl: list.listUrl,
-        targetModule: select.value,
-      });
+      const saved = await patchList(account, list, { targetModule: select.value });
       list.targetModule = select.value;
-      select.dispatchEvent(new CustomEvent('reminder-module-changed', { bubbles: true }));
-      showToast(t('settings.reminderMapUpdated'), 'success');
+      assignees.hidden = list.targetModule !== 'tasks';
+      // Eintraege des alten Moduls bleiben, gleichen aber nicht mehr ab (#3111).
+      showToast(t(saved?.data?.released > 0 ? 'settings.reminderMapReleased' : 'settings.reminderMapUpdated'), 'success');
     } catch (err) {
       select.value = previous ?? 'tasks';
       showToast(errorSentence(err), 'danger');
     } finally {
       select.disabled = false;
     }
-  });
+  };
 
-  return select;
-}
-
-function buildReminderRow(account: CaldavAccount, list: ReminderList) {
-  const wrapper = document.createElement('div');
-  wrapper.className = 'caldav-reminder-item';
-
-  const toggle = document.createElement('input');
-  toggle.type = 'checkbox';
-  toggle.className = 'caldav-reminder-checkbox';
-  toggle.checked = Boolean(list.enabled);
-
-  const select = buildTargetSelect(account, list);
-
-  toggle.addEventListener('change', async () => {
+  const switchList = async () => {
     const enabled = toggle.checked;
     await withBusy(toggle, async () => {
       try {
-        await api.patch(`/calendar/caldav/accounts/${account.id}/reminder-lists`, {
-          listUrl: list.listUrl,
-          enabled,
-          targetModule: select.value,
-        });
+        await patchList(account, list, { enabled, targetModule: select.value });
         list.enabled = enabled;
         showToast(
           enabled ? t('settings.reminderListEnabled') : t('settings.reminderListDisabled'),
@@ -188,7 +155,11 @@ function buildReminderRow(account: CaldavAccount, list: ReminderList) {
         showToast(errorSentence(err), 'danger');
       }
     });
-  });
+  };
+
+  const [toggle] = elementsOf(html`<input type="checkbox" class="caldav-reminder-checkbox" .checked=${Boolean(list.enabled)} @change=${switchList}>`) as HTMLInputElement[];
+  // Vergibt dem Schalter seine id, auf die sich der Hinweis unten bezieht.
+  const row = createSettingRow({ label: list.listName, control: toggle });
 
   // Nur lesbar geteilt (#1840): die Liste wird gelesen, aber nicht als Ziel
   // neuer Aufgaben angeboten; was schon auf den Upload hierher wartet, nennt
@@ -198,30 +169,23 @@ function buildReminderRow(account: CaldavAccount, list: ReminderList) {
       ? t('settings.reminderListReadOnlyWaiting', { count: list.waitingUploads! })
       : t('settings.reminderListReadOnly'))
     : '';
-  const row = createSettingRow({
-    label: list.listName,
-    control: toggle,
-  });
+  const noteId = `${toggle.id}-read-only`;
+  if (readOnlyNote) toggle.setAttribute('aria-describedby', noteId);
+
+  const [select] = elementsOf(html`<select class="form-input caldav-reminder-module" @change=${chooseModule}
+    ><option value="tasks" .selected=${list.targetModule === 'tasks'}>${t('settings.caldavReminderMapTasks')}</option
+    ><option value="shopping" .selected=${list.targetModule === 'shopping'}>${t('settings.caldavReminderMapShopping')}</option
+  ></select>`) as HTMLSelectElement[];
+  // Das Menue legt seine Flaeche selbst in die Zeile, vor die Bedienelemente.
+  const [wrapper] = elementsOf(html`<div class="caldav-reminder-item"></div>`);
   const assignees = buildListAssigneeMenu(account, list, wrapper);
-  wrapper.addEventListener('reminder-module-changed', () => {
-    assignees.hidden = list.targetModule !== 'tasks';
-  });
-  wrapper.append(row, select, assignees);
-  if (readOnlyNote) {
-    const note = document.createElement('p');
-    note.className = 'caldav-calendar-source caldav-reminder-note';
-    note.id = `${toggle.id}-read-only`;
-    note.textContent = readOnlyNote;
-    toggle.setAttribute('aria-describedby', note.id);
-    wrapper.appendChild(note);
-  }
+  draw(wrapper, html`${row}${select}${assignees}${readOnlyNote
+    ? html`<p class="caldav-calendar-source caldav-reminder-note" id="${noteId}">${readOnlyNote}</p>`
+    : nothing}`, 'beforeend');
   return wrapper;
 }
 
-function renderAccount(container: HTMLElement, account: CaldavAccount, reminderLists: ReminderList[], refresh: () => Promise<void>) {
-  const card = document.createElement('article');
-  card.className = 'caldav-account-item';
-
+function accountCard(account: CaldavAccount, reminderLists: ReminderList[], refresh: () => Promise<void>): HTMLElement {
   // listAccounts() liefert camelCase (caldavUrl/lastSync), nicht die Roh-Spalten.
   const details: string[] = [];
   if (account.caldavUrl) details.push(account.caldavUrl);
@@ -230,75 +194,79 @@ function renderAccount(container: HTMLElement, account: CaldavAccount, reminderL
   }));
   details.push(lastSyncDetail(account.lastSync));
 
-  const summary = createStatusSummary({
-    title: account.name,
-    status: account.lastError ? t('settings.syncPartiallyFailed')
-      : (account.lastSync ? t('settings.connected') : t('settings.notConnected')),
-    details,
-    tone: account.lastError ? 'danger' : (account.lastSync ? 'success' : 'neutral'),
-  });
-  card.appendChild(summary);
-  // Eigene Spalten seit Migration 297 (#3530): der Fehler DIESER Richtung, nicht
-  // der des Termin-Sync (sync-calendar.ts) - ein eingeordneter Fall statt des
-  // rohen Servertexts (mit Adresse darin), wie bei den Rezeptdiensten.
-  if (account.lastError) {
-    const statusEl = summary.querySelector('.settings-status-summary__status');
-    const message = account.lastErrorReason
-      ? errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'common.errorGeneric')
-      : t('settings.syncErrorDetail', { error: account.lastError });
-    const inlineError = createInlineError(message);
-    if (statusEl) statusEl.insertAdjacentElement('afterend', inlineError);
-    else card.appendChild(inlineError);
-  }
-
-  if (isICloudAccount(account.caldavUrl)) {
-    const note = document.createElement('p');
-    note.className = 'settings-card-description caldav-reminder-note';
-    note.textContent = t('settings.caldavRemindersAppleNote');
-    card.appendChild(note);
-  }
-
-  const list = document.createElement('div');
-  list.className = 'caldav-calendars-list';
-  if (reminderLists.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'settings-card-description';
-    empty.textContent = t('settings.caldavRemindersEmpty');
-    list.appendChild(empty);
-  } else {
-    for (const reminderList of reminderLists) {
-      list.appendChild(buildReminderRow(account, reminderList));
-    }
-  }
-  card.appendChild(list);
-
-  const actions = document.createElement('div');
-  actions.className = 'caldav-account-actions';
-
-  const refreshBtn = document.createElement('button');
-  refreshBtn.type = 'button';
-  refreshBtn.className = 'btn btn--secondary btn--sm';
-  refreshBtn.textContent = t('settings.caldavRefreshReminders');
-  refreshBtn.addEventListener('click', async () => {
-    refreshBtn.disabled = true;
+  const readAgain = async (event: Event) => {
+    // `currentTarget` is gone after the first await.
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
     try {
       await api.get(`/calendar/caldav/accounts/${account.id}/reminder-lists?refresh=true`);
       showToast(t('settings.reminderListsRefreshed'), 'success');
       await refresh();
     } catch (err) {
       showToast(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'), 'danger');
-      refreshBtn.disabled = false;
+      button.disabled = false;
     }
-  });
-  actions.appendChild(refreshBtn);
+  };
 
-  card.appendChild(actions);
-  container.appendChild(card);
+  const summary = createStatusSummary({
+    title: account.name,
+    status: account.lastErrorReason ? t('settings.syncPartiallyFailed')
+      : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    details,
+    tone: account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+  });
+  if (account.lastErrorReason) {
+    summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
+      errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'settings.reminderSyncFailed'),
+    ));
+  }
+
+  const [card] = elementsOf(html`<article class="caldav-account-item"
+    >${summary}${isICloudAccount(account.caldavUrl)
+      ? html`<p class="settings-card-description caldav-reminder-note">${t('settings.caldavRemindersAppleNote')}</p>`
+      : nothing
+    }<div class="caldav-calendars-list"
+      >${reminderLists.length === 0
+        ? html`<p class="settings-card-description">${t('settings.caldavRemindersEmpty')}</p>`
+        : reminderLists.map((list) => buildReminderRow(account, list))
+    }</div
+    ><div class="caldav-account-actions"
+      ><button type="button" class="btn btn--secondary btn--sm" @click=${readAgain}>${t('settings.caldavRefreshReminders')}</button></div
+  ></article>`);
+  return card;
 }
+
+/** Die Karte eines Kontos, dessen Listen nicht zu lesen sind. */
+function unreachableCard(account: CaldavAccount, err: unknown): HTMLElement {
+  // Der erste Abruf eines Kontos fragt den CalDAV-Server selbst nach seinen
+  // Listen (getReminderLists, #617): eine Absage ist dann seine Antwort,
+  // wie beim Aktualisieren-Knopf (#1909).
+  const [card] = elementsOf(html`<div class="caldav-account-item"
+    >${createStatusSummary({
+      title: account.name,
+      status: t('settings.notConnected'),
+      details: [lastSyncDetail(account.lastSync)],
+      tone: 'warning',
+    })}${createInlineError(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'))
+  }</div>`);
+  return card;
+}
+
+/**
+ * The number of the latest load per list (#3625). Saving, syncing and reading the
+ * remote server all reload the list, and two of them can overlap: the load that
+ * started last draws, an earlier one stops at its next answer and draws nothing,
+ * neither cards nor a failure. Counted per list element, so that a late reload of
+ * a sheet already left takes nothing from the one that is open.
+ */
+const latestLoad = new WeakMap<HTMLElement, number>();
 
 async function loadAccounts(container: HTMLElement) {
   const listEl = container.querySelector<HTMLElement>('#reminders-accounts');
   if (!listEl) return;
+  const load = (latestLoad.get(listEl) ?? 0) + 1;
+  latestLoad.set(listEl, load);
+  const overtaken = () => latestLoad.get(listEl) !== load;
   listEl.replaceChildren();
 
   const reload = () => loadAccounts(container);
@@ -308,61 +276,44 @@ async function loadAccounts(container: HTMLElement) {
     const res = await api.get('/calendar/caldav/accounts');
     accounts = res.data || [];
   } catch (err) {
-    listEl.appendChild(createRetryState({
+    if (overtaken()) return;
+    listEl.append(createRetryState({
       message: loadErrorSentence(err) ?? t('settings.caldavConnectionFailed'),
       onRetry: reload,
     }));
     return;
   }
 
-  // #3530: eigene Spalten seit Migration 297 - der Fehler DIESER Richtung
-  // steht nicht mehr an /caldav/accounts (das ist der des Termin-Sync).
-  try {
-    const statusRes = await api.get('/calendar/caldav/reminders/status');
-    const byId = new Map<number, CaldavAccount>(
-      (statusRes.data?.accounts || []).map((a: CaldavAccount) => [a.id, a])
-    );
-    for (const account of accounts) {
-      const reminderStatus = byId.get(account.id);
-      account.lastError = reminderStatus?.lastError ?? null;
-      account.lastErrorReason = reminderStatus?.lastErrorReason ?? null;
-      account.lastErrorParams = reminderStatus?.lastErrorParams ?? null;
-    }
-  } catch {
-    // Ohne den Status bleibt lastError leer - besser als der falsche
-    // (der des Termin-Sync, siehe oben).
-  }
+  if (overtaken()) return;
 
   if (accounts.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'form-hint';
-    empty.textContent = t('settings.caldavEmptyState');
-    listEl.appendChild(empty);
+    draw(listEl, html`<p class="form-hint">${t('settings.caldavEmptyState')}</p>`, 'beforeend');
     return;
   }
 
+  // `/caldav/accounts` tells how the calendar run ended; this page shows its own (#3530).
+  // Without an answer it claims no failure.
+  const outcomes: CaldavAccount[] = await api.get('/calendar/caldav/reminders/status')
+    .then((res) => res.data?.accounts ?? [], () => []);
+  if (overtaken()) return;
   for (const account of accounts) {
-    let reminderLists: ReminderList[] = [];
+    const outcome = outcomes.find(({ id }) => id === account.id);
+    account.lastErrorReason = outcome?.lastErrorReason ?? null;
+    account.lastErrorParams = outcome?.lastErrorParams;
+  }
+
+  for (const account of accounts) {
+    let reminderLists: ReminderList[];
     try {
       const remindersRes = await api.get(`/calendar/caldav/accounts/${account.id}/reminder-lists`);
       reminderLists = remindersRes.data || [];
     } catch (err) {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'caldav-account-item';
-      wrapper.appendChild(createStatusSummary({
-        title: account.name,
-        status: t('settings.notConnected'),
-        details: [lastSyncDetail(account.lastSync)],
-        tone: 'warning',
-      }));
-      // Der erste Abruf eines Kontos fragt den CalDAV-Server selbst nach seinen
-      // Listen (getReminderLists, #617): eine Absage ist dann seine Antwort,
-      // wie beim Aktualisieren-Knopf (#1909).
-      wrapper.appendChild(createInlineError(errorSentenceWithDetail(err, 'settings.connectionFailedDetail')));
-      listEl.appendChild(wrapper);
+      if (overtaken()) return;
+      listEl.append(unreachableCard(account, err));
       continue;
     }
-    renderAccount(listEl, account, reminderLists, reload);
+    if (overtaken()) return;
+    listEl.append(accountCard(account, reminderLists, reload));
   }
 }
 
@@ -373,14 +324,9 @@ function bindSyncButton(container: HTMLElement) {
     syncBtn.disabled = true;
     try {
       const res = await api.post('/calendar/caldav/reminders/sync');
-      // Ein 2xx heisst noch nicht "alle Konten liefen durch" (#3530) - ein
-      // falsches Passwort scheitert bei jedem Lauf, zeigte bisher aber
-      // trotzdem den gruenen Toast.
-      if (res.data?.failedAccounts?.length) {
-        showToast(t('settings.syncPartiallyFailed'), 'danger');
-      } else {
-        showToast(t('settings.reminderSyncSuccess'), 'success');
-      }
+      // The run answers 200 even when an account failed (#3530); the card says which and why.
+      if (res.data?.failedAccounts?.length) showToast(t('settings.reminderSyncFailed'), 'danger');
+      else showToast(t('settings.reminderSyncSuccess'), 'success');
       await reloadAfterSave(() => loadAccounts(container));
     } catch (err) {
       showToast(errorSentence(err, 'settings.reminderSyncFailed'), 'danger');
@@ -395,5 +341,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   renderPage(container);
   bindSyncButton(container);
   await loadAccounts(container);
-  window.lucide?.createIcons({ el: container });
 }

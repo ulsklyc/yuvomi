@@ -24,6 +24,7 @@
  *   series-scope.ts
  *   event-save.ts
  *   event-delete.ts
+ *   event-duplicate.ts
  *   event-form.ts
  *   detail.ts
  *   period-title.ts
@@ -37,6 +38,8 @@
  *   views/month.ts
  *   views/week.ts
  *   views/day.ts
+ *   views/blocks.ts
+ *   views/people.ts
  *   views/period-swipe.ts
  *   sidebar.ts
  *   views/dispatch.ts
@@ -57,12 +60,14 @@ import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { todayKey } from '/shared/timezone.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
+import { keepPlace } from '/utils/keep-place.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
-import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
+import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers, reloadForView, reloadRangeQuietly } from './data.ts';
 import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
@@ -79,6 +84,17 @@ calHooks.renderToolbar = renderToolbar;
 // --------------------------------------------------------
 // Entry Point
 // --------------------------------------------------------
+
+/** The range on screen again because another device changed it (#2994). False: ask again. */
+async function refreshVisibleRange(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
+  const { from, to } = getRangeForView(state.view, state.cursor!);
+  // A step to another range is still loading: that load is newer.
+  if (from !== state.rangeFrom || to !== state.rangeTo) return false;
+  if (!await reloadRangeQuietly(from, to, interrupted)) return false;
+  _neighborData.clear();
+  await keepPlace(container, renderView);
+  return true;
+}
 
 export async function render(container: HTMLElement, { user, signal }: { user?: CalendarViewer | null; signal?: AbortSignal } = {}): Promise<void> {
   calState._container = container;
@@ -97,7 +113,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     <div class="calendar-page app-page app-page--full${sidebarWanted() ? ' has-cal-sidebar' : ''}" id="calendar-page" data-composition="full">
       ${/* DER KOPF STEHT SCHON VOR DEN DATEN, samt Aktions-Slot: die Shell
             dockt den FAB direkt nach dem synchronen Teil an (adoptPageFab in
-            router.js) und findet ihn danach nur noch in der Shell-Ebene, nicht
+            shell/router/fab-dock.ts) und findet ihn danach nur noch in der Shell-Ebene, nicht
             mehr in der Seite. Ohne Slot in diesem Moment blieb er am Desktop
             schwebend (gemessen 2026-09-27: x=1360, unten rechts). Den vollen
             Kopf baut renderToolbar() nach dem Laden und haengt den
@@ -155,6 +171,17 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
+  // What another device changes (#2994), tasks included: the calendar draws
+  // them. Started before the first load; busy until the page stands.
+  let ready = false;
+  if (signal) {
+    startLiveRefresh({
+      areas: ['calendar', 'tasks'],
+      signal,
+      isBusy: () => !ready || calState.searchActive,
+      refresh: (interrupted) => refreshVisibleRange(container, interrupted),
+    });
+  }
   const toolbarEl = container.querySelector<HTMLElement>('#cal-toolbar')!;
   renderToolbar();
   toolbarEl.inert = true;
@@ -198,10 +225,13 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
     api.get('/preferences').catch(() => ({ data: {} })),
     api.get('/documents/meta/options').catch(() => ({ data: {} })),
   ]);
-  toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
+  // Der Zeitraum oben rechnet mit dem Wochenstart, den erst die Praeferenzen
+  // kennen. Weicht er ab, wird nachgeladen, bevor etwas gezeichnet ist (#3870).
+  await reloadForView();
+  toolbarEl.inert = false;
   restoreLayers();
-  state.wasteVisibleTypeIds = restoreWasteTypeFilter();
+  state.wasteVisibleTypeIds = restoreWasteTypeFilter(user?.id);
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;
   // wer die Chips bewusst gewaehlt hat, behaelt sie.
   state.scheduleDisplay = localStorage.getItem(SCHEDULE_DISPLAY_KEY) === 'compact' ? 'compact' : 'blocks';
@@ -211,7 +241,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
-  state.people = restorePeopleFilter(state.users);
+  state.people = restorePeopleFilter(state.users, state.user?.id);
   state.hiddenSources = restoreHiddenSources(state.user?.id);
 
   calState._miniMonth = null;
@@ -221,10 +251,11 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   renderToolbar();
   renderView();
   bodyEl.removeAttribute('aria-busy');
+  ready = true;
 
   findPageFab('fab-new-event')?.addEventListener('click', () => openEventModal({ mode: 'create', date: newEventDate() }));
 
-  // Wischen zwischen Zeitraeumen (utils/period-swipe.js). Monat, Woche und Tag
+  // Wischen zwischen Zeitraeumen (utils/period-swipe.ts). Monat, Woche und Tag
   // sind Zeitraeume mit Nachbarn; die Agenda ist eine fortlaufende Liste, die
   // senkrecht gelesen wird, und die Suche hat gar keinen Zeitraum. Die
   // Pfeilknoepfe bleiben der Weg fuer Tastatur und Maus.
@@ -252,7 +283,8 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"][data-date="${CSS.escape(targetDate)}"]`)
       ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"]`);
 
-    if (chip) {
+    // A day block folds entries behind "+N": a hidden chip anchors nothing.
+    if (chip && !chip.hidden) {
       chip.scrollIntoView({ block: 'center', behavior: 'instant' });
       // In der Agenda mit Detailspalte: der Link WAEHLT den Termin aus, statt
       // ein Popover neben die Spalte zu setzen - und die Adresse nimmt die

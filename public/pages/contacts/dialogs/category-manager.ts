@@ -2,9 +2,9 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import '/components/category-manager.ts';
+import '/components/category-manager/index.ts';
 import { api } from '/api.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
@@ -15,7 +15,7 @@ import { renderList } from '../views/list.ts';
 export function openContactCategoryManager() {
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.ts).
+  // (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     try {
       const res = await api.get('/contacts/categories');

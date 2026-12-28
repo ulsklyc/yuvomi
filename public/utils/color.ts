@@ -40,7 +40,7 @@ export function safeHexColor<F extends string | null = string>(value: unknown, f
  * Farbwaehler zeigt eine fremde Bestandsfarbe als eigenen Swatch.
  *
  * Seit Critique R24 (E6) ist sie die Reihe des EINEN Farbwaehlers
- * (utils/color-picker.js) - auch fuer Mitglieder und Schnellzugriffe, die bis
+ * (utils/color-picker.ts) - auch fuer Mitglieder und Schnellzugriffe, die bis
  * dahin eine eigene Sechser-Palette (`AVATAR_COLORS`) fuehrten.
  * Reihenfolge = Reihenfolge im Raster; die Namen fuehrt jeder Aufrufer.
  */

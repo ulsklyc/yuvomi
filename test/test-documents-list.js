@@ -13,7 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, looseRejections, settle } from './documents-harness.js';
 import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } from './css-cascade.js';
 
 const css = sheet('documents.css');
@@ -384,7 +384,7 @@ test('die Zeilen-Meta: Ablauf vorn, ganze Eintraege fallen statt in sich umzubre
     const first = /** @type {FakeEl} */ (meta.children[0]);
     assert.equal(first.classList.contains('doc-badge'), true, `der Ablauf steht als ERSTES (${first.className}): rechts faellt er bei 375px aus der einzeiligen Meta`);
     assert.equal(meta.querySelectorAll('.doc-badge--expiring').length, 1, 'genau einmal');
-    for (const env of [PHONE, DESKTOP]) {
+    for (const env of [{ ...PHONE, containers: { 'list-rows': 358 } }, { ...DESKTOP, containers: { 'list-rows': 740 } }]) {
       const at = { env };
       assert.deepEqual(['flex-wrap', 'overflow', 'height'].map((prop) => css.value(meta, prop, at)), ['wrap', 'hidden', 'calc(1lh + 2px)'],
         'eine Zeile hoch, der Umbruch landet unsichtbar in Zeile zwei');
@@ -458,7 +458,8 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
   await inGrid({ documents: [...DOCS, PAPERLESS], options: { dms_accounts: [{ id: 3, name: 'Paperless', provider: 'paperless' }] } }, async (page) => {
     const card = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="7"]'));
     const media = /** @type {FakeEl} */ (card.querySelector('.document-card__media'));
-    const at = { env: DESKTOP };
+    // Bei 1280px stehen zwei Karten zu 362px nebeneinander, am Telefon zwei zu rund 170px.
+    const at = { env: { ...DESKTOP, containers: { 'document-card': 362 } } };
     assert.deepEqual(['aspect-ratio', 'padding-top', 'background-color', 'border-radius'].map((prop) => css.value(media, prop, at)),
       ['4 / 3', token('--space-3'), token('--color-fill-well'), token('--radius-sm')], 'feste Form: ein spaet ankommendes Bild schiebt nichts');
     // Der Paperless-Pfad: das Vorschaubild kommt vom Server und oeffnet die Vorschau.
@@ -477,6 +478,7 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     assert.equal(css.value(sheetOf(true), 'animation', motion('reduce')), null, 'nicht bei reduzierter Bewegung');
     const title = /** @type {FakeEl} */ (card.querySelector('.document-card__title'));
     assert.deepEqual([title.textContent, title.getAttribute('title'), css.value(title, '-webkit-line-clamp', at)], ['Kontoauszug', 'Kontoauszug', '2']);
+    assert.equal(css.value(title, '-webkit-line-clamp', { env: { ...PHONE, containers: { 'document-card': 170 } } }), '3', 'die schmale Karte gibt dem Titel eine dritte Zeile');
     const meta = /** @type {FakeEl} */ (card.querySelector('.document-card__meta'));
     assert.deepEqual(['flex-wrap', 'overflow', 'height'].map((prop) => css.value(meta, prop, at)), ['wrap', 'hidden', 'calc(1lh + 2px)'], 'die Einzeilen-Mechanik der Zeile');
     assert.equal(card.querySelector('.document-card__description')?.textContent, 'Maerz');
@@ -735,6 +737,26 @@ test('Selbstprobe: die Kaskade liest Pseudoklassen mit zweifach geschachtelten K
   assert.equal(probe.value(t, 'display', { env: DESKTOP, state: hasState() }), 'none');
   /** @type {FakeEl} */ (t.querySelector('b')).classList.remove('b');
   assert.equal(stylesheet('probe.css', '.t { display: flex } .t:not(:has(.a:not(.b))) { display: none }').value(t, 'display', { env: DESKTOP, state: hasState() }), 'flex');
+});
+
+test('Selbstprobe: haengt der gefragte Wert an einem Container, den der Aufrufer nicht nennt, wirft die Kaskade', () => {
+  const root = parseHtml('<div class="t"></div>');
+  const t = /** @type {FakeEl} */ (root.querySelector('.t'));
+  const probe = stylesheet('probe.css', `.t { display: flex; width: 1px; height: 1px; --gap: 1px; gap: var(--gap) }
+    @container budget-page (min-width: 40rem) { .t { width: 2px; --gap: 2px } .t:hover { height: 2px } }
+    @container (min-width: 40rem) { .t { padding-left: 2px } }
+    @media print { @container budget-page (min-width: 40rem) { .t { display: none } } }
+    .t.t { height: 3px }`);
+  assert.throws(() => probe.value(t, 'width', { env: DESKTOP }), /width haengt an "@container budget-page/);
+  assert.throws(() => probe.value(t, 'gap', { env: DESKTOP }), /--gap haengt an/, 'auch ueber var()');
+  assert.throws(() => probe.value(t, 'padding-left', { env: DESKTOP }), /padding-left haengt an "@container \(min-width/, 'der namenlose Container');
+  assert.throws(() => probe.value(t, 'width', { env: { ...DESKTOP, containers: { andere: 900 } } }), /haengt an/, 'ein anderer Container ist keine Antwort');
+  // Mit einer Antwort rechnet sie, und `null` heisst: diesen Container gibt es hier nicht.
+  const width = (/** @type {number | null} */ w) => probe.value(t, 'width', { env: { ...DESKTOP, containers: { 'budget-page': w } } });
+  assert.deepEqual([width(700), width(600), width(null)], ['2px', '1px', '1px']);
+  // Was nicht daran haengt, bleibt ohne Antwort abfragbar.
+  assert.equal(probe.value(t, 'display', { env: DESKTOP }), 'flex', 'eine andere Bedingung derselben Regel gilt schon nicht');
+  assert.equal(probe.value(t, 'height', { env: DESKTOP }), '3px', 'die Regel unterlaege ohnehin');
 });
 
 test('Zaehler folgen EINEM Rezept, und eine Ansicht ohne Dokument traegt keine Facetten-Moebel', async () => {
@@ -997,6 +1019,32 @@ test('?open= oeffnet das Dokument aus der Kachel im Betrachter', async () => {
   });
 });
 
+test('die Seite wird verlassen, waehrend die geloeschte Zeile einklappt - in die abgehaengte Seite wird nichts gezeichnet (#3192)', async () => {
+  for (const leave of [true, false]) {
+    /** @type {string[]} */
+    const collapsing = [];
+    /** @type {any} */
+    let shown = null;
+    await withDocuments({ documents: DOCS, hooks: {
+      __motionStub: (/** @type {string} */ name) => {
+        if (name !== 'collapseRow') return;
+        collapsing.push(name);
+        if (leave) shown.container.remove();
+      },
+    } }, async (page) => {
+      shown = page;
+      const before = page.container.querySelectorAll('.document-row').length;
+      /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="1"] [data-action="menu"]')).click();
+      await settle();
+      /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+      await settle(20);
+      assert.equal(collapsing.length, 1, 'die Zeile klappt ein');
+      assert.equal(page.container.querySelectorAll('.document-row').length, leave ? before : before - 1,
+        leave ? 'die verlassene Seite wurde neu gezeichnet' : 'ohne Verlassen zeichnet die Liste neu');
+    });
+  }
+});
+
 test('Rueckgaengig nach dem Loeschen stellt die Sortierung der Liste wieder her, nicht die Namensfolge', async () => {
   const docs = [
     documentRow({ id: 61, name: 'Zebra', original_name: 'z.pdf', updated_at: '2026-09-03T10:00:00' }),
@@ -1028,23 +1076,11 @@ test('die Probe auf die andere Ansicht schluckt eine API-Antwort, aber keinen Pr
     assert.ok(page.container.querySelector('#documents-list .empty-state, #documents-list [class*="empty"]'), 'der Leerzustand der Suche steht');
     await page.search('');
   });
-  /** @type {unknown[]} */
-  const loose = [];
-  const keep = (/** @type {unknown} */ reason) => { loose.push(reason); };
-  const listeners = process.listeners('unhandledRejection');
-  process.removeAllListeners('unhandledRejection');
-  process.on('unhandledRejection', keep);
-  try {
-    await withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
-      await page.search('kassenbon');
-      await settle(20);
-      await page.search('');
-    });
-    await new Promise((resolve) => setImmediate(resolve));
-  } finally {
-    process.off('unhandledRejection', keep);
-    for (const fn of listeners) process.on('unhandledRejection', /** @type {any} */ (fn));
-  }
+  const loose = await looseRejections(() => withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
+    await page.search('kassenbon');
+    await settle(20);
+    await page.search('');
+  }));
   assert.equal(loose.some((reason) => reason instanceof TypeError), true, 'ein Programmierfehler bleibt sichtbar');
 });
 

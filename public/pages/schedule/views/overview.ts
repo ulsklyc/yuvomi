@@ -25,7 +25,8 @@ import { emptyPatternState } from './patterns.ts';
 import { planningNeedsShiftTypes, emptyPlanningNeedsTypesState } from './planning.ts';
 import type { ScheduleEntry } from '../types.ts';
 
-type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null };
+type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null; regions?: string[] };
+const overviewHolidayTitle = (h: OverviewHoliday) => (h.regions?.length ? `${h.name} (${h.regions.join(', ')})` : h.name);
 type OverviewPerson = { id: number | string; display_name: string; color: string | null; avatar_data: string | null };
 type OverviewLane = { userId: number; laneIndex: number; entries: ScheduleEntry[] };
 type OverviewDay = { dateKey: string; lanes: OverviewLane[] };
@@ -118,7 +119,7 @@ function overviewHolidaysOnDay(dateKey: string): OverviewHoliday[] {
 // las dieselbe Woche in einer zweiten Grammatik. Jetzt kommen Tageskopf
 // („MO 19", Heute-Kreis), Stundenachse (24 Stunden, `--cal-hour-height`),
 // Stundenlinien und Jetzt-Linie aus dem geteilten Zeitraster
-// (utils/time-grid.js, styles/time-grid.css), und das Raster steht beim Oeffnen
+// (utils/time-grid.ts, styles/time-grid.css), und das Raster steht beim Oeffnen
 // auf der laufenden Stunde (scrollGridToNow, derselbe Weg wie die Woche des
 // Kalenders). Die verdichtete Skala ist entfallen: auf der vollen Achse
 // ist eine 45-Minuten-Stunde 42px hoch, lesbar wie vorher, und die leeren
@@ -127,7 +128,7 @@ function overviewHolidaysOnDay(dateKey: string): OverviewHoliday[] {
 // DIE WERKZEUGE STEHEN IM KOPF: Zeitraum, Woche/Tag und die Personen.
 // Die Personen waren eine Chipreihe ueber der Woche (mobil eine eigene
 // Zeile); jetzt ist es ein Knopf mit den Gesichtern der Gewaehlten, der das
-// Personenblatt des Kalenders oeffnet (utils/filter-sheet.js) - dieselbe
+// Personenblatt des Kalenders oeffnet (utils/filter-sheet.ts) - dieselbe
 // Chip-Grammatik, derselbe Ort (Popover am Desktop, Blatt am Telefon).
 //
 // DIE BAUART DER KALENDER-WOCHE (R24 S7b, Entscheidung S7-F1; nimmt R22 D6
@@ -225,7 +226,7 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
   // DER ZEITRAUM-KOPF DER APP (DESIGN.md, R16): zurueck, Wert, vor - und
   // DAHINTER der Reset, wie Kalender, Wochenplan, Budget und die Berichte der
   // Haushaltshilfe. Markup und Reset-Regel aus dem EINEN Baustein
-  // (utils/period-stepper.js); "Heute" steht nur, wenn der heutige Tag NICHT
+  // (utils/period-stepper.ts); "Heute" steht nur, wenn der heutige Tag NICHT
   // zu sehen ist. Die Reihenfolge steht im MARKUP (= Tab-Folge).
   // Drei Kinder des Center-Slots im Kopf (renderPage): Zeitraum, Woche/Tag,
   // Personen. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
@@ -276,7 +277,7 @@ export function renderOverview(): Markup {
   const heads = lanesByDay.map(({ dateKey, lanes }) => {
     const date = parseLocalDateKey(dateKey);
     const holidays = overviewHolidaysOnDay(dateKey)
-      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${h.name}"><span>${h.name}</span></div>`);
+      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${overviewHolidayTitle(h)}"><span>${h.regions?.length === 1 ? `${h.regions[0]} · ${h.name}` : overviewHolidayTitle(h)}</span></div>`);
     // Der Tageskopf fuehrt in den Tag, wie im Kalender - nur in der Woche.
     const attrs = scheduleMod.overview.viewMode === 'week'
       ? { role: 'button', tabindex: '0', 'data-action': 'overview-open-day', 'data-date': dateKey, 'aria-label': t('calendar.monthOpenDay', { date: dateText(dateKey) }) }
@@ -351,7 +352,7 @@ export function wireOverviewScroll(body: Element): void {
 
 /**
  * Den Port auf die laufende Stunde stellen - DERSELBE Weg wie die Woche des
- * Kalenders (utils/time-grid.js, scrollGridToNow): morgens ab 07:00 oder ab
+ * Kalenders (utils/time-grid.ts, scrollGridToNow): morgens ab 07:00 oder ab
  * der ersten Schicht, sonst so, dass die laufende Stunde ganz im Bild steht;
  * die Tab-Leiste unten zaehlt nicht als sichtbar. Gemessen am Raster, nicht
  * aus einer zweiten Stundenzahl.

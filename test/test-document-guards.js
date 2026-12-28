@@ -21,7 +21,7 @@
 import { test, before, beforeEach, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import {
   ROUTES,
   ANON_ROUTES,
@@ -36,9 +36,11 @@ import {
   contrastRatio,
   toHex,
   clickPastDeadTime,
+  closingDialogDone,
 } from './document-guards-harness.js';
 import { eachRule } from './css-rules.js';
 import { evaluateSample } from './text-contrast.js';
+import { readFileSync } from './read-source.js';
 
 const ROUTE_NAMES = Object.keys(ROUTES);
 const SETTINGS_NAMES = Object.keys(SETTINGS_ROUTES);
@@ -341,7 +343,7 @@ test('save confirmations preserve the same editor across repeated gates and keep
   const page = await openPage(harness, { device: 'desktop', locale: 'de' });
   try {
     await page.evaluate(async () => {
-      const modal = await import('/components/modal.js');
+      const modal = await import('/components/modal/index.js');
       let closeCount = 0;
       modal.openModal({
         title: 'Unsaved editor',
@@ -355,7 +357,8 @@ test('save confirmations preserve the same editor across repeated gates and keep
         description: document.getElementById('gate-description'),
         closeCount: () => closeCount,
       };
-      modal.refreshDirtySnapshot();
+      const dirtyPart = '/components/modal/dirty.js';
+      (await import(dirtyPart)).refreshDirtySnapshot();
       window.saveGateTest.title.value = 'Unsaved title';
       window.saveGateTest.description.value = 'Unsaved multiline\nnotes';
     });
@@ -490,7 +493,7 @@ test('der verspaetete Erstfokus nimmt dem fortgesetzten Speichern-Tor den Fokus 
   const page = await openPage(harness, { device: 'desktop', locale: 'de' });
   try {
     const openSlow = (title) => page.evaluate(async (modalTitle) => {
-      const modal = await import('/components/modal.js');
+      const modal = await import('/components/modal/index.js');
       const origSetTimeout = window.setTimeout;
       window.setTimeout = (fn, ms, ...rest) => origSetTimeout(fn, ms === 50 ? 1500 : ms, ...rest);
       try {
@@ -629,7 +632,7 @@ async function openCalendarSaveGateEditor(page, { wholeSeriesOnly = false } = {}
   // ein sofortiger Klick schloss das Popover als Aussenklick, und der Editor kam
   // nie. Das Fenster ist kuerzer als eine menschliche Reaktion, und die Sonde
   // misst das Speichern-Tor, nicht den Seitenwechsel. `navigating` faellt mit
-  // `finished` der Transition (router.js).
+  // `finished` der Transition (shell/router/render-page.ts).
   await page.waitForFunction(() => !document.documentElement.classList.contains('navigating'));
   await page.click('#detail-popover-edit, #detail-view-edit');
   await page.waitForSelector('#modal-title');
@@ -883,7 +886,7 @@ for (const [name, answer] of [
       await page.click('#cal-view-tab-day');
       await page.waitForSelector('#cal-view-tab-day[aria-selected="true"]');
       // DER WECHSEL MUSS DURCH SEIN (R19): die Ansicht gleitet seither per
-      // View Transition herein (swapRegion, utils/content-swap.js), und
+      // View Transition herein (swapRegion, utils/content-swap.ts), und
       // solange sie laeuft, trifft Chromium nur <html> - ein Tipp beendet sie
       // bloss, der naechste erreicht die Seite. `aria-selected` steht schon,
       // bevor die Daten der Tagesansicht geladen sind und der Wechsel beginnt;
@@ -2448,7 +2451,7 @@ async function headDocking(page) {
  * MIT DER GESTE DAVOR: seit der Re-Kritik 2026-09-25 klappt ein gedeckelter
  * Kopf (Budget, Kalender, Notizen, Kontakte) nur auf einen Scroll ein, dem
  * eine Nutzergeste im selben Port vorausging (`wireCollapsingHeader`,
- * utils/ux.js) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
+ * utils/collapsing-header.ts) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
  * blosses `scrollTop` ist fuer die Shell genau so ein Sprung; das Rad-Ereignis
  * davor macht daraus den Nutzer-Scroll, den diese Sonde nachstellen will.
  */
@@ -2833,6 +2836,19 @@ async function documentStructure(page) {
   });
 }
 
+/**
+ * Wartet, bis die Huelle steht und die Seite ihre Ueberschrift zeigt. `settle()` gibt nach
+ * seiner Frist still auf, und Sonde 10 urteilte unter Last ueber ein leeres Dokument
+ * (0 h1, 0 main; #3177). Bleibt die Ueberschrift aus, urteilt die Sonde und nennt die Seite.
+ * @param {import('puppeteer').Page} page
+ */
+async function headedPage(page) {
+  try {
+    await page.waitForFunction(() => document.querySelector('main, [role="main"]')
+      && [...document.querySelectorAll('h1')].some((h) => h.checkVisibility({ opacityProperty: true })), { timeout: 30000 });
+  } catch { /* der Befund steht im Urteil */ }
+}
+
 test('Sonde 10 - jedes Dokument traegt dieselbe Struktur, angemeldet wie davor', async () => {
   const anonNames = Object.keys(ANON_ROUTES);
   const authNames = sweep('Sonde 10');
@@ -2883,6 +2899,7 @@ test('Sonde 10 - jedes Dokument traegt dieselbe Struktur, angemeldet wie davor',
     for (const name of authNames) {
       await gotoRoute(auth, ALL_ROUTES[name]);
       await settleAnimations(auth);
+      await headedPage(auth);
       judge(`${device}/${name}`, await documentStructure(auth), { targets: false });
     }
     await auth.close();
@@ -3095,7 +3112,7 @@ test('Sonde 11 - was einen Klick annimmt, nimmt auch eine Taste an', async () =>
  *     deklarierten Glas und lagen in `#main-content`. Sie waren kein verirrtes
  *     Glas im Inhalt - sie waren CHROME AM FALSCHEN ORT. Das Dashboard baute
  *     seinen Speed-Dial als eigenen `.fab-container` und hatte gar keine
- *     `.page-fab`; `adoptPageFab()` in router.js sucht aber genau die, um den
+ *     `.page-fab`; `adoptPageFab()` in shell/router/fab-dock.ts sucht aber genau die, um den
  *     FAB in die Shell-Layer `#fab-layer` zu ziehen. Die Haertung aus #634
  *     griff auf der Startseite also nicht.
  *
@@ -3491,7 +3508,7 @@ async function openFabModal(page) {
 
     // DIE BOX IST NICHT DIE TREFFERFLAECHE - Falle 1 aus Sonde 4, hier erst
     // seit R24 S15 gebraucht. Bis dahin stand in keinem Dialog ein Knopf, der
-    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.js)
+    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.ts)
     // ist seit R24 eine radiogroup aus echten <button>s - vorher waren es
     // `div[role=radio]`, die diese Sonde gar nicht fragte - und ist 28px gross
     // bei 44/48px Trefferflaeche. Getastet wird wie in Sonde 4 mit
@@ -4019,11 +4036,11 @@ describe('Sonde 16 - kein dauerlaufendes Element rastert pro Frame einen Filter'
  * notifications" - eine Zustellnotiz der Spezifikation, die der globale
  * `error`-Handler wie einen Anwendungsfehler behandelte. Instrumentiert man
  * die Observer der Shell, feuert keiner mehr als einmal je Frame; es gab also
- * nichts zu reparieren ausser der Meldung selbst (router.js,
+ * nichts zu reparieren ausser der Meldung selbst (shell/router/global-events.ts,
  * RESIZE_OBSERVER_NOTICE).
  *
  * WARUM AM DOKUMENT UND NICHT AM QUELLTEXT. Ein Test, der das Filtermuster in
- * router.js sucht, ist gruen, sobald die Zeile dasteht - auch wenn ein
+ * shell/router/global-events.ts sucht, ist gruen, sobald die Zeile dasteht - auch wenn ein
  * Handler davor schon getoastet hat oder der Toast aus einer ganz anderen
  * Quelle kommt. Gefragt ist nicht, ob der Filter im Code steht, sondern ob am
  * Ende ein roter Balken auf dem Bildschirm liegt.
@@ -4045,7 +4062,7 @@ describe('Sonde 16 - kein dauerlaufendes Element rastert pro Frame einen Filter'
  * und das waere der schlimmere Fehler von beiden.
  *
  * EINE ROUTE GENUEGT HIER, und das ist keine Auslassung: der Handler haengt an
- * `window` und wird in router.js genau einmal registriert. Er ist auf jeder
+ * `window` und wird in shell/router/global-events.ts genau einmal registriert. Er ist auf jeder
  * Route derselbe Code - ein Sweep wuerde sechzehnmal dasselbe messen. Deshalb
  * steht die Sonde auch nicht in LEAVES_SKIPPED: sie faehrt keinen Sweep.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -4095,7 +4112,7 @@ describe('Sonde 17 - die Zustellnotiz des ResizeObservers ist kein Anwendungsfeh
     assert.equal(seen.afterNotice, seen.start,
       'Die ResizeObserver-Zustellnotiz hat einen Fehler-Toast erzeugt. Sie ist kein '
       + 'Fehler, sondern die spezifikationsgemaesse Meldung, dass eine weitere '
-      + 'Observer-Runde einen Frame spaeter zugestellt wird (router.js, '
+      + 'Observer-Runde einen Frame spaeter zugestellt wird (shell/router/global-events.ts, '
       + 'RESIZE_OBSERVER_NOTICE).');
     assert.equal(seen.afterOldNotice, seen.start,
       'Die aeltere Schreibweise „ResizeObserver loop limit exceeded" kommt noch durch.');
@@ -4367,7 +4384,7 @@ describe('Sonde 18 - am Scroll-Ende liegt nichts Bedienbares unter dem FAB', () 
          * Inhalt, jeder dockt an. Wer wieder schwebt, steht hier mit Namen -
          * und die Ueberlappungsfrage oben misst ihn trotzdem weiter.
          *
-         * Gegengeprueft: mit einem Riegel in `dockFabIntoToolbar` (router.js),
+         * Gegengeprueft: mit einem Riegel in `dockFabIntoToolbar` (shell/router/fab-dock.ts),
          * der /tasks nicht andocken laesst, wird diese Zeile rot und nennt
          * `tasks`. */
         assert.deepEqual(schwebend, [],
@@ -4892,12 +4909,18 @@ function holdNextNoteSave(page, { method = 'POST', noteId = null } = {}) {
 }
 
 async function openReadyNoteModal(page) {
+  // closeModal() answers while the old dialog still fades out: its #note-content was
+  // found and read here in place of the new one (#3177).
+  await closingDialogDone(page);
   await page.click('#fab-new-note');
-  await page.waitForSelector('#note-content');
-  // Shared-modal initialization applies its first focus after 50 ms and takes
-  // the dirty baseline after 150 ms. The 300 ms barrier includes both timers
-  // before Puppeteer's real keyboard events start moving through the fields.
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // The dialog gives its first field the focus from a timer. Typing before that loses
+  // the keys to the field the timer picks; a fixed wait in Node does not hold under load.
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    return active?.matches('input, textarea') && active.closest('.modal-overlay')?.querySelector('#note-content');
+  });
+  // The dirty baseline is a 150 ms timer of the page set before this one, so it has run.
+  await page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 150); }));
 }
 
 async function typeExactly(page, selector, value) {
@@ -5287,7 +5310,7 @@ test('Sonde 22 - Anlegen einer Kategorie blockiert Speichern und beruehrt keinen
       return (await api.get('/notes/categories')).data.some((category) => category.name === name);
     }, failedCategory), false);
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
 
@@ -5307,7 +5330,7 @@ test('Sonde 22 - Anlegen einer Kategorie blockiert Speichern und beruehrt keinen
     await page.click('#note-category-create');
     await heldRequest.seen;
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await openReadyNoteModal(page);
@@ -5460,7 +5483,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     assert.equal(savedPost?.content, successContent);
 
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await page.waitForFunction(() => !document.querySelector('.note-modal'));
@@ -5517,7 +5540,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     assert.equal(afterRejectedPut?.content, 'Original PUT fixture content.');
 
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await page.waitForFunction(() => !document.querySelector('.note-modal'));
@@ -5603,7 +5626,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     }
     try {
       await page.evaluate(async () => {
-        const { closeModal } = await import('/components/modal.js');
+        const { closeModal } = await import('/components/modal/index.js');
         await closeModal({ force: true });
       });
     } catch (err) {
@@ -5728,7 +5751,7 @@ test('Sonde 24 - spaeter Umbenennungskonflikt ersetzt keinen neuen Notizeditor',
     }
     try {
       await page.evaluate(async () => {
-        const { closeModal } = await import('/components/modal.js');
+        const { closeModal } = await import('/components/modal/index.js');
         await closeModal({ force: true });
       });
     } catch (err) {

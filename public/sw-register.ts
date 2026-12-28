@@ -15,7 +15,7 @@
  * dessen Eingabe damit weg war. Ein Erstinstall ist kein Update: es gibt keine
  * alte Shell, gegen die eine neue Seite gebunden werden koennte.
  *
- * WAS BEI EINEM UPDATE GESCHIEHT, ENTSCHEIDET DER ROUTER (utils/app-update.js),
+ * WAS BEI EINEM UPDATE GESCHIEHT, ENTSCHEIDET DER ROUTER (utils/app-update.ts),
  * nicht diese Datei: nur er weiss, ob gerade ein Dialog offen ist, eine Seite
  * ungespeicherte Arbeit haelt oder jemand tippt. Diese Datei meldet das Update
  * nur. Sie kann vor dem Router fertig sein, deshalb merkt sie es sich: wer sich
@@ -48,7 +48,7 @@ export const UPDATE_ORPHAN_RELOAD_MS = 10000;
  * Wartezeit vor einem Reload nach `controllerchange`. Auf iOS-Standalone fuehrt
  * ein sofortiger Reload zu Timing-Problemen (leere Seite, verlorene Cookies):
  * der neue Worker soll vollstaendig aktiviert sein und `clients.claim()`
- * abgeschlossen haben. utils/app-update.js haelt dieselbe Frist ein.
+ * abgeschlossen haben. utils/app-update.ts haelt dieselbe Frist ein.
  */
 export const UPDATE_RELOAD_DELAY_MS = 200;
 

@@ -30,7 +30,7 @@ import { overviewCaptureItems } from './fab.ts';
 import { backToVitalSheet, openVitalSheet, recentMeasurementsMarkup, vitalSheetMarkup } from './views/vital-sheet.ts';
 import { cardMarkup, moreMetricsMarkup } from './views/vitals-cards.ts';
 import { deleteVitalWithUndo, loadHealthMembers } from './views/vitals.ts';
-import { adherenceMarkup, dueRowMarkup, dueTodayMarkup, medLogHistoryMarkup, prnRowMarkup } from './views/meds-doses.ts';
+import { adherenceMarkup, dueRowMarkup, dueTodayMarkup, medLogHistoryMarkup, prnMeds, prnRowMarkup } from './views/meds-doses.ts';
 import { medCardMarkup, medListMarkup, wireMeds } from './views/meds.ts';
 import { labDetailMarkup, labTrendChart, wireLabs, wireLabsDetail } from './views/labs.ts';
 import { ACTIVITY_CHART_NARROW, activityBarPath, activityChartMarkup, activityRowMarkup, wireActivity } from './views/activity.ts';
@@ -114,6 +114,8 @@ export const __test = {
   dueTodayMarkup, overviewDueMarkup, overviewUpcomingMarkup, medListMarkup,
   // Einnahmetreue auf beiden Flaechen (R16): dieselbe Zahl, derselbe Zeitraum.
   adherenceMarkup, overviewAdherenceMarkup,
+  // #1942: die Bedarfsliste - auch sie laesst ein beendetes Medikament aus.
+  prnMeds,
   // Uebersicht mobil (R16): Export im Kopf, drei Kernwerte.
   overviewGridMarkup, healthToolsHtml, overviewExportMarkup, overviewVitalsMarkup,
   overviewVitalCardMarkup,

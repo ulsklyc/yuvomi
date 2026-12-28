@@ -52,14 +52,18 @@ import { sqlInList } from '../utils/sql-in-list.ts';
  * @param {boolean} [opts.includeSubtasks] true = auch Unteraufgaben als eigene Zeilen
  * @param {string}  [opts.bind]            Platzhalter des lokalen Tagesschlüssels:
  *                                         '?' (positional) oder benannt wie '@today'
+ * @param {boolean} [opts.indexParent]     false = SQLite soll den Index auf
+ *                                         parent_task_id nicht nehmen
  * @returns {string} SQL-Fragment (ohne führendes AND), nie leer
  */
-export function taskScopeWhere(alias, { includeFuture = false, includeSubtasks = false, bind = '?' } = {}) {
+export function taskScopeWhere(alias, { includeFuture = false, includeSubtasks = false, bind = '?', indexParent = true } = {}) {
   const parts = [];
 
   // Eine Unteraufgabe ist ein Punkt ihrer Elternaufgabe, kein eigener
   // Listeneintrag: allein gezeigt fehlt ihr der Satz, zu dem sie gehört.
-  if (!includeSubtasks) parts.push(`${alias}.parent_task_id IS NULL`);
+  // `indexParent: false` (a unary +) keeps SQLite off the index on parent_task_id:
+  // nearly every row is top level, so a more selective index serves a list better.
+  if (!includeSubtasks) parts.push(`${indexParent ? '' : '+'}${alias}.parent_task_id IS NULL`);
 
   // `start_date` ist Yuvomis „ab wann taucht das auf" - eine Aufgabe ohne
   // Startdatum gilt als sofort begonnen.

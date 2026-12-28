@@ -11,7 +11,7 @@ import { isModuleDisabled } from '/shell/modules.ts';
 // --------------------------------------------------------
 
 /**
- * Darf dieses Konto in den Einkauf schreiben? Regel 1 in utils/module-access.js:
+ * Darf dieses Konto in den Einkauf schreiben? Regel 1 in utils/module-access.ts:
  * `!mayWritePath('/shopping')` ist dasselbe Urteil wie
  * `isNavModuleReadOnly('shopping')`. Als Funktion, damit jedes Neuzeichnen neu
  * fragt - ein Rechtewechsel kommt ohne Neuladen an.

@@ -31,7 +31,7 @@ import {
   uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
-import { CALDAV_CALENDAR_UNREADABLE, classifyCaldavFailure, recordCaldavOutcome } from '../caldav-outcome.js';
+import { NOTHING_LISTED, PART_UNREADABLE, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -89,14 +89,16 @@ async function runSync(conn, { createClient } = {}) {
     return { success: true, syncedAccounts: 0, syncedEvents: 0, failedAccounts: [] };
   }
 
-  // #3530: siehe syncAccount() weiter unten - ohne eingeschalteten Kalender
-  // ist das keine Absage, sondern nichts zu tun, und ein frueherer Fehler
-  // gilt dafuer als behoben.
+  // Without a selected calendar there is nothing to fail (#3530): an earlier failure goes,
+  // and a refused sign-in of this run does not count.
+  const unused = new Set();
   for (const account of accounts) {
     const enabled = conn.prepare(
       'SELECT 1 FROM caldav_calendar_selection WHERE account_id = ? AND enabled = 1 LIMIT 1'
     ).get(account.id);
-    if (!enabled) recordCaldavOutcome(conn, account.id, 'sync', null);
+    if (enabled) continue;
+    unused.add(account.id);
+    recordOutcome(conn, account.id, 'sync', null);
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -108,8 +110,7 @@ async function runSync(conn, { createClient } = {}) {
   // null geänderte - und nur letzteres ist eine Meldung im Standard-Log wert.
   let totalChangedEvents = 0;
   let successfulAccounts = 0;
-  // #3530: welche Konten gescheitert sind, nicht nur wie viele - die Route und
-  // die Karte brauchen den Namen und den Grund, nicht nur eine Zahl.
+  /** @type {import('../caldav-outcome.js').FailedAccount[]} */
   const failedAccounts = [];
 
   const inbound = prepareInbound(conn);
@@ -118,21 +119,12 @@ async function runSync(conn, { createClient } = {}) {
     try {
       const counts = await syncAccount(account, makeClient, inbound);
       if (!counts) continue;
+      settleOutcome(conn, account, 'sync', counts.failure, failedAccounts);
+      if (counts.skipped) continue;
 
       totalSyncedEvents  += counts.eventCount;
       totalChangedEvents += counts.changedCount;
       successfulAccounts++;
-      // #3530: ein Kalender, dessen Abruf scheiterte, lief weiter unbemerkt
-      // mit - der Rest des Kontos synchronisierte, aber last_error blieb
-      // NULL. Eigener Fall statt remoteFailure(): die Verbindung selbst steht,
-      // nur ein Teil ihrer Antwort fehlt.
-      if (counts.incomplete) {
-        recordCaldavOutcome(conn, account.id, 'sync', 'One or more calendars could not be fetched.',
-          { reason: CALDAV_CALENDAR_UNREADABLE });
-        failedAccounts.push({ id: account.id, name: account.name, reason: 'caldav_sync_calendar_unreadable' });
-      } else {
-        recordCaldavOutcome(conn, account.id, 'sync', null);
-      }
 
       log.debug(
         `Account ${account.id} sync complete: ${counts.eventCount} events seen, ` +
@@ -141,11 +133,7 @@ async function runSync(conn, { createClient } = {}) {
       );
     } catch (/** @type {any} */ err) {
       log.error(`Sync failed for account ${account.id}:`, err.message);
-      const failure = classifyCaldavFailure(err);
-      recordCaldavOutcome(conn, account.id, 'sync', err, failure);
-      failedAccounts.push({
-        id: account.id, name: account.name, reason: failure?.reason ?? null, ...(failure?.params && { params: failure.params }),
-      });
+      if (!unused.has(account.id)) settleOutcome(conn, account, 'sync', syncFailureOf(err), failedAccounts);
       // Continue with next account (don't abort entire sync)
     }
   }
@@ -159,9 +147,7 @@ async function runSync(conn, { createClient } = {}) {
   if (totalChangedEvents > 0) log.info(summary);
   else log.debug(summary);
 
-  // `success` bleibt true (keine der aufrufenden Routen behandelt false
-  // anders) - der tatsaechliche Ausgang je Konto steht in `failedAccounts`
-  // (#3530); eine leere Liste ist der Erfolg, den die Karte zeigen darf.
+  // `success` stays true for callers from before #3530; how each account went stands in `failedAccounts`.
   return {
     success: true,
     syncedAccounts: successfulAccounts,
@@ -398,7 +384,7 @@ function prepareInbound(conn) {
  * @param {SyncAccountRow} account
  * @param {(account: SyncAccountRow) => any} makeClient
  * @param {InboundStatements} inbound
- * @returns {Promise<{eventCount: number, changedCount: number, deletedCount: number, incomplete: boolean}|null>}
+ * @returns {Promise<{eventCount: number, changedCount: number, deletedCount: number, failure: import('../caldav-outcome.js').SyncFailure|null, skipped?: boolean}|null>}  null: nothing to do
  */
 async function syncAccount(account, makeClient, inbound) {
   const { conn } = inbound;
@@ -447,7 +433,7 @@ async function syncAccount(account, makeClient, inbound) {
       `Account ${account.id}: the server listed no calendars, but ${enabledCalendars.length} are selected. ` +
       `Skipping this run - assuming an incomplete answer rather than a deleted account.`
     );
-    return null;
+    return { eventCount: 0, changedCount: 0, deletedCount: 0, failure: NOTHING_LISTED, skipped: true };
   }
 
   // Schreibrechte je Kalender für die Zielauswahl der Formulare (#1840).
@@ -502,9 +488,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Wurde jeder eingeschaltete Kalender gelesen? Nur dann belegt ein
   // fehlendes Objekt, dass es auf dem Server fort ist.
   let fetchedEveryCalendar = true;
-  // #3530: NUR ein gescheiterter Abruf macht das Konto "incomplete" fuer die
-  // Karte in Einstellungen - eine Abwahl waehrend des Laufs (unten) ist kein
-  // Fehler, auch wenn beides fetchedEveryCalendar gleich setzt.
+  // Only a failed fetch counts for the card (#3530), not a calendar switched off during the run.
   let calendarFetchFailed = false;
   // Ist der Kalender noch eingeschaltet (#2941)? Die Auswahl oben ist vor
   // dem Abruf gelesen; wer ihn währenddessen abwählt (womöglich samt
@@ -678,7 +662,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
   acc.changedCount += deletedCount;
 
-  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, incomplete: calendarFetchFailed };
+  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: calendarFetchFailed ? PART_UNREADABLE : null };
 }
 
 /**
@@ -771,7 +755,10 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
     // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
     // in dem Stand, für den er vorgemerkt wurde (#1883).
-    if (acc.awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
+    // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+    const awaitsDeletion = (/** @type {string} */ uid) =>
+      acc.awaitsDeletion(uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null);
+    if (awaitsDeletion(ev.uid) || (ev.seriesUid && awaitsDeletion(ev.seriesUid))) {
       acc.accountUids.add(ev.uid);
       return;
     }
@@ -1075,11 +1062,7 @@ export function getStatus(conn) {
       caldavUrl: acc.caldav_url,
       username: acc.username,
       lastSync: acc.last_sync,
-      // #3530: siehe listAccounts() (caldav-sync/accounts.js) - dieselben Spalten.
-      lastError: acc.last_sync_error ?? null,
-      lastErrorReason: acc.last_sync_error_reason ?? null,
-      lastErrorParams: acc.last_sync_error_params ? JSON.parse(acc.last_sync_error_params) : null,
-      lastErrorAt: acc.last_sync_error_at ?? null,
+      ...outcomeFields(acc, 'sync'),
       enabledCalendars: calendarCount,
     };
   });

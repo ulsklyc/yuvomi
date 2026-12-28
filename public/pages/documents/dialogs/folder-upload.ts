@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';
@@ -24,7 +24,7 @@ import { offerCurrentFolders } from '../errors.ts';
 import { renderAll } from '../views/frame.ts';
 import type { FamilyDocument } from '../types.ts';
 
-/** A folder of the plan (utils/folder-upload.js, buildFolderUploadPlan). */
+/** A folder of the plan (utils/folder-upload.ts, buildFolderUploadPlan). */
 interface FolderUploadPlanFolder {
   key: string;
   name: string;
@@ -32,7 +32,7 @@ interface FolderUploadPlanFolder {
   resolution: string | null;
 }
 
-/** A file of the plan (utils/folder-upload.js, buildFolderUploadPlan). */
+/** A file of the plan (utils/folder-upload.ts, buildFolderUploadPlan). */
 interface FolderUploadPlanFile {
   relativePath: string;
   uploadOriginalName: string;

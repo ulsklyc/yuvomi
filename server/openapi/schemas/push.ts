@@ -4,6 +4,10 @@
  *          the document by server/openapi/schemas.js. Moved unchanged from
  *          there; the document order is the order of this object.
  */
+import { getSupportedLocales } from '../../utils/i18n.js';
+
+/** `HH:MM`, a time of the day. */
+const TIME_OF_DAY = { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$', description: '`HH:MM`, wall-clock time of the household.' };
 
 export const pushSchemas = {
   PushSubscribeInput: {
@@ -47,6 +51,31 @@ export const pushSchemas = {
       title: { type: 'string', description: 'Title of the test push, `Yuvomi` by default.' },
       body: { type: 'string', description: 'Text of the test push, empty by default.' },
       endpoint: { type: 'string', description: 'The subscription of the calling device: its wall pause is lifted before sending. Without it every pause stays.' },
+    },
+  },
+  DailySummaryInput: {
+    type: 'object',
+    minProperties: 1,
+    description: 'What to change; a field left out keeps its value.',
+    properties: {
+      enabled: { type: 'boolean' },
+      time: TIME_OF_DAY,
+      locale: { type: 'string', enum: getSupportedLocales(), description: 'The language of the message, normally the one the device shows the app in.' },
+    },
+  },
+  DailySummaryResponse: {
+    type: 'object',
+    required: ['data'],
+    properties: {
+      data: {
+        type: 'object',
+        required: ['enabled', 'time', 'locale'],
+        properties: {
+          enabled: { type: 'boolean' },
+          time: TIME_OF_DAY,
+          locale: { type: ['string', 'null'], description: 'Null: the household language.' },
+        },
+      },
     },
   },
 };

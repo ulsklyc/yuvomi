@@ -4,13 +4,13 @@
  *          were gone without a word (Critique 2026-07-27). The guard remembers
  *          in which forms the user has been working, and asks before that state
  *          is lost.
- * Dependencies: /i18n.js, /components/modal.js, /utils/leave-guard.ts.
+ * Dependencies: /i18n.js, /components/modal/index.ts, /utils/leave-guard.ts.
  *
  * EVERY WAY ASKS, NOT ONLY THE SIDEBAR (Re-Critique 2026-09-28 R15, A7 P1-1).
  * Until then the question was only asked by the links in the shell; Back, the
  * command palette, the tab bar and the more-sheet went past the guard in
  * `navigate()` - and silently threw away the open state. Now the guard registers
- * with the router's leave guard (utils/leave-guard.js) WHILE something is open,
+ * with the router's leave guard (utils/leave-guard.ts) WHILE something is open,
  * and only for as long: without open state the navigation stays without await
  * (see hasLeaveGuard in the router). The prompt is the same as that of the dialog
  * and of the customize mode (danger, "Discard").
@@ -23,7 +23,7 @@
  */
 
 import { t } from '/i18n.js';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { setLeaveGuard } from '/utils/leave-guard.ts';
 
 // Form references instead of a flag: this way it stays visible whether the open
@@ -121,7 +121,13 @@ export function watchLeafForms(container: HTMLElement) {
   const mark = (event: Event) => {
     // Only real inputs: values set programmatically (data from the API, re-renders
     // of a sheet) must not count as user work.
-    if (!event.isTrusted) return;
+    //
+    // <yuvomi-datepicker> (#3454) is the one exception: a choice in its sheet, and typing,
+    // dispatch `input`/`change` on the element itself (`_emit()` in components/datepicker/index.ts),
+    // untrusted like any synthetic event. Its `value` setter dispatches nothing, and a blur only
+    // what really changed (#3453), so each of its events is the user's work.
+    const fromDatepicker = (event.target as Element | null)?.tagName === 'YUVOMI-DATEPICKER';
+    if (!event.isTrusted && !fromDatepicker) return;
     const form = savableForm(event.target as Element | null);
     if (form) {
       dirtyForms.add(form);
@@ -177,7 +183,7 @@ export function clearLeafEdits() {
 export async function confirmLeafExit(): Promise<boolean> {
   if (!hasOpenEdits()) return true;
   const confirmed = await confirmModal(t('modal.unsavedChanges'), {
-    // As the dialog guard (components/modal.js) and the customize mode: "Discard"
+    // As the dialog guard (components/modal/) and the customize mode: "Discard"
     // throws inputs away irrevocably, red names that.
     danger: true,
     confirmLabel: t('modal.discardChanges'),

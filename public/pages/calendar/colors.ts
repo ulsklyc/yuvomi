@@ -5,7 +5,8 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { resolveEventColor } from '/shared/event-color.ts';
+import { EVENT_FALLBACK_COLOR, resolveEventColor } from '/shared/event-color.ts';
+import { safeHexColor } from '/utils/color.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import type { CalendarEvent } from './state.ts';
 
@@ -66,4 +67,17 @@ export function chipAssigneeLabel(ev: CalendarEvent) {
 export function chipAssigneeTitleSuffix(ev: CalendarEvent) {
   const label = chipAssigneeLabel(ev);
   return label ? ` · ${esc(label)}` : '';
+}
+
+export function chipPersonMarks(ev: CalendarEvent): string {
+  const users = ev.assigned_users ?? [];
+  if (!users.length) return '';
+  const primaryIdx = users.findIndex((u) => u.id === ev.assigned_to);
+  const ordered = primaryIdx > 0
+    ? [users[primaryIdx], ...users.slice(0, primaryIdx), ...users.slice(primaryIdx + 1)]
+    : users;
+  const segments = ordered
+    .map((u) => `<span class="cal-person-marks__seg" style="--mark-color:${safeHexColor(u.color, EVENT_FALLBACK_COLOR)}"></span>`)
+    .join('');
+  return `<span class="cal-person-marks" aria-hidden="true">${segments}</span>`;
 }

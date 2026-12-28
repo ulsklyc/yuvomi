@@ -68,7 +68,7 @@ before(async () => {
   await render(document.getElementById('c'), { user: { id: ${A}, role: 'member' } });
   window.__ready = true;
 </script></body></html>`));
-  // showToast ist ein Modul (utils/toast-show.js); die Sonde liest Rueckmeldungen
+  // showToast ist ein Modul (utils/toast-show.ts); die Sonde liest Rueckmeldungen
   // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
   // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
   app.get('/utils/toast-show.ts', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined
@@ -220,7 +220,7 @@ const sentence = (page, key, values) => page.evaluate(async (k, v) => (await imp
 /** Faengt die Toasts der Seite ab; die Sonde hat keinen Router, der sie zeigte. */
 const captureToasts = (page) => page.evaluate(() => {
   window.__toasts = [];
-  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => { window.__toasts.push({ message, kind }); } };
 });
 
 /** Zustand eines Feldes, wie ihn der Nutzer sieht: markiert, mit welchem Satz, Dialog noch offen. */

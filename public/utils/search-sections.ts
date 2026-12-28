@@ -4,7 +4,7 @@
  *        welcher Reihenfolge, unter welcher Ueberschrift und mit welchem Ziel
  *        erscheint, dazu die Befehlspalette (Orte, Anlege-Aktionen, Markierung
  *        der Fundstelle; Abschnitt unten). Vorher standen die Sektionen als acht Einzelaufrufe
- *        in router.js und die Kacheln als zweite, von Hand gepflegte Liste
+ *        im Router und die Kacheln als zweite, von Hand gepflegte Liste
  *        daneben; die Kacheln kannten die Entsorgung nicht, obwohl die Suche
  *        sie seit #1063 durchsuchte.
  * Abhaengigkeiten: keine - Uebersetzung und Datumsformat kommen als Helfer
@@ -64,6 +64,8 @@ type PaletteItem = {
   module?: string;
   icon?: string;
   context?: string;
+  /** Another word for the target ("Stundenplan"): it finds the row, and the row then shows it. */
+  alias?: string;
   verb?: string;
   create?: boolean;
   prefillTitle?: string;
@@ -134,7 +136,7 @@ export const SEARCH_SECTIONS: ReadonlyArray<SearchSection> = Object.freeze([
  * nur die, die der Betrachter hat (`isAvailable(module)`). Bis 2026-09-28 waren
  * das auch die Kacheln im Leerzustand - denen fehlten damit Schichtplan,
  * Haushaltshilfe, Belohnungen und Mahlzeiten (keine Daten in der Suche). Die
- * Kacheln sind jetzt die sichtbaren Navigationsziele (router.js).
+ * Kacheln sind jetzt die sichtbaren Navigationsziele (shell/router/nav-items.ts).
  * @param isAvailable
  * @returns Navigations-Module
  */
@@ -264,7 +266,7 @@ export function markSegments(text: string, query: string): MarkSegment[] {
  * @param query
  * @param input
  * @param input.places
- *        sichtbare Navigationsziele (router.js navItems)
+ *        sichtbare Navigationsziele (shell/router/nav-items.ts navItems)
  * @param [input.settings]
  *        Treffer aus der Einstellungssuche (settings/registry.ts searchSettings)
  * @param [input.actions]
@@ -329,13 +331,22 @@ export function paletteMatchesPlace(query: string, label: string | null | undefi
   return tokens.every((tok) => words.some((word) => word.startsWith(tok)));
 }
 
+/** The rows found by their name, or by their other word - which then stands beside the name as the reason. */
+function hitsByName(query: string, items: PaletteItem[]): PaletteItem[] {
+  return items.flatMap((item) => {
+    if (paletteMatchesPlace(query, item.label)) return [item];
+    if (!item.alias || !paletteMatchesPlace(query, item.alias)) return [];
+    return [{ ...item, context: [item.context, item.alias].filter(Boolean).join(' · ') }];
+  });
+}
+
 export function paletteCommands(query: string, { places = [], settings = [], actions = [], commands = [], cap = 6 }: PaletteCommandsInput = {}): { places: PaletteItem[]; actions: PaletteItem[] } {
   if (!paletteTokens(query).length) return { places: [], actions: [] };
-  const hitPlaces = [...places, ...commands].filter((p) => paletteMatchesPlace(query, p.label)).sort(byRank(query));
+  const hitPlaces = hitsByName(query, [...places, ...commands]).sort(byRank(query));
   // Nur Einstellungen, deren NAME passt: die Einstellungssuche trifft auch
   // Beschreibungen, und ein Treffer ohne sichtbaren Grund ("sch" -> "Budget")
   // ist genau das, was die Markierung abschaffen soll.
-  const hitSettings = settings.filter((s) => paletteMatchesPlace(query, s.label)).sort(byRank(query))
+  const hitSettings = hitsByName(query, settings).sort(byRank(query))
     .slice(0, Math.max(0, cap - hitPlaces.length));
   const hitActions = actions
     .filter((a) => paletteMatches(query, a.label, a.context) || matchesVerb(query, a.verb))

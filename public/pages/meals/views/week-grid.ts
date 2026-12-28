@@ -3,8 +3,10 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { stagger, wireScrollFade } from '/utils/ux.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
+import { stagger } from '/utils/stagger.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
@@ -214,7 +216,7 @@ export function wireGrid(grid: HTMLElement) {
     grid.addEventListener('click', onGridClick);
   }
 
-  // Regel 3 in utils/module-access.js: Ziehen hat kein Markup, das man
+  // Regel 3 in utils/module-access.ts: Ziehen hat kein Markup, das man
   // wegnehmen koennte - bei `read` bleibt die VERDRAHTUNG aus, fuer das Rezept
   // aus der Spalte (dragover/drop) wie fuer die Karte (wireDragDrop).
   //

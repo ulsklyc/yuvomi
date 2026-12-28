@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { moduleApp } from '/shell/module-app.ts';
 import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.ts';
 import { layoutHintTiles } from '/utils/dashboard-layout-hint.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
@@ -229,7 +230,7 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
  * Wahrheit bleibt die Serverantwort, und ein veralteter oder kaputter Eintrag
  * faellt still auf den Standard zurueck.
  *
- * Er liegt in utils/dashboard-layout-hint.js, weil er seit #585 auch beim
+ * Er liegt in utils/dashboard-layout-hint.ts, weil er seit #585 auch beim
  * Abmelden verworfen werden muss - die Begruendung steht dort. */
 
 export function renderDashboardSkeleton(user: DashboardUser | null = null, { head = null }: { head?: SkeletonHead | null } = {}) {
@@ -351,6 +352,8 @@ const _extensionWidgetModules = new Map();
 
 export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[], user: DashboardUser | null) {
   const mounts = shell.querySelectorAll('[data-extension-widget-mount]');
+  // Before the first import: the toast belongs to the overview (shell/module-app.ts).
+  const app = moduleApp();
   await Promise.all([...mounts].map(async (mount) => {
     const wrapper = mount.closest<HTMLElement>('[data-widget-id]');
     const id = wrapper?.dataset?.widgetId;
@@ -372,6 +375,7 @@ export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[],
         size: w?.size,
         options: w?.options ?? {},
         user,
+        app,
       });
       if (window.lucide) window.lucide.createIcons({ el: mount });
     } catch (err) {

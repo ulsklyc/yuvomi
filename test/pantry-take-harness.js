@@ -7,7 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { litDocument } from './lit-markup.js';
+import { until } from './overview-harness/stage.js';
 import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.ts';
+
+export { until };
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);
@@ -76,6 +79,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 export const OUTBOX = 'yuvomi:pantry:outbox';
 /** @returns {any[]} */
 export const parked = () => JSON.parse(storage.get(OUTBOX) ?? '[]');
+/** @type {Record<string, Function[]>} the document listeners the page bound, by event */
+export const documentListeners = {};
 G.document = {
   // The page draws with lit-html (utils/lit-draw.ts): its nodes come from lit's document.
   createElement: (/** @type {string} */ tag) => litDocument.createElement(tag),
@@ -84,7 +89,8 @@ G.document = {
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => [],
-  addEventListener() {},
+  /** @param {string} type @param {Function} fn */
+  addEventListener(type, fn) { (documentListeners[type] ??= []).push(fn); },
   documentElement: { lang: 'de' },
   activeElement: null,
 };
@@ -93,21 +99,6 @@ G.document = {
 export const P = /** @type {any} */ ((await import('../public/pages/pantry/index.ts')).__test);
 
 export const BUTTER_ID = 7;
-
-/**
- * Waits until `ready()` holds, one timer turn at a time, so a debounced write
- * and every answer queued behind it can run. Fails after a bounded number of
- * turns instead of hanging.
- * @param {() => boolean} ready
- * @param {string} what
- */
-export async function until(ready, what) {
-  for (let turn = 0; turn < 2000; turn += 1) {
-    if (ready()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-  assert.fail(`timed out waiting for: ${what}`);
-}
 
 /**
  * One macrotask turn: every promise chain already started has run to its end.
@@ -133,7 +124,7 @@ export function gate() {
  * A stub server with a quantity of its own. A take subtracts (down to 0), an
  * undo adds, a PATCH sets - as server/routes/pantry.js does - and a take with
  * a key it has seen answers with the first answer, as the idempotency layer
- * does. Per kind of request (`take`, `undo`, `patch`):
+ * does; asked `withReplay`, it says so as api.js does. Per kind of request (`take`, `undo`, `patch`):
  *   - `hold[op]` keeps the next one in transit: it reaches the server only
  *     when released, so a later request can overtake it;
  *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
@@ -145,9 +136,12 @@ export function gate() {
  * GET fail like a lost connection (status 0).
  * @param {number} quantity
  */
-export function stubServer(quantity) {
+export function stubServer(quantity, version = 1) {
   const server = {
     quantity,
+    version,
+    /** When true, omits `version` on responses and skips `expected_version` checks (legacy server). */
+    unversioned: false,
     /** @type {string[]} what reached the server, in order */
     log: /** @type {string[]} */ ([]),
     /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
@@ -172,7 +166,12 @@ export function stubServer(quantity) {
   };
   /** @type {Map<string, any>} */
   const seenKeys = new Map();
-  const row = () => ({ ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity });
+  const row = () => {
+    const base = { ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity };
+    if (server.unversioned) delete base.version;
+    else base.version = server.version;
+    return base;
+  };
   /** @param {string} op */
   const transit = async (op) => {
     const held = server.hold[op];
@@ -187,6 +186,8 @@ export function stubServer(quantity) {
     if (server.lose[op]) { server.lose[op] = false; return null; }
     return answer;
   };
+  /** @param {any} data @param {boolean} replayed @param {any} opts */
+  const takeAnswer = (data, replayed, opts) => (opts?.withReplay ? { data, replayed } : data);
   G.__apiStub = {
     post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
       server.open += 1;
@@ -194,6 +195,7 @@ export function stubServer(quantity) {
         if (path.endsWith('/take/undo')) {
           await transit('undo');
           server.quantity = Math.min(MAX_PANTRY_QUANTITY, server.quantity + body.amount);
+          server.version += 1;
           server.log.push(`undo +${body.amount} -> ${server.quantity}`);
           return await answerOf('undo', { data: row() });
         }
@@ -207,14 +209,15 @@ export function stubServer(quantity) {
         server.keys.push(key);
         if (key && seenKeys.has(key)) {
           server.log.push('take replayed');
-          return await answerOf('take', seenKeys.get(key));
+          return takeAnswer(await answerOf('take', seenKeys.get(key)), true, opts);
         }
         const taken = Math.min(server.quantity, body.amount);
         server.quantity = Math.round((server.quantity - taken) * 100) / 100;
+        server.version += 1;
         server.log.push(`take -${taken} -> ${server.quantity}`);
         const answer = { data: row(), taken };
         if (key) seenKeys.set(key, answer);
-        return await answerOf('take', answer);
+        return takeAnswer(await answerOf('take', answer), false, opts);
       } finally {
         server.open -= 1;
       }
@@ -238,7 +241,15 @@ export function stubServer(quantity) {
           delete server.refuse.patch;
           throw Object.assign(new Error('refused'), { status, data: {} });
         }
+        if (!server.unversioned && body.expected_version !== undefined && body.expected_version !== server.version) {
+          server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''} (409)`);
+          throw Object.assign(new Error('The pantry item changed since you last read it.'), {
+            status: 409,
+            data: { error: 'The pantry item changed since you last read it.', code: 409, reason: 'pantry_item_changed', data: row() },
+          });
+        }
         server.quantity = body.quantity;
+        server.version += 1;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
         if (server.cut.patch) {
           server.cut.patch = false;
@@ -303,11 +314,11 @@ export function takeHandle(closed) {
 }
 
 /** Butter, 250 g, one batch on a stub page with its row and live region. */
-export function stage(quantity = 250) {
+export function stage(quantity = 250, version = 1) {
   P.intents.clear();
   P.resetLoadOrderForTest();
   P.state.items = [{
-    id: BUTTER_ID, product_id: 70, name: 'Butter', quantity, unit: 'g',
+    id: BUTTER_ID, product_id: 70, name: 'Butter', quantity, unit: 'g', version,
     min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null,
   }];
   P.state.products = [{ id: 70, name: 'Butter', unit: 'g', category: 'Sonstiges', min_quantity: null }];

@@ -9,7 +9,8 @@ import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -55,7 +56,7 @@ function setTypeIconButtonIcon(button: HTMLElement, iconName: string | null | un
  *
  * ACHTUNG BEI ZIFFERN AM ENDE: die Schreibweise heisst hier `trash2`, NICHT
  * `trash-2`. `iconNames()` bildet die Namen aus Lucides PascalCase-Schluesseln
- * (utils/lucide-icons.js, kebab()), und dessen Trennregel setzt nur zwischen
+ * (utils/lucide-icons.ts, kebab()), und dessen Trennregel setzt nur zwischen
  * Buchstaben einen Bindestrich - aus `Trash2` wird `trash2`. Mit `trash-2`
  * blieben genau zwei der vierzig Kacheln unsichtbar (gemessen: 38 statt 40).
  * Fuer `data-lucide=` sind beide Schreibweisen gleichwertig, deshalb faellt
@@ -136,7 +137,7 @@ export function openTypeModal(type: WasteType | null = null) {
       panel.querySelector('#wtm-cancel')!.addEventListener('click', () => closeModal());
       panel.querySelector('[data-action="pick-type-icon"]')!.addEventListener('click', (e) => pickTypeIcon(e.currentTarget as HTMLElement));
 
-      // Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique
+      // Die Farbe ist der geteilte Waehler (utils/color-picker.ts, Critique
       // R24 E6) - Familientoene, "Eigene" dahinter, eine Bestandsfarbe
       // ausserhalb der Reihe bleibt als eigener Swatch gewaehlt.
       wireColorPicker(panel);

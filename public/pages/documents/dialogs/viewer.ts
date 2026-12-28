@@ -4,7 +4,8 @@
 
 import { html, nothing } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
-import { openModal as openSharedModal, lastInputWasKeyboard } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { lastInputWasKeyboard } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
@@ -35,7 +36,7 @@ import { showToast } from '/utils/toast-show.ts';
  * Sichtbarkeit samt freigegebenen Personen, Erinnerungs-Vorlauf und der
  * Archiv-Status. Wer das Dokument verwalten darf, findet das hinter dem Stift.
  * Fuer alle anderen - `read` aufs Modul oder ein fremdes Dokument - ist der
- * Betrachter die Leseansicht (Regel 9 in utils/module-access.js): die Werte
+ * Betrachter die Leseansicht (Regel 9 in utils/module-access.ts): die Werte
  * stehen dort, wo der Tipp ohnehin landet, mit den Beschriftungen des Dialogs.
  * Name, Kategorie, Ordner, Groesse und Ablauf traegt die Meta-Zeile schon.
  *
@@ -134,7 +135,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
   let releasePdfFocus: (() => void) | null = null;
 
   // Teilen über das Teilen-Menü des Geräts (D#1014). Ob es geht, steht beim
-  // Öffnen fest - utils/web-share.js beantwortet Typ und Browser in einer
+  // Öffnen fest - utils/web-share.ts beantwortet Typ und Browser in einer
   // Probe, ohne ein Byte zu laden. Nur dann wird die Datei geholt, und zwar
   // im Hintergrund: der spätere Klick muss DIREKT in navigator.share() münden,
   // ein await zwischen Klick und share() verbraucht auf iOS die transiente
@@ -241,7 +242,8 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
                     aria-label="${t('documents.shareNamed', { name: doc.name })}" title="${t('documents.sharePreparing')}">
               <i data-lucide="share-2" class="icon-md" aria-hidden="true"></i><span>${t('documents.shareAction')}</span>
             </button>` : nothing}
-            <a class="btn btn--primary btn--sm document-viewer__action" href=${safeUrl(downloadUrl)} download data-viewer-download>
+            <a class="btn btn--primary btn--sm document-viewer__action" href=${safeUrl(downloadUrl)} download data-viewer-download
+               title=${shareSupport !== 'ok' ? t(SHARE_NOTE_KEYS[shareSupport]) : nothing}>
               <i data-lucide="download" class="icon-md" aria-hidden="true"></i><span>${t('documents.downloadAction')}</span>
             </a>
           </span>
@@ -265,7 +267,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
               { action: 'viewer-download', icon: 'download', label: t('documents.downloadAction') },
             ],
           }))}</span>
-          ${shareSupport !== 'ok' ? html`<p class="document-viewer__note">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : nothing}
+          ${shareSupport !== 'ok' ? html`<p class="document-viewer__note document-viewer__note--on-demand">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : nothing}
         </div>
         ${viewerDetailsMarkup(doc)}
         <div class="document-viewer__body" id="document-viewer-body">
@@ -516,7 +518,7 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
   if (kind === 'image') {
     // DIE BUEHNE IST NIE LEER (Critique R21, a4): mobil stand der Betrachter
     // 300-400 ms ohne Bild und ohne Ladezeichen da, bis die volle Datei kam.
-    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.js,
+    // Die Kachel hat ihre Vorschau schon gerastert (utils/document-thumbs.ts,
     // nur im Seitenspeicher) - sie steht als Poster in derselben Zelle, das
     // Ladezeichen darueber, und das Bild blendet darueber, sobald es da ist
     // (wireViewerStage). Ohne Lazy-Laden: im offenen Dialog ist das Bild

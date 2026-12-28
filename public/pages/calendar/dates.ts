@@ -35,12 +35,18 @@ export function defaultCalendarViewFromState({ savedView = null, isMobile = fals
   return normalizeCalendarView(savedView, isMobile ? 'agenda' : 'month');
 }
 
+/** The views the switcher offers: People needs more width than a phone has (#1062). */
+export function offeredViews(): CalendarView[] {
+  return isMonthSplit() ? VIEWS.filter((view) => view !== 'people') : VIEWS;
+}
+
 export function defaultCalendarView() {
   try {
     const saved = localStorage.getItem(CALENDAR_VIEW_STORAGE_KEY)
       ?? localStorage.getItem(LEGACY_CALENDAR_VIEW_STORAGE_KEY);
     const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false;
-    return defaultCalendarViewFromState({ savedView: saved, isMobile });
+    // Phones are not offered the People view (#1062): they open the agenda, the stored choice stays.
+    return defaultCalendarViewFromState({ savedView: saved === 'people' && isMonthSplit() ? 'agenda' : saved, isMobile });
   } catch {
     return defaultCalendarViewFromState();
   }
@@ -59,6 +65,10 @@ export function getRangeForView(view: CalendarView, cursor: string): { from: str
     const mobile = window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false;
     return getWeekRange(cursor, { mobile });
   }
+  // The day blocks show the whole week at every width (#1757).
+  if (view === 'blocks') return getWeekRange(cursor);
+  // People always shows the whole week (#1062).
+  if (view === 'people') return getWeekRange(cursor);
   // Der Tag laedt die Folgetage mit: am Desktop stehen sie als Seitenspalte
   // neben dem Stundenraster (renderDayRail).
   if (view === 'day') return { from: cursor, to: addDays(cursor, DAY_RAIL_DAYS) };
@@ -155,7 +165,7 @@ export function startOfWeekOf(dateStr: string, weekStart = state.weekStart): str
 }
 
 // Ein Tag mit Wochentag fuer Tageskoepfe und Zellen-Labels ("Samstag, 24.10.").
-// Der Datumsteil kommt aus dateText (utils/date-format.js): das Jahr nur
+// Der Datumsteil kommt aus dateText (utils/date-format.ts): das Jahr nur
 // ausserhalb des laufenden, wie ueberall in der App. Ohne Wochentag schreibt
 // der Kalender direkt dateText. Die Periodenkoepfe (Tag, Woche, Agenda)
 // tragen das Jahr immer, wie "Oktober 2026" im Monat: beim Blaettern ist
@@ -167,7 +177,7 @@ export function dayHeadingText(dateStr: string, { long = false, year = false }: 
 }
 
 // hourGutterLabel()/compactHourLabel(): die Beschriftung der Stundenachse
-// steht im geteilten Zeitraster (utils/time-grid.js).
+// steht im geteilten Zeitraster (utils/time-grid.ts).
 
 export function formatDateTime(datetimeStr: string | null | undefined): string {
   if (!datetimeStr) return '';
@@ -398,6 +408,8 @@ export function monthStepCursor(cursor: string, dir: number, today = state.today
 export function periodStepOf(view: CalendarView, { mobile = false, monthCollapsed = false }: { mobile?: boolean; monthCollapsed?: boolean } = {}): PeriodStep {
   if (view === 'month')  return monthCollapsed && mobile ? { unit: 'week', days: 7 } : { unit: 'month', days: 0 };
   if (view === 'week')   return mobile ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
+  if (view === 'blocks') return { unit: 'week', days: 7 };
+  if (view === 'people') return { unit: 'week', days: 7 };
   if (view === 'agenda') return { unit: 'days', days: 30 };
   return { unit: 'day', days: 1 };
 }
@@ -494,7 +506,7 @@ export function visibleDayRange(view: CalendarView, cursor: string, weekStart = 
     const days = mobileWeekDays(cursor);
     return { from: days[0], to: days[days.length - 1] };
   }
-  if (view === 'week')   {
+  if (view === 'week' || view === 'blocks' || view === 'people') {
     const from = startOfLocalWeekKey(cursor, weekStart);
     return { from, to: addLocalDays(from, 6) };
   }

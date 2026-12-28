@@ -1,9 +1,8 @@
 /** The opt-in slices of the overview (cycle, schedule, waste) and the reload when the query of the layout changed. */
 import type { OverviewSession } from './types.ts';
 import { api } from '/api.js';
-import { loadScheduleSlice } from './helpers.ts';
+import { loadScheduleSlice, storedArrangement, storedQuery } from './helpers.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
-import { dashboardQuery } from '/utils/dashboard-widgets.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
@@ -15,12 +14,19 @@ export function installSlices(ses: OverviewSession): void {
   // bleibt sonst undefined = „noch nie geladen"; der stille Refresh setzt ihn
   // zurueck und holt neu). Ein Fehler lässt die Kachel auf ihren
   // Onboarding-Empty fallen, statt das Dashboard zu kippen.
+  //
+  // `user_id` muss mit, sonst liefert die Route auch Perioden, die ein anderes
+  // Mitglied mit `visibility: family` geteilt hat (#3703, wie #3501 in Health):
+  // ist eine geteilte neuer als die eigene, zaehlt die Kachel von ihr statt von
+  // der eigenen. Ohne bekannte eigene Id wird nichts gefragt.
   ses.ensureCycleSlice = async function ensureCycleSlice() {
     if (ses.data.cycle !== undefined) return;
     if (isModuleDisabled('health')) return;
+    const ownId = ses.user?.id;
+    if (ownId == null) { ses.data.cycle = null; return; }
     try {
       const [periodsRes, settingsRes] = await Promise.all([
-        api.get('/health/cycle/periods'),
+        api.get(`/health/cycle/periods?user_id=${encodeURIComponent(ownId)}`),
         api.get('/health/cycle/settings').catch(() => ({ data: {} })),
       ]);
       ses.data.cycle = { periods: periodsRes.data || [], settings: settingsRes.data || {} };
@@ -63,7 +69,7 @@ export function installSlices(ses: OverviewSession): void {
       // category filter: no selection (or every type selected) means "all" -
       // an empty picked list would otherwise be an empty widget for anyone
       // who only ever opened the options dialog.
-      const selectedTypes = ses.widgetConfig.find((w) => w.id === 'waste')?.options?.types;
+      const selectedTypes = storedArrangement(ses).find((w) => w.id === 'waste')?.options?.types;
       const items = nextRes.data ?? [];
       ses.data.waste = {
         items: (selectedTypes?.length ? items.filter((i: { type: { id: number } }) => selectedTypes.includes(i.type.id)) : items),
@@ -81,10 +87,13 @@ export function installSlices(ses: OverviewSession): void {
   // „Rückgängig" an, das den vorherigen Stand wiederherstellt (inkl. Server).
   /** Die Uebersicht neu holen, wenn sich die Filter geaendert haben (#814). */
   ses.reloadIfQueryChanged = async function reloadIfQueryChanged(previousQuery) {
-    if (dashboardQuery(ses.widgetConfig) === previousQuery) return;
+    const query = storedQuery(ses);
+    if (query === previousQuery) return;
     try {
       const requestDay = householdToday();
-      const fresh = await api.get(ses.overviewRequest(dashboardQuery(ses.widgetConfig)));
+      const fresh = await api.get(ses.overviewRequest(query));
+      // Eine spaetere Aenderung hat ihre eigene Frage gestellt (#3717).
+      if (storedQuery(ses) !== query) return;
       localizeEventLists(fresh);
       fresh.cycle = ses.data.cycle;
       fresh.schedule = ses.data.schedule;

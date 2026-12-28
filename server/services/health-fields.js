@@ -11,7 +11,7 @@
  *          This file imports nothing: server/openapi.js must load without
  *          node_modules (the packaging contract), and the route files reach
  *          the database. The lists of the cycle tab live in
- *          public/shared/health-cycle.js (the page builds its choices from
+ *          public/shared/health-cycle/ (the page builds its choices from
  *          them; it is on the frozen list of public files the server may
  *          import), the nutrient keys and meal types stay exported from
  *          server/services/health-nutrition.js as well.
@@ -77,6 +77,15 @@ export const NUTRIENT_KEYS = [
   'salt_g',
   'fiber_g',
 ];
+
+/**
+ * The same eight as columns of `recipes` and fields of its API: one portion of
+ * a recipe, as the household typed it (#1327) or its source states it (#1329).
+ */
+export const RECIPE_NUTRITION_COLUMNS = NUTRIENT_KEYS.map((key) => `nutrition_${key}`);
+
+/** The most portions one "logged as eaten" may name (#1327). */
+export const MAX_LOG_PORTIONS = 99;
 
 /** The meal types an entry may carry. */
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];

@@ -533,6 +533,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -595,6 +596,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -645,6 +647,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -695,6 +698,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -745,6 +749,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -1843,6 +1848,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": 200
@@ -1862,7 +1868,8 @@
           "avatar_data": null,
           "family_role": "child",
           "sort_order": null,
-          "balance": 68
+          "balance": 68,
+          "goal_id": null
         },
         {
           "id": 2,
@@ -1871,7 +1878,8 @@
           "avatar_data": null,
           "family_role": "parent",
           "sort_order": null,
-          "balance": 0
+          "balance": 0,
+          "goal_id": null
         }
       ],
       "participantCount": 2,

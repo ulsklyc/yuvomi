@@ -13,7 +13,7 @@ import type { Recipe } from './types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
-  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.ts).
   if (!mayTransferRecipeToShopping(recipe.id)) return;
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
   // geteilten Baustein. Vorher lieh sich diese Stelle `meals.noShoppingLists` -
