@@ -14,7 +14,7 @@ import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
 import { taskResetButton } from './views/card.ts';
 import { draw } from '/utils/lit-draw.ts';
-import type { SortableOptions } from './types.ts';
+import type { SortableOptions, TaskOrderRun } from './types.ts';
 
 
 export function destroyTaskSortables() {
@@ -56,8 +56,16 @@ function announceTaskMove(container: HTMLElement, row: HTMLElement) {
   });
 }
 
+/** Lebende Gruppe mit dieser ID im aktuellen #task-list des Containers. */
+function findTaskGroup(container: HTMLElement, key: string): HTMLElement | null {
+  const listEl = container.querySelector<HTMLElement>('#task-list');
+  if (!listEl) return null;
+  return [...listEl.querySelectorAll<HTMLElement>('.task-group')]
+    .find((group) => group.dataset.groupId === key) ?? null;
+}
+
 /** Liest die Reihenfolge JETZT aus dem DOM und schickt sie. @returns {Promise<boolean>} */
-async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Promise<boolean> {
+async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: string): Promise<boolean> {
   const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
   if (!rowsEl) return true;
   const order = taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
@@ -81,17 +89,18 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
     }
     // Der Knopf zum Zuruecksetzen erscheint mit dem ERSTEN Zug, nicht erst beim
     // naechsten Neuzeichnen: ohne ihn wuesste man nach einem versehentlichen
-    // Zug nicht, dass es einen Weg zurueck gibt.
-    const title = groupEl.querySelector('.list-group__title');
+    // Zug nicht, dass es einen Weg zurueck gibt. Auf der lebenden Gruppe suchen,
+    // falls die Liste waehrend der Anfrage neu gezeichnet wurde - und nur, wenn sie
+    // noch nach Kategorie steht: nach Faelligkeit traegt eine fremde Gruppe dieselbe ID.
+    const liveGroup = canReorderTasks(state.groupMode) ? findTaskGroup(container, key) : null;
+    const title = liveGroup?.querySelector('.list-group__title');
     if (title && !title.querySelector('[data-group-reset]')) {
-      const label = groupEl.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
-      draw(title, taskResetButton(groupEl.dataset.groupId!, label), 'beforeend');
+      const label = liveGroup!.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
+      draw(title, taskResetButton(key, label), 'beforeend');
     }
     return true;
   } catch (err) {
     showToast(errorSentence(err), 'danger');
-    // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt.
-    await loadTasks(container);
     return false;
   }
 }
@@ -100,30 +109,41 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
  * Sichert die Reihenfolge einer Gruppe. Ein Lauf je Gruppe zur Zeit: zwei Zuege
  * kurz hintereinander duerfen sich nicht ueberholen, sonst gewaenne der aeltere
  * Request. Weitere Zuege waehrend eines Laufs werden zu EINER Nachfolge
- * zusammengefasst - die liest die dann aktuelle Reihenfolge.
+ * zusammengefasst - die liest die Gruppe, in der zuletzt gezogen wurde.
  */
 function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, movedRow: HTMLElement) {
   const key = groupEl?.dataset.groupId;
   if (!groupEl || key === undefined) return;
 
+  taskState.orderEpoch += 1;
   refreshTaskHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceTaskMove(container, movedRow);
 
   const running = taskState.orderRuns.get(key);
-  if (running) { running.again = true; return; }
+  if (running) {
+    running.groupEl = groupEl;
+    running.container = container;
+    running.again = true;
+    return;
+  }
 
-  const run: { again: boolean; done: Promise<unknown> | null } = { again: false, done: null };
+  const run: TaskOrderRun = { again: false, groupEl, container, done: null };
   taskState.orderRuns.set(key, run);
   run.done = (async () => {
+    let ok = true;
     try {
-      let ok = true;
       do {
         run.again = false;
-        ok = await sendTaskOrder(groupEl, container);
+        // Die Gruppe des juengsten Zugs, nicht die, die jetzt auf der Seite steht: die kann
+        // inzwischen aus dem Bestand gezeichnet sein, der den Zug noch nicht kennt.
+        ok = await sendTaskOrder(run.groupEl, run.container, key);
       } while (run.again && ok);
     } finally {
       taskState.orderRuns.delete(key);
     }
+    // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt. Erst nach dem
+    // eigenen Lauf: das Laden wartet auf Zuege, die noch gesichert werden.
+    if (!ok) await loadTasks(run.container);
   })();
 }
 
