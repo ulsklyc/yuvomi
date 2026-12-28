@@ -138,6 +138,32 @@ test('the own export: an amount in another currency is reported, not taken over 
   assert.deepEqual(into('USD').rows.map((r) => r.title), ['Hotel']);
 });
 
+test('a bank file: an amount that names another currency is reported, in its cell or in a column', () => {
+  const cell = read('Date;Text;Amount\n13.12.2026;Shop;-5,00 EUR\n13.12.2026;Hotel;-120,00 USD\n13.12.2026;Taxi;$20,00\n13.12.2026;Bar;€ -4,00\n');
+  assert.deepEqual(cell.rows.map((r) => r.title), ['Shop', 'Bar']);
+  assert.deepEqual(cell.failed.map((f) => [f.line, f.problem]), [[3, 'currency'], [4, 'currency']]);
+
+  const table = readTable('Type,Date,Text,Amount,Fee,Currency\nCARD,2026-12-13,Tokyo shop,-5000.00,0.00,JPY\nATM,2026-12-14,Cash machine,-20.00,0.00,EUR\n');
+  const mapping = picked(table, 3);
+  assert.deepEqual([mapping.currency, mapping.title], [5, 2], 'the one column of currency codes is told from the file');
+  assert.deepEqual(mapRows(table, mapping, none, 'EUR').rows.map((r) => r.title), ['Cash machine']);
+  assert.equal(mapRows(table, assignColumn(table, mapping, 'currency', null), none, 'EUR').rows.length, 2, 'and can be left out');
+  // Account currency beside original currency: which one the amount is in is the person's to say.
+  assert.equal(guessMapping(readTable('Date,Text,Amount,Currency,Original\n2026-12-13,Hotel,-1.00,EUR,USD\n')).currency, null);
+});
+
+test('a symbol several currencies share is no contradiction', () => {
+  const table = readTable('Date;Text;Amount\n13.12.2026;Shop;$5,00\n');
+  const count = (/** @type {string} */ currency) => mapRows(table, picked(table), none, currency).rows.length;
+  assert.deepEqual(['USD', 'CAD', 'EUR'].map(count), [1, 1, 0]);
+});
+
+test('the own export: the same booking in two currencies is two bookings', () => {
+  const table = readTable(`${EXPORT_HEADER.join(',')}\n2026-01-05,"Film",-10.00,,,No,Booked,"A",EUR\n2026-01-05,"Film",-10.00,,,No,Booked,"A",USD\n`);
+  const key = (/** @type {string} */ currency) => mapRows(table, guessMapping(table), none, currency).rows[0].key;
+  assert.notEqual(key('EUR'), key('USD'));
+});
+
 test('an export made before the currency column is still the own export', () => {
   const table = readTable(`${EXPORT_HEADER.slice(0, -1).join(',')}\n2026-01-05,"Rent",-900.00,,,No,Booked,"A"\n`);
   assert.deepEqual(missingChoices(guessMapping(table)), []);
@@ -380,7 +406,7 @@ test('property: no file throws, every record is a row or a failure, and rows kee
 
 test('property: bytes and mapping files from anywhere are read or refused, never thrown', () => {
   const values = [null, -1, 0, 1, 99, 1.5, 'iso', ';', ',', '\t', [], [0, 99, 'x'], {}];
-  const sound = { delimiter: ';', date: 0, title: 1, amount: 2, debit: null, credit: null, category: null, subcategory: null, status: null, dateFormat: 'dmy', decimal: ',', identity: [0, 1, 2] };
+  const sound = { delimiter: ';', date: 0, title: 1, amount: 2, debit: null, credit: null, category: null, subcategory: null, status: null, currency: null, dateFormat: 'dmy', decimal: ',', identity: [0, 1, 2] };
   const good = 'Datum;Text;Betrag\n13.01.2026;Bakery;-3,50\n';
   let applied = 0;
   forSeeds(1000, (g) => {

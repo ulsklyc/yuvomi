@@ -77,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the next file with the same header row and can be saved to a file and handed on. Rows you
   imported before are skipped, a broken row does not stop the others, and the result names both. An
   account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
-  exports is read back without any choice, as plain entries (not a restore).
+  exports is read back without any choice, as plain entries (not a restore). An amount in another
+  currency than the account is reported, not converted.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).

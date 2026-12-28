@@ -11,7 +11,7 @@ type DateFormat = 'iso' | 'dmy' | 'mdy';
 type Decimal = '.' | ',';
 export type Delimiter = ',' | ';' | '\t';
 
-export type ColumnRole = 'date' | 'amount' | 'debit' | 'credit' | 'title' | 'category';
+export type ColumnRole = 'date' | 'amount' | 'debit' | 'credit' | 'title' | 'category' | 'currency';
 export interface SavedMapping { header_key: string; mapping: unknown }
 interface CsvRecord { line: number; cells: string[] }
 /** `header` names are all empty when the file has no header row; `rowWidth` is what most rows have. */
@@ -29,6 +29,8 @@ export interface Mapping {
   subcategory: number | null;
   /** Only the own export: `Expected` marks an entry that has not happened yet. */
   status: number | null;
+  /** The currency of each row. Optional: many files hold one only and do not name it. */
+  currency: number | null;
   dateFormat: DateFormat | '';
   decimal: Decimal | '';
   /** The columns whose values make an entry the same entry on the next import. */
@@ -238,6 +240,17 @@ function bareNumber(raw: string): { digits: string; negative: boolean } | null {
   return /^[\d.,]*\d[\d.,]*$/.test(value) ? { digits: value, negative } : null;
 }
 
+/** The code or symbol an amount carries, if any. */
+const currencyIn = (amount: string) => /[A-Z]{3}|[€$£¥]/.exec(amount)?.[0] ?? '';
+
+/** Whether a code or symbol can stand for this currency; "$" does for every dollar. */
+function namesCurrency(name: string, currency: string): boolean {
+  if (name.toUpperCase() === currency) return true;
+  const symbol = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+    .formatToParts(0).find((part) => part.type === 'currency')?.value;
+  return Boolean(symbol?.includes(name));
+}
+
 /** An amount in integer cents, or null when it is not one in this notation. */
 export function parseAmount(raw: string, decimal: Decimal): number | null {
   const bare = bareNumber(raw);
@@ -285,23 +298,33 @@ function isOwnExport(header: string[]): boolean {
 function emptyMapping(delimiter: Delimiter): Mapping {
   return {
     delimiter, date: null, amount: null, debit: null, credit: null, title: null,
-    category: null, subcategory: null, status: null, dateFormat: '', decimal: '', identity: [],
+    category: null, subcategory: null, status: null, currency: null, dateFormat: '', decimal: '', identity: [],
   };
 }
 
-/** Date, amount or debit/credit, and description: what a row is recognised by unless chosen otherwise. */
+/** Date, amount or debit/credit, description and currency: what a row is recognised by unless chosen otherwise. */
 function defaultIdentity(m: Mapping): number[] {
-  const columns = [m.date, m.amount, m.debit, m.credit, m.title].filter((c): c is number => c !== null);
+  const columns = [m.date, m.amount, m.debit, m.credit, m.title, m.currency].filter((c): c is number => c !== null);
   return [...new Set(columns)].sort((a, b) => a - b);
 }
 
 const column = (table: CsvTable, index: number) => table.records.map((r) => (r.cells[index] ?? '').trim());
+
+function isCurrencyColumn(values: string[]): boolean {
+  const filled = values.filter(Boolean);
+  if (!filled.length || !filled.every((v) => /^[A-Z]{3}$/.test(v))) return false;
+  let known: string[];
+  // Without the list (an old browser) the column is picked by hand.
+  try { known = Intl.supportedValuesOf('currency'); } catch { return false; }
+  return filled.every((v) => known.includes(v));
+}
 
 /** What can be told from the file alone. Everything else stays empty and is asked. */
 export function guessMapping(table: CsvTable): Mapping {
   const mapping = emptyMapping(table.delimiter);
   if (isOwnExport(table.header)) {
     Object.assign(mapping, { date: 0, title: 1, amount: 2, category: 3, subcategory: 4, status: 6, dateFormat: 'iso', decimal: '.' });
+    if (table.header.length > EXPORT_CURRENCY) mapping.currency = EXPORT_CURRENCY;
     mapping.identity = defaultIdentity(mapping);
     return mapping;
   }
@@ -321,7 +344,10 @@ export function guessMapping(table: CsvTable): Mapping {
   // purchases without a sign and a balance all look like a signed amount, a
   // reversal or an overdraft even brings the minus, and a wrong guess books
   // spending as income. It is asked once per format; the answer is saved.
-  const text = columns.filter((c) => c.letters >= 0.5 && c.index !== mapping.date).sort((a, b) => b.length - a.length);
+  // Two such columns are the account's currency and the original one; asked, not guessed.
+  const currencies = columns.filter(({ index }) => isCurrencyColumn(column(table, index)));
+  if (currencies.length === 1) mapping.currency = currencies[0].index;
+  const text = columns.filter((c) => c.letters >= 0.5 && c.index !== mapping.date && c.index !== mapping.currency).sort((a, b) => b.length - a.length);
   mapping.title = text[0]?.index ?? null;
   return withGuessedNotation(table, mapping);
 }
@@ -383,8 +409,8 @@ function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, i
 /**
  * @param categoryKey  Resolves a value of the mapped category column to a
  *                     category key; null when there is no such category.
- * @param currency     The one the entries will be in. The own export names one per
- *                     row, and an amount in another one is not converted but reported.
+ * @param currency     The one the entries will be in. An amount that names another
+ *                     one, in its cell or its column, is not converted but reported.
  */
 export function mapRows(
   table: CsvTable,
@@ -412,8 +438,8 @@ export function mapRows(
     if (!date) { fail('date'); continue; }
     const cents = rowCents(cells, m, out, into);
     if (cents === null) { fail('amount'); continue; }
-    const named = own ? text(EXPORT_CURRENCY) : '';
-    if (named && named !== currency) { fail('currency'); continue; }
+    const named = [text(m.currency), ...[m.amount, m.debit, m.credit].map((index) => currencyIn(text(index)))];
+    if (named.some((name) => name && !namesCurrency(name, currency))) { fail('currency'); continue; }
     if (!title) { fail('title'); continue; }
     const rawCategory = text(m.category);
     const category = rawCategory ? categoryKey(rawCategory) : '';
@@ -460,7 +486,7 @@ function cleanMapping(value: unknown, width: number): Mapping | null {
   return {
     delimiter,
     date: at(v.date), amount: at(v.amount), debit: at(v.debit), credit: at(v.credit), title: at(v.title),
-    category: at(v.category), subcategory: at(v.subcategory), status: at(v.status),
+    category: at(v.category), subcategory: at(v.subcategory), status: at(v.status), currency: at(v.currency),
     dateFormat: v.dateFormat === 'iso' || v.dateFormat === 'dmy' || v.dateFormat === 'mdy' ? v.dateFormat : '',
     decimal: v.decimal === '.' || v.decimal === ',' ? v.decimal : '',
     identity: Array.isArray(v.identity) ? v.identity.filter((i) => at(i) !== null) as number[] : [],

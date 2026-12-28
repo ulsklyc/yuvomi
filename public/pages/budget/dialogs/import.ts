@@ -115,6 +115,7 @@ function mappingFields(table: CsvTable, mapping: Mapping): Markup {
       ${column('debit', 'budget.importDebit')}
       ${column('credit', 'budget.importCredit')}
       ${choice(mapping, 'decimal', t('budget.importDecimal'), [[',', '1.234,56'], ['.', '1,234.56']])}
+      ${column('currency', 'budget.loanCurrencyLabel')}
       ${column('category', 'budget.categoryLabel')}
       ${choice(mapping, 'delimiter', t('budget.importSeparator'), [[';', ';'], [',', ','], ['\t', t('budget.importTab')]])}
     </div>
