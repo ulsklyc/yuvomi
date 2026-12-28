@@ -356,6 +356,13 @@ export const calendarSchemas = {
       uploads_to_icloud: { type: 'boolean' },
     },
   },
+  EventCommentInput: {
+    type: 'object',
+    required: ['comment'],
+    properties: {
+      comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
+    },
+  },
   CalendarEventResponse: {
     type: 'object',
     properties: {

@@ -199,6 +199,8 @@ export interface TaskOrderRun {
   again: boolean;
   groupEl: HTMLElement;
   container: HTMLElement;
+  /** The ranks the server knows: before the first move, then from each of its answers. */
+  saved: Map<number, number | null>;
   done: Promise<unknown> | null;
 }
 

@@ -494,7 +494,7 @@ export async function closeModal({ force = false, context = null }: CloseOptions
   // Bis dahin gab es ihn nur mobil, und auch dort lief er nie - glass.css
   // schlug die Schliess-Regel, `animationend` kam nicht, und dieser Timer
   // raeumte nach 400ms eine Tafel ab, die die ganze Zeit reglos stand. Die
-  // Kaskade haelt jetzt test-motion.js; der Timer bleibt als Sicherheitsnetz
+  // Kaskade haelt test:motion-computed; der Timer bleibt als Sicherheitsnetz
   // fuer den Fall, dass das Ende doch ausbleibt (verdeckter Tab, abgehaengter
   // Knoten).
   //
