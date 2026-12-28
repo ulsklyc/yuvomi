@@ -773,9 +773,6 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         : finalAmount)
       : (base.full_amount ?? base.amount))
     : null;
-  const storeAmount    = shareFromOccurrence
-    ? cents(finalAmount)
-    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? cents(finalAmount) : finalAmount);
   const finalRrule     = recurrence_rule !== undefined ? (recurrence_rule || null) : parent.recurrence_rule;
 
   // SICHTBARKEIT GILT BEWUSST RUECKWIRKEND, fuer die ganze Serie (#476/#505,
@@ -805,6 +802,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
     accountValue = accountRef.value;
   }
+  const storeAmount    = shareFromOccurrence
+    ? cents(finalAmount)
+    : (finalVirtual ? effectiveMonthly(finalFull, finalInterval, finalCount) : resumed ? roundForAccount(finalAmount, accountProvided ? accountValue : parent.account_id) : finalAmount);
 
   // Schnitt bei HEUTE, nicht am Monatsersten (#973, zweite Runde).
   //
