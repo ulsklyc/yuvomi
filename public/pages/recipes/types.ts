@@ -17,6 +17,8 @@ export interface RecipeIngredient {
   name: string;
   quantity?: string | null;
   category?: string | null;
+  /** Heading of the group that starts with this ingredient (#2822); null elsewhere. */
+  group_title?: string | null;
   pantry_product_id?: number | null;
   pantry_product_name?: string | null;
   pantry_item_id?: number | null;

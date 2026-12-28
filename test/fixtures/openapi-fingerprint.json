@@ -162,7 +162,7 @@
 ["paths /api/v1/meals/{id}/to-shopping-list","3b9b478eb232b5f2bc7d57b356ddfd842ec167dc969cca566134c3f06dace5cd"],
 ["paths /api/v1/meals/week-to-shopping-list","d47907529ff8b84df9e15d53cf5be86f6efe870317ac886e9a83aad42da3f2ec"],
 ["paths /api/v1/meals/apply-plan","ece5bd1f8b61b747e3f82e45e09f3ba919067848c1defb2f3f23e242be4abaa0"],
-["paths /api/v1/recipes","03e501013e537a21b6f42c5b24439d80e2ea24be340a6d0cfca2bcbcaa0c5a75"],
+["paths /api/v1/recipes","dd1a44312bd5a87dd654eb55691581640f24c98752b31446bf0214f080fa788d"],
 ["paths /api/v1/recipes/{id}","c8e6e4be40a320b16c1b46d3dfc48c6d272fd969fd3e26d684ba4b1b675176b7"],
 ["paths /api/v1/recipes/{id}/to-shopping-list","aa5430c38c9d06336071cae564842254fdd995776276d072e76ff8391751c2d7"],
 ["paths /api/v1/recipes/{id}/take-from-pantry","729fdf152d089f35f02997caf4d8cc40f63658f40b5d45b093109bd588f0ea8c"],

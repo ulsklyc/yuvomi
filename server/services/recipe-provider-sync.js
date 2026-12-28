@@ -210,7 +210,7 @@ async function syncAccount(conn, account) {
   const updUrl = conn.prepare('UPDATE recipes SET recipe_url = ? WHERE id = ?');
   const delIngredients = conn.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?');
   const insIngredient = conn.prepare(`
-    INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, ?, ?, ?)
+    INSERT INTO recipe_ingredients (recipe_id, name, quantity, category, group_title) VALUES (?, ?, ?, ?, ?)
   `);
   const oldIngredients = conn.prepare('SELECT name, category FROM recipe_ingredients WHERE recipe_id = ?');
   const delRecipe = conn.prepare('DELETE FROM recipes WHERE id = ?');
@@ -265,7 +265,7 @@ async function syncAccount(conn, account) {
       delIngredients.run(id);
       for (const ing of detail.ingredients) {
         const category = categories.match(ing.label) ?? kept?.get(ing.name) ?? ing.category;
-        insIngredient.run(id, ing.name, ing.quantity, category);
+        insIngredient.run(id, ing.name, ing.quantity, category, ing.groupTitle ?? null);
       }
     }
     for (const r of urlRefresh) updUrl.run(r.recipeUrl, r.id);
