@@ -3,11 +3,13 @@
  * Purpose: all seven days stand on one screen on a phone and on a wide screen,
  *          titles keep room to be read, and a full day shows the entries that
  *          fit whole and counts the rest behind "+N".
+ *          On a low phone, a swipe to another week keeps the scroll height (#3976).
  * Run: npm run test:calendar-people-browser
  *
  * Why in a browser: only layout knows what fits. The probe needs no server: a
  * static page with the real stylesheets, the markup renderBlocksView() writes
- * and the fitDayBlock() of the page.
+ * and the fitDayBlock() of the page. The swipe runs on the real calendar page
+ * with stubbed answers, without the app shell: its head does not fold here.
  */
 
 import { test, before, after } from 'node:test';
@@ -206,6 +208,8 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: 390, height: 380, hasTouch: true, isMobile: true });
+    // With reduced motion there is no neighbour under the finger, whatever the machine is set to.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
     await page.evaluateOnNewDocument(() => {
       localStorage.setItem('yuvomi-locale', 'de');
       localStorage.setItem('yuvomi:calendar:view', 'blocks');
@@ -216,7 +220,7 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
       if (url.pathname === '/probe.html') return req.respond({ status: 200, contentType: 'text/html', body: html });
       if (url.pathname.startsWith('/api/')) {
         const path = url.pathname.replace(/^\/api\/v1/, '');
-        if (path === '/preferences') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { week_start: 1 } }) });
+        if (path === '/preferences') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { week_start: 'monday' } }) });
         if (path === '/documents/meta/options') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: {} }) });
         if (path === '/schedule/entries') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { entries: [], warnings: [] } }) });
         if (path === '/calendar') {
@@ -285,11 +289,12 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
     assert.ok(initial.scrollTop < initial.scrollHeight - initial.clientHeight - 20, `expected scrollTop ${initial.scrollTop} strictly before bottom`);
 
     const cdp = await page.createCDPSession();
-    const swipeAndAssert = async (/** @type {1 | -1} */ step, /** @type {string} */ expectedDate, /** @type {string} */ label) => {
+    const swipeAndAssert = async (/** @type {1 | -1} */ step, /** @type {string} */ expectedDate, /** @type {string} */ label, scrollTop = initial.scrollTop) => {
       const startX = step === 1 ? 310 : 80;
       const lockX = step === 1 ? 280 : 110;
       const dragX = step === 1 ? 160 : 230;
       const y = initial.touchY;
+      await page.$eval('#cal-body > .cal-blocks.page-scrollport', (port, top) => { port.scrollTop = top; }, scrollTop);
 
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
@@ -320,8 +325,8 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
       assert.equal(midDrag.ghostPresent, true, `${label}: neighbour ghost must be visible while dragging`);
       assert.equal(midDrag.ghostFirstDate, expectedDate, `${label}: neighbour ghost must show ${expectedDate}`);
       assert.ok(
-        Math.abs(midDrag.liveScrollTop - initial.scrollTop) <= 1,
-        `${label}: live scrollTop while dragging (${midDrag.liveScrollTop}) must stay at ${initial.scrollTop}`,
+        Math.abs(midDrag.liveScrollTop - scrollTop) <= 1,
+        `${label}: live scrollTop while dragging (${midDrag.liveScrollTop}) must stay at ${scrollTop}`,
       );
       assert.ok(
         Math.abs(midDrag.ghostScrollTop - midDrag.liveScrollTop) <= 1,
@@ -347,8 +352,8 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
       });
       assert.equal(afterSwipe.firstDate, expectedDate, `${label}: redrawn view must show ${expectedDate}`);
       assert.ok(
-        Math.abs(afterSwipe.scrollTop - initial.scrollTop) <= 1,
-        `${label}: redrawn scrollTop (${afterSwipe.scrollTop}) must match scrolled position (${initial.scrollTop})`,
+        Math.abs(afterSwipe.scrollTop - scrollTop) <= 1,
+        `${label}: redrawn scrollTop (${afterSwipe.scrollTop}) must match scrolled position (${scrollTop})`,
       );
 
       await page.waitForFunction(() => document.querySelectorAll('#cal-body .period-swipe-ghost--parked').length === 2, { timeout: 5000 });
@@ -356,7 +361,8 @@ ${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).joi
 
     const nextDate = addLocalDays(initial.firstDate, 7);
     await swipeAndAssert(1, nextDate, 'next week');
-    await swipeAndAssert(-1, initial.firstDate, 'previous week');
+    // From another height: the parked neighbours still stand at the first one.
+    await swipeAndAssert(-1, initial.firstDate, 'previous week', 60);
 
     assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
   } finally {
