@@ -469,3 +469,29 @@ test('Tarif-Typ: das Feld des anderen Typs ist gesperrt, nicht nur versteckt - b
     });
   }
 });
+
+// #2095, #2111: wer nur Tag und Monat nannte, bekommt nirgends das Platzhalterjahr 2000 zu sehen.
+test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "Jahr unbekannt" vor und schickt es mit', async () => {
+  /** @type {any[]} */
+  const sent = [];
+  for (const unknown of [true, false]) {
+    const workers = [workerRow({ birth_date: '2000-03-15', birth_year_unknown: unknown })];
+    // Das Leseblatt bekommt, wer Personal nicht verwalten darf.
+    await withHousekeeping({ access: 'read', tab: 'staff', workers }, async (page) => {
+      await page.tap('[data-open-worker]');
+      const row = page.openDialog().panel.querySelectorAll('.housekeeping-report-details > div').find((el) => el.querySelector('dt')?.textContent === 'housekeeping.workerBirthDate');
+      assert.ok(row, 'die Zeile steht da');
+      assert.equal(/2000/.test(row.textContent), !unknown, `Profil: ${row.textContent}`);
+    });
+    await withHousekeeping({
+      tab: 'staff', workers,
+      write: (_method, _path, body) => { sent.push(body); return { data: {} }; },
+    }, async (page) => {
+      await page.tap('[data-edit-worker]');
+      const { panel } = page.openDialog();
+      assert.equal(/** @type {any} */ (one(panel, '#housekeeping-worker-birth-date-year-unknown')).checked, unknown);
+      await page.submit('#housekeeping-worker-form');
+    });
+  }
+  assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
+});

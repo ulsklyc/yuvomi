@@ -1660,7 +1660,8 @@ Brazil-only, now a small declarative rule table shared by all six: `fixed`/`nth-
 a synthetic entry for each of these five when OpenHolidays doesn't already list it (an API-listed
 country always wins over the local entry, never duplicated); each synthetic entry carries
 `schoolHolidays: false`, since none of them has a school-holiday data source — Settings disables and
-explains that toggle for such a country instead of silently syncing nothing. The United Kingdom is
+explains that toggle for such a country instead of silently syncing nothing, unless a further region
+(#3786) has school holidays: the toggle counts for every region and then stays usable. The United Kingdom is
 modelled as three complete, independent subdivisions (`GB-ENG`/`GB-SCT`/`GB-NIR`) rather than a
 national baseline plus regional overlay, because the nations' own holiday sets genuinely diverge
 (Scotland has no Easter Monday and its own August date; Northern Ireland adds two holidays) rather
@@ -1710,6 +1711,12 @@ external-calendar connections as two separate concerns).
 Indexes: `idx_holiday_cache_dates (start_date, end_date)`, `idx_holiday_cache_lookup (type, country, subdivision, year)`.
 Configuration lives in `sync_config`: `holiday_country`, `holiday_subdivision`, `holiday_group`, `holiday_show_public`,
 `holiday_show_school`, `holiday_public_color`, `holiday_school_color`, `holiday_last_sync`, `holiday_last_sync_scope`, `holiday_retry_after`, `holiday_retry_scope` (all admin-only).
+`holiday_extra_regions` (admin-only) holds up to nine further regions as a JSON array of
+`{ country, subdivision, group, color }`. A sync asks the holiday service once per country and
+subdivision, and after a complete run removes rows of regions no longer configured; a layer that is
+switched off keeps its rows. Two requests in a row without an answer (time limit, network) end the requests of
+that run; the cache stays and a later run tries again. With more than one region each entry carries
+`regions`, the short codes; the same holiday on the same days is one entry that names them all, in the colour of the first region. The two layer switches apply to all regions.
 
 ### CalDAV Accounts
 Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud, Nextcloud, Radicale, Baikal, etc.).

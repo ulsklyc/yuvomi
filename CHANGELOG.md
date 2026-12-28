@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
+  add up to nine additional countries, subdivisions or school-holiday groups beside the existing
+  primary region, each with its own color. Each entry carries its region's short code; the same holiday
+  on the same days is one entry that names all its regions. Households with one region see no change.
 - **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
   multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
   with one equal-width segment per person in that member's colour (primary assignee first). The
