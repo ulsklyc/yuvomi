@@ -1276,13 +1276,13 @@ test('#4091: das Bild einer Paperless-Karte steht nach einem Neuzeichnen sofort 
   await withDocuments({ documents: [scan], globals: { IntersectionObserver: SeenAtOnce } }, async (page) => {
     /** @type {string[]} */
     const asked = [];
-    const undo = await useThumbs(createDocumentThumbs({
+    const undo = await useThumbs(/** @type {any} */ (createDocumentThumbs({
       fetchImpl: async (url) => {
         asked.push(url);
         return { ok: true, status: 200, blob: async () => ({ size: 10, type: 'image/webp', arrayBuffer: async () => new ArrayBuffer(0) }) };
       },
       renderers: { image: () => 'data:image/webp;base64,ZZ', pdf: () => null },
-    }));
+    })));
     const shown = () => /** @type {any} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media img'))?.src;
     try {
       await page.tap('.documents-view-toggle__btn[data-view="grid"]');

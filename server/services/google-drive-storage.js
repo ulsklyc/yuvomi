@@ -485,7 +485,7 @@ export async function fetchThumbnail(db, fileId, { limitMs = THUMBNAIL_LIMIT_MS 
       reject(Object.assign(new Error('Google Drive did not answer in time.'), { code: 'ETIMEDOUT' }));
     }, { once: true });
   });
-  const load = async () => {
+  const askDrive = async () => {
     const { data } = await createDrive(db, client).files.get(
       { fileId, fields: 'thumbnailLink,trashed' },
       { retry: false, timeout: limitMs, signal }
@@ -496,7 +496,7 @@ export async function fetchThumbnail(db, fileId, { limitMs = THUMBNAIL_LIMIT_MS 
     return downloadDriveThumbnail(data.thumbnailLink, String(token), { request: googleApiFactory.request, signal });
   };
   try {
-    return await Promise.race([load(), expired]);
+    return await Promise.race([askDrive(), expired]);
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;

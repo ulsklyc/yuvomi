@@ -419,6 +419,7 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
 });
 
 test('#4088: ein haengendes Drive haelt die Vorschauen lokaler Dateien nicht auf, auch Paperless nicht', async () => {
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const net = deferredFetch();
   const store = thumbs.createDocumentThumbs({
     signal: new AbortController().signal,
