@@ -511,6 +511,8 @@ test('expandRRULE: eine Ausnahme neben der Uhrzeit der Serie trifft das Vorkomme
     ['fester Abstand, Wochentage', 'America/New_York', '20270301T233000', 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=6', ':20270316T043000Z', '01,02,08,09,16'],
     // Mitternacht UTC als Tagesangabe.
     ['nur der Tag, in UTC', 'America/Chicago', '20270111T090000', daily, ':20270113T000000Z', '11,12,14'],
+    ['nur der Tag, in UTC, Serie kurz daneben', 'America/Chicago', '20270111T170000', daily, ':20270113T000000Z', '11,12,14'],
+    ['Mitternacht UTC ist die Uhrzeit der Serie', 'America/Chicago', '20270111T180000', daily, ':20270113T000000Z', '11,13,14'],
   ]) {
     const occ = expandRRULE(googleSeries(zone, start, rule, [`EXDATE${exdate}`]), '2027-01-01', '2027-12-31');
     const days = occ.map((/** @type {any} */ o) => wallIn(zone, o.dtstart).slice(12, 14)).join();

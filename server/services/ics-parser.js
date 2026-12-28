@@ -678,7 +678,9 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   for (const raw of exRaws) {
     const key = (wall && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
     const meant = key && key.length > 10 ? meantStart(key) : null;
-    if (meant) exactKeys.add(instantKey(meant));
+    // Mitternacht UTC neben der Uhrzeit der Serie nennt nur den Tag.
+    const dayOnly = /T000000Z$/i.test(raw.value ?? '') && instantKey(meant) !== key;
+    if (meant && !dayOnly) exactKeys.add(instantKey(meant));
     else if (wall && raw.isDate) exDays.add(raw.legacy);
     else if (raw.legacy) exdateSet.add(raw.legacy);
   }
