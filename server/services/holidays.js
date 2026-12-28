@@ -27,6 +27,10 @@ const THROTTLE_MS       = 30 * 24 * 60 * 60 * 1000;
 // diese Bremse liefe bei einem Ausfall der Fremd-API alle
 // SYNC_INTERVAL_MINUTES (Voreinstellung 15) ein neuer Anlauf.
 const LANGUAGE_RETRY_MS = 60 * 60 * 1000;
+// No request starts after this much of a run (#3994). Together with the time limit
+// of the last one the run stays below the 60 seconds a restore waits for it
+// (RESTORE_WAIT_TIMEOUT_MS in server/utils/restore-state.js).
+const RUN_BUDGET_MS     = 40_000;
 
 // Injizierbare fetch-Implementierung (Default: das fetch von Node). Nur Tests
 // überschreiben dies via __setFetchImpl, um die OpenHolidays-API zu mocken.
@@ -856,10 +860,46 @@ async function syncQueued(database, force = false) {
 }
 
 /**
+ * What the source is asked for: one entry per country and subdivision. Several
+ * groups of one place (CH-BE-VS and CH-BE-EO, BE-FR and BE-NL) come with a
+ * single request.
+ * @param {ConfiguredHolidayRegion[]} regions
+ * @returns {Map<string, { country: string, subdivision: string | null }>}
+ */
+function fetchPlaces(regions) {
+  const places = new Map();
+  for (const { country, subdivision } of regions) {
+    const key = `${country}|${subdivision ?? ''}`;
+    if (!places.has(key)) places.set(key, { country, subdivision });
+  }
+  return places;
+}
+
+/**
+ * How far the incomplete runs of one scope came (#3994): `done` was fetched, `failed`
+ * was asked for without success, the longest waiting first. `since` is the start of the
+ * first of these runs: a month later the fetched part is due again as well.
+ * @param {Connection} database
+ * @returns {{ since: number, done: string[], failed: string[] } | null}
+ */
+function readProgress(database) {
+  const raw = database.prepare("SELECT value FROM sync_config WHERE key='holiday_retry_progress'").get()?.value;
+  if (!raw) return null;
+  try {
+    const { since, done, failed } = JSON.parse(raw);
+    const usable = Number.isFinite(since) && Date.now() - since < THROTTLE_MS && Array.isArray(done) && Array.isArray(failed);
+    return usable ? { since, done, failed } : null;
+  } catch {
+    return null; // Unreadable: the run asks for everything, as without the mark.
+  }
+}
+
+/**
  * @param {Connection} database
  * @returns {Promise<{synced: number, incomplete?: boolean}>}
  */
 async function syncNow(database, force = false) {
+  const startedAt   = Date.now();
   const regions     = getConfiguredRegions(database);
   const showPublic  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
   const showSchool  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
@@ -888,17 +928,8 @@ async function syncNow(database, force = false) {
   // sonst an jedem Namen vorbei auf Englisch.
   const langCode = resolveHouseholdLocale(database).split('-')[0].toUpperCase();
 
-  // Deduplicate fetch targets by (country, subdivision): multiple groups of the
-  // same subdivision/country (e.g. CH-BE-VS and CH-BE-EO, BE-FR and BE-NL) are
-  // returned together by a single OpenHolidays request.
-  const fetchTargets = [];
-  const seenTargets = new Set();
-  for (const r of regions) {
-    const key = `${r.country}|${r.subdivision ?? ''}`;
-    if (seenTargets.has(key)) continue;
-    seenTargets.add(key);
-    fetchTargets.push({ country: r.country, subdivision: r.subdivision });
-  }
+  const places = fetchPlaces(regions);
+  const fetchTargets = [...places.values()];
 
   // WAS DEN INHALT DES CACHES BESTIMMT, IST MEHR ALS DIE SPRACHE: Sprache,
   // Land, Region und welche Ebenen ueberhaupt geholt werden. Genau diese vier
@@ -969,43 +1000,88 @@ async function syncNow(database, force = false) {
     }
   }
 
-  const enabledTypes = [showPublic && 'public', showSchool && 'school'].filter(Boolean);
-  let total = 0;
-  let anyFailed = false;
-  let anyFetched = false;
-  // Two unanswered requests in a row end the requests of this run: ten regions
-  // would otherwise wait out up to 80 time limits. Not the first one already: a
-  // single request that keeps hanging would starve all that come after it, at
-  // every retry. What is cached stays, and the repair mark below lets a later run
-  // try again. Public holidays computed here need no network and still go through.
-  let unanswered = 0;
-  // Rows stored for the whole country name the days of single regions too, and
-  // the calendar shows them below a region. Once a year of a region is here they
-  // go, unless the whole country is configured itself: the pruning below waits
-  // for a run without a failure.
-  const dropCountrywide = database.prepare("DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ? AND (subdivision IS NULL OR subdivision = '')");
-  const countrywide = new Set(fetchTargets.filter((t) => t.subdivision === null).map((t) => t.country));
-  for (const target of fetchTargets) {
+  const enabledTypes = [...(showPublic ? ['public'] : []), ...(showSchool ? ['school'] : [])];
+  /** @type {{ key: string, target: { country: string, subdivision: string | null }, year: number, type: string }[]} */
+  const local = [];
+  /** @type {typeof local} */
+  const remote = [];
+  for (const [place, target] of places) {
     for (const year of years) {
       for (const type of enabledTypes) {
-        const local = type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country);
-        if (unanswered >= 2 && !local) continue;
-        const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
-        if (!res.failed && target.subdivision && !countrywide.has(target.country)) dropCountrywide.run(type, target.country, year);
-        total += res.count;
-        anyFailed ||= res.failed;
-        anyFetched ||= !res.failed;
-        if (!local) unanswered = res.unreachable ? unanswered + 1 : 0;
+        const computed = type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country);
+        (computed ? local : remote).push({ key: `${type}|${place}|${year}`, target, year, type });
       }
     }
   }
+
+  // A RUN AFTER AN INCOMPLETE ONE GOES ON WHERE THAT ONE STOPPED (#3994): first what
+  // nobody asked for yet, then what failed, the longest waiting first. Starting at the
+  // primary region again would keep all that lies behind a hanging request empty for
+  // good. What was fetched is asked for again by "Sync now" only, and last.
+  const progress = repairOpen ? readProgress(database) : null;
+  const done = new Set(progress?.done);
+  let failed = (progress?.failed ?? []).filter((key) => !done.has(key));
+  const waiting = new Map(failed.map((key, at) => [key, at + 1]));
+  const requests = [
+    ...remote.filter(({ key }) => !done.has(key)).sort((a, b) => (waiting.get(a.key) ?? 0) - (waiting.get(b.key) ?? 0)),
+    ...(force ? remote.filter(({ key }) => done.has(key)) : []),
+  ];
+
+  let total = 0;
+  let anyFetched = false;
+  // Rows stored for the whole country name the days of single regions too, and
+  // the calendar shows them below a region. Once a year of a region is here they
+  // go, unless the whole country is configured itself: the pruning below waits
+  // for a run without a failure. Asked at that moment, not at the start: the whole
+  // country may have been added while the run waited for an answer (#4002).
+  const dropCountrywide = database.prepare("DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ? AND (subdivision IS NULL OR subdivision = '')");
+  /** @param {(typeof local)[number]} request */
+  const fetchOne = async ({ target, year, type }) => {
+    const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
+    if (!res.failed && target.subdivision && !fetchPlaces(getConfiguredRegions(database)).has(`${target.country}|`)) dropCountrywide.run(type, target.country, year);
+    total += res.count;
+    anyFetched ||= !res.failed;
+    return res;
+  };
+
+  // Public holidays computed here need no network and always go through.
+  for (const request of local) await fetchOne(request);
+
+  // THREE LIMITS END THE REQUESTS OF A RUN; what is cached stays, and the marks below
+  // let a later run go on. Two unanswered requests in a row: ten regions would otherwise
+  // wait out up to 80 time limits. Not the first one already: a single request that
+  // keeps hanging would then cost the run all that comes after it. Two in a row for one
+  // layer end that layer: the answers of the other one would reset the first count for
+  // ever (#3994). And the time budget, for a source that answers, but slowly.
+  let unanswered = 0;
+  /** @type {Record<string, number>} */
+  const unansweredOf = { public: 0, school: 0 };
+  for (const request of requests) {
+    if (unanswered >= 2 || Date.now() - startedAt >= RUN_BUDGET_MS) break;
+    if (unansweredOf[request.type] >= 2) continue;
+    const res = await fetchOne(request);
+    unanswered = res.unreachable ? unanswered + 1 : 0;
+    unansweredOf[request.type] = res.unreachable ? unansweredOf[request.type] + 1 : 0;
+    failed = failed.filter((key) => key !== request.key);
+    if (res.failed) {
+      done.delete(request.key);
+      failed.push(request.key);
+    } else {
+      done.add(request.key);
+    }
+  }
+  const incomplete = remote.some(({ key }) => !done.has(key));
 
   // After a complete sync, remove cached rows for scopes that are no longer
   // configured (e.g. switched or removed regions, #434 / #3786). On partial
   // failure keep old rows so an outage never drops existing entries. A layer
   // that is switched off keeps its rows: switching it on shows them at once,
   // the changed scope fetches them anew with the next run.
-  if (!anyFailed) {
+  // Only while the regions are still the ones this run started with: one that was
+  // added meanwhile is no leftover, and the run queued for the change clears up (#4002).
+  const placesNow = fetchPlaces(getConfiguredRegions(database));
+  const samePlaces = placesNow.size === places.size && [...places.keys()].every((key) => placesNow.has(key));
+  if (!incomplete && samePlaces) {
     const activeScopes = new Set();
     for (const target of fetchTargets) {
       for (const type of ['public', 'school']) {
@@ -1039,7 +1115,7 @@ async function syncNow(database, force = false) {
   // Cursor ueber einen Fehlschlag hinweglaeuft und die Luecke nie wieder
   // zugeht (#839).
   const forget = database.prepare('DELETE FROM sync_config WHERE key = ?');
-  if (anyFailed) {
+  if (incomplete) {
     // DER MERKER WIRD GELOESCHT, NICHT BLOSS NICHT GESETZT. Nach einem
     // Teilfehlschlag steht der Cache GEMISCHT da - einige Bereiche neu, andere
     // alt. Bliebe der alte Scope stehen, waere ein Zurueckwechseln auf ihn
@@ -1050,10 +1126,12 @@ async function syncNow(database, force = false) {
     forget.run('holiday_last_sync_scope');
     remember.run('holiday_retry_after', new Date(Date.now() + LANGUAGE_RETRY_MS).toISOString());
     remember.run('holiday_retry_scope', scope);
+    remember.run('holiday_retry_progress', JSON.stringify({ since: progress?.since ?? startedAt, done: [...done], failed }));
   } else {
     remember.run('holiday_last_sync_scope', scope);
     forget.run('holiday_retry_after');
     forget.run('holiday_retry_scope');
+    forget.run('holiday_retry_progress');
   }
 
   // "complete" nur, wenn es das war. Genau diese Zeile hat der Melder von #946
@@ -1061,9 +1139,9 @@ async function syncNow(database, force = false) {
   // Erfolgsmeldung ueber einem halb geholten Bestand haette ihn ein zweites Mal
   // in die Irre gefuehrt.
   const wo = fetchTargets.map((t) => `${t.country}${t.subdivision ? '/' + t.subdivision : ''}`).join(', ');
-  if (anyFailed) log.warn(`Holiday sync INCOMPLETE: ${total} entries for ${wo} - some requests failed, the next run retries`);
+  if (incomplete) log.warn(`Holiday sync INCOMPLETE: ${total} entries for ${wo} - some requests failed or were left out, the next run goes on with them`);
   else log.info(`Holiday sync complete: ${total} entries for ${wo}`);
-  return { synced: total, incomplete: anyFailed };
+  return { synced: total, incomplete };
 }
 
 /**

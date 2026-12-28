@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { beforeEach, mock } from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { MIGRATIONS, _setTestDatabase, _resetTestDatabase } from '../server/db.js';
 import { sync, getForRange, getCountries, getSubdivisions, getGroups, __setFetchImpl, __test } from '../server/services/holidays.js';
@@ -2107,6 +2107,176 @@ test('sync: a dead holiday service costs two requests, not one per region, year 
   __setFetchImpl(async () => { calls += 1; return okJson([]); });
   await sync();
   assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
+});
+
+/** Ten regions of one country, the primary one first. */
+const TEN_REGIONS = ['BY', 'BW', 'BE', 'BB', 'HB', 'HH', 'HE', 'NW', 'SN', 'TH'].map((code) => `DE-${code}`);
+const furtherRegions = (/** @type {string[]} */ codes) => JSON.stringify(codes.map((subdivision) => ({ country: subdivision.slice(0, 2), subdivision, group: null, color: '#0066CC' })));
+const aborted = () => new DOMException('This operation was aborted', 'AbortError');
+/** @param {any} url */
+const asked = (url) => {
+  const u = new URL(String(url));
+  return { school: u.pathname === '/SchoolHolidays', region: u.searchParams.get('subdivisionCode') ?? '', year: Number(u.searchParams.get('validFrom')?.slice(0, 4)) };
+};
+const oneDay = (/** @type {number} */ year) => okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text: 'Day' }] }]);
+const cachedYears = (/** @type {string} */ type, /** @type {string} */ region) =>
+  db.prepare('SELECT COUNT(DISTINCT year) c FROM holiday_cache WHERE type = ? AND subdivision = ?').get(type, region).c;
+/** The pause after an incomplete run is over. */
+const pauseOver = () => db.prepare("UPDATE sync_config SET value = '2020-01-01T00:00:00.000Z' WHERE key = 'holiday_retry_after'").run();
+
+/**
+ * Runs `fn` on a clock that only `clock.tick(ms)` moves.
+ * @param {(clock: { tick: (ms: number) => void }) => Promise<void>} fn
+ */
+async function onHeldClock(fn) {
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(THIS_YEAR, 5, 1, 12) });
+  try { await captureConsole(() => fn(mock.timers)); } finally { mock.timers.reset(); }
+}
+
+test('sync: one hanging endpoint ends within the time budget, and the other layer still arrives (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: TEN_REGIONS[0], holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(TEN_REGIONS.slice(1)),
+  });
+  seedHoliday({ type: 'school', subdivision: 'DE-TH', start: `${THIS_YEAR}-07-01`, end: `${THIS_YEAR}-07-20`, name: 'Summer' });
+  await onHeldClock(async (clock) => {
+    __setFetchImpl(async (/** @type {any} */ url) => {
+      if (!asked(url).school) return oneDay(asked(url).year);
+      clock.tick(15_000);
+      throw aborted();
+    });
+    const start = Date.now();
+    const res = /** @type {any} */ (await sync(true));
+    assert.ok(Date.now() - start < 60_000, `a waiting restore gives up after 60 seconds, the run took ${(Date.now() - start) / 1000}`);
+    assert.equal(res.incomplete, true);
+    assert.deepEqual(TEN_REGIONS.map((region) => cachedYears('public', region)), TEN_REGIONS.map(() => SYNC_YEAR_SPAN));
+    assert.equal(cachedYears('school', 'DE-TH'), 1, 'what is cached stays');
+
+    // The endpoint answers again: the automatic runs fetch what was left out, and only that.
+    let calls = 0;
+    __setFetchImpl(async (/** @type {any} */ url) => { calls += 1; return oneDay(asked(url).year); });
+    pauseOver();
+    assert.equal(/** @type {any} */ (await sync()).incomplete, false);
+    assert.equal(calls, 10 * SYNC_YEAR_SPAN);
+    assert.deepEqual(TEN_REGIONS.map((region) => cachedYears('school', region)), TEN_REGIONS.map(() => SYNC_YEAR_SPAN));
+  });
+});
+
+test('sync: a slow but healthy service gets through every region over several runs (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: TEN_REGIONS[0], holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(TEN_REGIONS.slice(1)),
+  });
+  await onHeldClock(async (clock) => {
+    /** @type {string[]} */
+    const all = [];
+    __setFetchImpl(async (/** @type {any} */ url) => { clock.tick(5_000); all.push(String(url)); return oneDay(asked(url).year); });
+    let runs = 0;
+    /** @type {any} */
+    let res;
+    do {
+      runs += 1;
+      const start = Date.now();
+      res = await sync();
+      assert.ok(Date.now() - start < 60_000, `run ${runs} took ${(Date.now() - start) / 1000} seconds`);
+      if (res.incomplete) pauseOver();
+    } while (res.incomplete && runs < 40);
+    assert.equal(res.incomplete, false, `still incomplete after ${runs} runs`);
+    assert.equal(all.length, 10 * SYNC_YEAR_SPAN * 2, 'nothing is asked twice on the way');
+    assert.equal(new Set(all).size, all.length);
+    assert.equal(db.prepare("SELECT COUNT(*) c FROM sync_config WHERE key LIKE 'holiday_retry_%'").get().c, 0, 'no mark is left');
+  });
+});
+
+test('sync: a primary region that never answers does not keep a healthy one empty (#3994)', async () => {
+  setConfig({
+    holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en',
+    holiday_extra_regions: furtherRegions(['AT-9']),
+  });
+  let calls = 0;
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    calls += 1;
+    if (asked(url).region === 'DE-BY') throw aborted();
+    return oneDay(asked(url).year);
+  });
+  await captureConsole(async () => {
+    let runs = 0;
+    for (; runs < 10 && cachedYears('public', 'AT-9') + cachedYears('school', 'AT-9') < 2 * SYNC_YEAR_SPAN; runs += 1) await sync(true);
+    assert.ok(runs < 10, 'ten runs in a row never came to the healthy region');
+    // It never answers: each later run costs two requests, and the healthy region stays.
+    pauseOver();
+    calls = 0;
+    assert.equal(/** @type {any} */ (await sync()).incomplete, true);
+    assert.equal(calls, 2);
+  });
+  assert.equal(cachedYears('school', 'AT-9'), SYNC_YEAR_SPAN);
+});
+
+test('sync: what an incomplete run fetched counts for its own language only, and not for ever (#3994)', async () => {
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  let calls = 0;
+  const schoolDown = async (/** @type {any} */ url) => {
+    calls += 1;
+    return asked(url).school ? { ok: false, status: 503, json: async () => ({}) } : oneDay(asked(url).year);
+  };
+  await onHeldClock(async (clock) => {
+    __setFetchImpl(schoolDown);
+    await sync();
+    pauseOver();
+    calls = 0;
+    await sync();
+    assert.equal(calls, SYNC_YEAR_SPAN, 'an automatic retry asks for the missing layer only');
+
+    setConfig({ language: 'de' });
+    calls = 0;
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'another language needs every name again');
+
+    calls = 0;
+    await sync(true);
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, '"Sync now" asks for everything');
+
+    clock.tick(31 * 24 * 60 * 60 * 1000);
+    calls = 0;
+    await sync();
+    assert.equal(calls, 2 * SYNC_YEAR_SPAN, 'after 30 days the fetched part is refreshed as well');
+  });
+});
+
+test('sync: a region added while a run waits for an answer keeps its cached days (#4002)', async () => {
+  // The rows of a region that is configured again, one of them older than the sync window.
+  const seed = () => {
+    for (const year of [2019, THIS_YEAR]) {
+      seedHoliday({ type: 'public', country: 'AT', subdivision: 'AT-9', start: `${year}-05-01`, end: `${year}-05-01`, name: 'Staatsfeiertag' });
+      seedHoliday({ type: 'public', country: 'DE', subdivision: null, start: `${year}-05-01`, end: `${year}-05-01`, name: 'Tag der Arbeit' });
+    }
+  };
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '0', language: 'en' });
+  seed();
+  /** @type {() => void} */
+  let release = () => {};
+  /** @type {() => void} */
+  let reached = () => {};
+  const waiting = new Promise((resolve) => { reached = () => resolve(undefined); });
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  __setFetchImpl(async (/** @type {any} */ url) => { reached(); await held; return oneDay(asked(url).year); });
+  const older = sync(true);
+  await waiting;
+  setConfig({ holiday_extra_regions: JSON.stringify([
+    { country: 'AT', subdivision: 'AT-9', group: null, color: '#0066CC' },
+    { country: 'DE', subdivision: null, group: null, color: '#8B5CF6' },
+  ]) });
+  release();
+  await older;
+  const years = (/** @type {string} */ country, /** @type {string | null} */ region) =>
+    db.prepare('SELECT year FROM holiday_cache WHERE country = ? AND subdivision IS ? ORDER BY year').all(country, region).map((/** @type {any} */ row) => row.year);
+  assert.deepEqual(years('AT', 'AT-9'), [2019, THIS_YEAR]);
+  assert.deepEqual(years('DE', null), [2019, THIS_YEAR], 'the whole country, added below a region of its own');
+
+  // The next complete run clears up after a region that is gone.
+  setConfig({ holiday_extra_regions: '[]' });
+  await sync(true);
+  assert.deepEqual([years('AT', 'AT-9'), years('DE', null)], [[], []]);
 });
 
 test('sync: from the whole country to a region, the fetched years lose the other regions even when the run breaks off', async () => {
