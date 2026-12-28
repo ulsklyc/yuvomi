@@ -20,7 +20,7 @@ import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assig
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
 import { remindAtCompareKey } from '../utils/reminder-schedule.js';
-import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday } from './ics-parser.js';
+import { DST_SHIFT_MS, parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday } from './ics-parser.js';
 import { isBlockedAddress, readPrivateNetworkOptIn, createGuardedLookup, BlockedAddressError } from '../utils/ssrf.js';
 import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
@@ -165,8 +165,6 @@ function syncWindow() {
   return { windowStart: past.toISOString().slice(0, 10), windowEnd: future.toISOString().slice(0, 10) };
 }
 
-// So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
-const DST_SHIFT_MS = 2 * 3600000;
 const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
 
 /**
