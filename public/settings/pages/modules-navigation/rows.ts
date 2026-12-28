@@ -21,6 +21,7 @@ import {
 } from '/shell/module-order.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
+import { canAccessNavModule } from '/permissions.ts';
 
 export type KitchenChild = { id: string; label?: string; icon: string; enabled?: boolean; hidden?: boolean };
 
@@ -112,26 +113,29 @@ export function buildRows(preferences: Preferences, thirdPartyModules: ThirdPart
     sortable: true,
   };
 
-  const thirdPartyRows = thirdPartyModules.map((module): NavigationRow => {
-    const menuHidden = module.menu?.show === false;
-    return {
-      type: 'third-party',
-      id: module.id,
-      orderId: `third-party-${module.id}`,
-      section: NAV_SECTION.customModules,
-      label: moduleDisplayLabel(module),
-      icon: module.menu?.icon || module.icon || 'box',
-      enabled: module.enabled && module.status === 'enabled',
-      status: menuHidden ? t('settings.modulesMenuDisabled') : thirdPartyStatusLabel(module),
-      error: module.error,
-      toggleDisabled: module.status === 'error',
-      hasError: module.status === 'error',
-      menuHidden,
-      sortable: !menuHidden,
-      accent: module.accent,
-      locked: false,
-    };
-  });
+  // A custom module the person may not open gets no row (#3860).
+  const thirdPartyRows = thirdPartyModules
+    .filter((module) => canAccessNavModule(`third-party-${module.id}`))
+    .map((module): NavigationRow => {
+      const menuHidden = module.menu?.show === false;
+      return {
+        type: 'third-party',
+        id: module.id,
+        orderId: `third-party-${module.id}`,
+        section: NAV_SECTION.customModules,
+        label: moduleDisplayLabel(module),
+        icon: module.menu?.icon || module.icon || 'box',
+        enabled: module.enabled && module.status === 'enabled',
+        status: menuHidden ? t('settings.modulesMenuDisabled') : thirdPartyStatusLabel(module),
+        error: module.error,
+        toggleDisabled: module.status === 'error',
+        hasError: module.status === 'error',
+        menuHidden,
+        sortable: !menuHidden,
+        accent: module.accent,
+        locked: false,
+      };
+    });
 
   // Kitchen an erster Definitionsposition einfügen (vor das erste Haushalts-Modul),
   // damit es konsistent mit der globalen Navigation erscheint.
@@ -236,6 +240,28 @@ export function mobileCandidates(rows: NavigationRow[]) {
 export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[]) => (
   resolveMobileNavOrder(order, mobileCandidates(rows).map((row) => row.orderId))
 );
+
+/**
+ * What is stored when `orderId` was chosen and the bar shows `shown` (#3860). The bar leaves out a
+ * favourite that is off or faulty right now and fills up from the defaults, so its places are not
+ * the stored ones. The bar up to the chosen place is kept as shown, with every later favourite; an
+ * unavailable one keeps its position while there is room, the earliest gives way first. One the
+ * person hid is not unavailable: hiding gives its place away (#790).
+ */
+export function placesAfterChoice(stored: string[], rows: NavigationRow[], shown: string[], orderId: string): string[] {
+  const available = new Set(mobileCandidates(rows).map((row) => row.orderId));
+  const hidden = new Set(rows.filter((row) => row.hidden).map((row) => row.orderId));
+  const parked = stored.filter((id) => !available.has(id) && !hidden.has(id));
+  if (!parked.length) return shown;
+  const index = shown.indexOf(orderId);
+  const places = shown.filter((id, slot) => slot <= index || stored.includes(id));
+  const room = Math.max(0, 3 - places.length);
+  for (const id of room ? parked.slice(-room) : []) {
+    const before = stored.slice(0, stored.indexOf(id)).filter((other) => available.has(other) || places.includes(other));
+    places.splice(before.length, 0, id);
+  }
+  return places;
+}
 
 /**
  * Save-Payload dieses Blatts: ausschliesslich Persönliches.

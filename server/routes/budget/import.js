@@ -47,7 +47,7 @@ function readRow(row, categories) {
   if (!vTitle || vTitle.error) return { problem: 'title' };
   // No category is a value of its own here: nothing is assigned on a guess.
   const category = row.category ?? '';
-  if (category && !categories.has(category)) return { problem: 'category' };
+  if (category !== '' && !categories.has(category)) return { problem: 'category' };
   const subcategory = category && row.subcategory ? row.subcategory : '';
   if (subcategory && typeof subcategory !== 'string') return { problem: 'category' };
   if (subcategory && !db.get().prepare('SELECT 1 FROM budget_subcategories WHERE category_key = ? AND key = ?')
