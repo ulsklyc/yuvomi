@@ -1039,7 +1039,12 @@
         "viewRecipeNamed": "Vis oppskrift for {{title}}",
         "recipeIngredientsLabel": "Ingredienser fra oppskriften",
         "recipeIngredientsEdit": "Tilpass",
-        "moreDetailsHint": "Oppskrift, notater, lenke"
+        "moreDetailsHint": "Oppskrift, notater, lenke",
+        "startTimeLabel": "Starttidspunkt",
+        "durationLabel": "Varighet (minutter)",
+        "durationReadLabel": "Varighet",
+        "startTimeInvalid": "Skriv inn et gyldig klokkeslett.",
+        "durationInvalid": "Skriv inn en varighet fra 1 til 1440 minutter."
     },
     "calendar": {
         "searchOpen": "Søk etter hendelser",

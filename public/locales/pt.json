@@ -1039,7 +1039,12 @@
         "viewRecipeNamed": "Ver a receita de {{title}}",
         "recipeIngredientsLabel": "Ingredientes da receita",
         "recipeIngredientsEdit": "Ajustar",
-        "moreDetailsHint": "Receita, notas, ligação"
+        "moreDetailsHint": "Receita, notas, ligação",
+        "startTimeLabel": "Hora de início",
+        "durationLabel": "Duração (minutos)",
+        "durationReadLabel": "Duração",
+        "startTimeInvalid": "Introduza uma hora válida.",
+        "durationInvalid": "Introduza uma duração de 1 a 1440 minutos."
     },
     "calendar": {
         "searchOpen": "Pesquisar eventos",

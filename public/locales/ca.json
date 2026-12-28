@@ -1039,7 +1039,12 @@
         "viewRecipeNamed": "Mostra la recepta de {{title}}",
         "recipeIngredientsLabel": "Ingredients de la recepta",
         "recipeIngredientsEdit": "Ajusta",
-        "moreDetailsHint": "Recepta, notes, enllaç"
+        "moreDetailsHint": "Recepta, notes, enllaç",
+        "startTimeLabel": "Hora d'inici",
+        "durationLabel": "Durada (minuts)",
+        "durationReadLabel": "Durada",
+        "startTimeInvalid": "Introdueix una hora vàlida.",
+        "durationInvalid": "Introdueix una durada d'1 a 1440 minuts."
     },
     "calendar": {
         "searchOpen": "Cerca esdeveniments",

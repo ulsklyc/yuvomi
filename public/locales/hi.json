@@ -1039,7 +1039,12 @@
         "viewRecipeNamed": "{{title}} की रेसिपी देखें",
         "recipeIngredientsLabel": "रेसिपी की सामग्री",
         "recipeIngredientsEdit": "बदलें",
-        "moreDetailsHint": "रेसिपी, नोट, लिंक"
+        "moreDetailsHint": "रेसिपी, नोट, लिंक",
+        "startTimeLabel": "शुरू होने का समय",
+        "durationLabel": "अवधि (मिनट)",
+        "durationReadLabel": "अवधि",
+        "startTimeInvalid": "मान्य समय डालें।",
+        "durationInvalid": "1 से 1440 मिनट की अवधि डालें।"
     },
     "calendar": {
         "searchOpen": "इवेंट खोजें",

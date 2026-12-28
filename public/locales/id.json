@@ -1058,7 +1058,12 @@
         "viewRecipeNamed": "Lihat resep {{title}}",
         "recipeIngredientsLabel": "Bahan dari resep",
         "recipeIngredientsEdit": "Sesuaikan",
-        "moreDetailsHint": "Resep, catatan, tautan"
+        "moreDetailsHint": "Resep, catatan, tautan",
+        "startTimeLabel": "Waktu mulai",
+        "durationLabel": "Durasi (menit)",
+        "durationReadLabel": "Durasi",
+        "startTimeInvalid": "Masukkan waktu yang valid.",
+        "durationInvalid": "Masukkan durasi 1 hingga 1440 menit."
     },
     "calendar": {
         "searchOpen": "Cari acara",

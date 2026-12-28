@@ -1197,7 +1197,12 @@
         "viewRecipeNamed": "Переглянути рецепт {{title}}",
         "recipeIngredientsLabel": "Інгредієнти з рецепта",
         "recipeIngredientsEdit": "Змінити",
-        "moreDetailsHint": "Рецепт, нотатки, посилання"
+        "moreDetailsHint": "Рецепт, нотатки, посилання",
+        "startTimeLabel": "Час початку",
+        "durationLabel": "Тривалість (хвилини)",
+        "durationReadLabel": "Тривалість",
+        "startTimeInvalid": "Введіть правильний час.",
+        "durationInvalid": "Введіть тривалість від 1 до 1440 хвилин."
     },
     "calendar": {
         "searchOpen": "Пошук подій",
