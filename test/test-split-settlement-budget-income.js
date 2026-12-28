@@ -295,6 +295,30 @@ test('only the receiver, the payer and who may change the payment can book it', 
   assert.equal(await offered(emil, gone), false);
 });
 
+test('the budget module right decides first: read cannot book, none cannot even see the defaults', async () => {
+  // Group admins and payees, so only the module right can refuse them.
+  const [reads, none] = [await createMember('rhea', 'Rhea'), await createMember('nora', 'Nora')];
+  for (const u of [reads, none]) {
+    assert.equal((await ALICE.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'admin' })).status, 201);
+  }
+  const attempt = async (/** @type {typeof reads} */ who) => {
+    const s = await recordSettlement(ALICE.id, who.id, '12.00');
+    const base = `/split-expenses/groups/${GROUP}`;
+    const answers = [
+      await who.call('GET', `${base}/settlement-income-defaults?payee_id=${who.id}`),
+      await who.call('POST', `${base}/settlements/${s.id}/budget-income`, {}),
+      await who.call('POST', `${base}/settlements/${s.id}/reverse`, { remove_budget_income: true }),
+    ];
+    return answers.map((r) => [r.status, r.body.reason]);
+  };
+  const before = budgetEntryCount();
+  assert.equal((await adminCall('PUT', `/permissions/user/${reads.id}`, { modules: { budget: 'read' } })).status, 200);
+  assert.deepEqual(await attempt(reads), [[200, undefined], [403, 'module_read_only'], [403, 'module_read_only']]);
+  assert.equal((await adminCall('PUT', `/permissions/user/${none.id}`, { modules: { budget: 'none' } })).status, 200);
+  assert.deepEqual(await attempt(none), [[403, 'module_access_denied'], [403, 'module_access_denied'], [403, 'module_access_denied']]);
+  assert.equal(budgetEntryCount(), before);
+});
+
 test('reversing a settlement never silently deletes its linked income', async () => {
   const s = await recordSettlement(BOB.id, CAROL.id, '42.00');
   const linked = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {
