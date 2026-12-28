@@ -4743,7 +4743,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     'Ton warning statt danger: eine fehlende Voraussetzung ist keine Störung');
   assert.match(helper, /navigate\('\/shopping'\)/,
     'die Antwort muss einen Ausweg tragen, nicht nur den Zustand benennen');
-  assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
+  assert.match(helper, /isModuleDisabled\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
   let checked = 0;

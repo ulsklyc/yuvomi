@@ -3,7 +3,7 @@
  * Purpose: when a page loads again after a change number went up - and when it
  *        waits: the person is busy, the load failed, the tab is hidden, or the
  *        change was the page's own.
- * Run: node --test test/test-live-refresh.js
+ * Run: npm run test:live-refresh (loader: live-refresh.ts reaches the toasts through undo-delete.ts)
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
