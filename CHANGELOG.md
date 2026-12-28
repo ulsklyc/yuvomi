@@ -195,10 +195,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **Bank import no longer mistakes a wide account line for the table header** (#4022). When a CSV
-  places an account or metadata line above the table with the same column count as the bookings,
-  reading now skips past it (and an opening balance before the real header) to the header next to
-  the bookings, while keeping all bookings above repeated monthly headers or mid-file subtotals.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

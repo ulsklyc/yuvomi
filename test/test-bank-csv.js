@@ -611,6 +611,19 @@ test('repeated headers and subtotals mid-file do not drop bookings above them (#
   assert.deepEqual(readTable('Account;Personal;EUR;Extra\nDate;Text;Amount\n2026-01-02;Shop;-3.50\n').header, ['Date', 'Text', 'Amount']);
 });
 
+test('a line in words between the bookings never takes the ones above it along (#4022)', () => {
+  for (const [above, words] of [
+    ['2026-01-02;Shop 1;-3.50', 'Subtotal;January;carried'],
+    ['2026-01-31;Shop 1;-3.50', 'February;new month;see below'],
+    ['2026-01-31;Shop 1;-3.50', 'Datum;Buchungstext;Betrag'],
+    ['2026-01-01;Fee waived;\n2026-01-02;Card;\n2026-01-03;Account;', 'Subtotal;January;carried'],
+  ]) {
+    const table = readTable(`Date;Text;Amount\n${above}\n${words}\n2026-02-03;Shop 2;-4.00\n2026-02-04;Shop 3;-5.00`, ';');
+    assert.deepEqual(table.header, ['Date', 'Text', 'Amount'], words);
+    assert.equal(table.records.length, above.split('\n').length + 3, words);
+  }
+});
+
 test('an amount with its currency is not taken for the description', () => {
   assert.equal(guessMapping(readTable('Date;Text;Amount\n2026-01-13;Wage;+8778,52 EUR\n')).title, 1);
 });
