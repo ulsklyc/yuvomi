@@ -680,6 +680,19 @@ async function assistentMitVorschau(entscheidungen) {
   return { d, zeilen, fokus };
 }
 
+test('Import uebernehmen sperrt seinen Knopf fuer die Dauer der Anfrage, ein Fehler gibt ihn frei', async () => {
+  zustand();
+  const { d } = await assistentMitVorschau([['papier', [2]]]);
+  const stand = [];
+  globalThis.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
+  try {
+    await mit({ post: async () => { stand.push('Anfrage'); throw fehler(500); } }, () => d.klick('#wiz-commit'));
+  } finally {
+    delete globalThis.__btnLoading;
+  }
+  assert.deepEqual(stand, ['gesperrt', 'Anfrage', 'frei']);
+});
+
 test('Import uebernehmen, eine Bezeichnung zeigt auf eine geloeschte Abfallart: der Assistent bleibt, jede Entscheidung bleibt, die Auswahl zeigt den frischen Stand', async () => {
   zustand();
   // Bio -> Art 1 (wird geloescht), Bio+Papier -> 1 und 2 (2 bleibt), Papier -> Art 2,
