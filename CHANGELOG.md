@@ -195,6 +195,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Calendar API and MCP `create_event` reject an event whose end is before its start** (#4021).
+  `POST /api/v1/calendar`, `PUT /api/v1/calendar/:id` and the MCP tool `create_event` now answer
+  400 with `calendar_end_before_start` for both timed and all-day events, comparing values in the
+  household time zone and checking the resulting pair on partial updates. Equal start and end
+  times, omitted or null ends, and unrelated edits on already-inverted rows remain accepted.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

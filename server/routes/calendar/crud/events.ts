@@ -18,6 +18,7 @@ import {
   MAX_TEXT,
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
+import { isEndBeforeStart } from '../../../../public/shared/date.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -140,6 +141,35 @@ function locationAfterEdit(sent: any, stored: any) {
 
 // --------------------------------------------------------
 const SERIES_ENDS_BEFORE_START = 'recurrence_rule: the series ends before the start date.';
+const END_BEFORE_START = 'end_datetime: the end cannot be before the start.';
+
+function sendEndBeforeStart(res: any) {
+  return res.status(400).json({ error: END_BEFORE_START, code: 400, reason: 'calendar_end_before_start' });
+}
+
+function comparableEventTime(value: string | null | undefined, allDay: boolean, zone: string): string | null {
+  if (!value) return null;
+  const raw = String(value);
+  if (allDay) return raw.slice(0, 10);
+  if (hasExplicitZone(raw)) {
+    const wall = utcToWall(raw, zone);
+    if (wall) return `${wall.date}T${wall.time.slice(0, 5)}`;
+  }
+  return raw.slice(0, 16);
+}
+
+function eventEndBeforeStart(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  allDay: boolean,
+  zone: string,
+): boolean {
+  if (!start || !end) return false;
+  return isEndBeforeStart(
+    comparableEventTime(start, allDay, zone)!,
+    comparableEventTime(end, allDay, zone),
+  );
+}
 
 /**
  * Die beiden Absagen der Seriengrenzen im PUT (#960, #1607), aus einer Stelle,
@@ -300,6 +330,9 @@ function registerEventCreateRoute(router: any) {
       const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
       if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
+      if (eventEndBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
+        return sendEndBeforeStart(res);
+      }
       // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
       // `FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20260120` ab dem 15. Januar nimmt der
       // Validator an, und trotzdem liegt der erste Monatsletzte hinter dem UNTIL:
@@ -775,6 +808,13 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const fields: any = eventUpdateFields(req, row, input.vAttachment);
   if ('refuse' in fields) return fields;
   const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
+  const effectiveAllDay = all_day !== undefined ? Boolean(all_day) : Boolean(row.all_day);
+  const effectiveStart = start_datetime !== undefined ? start_datetime : row.start_datetime;
+  const effectiveEnd = end_datetime !== undefined ? (end_datetime || null) : row.end_datetime;
+  const rangeTouched = start_datetime !== undefined || end_datetime !== undefined || all_day !== undefined;
+  if (rangeTouched && eventEndBeforeStart(effectiveStart, effectiveEnd, effectiveAllDay, zoneOpts.zone)) {
+    return refuse(sendEndBeforeStart);
+  }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
     row, recurrence_rule, start_datetime, zoneOpts.zone,
   );

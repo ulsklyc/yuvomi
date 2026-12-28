@@ -475,6 +475,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
   // Serienende vor dem Start (#1607): das Formular prueft das zweite selbst,
   // dieser Satz ist derselbe wie dort.
+  ['calendar_end_before_start', 'calendar.endBeforeStart'],
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
