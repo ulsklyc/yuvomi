@@ -4510,7 +4510,7 @@
         "descriptionLabel": "Deskripsi",
         "categoryLabel": "Kategori",
         "fileLabel": "File",
-        "fileHint": "PDF, gambar, teks, dan file Office hingga {{size}} MB.",
+        "fileHint": "PDF, gambar, teks, file Office, dan OpenDocument hingga {{size}} MB.",
         "visibilityLabel": "Visibilitas",
         "statusLabel": "Status",
         "allowedMembersLabel": "Anggota yang diizinkan",

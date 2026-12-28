@@ -4510,7 +4510,7 @@
         "descriptionLabel": "Descripció",
         "categoryLabel": "Categoria",
         "fileLabel": "Fitxer",
-        "fileHint": "Fitxers PDF, d'imatge, de text i de l'Office de fins a {{size}} MB.",
+        "fileHint": "Fitxers PDF, d'imatge, de text, de l'Office i OpenDocument de fins a {{size}} MB.",
         "visibilityLabel": "Visibilitat",
         "statusLabel": "Estat",
         "allowedMembersLabel": "Membres permesos",

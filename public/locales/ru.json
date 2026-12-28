@@ -4690,7 +4690,7 @@
         "descriptionLabel": "Описание",
         "categoryLabel": "Категория",
         "fileLabel": "Файл",
-        "fileHint": "PDF, изображения, текст и файлы Office до {{size}} МБ.",
+        "fileHint": "PDF, изображения, текст, файлы Office и OpenDocument до {{size}} МБ.",
         "visibilityLabel": "Видимость",
         "statusLabel": "Статус",
         "allowedMembersLabel": "Разрешённые участники",

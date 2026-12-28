@@ -4510,7 +4510,7 @@
         "descriptionLabel": "Beskrivelse",
         "categoryLabel": "Kategori",
         "fileLabel": "Fil",
-        "fileHint": "PDF, bilder, tekst og Office-filer opptil {{size}} MB.",
+        "fileHint": "PDF, bilder, tekst, Office- og OpenDocument-filer opptil {{size}} MB.",
         "visibilityLabel": "Synlighet",
         "statusLabel": "Status",
         "allowedMembersLabel": "Tillatte medlemmer",

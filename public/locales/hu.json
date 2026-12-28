@@ -4510,7 +4510,7 @@
         "descriptionLabel": "Leírás",
         "categoryLabel": "Kategória",
         "fileLabel": "Fájl",
-        "fileHint": "PDF, képek, szöveg és Office fájlok legfeljebb {{size}} MB méretig.",
+        "fileHint": "PDF, képek, szöveg, Office- és OpenDocument-fájlok legfeljebb {{size}} MB méretig.",
         "visibilityLabel": "Láthatóság",
         "statusLabel": "Állapot",
         "allowedMembersLabel": "Engedélyezett tagok",

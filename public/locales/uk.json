@@ -4690,7 +4690,7 @@
         "descriptionLabel": "Опис",
         "categoryLabel": "Категорія",
         "fileLabel": "Файл",
-        "fileHint": "PDF, зображення, текст та файли Office до {{size}} МБ.",
+        "fileHint": "PDF, зображення, текст, файли Office та OpenDocument до {{size}} МБ.",
         "visibilityLabel": "Видимість",
         "statusLabel": "Статус",
         "allowedMembersLabel": "Дозволені учасники",

@@ -4448,7 +4448,7 @@
         "descriptionLabel": "描述",
         "categoryLabel": "類別",
         "fileLabel": "檔案",
-        "fileHint": "PDF、圖片、文字和Office檔案，最大{{size}} MB。",
+        "fileHint": "PDF、圖片、文字、Office和OpenDocument檔案，最大{{size}} MB。",
         "visibilityLabel": "可見性",
         "statusLabel": "狀態",
         "allowedMembersLabel": "允許的成員",
