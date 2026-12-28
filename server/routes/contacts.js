@@ -461,7 +461,7 @@ router.put('/categories/:key', validateRequest(), (req, res) => {
 
   const vColor = normalizeCategoryColor(req.body.color);
 
-  const vIcon = categoryIconName(req.body.icon);
+  const vIcon = categoryIconName(req.body.icon, cat.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
   const icon = vIcon.value ?? cat.icon;
 

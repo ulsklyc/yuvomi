@@ -88,7 +88,7 @@ export function registerCategoryRoutes(router: any) {
       .get(catId);
     if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'shopping_category_not_found' });
 
-    const vIcon = categoryIconName(req.body.icon);
+    const vIcon = categoryIconName(req.body.icon, cat.icon);
     if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
     const icon = vIcon.value ?? cat.icon;
 

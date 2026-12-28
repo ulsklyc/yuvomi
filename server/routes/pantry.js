@@ -291,7 +291,7 @@ router.put('/locations/:locId', validateRequest(), (req, res) => {
   const loc = db.get().prepare('SELECT * FROM pantry_locations WHERE id = ?').get(vId.value);
   if (!loc) return res.status(404).json({ error: 'Storage location not found.', code: 404, reason: 'pantry_location_not_found' });
 
-  const vIcon = categoryIconName(req.body.icon);
+  const vIcon = categoryIconName(req.body.icon, loc.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   // Only the icon: the stored name is not sent back and cannot undo a rename.

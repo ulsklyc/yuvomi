@@ -67,7 +67,7 @@ router.put('/:key', validateRequest(), (req, res) => {
   const cat = db.get().prepare('SELECT * FROM inventory_categories WHERE key = ?').get(req.params.key);
   if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'inventory_category_not_found' });
 
-  const vIcon = categoryIconName(req.body.icon);
+  const vIcon = categoryIconName(req.body.icon, cat.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   // Only the icon: a seed category keeps its label_key and stays translated.

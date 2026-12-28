@@ -122,6 +122,16 @@ for (const m of MODULES) {
     assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${m.table} WHERE name = ?`).get(`${m.table} never`).n, 0);
   });
 
+  test(`${m.label}: a name stored before the rule can be sent back unchanged, not chosen anew`, async () => {
+    const made = (await create({ name: `${m.table} legacy` })).body.data;
+    db.prepare(`UPDATE ${m.table} SET icon = 'Leaf' WHERE ${m.key} = ?`).run(made[m.key]);
+    const renamed = await call('PUT', `${m.base}/${made[m.key]}`, { name: `${m.table} legacy renamed`, icon: 'Leaf' });
+    assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
+    assert.deepEqual([renamed.body.data.name, renamed.body.data.icon], [`${m.table} legacy renamed`, 'Leaf']);
+    assert.equal((await call('PUT', `${m.base}/${made[m.key]}`, { icon: 'Bike' })).status, 400);
+    assert.equal((await create({ name: `${m.table} legacy new`, icon: 'Leaf' })).status, 400);
+  });
+
   test(`${m.label}: a change that names neither field is a 400`, async () => {
     const before = db.prepare(`SELECT * FROM ${m.table} WHERE ${m.seed}`).get();
     const res = await call('PUT', `${m.base}/${before[m.key]}`, {});

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource, pageSourceFiles } from './page-files.js';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -936,6 +936,67 @@ test('a second tap during a slow save asks nothing and sends nothing', async () 
     await first;
     assert.equal(manager.asked.length, 1);
     assert.equal(calls.length, 1);
+  });
+});
+
+/** A drawn icon button: its slot, its attributes, and how often it got the focus. */
+function drawnButton() {
+  const slot = litDocument.createElement('span');
+  /** @type {Map<string, string>} */
+  const attributes = new Map();
+  const button = {
+    slot, attributes, focused: 0,
+    focus() { button.focused++; },
+    closest: () => null,
+    setAttribute: (/** @type {string} */ name, /** @type {string} */ value) => { attributes.set(name, value); },
+    removeAttribute: (/** @type {string} */ name) => { attributes.delete(name); },
+    querySelector: () => slot,
+    glyph: () => /data-lucide="([^"]+)"/.exec(slot.innerHTML)?.[1],
+  };
+  return button;
+}
+
+test('the row button gets the focus back, says busy while the save runs, and draws the new icon', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  await withPut((path, body) => new Promise((resolve) => { release = () => resolve(saved(path, body)); }), async () => {
+    const button = drawnButton();
+    const row = {
+      querySelector: (/** @type {string} */ s) => (s === '[data-action="icon"]' ? button : null),
+      querySelectorAll: (/** @type {string} */ s) => (s === '[data-icon-slot]' ? [button.slot] : [button]),
+    };
+    const manager = iconManager('bike');
+    manager.querySelector = (/** @type {string} */ s) => (s === '.cat-row[data-key="7"]' ? row : null);
+    const choosing = chooseIcon(manager, '7');
+    await new Promise((resolve) => setImmediate(() => resolve(undefined)));
+    assert.equal(button.focused, 1);
+    assert.deepEqual([...button.attributes], [['aria-busy', 'true'], ['aria-disabled', 'true']]);
+    assert.equal(button.glyph(), undefined, 'nothing new before the server said yes');
+    release();
+    await choosing;
+    assert.deepEqual([...button.attributes], []);
+    assert.equal(button.glyph(), 'bike');
+
+    manager._pickIcon = async () => undefined;
+    await chooseIcon(manager, '7');
+    assert.equal(button.focused, 2, 'also after closing the picker without a choice');
+  });
+});
+
+test('the icon button of the add form gets the focus back and draws the choice', async () => {
+  const button = drawnButton();
+  const manager = iconManager('bike');
+  manager.querySelector = (/** @type {string} */ s) => (s === '.cat-add-form[data-group=""] [data-action="add-icon"]' ? button : null);
+  await chooseAddIcon(manager, '');
+  assert.deepEqual([button.focused, button.glyph()], [1, 'bike']);
+});
+
+test('a manager closed while the picker was open saves nothing', async () => {
+  await withPut(saved, async (calls) => {
+    const manager = iconManager('bike');
+    Object.defineProperty(manager, 'isConnected', { value: false });
+    await chooseIcon(manager, '7');
+    assert.deepEqual(calls, []);
   });
 });
 
