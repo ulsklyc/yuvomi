@@ -78,6 +78,15 @@ export const NUTRIENT_KEYS = [
   'fiber_g',
 ];
 
+/**
+ * The same eight as columns of `recipes` and fields of its API: one portion of
+ * a recipe, as the household typed it (#1327) or its source states it (#1329).
+ */
+export const RECIPE_NUTRITION_COLUMNS = NUTRIENT_KEYS.map((key) => `nutrition_${key}`);
+
+/** The most portions one "logged as eaten" may name (#1327). */
+export const MAX_LOG_PORTIONS = 99;
+
 /** The meal types an entry may carry. */
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -107,3 +116,17 @@ const VITAL_TYPE_PATTERN = '^[a-z][a-z0-9_]{0,49}$';
 
 /** Every scope key a visibility default may have, as one pattern. */
 export const SCOPE_KEY_PATTERN = `^(?:${VITAL_SCOPE_PREFIX}${VITAL_TYPE_PATTERN.slice(1, -1)}|${FLAT_SCOPE_KEYS.join('|')})$`;
+
+/** Area keys accepted by `GET /api/v1/health/summary?areas=...` (#4020). */
+export const SUMMARY_AREAS = Object.freeze([
+  'vitals',
+  'medications',
+  'cycle_periods',
+  'cycle_logs',
+  'cycle_settings',
+  'fasting',
+  'prevention_due',
+  'labs',
+  'activities',
+  'nutrition',
+]);

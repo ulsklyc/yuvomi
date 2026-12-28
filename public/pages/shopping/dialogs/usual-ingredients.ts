@@ -6,8 +6,9 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { readOnly } from '../access.ts';
@@ -28,7 +29,8 @@ export function openUsualIngredientsManager(container: HTMLElement) {
   if (readOnly()) return;
 
   let entries: UsualIngredient[] = [];
-  let loading = true;
+  // Until the list is there nothing is said about it: "none marked yet" would be wrong after a failed load.
+  let loaded = false;
   let busy = false;
 
   const view = html`
@@ -71,7 +73,7 @@ export function openUsualIngredientsManager(container: HTMLElement) {
 
       const renderList = () => {
         if (!listEl || signal?.aborted) return;
-        if (loading) {
+        if (!loaded) {
           draw(listEl, nothing);
           return;
         }
@@ -99,18 +101,12 @@ export function openUsualIngredientsManager(container: HTMLElement) {
       };
 
       const load = async () => {
-        try {
-          const res = await api.get('/shopping/usual-ingredients');
-          if (signal?.aborted) return;
-          entries = Array.isArray(res?.data) ? res.data : [];
-          sortEntries();
-        } catch (err) {
-          if (signal?.aborted) return;
-          showToast(errorSentence(err, 'common.errorGeneric'), 'danger');
-        } finally {
-          loading = false;
-          renderList();
-        }
+        const res = await api.get('/shopping/usual-ingredients');
+        if (signal?.aborted) return;
+        entries = Array.isArray(res?.data) ? res.data : [];
+        sortEntries();
+        loaded = true;
+        renderList();
       };
 
       form?.addEventListener('submit', async (event: Event) => {
@@ -124,11 +120,14 @@ export function openUsualIngredientsManager(container: HTMLElement) {
           const res = await api.post('/shopping/usual-ingredients', { name });
           if (signal?.aborted) return;
           const row: UsualIngredient | undefined = res?.data;
-          if (row && !entries.some((e) => e.id === row.id)) {
+          input.value = '';
+          // The list did not load, or its answer is still on the way without this name.
+          if (!loaded) await reloadAfterSave(load);
+          if (signal?.aborted) return;
+          if (loaded && row && !entries.some((e) => e.id === row.id)) {
             entries.push(row);
             sortEntries();
           }
-          input.value = '';
           renderList();
           input.focus();
         } catch (err) {
@@ -163,7 +162,7 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         }
       });
 
-      load();
+      load().catch((err) => { if (!signal?.aborted) showToast(errorSentence(err, 'common.errorGeneric'), 'danger'); });
     },
   });
 }

@@ -454,7 +454,7 @@ test('Serien-Mahlzeit: Loeschen im Fuss fragt den Umfang UEBER dem Editor - ein 
 // #1997: Transfer und Loeschen im Mahlzeit-Dialog schliessen nur den Dialog,
 // aus dem sie kamen. Kommt die Antwort des Transfers erst, nachdem der Nutzer
 // den Dialog zugemacht und einen anderen geoeffnet hat, geht der Kontext von
-// VOR der Anfrage an closeModal (die Regel selbst: components/modal.js,
+// VOR der Anfrage an closeModal (die Regel selbst: components/modal/,
 // test-modal-dead-time.js) - und `state.modal`, das dann dem anderen
 // Mahlzeit-Dialog gehoert, bleibt stehen. Beim Loeschen parkt die Umfangsfrage
 // den Editor und gibt ihn zurueck: geschlossen wird mit dem Kontext von davor.

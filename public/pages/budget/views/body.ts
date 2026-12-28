@@ -14,6 +14,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
 import { clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '../stats.ts';
+import { openImportDialog } from '../dialogs/import.ts';
 import { renderPlans } from '../plans.ts';
 import { leadCardClass } from '/utils/metric-card.ts';
 import { normalizeLedgerSort } from '/utils/ledger-order.ts';
@@ -57,6 +58,15 @@ function followPeriod(period: { from: string }) {
   // This load overtakes a step or a tab change still under way, so it draws for
   // them, on every tab that shows the month. The start day is settled by then.
   void reloadMonth().then((loaded) => { if (loaded && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
+}
+
+/**
+ * A step in the shared expenses booked or removed a budget entry (#3997). Their tab stays as it
+ * is; who has gone on to one that shows the month by the time the answers are in sees them.
+ * A load that was overtaken draws nothing; the accounts can overtake it with a month of their own.
+ */
+function followSplitBooking() {
+  void Promise.all([reloadMonth(), loadAccounts()]).then(([loaded, monthCame]) => { if ((loaded || monthCame) && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
 }
 
 export function renderBody() {
@@ -380,7 +390,7 @@ function renderSideTab(body: Element): boolean {
     // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
     // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
     // und es gibt einen Weg zurueck.
-    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction })
+    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction, onBudgetEntriesChange: followSplitBooking })
       .catch((err) => {
         console.error('[Budget] split expenses render error:', err);
         mountLoadError(panel, {
@@ -424,6 +434,7 @@ function wireOverview(body: Element) {
   budgetMod._container!.querySelector('#budget-categories-more')?.addEventListener('click', toggleCategoryChart);
   budgetMod._container!.querySelector('#budget-balance-more')?.addEventListener('click', toggleBalanceDetails);
   budgetMod._container!.querySelector('#budget-manage-categories')?.addEventListener('click', openCategoryManager);
+  budgetMod._container!.querySelector('#budget-import-csv')?.addEventListener('click', openImportDialog);
   budgetMod._container!.querySelector('#budget-clear-account-filter')?.addEventListener('click', async () => {
     const from = state.accountFilterFrom;
     state.accountFilterId = null;

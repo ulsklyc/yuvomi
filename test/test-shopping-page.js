@@ -343,6 +343,34 @@ test('#3792 part 2: manage usual ingredients dialog lists, adds, and removes mar
   });
 });
 
+test('#3792 part 2: a list that did not load is not called empty, and adding a name loads it', async () => {
+  let fails = true;
+  const rows = [{ id: 10, ingredient_key: 'salz', name: 'Salz' }];
+  await withShopping({
+    items: [BROT],
+    answers: { '/shopping/usual-ingredients': () => { if (fails) throw Object.assign(new Error('down'), { status: 500, data: {} }); return { data: [...rows] }; } },
+    write: (/** @type {string} */ _m, /** @type {string} */ path) => {
+      if (path !== '/shopping/usual-ingredients') return { data: {} };
+      const row = { id: 11, ingredient_key: 'pfeffer', name: 'Pfeffer' };
+      rows.push(row);
+      return { data: row };
+    },
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-usual-ingredients"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const text = () => String(panel.querySelector('#shopping-usual-list')?.textContent);
+    assert.doesNotMatch(text(), /usualIngredientsEmpty/);
+    fails = false;
+    /** @type {any} */ (panel.querySelector('#shopping-usual-input')).value = 'Pfeffer';
+    panel.querySelector('#shopping-usual-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.match(text(), /Pfeffer/);
+    assert.match(text(), /Salz/, 'the names from before are there too');
+  });
+});
+
 test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Knoten (#276)', async () => {
   await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
     const list = /** @type {any} */ (page.container.querySelector('#items-list'));

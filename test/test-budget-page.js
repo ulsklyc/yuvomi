@@ -12,13 +12,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
+import { withBudget, META, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
+import { event, set, writes } from './budget-dialog-fixtures.js';
 import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
 
 const DE = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 /** @param {string} key */
@@ -796,5 +798,176 @@ test('Uebersicht mobil (#1508): was die Kurzzeile aufklappt, blendet ein statt z
       await page.tap('#budget-categories-more');
       assert.equal(moved.length, 2, 'Zuklappen und der schon sichtbare Abschnitt bewegen nichts');
     } finally { globalThis.getComputedStyle = real; delete stub.__expandIn; }
+  });
+});
+
+// --------------------------------------------------------
+// Bankdatei einlesen (#1000)
+// --------------------------------------------------------
+
+/** Eine Datei, deren Lesen der Test in der Hand hat. @param {string} title */
+function csvFile(title) {
+  /** @type {() => void} */
+  let read = () => {};
+  const bytes = new Promise((resolve) => {
+    read = () => resolve(new TextEncoder().encode(`Date;Text;Amount\n2026-10-13;${title};-9,00\n2026-10-14;${title};-8,00\n`).buffer);
+  });
+  return { file: { size: 100, arrayBuffer: () => bytes }, read: () => read() };
+}
+/** Waehlt eine Datei im Import-Dialog. */
+const choose = (/** @type {FakeEl} */ panel, /** @type {unknown} */ file) => {
+  const input = /** @type {any} */ (panel.querySelector('#bi-file'));
+  input.files = [file];
+  input.dispatchEvent(event('change', input));
+};
+/** Oeffnet den Import, liest eine Datei und ordnet zu, was die Seite nie raet. */
+async function importDialog(/** @type {Page} */ page) {
+  page.menu('budget-list-tools-menu');
+  await page.tap('#budget-import-csv');
+  return page.dialog();
+}
+function mapColumns(/** @type {FakeEl} */ panel) {
+  for (const [id, value] of [['bi-date', '0'], ['bi-dateFormat', 'iso'], ['bi-title', '1'], ['bi-amount', '2'], ['bi-decimal', ',']]) set(panel, id, value);
+}
+const MAPPINGS = { '/budget/import/mappings': { data: [] } };
+
+test('#1000: gelesen gilt die zuletzt gewaehlte Datei, auch wenn die erste spaeter fertig wird', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS, write: () => ({ data: { imported: 2, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const a = csvFile('Alt');
+    const b = csvFile('Neu');
+    choose(panel, a.file);
+    choose(panel, b.file);
+    b.read();
+    await settle(20);
+    a.read();
+    await settle(20);
+    mapColumns(panel);
+    await page.tap('#bi-submit');
+    const [, path, body] = writes(page)[0];
+    assert.equal(path, '/budget/import');
+    assert.deepEqual(body.rows.map((/** @type {any} */ r) => r.title), ['Neu', 'Neu']);
+  });
+});
+
+test('#1000: der Schluessel einer Kategorie gilt vor dem Namen, den eine andere traegt', async () => {
+  const meta = /** @type {any} */ (structuredClone(META));
+  // Umbenannt ist erlaubt: "housing" heisst jetzt wie der Schluessel von "food" und steht davor.
+  const housing = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'housing');
+  const food = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'food');
+  housing.name = 'food';
+  food.name = 'Groceries';
+  meta.expenseCategories = [housing, food];
+  await withBudget({ entries: [], answers: { ...MAPPINGS, '/budget/meta': { data: meta } }, write: () => ({ data: { imported: 1, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const text = 'Date;Text;Amount;Category\n2026-10-13;Brot;-9,00;food\n2026-10-14;Kaese;-8,00;groceries\n';
+    choose(panel, { size: 100, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
+    await settle(20);
+    mapColumns(panel);
+    set(panel, 'bi-category', '3');
+    await page.tap('#bi-submit');
+    assert.deepEqual(writes(page)[0][2].rows.map((/** @type {any} */ r) => r.category), ['food', 'food']);
+  });
+});
+
+test('#1000: eine Antwort nach dem Schliessen laesst den Dialog in Ruhe, der inzwischen offen ist, und sagt das Ergebnis', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let snapshots = 0;
+  let back = 0;
+  g.__refreshDirtySnapshot = () => { snapshots += 1; };
+  g.__refocusAfterRender = () => { back += 1; };
+  try {
+    for (const [name, other, fails] of /** @type {const} */ ([['offen', false, false], ['ersetzt', true, false], ['ersetzt, gescheitert', true, true]])) {
+      snapshots = 0;
+      back = 0;
+      await withBudget({
+        entries: [], answers: MAPPINGS,
+        write: () => {
+          if (other) g.__modalContextId = () => 'neue-buchung';
+          if (fails) throw Object.assign(new Error('Server'), { status: 500 });
+          return { data: { imported: 2, skipped: [], failed: [] } };
+        },
+      }, async (page) => {
+        const panel = await importDialog(page);
+        const { file, read } = csvFile('Brot');
+        choose(panel, file);
+        read();
+        await settle(20);
+        mapColumns(panel);
+        await page.tap('#bi-submit');
+        await settle(40);
+        // The way back is always asked for: it does nothing itself while a dialog is open.
+        assert.deepEqual([snapshots, back], [other ? 0 : 1, fails ? 0 : 1], name);
+        assert.equal(page.toasts.length, other ? 1 : 0, name);
+        if (other && !fails) assert.match(String(page.toasts[0][0]), /^budget\.importResult/, name);
+      });
+      delete g.__modalContextId;
+    }
+  } finally {
+    delete g.__refreshDirtySnapshot;
+    delete g.__refocusAfterRender;
+    delete g.__modalContextId;
+  }
+});
+
+/** Der Import-Dialog mit einer Datei darin. @param {Page} page @param {string} text */
+async function importFile(page, text) {
+  const panel = await importDialog(page);
+  choose(panel, { size: text.length, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
+  await settle(20);
+  return panel;
+}
+const IMPORTED = () => ({ data: { imported: 1, skipped: [], failed: [] } });
+const reasonOf = (/** @type {FakeEl} */ panel) => String(panel.querySelector('.budget-import__reason')?.textContent);
+
+test('#3990: heissen eine Einnahme- und eine Ausgabenkategorie gleich, entscheidet das Vorzeichen', async () => {
+  const meta = /** @type {any} */ (structuredClone(META));
+  meta.expenseCategories = [{ ...meta.expenseCategories[0], key: 'gift_out', name: 'Geschenke' }, { ...meta.expenseCategories[0], key: 'only_out', name: 'Bar' }];
+  meta.incomeCategories = [{ ...meta.expenseCategories[0], key: 'gift_in', name: 'Geschenke' }];
+  await withBudget({ entries: [], answers: { ...MAPPINGS, '/budget/meta': { data: meta } }, write: IMPORTED }, async (page) => {
+    const panel = await importFile(page, 'Date;Text;Amount;Category\n2026-10-13;a;-9,00;Geschenke\n2026-10-14;b;8,00;geschenke\n2026-10-15;Erstattung;2,00;Bar\n');
+    mapColumns(panel);
+    set(panel, 'bi-category', '3');
+    await page.tap('#bi-submit');
+    assert.deepEqual(writes(page)[0][2].rows.map((/** @type {any} */ r) => r.category), ['gift_out', 'gift_in', 'only_out']);
+  });
+});
+
+test('#3990: der eigene Export sagt, dass er keine Sicherung ist; eine Bankdatei sagt es nicht', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS }, async (page) => {
+    const own = await importFile(page, 'Date,Title,Amount,Category,Subcategory,Recurring,Status,Created by,Currency\n2026-10-13,a,-9.00,,,No,Booked,Kim,EUR\n');
+    assert.match(String(own.querySelector('.budget-import__body')?.textContent), /importOwnExport/);
+    const bank = await importFile(page, 'Date;Text;Amount\n2026-10-13;a;-9,00\n');
+    assert.doesNotMatch(String(bank.querySelector('.budget-import__body')?.textContent), /importOwnExport/);
+  });
+});
+
+test('#3990: sind nur die Texte zu lang, nennt die Meldung nicht Zeilen und Dateigroesse', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS, write: IMPORTED }, async (page) => {
+    // Titel und Duplikatschluessel tragen den Text doppelt: 1 MB Datei, zwei in der Anfrage.
+    const text = `Date;Text;Amount\n${Array.from({ length: 2900 }, (_, i) => `2026-10-13;${i} ${'"'.repeat(150)}${'x'.repeat(140)};-9,00`).join('\n')}\n`;
+    assert.ok(text.length < 1024 * 1024, 'reach: the file itself is within the limit');
+    const panel = await importFile(page, text);
+    mapColumns(panel);
+    await page.tap('#bi-submit');
+    assert.equal(writes(page).length, 0);
+    assert.match(reasonOf(panel), /importRequestTooLarge/);
+  });
+});
+
+test('#3989: ist das uebliche Vorzeichen offen, fragt der Dialog danach und speichert die Antwort', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS, write: IMPORTED }, async (page) => {
+    const panel = await importFile(page, 'Date;Text;Out\n2026-10-13;Kauf;3,50\n2026-10-14;zurueck;-5,00\n2026-10-15;zurueck;-6,00\n');
+    assert.equal(panel.querySelector('#bi-debitSign'), null, 'ohne Spalte keine Frage');
+    set(panel, 'bi-debit', '2');
+    await page.tap('#bi-submit');
+    assert.equal(writes(page).length, 0);
+    assert.match(reasonOf(panel), /importSign/);
+    assert.match(String(panel.querySelector('.budget-import__body')?.textContent), /importSignHint/, 'das Feld sagt, was das andere Vorzeichen heisst');
+    set(panel, 'bi-debitSign', '1');
+    await page.tap('#bi-submit');
+    const [, , body] = writes(page)[0];
+    assert.deepEqual(body.rows.map((/** @type {any} */ r) => r.amount), [-3.5, 5, 6]);
+    assert.deepEqual([body.mapping.debitSign, body.mapping.assumed], [1, []]);
   });
 });

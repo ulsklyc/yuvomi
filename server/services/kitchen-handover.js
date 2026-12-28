@@ -277,14 +277,14 @@ export function materializeRecipeIngredients(database, mealIds) {
     'SELECT name, quantity, category FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
   );
   const copy = database.prepare(
-    'INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, ?)',
+    'INSERT INTO meal_ingredients (meal_id, name, quantity, category, position) VALUES (?, ?, ?, ?, ?)',
   );
   for (const mealId of mealIds) {
     const meal = meals.get(mealId);
     if (!meal) continue;
-    for (const ing of recipeIngredients.all(meal.recipe_id)) {
-      copy.run(meal.id, ing.name, ing.quantity, ing.category || 'Sonstiges');
-    }
+    recipeIngredients.all(meal.recipe_id).forEach((/** @type {any} */ ing, /** @type {number} */ position) => {
+      copy.run(meal.id, ing.name, ing.quantity, ing.category || 'Sonstiges', position);
+    });
   }
 }
 
@@ -307,7 +307,7 @@ export function mealPlanSource(database, { from, to, mealId = null }, { material
 
   const ownIngredients = database.prepare(`
     SELECT id, meal_id, name, quantity, category FROM meal_ingredients
-    WHERE meal_id = ? AND on_shopping_list = 0 ORDER BY id ASC
+    WHERE meal_id = ? AND on_shopping_list = 0 ORDER BY position, id
   `);
   const hasAny = database.prepare('SELECT 1 FROM meal_ingredients WHERE meal_id = ? LIMIT 1');
   const fromRecipe = database.prepare(

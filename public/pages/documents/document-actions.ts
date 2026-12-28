@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';

@@ -7,7 +7,7 @@ import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { promptModal } from '/components/modal.js';
+import { promptModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { mayImportMealPlan } from '/utils/kitchen-transfer.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.ts';

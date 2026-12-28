@@ -13,6 +13,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { pageSource } from './page-files.js';
 import { readFileSync } from './read-source.js';
 
@@ -55,9 +56,9 @@ async function setup() {
   };
   const mod = await import(`../public/components/icon-picker.ts?t=${Date.now()}-${Math.random()}`);
   const shown = [];
-  mod.__test.setPresenter((current, resolve) => {
+  mod.__test.setPresenter((/** @type {any} */ current, /** @type {any} */ resolve, /** @type {any} */ suggestions) => {
     const dialog = { isConnected: true };
-    shown.push({ current, resolve, dialog });
+    shown.push({ current, resolve, dialog, suggestions });
     return dialog;
   });
   const owner = () => ({ isConnected: true });
@@ -128,6 +129,21 @@ test('eine veraltete Anforderung blockiert die naechste nicht', async () => {
   assert.equal(shown.length, 1, 'die neue oeffnet');
   shown[0].resolve('pill');
   assert.equal(await within(fresh), 'pill');
+});
+
+test('jeder Name der Vorschlagsreihe ist ein Symbol des gebuendelten Lucide (#873)', async () => {
+  // Ein Name, den ein Lucide-Update fallen laesst, verschwindet still aus dem
+  // Raster (searchIcons siebt); gemessen wird deshalb die Reihe davor.
+  const { icons } = createRequire(import.meta.url)('lucide');
+  const { doc, mod, shown, owner } = await setup();
+  mod.openIconPicker(null, { owner: owner() });
+  doc.styleLink().fire('load');
+  await settle();
+  /** @type {string[]} */
+  const names = shown[0].suggestions;
+  assert.ok(names.length >= 40, `nur ${names.length} Vorschlaege`);
+  const pascal = (/** @type {string} */ name) => name.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('');
+  assert.deepEqual(names.filter((name) => !(pascal(name) in icons)), []);
 });
 
 test('jeder Aufrufer nennt seinen Ausloeser', () => {

@@ -15,6 +15,7 @@ import { assetUrl } from '/utils/asset-url.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
 import '/components/category-manager/index.ts';
 import '/components/tag-manager.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
@@ -24,7 +25,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, orderSaved, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -321,6 +322,18 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // Bedingung. `isHistory` traegt nur den Anfangszustand des Umschalters.
   const isHistory = state.viewMode === 'history';
 
+  // What another device changes (#2994). Started before the first load, so a
+  // change during it is seen; it waits until the page stands.
+  let ready = false;
+  if (signal) {
+    startLiveRefresh({
+      areas: ['tasks'],
+      signal,
+      isBusy: () => !ready,
+      refresh: (interrupted) => refreshTaskList(container, interrupted),
+    });
+  }
+
   // Initiales Skeleton (all values are from i18n keys or hardcoded constants, no user data)
   draw(container, pageSkeleton({ isKanban, isHistory }));
 
@@ -329,6 +342,9 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
   // Daten laden (Filter-State aus vorheriger Session berücksichtigen)
   try {
+    // Back on the page while a move of the last visit is still being saved: an answer from before it
+    // would show the old order, and the next move would send that one (#3930).
+    if (taskState.orderRuns.size) await orderSaved();
     const [tasksData, metaData, preferencesData, displayPeople] = await Promise.all([
       api.get(`/tasks${taskQuery()}`),
       api.getWithSource('/tasks/meta/options'),
@@ -407,6 +423,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // `loadHistory` faengt seinen Fehler selbst ab und wirft nie.
   if (state.viewMode === 'history') await firstPaint;
   mountTaskSplit(container, signal);
+  ready = true;
 }
 
 // The calls from a lower part up into a higher one (state.ts, taskHooks).

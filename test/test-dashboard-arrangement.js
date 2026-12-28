@@ -370,15 +370,20 @@ const PICKUPS = [1, 2].map((id) => ({ type: { id }, next: { date: '2026-10-09' }
 const wasteTypes = (/** @type {any} */ ses) => ses.data.waste?.items.map((/** @type {{ type: { id: number } }} */ item) => item.type.id);
 
 /** The session steps with `stored` as the saved arrangement. Every /dashboard answer waits in `held` and names its request. */
-async function withHeldAnswers(/** @type {any[]} */ stored, /** @type {Record<string, unknown>} */ fields, /** @type {(ses: any, held: Array<{ path: string, answer: () => void }>) => Promise<void>} */ fn) {
-  /** @type {Array<{ path: string, answer: () => void }>} */
+async function withHeldAnswers(/** @type {any[]} */ stored, /** @type {Record<string, unknown>} */ fields, /** @type {(ses: any, held: Array<{ path: string, answer: (fromCache?: boolean) => void, fail: () => void }>) => Promise<void>} */ fn) {
+  /** @type {Array<{ path: string, answer: (fromCache?: boolean) => void, fail: () => void }>} */
   const held = [];
   const get = async (/** @type {string} */ path) => {
-    if (path.startsWith('/dashboard')) return new Promise((resolve) => { held.push({ path, answer: () => resolve({ path }) }); });
+    if (path.startsWith('/dashboard')) return new Promise((resolve, reject) => { held.push({ path, answer: (fromCache = false) => resolve({ path, fromCache }), fail: () => reject(new Error('offline')) }); });
     if (path === '/waste/occurrences/next') return { data: PICKUPS };
     return { data: path === '/waste/sources' ? [] : null };
   };
-  await withStage({ globals: { __apiStub: { get, put: async () => ({ data: {} }) } } }, async () => {
+  // As api.ts: the answer, and beside it whether the service worker had to take it from its cache.
+  const getWithSource = async (/** @type {string} */ path) => {
+    const data = /** @type {any} */ (await get(path));
+    return { data, fromCache: data.fromCache === true };
+  };
+  await withStage({ globals: { __apiStub: { get, getWithSource, put: async () => ({ data: {} }) } } }, async () => {
     const { ses } = await overviewSession({
       steps: ['slices', 'refresh', 'config'], widgetConfig: stored, savedWidgetConfig: stored, glanceVisible: true, savedGlanceVisible: true,
       overviewRequest: (/** @type {string} */ query) => query, rebuildDashboard() {}, ...fields,
@@ -404,6 +409,61 @@ test('a refresh that was out when the filter changed is not drawn, and asks agai
     held[2].answer();
     await refresh;
     assert.equal(ses.data.path, '/dashboard?events_scope=mine');
+  });
+});
+
+test('a refresh whose second try failed says so, and the live feed asks again (#2994)', async () => {
+  await withHeldAnswers([calendarTile()], {}, async (ses, held) => {
+    const refresh = ses.refreshDashboardData({ onlyIfChanged: true });
+    await settle();
+    const save = ses.persistWidgetConfig([calendarTile({ scope: 'mine' })]);
+    await settle();
+    held[1].answer();
+    await save;
+    held[0].answer();
+    await settle();
+    assert.equal(held.length, 3, 'Reichweite: the refresh asks again with the new filter');
+    held[2].fail();
+    assert.equal(await refresh, false, 'nothing new was applied');
+  });
+});
+
+test('an overview from the offline cache is not taken for the new state, and the live feed asks again (#3936)', async () => {
+  const shown = { path: 'what is on screen' };
+  await withHeldAnswers([calendarTile()], { data: shown }, async (ses, held) => {
+    let stamped = 0;
+    ses.markLoaded = () => { stamped += 1; };
+    const refresh = ses.refreshDashboardData({ onlyIfChanged: true });
+    await settle();
+    held[0].answer(true);
+    assert.equal(await refresh, false, 'nothing new was applied');
+    assert.equal(ses.data, shown, 'the old copy does not replace what is on screen');
+    assert.equal(stamped, 0, 'and it does not count as loaded just now');
+    const again = ses.refreshDashboardData({ onlyIfChanged: true });
+    await settle();
+    held[1].answer();
+    assert.equal(await again, true);
+    assert.equal(ses.data.path, '/dashboard');
+  });
+});
+
+test('without the server a new day is drawn once from what is there, and still asked for (#3936)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 28, 23, 50) });
+  const shown = { path: 'what is on screen' };
+  let drawn = 0;
+  await withHeldAnswers([calendarTile()], { data: shown, rebuildDashboard: () => { drawn += 1; } }, async (ses, held) => {
+    const offline = async () => {
+      const refresh = ses.refreshDashboardData({ onlyIfChanged: true });
+      await settle();
+      held.at(-1)?.answer(true);
+      assert.equal(await refresh, false);
+      return drawn;
+    };
+    assert.equal(await offline(), 0, 'the same day: nothing to draw');
+    t.mock.timers.setTime(new Date(2026, 11, 29, 0, 10).getTime());
+    assert.equal(await offline(), 1, 'today and tomorrow moved on');
+    assert.equal(ses.data, shown);
+    assert.equal(await offline(), 1, 'once');
   });
 });
 

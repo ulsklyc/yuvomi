@@ -7,10 +7,10 @@
  *          sees, so a sheet can be redrawn (lit-html, R2 L1-L4) without a test changing.
  * Dependencies: test/settings-harness.js, test/component-harness.js
  *
- * TOASTS AND NAVIGATION ARE THE APP'S. A sheet reaches them over `window.yuvomi` today and
- * over the modules after its redraw. Both lead to the same place here: `window.yuvomi.showToast`
- * is showToast() of /utils/toast-show.ts, which writes into the live regions of index.html,
- * and `window.yuvomi.navigate` writes into the log of the shell slot (settings-harness.js).
+ * TOASTS AND NAVIGATION ARE THE APP'S. A sheet imports them: showToast() of
+ * /utils/toast-show.ts writes into the live regions of index.html, and navigate() of
+ * /shell/navigation.ts into the log of the shell slot (settings-harness.js). `window.yuvomi` is
+ * read by no sheet; here it is only the object that `draw()` registers as the navigation slot.
  *
  * A FAILED ANSWER IS PART OF A CASE. The browser reports every status from 400 up on its
  * console. `answer()` with such a status lets exactly that line pass for the case;
@@ -98,7 +98,7 @@ export async function openSheetPage(harness, opts) {
     async open(path, options = {}) {
       requests.length = 0;
       await settings.draw(path, { waitFor: '.settings-leaf', ...options });
-      // As the router does it: the same functions behind `window.yuvomi` and the shell module.
+      // As the router does it: the sheet's navigate() leads to the functions above.
       await page.evaluate("import('/shell/navigation.js').then((shell) => shell.registerNavigation(window.yuvomi))");
       await sheet.until('the sheet stands', () => !document.querySelector('.settings-leaf[aria-busy]'));
       await sheet.takeToasts();
@@ -192,6 +192,12 @@ export async function openSheetPage(harness, opts) {
         el.click();
         return false;
       }, yes ? '#confirm-modal-ok' : '#confirm-modal-cancel');
+      // A form under the question stays inert until the question has faded out. A person cannot
+      // reach it before that, el.click() can, and would send it as part of the question.
+      await sheet.until('the form under the question is back', () => {
+        const next = document.querySelector('dialog[open]:has(#confirm-modal-ok)');
+        return !document.querySelector('dialog[inert]') || Boolean(next && next !== /** @type {any} */ (window).__question);
+      });
       return asked;
     },
 
