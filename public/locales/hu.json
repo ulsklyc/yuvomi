@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Importálásra kész: {{ready}}, hibás: {{failed}}",
         "importResult": "Importálandó tételek: {{total}}; importálva: {{imported}}; kihagyva: {{skipped}}; hibák: {{failed}}",
         "importLogLine": "{{line}}. sor: {{reason}}",
+        "importReasonAbove": "a fejlécsor felett áll",
         "importReasonColumns": "hibás oszlopszám",
         "importReasonDate": "a dátum nem olvasható",
         "importReasonAmount": "az összeg nem olvasható",

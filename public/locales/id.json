@@ -2140,6 +2140,7 @@
         "importPreviewCount": "Siap diimpor: {{ready}}, bermasalah: {{failed}}",
         "importResult": "Data yang akan diimpor: {{total}}; diimpor: {{imported}}; dilewati: {{skipped}}; kesalahan: {{failed}}",
         "importLogLine": "Baris {{line}}: {{reason}}",
+        "importReasonAbove": "berada di atas baris judul",
         "importReasonColumns": "jumlah kolom salah",
         "importReasonDate": "tanggal tidak terbaca",
         "importReasonAmount": "jumlah uang tidak terbaca",

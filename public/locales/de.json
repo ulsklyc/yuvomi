@@ -2140,6 +2140,7 @@
         "importPreviewCount": "Bereit zum Import: {{ready}}, fehlerhaft: {{failed}}",
         "importResult": "Zu importierende Datensätze: {{total}}; importiert: {{imported}}; übersprungen: {{skipped}}; Fehler: {{failed}}",
         "importLogLine": "Zeile {{line}}: {{reason}}",
+        "importReasonAbove": "steht über der Kopfzeile",
         "importReasonColumns": "falsche Spaltenzahl",
         "importReasonDate": "das Datum ist nicht lesbar",
         "importReasonAmount": "der Betrag ist nicht lesbar",

@@ -2305,6 +2305,7 @@
         "importPreviewCount": "Готово к импорту: {{ready}}, с ошибками: {{failed}}",
         "importResult": "Записей для импорта: {{total}}; импортировано: {{imported}}; пропущено: {{skipped}}; ошибок: {{failed}}",
         "importLogLine": "Строка {{line}}: {{reason}}",
+        "importReasonAbove": "находится над строкой заголовков",
         "importReasonColumns": "неверное число столбцов",
         "importReasonDate": "дату не удалось прочитать",
         "importReasonAmount": "сумму не удалось прочитать",
