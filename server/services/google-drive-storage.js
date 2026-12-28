@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { google } from 'googleapis';
+import { googleApi } from '../utils/google-api.js';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-limit.js';
@@ -17,9 +17,9 @@ const MAX_READ_BYTES = MAX_UPLOAD_BYTES;
 
 const defaultGoogleApiFactory = {
   createOAuth2: (clientId, clientSecret, redirectUri) => (
-    new google.auth.OAuth2(clientId, clientSecret, redirectUri)
+    new (googleApi().auth.OAuth2)(clientId, clientSecret, redirectUri)
   ),
-  createDrive: (auth) => google.drive({ version: 'v3', auth }),
+  createDrive: (auth) => googleApi().drive({ version: 'v3', auth }),
 };
 let googleApiFactory = defaultGoogleApiFactory;
 

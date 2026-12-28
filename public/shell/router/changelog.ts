@@ -3,7 +3,7 @@ import { pendingUpdateFor, displayVersion, releasesNewForMe, isNewerVersion, cha
 import { getAppVersion } from './branding.ts';
 import { t } from '/i18n.js';
 import { api } from '/api.js';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { esc } from '/utils/html.ts';
 
 // --------------------------------------------------------
@@ -122,7 +122,8 @@ export async function checkForUpdate({ force = false } = {}) {
   }
 
   try {
-    const payload = await api.get('/changelog');
+    // Ohne die Release-Notizen (~180 KB): hier zaehlen nur Version und Herkunft.
+    const payload = await api.get('/changelog?releases=0');
     const latest = String(payload?.data?.latest_version || '').trim();
     // Der mitgelieferte Stand beantwortet die Update-Frage nicht - er kennt
     // per Konstruktion nichts Neueres als sich selbst. Der Zeitstempel bleibt

@@ -135,7 +135,7 @@ const zug = () => new Promise((r) => setTimeout(r, 0));
  * Der Messwert-Dialog, gefahren wie im Browser: das Markup aus openModal() als
  * Panel, `onSave(panel)` verdrahtet es, Werte und Ereignisse kommen von aussen.
  * `__reportFieldError` setzt `aria-invalid` am Feld wie das Original
- * (components/modal.js) und merkt sich, was gemeldet wurde.
+ * (components/modal/) und merkt sich, was gemeldet wurde.
  */
 /**
  * @typedef {{
@@ -259,13 +259,15 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
   const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.ts');
   const heute = '2026-12-07';
   for (const range of /** @type {const} */ (['day', 'week', 'month', 'year'])) {
-    await vitalSeite(t, {}, ({ container }) => {
+    await vitalSeite(t, {}, async ({ container }) => {
       const leiste = () => container.querySelector('.health-vitals__toolbar');
       leiste().querySelector(`[data-range="${range}"]`).click();
-      const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(/** @type {any} */ (computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor })));
+      const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor }));
       let anker = heute;
       for (const dir of [-1, -1, 1]) {
         leiste().querySelector(`[data-step="${dir}"]`).click();
+        // Ein Zeitraum ausserhalb der geladenen Tage wird erst geholt.
+        await zug();
         anker = vitalsModule.stepVitalAnchor(range, anker, dir);
         assert.equal(leiste().querySelector('.health-vitals__period').textContent.trim(), erwartet(anker), `${range}, Schritt ${dir}: derselbe Zeitraum wie stepVitalAnchor()`);
       }
@@ -458,5 +460,232 @@ test('R21 D6: der Satz steht ueber den Karten', async (t) => {
     const karten = folge.findIndex((n) => klassenVon(n).includes('health-overview__vitals-grid'));
     assert.ok(satz > 0 && karten > 0, `Reichweite: Satz (${satz}) und Karten (${karten}) sind gezeichnet`);
     assert.ok(satz < karten, 'der Satz steht ueber den Karten');
+  });
+});
+
+/* IN TEILEN GELADEN: die Seite holt nur den gezeigten Zeitraum. Waehrend einer
+ * fehlt, bleibt das Bild; eine alte Antwort landet in keiner neuen Ansicht. */
+const MITGLIEDER = { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }, { id: 3, display_name: 'Cy' }] };
+
+/** `/health/vitals` mit Antworten von Hand: `offen` sammelt die Anfragen. */
+function vonHand() {
+  /** @type {{ path: string, gib: (rows: unknown[]) => void, scheitere: (err: Error) => void }[]} */
+  const offen = [];
+  // Die Statuszeile der Bereichsliste (latest=1) wartet nicht.
+  const antwort = (/** @type {string} */ path) => (/latest=1$/.test(path) ? { data: [] } : new Promise((gib, scheitere) => {
+    offen.push({ path, gib: (rows) => gib({ data: structuredClone(rows), unit_counts: [] }), scheitere });
+  }));
+  return { offen, answers: { '/family/members': MITGLIEDER, '/health/vitals': antwort } };
+}
+
+/** Die gezeichnete Seite, deren erste Antwort `rows` ist.
+ * @param {import('node:test').TestContext} t @param {unknown[]} rows @param {(seite: any) => Promise<void>} fn */
+async function seiteVonHand(t, rows, fn) {
+  uhr(t);
+  health.setViewStateForTest('vitals', { range: 'month', anchor: '2026-12-07', selectedType: 'weight', sheetType: null, moreExpanded: false, members: [] });
+  const netz = vonHand();
+  await withHealth({ route: '/health/vitals', width: 1280, answers: netz.answers }, async (page) => {
+    for (let i = 0; i < 20 && !netz.offen.length; i++) await zug();
+    netz.offen.shift()?.gib(rows);
+    await zug();
+    const container = /** @type {any} */ (page.container);
+    await fn({
+      offen: netz.offen,
+      container,
+      zeitraum: () => container.querySelector('.health-vitals__period')?.textContent.trim(),
+      vor: () => container.querySelector('.health-vitals__toolbar [data-step="1"]').click(),
+      zurueck: () => container.querySelector('.health-vitals__toolbar [data-step="-1"]').click(),
+      wechsle: (/** @type {number} */ id) => container.querySelector(`.health-person-switcher [data-person-id="${id}"]`).click(),
+      karte: () => container.querySelector('.metric-card[data-type="weight"] .metric-card__value')?.textContent.trim(),
+    });
+    health.setViewStateForTest('vitals', { rows: [], spans: null, unitCounts: null, members: [], personId: null, error: false, periodError: null });
+  });
+}
+
+const GEWICHT = (/** @type {number} */ id, /** @type {number} */ wert) => [{ id, user_id: 1, type: 'weight', value_num: wert, unit: 'kg', measured_at: '2026-12-05T07:00' }];
+
+test('Teile: beim Blaettern bleibt das Bild, bis der Zeitraum da ist', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zeitraum, zurueck, karte }) => {
+    const vorher = zeitraum();
+    zurueck();
+    assert.equal(offen.length, 1, 'der November wird geholt');
+    assert.match(offen[0].path, /from=2026-11-01&to=2026-11-30~$/);
+    const november = zeitraum();
+    assert.notEqual(november, vorher, 'der Stepper nennt den neuen Zeitraum sofort (#3838)');
+    assert.equal(container.querySelector('#health-vitals-detail').getAttribute('aria-busy'), 'true', 'das alte Diagramm sagt, dass es laedt');
+    assert.equal(karte(), '66', 'ohne leere Kachel dazwischen');
+    offen.shift().gib([]);
+    await zug();
+    assert.equal(zeitraum(), november, 'die Antwort aendert am Zeitraum nichts mehr');
+    assert.equal(container.querySelector('#health-vitals-detail').getAttribute('aria-busy'), null);
+    assert.equal(karte(), '66', 'der letzte Wert bleibt der letzte');
+  });
+});
+
+test('Teile: ein gescheiterter Zeitraum zeigt den Ladefehler, keinen leeren Verlauf', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zurueck, karte }) => {
+    zurueck();
+    offen.shift().scheitere(Object.assign(new Error('weg'), { status: 500 }));
+    await zug();
+    assert.equal(karte(), undefined);
+    assert.match(container.textContent, /health\.vitals\.loadError/);
+  });
+});
+
+test('#3838: nach einem gescheiterten Zeitraum fuehrt der Stepper zurueck, und Wiederholen holt denselben', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zeitraum, zurueck, vor, karte }) => {
+    const dezember = zeitraum();
+    const fehler = () => /health\.vitals\.loadError/.test(container.textContent);
+    const scheitern = async () => { offen.shift().scheitere(Object.assign(new Error('weg'), { status: 500 })); await zug(); };
+    zurueck();
+    await scheitern();
+    assert.ok(fehler());
+    assert.notEqual(zeitraum(), dezember, 'der Kopf nennt den Zeitraum, der fehlt');
+    vor();
+    assert.equal(zeitraum(), dezember);
+    assert.equal(karte(), '66', 'der gehaltene Zeitraum steht ohne Anfrage wieder da');
+    assert.equal(fehler(), false);
+    assert.equal(offen.length, 0);
+    zurueck();
+    await scheitern();
+    container.querySelector('#health-vitals-detail button').click();
+    assert.match(offen[0]?.path ?? '', /from=2026-11-01&to=2026-11-30~$/, 'Wiederholen holt den November');
+    offen.shift().gib([]);
+    await zug();
+    assert.equal(fehler(), false);
+    assert.equal(karte(), '66');
+  });
+});
+
+test('#3838: ein Wechsel der Spanne zeigt sich sofort, auch solange das Jahr noch kommt', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container }) => {
+    const gewaehlt = () => container.querySelectorAll('.health-vitals__toolbar .health-vitals__range')
+      .filter((/** @type {any} */ b) => b.getAttribute('aria-selected') === 'true' && klassenVon(b).includes('is-active') && b.getAttribute('tabindex') === '0')
+      .map((/** @type {any} */ b) => b.dataset.range);
+    assert.deepEqual(gewaehlt(), ['month']);
+    container.querySelector('.health-vitals__toolbar [data-range="year"]').click();
+    assert.equal(offen.length, 1);
+    assert.deepEqual(gewaehlt(), ['year']);
+    offen.shift().gib([]);
+    await zug();
+    assert.deepEqual(gewaehlt(), ['year']);
+  });
+});
+
+test('#3838: auch im Detailblatt steht der neue Zeitraum sofort, und nach einem Fehler bleibt der Stepper', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container }) => {
+    const doc = container.ownerDocument;
+    doc.body.insertAdjacentHTML('beforeend', '<div id="health-vital-sheet"></div>');
+    const blatt = doc.querySelector('#health-vital-sheet');
+    health.setViewStateForTest('vitals', { sheetType: 'weight' });
+    // Zeichnet das Blatt zum ersten Mal: dieselbe Spanne noch einmal gewaehlt.
+    container.querySelector('.health-vitals__toolbar [data-range="month"]').click();
+    const zeitraum = () => blatt.querySelector('.health-vitals__period').textContent.trim();
+    const dezember = zeitraum();
+    blatt.querySelector('[data-sheet-step="-1"]').click();
+    assert.notEqual(zeitraum(), dezember);
+    assert.equal(blatt.querySelector('.health-vital-sheet__chart').getAttribute('aria-busy'), 'true');
+    offen.shift().scheitere(Object.assign(new Error('weg'), { status: 500 }));
+    await zug();
+    assert.match(blatt.querySelector('.health-vital-sheet__chart').textContent, /health\.vitals\.loadError/);
+    blatt.querySelector('[data-sheet-step="1"]').click();
+    assert.equal(zeitraum(), dezember, 'zurueck zum gehaltenen Zeitraum');
+    assert.doesNotMatch(blatt.textContent, /health\.vitals\.loadError/);
+    health.setViewStateForTest('vitals', { sheetType: null });
+  });
+});
+
+test('#3838: eine vor dem Loeschen angefragte Antwort bringt die Zeile nicht zurueck, auch nach einer spaeteren', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, zurueck, vor, karte }) => {
+    /** @type {{ commit: () => Promise<void> }[]} */
+    const fristen = [];
+    const haken = /** @type {any} */ (globalThis);
+    const vorher = haken.__undoStub;
+    haken.__undoStub = (/** @type {any} */ opts) => { fristen.push(opts); };
+    try {
+      zurueck();
+      const alt = offen.shift();
+      health.deleteVitalWithUndo(21);
+      offen.splice(0);
+      await fristen[0].commit();
+      zurueck();
+      offen.shift().gib([]);
+      await zug();
+      alt.gib(GEWICHT(21, 66));
+      await zug();
+      vor();
+      vor();
+      assert.equal(karte(), undefined, 'die geloeschte Messung bleibt weg');
+    } finally {
+      if (vorher === undefined) delete haken.__undoStub; else haken.__undoStub = vorher;
+    }
+  });
+});
+
+test('Teile: die Antwort eines alten Zeitraums landet nicht bei der naechsten Person', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, zurueck, wechsle, karte }) => {
+    zurueck();
+    wechsle(2);
+    const [alt, neu] = offen.splice(0);
+    neu.gib(GEWICHT(31, 90));
+    await zug();
+    alt.gib([{ id: 22, user_id: 1, type: 'weight', value_num: 12, unit: 'kg', measured_at: '2026-12-06T07:00' }]);
+    await zug();
+    assert.equal(karte(), '90');
+  });
+});
+
+test('Teile: nach zwei Personenwechseln gilt die Antwort der zweiten, auch wenn sie zuerst kommt', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, wechsle, zurueck, karte }) => {
+    wechsle(2);
+    wechsle(3);
+    const [b, c] = offen.splice(0);
+    c.gib(GEWICHT(41, 55));
+    await zug();
+    b.gib(GEWICHT(31, 90));
+    await zug();
+    assert.equal(karte(), '55');
+    zurueck();
+    assert.match(offen[0]?.path ?? '', /user_id=3&/, 'und die Seite blaettert weiter bei dieser Person');
+  });
+});
+
+test('Teile: scheitert ein Zeitraum, der nicht mehr gezeigt wird, steht kein Ladefehler da', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, container, zurueck, karte }) => {
+    zurueck();
+    zurueck();
+    const [november, oktober] = offen.splice(0);
+    november.scheitere(Object.assign(new Error('weg'), { status: 500 }));
+    await zug();
+    assert.doesNotMatch(container.textContent, /health\.vitals\.loadError/, 'gefragt ist der Oktober, und der kommt noch');
+    oktober.gib([]);
+    await zug();
+    assert.doesNotMatch(container.textContent, /health\.vitals\.loadError/);
+    assert.equal(karte(), '66');
+  });
+});
+
+test('Rueckgaengig nach einem Personenwechsel legt die Messung nicht bei der naechsten Person ab', async (t) => {
+  await seiteVonHand(t, GEWICHT(21, 66), async (/** @type {any} */ { offen, wechsle, karte }) => {
+    /** @type {{ restore: (err?: unknown) => void }[]} */
+    const undos = [];
+    const haken = /** @type {{ __undoStub?: (opts: any) => void }} */ (globalThis);
+    const vorher = haken.__undoStub;
+    haken.__undoStub = (opts) => { undos.push(opts); };
+    try {
+      health.deleteVitalWithUndo(21);
+      wechsle(2);
+      offen.shift().gib([]);
+      await zug();
+      undos[0].restore();
+      await zug();
+      assert.equal(karte(), undefined, 'Ben hat keine Messung');
+      wechsle(1);
+      offen.shift().gib(GEWICHT(21, 66));
+      await zug();
+      assert.equal(karte(), '66', 'bei Ada steht sie wieder');
+    } finally {
+      if (vorher === undefined) delete haken.__undoStub; else haken.__undoStub = vorher;
+    }
   });
 });

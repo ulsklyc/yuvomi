@@ -4,14 +4,16 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, beginModalOpen, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, dateInputPlaceholder, parseDateInput, isDateInputValid } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, readOnly } from '../common.ts';
+import { dialogBody, loadedGroupId, readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
 import type { MemberCandidate } from '../types.ts';
 
@@ -40,12 +42,13 @@ function formatDateWhileTyping(value: string | null | undefined): string {
 }
 
 export async function openMemberModal() {
-  if (readOnly()) return;
+  const groupId = loadedGroupId();
+  if (readOnly() || !groupId) return;
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const wish = beginModalOpen();
   const candidates = await loadMemberCandidates();
-  if (wish.aborted) return;
+  if (wish.aborted || loadedGroupId() !== groupId) return;
   openSharedModal({
     title: t('splitExpenses.addMember'),
     mount: dialogBody(html`
@@ -63,12 +66,12 @@ export async function openMemberModal() {
     `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-member')?.addEventListener('click', () => closeModal());
-      panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal());
+      panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal(groupId));
       panel.querySelector('#split-member-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const data: Record<string, unknown> = Object.fromEntries(new FormData(panel.querySelector<HTMLFormElement>('#split-member-form')!));
         const [source, id] = String(data.member_ref || '').split(':');
@@ -76,10 +79,10 @@ export async function openMemberModal() {
         if (source === 'contact') data.contact_id = Number(id);
         else data.user_id = Number(id);
         const dialog = captureModalContext();
-        await api.post(`/split-expenses/groups/${state.activeGroupId}/members`, data);
+        await api.post(`/split-expenses/groups/${groupId}/members`, data);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await loadGroups();
         await loadGroupData();
@@ -90,8 +93,9 @@ export async function openMemberModal() {
   });
 }
 
-export function openGuestModal() {
-  if (readOnly()) return;
+/** The member dialog passes its own group on: the page behind may have gone to another (#3740). */
+export function openGuestModal(groupId = loadedGroupId()) {
+  if (readOnly() || !groupId) return;
   openSharedModal({
     title: t('splitExpenses.createGuest'),
     mount: dialogBody(html`
@@ -121,7 +125,7 @@ export function openGuestModal() {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const form = panel.querySelector<HTMLFormElement>('#split-guest-form')!;
         const birthDateRaw = form.querySelector<HTMLInputElement>('[name="birth_date"]')?.value || '';
@@ -129,17 +133,13 @@ export function openGuestModal() {
         const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
         data.birth_date = parseDateInput(birthDateRaw) || null;
         const dialog = captureModalContext();
-        await api.post(`/split-expenses/groups/${state.activeGroupId}/guests`, data);
+        await api.post(`/split-expenses/groups/${groupId}/guests`, data);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
-        const [members, groupMembers] = await Promise.all([
-          api.get('/family/members'),
-          api.get(`/split-expenses/groups/${state.activeGroupId}/members`),
-        ]);
+        const members = await api.get('/family/members');
         state.members = members.data || [];
-        state.groupMembers = groupMembers.data || [];
         await loadGroups();
         await loadGroupData();
         splitHooks.renderAll!();

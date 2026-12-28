@@ -9,7 +9,7 @@
  * Modul dasselbe (Eine-Stimme-Regel, DESIGN.md).
  * -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .page-search {
   display: grid;
@@ -179,9 +179,10 @@
  *
  * DIE BREITE ist `--page-search-width` (320px, Apples Toolbar-Suchfeld). In
  * Liste+Detail endet sie damit von selbst vor der Listenspur: deren kleinstes
- * Mass ist `--layout-list-min` (26.25rem = 420px) minus zweimal
- * `--page-inline-pad`, also mindestens 356px. Sie darf schrumpfen (`flex-shrink`
- * 1, `min-width: 0`) - in einer vollen Zeile gibt sie vor dem Titel nach.
+ * Mass ist `--layout-list-min` (30rem = 480px) minus zweimal
+ * `--page-inline-pad` (32px), also mindestens 416px. Sie darf schrumpfen
+ * (`flex-shrink` 1, `min-width: 0`) - in einer vollen Zeile gibt sie vor dem
+ * Titel nach.
  *
  * `label.page-search` statt `.page-search`: die Wurzel ist immer ein `<label>`
  * (renderPageSearch), und das Element hebt die Regel auf 0,2,1 - ueber jede
@@ -247,4 +248,4 @@
     max-width: var(--page-search-width);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

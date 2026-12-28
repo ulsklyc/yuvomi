@@ -43,7 +43,7 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { createInlineError, settingSwitchRowTemplate } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

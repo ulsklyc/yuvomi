@@ -6673,6 +6673,7 @@ body
                           min-height: auto
                           flex-shrink: 0
                           font-size: 13px
+                          font-weight: 600
                           font-variant-numeric: tabular-nums
                           line-height: 19.11px
                           white-space: nowrap
@@ -6763,6 +6764,7 @@ body
                           min-height: auto
                           flex-shrink: 0
                           font-size: 13px
+                          font-weight: 600
                           font-variant-numeric: tabular-nums
                           line-height: 19.11px
                           white-space: nowrap
@@ -8291,6 +8293,7 @@ body
       padding-right: 8px
       padding-bottom: 8px
       padding-left: 8px
+      overflow-x: clip
       flex-direction: column
       pointer-events: none
       user-select: none

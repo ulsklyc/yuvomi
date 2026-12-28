@@ -59,17 +59,14 @@
 }
 
 /* ---- Rückweg im Bereich (schmal) ----
- * EINE ZEILE WIE DIE UEBERSICHT (R23, Critique G5 P2). Hier stand Apples
- * zweizeilige Navigationsleiste: „‹ Gesundheit" mit der Personenwahl als eigene
- * Zeile ueber dem Bereichsnamen, eingeklappt erst beim Scrollen eine Zeile
- * (R20). Der Tipp in einen Bereich hob den Kopf dadurch von 65 auf 113px, und
- * alles darunter sprang (Layout-Shift 0,97 bei 390x844, 0,51 bei 768). Jetzt
- * steht der Bereichskopf von Anfang an in der Form, in die er eingeklappt ist:
- * der Rueckweg als Zeichen (sein Name bleibt fuer Screenreader), der
- * Bereichsname als Titel, rechts die Personenwahl - am selben Ort wie auf der
- * Uebersicht. Das Siegel geht: der Rueckweg nennt den Raum. Nur, wenn ein
- * Bereich die Uebersicht weggeschoben hat (syncHealthHeader); am Desktop steht
- * die Liste links und ist der Rueckweg. */
+ * EINE ZEILE WIE DIE UEBERSICHT (R23, Critique G5 P2): der Rueckweg als Zeichen
+ * (sein Name bleibt fuer Screenreader), der Bereichsname als Titel, rechts die
+ * Personenwahl - am selben Ort wie auf der Uebersicht. Eine zweite Zeile fuer
+ * den Rueckweg hoebe den Kopf beim Tipp in einen Bereich von 65 auf 113px, und
+ * alles darunter spraenge (Layout-Shift 0,97 bei 390x844, 0,51 bei 768). Das
+ * Siegel steht hier nicht: der Rueckweg nennt den Raum. Nur, wenn ein Bereich
+ * die Uebersicht weggeschoben hat (syncHealthHeader); am Desktop steht die
+ * Liste links und ist der Rueckweg. */
 .health-toolbar__back {
   display: inline-flex;
   flex: 0 0 auto;
@@ -79,8 +76,10 @@
   min-height: var(--target-base);
   min-inline-size: var(--target-base);
   /* Die Treffflaeche reicht bis an die Kante, das Zeichen steht auf der
-   * Fluchtlinie des Inhalts (wie settings-toolbar__back). */
-  margin-inline-start: calc(-1 * var(--space-2));
+   * Fluchtlinie des Inhalts (wie settings-toolbar__back). Auch hinten ragt sie
+   * in den Abstand: so beginnt der Titel, wo er neben dem Siegel begann
+   * (#2361, sonst rueckte er beim Wechsel um 8px). */
+  margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
   color: var(--color-accent);
   font-size: var(--text-base);
@@ -141,6 +140,25 @@
 @media (max-width: 1023px) {
   .health-page[data-health-pushed] .health-toolbar > .page-toolbar__actions {
     display: none;
+  }
+
+  /* DIE PERSONENWAHL BLEIBT AN DER KANTE (#2361). Auf der Uebersicht stand das
+   * Werkzeug rechts von ihr, im Bereich nicht: beim Zurueck sprang sie um 52px.
+   * Schmal steht das Werkzeug deshalb vor ihr. */
+  .health-toolbar__person {
+    order: 1;
+  }
+
+  .health-toolbar__person:not(:empty) {
+    margin-inline-start: 0;
+  }
+
+  .health-toolbar__person:not(:empty) + .page-toolbar__actions {
+    margin-inline-start: auto;
+  }
+
+  .health-page[data-health-pushed] .health-toolbar__person {
+    margin-inline-start: auto;
   }
 }
 
@@ -297,9 +315,8 @@
   flex: 0 0 auto;
 }
 
-/* Groesse und Gewicht: Rolle Detailtitel (typography.css, R24) - hier stand
- * ein zweites `--text-lg`, das die Rolle der Split-Views fuer die Gesundheit
- * noch einmal festschrieb. */
+/* Groesse und Gewicht: Rolle Detailtitel (typography.css, R24), geteilt mit den
+ * Split-Views. */
 
 .health-toolbar__back-icon {
   width: var(--icon-lg);
@@ -500,11 +517,6 @@
   }
 }
 
-/* Der 3px-Akzentstreifen über der Tabs-Leiste ist mit dem HIG-Rollout entfallen
- * (DESIGN.md: „Don't Akzentstreifen an Toolbars oder Köpfen") - genauso wie bei
- * .kitchen-tabs-bar, dem Muster, dem er nachgebaut war. Die Modul-Identität
- * trägt der gefüllte aktive Tab. */
-
 .health-panel {
   display: flex;
   flex-direction: column;
@@ -513,14 +525,8 @@
   padding-inline: var(--page-inline-pad);
 }
 
-/* Ein neuer Bereich blendet ein: seit R16 ueber swapContent()
- * (utils/content-swap.ts, health.js markAreaEntering) und in jeder Breite -
- * die eigene Klasse `.health-panel--entering` ist entfallen. */
-
-/* Hier stand `.health-panel__head` - der Traeger des Panel-Titels, den die
- * Sub-Tab-Leiste darueber bereits wortgleich fuehrt. Der Titel ist jetzt
- * .sr-only und braucht keinen sichtbaren Kopf mehr (Finish-Review Runde 4,
- * Befund 6); die Klasse hatte danach keinen Nutzer im Markup. */
+/* Ein neuer Bereich blendet ein: in der Spalte ueber swapContent(), schmal ueber
+ * swapRegion() (utils/content-swap.ts, areas-nav.ts). */
 
 /* Der frühere .health-empty (Leerzustand als KARTE mit eigenem Icon-Well) ist
  * mit Block 2 in die geteilte .empty-state-Grammatik eingewandert: die

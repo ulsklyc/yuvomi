@@ -97,7 +97,8 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   // Gebaut: dieselben Adressen in derselben Reihenfolge - Vite hat keines davon
   // gebuendelt oder gehasht (sonst kaeme die Kaskade aus einer anderen Datei).
   const source = refsOf(readFileSync(PUBLIC + 'index.html', 'utf8'));
-  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/'));
+  // The build adds `?v=<content hash>` (scripts/build/file-versions.ts); the file is the same.
+  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/')).map((url) => url.split('?')[0]);
   assert.deepEqual(built, source, 'dist/index.html laedt andere Blaetter, Icons oder Skripte als die Quelle');
   const hashed = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => url.startsWith('/assets/'));
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
@@ -119,7 +120,7 @@ test('sw.js: genau ein Projekt prueft den Service Worker, mit checkJs und strict
   assert.deepEqual(compilerOptions.lib, ['esnext', 'webworker'], 'tsconfig.sw.json: ein Worker hat kein DOM');
 });
 
-test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
+test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten und Kopierliste', () => {
   /** @param {string} rel */
   const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
   // Das eigene Projekt prueft genau diese Dateien mit checkJs, gegen lib es2015 (die
@@ -154,9 +155,20 @@ test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierl
   }
   assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
     'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
-  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage. Ein
-  // App-Modul in JavaScript liegt hier nicht mehr (Phase 4, R4).
-  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js'];
-  assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
-    'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
+});
+
+// Phase 4, R7 (criterion K12). With allowJs off tsc never opens a .js file. A .ts that takes a name
+// from one gets TS7016, but `import './x.js'` for its side effect stays silent.
+test('public/ is TypeScript: allowJs is off, and exactly eleven .js files stay', () => {
+  const { compilerOptions } = JSON.parse(readFileSync(PUBLIC + 'tsconfig.json', 'utf8'));
+  assert.equal(compilerOptions.allowJs, false, 'public/tsconfig.json: allowJs');
+  assert.equal(compilerOptions.checkJs, undefined, 'public/tsconfig.json: checkJs has nothing to check without allowJs');
+  assert.deepEqual(compilerOptions.lib, ['esnext', 'dom', 'dom.iterable'],
+    'public/tsconfig.json: the page has no worker globals, sw.js has its own project');
+  // Classic scripts and the worker have projects of their own; the facades are the fixed paths of
+  // the third-party contract, test:module-facades holds what they export.
+  const allowed = [...CLASSIC_SCRIPTS, ...FACADES, 'sw.js'];
+  assert.equal(allowed.length, 11, 'the list of .js files under public/ only changes with a reason');
+  assert.deepEqual(files.filter((rel) => /\.(?:js|mjs|cjs|jsx)$/.test(rel)).sort(), allowed.sort(),
+    'a .js file under public/ is not type-checked: write a module as .ts; a classic script belongs in CLASSIC_SCRIPTS');
 });

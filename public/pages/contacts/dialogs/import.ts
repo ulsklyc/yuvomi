@@ -5,7 +5,7 @@
 import type { Contact, ParsedContact } from '../types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { parseVCards } from '/utils/vcard.ts';
@@ -14,7 +14,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { FALLBACK_CATEGORY, byName, catLabel, catSortIndex, dialogBody, readOnly } from '../common.ts';
+import { FALLBACK_CATEGORY, byName, catLabel, catSortIndex, dialogBody, readOnly, shownName } from '../common.ts';
 import { mayOpenBirthdayImport, openBirthdayImport } from '../birthday-link.ts';
 import { renderList } from '../views/list.ts';
 
@@ -223,7 +223,7 @@ export async function importParsedContacts(list: ParsedContact[]): Promise<void>
         state.contacts.push(created);
         imported++;
         if (created.birthday) withBirthday++;
-        lastName = created.name;
+        lastName = shownName(created);
       }
       for (const failure of data.failed) {
         failedList.push(batch[failure.index]);

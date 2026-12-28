@@ -173,3 +173,33 @@ test('openExtensionWidgetOptions uses its own empty-schema copy, not the task-ca
   // Reach: the tasks dialog without categories still says its own sentence.
   assert.match(await opened('tasks'), /dashboard\.optionTaskCategoriesEmpty/);
 });
+
+test('a widget of a module gets the shell as `app`, taken before its script arrives', async () => {
+  const { mountExtensionWidgets } = await import('../public/pages/dashboard/layout.ts');
+  const { endModuleFeedback } = await import('../public/utils/toast-show.ts');
+  const globals = /** @type {any} */ (globalThis);
+  const before = { window: globals.window, document: globals.document, told: globals.__widgetTold };
+  const entry = `data:text/javascript,${encodeURIComponent('export function renderWidget(container, context) { globalThis.__widgetTold = context; }')}`;
+  ext.setExtensionModules([{ ...sampleModules[0], capabilities: { ...sampleModules[0].capabilities, widgets: [{ ...sampleModules[0].capabilities.widgets[0], entry }] } }]);
+  /** @type {string[]} */
+  const asked = [];
+  const mount = { closest: () => ({ dataset: { widgetId: 'demo-ext:summary' } }), replaceChildren() {} };
+  try {
+    globals.window = {};
+    globals.document = { getElementById: (/** @type {string} */ id) => { asked.push(id); return null; }, querySelectorAll: () => [] };
+    const mounted = mountExtensionWidgets(/** @type {any} */ ({ querySelectorAll: () => [mount] }), /** @type {any} */ ([{ id: 'demo-ext:summary', size: '1x2' }]), /** @type {any} */ ({ id: 1 }));
+    // The person leaves the overview while the script of the widget is still on its way.
+    endModuleFeedback();
+    await mounted;
+    const { app, ...rest } = globals.__widgetTold;
+    assert.deepEqual(rest, { size: '1x2', options: {}, user: { id: 1 } });
+    assert.deepEqual([Object.keys(app).sort(), Object.isFrozen(app)], [['navigate', 'showToast'], true]);
+    app.showToast('Saved', 'success');
+    assert.deepEqual(asked, [], 'the toast belongs to the overview, not to the next module');
+    app.showToast('Not saved', 'danger');
+    assert.equal(asked.length, 1);
+  } finally {
+    ext.setExtensionModules(sampleModules);
+    Object.assign(globals, { window: before.window, document: before.document, __widgetTold: before.told });
+  }
+});

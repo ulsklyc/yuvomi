@@ -387,6 +387,13 @@
                       Kategorien verwalten
                     </span>
                   </button>
+                  <button class="popover-menu__item" id="budget-import-csv" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="upload">
+                    </i>
+                    <span>
+                      CSV importieren
+                    </span>
+                  </button>
                   <a class="budget-csv-export popover-menu__item" href="/api/v1/budget/export?month=2026-02&amp;scope=mine" role="menuitem">
                     <i aria-hidden="true" class="icon-md" data-lucide="download">
                     </i>
@@ -561,7 +568,7 @@
           </span>
         </label>
         <div class="budget-amount-field">
-          <input :value="240,00" aria-describedby="bm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bm-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+          <input :value="240,00" aria-describedby="bm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bm-amount" inputmode="decimal" name="amount" placeholder="0,00" required spellcheck="false" type="text">
           <span class="budget-amount-field__unit" id="bm-amount-unit">
             €
           </span>
@@ -1192,6 +1199,9 @@
                   </option>
                   <option value="KRW">
                     KRW - Südkoreanischer Won
+                  </option>
+                  <option value="KYD">
+                    KYD - Kaiman-Dollar
                   </option>
                   <option value="KZT">
                     KZT - Kasachischer Tenge

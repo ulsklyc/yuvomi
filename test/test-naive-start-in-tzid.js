@@ -269,7 +269,7 @@ test(`TZ=${process.env.TZ}: Google bekommt weiter die Haushaltsziffern, die Tage
     start_datetime: '2035-11-01T05:30', end_datetime: '2035-11-01T06:00',
     recurrence_rule: 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3',
   }, {}, BERLIN);
-  assert.deepEqual(body.start, { dateTime: '2035-11-01T05:30:00', timeZone: BERLIN });
+  assert.deepEqual(body.start, { dateTime: '2035-11-01T05:30:00', timeZone: BERLIN, date: null });
 });
 
 test(`TZ=${process.env.TZ}: eine eigene Serie richtet CalDAV auf der Wanduhr der tzid aus`, () => {

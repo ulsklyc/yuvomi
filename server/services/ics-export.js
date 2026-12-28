@@ -9,9 +9,7 @@ import { localCalendarIdSql } from './local-calendars.js';
 import { visibleWhere } from '../authorize/index.ts';
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import {
-  householdTimeZone, isValidTimeZone, localToUTC, shiftDateKey, storedToInstantIso, utcToWall,
-} from '../utils/timezone.js';
+import { householdTimeZone, isValidTimeZone, storedToInstantIso } from '../utils/timezone.js';
 import { formatWall, vtimezoneFor } from '../utils/vtimezone.js';
 import { outboundDateRange, outboundRecurrenceRule } from './outbound-dtstart.js';
 import { rruleLine } from './recurrence.js';
@@ -21,7 +19,10 @@ import { birthdaysSwitchedOff, notBirthdayEventSql } from './household-modules.j
 import {
   BODY_FREE_EVENT_COLUMNS, eventProjectionSql, resolveProjectedEventRows,
 } from './calendar-event-reader.js';
-import { baseOccurrenceFor, isLinkedOccurrence } from './calendar-occurrence-overrides.js';
+import {
+  exceptionSlotProp, formatDate, formatUTC, hasExplicitOffset, householdReadingZone, recurrenceSlotProp, stampProp, usesTzid,
+} from './ics-occurrence-slot.js';
+import { isLinkedOccurrence } from './calendar-occurrence-overrides.js';
 import { occurrenceSlotOf } from './calendar-events.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -59,32 +60,6 @@ function foldLine(line) {
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
-function hasExplicitOffset(iso) {
-  // true, wenn der String ein 'Z' oder ein explizites [+-]HH:MM / [+-]HHMM Offset trägt.
-  return /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
-}
-
-function formatUTC(iso) {
-  // iso: 'YYYY-MM-DDTHH:MM:SSZ', mit explizitem Offset (z.B. '+02:00') oder naiv
-  // (→ als UTC interpretiert). Nur naive Werte bekommen ein 'Z' angehängt — bei
-  // einem vorhandenen Offset würde das sonst einen ungültigen String erzeugen
-  // (z.B. '...+02:00Z' → Date ist invalid → 'NaN...' im Feed).
-  const d = new Date(hasExplicitOffset(iso) ? iso : iso + 'Z');
-  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
-         `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
-}
-
-function formatLocal(iso) {
-  // iso (naiv, ohne Offset): 'YYYY-MM-DDTHH:MM' oder 'YYYY-MM-DDTHH:MM:SS'
-  // → 'YYYYMMDDTHHMMSS', reines String-Parsing (kein Date-Objekt!), damit die
-  // Ziffern unverändert vom Eingabewert übernommen werden (floating local time,
-  // RFC 5545 — kein 'Z', kein TZID).
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(iso);
-  if (!m) throw new Error(`formatLocal: unerwartetes Format: ${iso}`);
-  const [, y, mo, d, h, mi, s] = m;
-  return `${y}${mo}${d}T${h}${mi}${s || '00'}`;
-}
-
 function isRecurrenceExpired(rrule, windowStart) {
   // Begrenzte Prüfung: nur UNTIL=-Klauseln werden berücksichtigt (RFC 5545: YYYYMMDD
   // oder YYYYMMDDTHHMMSSZ). COUNT-basierte oder offene RRULEs gelten als nicht
@@ -93,11 +68,6 @@ function isRecurrenceExpired(rrule, windowStart) {
   if (!m) return false;
   const untilDate = `${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6, 8)}`;
   return untilDate < windowStart;
-}
-
-function formatDate(dateKey) {
-  // dateKey: 'YYYY-MM-DD' → 'YYYYMMDD'
-  return dateKey.slice(0, 10).replace(/-/g, '');
 }
 
 function addDaysDateKey(dateKey, days) {
@@ -113,12 +83,6 @@ function addDaysDateKey(dateKey, days) {
 // DST-Übergängen - steht seit #938 in utils/vtimezone.js: der ausgehende
 // CalDAV-Pfad braucht dieselbe und darf sie nicht ein zweites Mal führen.
 
-// Nutzt dieses Event den TZID-Export-Pfad? Nur zeitgebundene Serien mit bekannter
-// Zone - Einzeltermine sind als UTC-Instant bereits eindeutig (kein DST-Problem).
-function usesTzid(ev) {
-  return !!(ev.tzid && !ev.all_day && ev.recurrence_rule);
-}
-
 // --------------------------------------------------------
 // Verankerung naiver Zeiten an der Haushaltszone (#818)
 // --------------------------------------------------------
@@ -133,27 +97,10 @@ function usesTzid(ev) {
 // Die Zone, an der naive Werte verankert werden. null, wenn sie UTC-gleich oder
 // nicht auflösbar ist: dann sind die Ziffern bereits UTC und ein 'Z' ist eindeutiger
 // als ein VTIMEZONE über eine Zone, die viele Clients nicht als solche führen.
-/**
- * Die Zone, in der zonenlose Ziffern geschrieben sind, aus der Feed-Zone: null
- * heisst dort "UTC-gleich", und genau so sind die Ziffern dann gemeint.
- */
-function householdReadingZone(feedZone) {
-  return feedZone || 'UTC';
-}
-
 function resolveFeedZone(tz) {
   const zone = (tz || '').trim();
   if (!zone || /^(UTC|GMT|Z|Etc\/(UTC|GMT|GMT0|GMT\+0|GMT-0|Zulu|Universal|Greenwich))$/i.test(zone)) return null;
   return isValidTimeZone(zone) ? zone : null;
-}
-
-// Eine Datums-/Zeit-Property. Werte mit eigenem Offset sind als UTC-Instant
-// eindeutig; naive Werte bekommen die Feed-Zone (bzw. 'Z', wenn diese UTC ist).
-function stampProp(prop, iso, feedZone) {
-  if (hasExplicitOffset(iso)) return `${prop}:${formatUTC(iso)}`;
-  return feedZone
-    ? `${prop};TZID=${feedZone}:${formatLocal(iso)}`
-    : `${prop}:${formatLocal(iso)}Z`;
 }
 
 // Braucht dieses Event ein VTIMEZONE der Feed-Zone? Nur der naive Pfad; Ganztags-
@@ -162,73 +109,6 @@ function usesFeedZone(ev) {
   if (ev.all_day || usesTzid(ev)) return false;
   return !hasExplicitOffset(ev.start_datetime) ||
     !!(ev.end_datetime && !hasExplicitOffset(ev.end_datetime));
-}
-
-// EXDATE and RECURRENCE-ID identify the same original recurrence slot. Keeping
-// their notation in one formatter prevents a moved replacement from using a
-// date-only, floating or TZID form different from the master's RRULE set.
-/**
- * Ein Schluessel in Format A (#2034) IST der Originalstart nach RFC 5545 und
- * geht ohne Rechnung hinaus: ein UTC-Zeitpunkt als Wanduhr der Serienzone
- * (oder mit `Z`), eine schwebende Wanduhr wie jeder zonenlose Wert des Feeds.
- * null fuer die alte Form `YYYY-MM-DD` an einer getimten Serie - die braucht
- * die Rechnung darunter.
- */
-function exactSlotProp(prop, master, key, feedZone) {
-  if (master.all_day) return `${prop};VALUE=DATE:${formatDate(key)}`;
-  const value = String(key ?? '');
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) {
-    return usesTzid(master)
-      ? `${prop};TZID=${master.tzid}:${formatWall(value, master.tzid)}`
-      : `${prop}:${formatUTC(value)}`;
-  }
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value)) return stampProp(prop, value, feedZone);
-  return null;
-}
-
-function recurrenceSlotProp(prop, master, dateKey, feedZone) {
-  const exact = exactSlotProp(prop, master, dateKey, feedZone);
-  if (exact) return exact;
-  if (usesTzid(master)) {
-    const baseOccurrence = baseOccurrenceFor(master, dateKey, householdReadingZone(feedZone));
-    return `${prop};TZID=${master.tzid}:${formatWall(baseOccurrence.start_datetime, master.tzid)}`;
-  }
-  const timeSuffix = master.start_datetime.slice(10);
-  return stampProp(prop, dateKey + timeSuffix, feedZone);
-}
-
-// EXDATEs may outlive a changed/imported rule and therefore cannot require a
-// successful occurrence expansion. Reconstruct the instant in constant time,
-// retaining the wall clock across DST as the expander does after #985. When
-// local and stored days differ, the identity is still a UTC day: find its
-// local date among the three adjacent candidates, not by reusing a UTC suffix.
-// This does not scan the rule, so retained/unreachable EXDATEs remain harmless.
-function exceptionSlotProp(master, dateKey, feedZone) {
-  const exact = exactSlotProp('EXDATE', master, dateKey, feedZone);
-  if (exact) return exact;
-  if (usesTzid(master)) {
-    // Zonenlose Ziffern zuerst in der Haushaltszone zum Zeitpunkt (#1993):
-    // dieselbe Lesart wie die Expansion, deren UTC-Tag die Ausnahme traegt.
-    const masterStart = storedToInstantIso(master.start_datetime, householdReadingZone(feedZone))
-      ?? master.start_datetime;
-    const wall = utcToWall(masterStart, master.tzid);
-    let instant = dateKey + masterStart.slice(10);
-    if (wall?.date === masterStart.slice(0, 10)) {
-      instant = localToUTC(`${dateKey}T${wall.time}`, master.tzid);
-    } else if (wall) {
-      for (const offset of [0, -1, 1]) {
-        const candidate = localToUTC(`${shiftDateKey(dateKey, offset)}T${wall.time}`, master.tzid);
-        if (candidate.slice(0, 10) === dateKey) {
-          instant = candidate;
-          break;
-        }
-      }
-      // If a historical timezone jump leaves no candidate, preserve a harmless
-      // legacy EXDATE rather than making the whole feed unavailable.
-    }
-    return `EXDATE;TZID=${master.tzid}:${formatWall(instant, master.tzid)}`;
-  }
-  return recurrenceSlotProp('EXDATE', master, dateKey, feedZone);
 }
 
 function buildVEvent(

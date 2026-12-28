@@ -24,6 +24,7 @@ export function selectOwnRecipe(id: string | number) {
   if (!filteredRecipes().some((r) => String(r.id) === String(id))) {
     state.query = '';
     state.sourceFilter = 'all';
+    state.cookableOnly = false;
     recipesMod._search?.clear();
     renderSourceFilter();
     renderRecipeList();

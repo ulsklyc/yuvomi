@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* Die Valenz der Zahl (nav-badges.js, paint): Danger ist die gerissene Frist,
  * Warning die ablaufende, Accent die Nachricht. Ein Geburtstag in drei Tagen
  * stand vorher im selben Alarm-Rot wie eine ueberfaellige Aufgabe - und das
@@ -296,12 +296,10 @@
   outline: none;
 }
 
-/* HIER STAND EINE AUSNAHME VOM FOKUSRING-TOKEN: der Ring trug den Ton des
- * Moduls, auf das das Item zeigt (--item-module-accent). Sie ist mit der
- * Eine-Stimme-Regel entfallen - die Leiste ist Shell und traegt die Stimme,
- * und ein Fokusring, der pro Tab die Farbe wechselt, macht aus der einen
- * Tastatur-Affordanz fuenf. Position und Ort bleiben: der Ring liegt weiter
- * aussen um die Icon-Well statt innen im Item. */
+/* Der Fokusring der Leiste traegt die Stimme, nicht den Ton des Moduls, auf das
+ * das Item zeigt: die Leiste ist Shell, und ein Fokusring, der pro Tab die
+ * Farbe wechselt, macht aus der einen Tastatur-Affordanz fuenf. Er liegt aussen
+ * um die Icon-Well statt innen im Item. */
 .nav-bottom .nav-item:focus-visible .nav-item__icon-well {
   --focus-ring-color: var(--color-accent);
   outline: var(--focus-ring-width) solid var(--focus-ring-color);

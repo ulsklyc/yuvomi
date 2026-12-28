@@ -5,7 +5,7 @@ import { draw, fieldDefault, type Markup } from '/utils/lit-draw.ts';
 import { isImeComposing } from '/utils/tactile.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
-import { clearFieldError, reportFieldError } from '/components/modal.js';
+import { clearFieldError, reportFieldError } from '/components/form-feedback.ts';
 
 /**
  * Location form for the weather widget - once for the household (`admin-weather`),
