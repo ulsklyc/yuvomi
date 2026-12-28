@@ -10,7 +10,7 @@ import { openFilterSheet } from '/utils/filter-sheet.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { matchesPantryFilter, pantryItemStatus } from '/utils/pantry-status.ts';
 import { pantryMod, state, pendingProductDeletes } from '../state.ts';
-import { hasFilter, matchesPlace, productKeyOf, productStock, shownBatches } from '../products.ts';
+import { hasFilter, matchesPlace, productKeyOf, productStock, presentItems } from '../products.ts';
 
 export const statusChips: Record<string, { key: string; icon: string }> = {
   expired: { key: 'pantry.filterExpired', icon: 'circle-alert' },
@@ -34,7 +34,7 @@ export function renderFilters(): { wasReset: boolean } {
   const wasReset = typeof state.locationId === 'number' && !state.locations.some((loc) => loc.id === state.locationId);
   if (wasReset) state.locationId = null;
 
-  const items = shownBatches();
+  const items = presentItems();
   bar.hidden = !hasFilter() && !items.length && !state.products.some((p) => !pendingProductDeletes.has(p.id));
   const stock = productStock();
   const counts = filterCounts(items, stock);
@@ -131,7 +131,7 @@ export function openLocationFilter(redrawList: () => void) {
 }
 
 /** Predict results at each location: batches for expiry, distinct products for low stock. */
-export function placeChips(items = shownBatches(), stock = productStock()) {
+export function placeChips(items = presentItems(), stock = productStock()) {
   const matches = new Map<number | 'none', Set<number | string>>();
   for (const item of items) {
     if (!matchesPantryFilter(item, state.filter, state.todayKey, stock)) continue;
@@ -149,7 +149,7 @@ export function placeChips(items = shownBatches(), stock = productStock()) {
   }));
 }
 
-export function filterCounts(items = shownBatches(), stock = productStock()): Record<string, number> {
+export function filterCounts(items = presentItems(), stock = productStock()): Record<string, number> {
   const counts = { expired: 0, soon: 0, low: 0 };
   const atPlace = new Set<string>();
   for (const item of items) {

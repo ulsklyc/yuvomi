@@ -20,8 +20,8 @@ import { pantryFilterFromSearch } from '/utils/pantry-status.ts';
 import { pantryMod, pantryHooks, state, expandedProducts } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadPantry } from './data.ts';
-import { replayParkedSteps } from './stock.ts';
-import { openLocationFilter, renderFilters, selectFilter } from './views/filters.ts';
+import { replayParkedSteps, settleLoaded } from './stock.ts';
+import { filterCounts, openLocationFilter, renderFilters, selectFilter } from './views/filters.ts';
 import { openItemModal } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
 import { onListClick } from './events.ts';
@@ -37,7 +37,8 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   if (user !== undefined) pantryMod._userId = Number.isInteger(user?.id) ? Number(user!.id) : null;
   state.todayKey = todayKey();
   expandedProducts.clear();
-  state.filter = pantryFilterFromSearch(window.location.search) ?? 'all';
+  const linkedFilter = pantryFilterFromSearch(window.location.search);
+  state.filter = linkedFilter ?? 'all';
   state.locationId = null;
 
   // Die Suche IST der Center-Slot (Re-Critique 2026-09-27, D4): Breite und
@@ -132,16 +133,19 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
   });
 
   list.addEventListener('click', onListClick);
-  // The row menu of a product without batches (its delete) is a popover menu.
+  // Product actions use popover menus.
   installPopoverMenus(list);
 
   try {
-    await loadPantry();
+    settleLoaded(await loadPantry());
   } catch (err) {
     renderLoadError(list, err);
     return;
   }
 
+  // A stale dashboard link still opens the full list. Once chosen on the
+  // page, filters stay selected when their last matching batch is removed.
+  if (linkedFilter && !filterCounts()[linkedFilter]) state.filter = 'all';
   renderFilters();
   renderList();
   // A step the last page could not send before it ended (#3339/3).

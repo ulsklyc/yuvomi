@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { birthdayEditor, birthdayRow, settle, withBirthdays } from './birthdays-harness.js';
+import { markupOf } from './lit-markup.js';
 
 /** @param {any} el @returns {string[]} */
 const classesOf = (el) => String(el?.className ?? '').split(/\s+/).filter(Boolean);
@@ -170,4 +171,133 @@ test('the dialog hint says "follows" only while a contact is linked', async () =
   assert.equal(await hint({ contact_id: 5, date_follows_contact: 1 }), 'birthdays.contactLinkHintFollows');
   assert.equal(await hint({ contact_id: null, date_follows_contact: 1 }), 'birthdays.contactLinkHint');
   assert.equal(await hint({ contact_id: 5, date_follows_contact: 0 }), 'birthdays.contactLinkHint');
+});
+
+test('Only mine filter narrows to birthdays naming the current user (#2233)', async () => {
+  const birthdays = [
+    birthdayRow({ id: 1, name: 'Mine', days_until: 5, people: [{ id: 7, display_name: 'Alice', color: '#112233', avatar_data: null }], person_ids: [7] }),
+    birthdayRow({ id: 2, name: 'Other', days_until: 6, people: [{ id: 8, display_name: 'Bob', color: '#445566', avatar_data: null }], person_ids: [8] }),
+    birthdayRow({ id: 3, name: 'Everyone', days_until: 7, people: [], person_ids: [] }),
+  ];
+  await withBirthdays({ birthdays, userId: 7 }, async (page) => {
+    const toggle = page.container.querySelector('#birthdays-only-mine');
+    assert.ok(toggle, 'Only mine filter chip renders');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(page.container.querySelectorAll('#birthdays-list [data-open]').length, 3);
+    assert.ok(page.container.querySelector('#birthdays-list [data-id="1"] .birthday-item__people'), 'named people avatar stack shown on row');
+    assert.equal(page.container.querySelector('#birthdays-list [data-id="3"] .birthday-item__people'), null, 'no avatar stack when nobody named');
+
+    await page.tap('#birthdays-only-mine');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+    const shownIds = [...page.container.querySelectorAll('#birthdays-list .birthday-item')].map((el) => el.getAttribute('data-id'));
+    assert.deepEqual(shownIds, ['1'], 'Only mine excludes both other-person and unassigned birthdays');
+  });
+
+  // Empty state when "Only mine" matches nothing offers a reset button.
+  await withBirthdays({ birthdays: [birthdayRow({ id: 2, name: 'Other', days_until: 6, people: [{ id: 8, display_name: 'Bob', color: '#445566', avatar_data: null }], person_ids: [8] })], userId: 7 }, async (page) => {
+    await page.tap('#birthdays-only-mine');
+    assert.ok(page.container.querySelector('#birthdays-reset-only-mine'), 'reset button shown in empty state');
+    await page.tap('#birthdays-reset-only-mine');
+    assert.equal(page.container.querySelectorAll('#birthdays-list [data-open]').length, 1);
+    assert.equal(page.container.querySelector('#birthdays-only-mine')?.getAttribute('aria-pressed'), 'false');
+  });
+});
+
+test('Birthday editor shows multi-person selector with saved people selected (#2233)', async () => {
+  const realUserMultiSelect = await import('../public/components/user-multi-select.ts');
+  const globals = /** @type {any} */ (globalThis);
+  const prevRender = globals.__renderUserMultiSelect;
+  const prevStack = globals.__renderAvatarStack;
+  const prevAssignedRow = globals.__assignedRow;
+  globals.__renderUserMultiSelect = realUserMultiSelect.renderUserMultiSelect;
+  globals.__renderAvatarStack = realUserMultiSelect.renderAvatarStack;
+  globals.__assignedRow = (/** @type {Array<{ display_name?: string | null }> | null | undefined} */ users, /** @type {string} */ label) => {
+    const names = (users ?? []).map((u) => u.display_name).filter(Boolean);
+    return { icon: names.length > 1 ? 'users' : 'user', label, value: names.join(', ') };
+  };
+  try {
+    const members = [
+      { id: 7, display_name: 'Alice', avatar_color: '#112233', avatar_data: null },
+      { id: 8, display_name: 'Bob', avatar_color: '#445566', avatar_data: null },
+    ];
+    const birthday = birthdayRow({
+      people: [{ id: 7, display_name: 'Alice', color: '#112233', avatar_data: null }],
+      person_ids: [7],
+    });
+    const editor = await birthdayEditor({ mode: 'edit', birthday, members });
+    assert.ok(editor, 'editor opens');
+    const boxes = editor.root.querySelectorAll('[data-ms-input="bd_people"]');
+    assert.equal(boxes.length, 2, 'one checkbox per household member');
+    const checked = [...boxes].filter((cb) => cb.hasAttribute('checked')).map((cb) => cb.getAttribute('value'));
+    assert.deepEqual(checked, ['7'], 'saved person is pre-selected');
+
+    await withBirthdays({ birthdays: [birthday], members, userId: 7, split: true }, async (page) => {
+      const stack = page.container.querySelector('#birthdays-list .birthday-item__people .avatar-stack');
+      assert.ok(stack, 'row renders avatar stack for named people');
+      await page.tap('#birthdays-list [data-open="9"]');
+      const pane = page.sheets.at(-1);
+      const peopleSection = (pane?.sections ?? []).find((/** @type {any} */ s) => s?.label === 'birthdays.peopleForLabel');
+      assert.equal(peopleSection?.value, 'Alice', 'detail pane lists named people');
+    });
+  } finally {
+    if (prevRender === undefined) delete globals.__renderUserMultiSelect;
+    else globals.__renderUserMultiSelect = prevRender;
+    if (prevStack === undefined) delete globals.__renderAvatarStack;
+    else globals.__renderAvatarStack = prevStack;
+    if (prevAssignedRow === undefined) delete globals.__assignedRow;
+    else globals.__assignedRow = prevAssignedRow;
+  }
+});
+
+// Ohne `calendar_edit_others` gehoert ein Geburtstag dem, der ihn angelegt hat,
+// und dem Mitglied, dessen Geburtstag er ist - dieselbe Regel wie am Server
+// (test:household-visibility).
+const OF_OTHERS = [
+  birthdayRow({ id: 1, name: 'Fremd', created_by: 2, suggested_contact_id: 5 }),
+  birthdayRow({ id: 2, name: 'Angelegt', created_by: 7 }),
+  birthdayRow({ id: 3, name: 'Ich', created_by: 2, family_user_id: 7 }),
+];
+const LIMITED = { birthdays: OF_OTHERS, userId: 7, capabilities: { calendar_edit_others: 'none' } };
+
+test('ohne das Recht an Fremdem steht ein fremder Geburtstag ohne Bearbeiten und Loeschen da, der eigene mit', async () => {
+  await withBirthdays(LIMITED, async ({ container, sheets, opened, asked, birthdays, state }) => {
+    const row = (/** @type {number} */ id) => /** @type {any} */ (container.querySelector(`.swipe-row[data-swipe-id="${id}"]`));
+    assert.deepEqual([1, 2, 3].map((id) => row(id).classList.contains('swipe-row--static')), [true, false, false]);
+    assert.deepEqual([1, 2, 3].map((id) => Boolean(row(id).querySelector('.birthday-item__actions'))), [false, true, true]);
+    assert.deepEqual([1, 2, 3].map((id) => Boolean(row(id).querySelector('.swipe-reveal'))), [false, true, true]);
+    assert.deepEqual([1, 2, 3].map((id) => row(id).listeners.has('touchstart')), [false, true, true], 'die Wischgeste');
+    for (const [id, own] of /** @type {[string, boolean][]} */ ([['1', false], ['2', true], ['3', true]])) {
+      birthdays.renderBirthdayPane(id, /** @type {any} */ (container));
+      const pane = sheets.at(-1);
+      assert.deepEqual([pane.actions.length > 0, Boolean(pane.edit)], [own, own], `Spalte ${id}`);
+      assert.equal(pane.sections.some((/** @type {any} */ s) => s.action?.id === 'birthday-detail-link'), false, `Verknuepfen ${id}`);
+    }
+    // Im Import: zum fremden gibt es nichts zu verknuepfen, die Person steht schon da.
+    const candidate = { id: 5, name: 'Tante', already_imported: false, suggested_birthday_name: 'X' };
+    const importRow = (/** @type {number} */ id) => markupOf(birthdays.importCandidateRowHtml({ ...candidate, suggested_birthday_id: id }));
+    assert.match(importRow(1), /birthdays\.importAlreadyAdded/);
+    assert.doesNotMatch(importRow(1), /data-import-link|type="checkbox"/);
+    assert.match(importRow(2), /data-import-link="2"/);
+    // Schmal: kein Leseblatt mit Bearbeiten, sondern die Leseansicht.
+    const sheetsBefore = sheets.length;
+    birthdays.openBirthdaySheet(OF_OTHERS[0]);
+    assert.equal(sheets.length, sheetsBefore);
+    const before = opened.length;
+    birthdays.openBirthdayModal({ mode: 'edit', birthday: OF_OTHERS[0] });
+    assert.equal(opened.length, before + 1);
+    assert.equal(opened.at(-1).title, 'Fremd', 'die Leseansicht statt des Editors');
+    birthdays.deleteBirthday(1);
+    assert.deepEqual(state.birthdays.map((/** @type {any} */ b) => b.id).sort(), [1, 2, 3], 'nichts ist geloescht');
+    await birthdays.linkBirthdayToContact(OF_OTHERS[0], 5);
+    assert.deepEqual(asked.filter((path) => /^(PUT|DELETE)/.test(path)), []);
+  });
+});
+
+test('mit dem Recht bleibt ein fremder Geburtstag bearbeitbar', async () => {
+  await withBirthdays({ ...LIMITED, capabilities: {} }, async ({ container, sheets, birthdays }) => {
+    assert.equal(container.querySelector('.swipe-row--static'), null);
+    birthdays.renderBirthdayPane('1', /** @type {any} */ (container));
+    assert.ok(sheets.at(-1).edit);
+    assert.ok(sheets.at(-1).sections.some((/** @type {any} */ s) => s.action?.id === 'birthday-detail-link'));
+  });
 });

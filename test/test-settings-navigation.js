@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { readFileSync } from './read-source.js';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
@@ -48,12 +50,18 @@ import {
   ensureHolidayLayerSelection,
   isHolidayCountryResolved,
   groupLookupAfterSubdivisions,
+  hasHolidayRegion,
+  holidayRegionKey,
+  holidayRegionLabel,
+  pickNextHolidayRegionColor,
   resolveHolidayGroup,
   resolveHolidayLocation,
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar/holiday-place.ts';
-import { createSchoolAvailabilityUpdater } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { bindHolidays, createSchoolAvailabilityUpdater, holidaysSection } from '../public/settings/pages/modules-calendar/holidays.ts';
+import { draw } from '../public/utils/lit-draw.ts';
+import { apiStub, installGlobals, settle, withStage } from './overview-harness/stage.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { selectBudget, selectUnits } from './select-budget.js';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
@@ -424,9 +432,11 @@ test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Modul
       housekeeping: 'module-housekeeping',
       tasks: 'module-tasks',
       schedule: 'module-schedule',
+      contacts: 'module-contacts',
     },
   );
-  for (const section of parts) assert.equal(section.adminOnly, true, `${section.id} ist haushaltweit`);
+  // The contact name order is the one any member may change, like the date format (#3791).
+  for (const section of parts) assert.equal(section.adminOnly, section.id !== 'options-contacts', `${section.id} ist haushaltweit`);
   // Dass jedes Blatt nur seinen Teil zeichnet, haelt test-settings-loading-browser.js.
   // Die frueheren Alias-Pfade sind wieder eigene Blaetter.
   for (const path of ['/settings/modules/budget', '/settings/modules/housekeeping']) {
@@ -795,17 +805,49 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
   });
 });
 
+// #3454: Im Kalender ein Datum gewaehlt (kein Tippen) meldet den offenen Stand
+// trotzdem an. `<yuvomi-datepicker>` schreibt den Wert programmatisch ins
+// Textfeld und dispatcht dann selbst 'input'/'change' auf SICH (_emit() in
+// components/datepicker/index.ts) - beide untrusted, weil dispatchEvent() das nicht anders
+// kann. `mark()` wies bislang JEDES untrusted-Ereignis ab, egal von wo: das
+// trifft auch einen echten Griff in den Kalender. Die programmatische Seite
+// (Profil laden, ein Blatt neu zeichnen) ruft dagegen NIE _emit() - der
+// value-Setter des Elements emittiert nicht (siehe set value()
+// dort) - also ist jedes 'change'/'input' DIESES Elements schon
+// Nutzerarbeit, nie ein programmatischer Wert.
+test('Einstellungen: ein im Kalender gewaehltes Datum (kein Tippen) meldet den offenen Stand an (#3454)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, form, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    const datepickerField = { tagName: 'YUVOMI-DATEPICKER', closest: (/** @type {any} */ sel) => (sel === 'form' ? form : null) };
+    fire('change', datepickerField, false);
+    assert.equal(leave.hasLeaveGuard(), true,
+      '<yuvomi-datepicker> dispatcht nur auf echte Nutzerwahl hin (_emit()) - auch untrusted zaehlt es als Arbeit');
+  });
+});
+
+// Gegenprobe zum Test darueber: ein programmatisch gesetzter Wert (API-Laden,
+// Neuzeichnen) geht NIE ueber _emit() und loest also gar kein Ereignis aus -
+// trifft die Oberflaeche trotzdem eines von aussen (ein fremdes untrusted
+// 'change', nicht vom Element selbst dispatcht), bleibt die alte Regel.
+test('Einstellungen: ein fremdes untrusted-Ereignis bleibt abgewiesen, auch wenn es ein Formularfeld trifft (#3454, Gegenprobe)', async () => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
+    const { container, field, fire } = guardFakes();
+    guard.watchLeafForms(container);
+    fire('change', field(), false);
+    assert.equal(leave.hasLeaveGuard(), false, 'ein normales Feld bleibt bei der alten Regel: untrusted = programmatisch');
+  });
+});
+
 // R24 (E11): die Rechte-Matrix speichert jede Wahl sofort und hat keinen
 // Entwurf mehr - sie meldet nichts an, und es gibt nichts zu verlieren. Der
 // Weg fuer Blaetter ohne Formular (`trackLeafEdits`, R15 A7 P1-1) hatte damit
 // keinen Nutzer und ist seit R24 S12 entfallen: offen ist nur ein Formular
-// mit eigenem Absenden (die Tests darueber).
-test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rechte-Matrix speichert sofort (R24 E11, S12)', async () => {
+// mit eigenem Absenden (die Tests darueber). Dass die Matrix sofort speichert,
+// haelt test:settings-admin-permissions-browser.
+test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an (R24 E11, S12)', async () => {
   const guard = await import('/settings/dirty-guard.ts');
   assert.equal('trackLeafEdits' in guard, false, 'der Anmeldeweg ohne Formular ist entfallen');
-  const src = await readFile(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /trackLeafEdits|state\.dirty/, 'kein Entwurf, keine Anmeldung');
-  assert.match(src, /matrix\?\.addEventListener\('change'/, 'die Wahl wirkt beim Aendern');
 });
 
 test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (R15 A7 P1-1)', async () => {
@@ -857,15 +899,15 @@ test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (
 const GUARDED_SWITCH_FORMS = new Map([
   ['admin-displays.ts#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
   ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
-  ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
+  ['admin-backup/webdav.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
   ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
-  ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
-  ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['admin-family/member-dialogs.ts#add-member-form', 'Anlegen eines Mitglieds'],
+  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.ts#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['notifications.ts#${channel.id ?? \'\'}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
   ['personal-calendar-subscriptions.ts#ics-add-form', 'Anlegen eines Abos'],
-  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
 ]);
 
 test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert sofort oder steht im Guard mit Grund (R15 A7 P1-1)', async () => {
@@ -884,11 +926,11 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       const key = `${file.replace(/^pages\//, '')}#${id}`;
       // Der Standort-Baustein bringt seinen Schalter von aussen mit.
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
-      // (`settingSwitchRowHtml`, `settingSwitchRowTemplate`, immer ein Schalter).
-      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|settingSwitchRowTemplate|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
+      // (`settingSwitchRowTemplate`, immer ein Schalter).
+      const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowTemplate|switchRowHtml|switchRow)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
         .concat(/weatherLocationFields\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
-        if (!/control: 'switch'|settingSwitchRowHtml\(|settingSwitchRowTemplate\(|switchRowHtml\(/.test(call)) continue;
+        if (!/control: 'switch'|settingSwitchRowTemplate\(|switchRowHtml\(|switchRow\(/.test(call)) continue;
         gefunden.push(key);
         if (/'data-instant-save': true/.test(call)) continue;
         assert.ok(GUARDED_SWITCH_FORMS.has(key),
@@ -904,7 +946,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
   for (const id of ['holiday-show-public', 'holiday-show-school']) {
     assert.match(cal, new RegExp(`attrs: \\{ id: '${id}', 'data-instant-save': true \\}`), `${id} ist ein Sofort-Schalter`);
   }
-  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup \}\);/,
+  assert.match(cal, /bindHolidayLayerSwitches\(\{ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState \}\);/,
     'die Seite verdrahtet die Sofort-Speicherung wirklich');
 });
 
@@ -1210,6 +1252,101 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: what is stored after a choice shows the bar the person asked for, and a favourite that is
+// unavailable right now keeps its place as long as there is room for it.
+test('a chosen place lands where it was chosen and unavailable favourites stay where there is room (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+    .map((orderId) => ({ orderId, enabled: true, sortable: true })));
+  const [LAMP, FAN] = ['third-party-lamp', 'third-party-fan'];
+  /** @type {[string[], number, string[]][]} */
+  const cases = [
+    [[LAMP, 'tasks', 'kitchen'], 0, [LAMP, 'birthdays', 'kitchen']],
+    [[LAMP, 'tasks', 'kitchen'], 1, [LAMP, 'tasks', 'birthdays']],
+    [['tasks', LAMP, 'kitchen'], 1, ['tasks', LAMP, 'birthdays']],
+    [[LAMP, 'tasks', 'kitchen'], 2, ['tasks', 'kitchen', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 1, [FAN, 'tasks', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+    [['tasks', 'calendar', 'kitchen'], 1, ['tasks', 'birthdays', 'kitchen']],
+    [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+  ];
+  for (const [stored, index, expected] of cases) {
+    const shown = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    const after = placesAfterChoice(stored, rows, shown, 'birthdays');
+    assert.deepEqual(after, expected, `${stored} / ${index}`);
+    assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
+  }
+});
+
+// #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
+test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  /** @type {[string[], number, string, string[]][]} */
+  const cases = [
+    [['calendar', 'tasks', 'kitchen'], 1, 'calendar', ['birthdays', 'kitchen', 'tasks']],
+    [['calendar', 'tasks', 'kitchen'], 0, 'calendar', ['birthdays', 'tasks', 'kitchen']],
+    [['tasks', 'calendar', 'kitchen'], 1, 'birthdays', ['tasks', 'kitchen', 'calendar']],
+    [[LAMP, 'tasks', 'kitchen'], 1, 'budget', [LAMP, 'tasks', 'birthdays']],
+  ];
+  for (const [stored, index, hide, expected] of cases) {
+    const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+      .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
+    const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    setHidden(rows, hide, true);
+    const shown = mobilePlaces(chosen, rows);
+    assert.deepEqual(placesAfterChoice(stored, rows, shown, 'birthdays'), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
+  }
+});
+
+// #3860: the bar keeps its places while the rows below are sorted, also those a default filled.
+test('sorting before a choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, moveRow, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  const rows = /** @type {any[]} */ (['kitchen', 'rewards', 'notes', 'schedule']
+    .map((orderId) => ({ type: 'built-in', id: orderId, orderId, section: 1, enabled: true, sortable: true })));
+  for (const [stored, index, expected] of /** @type {[string[], number, string[]][]} */ ([
+    [[], 2, ['kitchen', 'rewards', 'schedule']],
+    [[LAMP], 1, [LAMP, 'kitchen', 'schedule']],
+  ])) {
+    const bar = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'schedule' : id));
+    const sorted = moveRow(rows, 1, 3, 1);
+    const after = placesAfterChoice(stored, sorted, bar, 'schedule');
+    assert.deepEqual(after, expected);
+    assert.equal(mobilePlaces(after, sorted)[index], 'schedule', 'the bar shows the choice on its place');
+  }
+});
+
+// #3860: a custom module without its own access gate could be listed here, and put on a place, even
+// though the person who opens this sheet may not open it at all.
+test('a custom module I may not open gets no row here (#3860)', async () => {
+  const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
+  const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };
+  try {
+    assert.ok(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), 'ohne Sperre steht die Zeile da');
+    setExtensionNavMap([{ id: 'lamp', capabilities: { permissionModuleKey: 'ext:lamp' } }]);
+    setPermissions({ modules: { 'ext:lamp': 'none' } });
+    assert.equal(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), false);
+  } finally {
+    clearPermissions();
+    setExtensionNavMap([]);
+  }
+});
+
+// navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
+// stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
+// run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
+// already uses for this file).
+test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
+  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const sortable = [');
+  assert.notEqual(start, -1, 'sortable nicht gefunden');
+  const sortableBlock = source.slice(start, source.indexOf('];', start));
+  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+});
+
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
@@ -1478,6 +1615,29 @@ test('holiday sync enables public holidays when every layer is disabled', () => 
   });
 });
 
+test('#3786: extra holiday region helpers deduplicate, label and pick unused colours', () => {
+  assert.equal(holidayRegionKey({ country: 'DE', subdivision: 'DE-BY', group: null }), 'DE|DE-BY|');
+  assert.equal(holidayRegionKey({ country: 'BE', subdivision: null, group: 'BE-FR' }), 'BE||BE-FR');
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-BY', group: null },
+  ), true);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'DE', subdivision: 'DE-BY', group: null }],
+    { country: 'DE', subdivision: 'DE-NW', group: null },
+  ), false);
+  assert.equal(hasHolidayRegion(
+    [{ country: 'BE', subdivision: null, group: 'BE-FR' }],
+    { country: 'BE', subdivision: null, group: 'BE-NL' },
+  ), false);
+  assert.equal(pickNextHolidayRegionColor(['#ff3b30', '#34c759'], ['#FF3B30', '#34C759', '#0066CC']), '#0066CC');
+  assert.equal(pickNextHolidayRegionColor(['#FF3B30', '#34C759'], ['#FF3B30', '#34C759']), '#FF3B30');
+  const countries = [{ isoCode: 'DE', name: 'Deutschland' }, { isoCode: 'AT', name: 'Österreich' }];
+  assert.equal(holidayRegionLabel({ country: 'DE', subdivision: 'DE-BY', group: null }, countries), 'Deutschland · DE-BY');
+  assert.equal(holidayRegionLabel({ country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS' }, countries), 'CH · CH-BE · CH-BE-VS');
+  assert.equal(holidayRegionLabel({ country: 'AT', subdivision: null, group: null }, countries), 'Österreich');
+});
+
 test('#965: school holidays are available unless the country entry says otherwise', () => {
   const countries = [
     { isoCode: 'DE', name: 'Germany' },
@@ -1571,6 +1731,260 @@ test('#965 Review: ein bewusster Klick im entsperrten Zustand ueberlebt den naec
   apply(HOLIDAY_TEST_COUNTRIES, 'DE');
   assert.equal(c.showSchool.checked, false,
     'gemerkt wird der Stand VOR dem Sperren - nicht ein aelterer, laengst verworfener');
+});
+
+/**
+ * The holiday form as the sheet draws and wires it, on a stage in Node.
+ * @param {Record<string, unknown>} stored
+ * @param {(form: { node: (sel: string) => any, choose: (country: string) => Promise<void>, save: () => Promise<any>, addExtra: (country: string) => Promise<void>, removeExtra: () => Promise<void>, written: any[], answerPut: (answer: () => Promise<any>) => void }) => Promise<void>} fn
+ */
+async function withHolidayForm(stored, fn) {
+  await withStage({}, async ({ doc }) => {
+    /** @type {any[]} */
+    const written = [];
+    let answerPut = async () => /** @type {any} */ ({ data: {} });
+    const { stub } = apiStub({
+      get: (path) => {
+        if (path.endsWith('/countries')) return { data: [...HOLIDAY_TEST_COUNTRIES, { isoCode: 'GB', name: 'United Kingdom', schoolHolidays: false }] };
+        return { data: path.includes('/subdivisions/GB') ? [{ isoCode: 'GB-SCT', name: 'Scotland' }] : [] };
+      },
+      put: (_path, body) => { written.push(body); return answerPut(); },
+    });
+    /** @type {any} */
+    let dialog = null;
+    const restore = installGlobals({
+      __apiStub: stub,
+      // The stage writes `target` itself; the one of a real Event is read-only.
+      Event: class { constructor(/** @type {string} */ type, /** @type {object} */ init) { Object.assign(this, { type }, init); } },
+      __openModal: (/** @type {any} */ config) => {
+        dialog = doc.createElement('div');
+        config.mount(dialog);
+        config.onSave(dialog, { signal: new AbortController().signal });
+      },
+    });
+    try {
+      const preferences = /** @type {any} */ ({
+        holiday_show_public: true, holiday_show_school: true, holiday_public_color: '#FF3B30', holiday_school_color: '#34C759', ...stored,
+      });
+      const sheet = /** @type {any} */ (doc.createElement('div'));
+      /** @type {any} */ (doc.body).append(sheet);
+      draw(sheet, holidaysSection(preferences));
+      await bindHolidays(sheet, preferences);
+      await settle();
+      const node = (/** @type {string} */ sel) => sheet.querySelector(sel);
+      await fn({
+        node,
+        choose: async (country) => {
+          node('#holiday-country').value = country;
+          node('#holiday-country').dispatchEvent({ type: 'change' });
+          await settle();
+        },
+        save: async () => {
+          written.length = 0;
+          node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+          return written[0];
+        },
+        addExtra: async (country) => {
+          node('#holiday-extra-add-btn').click();
+          dialog.querySelector('#holiday-extra-country').value = country;
+          dialog.querySelector('#holiday-extra-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+          await settle();
+        },
+        removeExtra: async () => { node('[data-extra-remove="0"]').click(); await settle(); },
+        written,
+        answerPut: (answer) => { answerPut = answer; },
+      });
+    } finally {
+      restore();
+    }
+  });
+}
+
+const DE_BY = { country: 'DE', subdivision: 'DE-BY', group: null, color: '#0066CC' };
+
+test('a primary country without school holidays leaves the switch to a further region that has them (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const school = form.node('#holiday-show-school');
+    assert.deepEqual([school.checked, school.disabled], [true, false], 'opened');
+    assert.equal(form.node('#holiday-school-unavailable-hint').hidden, false, 'the line still speaks of the primary country');
+    assert.equal((await form.save()).holiday_show_school, true, 'saving must not turn off the school holidays of the further region');
+  });
+});
+
+test('in every language the school holiday line names the country chosen above, not "this country" (#3993)', () => {
+  // With further regions the switch next to the line can be on, so the line must say which country it means.
+  /** @type {Record<string, string>} */
+  const above = {
+    ar: 'أعلاه', cs: 'výše', de: 'oben', el: 'παραπάνω', en: 'above', es: 'arriba', fa: 'بالا', fil: 'itaas', fr: 'ci-dessus',
+    hi: 'ऊपर', hu: 'fent', id: 'di atas', it: 'sopra', ja: '上で', ko: '위에서', nb: 'over', nl: 'hierboven', pl: 'powyżej',
+    'pt-BR': 'acima', pt: 'acima', ru: 'выше', sv: 'ovan', tr: 'yukarıda', uk: 'вище', vi: 'ở trên', 'zh-Hant': '上方', zh: '上方',
+  };
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  const silent = files.filter((name) => {
+    const { settings } = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
+    const locale = name.slice(0, -5);
+    // A language added later has no word here yet and is not judged.
+    return above[locale] && !settings.holidaySchoolUnavailable.toLocaleLowerCase(locale).includes(above[locale]);
+  });
+  assert.deepEqual(silent, []);
+});
+
+test('changing the primary country to one without school holidays keeps the setting of a further region (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.deepEqual([body.holiday_country, body.holiday_show_school], ['US', true]);
+    // Scotland and the others are no missing choice: there are no school holidays to miss.
+    await form.choose('GB');
+    assert.equal(form.node('#holiday-school-region-hint').hidden, true);
+  });
+});
+
+test('saving while the switch is locked leaves the stored value, so a region added afterwards shows what is stored (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [] }, async (form) => {
+    await form.choose('US');
+    const body = await form.save();
+    assert.equal(body.holiday_country, 'US');
+    assert.ok(!('holiday_show_school' in body), 'an empty box behind a lock is no choice');
+    await form.addExtra('DE');
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [true, false]);
+    assert.equal((await form.save()).holiday_show_school, true);
+  });
+});
+
+test('without a region that has school holidays the switch stays locked, also after the last one is removed (#3786)', async () => {
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [] }, async (form) => {
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+  await withHolidayForm({ holiday_country: 'US', holiday_extra_regions: [DE_BY] }, async (form) => {
+    await form.removeExtra();
+    assert.deepEqual([form.node('#holiday-show-school').checked, form.node('#holiday-show-school').disabled], [false, true]);
+  });
+});
+
+/** The color picker of the first further region, walked with the arrow key. */
+function extraColor(/** @type {any} */ form) {
+  const list = form.node('#holiday-extra-list');
+  const swatches = () => [...list.querySelectorAll('.color-swatch')];
+  return {
+    list,
+    focused: () => swatches().indexOf(list.ownerDocument.activeElement),
+    chosen: () => swatches().findIndex((swatch) => swatch.getAttribute('aria-checked') === 'true'),
+    colorAt: (/** @type {number} */ index) => swatches()[index].dataset.color,
+    start: () => { swatches()[0].click(); },
+    press: () => { list.ownerDocument.activeElement.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }); },
+  };
+}
+const storedColor = (/** @type {any} */ body) => body.holiday_extra_regions[0].color;
+
+test('arrow keys walk through the colors of a further region, the focus stays and every step counts (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    for (const step of [1, 2, 3]) {
+      color.press();
+      await settle();
+      assert.deepEqual([color.focused(), color.chosen()], [step, step], `press ${step}`);
+      assert.equal(storedColor(form.written.at(-1)), color.colorAt(step), `press ${step} is stored`);
+    }
+
+    // Faster than the server: the last color is the one that is stored, in as few requests as possible.
+    /** @type {() => void} */
+    let answer = () => {};
+    form.answerPut(() => new Promise((resolve) => { answer = () => resolve({ data: {} }); }));
+    form.written.length = 0;
+    for (let press = 0; press < 3; press += 1) color.press();
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, true, 'removing waits for the answer');
+    form.answerPut(async () => ({ data: {} }));
+    answer();
+    await settle();
+    assert.deepEqual([color.focused(), color.chosen()], [6, 6]);
+    assert.deepEqual(form.written.map(storedColor), [color.colorAt(4), color.colorAt(6)]);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('a color that could not be stored goes back to the stored one, without losing the focus (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const stored = color.colorAt(0);
+    form.answerPut(async () => { throw new Error('down'); });
+    color.press();
+    await settle();
+    assert.equal(color.colorAt(color.chosen()), stored);
+    assert.ok(color.focused() >= 0, 'the focus stays in the picker');
+    form.answerPut(async () => ({ data: {} }));
+    await form.addExtra('US');
+    assert.equal(storedColor(form.written.at(-1)), stored, 'a later save does not carry the refused color');
+  });
+});
+
+/** Holds the next answer to a save; the ones after it come at once. */
+function holdAnswer(/** @type {any} */ form, /** @type {() => Promise<any>} */ later = async () => ({ data: {} })) {
+  /** @type {() => void} */
+  let release = () => {};
+  form.answerPut(() => {
+    form.answerPut(later);
+    return new Promise((resolve) => { release = () => resolve({ data: {} }); });
+  });
+  return () => release();
+}
+
+test('a color chosen just before the page is left is still stored (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    const last = color.colorAt(2);
+    color.list.ownerDocument.body.replaceChildren();
+    assert.equal(color.list.isConnected, false, 'reach: the page is gone');
+    release();
+    await settle();
+    assert.equal(storedColor(form.written.at(-1)), last);
+  });
+});
+
+test('a list that is drawn again while colors are stored shows the chosen color (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form);
+    color.press();
+    color.press();
+    // Saving the form above draws the list of further regions again.
+    const before = color.list.firstElementChild;
+    form.node('#holidays-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    await settle();
+    assert.notEqual(color.list.firstElementChild, before, 'reach: the list was drawn again');
+    assert.equal(color.chosen(), 2, 'while the answer is out');
+    release();
+    await settle();
+    assert.equal(color.chosen(), 2);
+    assert.equal(form.node('[data-extra-remove="0"]').disabled, false);
+  });
+});
+
+test('the first color stored, the second refused: the first one is shown (#4003)', async () => {
+  await withHolidayForm({ holiday_country: 'DE', holiday_extra_regions: [DE_BY] }, async (form) => {
+    const color = extraColor(form);
+    color.start();
+    await settle();
+    const release = holdAnswer(form, async () => { throw new Error('down'); });
+    color.press();
+    color.press();
+    release();
+    await settle();
+    assert.equal(color.chosen(), 1);
+  });
 });
 
 test('holiday country remains unresolved until discovery contains the persisted value', () => {
@@ -1722,7 +2136,7 @@ test('the shared currency list is sorted, unique and ISO-4217 shaped', () => {
   for (const code of CURRENCY_CODES) assert.match(code, /^[A-Z]{3}$/);
   // Frei gewaehlte Stichprobe aus drei Kontinenten: die Liste ist ein Vorrat,
   // kein Zufallsprodukt eines Refactorings.
-  for (const code of ['EUR', 'USD', 'ILS', 'JPY', 'ZAR']) {
+  for (const code of ['EUR', 'USD', 'ILS', 'JPY', 'ZAR', 'KYD']) {
     assert.ok(CURRENCY_CODES.includes(code), `${code} fehlt im Vorrat`);
   }
 });
@@ -1827,8 +2241,8 @@ test('die Reihenfolge expandiert die Kuechen-Sammelzeile auf ihre vier Kinder', 
 });
 
 test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
-  // Ein Mitglied bekommt `/modules?admin=1` nicht, also stehen seine
-  // Drittanbieter-Module in keiner Zeile dieses Blatts. Sie deshalb aus seiner
+  // Ein Mitglied bekommt nur die eingeschalteten Drittanbieter-Module, ein
+  // ausgeschaltetes steht in keiner Zeile dieses Blatts. Es deshalb aus seiner
   // gespeicherten Reihenfolge zu streichen, waere ein stiller Verlust bei einer
   // Handlung, die damit nichts zu tun hat (Codex-Review zu PR #790).
   const payload = buildOrderPayload(['calendar', 'kitchen'], ['third-party-akahu', 'third-party-solar']);
@@ -1844,6 +2258,18 @@ test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
     ['calendar', 'third-party-akahu'],
   );
   assert.deepEqual(buildOrderPayload(['calendar']).module_order, ['calendar']);
+});
+
+test('a module the sheet has no row for keeps its saved place among its neighbours (#3781)', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => `third-party-${id}`);
+  /** Drawn by section: the custom modules stand last. */
+  const order = (/** @type {string[]} */ shown, /** @type {string[]} */ saved) => buildOrderPayload(shown, saved).module_order;
+  assert.deepEqual(order(['tasks', a, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'in between');
+  assert.deepEqual(order(['tasks', b, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'first');
+  assert.deepEqual(order(['tasks', a], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the end');
+  assert.deepEqual(order(['tasks', c], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the start');
+  assert.deepEqual(order(['tasks', a, c], [a, 'tasks', b, c]), ['tasks', a, b, c], 'an old order across the sections');
+  assert.deepEqual(order(['tasks', c, a], ['tasks', a, b, c]), ['tasks', c, a, b], 'after sorting it follows the one it stood behind');
 });
 
 test('die zwei Blaetter schreiben zwei disjunkte Schluesselmengen', () => {
@@ -2056,7 +2482,7 @@ function fakeDocument() {
       focus() {},
     };
   };
-  return { createElement, documentElement: { classList: { toggle() {}, remove() {} } } };
+  return { createElement, documentElement: { classList: { toggle() {}, remove() {} }, hasAttribute: () => false } };
 }
 
 test('Standard-Erinnerungsliste: die Freigabestelle sehen nur Admins, und der Hinweis sagt, wer freigibt (#1516)', async () => {
@@ -2113,7 +2539,7 @@ test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus de
 
 const PRE_R10_LEAVES = Object.freeze({
   '/settings/personal/account': { id: 'personal-account', adminOnly: false, labelKey: 'settings.pageAccount', options: ['settings.displayNameLabel', 'settings.colorLabel', 'settings.contactDetailsLegend', 'settings.changePassword', 'settings.twoFactorTitle', 'settings.otherSessionsTitle', 'settings.oidcLinkTitle'] },
-  '/settings/personal/appearance': { id: 'personal-appearance', adminOnly: false, labelKey: 'settings.pageAppearance', options: ['settings.sectionDesign', 'settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel', 'settings.localeLabel', 'settings.dataLanguageLabel', 'settings.regionLabel', 'settings.currencyLabel', 'settings.timezoneLabel', 'settings.dateFormatLabel', 'settings.timeFormatLabel'] },
+  '/settings/personal/appearance': { id: 'personal-appearance', adminOnly: false, labelKey: 'settings.pageAppearance', options: ['settings.sectionDesign', 'settings.largeTextLabel', 'settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel', 'settings.localeLabel', 'settings.dataLanguageLabel', 'settings.regionLabel', 'settings.currencyLabel', 'settings.timezoneLabel', 'settings.dateFormatLabel', 'settings.timeFormatLabel'] },
   '/settings/personal/device': { id: 'personal-device', adminOnly: false, labelKey: 'settings.pageDevice', options: ['settings.pwaInstallTitle'] },
   '/settings/personal/notifications': { id: 'personal-notifications', adminOnly: false, labelKey: 'settings.pageNotifications', options: ['settings.pushToggleTitle', 'settings.notificationChannelsTitle'] },
   '/settings/personal/calendar': { id: 'personal-calendar', adminOnly: false, labelKey: 'settings.pageCalendarDefaults', options: ['settings.calendarAssignMeLabel', 'settings.calendarDefaultTargetLabel', 'settings.calendarDefaultRemindersLabel'] },
@@ -2630,20 +3056,7 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
 // Objektnamen aus common.*Named.
 test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mit Haarlinien', async () => {
   const src = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /settings-card--hidden/, 'kein Inline-Formular, das auf- und zugeklappt wird');
-  for (const [fn, cancel, submit] of [
-    ['addMemberFormHtml', 'cancel-add-member', "t('settings.createMember')"],
-    ['addInviteFormHtml', 'cancel-add-invite', "t('settings.invites.submit')"],
-  ]) {
-    const body = src.slice(src.indexOf(`function ${fn}(`), src.indexOf('\n}\n', src.indexOf(`function ${fn}(`)));
-    const foot = body.slice(body.indexOf('modal-panel__footer'));
-    assert.ok(body.includes('modal-panel__footer'), `${fn}: der Fuss ist .modal-panel__footer`);
-    assert.ok(foot.indexOf(cancel) >= 0 && foot.indexOf(cancel) < foot.indexOf(submit), `${fn}: [Abbrechen] vor [Primaer]`);
-  }
-  assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/, 'der Knopf oeffnet den Dialog');
-  assert.match(src, /addBtn\.addEventListener\('click', \(\) => openInviteModal\(\)\)/);
-  assert.match(src, /content: addMemberFormHtml\(\)/);
-  assert.match(src, /content: addInviteFormHtml\(\)/);
+  // Welche Dialoge aufgehen und was ihr Fuss traegt: test:settings-admin-family-browser.
   assert.match(src, /<ul class="settings-members row-divided" id="members-list">/, 'Haarlinien zwischen den Mitgliedern');
   // R19 (Critique 2026-10-16, "Einladen prominenter"): Einladen ist der
   // EINE gefuellte Knopf - ein Knopf in seiner Breite, kein Balken ueber die
@@ -2651,7 +3064,7 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
   // Karte "Einladungen", die vorher ohne Handlung war; "Mitglied hinzufuegen"
   // bleibt ruhig unter der Mitgliederliste. Bewusst angepasst.
   const membersCard = src.slice(src.indexOf('id="members-card"'), src.indexOf('id="invites-card"'));
-  const invitesCard = src.slice(src.indexOf('id="invites-card"'), src.indexOf('two-factor-household-card'));
+  const invitesCard = src.slice(src.indexOf('id="invites-card"'), src.indexOf('${twoFactorCard()}'));
   assert.match(membersCard, /<div class="settings-member-actions">\s*<button class="btn btn--secondary settings-add-btn" id="add-member-btn" hidden><i data-lucide="user-plus"/,
     'Anlegen ruhig unter der Mitgliederliste, mit Icon');
   assert.doesNotMatch(membersCard, /add-invite-btn/, 'Einladen steht nicht in der Mitgliederkarte');
@@ -2661,19 +3074,12 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
   const css = settingsStyles();
   assert.match(css, /\.settings-add-btn \{\s*align-self: flex-start;/, 'kein Balken ueber die volle Breite');
   assert.match(css, /\.settings-member-actions \{\s*display: flex;/);
-  // Die eigene Zeile traegt "Ich", und kein Knopf malt ein "+" als Zeichen.
-  assert.match(src, /u\.id === currentUserId \? ` <span class="settings-member__self">\$\{esc\(t\('settings\.memberYou'\)\)\}<\/span>`/);
+  // Kein Knopf malt ein "+" als Zeichen.
   for (const lang of ['de', 'en']) {
     const json = JSON.parse(await readFile(new URL(`../public/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.doesNotMatch(json.settings.addMember, /^\+/, `${lang}: "+" als Text-Icon`);
     assert.doesNotMatch(json.settings.invites.add, /^\+/, `${lang}: "+" als Text-Icon`);
   }
-  // Seit #1381 heisst der Knopf "entfernen", nicht "loeschen": ein Konto mit
-  // Spuren in geteilten Daten wird deaktiviert. Sein Objekt nennt er weiter.
-  assert.match(src, /t\('settings\.removeMemberNamed', \{ name: u\.display_name \}\)/, 'der Entfernen-Knopf nennt sein Objekt');
-  assert.match(src, /t\('common\.editNamed', \{ name: u\.display_name \}\)/);
-  const editFoot = src.slice(src.indexOf('id="edit-member-error"'), src.indexOf("settings.saveMember')}</button>"));
-  assert.match(editFoot, /modal-panel__footer/, 'auch Bearbeiten traegt den Kanon-Fuss');
 });
 
 // R14 P8 (Re-Critique 2026-09-28, A7 Konsistenz): die Rechte trugen einen
@@ -2901,7 +3307,7 @@ test('settings sidebar: the active link is revealed below the sticky search, not
 // 1280, 2014px mobil, drei im ersten Bild), waehrend "Aktive Module" daneben
 // schon gruppierte Zeilen fuehrte. Jetzt steht eine Option als Zeile in einem
 // Traeger (`.row-carrier.settings-group`, settings/components.ts
-// `settingRowHtml` / `settingSwitchRowHtml`); eine Karte bleibt, wo ein echtes
+// `settingRowTemplate` / `settingSwitchRowTemplate`); eine Karte bleibt, wo ein echtes
 // Formular steht (mehrere Felder, ein Knopf).
 //
 // AM GERENDERTEN MARKUP, nicht am Dateitext: jeder Abschnitt der Registry wird
@@ -3068,7 +3474,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
   // einer unter der Attrappe um, bevor er zeichnet, sieht der Guard ihn nicht.
   const GROUPED = [
     'personal-appearance', 'personal-notifications', 'admin-family', 'modules-countdowns',
-    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks',
+    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks', 'options-contacts',
     'options-budget', 'options-housekeeping', 'options-health', 'modules-rewards', 'personal-health',
     'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste',
   ];
@@ -3083,20 +3489,21 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
 });
 
 test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis ausserhalb des Labels', async () => {
-  const { settingRowHtml, settingSwitchRowHtml } = await import('../public/settings/components.ts');
-  const row = settingRowHtml({
+  const { settingRowTemplate, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+  const { foreign } = await import('../public/utils/lit-draw.ts');
+  const row = markupOf(settingRowTemplate({
     label: 'Zeit <zone>', labelFor: 'tz', description: 'Gilt & wirkt', descriptionId: 'tz-hint',
-    control: '<select id="tz"></select>', extra: '<div id="tz-error" hidden></div>',
-  });
+    control: foreign('<select id="tz"></select>'), extra: foreign('<div id="tz-error" hidden></div>'),
+  }));
   // Seit R18 (2026-10-07) IST die Einstellungszeile eine Formularzeile
   // (utils/form-row.ts): jede Klasse `settings-setting-row*` traegt ihr
   // `form-row*` daneben. Reihenfolge, Verknuepfung und Escaping sind die alten.
   assert.match(row, /^<div class="settings-setting-row form-row"><div class="settings-setting-row__copy form-row__copy"><label class="settings-setting-row__label form-row__label" for="tz">Zeit &lt;zone&gt;<\/label>/);
   assert.match(row, /<p class="settings-setting-row__description form-row__description" id="tz-hint">Gilt &amp; wirkt<\/p><div id="tz-error" hidden><\/div><\/div><div class="settings-setting-row__control form-row__control"><select id="tz"><\/select><\/div><\/div>$/);
-  assert.match(settingRowHtml({ label: 'x', labelId: 'l', stacked: true }), /^<div class="settings-setting-row settings-setting-row--stacked form-row form-row--stacked"><div class="settings-setting-row__copy form-row__copy"><span class="settings-setting-row__label form-row__label" id="l">x<\/span>/,
+  assert.match(markupOf(settingRowTemplate({ label: 'x', labelId: 'l', stacked: true })), /^<div class="settings-setting-row settings-setting-row--stacked form-row form-row--stacked"><div class="settings-setting-row__copy form-row__copy"><span class="settings-setting-row__label form-row__label" id="l">x<\/span>/,
     'ohne `labelFor` kein <label>: eine Gruppe (Segment, Chips) wird ueber aria-labelledby benannt');
 
-  const sw = settingSwitchRowHtml({ label: 'Push', checked: true, description: 'Nur hier', descriptionId: 'p-hint', attrs: { id: 'p' } });
+  const sw = markupOf(settingSwitchRowTemplate({ label: 'Push', checked: true, description: 'Nur hier', descriptionId: 'p-hint', attrs: { id: 'p' } }));
   assert.match(sw, /^<div class="settings-setting-row settings-setting-row--switch"><label class="toggle-row toggle-row--switch">/);
   assert.match(sw, /<input type="checkbox" role="switch" id="p" aria-describedby="p-hint" checked>/, 'der Hinweis ist dem Schalter zugeordnet');
   assert.match(sw, /<\/label><p class="settings-setting-row__description" id="p-hint">Nur hier<\/p><\/div>$/,
@@ -3119,11 +3526,12 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
   assert.match(control?.body ?? '', /max-inline-size:\s*50cqi/, 'das Bedienelement nimmt hoechstens die halbe Zeile, das Label bricht um');
 });
 
-// The sheets move to lit-html one at a time (phase 4, R2). Until the last one is through, both
-// builders stand side by side; the order of the attributes does not count, a browser reads none.
+// The rows of the sheets are the rows of the dialogs (utils/form-row.ts) with the classes of a sheet in
+// front; the order of the attributes does not count, a browser reads none.
 test('settingRowTemplate, formRowTemplate and settingSwitchRowTemplate draw the nodes of the string rows', async () => {
-  const { formRowTemplate, settingRowHtml, settingRowTemplate, settingSwitchRowHtml, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
+  const { formRowTemplate, settingRowTemplate, settingSwitchRowTemplate } = await import('../public/settings/components.ts');
   const { formRowHtml } = await import('../public/utils/form-row.ts');
+  const { toggleRowHtml } = await import('../public/components/toggle-row.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');
   const { parseHtml } = await import('./fake-dom.js');
@@ -3149,19 +3557,21 @@ test('settingRowTemplate, formRowTemplate and settingSwitchRowTemplate draw the 
   for (const { id, hidden, extra: below, labelExtra, ...row } of /** @type {any[]} */ (rows)) {
     const asString = { ...row, labelExtra: labelExtra ?? '', extra: below ?? '', control, attrs: { id, hidden } };
     const asTemplate = { ...row, id, hidden, control: foreign(control), ...(below ? { extra: foreign(below) } : {}), ...(labelExtra ? { labelExtra: foreign(labelExtra) } : {}) };
-    const string = nodes(settingRowHtml(asString));
+    const string = nodes(formRowHtml({ ...asString, variant: 'settings-setting-row' }));
     assert.ok(string.includes('settings-setting-row__control'), 'the string row is drawn');
     assert.equal(nodes(markupOf(settingRowTemplate(asTemplate))), string, row.label);
     assert.equal(nodes(markupOf(formRowTemplate(asTemplate))), nodes(formRowHtml(asString)), `${row.label}, in a dialog`);
   }
+  const hint = (/** @type {string} */ text) => `<p class="settings-setting-row__description" id="p-hint">${text}</p>`;
   const switches = [
-    { label: 'Push <b>', checked: true, description: 'Only & here', descriptionId: 'p-hint', attrs: { id: 'p', 'data-instant-save': true } },
-    { label: 'Off', disabled: true, attrs: { id: 'p', 'aria-describedby': 'other' }, description: 'z', descriptionId: 'p-hint' },
-    { label: 'Extra', extra },
+    { label: 'Push <b>', checked: true, description: 'Only & here', descriptionId: 'p-hint', attrs: { id: 'p', 'data-instant-save': true }, linked: 'p-hint', under: hint('Only &amp; here') },
+    { label: 'Off', disabled: true, attrs: { id: 'p', 'aria-describedby': 'other' }, description: 'z', descriptionId: 'p-hint', linked: 'other', under: hint('z') },
+    { label: 'Extra', extra, under: extra },
   ];
-  for (const { extra: below, ...row } of /** @type {any[]} */ (switches)) {
+  for (const { extra: below, linked, under, ...row } of /** @type {any[]} */ (switches)) {
+    const label = toggleRowHtml({ label: row.label, checked: row.checked, disabled: row.disabled, control: 'switch', attrs: { ...row.attrs, ...(linked ? { 'aria-describedby': linked } : {}) } });
     assert.equal(nodes(markupOf(settingSwitchRowTemplate({ ...row, ...(below ? { extra: foreign(below) } : {}) }))),
-      nodes(settingSwitchRowHtml({ ...row, extra: below ?? '' })), row.label);
+      nodes(`<div class="settings-setting-row settings-setting-row--switch">${label}${under}</div>`), row.label);
   }
 });
 
@@ -3204,11 +3614,7 @@ test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett
     /^<div class="form-row form-row--stacked form-row--wide"><div class="form-row__copy"><span class="form-row__label" id="l">x<\/span>/,
     'ohne labelFor ein benennbares <span> fuer aria-labelledby');
   assert.equal(formRowsHtml(['<i>a</i>', '', null, '<i>b</i>'], { attrs: { id: 'g' } }), '<div class="form-rows" id="g"><i>a</i><i>b</i></div>');
-  // Die Einstellungszeile ist dieselbe Funktion mit einer Variante - nicht ein zweiter Bau.
-  const components = await readFile(new URL('../public/settings/components.ts', import.meta.url), 'utf8');
-  const fn = components.slice(components.indexOf('export function settingRowHtml('), components.indexOf('export function settingSwitchRowHtml('));
-  assert.match(fn, /return formRowHtml\(\{[\s\S]*variant: 'settings-setting-row'/, 'settingRowHtml delegiert an formRowHtml');
-  assert.doesNotMatch(fn, /<div class=/, 'settingRowHtml baut kein eigenes Markup mehr');
+  // Die Einstellungszeile zeichnet dieselben Knoten (Fall "draw the nodes of the string rows" oben).
   // Dieselben Klassenpaare am Knoten (createSettingRow): test-settings-components-browser.js.
 });
 
@@ -3329,7 +3735,7 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
   assert.ok(section.options);
   const appearance = SETTINGS_SECTIONS.find((s) => s.id === 'personal-appearance');
   assert.ok(appearance?.options);
-  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
+  for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverNightOnlyLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
     // Eine Option ist ein Schluessel oder ein Objekt mit `key` (R23: `synonyms`).
     const keyOf = (o) => (typeof o === 'string' ? o : o.key);
     assert.ok(section.options.map(keyOf).includes(key), `${key} im Geraete-Abschnitt`);
@@ -3338,7 +3744,7 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
 });
 
 // R19 (Critique 2026-10-16, Einstellungen B7 "EIN Formular-Dialekt"): ein
-// Blatt fuehrt seine Einstellungen als Zeilen im Traeger (settingRowHtml),
+// Blatt fuehrt seine Einstellungen als Zeilen im Traeger (settingRowTemplate),
 // nicht als gestapelte Felder unter Etiketten in einer Karte. Umgestellt:
 // Kueche (Schritt 5) und E-Mail (SMTP). Die Liste waechst je umgestelltem Blatt.
 test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
@@ -3365,7 +3771,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
+    'pages/admin-backup/webdav.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
     'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
     'pages/modules-calendar/holidays.ts',
   ];
@@ -3422,15 +3828,11 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
-  const family = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
-  const head = family.slice(family.indexOf('<div class="settings-profile-editor">'), family.indexOf('${caregiverIds === null'));
+  const members = await readFile(new URL('../public/settings/pages/admin-family/member-dialogs.ts', import.meta.url), 'utf8');
+  const invites = await readFile(new URL('../public/settings/pages/admin-family/invites.ts', import.meta.url), 'utf8');
+  const head = members.slice(members.indexOf('<div class="settings-profile-editor">'), members.indexOf('${caregiverIds === null'));
   assert.ok(head.length > 0, 'Vorbedingung: der Kopf mit Bild steht im Bearbeiten-Dialog');
-  assert.doesNotMatch(family.replace(head, ''), /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
-  for (const form of ['add-member-form', 'add-invite-form', 'edit-member-form']) {
-    const at = family.indexOf(`id="${form}"`);
-    assert.ok(at > 0 && /formRowsHtml\(\[/.test(family.slice(at, at + 4000)), `${form}: Zeilen im Dialog-Traeger`);
-  }
-  assert.match(family, /formSwitchRowHtml\(\{/, 'Schalter mit Hinweis ueber den geteilten Baustein');
+  assert.doesNotMatch(members.replace(head, '') + invites, /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
   const components = await readFile(new URL('../public/components/toggle-row.ts', import.meta.url), 'utf8');
   assert.match(components, /export function formSwitchRowHtml\(/);
   assert.match(layout, /\.form-rows > \.form-switch > \.toggle-row \{|\.form-rows > \.form-switch > \.toggle-row,?\s*\{?/, 'die Schalterzeile im Dialog-Traeger');
@@ -4087,15 +4489,7 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
     'der Rest liegt in einem nativen details, der summary zuerst, mit Richtungspfeil');
   assert.match(html, /<div class="settings-hint-fold__body"><p class="form-hint">Rest<\/p><\/div>/);
 
-  const displays = await readFile(new URL('../public/settings/pages/admin-displays.ts', import.meta.url), 'utf8');
-  assert.match(displays, /hintFoldHtml\(\{\s*lead: t\('settings\.displaysLead'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.displaysMore'\)\)\}<\/p>\s*<p class="form-hint" id="display-areas-hint" hidden><\/p>/,
-    'Wandtabletts: zwei Saetze vorn, Uebersicht/Wand-Modus und die Bereiche im Aufklapper');
-  assert.doesNotMatch(displays, /displaysHint|style="margin/, 'kein Sieben-Zeilen-Absatz und keine Inline-Abstaende mehr');
-  const api = await readFile(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
-  assert.match(api, /hintFoldHtml\(\{\s*lead: t\('settings\.apiTokensHint'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.apiTokensMcpHint'\)\)\}<\/p>`/,
-    'API-Zugriff: der MCP-Absatz liegt im Aufklapper');
-  assert.doesNotMatch(api, /form-hint" style=/);
-
+  // Beide Blaetter gezeichnet: test-settings-admin-access-browser.js.
   const de = JSON.parse(await readFile(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   for (const key of ['displaysLead', 'apiTokensHint']) {
     const sentences = de.settings[key].split(/(?<=[.!?])\s+/).length;
@@ -4115,9 +4509,7 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   const appearance = await read('personal-appearance/device-display.ts');
   assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
-  const displays = await read('admin-displays.ts');
-  assert.match(displays, /<a href="\/settings\/personal\/device" id="display-wall-mode-link">\$\{esc\(t\('settings\.pageDevice'\)\)\}<\/a>/,
-    'Wandtabletts -> Dieses Geraet (Wand-Modus)');
+  // Wandtabletts -> Dieses Geraet: test-settings-admin-access-browser.js, am gezeichneten Blatt.
   // Die Ziele sind echte Blaetter bzw. ein echter Abschnitt.
   const integrations = findSettingsLeaf('/settings/admin/integrations', { role: 'admin' });
   assert.ok(settingsSheetSections(integrations, { role: 'admin' }).some((s) => s.id === 'admin-weather'));

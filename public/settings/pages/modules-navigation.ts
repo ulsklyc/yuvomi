@@ -14,13 +14,13 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createRetryState } from '/settings/components.ts';
-import { expandModuleOrder } from '/shell/module-order.ts';
 import { setHiddenModules, setMobileNavOrder, setModuleOrder } from '/shell/modules.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { sortableSet } from '/utils/sortable.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
+import { normalizeMobileNavOrder } from '/shell/module-order.ts';
 import {
   buildMobileNavigationPayload,
   buildOrderPayload,
@@ -28,6 +28,7 @@ import {
   hiddenModuleIds,
   mobilePlaces,
   moveRow,
+  placesAfterChoice,
   restoreHidden,
   setHidden,
   shownOrder,
@@ -45,9 +46,9 @@ const saveFailed = (error: unknown) => showToast(errorSentence(error, 'settings.
 /**
  * Zeichnet das Blatt und haelt es am Leben, bis es neu geladen wird.
  *
- * @param unrendered Order-Ids, die gespeichert sind, hier aber keine Zeile haben (buildOrderPayload)
+ * @param savedOrder die gespeicherte Reihenfolge, auch mit dem, was hier keine Zeile hat (buildOrderPayload)
  */
-function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], unrendered: string[]) {
+function showNavigation(container: HTMLElement, preferences: Preferences, rows: NavigationRow[], savedOrder: string[]) {
   const state: NavigationState = {
     rows,
     mobile: mobilePlaces(preferences.mobile_nav_order, rows),
@@ -79,8 +80,13 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     await saving;
   };
 
-  /** Die Plaetze, wie sie gespeichert sind, und die eine Wahl, die noch auf ihr Speichern wartet. */
-  let storedPlaces = state.mobile;
+  /*
+   * Die Plaetze, wie sie gespeichert sind - roh, nicht die fuer die Leiste aufgeloeste Fassung
+   * (state.mobile): ein Favorit, der gerade abgeschaltet oder fehlerhaft ist, faellt in der Leiste
+   * auf einen Ersatz, bliebe aber in Wahrheit weiter mein Favorit. `place()` darf diesen Ersatz nicht
+   * an seiner Stelle festschreiben, nur weil ich einen ANDEREN Platz gewaehlt habe (#3860).
+   */
+  let storedPlaces = normalizeMobileNavOrder(preferences.mobile_nav_order || []);
   let chosen: { index: number; orderId: string } | null = null;
   const placesStored = (order: string[]) => {
     storedPlaces = order;
@@ -93,7 +99,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    */
   const save = async (withPlaces = false) => {
     const payload = {
-      ...buildOrderPayload(shownOrder(state.rows), unrendered),
+      ...buildOrderPayload(shownOrder(state.rows), savedOrder),
       hidden_modules: hiddenModuleIds(state.rows),
       ...(withPlaces ? buildMobileNavigationPayload(state.mobile) : {}),
     };
@@ -164,7 +170,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         }), 'success');
       } catch (error) {
         restoreHidden(state.rows, hiddenBefore);
-        state.mobile = mobilePlaces(storedPlaces.map((stored, slot) => (chosen?.index === slot ? chosen.orderId : stored)), state.rows);
+        state.mobile = mobilePlaces(storedPlaces, state.rows).map((id, slot) => (chosen?.index === slot ? chosen.orderId : id));
         state.busyId = null;
         paint();
         saveFailed(error);
@@ -178,13 +184,15 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      const payload = buildMobileNavigationPayload(state.mobile);
+      // Asked only now: a hide() may have moved the places since, or have failed.
+      const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, state.mobile, orderId));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);
         state.mobile = mobilePlaces(saved, state.rows);
         showToast(t('settings.mobileNavigationSaved'), 'success');
       } catch (error) {
+        state.mobile = mobilePlaces(storedPlaces, state.rows);
         saveFailed(error);
       }
       state.savingPlaces = false;
@@ -214,7 +222,8 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const [preferencesResult, modulesResult] = await Promise.allSettled([
     getPreferences(),
-    user?.role === 'admin' ? api.get('/modules?admin=1') : Promise.resolve({ data: [] }),
+    // Ein Mitglied bekommt die eingeschalteten Module, ein Admin auch die uebrigen samt Zustand.
+    api.get(user?.role === 'admin' ? '/modules?admin=1' : '/modules'),
   ]);
   navSortables.clear();
 
@@ -226,7 +235,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
    *
    * Die Drittanbieter-Liste ist der andere Fall und bleibt tolerant: fehlt sie,
    * fehlen ein paar Zeilen, aber nichts wird falsch geschrieben - ihre Ids
-   * ueberleben ueber `unrendered`. */
+   * ueberleben ueber die gespeicherte Reihenfolge. */
   if (preferencesResult.status !== 'fulfilled' || !preferencesResult.value) {
     draw(container, html`${createRetryState({
       message: loadErrorSentence((preferencesResult as PromiseRejectedResult).reason) ?? t('common.errorGeneric'),
@@ -237,11 +246,9 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   const preferences = preferencesResult.value;
   const thirdPartyModules: ThirdPartyModule[] = modulesResult.status === 'fulfilled' ? (modulesResult.value?.data ?? []) : [];
   const rows = buildRows(preferences, thirdPartyModules);
-  /* Was in der gespeicherten Reihenfolge steht, hier aber keine Zeile hat.
-   * Fuer ein Mitglied sind das seine Drittanbieter-Module: `/modules?admin=1`
-   * beantwortet ihm der Server nicht, also kennt dieses Blatt sie nicht - und
-   * duerfte sie deshalb erst recht nicht aus seiner Reihenfolge streichen. */
-  const known = new Set(expandModuleOrder(rows.map((row) => row.orderId)));
-  const unrendered = (Array.isArray(preferences.module_order) ? preferences.module_order : []).filter((id) => !known.has(id));
-  showNavigation(container, preferences, rows, unrendered);
+  /* Die gespeicherte Reihenfolge faehrt mit: ein Mitglied sieht Drittanbieter-Module,
+   * die gerade ausgeschaltet oder defekt sind, hier nicht (`/modules` nennt sie ihm
+   * nicht), und dasselbe gilt fuer alle, wenn die Liste nicht zu laden war. Ein
+   * Speichern laesst sie an ihrem Platz. */
+  showNavigation(container, preferences, rows, Array.isArray(preferences.module_order) ? preferences.module_order : []);
 }

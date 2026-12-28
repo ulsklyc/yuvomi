@@ -35,7 +35,10 @@ import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, id as idParam, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
 import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity, MAX_PANTRY_QUANTITY } from '../../public/shared/pantry-units.ts';
 import { syncPantryExpiryReminder, resolvePantryAccess } from '../services/pantry-reminders.js';
-import { assignPantryProduct, productKey, writeMinimumThrough } from '../services/pantry-products.js';
+import {
+  assignPantryProduct, productKey, writeMinimumThrough, deletePantryBatch, loadPantryProduct,
+  editPantryProduct, mergePantryProducts, deletePantryProductWithBatches,
+} from '../services/pantry-products.js';
 import { restoreTakenFromPantry } from '../services/pantry-take.js';
 import { todayKey as householdToday } from '../utils/timezone.js';
 import { mayReadModule } from '../authorize/index.ts';
@@ -331,7 +334,7 @@ function requireShoppingRead(req, res, next) {
 // --------------------------------------------------------
 // POST /api/v1/pantry/import-shopping
 // Übernimmt abgehakte Artikel einer Einkaufsliste in den Vorrat.
-// Body: { list_id, items: [{ shopping_item_id, quantity?, unit?, location_id?, expires_on? }] }
+// Body: { list_id, items: [{ shopping_item_id, quantity?, unit?, location_id?, expires_on?, target_item_id?, create_new? }] }
 //
 // Löscht bewusst NICHTS in der Einkaufsliste: das erledigt der Client danach
 // über das bestehende DELETE /shopping/:listId/items/checked. So bleibt ein
@@ -352,6 +355,14 @@ function requireShoppingRead(req, res, next) {
 // Schreiben und antwortet wie POST /pantry mit `Location not found.`; nichts
 // wird teilweise uebernommen.
 // Response: { data: { added, merged, skipped, changes } }
+//
+// ZIELZEILE (#1630). Mit `target_item_id` geht die Menge direkt in genau diese
+// Vorratszeile, ohne Namensabgleich und ohne Einheiten-Umrechnung: weicht die
+// Einheit ab, antwortet die Route mit 400 (`pantry_unit_mismatch`); fehlt die
+// Zeile, mit 400 (`pantry_target_not_found`). Mit `create_new: true` wird
+// bewusst eine neue Zeile angelegt, selbst wenn eine passende Charge existiert.
+// Beide duerfen nicht kombiniert werden (400). Ohne beides gilt unveraendert
+// der bestehende Abgleich (R23, D3).
 //
 // ZUSAMMENFUEHREN (R23, D3). Eine Zeile wandert in eine bestehende Charge, wenn
 // Name (normalisiert wie das Produkt: productKey), Lagerort und Einheit passen -
@@ -384,12 +395,30 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
     .all(vList.value);
   const checkedById = new Map(checked.map((i) => [i.id, i]));
 
-  // Jeder Ort einer Zeile, die geschrieben wird, muss es geben - vor der
-  // Transaktion, damit ein unbekannter keinen Teilimport hinterlaesst.
+  // Jeder Ort und jede Zielzeile einer Zeile, die geschrieben wird, muss es
+  // geben (und bei target_item_id muss die Einheit exakt uebereinstimmen) - vor
+  // der Transaktion, damit ein Fehler keinen Teilimport hinterlaesst.
   const locationOf = (/** @type {any} */ entry) => (entry.location_id ? Number(entry.location_id) || null : null);
+  const targetIdOf = (/** @type {any} */ entry) => (entry.target_item_id != null ? Number(entry.target_item_id) : null);
   const locationExists = db.get().prepare('SELECT id FROM pantry_locations WHERE id = ?');
+  const findTarget = db.get().prepare('SELECT id, quantity, unit, expires_on FROM pantry_items WHERE id = ?');
   for (const entry of entries) {
     if (!checkedById.has(Number(entry?.shopping_item_id))) continue;
+    const targetId = targetIdOf(entry);
+    const createNew = entry?.create_new === true;
+    if (targetId !== null && createNew) {
+      return res.status(400).json({ error: 'Cannot combine target_item_id and create_new.', code: 400, reason: 'pantry_target_conflict' });
+    }
+    if (targetId !== null) {
+      const target = findTarget.get(targetId);
+      if (!target) {
+        return res.status(400).json({ error: 'Target pantry item not found.', code: 400, reason: 'pantry_target_not_found' });
+      }
+      const entryUnit = normalizePantryUnit(entry.unit);
+      if (target.unit !== entryUnit) {
+        return res.status(400).json({ error: 'Unit does not match the target pantry item.', code: 400, reason: 'pantry_unit_mismatch' });
+      }
+    }
     const locationId = locationOf(entry);
     if (locationId !== null && !locationExists.get(locationId)) {
       return res.status(400).json({ error: 'Location not found.', code: 400 });
@@ -448,6 +477,8 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       const quantity = normalizePantryQuantity(entry.quantity, { fallback: 1 });
       const unit = normalizePantryUnit(entry.unit);
       const locationId = locationOf(entry);
+      const targetId = targetIdOf(entry);
+      const createNew = entry?.create_new === true;
       // KALENDARISCH prüfen, nicht nur die Form: `date()` ist dieselbe
       // Funktion, die POST/PUT/PATCH benutzen. Die rohe Regex liess ein
       // '2027-02-30' durch - vorher nur eine unsinnige Zeile, seit die
@@ -467,7 +498,11 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       // Gleicher Name, gleicher Ort, vertraegliche Einheit, MHD gleich oder
       // eins leer → dieselbe Charge, also aufaddieren (Regel im Kopf). Zwei
       // VERSCHIEDENE MHDs sind zwei Chargen und bekommen eigene Zeilen.
-      const match = findMatch(source.name, unit, locationId, expiresOn);
+      // Eine gewaehlte Zielzeile (#1630) ersetzt die Suche; ihre Einheit ist
+      // oben geprueft, die Umrechnung unten laesst die Menge also wie sie ist.
+      let match = null;
+      if (targetId !== null) match = findTarget.get(targetId);
+      else if (!createNew) match = findMatch(source.name, unit, locationId, expiresOn);
       if (match) {
         const added = normalizePantryQuantity(convertPantryQuantity(quantity, unit, match.unit), { fallback: quantity });
         const expiresSet = !match.expires_on && Boolean(expiresOn);
@@ -532,8 +567,6 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
   const today = householdToday(db.get());
 
   const result = withTx(db.get(), () => {
-    const remove = db.get().prepare('DELETE FROM pantry_items WHERE id = ?');
-    const removeReminder = db.get().prepare("DELETE FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?");
     const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     let removed = 0;
     let reduced = 0;
@@ -541,8 +574,8 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
       const item = getItem(change.id);
       if (!item) continue;
       if (change.kind === 'added') {
-        remove.run(change.id);
-        removeReminder.run(change.id);
+        // The row with its expiry reminder, as DELETE /:itemId (deletePantryBatch).
+        deletePantryBatch(db.get(), change.id);
         removed += 1;
         continue;
       }
@@ -595,35 +628,143 @@ router.get('/', validateRequest(), (_req, res) => {
 });
 
 // --------------------------------------------------------
-// DELETE /api/v1/pantry/products/:productId
-// Deletes a household product that has no batches left (#1448; brought
-// forward from step 5 so a product that outlived its last batch can go). A
-// product with batches is refused with 409 and `reason`
-// `pantry_product_has_batches`, so the ON DELETE CASCADE on
-// `pantry_items.product_id` never takes stock with it. Count and delete run in
-// one transaction: a batch written in between cannot slip under the check.
-// The household's recipe matches on the product go with it (ON DELETE CASCADE
-// on `pantry_product_matches.product_id`, #1448 part 4): the ingredients stay
-// in their recipes, unmatched. Reminders point at batches, of which there are
-// none. Behind the pantry write permission like every DELETE under /pantry
-// (module gate in server/index.js).
-// Response: 204
+// PATCH /api/v1/pantry/products/:productId
+// Body: { name?, unit?, category?, min_quantity? }
+// Edits a household product once for all its batches (#1448, step 5): a new
+// name, unit or category is written to every batch (each one whose fields
+// change gets `version + 1`, #3388); quantities stay as they are, a unit change
+// relabels. A name and unit that belong to another product are refused with
+// 409 and `reason` `pantry_product_exists`, carrying that product in `data`:
+// that would be a merge, which the client asks for on its own (POST
+// .../merge). Behind the pantry write permission like every PATCH under /pantry.
+// Response: { data: PantryProduct }
 // --------------------------------------------------------
-router.delete('/products/:productId', validateRequest(), (req, res) => {
+router.patch('/products/:productId', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
   const vId = idParam(req.params.productId, 'productId');
   if (vId.error) return res.status(400).json({ error: vId.error, code: 400 });
+  const productId = /** @type {number} */ (vId.value);
+
+  // The schema holds the shape (#2810); what it cannot say: empty after
+  // trimming, the category table.
+  /** @type {{ name?: string, unit?: string, category?: string, min_quantity?: number|null }} */
+  const changes = {};
+  /** @type {Array<{ error: string|null }>} */
+  const results = [];
+  if (req.body.name !== undefined) {
+    const vName = str(req.body.name, 'name', { max: MAX_TITLE });
+    results.push(vName);
+    changes.name = /** @type {string} */ (vName.value);
+  }
+  if (req.body.unit !== undefined) changes.unit = normalizePantryUnit(req.body.unit);
+  if (req.body.category !== undefined) {
+    const vCat = oneOf(req.body.category, validCategoryNames(), 'category');
+    results.push(vCat);
+    changes.category = /** @type {string} */ (vCat.value);
+  }
+  if (req.body.min_quantity !== undefined) {
+    changes.min_quantity = req.body.min_quantity === null ? null : normalizePantryQuantity(req.body.min_quantity, { fallback: 0 });
+  }
+  const errors = collectErrors(results);
+  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+
+  const outcome = withTx(db.get(), () => {
+    const result = editPantryProduct(db.get(), productId, changes);
+    return result.status === 'ok' ? { ...result, product: loadPantryProduct(db.get(), productId) } : result;
+  }, { immediate: true });
+
+  if (outcome.status === 'not_found') return res.status(404).json({ error: 'Product not found.', code: 404 });
+  if (outcome.status === 'exists') {
+    return res.status(409).json({
+      error: 'Another product already has this name and unit; merge the two instead.',
+      code: 409,
+      reason: 'pantry_product_exists',
+      data: loadPantryProduct(db.get(), outcome.other.id),
+    });
+  }
+  res.json({ data: outcome.product });
+});
+
+// --------------------------------------------------------
+// POST /api/v1/pantry/products/:productId/merge
+// Body: { into } - the product that stays
+// Merges a product into another one (#1448, step 5): its batches move there
+// and take the target's name and category, its recipe matches move with them,
+// the target keeps its minimum and takes the source's only when it has none,
+// and the source is deleted. Both in the same unit, else 409 and `reason`
+// `pantry_product_unit_mismatch`; a product into itself is a 400
+// `pantry_product_merge_same`. One transaction.
+// Response: { data: PantryProduct, batches, matches }
+// --------------------------------------------------------
+router.post('/products/:productId/merge', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const vId = idParam(req.params.productId, 'productId');
+  const vInto = idParam(req.body.into, 'into');
+  const errors = collectErrors([vId, vInto]);
+  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+
+  const outcome = withTx(db.get(), () => {
+    const result = mergePantryProducts(db.get(), /** @type {number} */ (vId.value), /** @type {number} */ (vInto.value));
+    return result.status === 'ok' ? { ...result, product: loadPantryProduct(db.get(), /** @type {number} */ (vInto.value)) } : result;
+  }, { immediate: true });
+
+  if (outcome.status === 'not_found') return res.status(404).json({ error: 'Product not found.', code: 404 });
+  if (outcome.status === 'same') {
+    return res.status(400).json({ error: 'A product cannot be merged into itself.', code: 400, reason: 'pantry_product_merge_same' });
+  }
+  if (outcome.status === 'unit_mismatch') {
+    return res.status(409).json({
+      error: 'The two products have different units; change the unit of one of them first.',
+      code: 409,
+      reason: 'pantry_product_unit_mismatch',
+    });
+  }
+  res.json({ data: outcome.product, batches: outcome.batches, matches: outcome.matches });
+});
+
+// --------------------------------------------------------
+// DELETE /api/v1/pantry/products/:productId[?batches=N]
+// Deletes a household product (#1448). Without `batches` only a product whose
+// last batch is gone (brought forward from step 5): one that still has
+// batches is refused with 409 and `reason` `pantry_product_has_batches`, so
+// the ON DELETE CASCADE on `pantry_items.product_id` never takes stock with
+// it. With `batches=N` (step 5) the product goes with its batches, but only
+// when it has exactly N, the number the person confirmed; otherwise 409 and
+// `reason` `pantry_product_batches_changed` with the current `count`. Each
+// batch is deleted the way DELETE /:itemId deletes one (deletePantryBatch),
+// so its expiry reminder goes too, which the cascade would skip (review note
+// on #2023). Count and delete run in one transaction: a batch written in
+// between cannot slip under the check. The household's recipe matches on the
+// product go with it (ON DELETE CASCADE on `pantry_product_matches.product_id`,
+// #1448 part 4): the ingredients stay in their recipes, unmatched. Behind the
+// pantry write permission like every DELETE under /pantry (module gate in
+// server/index.js).
+// Response: 204
+// --------------------------------------------------------
+router.delete('/products/:productId', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const vId = idParam(req.params.productId, 'productId');
+  if (vId.error) return res.status(400).json({ error: vId.error, code: 400 });
+  // The schema holds it to a whole number from 0 (#2810).
+  const confirmed = req.query.batches === undefined ? null : Number(req.query.batches);
 
   const outcome = withTx(db.get(), () => {
     const product = db.get().prepare('SELECT id FROM pantry_products WHERE id = ?').get(vId.value);
     if (!product) return { status: 404 };
     const { batches } = db.get()
       .prepare('SELECT COUNT(*) AS batches FROM pantry_items WHERE product_id = ?').get(vId.value);
-    if (batches > 0) return { status: 409, batches };
-    db.get().prepare('DELETE FROM pantry_products WHERE id = ?').run(vId.value);
+    if (confirmed === null && batches > 0) return { status: 409, kind: 'has_batches', batches };
+    if (confirmed !== null && confirmed !== batches) return { status: 409, kind: 'changed', batches };
+    deletePantryProductWithBatches(db.get(), /** @type {number} */ (vId.value));
     return { status: 204 };
-  });
+  }, { immediate: true });
 
   if (outcome.status === 404) return res.status(404).json({ error: 'Product not found.', code: 404 });
+  if (outcome.status === 409 && outcome.kind === 'changed') {
+    return res.status(409).json({
+      error: 'The product has a different number of batches now; nothing was deleted.',
+      code: 409,
+      reason: 'pantry_product_batches_changed',
+      count: outcome.batches,
+    });
+  }
   if (outcome.status === 409) {
     return res.status(409).json({
       error: 'The product still has batches; delete them first.',
@@ -861,16 +1002,12 @@ router.delete('/:itemId', validateRequest(), (req, res) => {
   const vId = idParam(req.params.itemId, 'itemId');
   if (vId.error) return res.status(400).json({ error: vId.error, code: 400 });
 
-  const removed = withTx(db.get(), () => {
-    const result = db.get().prepare('DELETE FROM pantry_items WHERE id = ?').run(vId.value);
-    if (result.changes === 0) return false;
-
-    // `reminders` hat keinen Fremdschlüssel auf die Entität - entity_id ist
-    // über sechs Tabellen hinweg polymorph, ein FK könnte nur auf eine davon
-    // zeigen. Aufräumen ist deshalb Sache des Routers, wie im Inventar auch.
-    db.get().prepare("DELETE FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?").run(vId.value);
-    return true;
-  });
+  // `reminders` hat keinen Fremdschlüssel auf die Entität - entity_id ist
+  // über sechs Tabellen hinweg polymorph, ein FK könnte nur auf eine davon
+  // zeigen. Aufräumen ist deshalb Sache des Löschenden: deletePantryBatch()
+  // nimmt Zeile und Erinnerung zusammen, auch für ein Produkt, das mit seinen
+  // Chargen geht (#1448, Schritt 5).
+  const removed = withTx(db.get(), () => deletePantryBatch(db.get(), /** @type {number} */ (vId.value)));
   if (!removed) return res.status(404).json({ error: 'Item not found.', code: 404 });
 
   res.status(204).end();

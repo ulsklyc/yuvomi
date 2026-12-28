@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ================================================================
  * Geteilte Page-Toolbar (Modul-Kopf)
  *
@@ -40,15 +40,13 @@
   gap: var(--page-toolbar-gap);
   padding-block: var(--space-3);
   padding-inline: var(--page-inline-pad);
-  /* HIG: kein farbiger Akzentbalken an der Nav-Bar — Modul-Identität
-   * spricht über den Tint der Controls und den Titel. Der 3px-border-top der
-   * Alt-Welt ist bewusst entfallen (Redesign 2026-08). */
+  /* HIG: kein farbiger Akzentbalken an der Nav-Bar — Modul-Identität spricht
+   * über den Tint der Controls und den Titel. */
   border-bottom: 1px solid var(--color-border);
   /* Opaker Hintergrund, bewusst OHNE backdrop-filter: position:sticky plus
    * backdrop-filter innerhalb eines overflow:auto-Containers leert auf
-   * iOS/WebKit (ab iOS 26) den gesamten Scroll-Container. Der Hinweis stand
-   * bis #577 an einem Vier-Modul-Override in glass.css, der mit dem Bleed-Fix
-   * entfallen ist — die Warnung gilt weiterhin für jeden Modul-Kopf. */
+   * iOS/WebKit (ab iOS 26) den gesamten Scroll-Container. Gilt für jeden
+   * Modul-Kopf (#577). */
   background-color: var(--color-bg);
   position: sticky;
   /* Das Andocken der Large-Title-Leiste (Redesign Runde 4, C-1) ist eine Sache
@@ -130,10 +128,11 @@
   min-width: 0;
 }
 
-/* Am Slot gebunden: die Knopfhaut (`.btn--ghost`) setzt ihre eigene Tinte. */
+/* Am Slot gebunden: die Knopfhaut (`.btn--ghost`) setzt ihre eigene Tinte.
+ * `-ink`, weil der Text auf der Buehne steht: `--color-warning` haelt dort 4,47:1. */
 .page-toolbar__status > .page-toolbar__status-btn {
   gap: var(--space-1);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
 }
 
 /* Messfuehler der Titelbreite (calendar.js `syncPeriodTitleWidth`): dieselbe
@@ -402,41 +401,22 @@
 
 /* EIN BAR-KOPF TEILT SEINE TITELZEILE, STATT EINE VIERTE ZU OEFFNEN.
  *
- * `flex-basis: 100%` daueber gibt dem Center-Slot eine eigene Zeile - und zwar
- * unabhaengig davon, wie wenig darin steht. Gemessen am Kalender: nachdem
- * seine fuenf Ebenen-Chips ins Filter-Blatt gezogen waren, blieben im
- * Aktions-Slot 100px uebrig, und der Kopf stand trotzdem unveraendert bei
- * 230,1px auf 390px - 27,3 % der Viewporthoehe, waehrend 258px der Zeile
- * daneben leer waren.
- *
- * `flex-basis: 0` ist dieselbe Antwort, die dieser Kopf ab 1024px schon gibt
- * (Regel weiter unten, mit derselben Begruendung): mit Basis 0 meldet der Slot
- * eine kleine HYPOTHETISCHE Groesse, bleibt damit in der Zeile und waechst per
- * `flex-grow` real in allen Restplatz. Gemessen ueber acht Module bei 390px
- * und 767px: Kalender 230,1 -> 174,1px, Budget 178,1 -> 170,1px, die sechs
- * uebrigen unveraendert, kein horizontaler Overflow.
+ * `flex-basis: 100%` darueber gibt dem Center-Slot eine eigene Zeile,
+ * unabhaengig davon, wie wenig darin steht. `flex-basis: 0` ist dieselbe
+ * Antwort, die dieser Kopf ab 1024px gibt (Regel weiter unten, mit derselben
+ * Begruendung): mit Basis 0 meldet der Slot eine kleine HYPOTHETISCHE Groesse,
+ * bleibt damit in der Zeile und waechst per `flex-grow` real in allen
+ * Restplatz.
  *
  * NUR FUER KOEPFE MIT BAR-ZEILE, und das ist keine Vorsicht, sondern die
  * Bedingung: wo keine Bar liegt, ist die Zeile des Centers ohnehin die letzte,
  * und ein Zusammenruecken spart dort nichts, waehrend es Platz kostet.
  *
- * DER PREIS IST GEMESSEN UND BEZAHLT: ohne Gegenmassnahme kappt der engere
- * Slot das Zeitraum-Label auf seine 7ch-Untergrenze („August 2026" auf 75 von
- * 98px).
- *
- * BIS #1200 gab es hier eine Gegenmassnahme: der „Heute"-Knopf in calendar.js
- * gab per `hidden` (= aus dem Fluss entfernt) genau die 66px frei, die dem
- * Label fehlten, sobald der aktuelle Zeitraum stand. Genau dieses Freigeben
- * war der Bug hinter #1200: das Nachbar-Label wuchs in den frei gewordenen
- * Platz, und der naechste/vorherige Pfeil ruckte um die Knopfbreite. Seit
- * `.is-current` (layout.css, `.btn.is-current`) den Slot per `visibility`
- * PERMANENT reserviert, gibt es diese 66px nie mehr frei - der Slot ist auf
- * jedem Zeitraum gleich breit. Das Label hat dadurch dauerhaft 66px weniger
- * Raum als vor #1200, unabhaengig vom Reset-Zustand; das ist der Preis fuer
- * den ruhigen Pfeil und wird hier bewusst in Kauf genommen. Die 7ch-Untergrenze
- * (calendar.css) bleibt ein Sicherheitsnetz fuer eine noch schmalere Kombination
- * aus Locale und Viewport - in den gemessenen Layouts (PR #1200 Review Runde 3)
- * greift sie nirgends, das Label bleibt ueberall breiter als 7ch. */
+ * DER PREIS: der Slot ist enger, und `.btn.is-current` (layout.css) reserviert
+ * den Platz des „Heute"-Knopfs auf jedem Zeitraum, damit der naechste/vorherige
+ * Pfeil nicht ruckt (#1200). Dem Zeitraum-Label fehlen dessen 66px dauerhaft;
+ * das ist bewusst in Kauf genommen. Die 7ch-Untergrenze (calendar.css) ist das
+ * Sicherheitsnetz fuer eine noch schmalere Kombination aus Locale und Viewport. */
 /* NUR IM AUSGEKLAPPTEN ZUSTAND, und das ist gemessen worden, nicht vermutet.
  *
  * Der eingeklappte Kopf (`is-collapsed`) hat eine ANDERE Zeilenordnung: der

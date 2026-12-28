@@ -57,6 +57,18 @@ export function parseOffsetMsFromReminder(task: ReminderTaskInput | null | undef
   return due - remind.getTime();
 }
 
+/**
+ * The same reminder for the due date the server saved: a routine (#1713) is
+ * stored on its current turn, not on a past day the dialog still showed. The
+ * distance to the due time stays, whatever preset it came from.
+ */
+export function remindAtForSavedDue(remindAt: string, dueTime: string | null, asked: string, saved: string): string {
+  const from = dueInstantMs(asked, dueTime);
+  const to = dueInstantMs(saved, dueTime);
+  if (from === null || to === null) return remindAt;
+  return new Date(parseRemindAtAsUtc(remindAt).getTime() + to - from).toISOString().slice(0, 19);
+}
+
 const PRESET_MAP = new Map<number, string>([
   [0, 'offset_at_time'],
   [15 * 60 * 1000, 'offset_15m'],

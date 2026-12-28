@@ -12,7 +12,7 @@ import { redrawList } from '/utils/list-motion.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryMod, pendingProductDeletes, state } from '../state.ts';
 import { formatQuantity, withIntent } from '../format.ts';
-import { productStock, hasFilter, shownBatches, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
+import { productStock, hasFilter, presentItems, visibleItems, flatItems, batchesByProduct, productSections, lowProducts, similarNamesOnly } from '../products.ts';
 import { readOnly, PANTRY_ROW, announce } from '../common.ts';
 import { renderFilters, selectFilter, statusChips } from './filters.ts';
 import { rowOptions, rowMarkup } from './row.ts';
@@ -20,21 +20,22 @@ import { productMarkup } from './product.ts';
 import { renderBulkBar } from './bulk-bar.ts';
 import { openItemModal } from '../dialogs/item.ts';
 import { wirePantrySwipe } from '../events.ts';
-import type { PantryItem, PantryListSection, PantryProductEntry } from '../types.ts';
+import type { PantryHold, PantryItem, PantryListSection, PantryProductEntry } from '../types.ts';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
  * Stelle wechselt, gleitet (utils/list-motion.ts). Filter und Suche zeichnen
  * ohne Bewegung neu - dort wechselt die Frage, nicht die Liste, und jede
- * hinzukommende Zeile einzeln aufzuziehen waere Unruhe. */
-export function renderList({ motion = false }: { motion?: boolean } = {}): void {
+ * hinzukommende Zeile einzeln aufzuziehen waere Unruhe.
+ * `hold` keeps one product where it stands under "Running low" (lowProducts). */
+export function renderList({ motion = false, hold = null }: { motion?: boolean; hold?: PantryHold | null } = {}): void {
   const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
   if (!list) return;
-  if (motion) redrawList(list, () => drawList(list), { selector: PANTRY_ROW, keyAttr: 'data-swipe-id' });
-  else drawList(list);
+  if (motion) redrawList(list, () => drawList(list, hold), { selector: PANTRY_ROW, keyAttr: 'data-swipe-id' });
+  else drawList(list, hold);
 }
 
-function drawList(list: HTMLElement) {
+function drawList(list: HTMLElement, hold: PantryHold | null) {
   list.removeAttribute('aria-busy');
   list.classList.toggle('pantry-list--filtered', hasFilter());
   const chipRow = list.querySelector(':scope > #pantry-filters');
@@ -42,7 +43,7 @@ function drawList(list: HTMLElement) {
   const focused = chipRow?.contains?.(document.activeElement) ? document.activeElement as HTMLElement : null;
   const savedOpen = list.querySelector<HTMLDetailsElement>('.pantry-saved-products')?.open;
   const hadStock = list.dataset.hasStock === 'true';
-  const batches = shownBatches();
+  const batches = presentItems();
   const hasStock = batches.some((item) => Number(item.quantity) > 0);
   list.dataset.hasStock = String(hasStock);
   list.replaceChildren(...(chipRow ? [chipRow] : []));
@@ -64,15 +65,17 @@ function drawList(list: HTMLElement) {
   // "Running low" lists products, as one flat group without a heading.
   const sections: PantryListSection[] | null = !hasFilter()
     ? productSections(items) as PantryListSection[]
-    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts() as PantryProductEntry[] }] : null);
+    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts(hold) as PantryProductEntry[] }] : null);
   const shown = sections ? sections.reduce((n, s) => n + s.products!.length, 0) : items.length;
+  const similar = shown > 0 && similarNamesOnly();
   const resultCount = t('pantry.resultCount', { count: shown });
   if (summary) {
     summary.hidden = false;
     summary.textContent = filtered ? resultCount
       : `${t('pantry.products')}: ${formatQuantity(shown)} · ${t('pantry.locations')}: ${formatQuantity(state.locations.length)}`;
   }
-  announce(filtered ? resultCount : '');
+  const announcement = similar ? t('pantry.similarOnly') + ' ' + resultCount : resultCount;
+  announce(filtered ? announcement : '');
 
   if (!shown) {
     // Dieselbe .empty-state-Grammatik wie der leere Vorrat: davor stand hier ein
@@ -101,6 +104,7 @@ function drawList(list: HTMLElement) {
       <ul class="row-carrier pantry-rows">${saved.map(productMarkup)}</ul>
     </details>` : nothing;
   list.append(...elementsOf(html`
+    ${similar ? html`<p class="form-hint pantry-similar">${t('pantry.similarOnly')}</p>` : nothing}
     ${groups.filter((group) => group.items || group.products?.length).map(groupMarkup)}
     ${savedProducts}`, list.ownerDocument));
 
