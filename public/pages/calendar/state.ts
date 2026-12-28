@@ -308,8 +308,10 @@ export interface CalendarPageVars {
 
 /** Functions of a higher part that a lower part calls (`calHooks` below). */
 export interface CalendarHooks {
-  renderView: (() => void) | null;
+  renderView: ((options?: { endSearch?: boolean }) => void) | null;
   renderToolbar: (() => void) | null;
+  renderSidebar: (() => void) | null;
+  syncFilterCount: (() => void) | null;
 }
 
 // --------------------------------------------------------
@@ -486,8 +488,15 @@ export const calState: CalendarPageVars = {
  * can run.
  */
 export const calHooks: CalendarHooks = {
-  /** Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes. */
+  /**
+   * Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes.
+   * A running search keeps the body unless `endSearch` is set (#4038).
+   */
   renderView: null,
   /** Builds the toolbar again (toolbar.ts); called by the sidebar and the filter sheet. */
   renderToolbar: null,
+  /** Draws the sidebar again (sidebar.ts); called when a search starts. */
+  renderSidebar: null,
+  /** The count on the filter button alone (toolbar.ts); called by the sidebar when it comes, goes or is resized during a search. */
+  syncFilterCount: null,
 };
