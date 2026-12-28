@@ -3,7 +3,7 @@
  */
 
 import { state, budgetMod } from './state.ts';
-import { beginModalOpen } from '/components/modal.js';
+import { beginModalOpen } from '/components/modal/index.ts';
 
 // Fähigkeiten je Untertab — EINE Quelle für Monatsnavigation, Toolbar-„+" und FAB.
 // Vorher lagen diese drei Entscheidungen in getrennten Ausschluss-Listen, was sich

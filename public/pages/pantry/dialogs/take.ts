@@ -6,7 +6,7 @@ import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, closeModal as closeSharedModal, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal/index.ts';
 import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.ts';
 import { showToast, feedbackScope } from '/utils/toast-show.ts';

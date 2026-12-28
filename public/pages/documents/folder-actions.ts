@@ -11,7 +11,7 @@ import {
   promptModal,
   confirmModal,
   beginModalOpen,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
 import { refocusAfterRender, renderKeepingFocus } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

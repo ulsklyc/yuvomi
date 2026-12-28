@@ -352,7 +352,7 @@ test('Formular: eine verschwundene Aufgabe schliesst das Formular und laedt die 
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: Speichern im Formular und Schlagwoerter der
 // Mehrfachauswahl reichen den Kontext von VOR der Anfrage hinein. Gefahren
 // wird je Weg der echte Handler; die schreibende Anfrage wechselt den Kontext.

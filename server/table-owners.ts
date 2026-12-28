@@ -147,6 +147,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  live_change_counters: 'core', // read by /dashboard/versions, filtered per module there
+  live_change_touched: 'core', // rows the counters still have to count, see services/live-versions.ts
   local_calendar_assignees: 'calendar',
   local_calendars: 'calendar',
   meal_ingredients: 'meals',
@@ -231,6 +233,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   task_documents: 'tasks',
   task_rotation_pool: 'tasks',
   task_tags: 'tasks',
+  task_templates: 'tasks',
   tasks: 'tasks',
   user_availability: 'core', // a member's own status, not gated by a module permission
   user_passkey_handles: 'auth',

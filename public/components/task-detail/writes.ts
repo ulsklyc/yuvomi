@@ -2,11 +2,11 @@
  * Module: what the lists write as well (phase 4, R3)
  * Purpose: tick a step, put a task away, remove it with a way back, add a step. The task pages
  *          call these without opening the read view.
- * Dependencies: /api.js, /components/modal.js, /utils/undo-delete.ts, /utils/friendly-error.ts
+ * Dependencies: /api.js, /components/modal/index.ts, /utils/undo-delete.ts, /utils/friendly-error.ts
  */
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
