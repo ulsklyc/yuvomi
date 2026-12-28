@@ -40,7 +40,7 @@ import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { emptyStateEl } from '/utils/empty-state.ts';
-import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
+import { getPreferences, resetPreferencesCache, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, thirdPartyStatusLabel } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
@@ -448,7 +448,10 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   let switched = false;
   const save = async () => {
     const mine = ++newest;
-    if (unanswered > 1 || unsure) state.confirmed = (await api.get('/preferences'))?.data?.disabled_modules ?? state.confirmed;
+    if (unanswered > 1 || unsure) {
+      resetPreferencesCache();
+      state.confirmed = (await getPreferences()).disabled_modules ?? state.confirmed;
+    }
     if (thirdPartyModuleToggle) {
       await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
       switched = true;
