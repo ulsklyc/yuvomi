@@ -29,7 +29,8 @@
  *      Codeblock laeuft gegen einen nachgebauten Server, und die Seite, die es
  *      ausliefert, liest auch ein Browser an der ES5-Grenze.
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: acorn (devDependency), ein frischer Build (`npm run build`: ein veralteter faellt nicht auf); die Seiten kommen als Baum aus dem
+ * Abhaengigkeiten: acorn (devDependency), ein frischer Build (`npm run build`:
+ *        ein veralteter faellt nicht auf); die Seiten kommen als Baum aus dem
  *        ausgelieferten Stand, die Skripte laufen in node:vm
  */
 import { test } from 'node:test';
