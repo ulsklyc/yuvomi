@@ -352,6 +352,38 @@ test('#4101: a week moved before the end of a shortened series is not planned tw
   assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }));
 });
 
+test('#4101: after two weeks changed places, a series cut and run on again leaves no week empty', async () => {
+  for (const cut of ['repeat_until', 'scope=future']) {
+    const { meal, first, second } = await threeWeeks('Pho');
+    for (const [from, to] of [[8, 10], [15, 8], [10, 15]]) assert.equal(await move(from, to), 200);
+    if (cut === 'scope=future') assert.equal((await api('DELETE', `/meals/${mealOn(15)}?scope=future`)).status, 204);
+    else assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(8) })).status, 200);
+    // The meal on day 8 stood for the week that is gone; now it stands for its own.
+    assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }), cut);
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+    assert.deepEqual(Object.keys(await uidByDay()).sort(), [1, 8, 15, 22].map((offset) => compact(dateKey(offset))), cut);
+  }
+});
+
+test('#4101: a week moved behind the end stays when the series is saved with the same end', async () => {
+  const { meal, first, second, third } = await threeWeeks('Dal');
+  assert.equal(await move(15, 17), 200);
+  for (const body of [{ title: 'Dal Tadka' }, { title: 'Dal', repeat_until: dateKey(15) }]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, body)).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second, 17: third }), JSON.stringify(body));
+  }
+});
+
+test('#4101: a week that stood on another week\'s day and moves on does not take that week along', async () => {
+  const { meal, first, second, third } = await threeWeeks('Laksa');
+  assert.equal(await move(8, 22), 200);
+  assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+  assert.equal(await move(22, 23), 200);
+  const uids = await uidByDay();
+  assert.deepEqual(Object.keys(uids).sort(), [1, 15, 22, 23].map((offset) => compact(dateKey(offset))));
+  assert.deepEqual([uids[compact(dateKey(1))], uids[compact(dateKey(15))], uids[compact(dateKey(23))]], [first, third, second]);
+});
+
 test('#4101: a restored backup gives the same entries', async () => {
   const { first, second, third } = await threeWeeks('Backup');
   assert.equal(await move(8, 10), 200);

@@ -8,7 +8,7 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } from '../api/formats.ts';
-import { addDays, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
+import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
 import {
@@ -719,12 +719,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Ein neu gesetztes (oder vorgezogenes) Ende muss die bereits
       // materialisierten Instanzen dahinter mitnehmen - sonst bliebe die Serie
       // sichtbar über ihr eigenes Ende hinaus bestehen.
-      if (nEndDate) {
-        db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-      }
+      // Only then: a meal moved behind the end stays when the end does (#4101).
+      if (nEndDate && nEndDate !== tpl.end_date) cutSeriesAfter(db.get(), templateId, nEndDate);
 
       db.get().prepare(`
         UPDATE meals
@@ -783,7 +779,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, req.authUserId || req.session.userId);
+    `).run(meal.recurrence_template_id, meal.recurrence_date ?? meal.date, req.authUserId || req.session.userId);
   }
 
   db.get().prepare(`
@@ -848,8 +844,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
     const newEnd = addDays(meal.date, -1);
 
     withTx(db.get(), () => {
-      db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date >= ?')
-        .run(templateId, meal.date);
+      cutSeriesAfter(db.get(), templateId, newEnd);
 
       // Endet die Serie vor ihrem eigenen Beginn, bleibt kein Termin übrig -
       // dann ist die Vorlage selbst überflüssig (CASCADE räumt Zutaten und
@@ -859,8 +854,6 @@ router.delete('/:id', validateRequest(), (req, res) => {
       } else {
         db.get().prepare('UPDATE meal_recurrence_templates SET end_date = ? WHERE id = ?')
           .run(newEnd, templateId);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date >= ?')
-          .run(templateId, meal.date);
       }
     });
     return res.status(204).end();

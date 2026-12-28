@@ -13,9 +13,8 @@
  * WEEKLY SERIES get their rows only when somebody opens the week, so the feed
  * adds the occurrences that are still pending (the rule of the planner,
  * services/meal-recurrence.js) without writing them. Their UID is (series,
- * date), before and after the row exists; a single meal's is its id. Moving an
- * occurrence of a series to another day therefore gives it a new UID, and the
- * old one leaves the feed.
+ * day the series planned), before and after the row exists, so an occurrence
+ * moved to another day stays the same entry (#4101); a single meal's is its id.
  *
  * The token hangs off the users row, like the other feeds.
  */
