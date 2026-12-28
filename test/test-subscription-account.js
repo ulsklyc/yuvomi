@@ -215,6 +215,20 @@ test('Server: privat und geteilt - die Buchung folgt der Sichtbarkeit, das Konto
   assert.equal(entry(shared.body.data.budget_entry_id).visibility, 'shared');
 });
 
+test('#3858 personal: the paid days go only to whoever may save the subscription', async () => {
+  const { id, budget_entry_id: paid } = await sub({}, BEN);
+  assert.equal((await call('POST', `/subscriptions/${id}/renew`, {}, BEN)).status, 200);
+  setMode('personal');
+  const seenBy = async (/** @type {number} */ who) => (await call('GET', '/subscriptions', undefined, who))
+    .body.data.subscriptions.find((/** @type {{ id: number }} */ s) => s.id === id);
+  for (const visibility of ['private', 'shared_amount', 'shared']) {
+    db.prepare('UPDATE budget_entries SET visibility = ? WHERE id = ?').run(visibility, paid);
+    assert.deepEqual((await seenBy(BEN)).paid_days, ['2030-01-15'], visibility);
+    assert.equal('paid_days' in await seenBy(ADA), false, visibility);
+  }
+  db.prepare('DELETE FROM subscription_payments').run();
+});
+
 test('Server: /meta nennt den Budget-Modus und die Konten - archivierte mit Kennzeichen, geloeschte nicht', async () => {
   const giro = await account('Giro');
   const alt = await account('Alt');
@@ -488,3 +502,207 @@ test('Server: eine einzeln umgestellte Zahlung zieht die Folgezahlungen nicht mi
   assert.equal((await call('GET', '/?month=2030-02')).body.data.filter((e) => e.expected)[0].account_id, null);
   assert.equal((await call('GET', `/?month=2030-02&account_id=${giro}`)).body.data.filter((e) => e.expected).length, 0);
 });
+
+// ---------------------------------------------------------------------------
+// #3867: account and amount of the expected entry are only written together
+// ---------------------------------------------------------------------------
+
+const money = (/** @type {number} */ id) => db.prepare('SELECT amount, account_id FROM budget_entries WHERE id = ?').get(id);
+const pair = (/** @type {any} */ e) => [e.amount, e.account_id];
+const entriesOfSubs = () => db.prepare("SELECT id, date, amount, account_id FROM budget_entries WHERE category = 'subscriptions' ORDER BY date, id").all();
+const state = () => JSON.stringify([db.prepare('SELECT * FROM budget_subscriptions').all(), entriesOfSubs()]);
+/** `rates[from]` turns `from` into the currency asked for: 10 EUR are 20 USD. */
+const RATES = { EUR: 2, USD: 2 };
+const useRates = (rates = RATES) => subscriptions._setRatesForTest(async () => ({ rates }));
+const usdAccount = (name = 'Dollar') => account(name, { currency: 'USD' });
+const TEN = { amount: 10 };
+const NO_RATE = [409, 'subscriptions_no_exchange_rate'];
+const rated = async (/** @type {() => Promise<void>} */ run) => {
+  try { await run(); } finally { subscriptions._setRatesForTest(null); db.prepare('DELETE FROM subscription_payments').run(); }
+};
+
+test('#3867 change of account without a rate is refused and nothing is written', () => rated(async () => {
+  const usd = await usdAccount();
+  const giro = await account('Giro');
+  for (const from of [null, giro]) {
+    const created = await sub({ ...TEN, account_id: from });
+    const before = state();
+    const refused = await call('PUT', `/subscriptions/${created.id}`, { account_id: usd, name: 'Renamed' });
+    assert.deepEqual([refused.status, refused.body.reason], NO_RATE);
+    assert.equal(state(), before);
+  }
+}));
+
+test('#3867 change of account with a rate writes account and amount; to an account of the same currency it needs none', () => rated(async () => {
+  const usd = await usdAccount();
+  const usd2 = await usdAccount('Dollar 2');
+  const giro = await account('Giro');
+  const created = await sub({ ...TEN });
+  // Same currency, no rate anywhere.
+  assert.equal((await call('PUT', `/subscriptions/${created.id}`, { account_id: giro })).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, giro]);
+  useRates();
+  assert.equal((await call('PUT', `/subscriptions/${created.id}`, { account_id: usd })).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, usd]);
+  subscriptions._setRatesForTest(null);
+  assert.equal((await call('PUT', `/subscriptions/${created.id}`, { account_id: usd2 })).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, usd2]);
+}));
+
+test('#3867 while the rate is fetched the entry keeps its account and amount, also when the account changes again', () => rated(async () => {
+  const usd = await usdAccount();
+  const giro = await account('Giro');
+  const created = await sub({ ...TEN, account_id: giro });
+  const seen = /** @type {unknown[]} */ ([]);
+  subscriptions._setRatesForTest(async () => {
+    seen.push(pair(money(created.budget_entry_id)));
+    return { rates: RATES };
+  });
+  assert.equal((await call('PUT', `/subscriptions/${created.id}`, { account_id: usd })).status, 200);
+  assert.deepEqual(seen, [[-10, giro]]);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, usd]);
+
+  // Back to the euro account, and somebody moves it again during the fetch of the next change.
+  await call('PUT', `/subscriptions/${created.id}`, { account_id: giro });
+  let once = false;
+  subscriptions._setRatesForTest(async () => {
+    if (!once) { once = true; await call('PUT', `/subscriptions/${created.id}`, { account_id: null }); }
+    return { rates: RATES };
+  });
+  assert.equal((await call('PUT', `/subscriptions/${created.id}`, { account_id: usd })).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, usd]);
+  assert.equal(entriesOfSubs().length, 1);
+}));
+
+test('#3867 undo of a renewal booked in another currency leaves that entry on its account with its amount', () => rated(async () => {
+  const usd = await usdAccount();
+  const giro = await account('Giro');
+  const created = await sub({ ...TEN, account_id: giro });
+  const renewed = await call('POST', `/subscriptions/${created.id}/renew`, {});
+  assert.equal(renewed.status, 200, JSON.stringify(renewed.body));
+  // The next one waits on the dollar account for its rate; the paid one stays on the euro account.
+  db.prepare('UPDATE budget_subscriptions SET account_id = ? WHERE id = ?').run(usd, created.id);
+  assert.equal((await call('POST', `/subscriptions/${created.id}/renew/undo`, renewed.body.undo)).status, 200);
+  assert.deepEqual(entriesOfSubs().map(pair), [[-10, giro]]);
+  useRates();
+  await call('PUT', `/subscriptions/${created.id}`, { name: 'Gym' });
+  await call('PUT', `/subscriptions/${created.id}`, { name: 'Gym' });
+  assert.deepEqual(entriesOfSubs().map(pair), [[-20, usd]]);
+}));
+
+test('#3867 archived account back without a rate: the entry stays off it, and moves once with a rate', () => rated(async () => {
+  const usd = await usdAccount();
+  useRates();
+  const created = await sub({ ...TEN, account_id: usd });
+  await call('PUT', `/accounts/${usd}`, { archived: true });
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, null]);
+  subscriptions._setRatesForTest(null);
+  assert.equal((await call('PUT', `/accounts/${usd}`, { archived: false })).status, 200);
+  assert.deepEqual(entriesOfSubs().map(pair), [[-10, null]]);
+  useRates();
+  await call('PUT', `/subscriptions/${created.id}`, { name: 'Gym' });
+  assert.deepEqual(entriesOfSubs().map(pair), [[-20, usd]]);
+}));
+
+test('#3867 a new currency of the account without a rate moves no entry to it, and one on it is not booked', () => rated(async () => {
+  const usd = await usdAccount();
+  const giro = await account('Giro');
+  useRates();
+  const created = await sub({ ...TEN, account_id: usd });
+  // This one payment was moved to the euro account.
+  db.prepare('UPDATE budget_entries SET account_id = ?, amount = -10 WHERE id = ?').run(giro, created.budget_entry_id);
+  subscriptions._setRatesForTest(async () => ({ rates: {} }));
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: 'SEK' })).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, giro]);
+  // The number of an entry that stands on such an account is kept (#2331), and never booked as paid.
+  db.prepare('UPDATE budget_entries SET account_id = ?, amount = -20 WHERE id = ?').run(usd, created.budget_entry_id);
+  const refused = await call('POST', `/subscriptions/${created.id}/renew`, {});
+  assert.deepEqual([refused.status, refused.body.reason], NO_RATE);
+  assert.equal(row(created.id).occurrences_done, 0);
+}));
+
+test('#3867 a new account currency with a rate, or the currency of the subscription, rewrites the same entry', () => rated(async () => {
+  const giro = await account('Giro');
+  const created = await sub({ ...TEN, account_id: giro });
+  useRates();
+  await call('PUT', `/accounts/${giro}`, { currency: 'USD' });
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, giro]);
+  subscriptions._setRatesForTest(null);
+  await call('PUT', `/accounts/${giro}`, { currency: 'EUR' });
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, giro]);
+}));
+
+test('#3867 "Mark as renewed" does not book an entry on an account in another currency without a rate', () => rated(async () => {
+  const usd = await usdAccount();
+  const created = await sub({ ...TEN });
+  // Data from before: the number of the subscription on the dollar account.
+  db.prepare('UPDATE budget_subscriptions SET account_id = ? WHERE id = ?').run(usd, created.id);
+  db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(usd, created.budget_entry_id);
+  const before = state();
+  const refused = await call('POST', `/subscriptions/${created.id}/renew`, {});
+  assert.deepEqual([refused.status, refused.body.reason], NO_RATE);
+  assert.equal(state(), before);
+  useRates();
+  assert.equal((await call('POST', `/subscriptions/${created.id}/renew`, {})).status, 200);
+  assert.deepEqual(money(created.budget_entry_id).amount, -20);
+}));
+
+test('#3867 a paid entry moved while its rate is fetched is not given the amount of the old currency', () => rated(async () => {
+  const usd = await usdAccount();
+  useRates();
+  // A dollar subscription booked in the budget: no rate is asked for before the payment.
+  const created = await sub({ ...TEN, currency: 'USD' });
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-20, null]);
+  let once = false;
+  subscriptions._setRatesForTest(async () => {
+    if (!once) { once = true; db.prepare('UPDATE budget_entries SET account_id = ?, amount = -11 WHERE id = ?').run(usd, created.budget_entry_id); }
+    return { rates: RATES };
+  });
+  assert.equal((await call('POST', `/subscriptions/${created.id}/renew`, {})).status, 200);
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-11, usd]);
+}));
+
+test('#3867 a payment made while the rate is fetched is not set back by the date of the form', () => rated(async () => {
+  const usd = await usdAccount();
+  const created = await sub({ ...TEN });
+  let once = false;
+  subscriptions._setRatesForTest(async () => {
+    if (!once) { once = true; assert.equal((await call('POST', `/subscriptions/${created.id}/renew`, {})).status, 200); }
+    return { rates: RATES };
+  });
+  // The dialog sends every field, the date included.
+  const saved = await call('PUT', `/subscriptions/${created.id}`, { ...ABO, ...TEN, account_id: usd });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.next_payment_date, '2030-02-15');
+  assert.deepEqual(entriesOfSubs().map((/** @type {any} */ e) => [e.date, e.amount, e.account_id]), [['2030-01-15', -10, null], ['2030-02-15', -20, usd]]);
+}));
+
+test('#3867 what somebody else changes while the rate is fetched is not reversed by the older form', () => rated(async () => {
+  const usd = await usdAccount();
+  for (const [change, expected] of /** @type {[Record<string, unknown>, Record<string, unknown>][]} */ ([
+    [{ enabled: false }, { enabled: 0 }],
+    [{ visibility: 'private' }, { visibility: 'private' }],
+    [{ notes: 'later' }, { notes: 'later' }],
+  ])) {
+    const created = await sub({ ...TEN, visibility: 'shared' });
+    let once = false;
+    subscriptions._setRatesForTest(async () => {
+      if (!once) { once = true; assert.equal((await call('PUT', `/subscriptions/${created.id}`, change)).status, 200); }
+      return { rates: RATES };
+    });
+    const saved = await call('PUT', `/subscriptions/${created.id}`, { ...ABO, ...TEN, enabled: true, visibility: 'shared', notes: '', name: 'Renamed', account_id: usd });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const stored = /** @type {Record<string, unknown>} */ (db.prepare('SELECT * FROM budget_subscriptions WHERE id = ?').get(created.id));
+    for (const [key, value] of Object.entries(expected)) assert.equal(stored[key], value, key);
+    assert.deepEqual([stored.name, stored.account_id], ['Renamed', usd]);
+  }
+}));
+
+test('#3867 an account archived since the form was opened needs no rate: it books without an account', () => rated(async () => {
+  const usd = await usdAccount();
+  const created = await sub({ ...TEN });
+  await call('PUT', `/accounts/${usd}`, { archived: true });
+  const saved = await call('PUT', `/subscriptions/${created.id}`, { account_id: usd });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, null]);
+}));

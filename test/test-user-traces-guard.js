@@ -171,6 +171,7 @@ const SHARED_USER_COLUMNS = new Set([
   'budget_series_responsibles.user_id',
   'budget_subscriptions.created_by',
   'budget_subscriptions.owner_id',
+  'birthday_people.user_id',
   'calendar_events.assigned_to',
   'calendar_events.created_by',
   'display_accounts.created_by',

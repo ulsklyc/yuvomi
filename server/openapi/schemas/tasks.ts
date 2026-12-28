@@ -415,6 +415,7 @@ export const tasksSchemas = {
     properties: {
       visibility: { type: 'string', enum: ['all', 'assignees', 'private'], description: 'Of the new task; ignored for a private template.' },
       locked: { type: 'boolean' },
+      sync_target: { type: ['string', 'null'], description: '`caldav:<accountId>|<listUrl>` from `GET /tasks/sync-targets`, checked as in `POST /tasks`; only the task takes it, not its sub-steps. Null, empty or omitted: local only.' },
     },
   },
   TaskCategoryNameInput: {
