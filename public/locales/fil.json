@@ -2566,7 +2566,7 @@
         "cancelAddMember": "Kanselahin",
         "memberAddedToast": "Naidagdag na si {{name}}.",
         "removeMemberConfirm": "Alisin si {{name}}?",
-        "removeMemberConfirmDetail": "Kung may iniwan si {{name}} sa shared data (mga event, gawain, tala, transaksyon, pagtatalaga), made-deactivate ang account sa halip na ma-delete: mananatili ang mga entry na iyon at patuloy na babanggitin si {{name}}, at wala nang makaka-sign in sa account na ito. Kung walang ganoong bakas, made-delete ang account kasama ang private data nito. Hindi na maibabalik ang pag-delete; maaaring i-reactivate ang na-deactivate na account.",
+        "removeMemberConfirmDetail": "Kung may naiwan si {{name}} sa pinagsasaluhang data (mga event, gawain, tala, transaksyon, pagtatalaga), ide-deactivate ang account sa halip na burahin: mananatili ang mga entry at patuloy na babanggitin si {{name}}, at wala nang makakapag-sign in gamit ang account na ito. Kung walang ganoong bakas, buburahin ang account kasama ang pribadong data nito. Hindi na maibabalik ang pag-delete; maaaring i-reactivate ang na-deactivate na account.",
         "memberDeletedToast": "Natanggal na si {{name}}.",
         "removeMemberLabel": "Alisin",
         "removeMemberNamed": "Alisin si {{name}}",

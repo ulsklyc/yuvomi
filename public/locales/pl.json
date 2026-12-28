@@ -2756,7 +2756,7 @@
         "cancelAddMember": "Anuluj",
         "memberAddedToast": "{{name}} dodany.",
         "removeMemberConfirm": "Usunąć konto {{name}}?",
-        "removeMemberConfirmDetail": "Jeśli {{name}} zostawił(a) coś we wspólnych danych (wydarzenia, zadania, notatki, transakcje, przypisania), konto zostanie dezaktywowane zamiast usunięte: te wpisy zostaną i nadal będą wskazywać {{name}}, a nikt nie zaloguje się już na to konto. Bez takich śladów konto zostanie usunięte razem z prywatnymi danymi. Usunięcia nie można cofnąć; dezaktywowane konto można reaktywować.",
+        "removeMemberConfirmDetail": "Jeśli {{name}} ma wpisy we wspólnych danych (wydarzenia, zadania, notatki, transakcje, przypisania), konto zostanie dezaktywowane zamiast usunięte: wpisy pozostaną i nadal będą wskazywać {{name}}, a na to konto nikt się już nie zaloguje. Bez takich śladów konto zostanie usunięte razem z danymi prywatnymi. Usunięcia nie można cofnąć; dezaktywowane konto można reaktywować.",
         "memberDeletedToast": "{{name}} usunięty.",
         "removeMemberLabel": "Usuń",
         "removeMemberNamed": "Usuń konto {{name}}",

@@ -2517,7 +2517,7 @@
         "cancelAddMember": "Mégse",
         "memberAddedToast": "{{name}} hozzáadva.",
         "removeMemberConfirm": "Eltávolítja ezt a fiókot: {{name}}?",
-        "removeMemberConfirmDetail": "Ha {{name}} hagyott nyomot a megosztott adatokban (események, feladatok, jegyzetek, tranzakciók, kiosztások), a fiók törlés helyett kikapcsolásra kerül: ezek a bejegyzések megmaradnak és továbbra is {{name}} nevét mutatják, a fiókba pedig senki nem tud többé belépni. Ilyen nyomok nélkül a fiók a személyes adataival együtt törlődik. A törlés nem vonható vissza; egy kikapcsolt fiók újraaktiválható.",
+        "removeMemberConfirmDetail": "Ha {{name}} hagyott valamit a megosztott adatokban (események, feladatok, jegyzetek, tranzakciók, hozzárendelések), a fiók törlés helyett inaktiválódik: a bejegyzések megmaradnak, és továbbra is {{name}} nevét mutatják, a fiókkal pedig többé senki sem tud bejelentkezni. Ilyen nyomok nélkül a fiók a privát adataival együtt törlődik. A törlés nem vonható vissza; egy inaktivált fiók újraaktiválható.",
         "memberDeletedToast": "{{name}} törölve.",
         "removeMemberLabel": "Eltávolítás",
         "removeMemberNamed": "Eltávolítás: {{name}}",

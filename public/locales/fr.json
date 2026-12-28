@@ -2400,7 +2400,7 @@
         "cancelAddMember": "Annuler",
         "memberAddedToast": "{{name}} ajouté.",
         "removeMemberConfirm": "Retirer {{name}} ?",
-        "removeMemberConfirmDetail": "Si {{name}} a laissé des traces dans les données partagées (événements, tâches, notes, transactions, attributions), le compte est désactivé au lieu d’être supprimé : ces entrées restent et continuent de mentionner {{name}}, et personne ne peut plus se connecter à ce compte. Sans de telles traces, le compte est supprimé avec ses données privées. La suppression est irréversible ; un compte désactivé peut être réactivé.",
+        "removeMemberConfirmDetail": "Si {{name}} a laissé quelque chose dans les données partagées (événements, tâches, notes, écritures, attributions), le compte est désactivé au lieu d'être supprimé : ces éléments restent et continuent de mentionner {{name}}, et plus personne ne peut se connecter avec ce compte. Sans traces de ce type, le compte est supprimé avec ses données privées. La suppression est irréversible ; un compte désactivé peut être réactivé.",
         "memberDeletedToast": "{{name}} supprimé.",
         "removeMemberLabel": "Retirer",
         "removeMemberNamed": "Retirer {{name}}",

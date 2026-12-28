@@ -849,7 +849,7 @@ function authUserPaths() {
           + 'push subscriptions, personal notification channels, unsent reminders, open invitations, pairing codes, personal DMS tokens, '
           + 'outgoing health care grants, and paused pocket-money plans stay as they are, and cancelled money requests stay cancelled. '
           + 'Incoming care grants where others care for this person remain in place. Existing sign-in credentials (password hash, '
-          + 'authenticator secret, and SSO binding) were kept on deactivation and remain usable; an administrator can reset the password '
+          + 'passkeys, authenticator secret, and SSO binding) were kept on deactivation and work again right away; an administrator can reset the password '
           + 'afterwards via `PATCH /api/v1/auth/users/{id}`. Wall displays are managed under `/api/v1/displays` and answer 404 here.',
         tag: 'Auth',
         admin: true,

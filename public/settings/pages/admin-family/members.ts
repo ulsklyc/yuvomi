@@ -124,10 +124,12 @@ const reactivating = new Set<number>();
  */
 async function reactivateMember(id: number, { container, users, renderMembers }: Household) {
   if (reactivating.has(id)) return;
-  const name = users.find((u) => u.id === id)?.display_name ?? '';
+  const user = users.find((u) => u.id === id);
+  const name = user?.display_name ?? '';
   if (!await confirmModal(t('settings.reactivateMemberConfirm', { name }), {
     confirmLabel: t('settings.reactivateMemberLabel'),
-    detail: t('settings.reactivateMemberConfirmDetail', { name }),
+    // Housekeeping staff never signs in: the sentence about signing in again would be untrue.
+    detail: user?.is_worker ? undefined : t('settings.reactivateMemberConfirmDetail', { name }),
   })) return;
   if (reactivating.has(id)) return;
   reactivating.add(id);

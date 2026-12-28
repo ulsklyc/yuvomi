@@ -348,3 +348,29 @@ test('visibility boundary: reactivated member does not see another member privat
   assert.equal(tasks.status, 200);
   assert.equal(tasks.body.data.some((/** @type {any} */ t) => t.id === privateTaskId), false);
 });
+
+test('a former administrator who may not see amounts loses the payment tasks on the way back', async () => {
+  const u = await member('Former Payer', { system_admin: true });
+  db.prepare("INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access) VALUES ('user', ?, 'capability', 'housekeeping_view_amounts', 'none')").run(String(u.id));
+  const taskId = Number(db.prepare("INSERT INTO tasks (title, description, status, visibility, created_by) VALUES ('Pay cleaner 120 EUR', 'Wage 120', 'open', 'assignees', ?) RETURNING id").get(ADMIN).id);
+  db.prepare("INSERT INTO housekeeping_work_sessions (check_in, created_by, payment_task_id) VALUES ('2026-01-01T08:00:00Z', ?, ?)").run(ADMIN, taskId);
+  db.prepare('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)').run(taskId, u.id);
+  const r = await admin('DELETE', `/auth/users/${u.id}`);
+  assert.equal(r.body.outcome, 'deactivated');
+  assert.equal((await admin('POST', `/auth/users/${u.id}/reactivate`, {})).status, 200);
+  const tasks = await as(await login(u.username, u.password))('GET', '/tasks');
+  assert.doesNotMatch(JSON.stringify(tasks.body), /120/);
+});
+
+test('what appeared while the account was off does not become valid by reactivating', async () => {
+  const u = await member('Late Material');
+  const session = await login(u.username, u.password);
+  const stored = db.prepare('SELECT * FROM sessions').all().find((/** @type {any} */ r) => JSON.parse(r.sess).userId === u.id);
+  await deactivate(u);
+  const columns = Object.keys(stored);
+  db.prepare(`INSERT INTO sessions (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...Object.values(stored));
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', 1, '2026-01-01T10:00:00Z', ?)").run(u.id);
+  assert.equal((await admin('POST', `/auth/users/${u.id}/reactivate`, {})).status, 200);
+  assert.equal((await as(session)('GET', '/auth/me')).status, 401);
+  assert.equal(count('SELECT COUNT(*) AS n FROM reminders WHERE created_by = ?', u.id), 0);
+});

@@ -2400,7 +2400,7 @@
         "cancelAddMember": "İptal",
         "memberAddedToast": "{{name}} eklendi.",
         "removeMemberConfirm": "{{name}} kaldırılsın mı?",
-        "removeMemberConfirmDetail": "{{name}} ortak verilerde (etkinlikler, görevler, notlar, işlemler, atamalar) bir iz bıraktıysa hesap silinmek yerine devre dışı bırakılır: bu kayıtlar kalır ve {{name}} adını göstermeye devam eder, ancak artık kimse bu hesapla oturum açamaz. Böyle izler yoksa hesap özel verileriyle birlikte silinir. Silme işlemi geri alınamaz; devre dışı bırakılan bir hesap yeniden etkinleştirilebilir.",
+        "removeMemberConfirmDetail": "{{name}} paylaşılan verilerde bir şey bıraktıysa (etkinlikler, görevler, notlar, işlemler, atamalar) hesap silinmek yerine devre dışı bırakılır: bu kayıtlar kalır ve {{name}} adını göstermeye devam eder, bu hesapla artık kimse oturum açamaz. Böyle izler yoksa hesap özel verileriyle birlikte silinir. Silme işlemi geri alınamaz; devre dışı bırakılan bir hesap yeniden etkinleştirilebilir.",
         "memberDeletedToast": "{{name}} silindi.",
         "removeMemberLabel": "Kaldır",
         "removeMemberNamed": "{{name}} hesabını kaldır",

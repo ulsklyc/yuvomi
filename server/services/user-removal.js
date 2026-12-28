@@ -55,6 +55,7 @@ import { endPairingCodesIssuedBy } from './display-accounts.js';
 import { endDevicePairingCodes } from './device-pairing.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { withTx } from '../db/tx.ts';
+import { revokePaymentTasksForUsers } from './payment-task-audience.js';
 
 /**
  * Spalten, die auf `users(id)` zeigen und trotzdem keine Spur in geteilten
@@ -364,7 +365,9 @@ function deactivate(database, userId) {
   //   - `users.password_hash`: ausgewertet nur in `POST /auth/login` (dahinter
   //     `canSignIn()`) und in `PATCH /auth/me/password` (hinter `requireAuth`).
   //     Den Hash zu ueberschreiben hiesse, ein spaeteres Reaktivieren heute
-  //     schon zu entscheiden - das ist offen (#1381).
+  //     schon zu entscheiden: beim Reaktivieren gilt es wieder (#3782).
+  //   - `user_passkeys`: die Anmeldung fragt `canSignIn()` vor und nach der
+  //     Pruefung. Auch sie gelten beim Reaktivieren wieder.
   //   - `user_totp.secret`: ausgewertet nur in `/auth/2fa/verify` (fragt
   //     `canSignIn()` vor der Pruefung) und in den 2FA-Routen hinter
   //     `requireAuth`. Ohne Sitzung und ohne Wartezustand fragt niemand danach.
@@ -473,16 +476,20 @@ export function removeUser(database, userId, { refuse } = {}) {
 /**
  * Reactivates a deactivated account (#3782).
  *
- * Only clears `deactivated_at` and keeps `role = 'member'`. Nothing that
+ * Clears `deactivated_at` and keeps `role = 'member'`. Nothing that
  * `deactivate()` ended (sessions, API tokens, feed addresses, recovery codes,
  * push subscriptions, notification channels, unsent reminders, open invites,
  * pairing codes, personal DMS tokens, outgoing care grants, paused allowance
  * plans) is revived here. Existing auth credentials (`password_hash`,
- * `user_totp.secret`, `oidc_sub`/`oidc_provider`) were intentionally kept by
+ * `user_passkeys`, `user_totp.secret`, `oidc_sub`/`oidc_provider`) were intentionally kept by
  * `deactivate()` and remain in place.
  *
- * Runs atomically in one transaction: `WHERE id = ? AND deactivated_at IS NOT NULL`
- * prevents double reactivation from racing into two 200 responses.
+ * The ending steps run once more first: until now a row that appeared while the account was off (an
+ * old session, a reminder fanned out to a former assignee) was held back by `activeAccountSql()` alone.
+ * And a former administrator comes back as a member: their payment tasks follow the rule for amounts
+ * again, as on every demotion (services/payment-task-audience.js).
+ *
+ * One synchronous transaction, so two parallel calls give one 200 and one 409.
  *
  * @param {ReturnType<typeof import('../db.js').get>} database
  * @param {number} userId
@@ -490,12 +497,12 @@ export function removeUser(database, userId, { refuse } = {}) {
  */
 export function reactivateUser(database, userId) {
   return withTx(database, () => {
-    const existing = database.prepare('SELECT 1 FROM users WHERE id = ?').get(userId);
+    const existing = database.prepare('SELECT deactivated_at FROM users WHERE id = ?').get(userId);
     if (!existing) return 'not_found';
-    const { changes } = database.prepare(`
-      UPDATE users SET deactivated_at = NULL, role = 'member'
-       WHERE id = ? AND deactivated_at IS NOT NULL
-    `).run(userId);
-    return changes > 0 ? 'reactivated' : 'already_active';
+    if (!existing.deactivated_at) return 'already_active';
+    deactivate(database, userId);
+    database.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(userId);
+    revokePaymentTasksForUsers(database, [userId]);
+    return 'reactivated';
   });
 }

@@ -168,7 +168,7 @@ const GARBAGE = /** @type {const} */ ([
   ['POST', '/users/5abc/reactivate', undefined],
 ]);
 
-test('anonymous callers get 401 before any schema, at all 13 operations', async () => {
+test('anonymous callers get 401 before any schema, at all 14 operations', async () => {
   for (const [method, path, json] of GARBAGE) {
     const res = await call(method, path, { json });
     assert.equal(res.status, 401, `${method} ${path}: ${JSON.stringify(res.body)}`);

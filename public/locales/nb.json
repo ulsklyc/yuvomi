@@ -2517,7 +2517,7 @@
         "cancelAddMember": "Avbryt",
         "memberAddedToast": "{{name}} ble lagt til.",
         "removeMemberConfirm": "Fjerne {{name}}?",
-        "removeMemberConfirmDetail": "Hvis {{name}} har lagt igjen noe i delte data (hendelser, oppgaver, notater, transaksjoner, tildelinger), deaktiveres kontoen i stedet for å slettes: disse oppføringene blir stående og fortsetter å nevne {{name}}, og ingen kan logge inn med denne kontoen lenger. Uten slike spor slettes kontoen sammen med sine private data. Sletting kan ikke angres; en deaktivert konto kan aktiveres igjen.",
+        "removeMemberConfirmDetail": "Hvis {{name}} har lagt igjen noe i delte data (avtaler, oppgaver, notater, transaksjoner, tildelinger), blir kontoen deaktivert i stedet for slettet: oppføringene blir stående og nevner fortsatt {{name}}, og ingen kan lenger logge inn med kontoen. Uten slike spor blir kontoen slettet sammen med sine private data. Sletting kan ikke angres; en deaktivert konto kan aktiveres igjen.",
         "memberDeletedToast": "{{name}} ble slettet.",
         "removeMemberLabel": "Fjern",
         "removeMemberNamed": "Fjern {{name}}",

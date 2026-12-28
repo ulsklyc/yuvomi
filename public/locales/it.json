@@ -2400,7 +2400,7 @@
         "cancelAddMember": "Annulla",
         "memberAddedToast": "{{name}} aggiunto.",
         "removeMemberConfirm": "Rimuovere {{name}}?",
-        "removeMemberConfirmDetail": "Se {{name}} ha lasciato tracce nei dati condivisi (eventi, attività, note, transazioni, assegnazioni), l’account viene disattivato invece di essere eliminato: quelle voci restano e continuano a indicare {{name}}, e nessuno potrà più accedere con questo account. Senza tali tracce, l’account viene eliminato insieme ai suoi dati privati. L’eliminazione non può essere annullata; un account disattivato può essere riattivato.",
+        "removeMemberConfirmDetail": "Se {{name}} ha lasciato qualcosa nei dati condivisi (eventi, attività, note, movimenti, assegnazioni), l'account viene disattivato anziché eliminato: quelle voci restano e continuano a indicare {{name}}, e nessuno può più accedere con questo account. Senza tracce di questo tipo, l'account viene eliminato insieme ai suoi dati privati. L’eliminazione non può essere annullata; un account disattivato può essere riattivato.",
         "memberDeletedToast": "{{name}} eliminato.",
         "removeMemberLabel": "Rimuovi",
         "removeMemberNamed": "Rimuovi {{name}}",

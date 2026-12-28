@@ -2517,7 +2517,7 @@
         "cancelAddMember": "Annuleren",
         "memberAddedToast": "{{name}} toegevoegd.",
         "removeMemberConfirm": "{{name}} verwijderen?",
-        "removeMemberConfirmDetail": "Als {{name}} iets heeft achtergelaten in gedeelde gegevens (afspraken, taken, notities, transacties, toewijzingen), wordt het account gedeactiveerd in plaats van verwijderd: die items blijven staan en blijven {{name}} noemen, en niemand kan nog met dit account inloggen. Zonder zulke sporen wordt het account samen met de privégegevens verwijderd. Verwijderen kan niet ongedaan worden gemaakt; een gedeactiveerd account kan weer worden geactiveerd.",
+        "removeMemberConfirmDetail": "Als {{name}} iets heeft achtergelaten in gedeelde gegevens (afspraken, taken, notities, boekingen, toewijzingen), wordt het account gedeactiveerd in plaats van verwijderd: die items blijven staan en blijven {{name}} noemen, en niemand kan nog inloggen met dit account. Zonder zulke sporen wordt het account samen met de privégegevens verwijderd. Verwijderen kan niet ongedaan worden gemaakt; een gedeactiveerd account kan weer worden geactiveerd.",
         "memberDeletedToast": "{{name}} verwijderd.",
         "removeMemberLabel": "Verwijderen",
         "removeMemberNamed": "{{name}} verwijderen",

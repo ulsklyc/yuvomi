@@ -2400,7 +2400,7 @@
         "cancelAddMember": "Cancelar",
         "memberAddedToast": "{{name}} adicionado.",
         "removeMemberConfirm": "Remover {{name}}?",
-        "removeMemberConfirmDetail": "Se {{name}} deixou algo nos dados compartilhados (eventos, tarefas, notas, transações, atribuições), a conta é desativada em vez de excluída: essas entradas permanecem e continuam mencionando {{name}}, e ninguém pode mais entrar com esta conta. Sem esses registros, a conta é excluída junto com seus dados privados. A exclusão não pode ser desfeita; uma conta desativada pode ser reativada.",
+        "removeMemberConfirmDetail": "Se {{name}} deixou algo nos dados compartilhados (eventos, tarefas, notas, lançamentos, atribuições), a conta é desativada em vez de excluída: esses registros permanecem e continuam citando {{name}}, e ninguém mais consegue entrar com esta conta. Sem esses rastros, a conta é excluída junto com seus dados privados. A exclusão não pode ser desfeita; uma conta desativada pode ser reativada.",
         "memberDeletedToast": "{{name}} excluído.",
         "removeMemberLabel": "Remover",
         "removeMemberNamed": "Remover {{name}}",

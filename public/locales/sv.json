@@ -2400,7 +2400,7 @@
         "cancelAddMember": "Avbryt",
         "memberAddedToast": "{{name}} har lagts till.",
         "removeMemberConfirm": "Ta bort {{name}}?",
-        "removeMemberConfirmDetail": "Om {{name}} har lämnat något i delade data (händelser, uppgifter, anteckningar, transaktioner, tilldelningar) inaktiveras kontot i stället för att tas bort: posterna blir kvar och fortsätter nämna {{name}}, och ingen kan logga in med kontot längre. Utan sådana spår tas kontot bort tillsammans med sina privata data. Borttagning går inte att ångra; ett inaktiverat konto kan återaktiveras.",
+        "removeMemberConfirmDetail": "Om {{name}} har lämnat något i delade data (händelser, uppgifter, anteckningar, transaktioner, tilldelningar) inaktiveras kontot i stället för att raderas: posterna finns kvar och fortsätter att nämna {{name}}, och ingen kan längre logga in med kontot. Utan sådana spår raderas kontot tillsammans med sina privata data. Borttagning går inte att ångra; ett inaktiverat konto kan återaktiveras.",
         "memberDeletedToast": "{{name}} raderade.",
         "removeMemberLabel": "Ta bort",
         "removeMemberNamed": "Ta bort {{name}}",

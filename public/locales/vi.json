@@ -2517,7 +2517,7 @@
         "cancelAddMember": "Hủy",
         "memberAddedToast": "{{name}} đã được thêm.",
         "removeMemberConfirm": "Gỡ {{name}}?",
-        "removeMemberConfirmDetail": "Nếu {{name}} đã để lại dữ liệu trong phần dùng chung (sự kiện, việc cần làm, ghi chú, giao dịch, phân công), tài khoản sẽ bị vô hiệu hóa thay vì xóa: các mục đó vẫn giữ nguyên và tiếp tục ghi tên {{name}}, và không ai có thể đăng nhập bằng tài khoản này nữa. Nếu không có dấu vết đó, tài khoản sẽ bị xóa cùng với dữ liệu riêng tư. Không thể hoàn tác việc xóa; tài khoản đã vô hiệu hóa có thể được kích hoạt lại.",
+        "removeMemberConfirmDetail": "Nếu {{name}} đã để lại nội dung trong dữ liệu dùng chung (sự kiện, công việc, ghi chú, giao dịch, phân công), tài khoản sẽ bị vô hiệu hóa thay vì bị xóa: các mục đó vẫn còn và vẫn ghi tên {{name}}, và không ai có thể đăng nhập bằng tài khoản này nữa. Nếu không có dấu vết nào như vậy, tài khoản sẽ bị xóa cùng dữ liệu riêng tư của nó. Không thể hoàn tác việc xóa; tài khoản đã vô hiệu hóa có thể được kích hoạt lại.",
         "memberDeletedToast": "{{name}} đã bị xóa.",
         "removeMemberLabel": "Gỡ",
         "removeMemberNamed": "Gỡ {{name}}",
