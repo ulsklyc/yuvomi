@@ -99,8 +99,10 @@ function flattenIngredient(ing) {
     ? (note ? `${linkedName} (${note})` : linkedName)
     : (ing.display || ing.originalText || '').trim() || '?';
   const quantity = linkedName ? formatQuantity(ing.quantity, ing.unit) : null;
-  const category = categorizeIngredient({ labelName: ing.food?.label?.name, foodName: linkedName });
-  return { name, quantity, category };
+  const label = ing.food?.label?.name?.trim();
+  const category = categorizeIngredient({ labelName: label, foodName: linkedName });
+  // `label` geht mit: ob es eine Kategorie des Haushalts nennt, entscheidet der Sync.
+  return { name, quantity, category, ...(label && { label }) };
 }
 
 export class MealieAdapter {
@@ -114,8 +116,12 @@ export class MealieAdapter {
     // Klartext statt Markdown/HTML und Portionen aus recipeServings (#2558),
     // 4 = Abschnitt und Schrittueberschrift in notes, Name eines verknuepften
     // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875), 5 = Schritte
-    // in preparation statt in notes (#1751).
-    this.mirrorFormat = 5;
+    // in preparation statt in notes (#1751), 6 = Label gegen die
+    // Einkaufskategorien des Haushalts (#3790).
+    this.mirrorFormat = 6;
+    // getRecipe() liefert je Zutat `label`; der Sync holt ein Rezept dann auch
+    // neu, wenn sich die Einkaufskategorien aendern.
+    this.matchesLabels = true;
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;
     // `base_url` muss vom Server aus erreichbar sein (z. B. ein Docker-internes

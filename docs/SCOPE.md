@@ -396,14 +396,14 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing.** Input reaches the server as JSON through a schema check on every route
-  (`validateRequest()`), and the two
-  parsers for formats written by other machines - ICS and vCard - have their own test suites
-  with the malformed cases that were reported. A fuzzing harness earns its place when a parser
-  is fed files from arbitrary sources; today those two are fed by calendar and contact servers
-  the household chose. *Opens with:* a third parser for a foreign format. The CSV bank import
-  tracked as #1000 is the likely first candidate, and that is where a fuzzing setup would be
-  added.
+- **No fuzzing harness.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the parsers for formats written by other machines have their own
+  test suites with the malformed cases that were reported: ICS and vCard, from the servers,
+  feeds and files a household picks, and the CSV bank import (#1000), which reads its file in
+  the browser. The bank import is also checked against generated files, with a seeded generator
+  and no further dependency (`test:bank-csv`). The cycle import takes two date columns in
+  the order of this app's own export and is not one of them. *Opens with:* a malformed file
+  that gets past those suites and does damage, or a parser for another foreign format.
 
 ---
 
