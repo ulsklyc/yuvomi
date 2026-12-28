@@ -9,9 +9,9 @@ import { t } from '/i18n.js';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { headMarkup } from './head.ts';
 import { styleProps } from './style-props.ts';
-import type { DetailGroup, DetailRow, DetailViewOptions } from './types.ts';
+import type { DetailGroup, DetailRow, DetailRowAction, DetailViewOptions } from './types.ts';
 
-function rowAction(action: NonNullable<DetailRow['action']>): Markup {
+function rowAction(action: DetailRowAction): Markup {
   return html`<button type="button" class="btn btn--ghost btn--sm detail-row__action" id="${action.id || nothing}"
     @click=${(event: Event) => action.onClick({ button: event.currentTarget as HTMLButtonElement })}>${
     action.icon ? html`<i class="icon-sm" data-lucide="${action.icon}" aria-hidden="true"></i>` : nothing}${action.label ?? ''}</button>`;
@@ -31,7 +31,8 @@ function rowAction(action: NonNullable<DetailRow['action']>): Markup {
  * Kalender ihn fuehrt. Er gehoert zur Zeile, nicht in die Fusszeile: dort
  * stand er als dritte Aktion und brach den Fuss auf drei Reihen (A2 P3). Der
  * Wert bleibt reiner Text - die Aktion ist ausdruecklich, kein Link auf
- * Freitext wie „Zoom" (#1110).
+ * Freitext wie „Zoom" (#1110). Eine Zeile darf auch mehrere tragen (Karte und
+ * Kopieren am Ort, #2535).
  */
 function rowMarkup({ icon, label, value, node, multiline = false, action = null }: DetailRow = {}): Markup | null {
   const element = node instanceof HTMLElement ? node : null;
@@ -40,11 +41,14 @@ function rowMarkup({ icon, label, value, node, multiline = false, action = null 
   // `--text`: der Wert ist reiner Text (kein Knoten mit Chips, Liste, Bild) -
   // nur solche Zeilen duerfen in der Info-Listen-Form nebeneinander stehen.
   const cls = ['detail-row', multiline && 'detail-row--multiline', !element && 'detail-row--text'].filter(Boolean).join(' ');
+  const actions = [action ?? []].flat().filter((entry) => typeof entry?.onClick === 'function');
+  const actionPart = actions.length > 1
+    ? html`<div class="detail-row__actions">${actions.map(rowAction)}</div>`
+    : actions.length === 1 ? rowAction(actions[0]) : nothing;
   return html`<div class="${cls}">${
     icon ? html`<i class="detail-row__icon" data-lucide="${icon}" aria-hidden="true"></i>` : nothing}<div class="detail-row__text">${
     label ? html`<span class="detail-row__label">${label}</span>` : nothing}${
-    element ?? html`<span class="detail-row__value">${value}</span>`}</div>${
-    action && typeof action.onClick === 'function' ? rowAction(action) : nothing}</div>`;
+    element ?? html`<span class="detail-row__value">${value}</span>`}</div>${actionPart}</div>`;
 }
 
 /**

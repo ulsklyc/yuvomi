@@ -106,7 +106,7 @@ async function request(method, path, body) {
 
 async function openTransferEditor(page, entry) {
   await page.evaluate(async entry => {
-    const { closeModal } = await import('/components/modal.js');
+    const { closeModal } = await import('/components/modal/index.ts');
     const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
     await closeModal({ force: true });
     const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;
@@ -146,7 +146,7 @@ test('a transfer save finishing after another dialog opens leaves that dialog op
     await page.$eval('#bt-save', el => el.click());
     await page.waitForFunction(() => Boolean(window.__releaseTransferSave));
     await page.evaluate(async () => {
-      const { openModal, closeModal } = await import('/components/modal.js');
+      const { openModal, closeModal } = await import('/components/modal/index.ts');
       await closeModal({ force: true });
       openModal({ title: 'Another dialog', content: '<p id="replacement-dialog">Keep open</p>' });
       window.__releaseTransferSave();
@@ -388,7 +388,7 @@ test('editing a transfer opens with the source currency amount step', async () =
   const entry = (await res.json()).data;
   await withTransfer(async page => {
     await page.evaluate(async entry => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.ts');
       const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
       await closeModal({ force: true });
       const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;

@@ -569,7 +569,7 @@ test('R16: ein Werkzeugmenue mit einem einzigen Eintrag ist ein direkter Knopf',
 // #1997: kommt die Antwort auf "Speichern" erst, nachdem der Nutzer den Dialog
 // geschlossen und einen anderen geoeffnet hat, darf das force-Schliessen nur
 // den eigenen treffen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (test-modal-dead-time.js);
+// closeModal({ context }) in components/modal/ (test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: der echte Klick auf Speichern reicht den
 // Kontext von VOR der Anfrage hinein - beim Anlegen wie beim Aendern.
 test('#1997: Artikel speichern - eine spaete Antwort schliesst nur mit dem Kontext von VOR der Anfrage', async () => {

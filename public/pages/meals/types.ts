@@ -6,7 +6,7 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import type { captureModalContext } from '/components/modal.js';
+import type { captureModalContext } from '/components/modal/index.ts';
 
 /** The dialog a request belongs to (captureModalContext() before the request). */
 export type ModalContext = ReturnType<typeof captureModalContext>;

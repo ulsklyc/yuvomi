@@ -265,7 +265,10 @@ export function readOnly() {
 function ownsEvent(ev: CalendarEvent | null | undefined): boolean {
   const me = state.currentUserId;
   if (me == null || !ev) return false;
-  if (Number(ev.created_by) === Number(me) || Number(ev.assigned_to) === Number(me)) return true;
+  if (Number(ev.created_by) === Number(me)) return true;
+  // Nur im Geburtstag eines anderen genannt (#2233): kein Recht am Termin.
+  if (ev.named_in_birthday) return false;
+  if (Number(ev.assigned_to) === Number(me)) return true;
   return (ev.assigned_users ?? []).some((u) => Number(u.id) === Number(me));
 }
 

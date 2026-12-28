@@ -5,7 +5,7 @@
  * looks the same.
  */
 
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';

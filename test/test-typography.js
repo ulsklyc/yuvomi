@@ -447,6 +447,17 @@ test('R21 Inge: am Tablet ist das Tab-Label Caption 1 (12), am Telefon Caption 2
   assert.deepEqual([PHONE, at(PHONE, { width: 639 }), at(PHONE, { width: 640 }), TABLET].map((env) => typeOf('', label, '.nav-item__label', env).size), [11, 11, 12, 12]);
 });
 
+test('larger text (#2886): the names in the tab bar keep their size, or "Übersicht" splits at 375px', () => {
+  const label = (/** @type {string} */ attr) => `<html${attr}><body><nav class="nav-bottom"><div class="nav-bottom__items"><a class="nav-item"><span class="nav-item__label">x</span></a></div></nav><p class="form-hint">x</p></body></html>`;
+  // px() counts a rem as 16px; under larger text it is the raised root, read from the rule that applies to <html>.
+  const raised = typeOf('', label(' data-large-text'), 'html', PHONE);
+  const root = Number.parseFloat(raised.css.resolve(raised.css.value(raised.el, 'font-size', { env: raised.env }) ?? '100%')) / 100;
+  assert.equal(root, 1.25, 'the attribute raises the root');
+  const size = (/** @type {string} */ attr, /** @type {string} */ selector, /** @type {any} */ env) => Math.round((typeOf('', label(attr), selector, env).size ?? 0) * (attr ? root : 1) * 100) / 100;
+  for (const env of [PHONE, TABLET]) assert.equal(size(' data-large-text', '.nav-item__label', env), size('', '.nav-item__label', env), `${env.viewport}px`);
+  assert.equal(size(' data-large-text', '.form-hint', PHONE), size('', '.form-hint', PHONE) * root, 'every other text grows');
+});
+
 test('R19 Gesundheit: keine Schrift unter Caption 2, eine Flag-Sprache, ein Diagrammton', async () => {
   const health = (await texts()).filter((t) => t.page.startsWith('health'));
   assert.ok(health.length > 200, 'Reichweite');

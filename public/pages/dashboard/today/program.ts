@@ -189,7 +189,8 @@ export function todayEventRow(event: OverviewEvent, span: EventSpan): TodayRow {
     who: event.assigned_users?.[0] ?? null,
     // ALLE Zugewiesenen, nicht nur das eine Gesicht der Zeile (#1828): die
     // Wand zaehlt den Termin bei jeder Person (rowPeopleIds).
-    people: event.assigned_users ?? [],
+    // An imported occurrence of a birthday names its people without assigning them (#4030).
+    people: [...(event.assigned_users ?? []), ...(event.birthday_person_ids ?? []).map((id) => ({ id }) as OverviewMember)],
     // Das am Termin gewaehlte Icon (#1829). `icon` bleibt das Zeichen des
     // Moduls; wer das eigene zeigt, fragt hasEventIcon().
     eventIcon: event.icon ?? null,

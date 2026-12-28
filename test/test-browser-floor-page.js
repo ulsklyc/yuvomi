@@ -29,7 +29,9 @@
  *      Codeblock laeuft gegen einen nachgebauten Server, und die Seite, die es
  *      ausliefert, liest auch ein Browser an der ES5-Grenze.
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Skripte in node:vm aus
+ * Abhaengigkeiten: acorn (devDependency), ein frischer Build (`npm run build`:
+ *        ein veralteter faellt nicht auf); die Seiten kommen als Baum aus dem
+ *        ausgelieferten Stand, die Skripte laufen in node:vm
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,12 +44,14 @@ import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { parse } from 'acorn';
 import { eachRule } from './css-rules.js';
-import { withoutHtmlComments } from './source-text.js';
+import { DESKTOP, parseHtml, stylesheet } from './css-cascade.js';
+import { readDist } from './dist-build.js';
 import { COPY_LIST, copyEntryFor } from '../scripts/build/static-files.ts';
 import { readFileSync } from './read-source.js';
 import { tempDir } from './tmp-dir.js';
 
 const REPO = new URL('../', import.meta.url);
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @param {string} rel */
 const read = (rel) => readFileSync(new URL(rel, REPO), 'utf8');
 const PROBE = 'public/browser-floor.js';
@@ -139,7 +143,7 @@ test('Leser: acorn ecmaVersion 5 lehnt jede ES2015+-Form ab, ES5 und ihre Doppel
  * ────────────────────────────────────────────────────────────────────────── */
 
 test('alle fuenf klassischen Skripte, die auf der Hinweisseite oder vor ihr laufen, sind ES5', () => {
-  const notice = scriptTags(read(NOTICE)).map(srcOf);
+  const notice = scripts(page(NOTICE)).map(srcOf);
   assert.deepEqual(notice, ['/browser-floor.js', '/night-hours.js', '/theme-init.js', '/lang-init.js', '/static-page-title.js'],
     'die Skripte der Hinweisseite - eine neue Datei hier gehoert in diese Pruefung');
   for (const src of notice) {
@@ -211,13 +215,22 @@ test('keine Umleitungsschleife: jeder Browser kommt nach hoechstens einem Sprung
   }
 });
 
-/**
- * Die `<script>`-Tags eines Dokuments in Reihenfolge, ohne auskommentierte.
- * @param {string} html
- */
-const scriptTags = (html) => [...withoutHtmlComments(html).matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
-/** @param {string} tag */
-const srcOf = (tag) => tag.match(/\bsrc=["']([^"']+)["']/)?.[1] ?? null;
+/** Eine ausgelieferte Seite als Baum: `dist/` ist, was der alte Browser bekommt. @param {string} file `public/<name>.html` */
+const page = (file) => parseHtml(readDist(file.replace(/^public\//, '')));
+/** Die Skripte eines Dokuments in Reihenfolge. @param {FakeElement} doc */
+const scripts = (doc) => doc.querySelectorAll('script');
+/** Die Adresse ohne die Version, die der Build anhaengt. @param {FakeElement} el */
+const srcOf = (el) => el.getAttribute('src')?.split('?')[0] ?? null;
+/** Ein klassisches, blockierendes Skript mit Adresse - mehr als `src` traegt es nicht. @param {FakeElement} el */
+const isBlocking = (el) => Boolean(srcOf(el)) && ['type', 'async', 'defer', 'nomodule'].every((name) => !el.hasAttribute(name));
+/** Das Wurzelelement. Nicht per Selektor: der Baum-Leser kennt keinen Rohtext und macht aus einem `<html>` im CSS-Kommentar ein Element. @param {FakeElement} doc */
+const rootOf = (doc) => { assert.equal(doc.children[0]?.tagName, 'HTML'); return doc.children[0]; };
+/** @param {FakeElement} doc @param {string} selector */
+const one = (doc, selector) => {
+  const found = doc.querySelectorAll(selector);
+  assert.equal(found.length, 1, `Reichweite: genau ein ${selector}`);
+  return found[0];
+};
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Unter der Untergrenze: die Skripte als Programm in einer ES5-Welt
@@ -397,7 +410,7 @@ const BUSY_STORAGE = {
 
 test('unter der Untergrenze: die Skripte der Hinweisseite laufen ohne jede API ueber ES5 durch', () => {
   // Die Hinweisseite ist genau fuer diese Browser da: dort laufen alle fuenf.
-  const notice = scriptTags(withoutHtmlComments(read(NOTICE))).map(srcOf).map((src) => String(src).slice(1));
+  const notice = scripts(page(NOTICE)).map(srcOf).map((src) => String(src).slice(1));
   const run = runBelowFloor(notice, {
     pathname: NOTICE_URL,
     htmlAttrs: { [NOTICE_FLAG]: '', 'data-no-locale-preload': '' },
@@ -415,8 +428,11 @@ test('unter der Untergrenze: die Skripte der Hinweisseite laufen ohne jede API u
 test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe umleitet', () => {
   // Bis die Navigation greift, laufen die Skripte danach weiter: night-hours,
   // theme-init, lang-init, boot-fetch (ohne fetch kehrt es um). Werfen darf keines.
-  const head = scriptTags(withoutHtmlComments(read('public/index.html')))
-    .filter((tag) => !/type="module"|\bdefer\b/i.test(tag)).map(srcOf).map((src) => String(src).slice(1));
+  // Ausgenommen nur, was ein alter Browser nicht oder erst spaeter ausfuehrt; alles andere muss in die Liste.
+  const early = scripts(page('public/index.html'))
+    .filter((el) => !el.hasAttribute('defer') && !['module', 'application/json'].includes(el.getAttribute('type') ?? ''));
+  for (const el of early) assert.ok(isBlocking(el), `index.html: ${srcOf(el) ?? 'ein Inline-Skript'} ist kein klassisches Skript mit Adresse`);
+  const head = early.map((el) => String(srcOf(el)).slice(1));
   assert.deepEqual(head, ['browser-floor.js', 'night-hours.js', 'theme-init.js', 'lang-init.js', 'boot-fetch.js'],
     'die blockierenden Skripte von index.html - ein neues gehoert in diesen Lauf');
   // Sie laufen im alten Browser, also muessen sie dort auch parsen: boot-fetch
@@ -431,14 +447,13 @@ test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe
 
 test('index.html und offline.html laden die Probe vor jedem anderen Skript, klassisch und blockierend', () => {
   for (const file of ['public/index.html', 'public/offline.html']) {
-    const html = read(file);
-    const tags = scriptTags(html);
-    assert.ok(tags.length >= 2, `${file}: Reichweiten-Nachweis, nur ${tags.length} Skripte gelesen`);
-    assert.equal(tags[0], '<script src="/browser-floor.js">',
-      `${file}: das erste Skript ist ${tags[0]} - die Probe muss vor allem laufen, was ein alter Browser nicht versteht`);
-    assert.equal(tags.filter((tag) => srcOf(tag) === '/browser-floor.js').length, 1, `${file}: die Probe genau einmal`);
-    const head = withoutHtmlComments(html).split(/<\/head>/i)[0];
-    assert.ok(head.includes('<script src="/browser-floor.js">'), `${file}: die Probe steht im <head>`);
+    const doc = page(file);
+    const all = scripts(doc);
+    assert.ok(all.length >= 2, `${file}: Reichweiten-Nachweis, nur ${all.length} Skripte gelesen`);
+    assert.equal(srcOf(all[0]), '/browser-floor.js', `${file}: die Probe muss vor allem laufen, was ein alter Browser nicht versteht`);
+    assert.ok(isBlocking(all[0]), `${file}: klassisch und blockierend`);
+    assert.ok(all[0].closest('head'), `${file}: die Probe steht im <head>`);
+    assert.equal(all.filter((el) => srcOf(el) === '/browser-floor.js').length, 1, `${file}: die Probe genau einmal`);
   }
 });
 
@@ -447,29 +462,23 @@ test('index.html und offline.html laden die Probe vor jedem anderen Skript, klas
  * ────────────────────────────────────────────────────────────────────────── */
 
 test('die Hinweisseite ist statisch: kein Modul, kein App-Stylesheet, die Probe nur andersherum, nur ES5-Skripte', () => {
-  assert.ok(existsSync(new URL(NOTICE, REPO)), `${NOTICE} fehlt`);
   for (const file of STATIC_PAGES) {
-    const html = withoutHtmlComments(read(file));
-    assert.doesNotMatch(html, /<script\b[^>]*type=["']module["']/i, `${file}: ein Modul laeuft auf dem Zielbrowser nicht`);
-    assert.doesNotMatch(html, /<link\b[^>]*rel=["']stylesheet["']/i, `${file}: ein App-Stylesheet (tokens.css) ist auf einem alten Browser nicht garantiert`);
-    assert.doesNotMatch(html, /@import\b/, `${file}: kein @import`);
-    for (const tag of scriptTags(html)) {
-      const src = srcOf(tag);
-      assert.ok(src, `${file}: kein Inline-Skript (CSP script-src 'self'): ${tag}`);
-      assert.doesNotMatch(tag, /\b(?:async|defer)\b/, `${file}: ${src} laeuft blockierend`);
-      const source = read(`public${src}`);
-      assert.deepEqual(es5Findings(source), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
+    const doc = page(file);
+    assert.equal(doc.querySelectorAll('link').filter((el) => /\bstylesheet\b/i.test(el.getAttribute('rel') ?? '')).length, 0,
+      `${file}: ein App-Stylesheet (tokens.css) ist auf einem alten Browser nicht garantiert`);
+    assert.doesNotMatch(one(doc, 'style').textContent, /@import\b/, `${file}: kein @import`);
+    for (const el of scripts(doc)) {
+      const src = srcOf(el);
+      assert.ok(src, `${file}: kein Inline-Skript (CSP script-src 'self')`);
+      assert.ok(isBlocking(el), `${file}: ${src} laeuft klassisch und blockierend (kein Modul, kein async/defer)`);
+      assert.deepEqual(es5Findings(read(`public${src}`)), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
     }
   }
   // Die Hinweisseite laedt die Probe als erstes Skript, aber nur mit dem
   // Schalter am <html>: ohne ihn schickte sie sich auf sich selbst (#2651).
-  const notice = withoutHtmlComments(read(NOTICE));
-  assert.equal(scriptTags(notice)[0], '<script src="/browser-floor.js">', 'die Probe ist das erste Skript der Hinweisseite');
-  assert.match(notice.match(/<html\b[^>]*>/i)?.[0] ?? '', new RegExp(`\\s${NOTICE_FLAG}[\\s>]`),
-    `die Hinweisseite traegt ${NOTICE_FLAG} am <html>`);
-  for (const file of ['public/index.html', 'public/offline.html']) {
-    assert.doesNotMatch(read(file).match(/<html\b[^>]*>/i)?.[0] ?? '', new RegExp(NOTICE_FLAG),
-      `${file}: ohne den Schalter der Hinweisseite`);
+  assert.equal(srcOf(scripts(page(NOTICE))[0]), '/browser-floor.js', 'die Probe ist das erste Skript der Hinweisseite');
+  for (const file of [NOTICE, 'public/index.html', 'public/offline.html']) {
+    assert.equal(rootOf(page(file)).hasAttribute(NOTICE_FLAG), file === NOTICE, `${file}: ${NOTICE_FLAG} traegt nur die Hinweisseite`);
   }
 });
 
@@ -498,70 +507,35 @@ function valueOf(locale, key, vars = {}) {
   return value.replace(/\{\{(\w+)\}\}/g, (all, name) => (name in vars ? vars[name] : all));
 }
 
-/**
- * Der sichtbare Text eines Markup-Stuecks: Tags weg, Leerraum zu einem
- * Zeichen. Ein Zeichen-Scanner statt `replace(/<[^>]+>/g, '')`: ein Tag reicht
- * vom `<` bis zum naechsten `>`, ein `<` ohne `>` nimmt den Rest mit - wie
- * withoutHtmlComments() in source-text.js, und so liest CodeQL es nicht als
- * unvollstaendige Bereinigung. Ein Text-Leser, kein Sanitizer.
- * @param {string} html
- */
-function plainText(html) {
-  let out = '';
-  let pos = 0;
-  for (;;) {
-    const open = html.indexOf('<', pos);
-    if (open === -1) { out += html.slice(pos); break; }
-    out += html.slice(pos, open);
-    const close = html.indexOf('>', open + 1);
-    if (close === -1) break;
-    pos = close + 1;
-  }
-  return out.split(/\s+/).filter(Boolean).join(' ');
-}
+/** Der Text eines Knotens, Leerraum zu einem Zeichen. @param {{ textContent: string }} el */
+const plainText = (el) => el.textContent.split(/\s+/).filter(Boolean).join(' ');
 
 /**
  * Die Sprachbloecke einer Seite: `<div class="copy" lang="xx" data-title="...">`
  * mit ihren `data-key`-Elementen. Ein Text ohne Schluessel waere eine Stelle,
  * an der die Seite und die Locale auseinanderlaufen koennen.
- * @param {string} html
+ * @param {FakeElement} doc
  */
-function copyBlocks(html) {
-  /** @type {Record<string, { title: string, keys: { key: string, text: string }[], loose: string }>} */
-  const blocks = {};
-  const source = withoutHtmlComments(html);
-  // Ein Block traegt kein weiteres <div>: das erste </div> schliesst ihn.
-  for (const [, lang, title, body] of source.matchAll(/<div class="copy" lang="(\w+)" data-title="([^"]*)"[^>]*>([\s\S]*?)<\/div>/g)) {
-    const keyed = [...body.matchAll(/<(\w+)\b[^>]*\bdata-key="([\w.]+)"[^>]*>([\s\S]*?)<\/\1>/g)];
-    const keys = keyed.map(([, , key, inner]) => ({ key, text: plainText(inner) }));
-    // Text ausserhalb eines data-key-Elements zaehlt mit - er haette keinen
-    // Schluessel. Die Treffer werden per Position herausgeschnitten, nicht per
-    // zweitem replace().
-    let rest = '';
-    let pos = 0;
-    for (const m of keyed) {
-      rest += body.slice(pos, m.index);
-      pos = (m.index ?? 0) + m[0].length;
-    }
-    const loose = plainText(rest + body.slice(pos));
-    blocks[lang] = { title, keys, loose };
-  }
-  return blocks;
+function copyBlocks(doc) {
+  return doc.querySelectorAll('.copy').map((block) => {
+    const keys = block.querySelectorAll('[data-key]').map((el) => ({ key: el.getAttribute('data-key'), text: plainText(el) }));
+    const found = { lang: block.getAttribute('lang'), title: block.getAttribute('data-title'), keys, loose: '' };
+    for (const el of block.querySelectorAll('[data-key]')) el.remove();
+    return { ...found, loose: plainText(block) };
+  });
 }
 
-test('Leser: plainText und die Sprachbloecke (erfundene Faelle)', () => {
-  assert.equal(plainText('<a href="/">Erneut <b>versuchen</b></a>'), 'Erneut versuchen');
-  assert.equal(plainText('a <svg><path d="M1 1"/></svg>\n  b'), 'a b');
-  assert.equal(plainText('<<b>x</b>'), 'x', 'ein verschachteltes < laesst kein Tag stehen');
-  assert.equal(plainText('Text <ohne Ende'), 'Text', 'ein offenes Tag nimmt den Rest mit');
-  const blocks = copyBlocks([
+test('Leser: die Sprachbloecke (erfundene Faelle)', () => {
+  const blocks = copyBlocks(parseHtml([
     '<div class="copy" lang="de" data-title="T - Yuvomi" dir="ltr">',
     '  <h1 data-key="a.title">Titel</h1> lose <p data-key="a.body">Satz <b>fett</b></p>',
     '</div>',
     '<div class="copy" lang="en" data-title="E - Yuvomi"><h1 data-key="a.title">Title</h1></div>',
-  ].join('\n'));
-  assert.deepEqual(blocks.de, { title: 'T - Yuvomi', keys: [{ key: 'a.title', text: 'Titel' }, { key: 'a.body', text: 'Satz fett' }], loose: 'lose' });
-  assert.deepEqual(blocks.en, { title: 'E - Yuvomi', keys: [{ key: 'a.title', text: 'Title' }], loose: '' });
+  ].join('\n')));
+  assert.deepEqual(blocks, [
+    { lang: 'de', title: 'T - Yuvomi', keys: [{ key: 'a.title', text: 'Titel' }, { key: 'a.body', text: 'Satz fett' }], loose: 'lose' },
+    { lang: 'en', title: 'E - Yuvomi', keys: [{ key: 'a.title', text: 'Title' }], loose: '' },
+  ]);
 });
 
 /** Was jede der beiden Seiten mindestens sagt: Titel, Satz, Aktion. @type {Record<string, string[]>} */
@@ -580,28 +554,27 @@ test('beide statischen Seiten sprechen de und en, und jeder Text ist ein Schlues
   const locales = { de: JSON.parse(read('public/locales/de.json')), en: JSON.parse(read('public/locales/en.json')) };
   const vars = buildTarget();
   for (const file of STATIC_PAGES) {
-    const html = read(file);
-    assert.match(html, /<html lang="en"[\s>]/, `${file}: Englisch ist der Rueckfall, bevor lang-init.js die Sprache setzt`);
-    const blocks = copyBlocks(html);
-    assert.deepEqual(Object.keys(blocks).sort(), ['de', 'en'], `${file}: genau ein Block je Sprache`);
-    for (const lang of ['de', 'en']) {
-      const { title, keys, loose } = blocks[lang];
+    const doc = page(file);
+    assert.equal(rootOf(doc).getAttribute('lang'), 'en', `${file}: Englisch ist der Rueckfall, bevor lang-init.js die Sprache setzt`);
+    // Der statische <title> ist der englische - der Rueckfall ohne Skript.
+    assert.equal(one(doc, 'head > title').textContent, `${valueOf(locales.en, DOC_TITLE_KEY[file])} - Yuvomi`, `${file}: <title> ist die englische Fassung`);
+    // Die Auswahl: lang-init.js setzt <html lang>, das Stylesheet zeigt den Block.
+    const srcs = scripts(doc).map(srcOf);
+    assert.ok(srcs.includes('/lang-init.js'), `${file}: lang-init.js setzt die Sprache (gespeichert vor navigator.language)`);
+    assert.ok(srcs.includes('/static-page-title.js'), `${file}: static-page-title.js setzt den <title> der Sprache`);
+    const blocks = copyBlocks(doc);
+    assert.deepEqual(blocks.map((b) => b.lang).sort(), ['de', 'en'], `${file}: genau ein Block je Sprache`);
+    for (const { lang, title, keys, loose } of blocks) {
       assert.equal(loose, '', `${file} (${lang}): Text ohne Schluessel: "${loose}"`);
       assert.deepEqual(keys.map((k) => k.key), REQUIRED_KEYS[file], `${file} (${lang}): Schluessel und Reihenfolge`);
       for (const { key, text } of keys) {
-        const expected = valueOf(locales[lang], key, vars);
+        const expected = valueOf(locales[String(lang)], String(key), vars);
         assert.ok(expected, `${key} fehlt in ${lang}.json`);
         assert.doesNotMatch(expected, /\{\{/, `${key} (${lang}): ein Platzhalter blieb offen`);
         assert.equal(text, expected, `${file} (${lang}): ${key} weicht von ${lang}.json ab`);
       }
-      assert.equal(title, `${valueOf(locales[lang], DOC_TITLE_KEY[file])} - Yuvomi`, `${file} (${lang}): data-title`);
+      assert.equal(title, `${valueOf(locales[String(lang)], DOC_TITLE_KEY[file])} - Yuvomi`, `${file} (${lang}): data-title`);
     }
-    // Der statische <title> ist der englische - der Rueckfall ohne Skript.
-    assert.match(html, new RegExp(`<title>${blocks.en.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</title>`), `${file}: <title> ist die englische Fassung`);
-    // Die Auswahl: lang-init.js setzt <html lang>, das Stylesheet zeigt den Block.
-    const scripts = scriptTags(html).map(srcOf);
-    assert.ok(scripts.includes('/lang-init.js'), `${file}: lang-init.js setzt die Sprache (gespeichert vor navigator.language)`);
-    assert.ok(scripts.includes('/static-page-title.js'), `${file}: static-page-title.js setzt den <title> der Sprache`);
   }
 });
 
@@ -609,7 +582,7 @@ test('die Mindestversionen auf der Hinweisseite sind die von build.target', () =
   const floor = buildTarget();
   assert.deepEqual(floor, { chrome: '105', firefox: '115', safari: '15.4', ios: '15.4' },
     'die beschlossene Untergrenze (Entscheidung 11) - aendert sich build.target, aendert sich die Seite mit');
-  const text = plainText(withoutHtmlComments(read(NOTICE)));
+  const text = plainText(one(page(NOTICE), 'body'));
   for (const version of [floor.chrome, floor.firefox, floor.safari]) {
     assert.ok(text.includes(version), `die Hinweisseite nennt ${version} nicht`);
   }
@@ -628,23 +601,21 @@ test('EINE Matrix: die Zeile in docs/installation.md und die READMEs nennen buil
   }
 });
 
-/**
- * Welcher Block sichtbar ist: das Stylesheet der Seite zeigt `.copy[lang=en]`,
- * ausser `<html>` steht auf Deutsch. Gelesen am Stylesheet selbst, nicht an
- * einer Kopie der Regel.
- */
+/** Welcher Block sichtbar ist, an der Kaskade des Stylesheets der Seite. */
 test('das Stylesheet zeigt den Block der Seitensprache, Englisch sonst', () => {
   for (const file of STATIC_PAGES) {
-    const html = read(file);
-    const style = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
-    const rules = [...eachRule(style)].filter((r) => !r.at.length).map((r) => `${r.selector.replace(/\s+/g, ' ')} {${r.body.replace(/\s+/g, ' ').trim()}}`);
-    for (const expected of [
-      '.copy {display: none;}',
-      '.copy[lang="en"] {display: block;}',
-      ':root:lang(de) .copy[lang="en"] {display: none;}',
-      ':root:lang(de) .copy[lang="de"] {display: block;}',
-    ]) {
-      assert.ok(rules.includes(expected), `${file}: Regel fehlt: ${expected}`);
+    const doc = page(file);
+    const css = stylesheet(`${file} <style>`, one(doc, 'style').textContent);
+    for (const [lang, shown] of [['de', 'de'], ['de-AT', 'de'], ['en', 'en'], ['fr', 'en'], ['', 'en']]) {
+      // `:lang(de)` trifft de und de-*, nicht dek: die Sprache des Elements oder seines naechsten Vorfahren.
+      const state = (/** @type {any} */ el, /** @type {string} */ name, /** @type {string} */ arg = '') => {
+        if (name === 'root') return el.tagName === 'HTML';
+        if (name !== 'lang') return false;
+        const own = el.tagName === 'HTML' ? lang : String(el.closest('[lang]')?.getAttribute('lang') ?? '');
+        return own === arg || own.startsWith(`${arg}-`);
+      };
+      const visible = doc.querySelectorAll('.copy').filter((el) => css.value(el, 'display', { env: DESKTOP, state }) !== 'none').map((el) => el.getAttribute('lang'));
+      assert.deepEqual(visible, [shown], `${file}: <html lang="${lang}">`);
     }
   }
 });
@@ -769,11 +740,10 @@ const normValue = (v) => v.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
 
 /**
  * Abweichungen der Spiegel einer Seite von tokens.css.
- * @param {string} html
+ * @param {string} style das Stylesheet der Seite
  * @param {{ light: Map<string, string>, dark: Map<string, string> }} scopes
  */
-function mirrorDrift(html, scopes) {
-  const style = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
+function mirrorDrift(style, scopes) {
   const drift = [];
   let checked = 0;
   /** @type {[string, string, (at: string[]) => boolean, Map<string, string>][]} */
@@ -801,7 +771,7 @@ test('Leser: Spiegel-Abgleich findet abweichende und unbekannte Werte (erfundene
     light: new Map([['--a', '#111111'], ['--b', 'var(--a)'], ['--color-text-primary', '#222222'], ['--s', '2'], ['--i', 'inset 0 rgba(0, 0, 0, calc(0.5 * var(--s)))']]),
     dark: new Map([['--a', '#333333'], ['--b', 'var(--a)'], ['--color-text-primary', '#444444']]),
   };
-  const page = (/** @type {string} */ light, /** @type {string} */ dark) => `<style>:root { ${light} } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${dark} } } :root[data-theme="dark"] { ${dark} }</style>`;
+  const page = (/** @type {string} */ light, /** @type {string} */ dark) => `:root { ${light} } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${dark} } } :root[data-theme="dark"] { ${dark} }`;
   assert.deepEqual(mirrorDrift(page('--b: #111111; --color-text: #222222; --i: inset 0 rgba(0,0,0,1);', '--b: #333333;'), scopes).drift, []);
   assert.deepEqual(mirrorDrift(page('--b: #999999;', '--b: #333333;'), scopes).drift, ['hell: --b ist #999999, tokens.css --b #111111']);
   assert.deepEqual(mirrorDrift(page('--erfunden: 1px;', '--b: #333333;'), scopes).drift, ['hell: --erfunden hat kein Gegenstueck in tokens.css']);
@@ -812,13 +782,13 @@ test('die Werte der beiden statischen Seiten sind die von tokens.css (Ausnahme "
   const scopes = tokenScopes();
   assert.ok(scopes.light.size > 100 && scopes.dark.size > scopes.light.size - 1, 'tokens.css nicht gelesen');
   for (const file of STATIC_PAGES) {
-    const html = read(file);
+    const doc = page(file);
     // Ende 1, der Anlass: die Seite laedt kein App-Stylesheet (oben geprueft).
     // Laedt sie tokens.css eines Tages doch, entfaellt der Spiegel - dieser
     // Test meldet es, weil die Seite dann keinen :root-Block mehr braucht.
-    assert.doesNotMatch(withoutHtmlComments(html), /href=["'][^"']*tokens\.css/, `${file}: laedt tokens.css - dann die Spiegel streichen`);
+    assert.equal(doc.querySelectorAll('link').filter((el) => /tokens/.test(el.getAttribute('href') ?? '')).length, 0, `${file}: laedt tokens.css - dann die Spiegel streichen`);
     // Ende 2, die Gleichheit.
-    const { drift, checked } = mirrorDrift(html, scopes);
+    const { drift, checked } = mirrorDrift(one(doc, 'style').textContent, scopes);
     assert.ok(checked >= 20, `${file}: Reichweiten-Nachweis, nur ${checked} Werte verglichen`);
     assert.deepEqual(drift, [], `${file}: die gespiegelten Werte weichen von tokens.css ab`);
   }

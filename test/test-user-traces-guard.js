@@ -171,8 +171,10 @@ const SHARED_USER_COLUMNS = new Set([
   'budget_series_responsibles.user_id',
   'budget_subscriptions.created_by',
   'budget_subscriptions.owner_id',
+  'birthday_people.user_id',
   'calendar_events.assigned_to',
   'calendar_events.created_by',
+  'comments.user_id',
   'display_accounts.created_by',
   'event_assignments.user_id',
   'expense_activity.actor_id',
@@ -301,7 +303,8 @@ test('ein Konto mit je einer Zeile in JEDER privaten Spalte wird geloescht', () 
     for (const col of COLUMNS.filter((c) => c.private)) insertRow(col.table, col.column, id);
   });
   for (const col of COLUMNS.filter((c) => c.private)) {
-    assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM "${col.table}" WHERE "${col.column}" = ?`).get(id).n, 1,
+    // Mindestens eine: eine Teilnahme an den Praemien legt ueber ihren Trigger auch einen Zaehler an (#3982).
+    assert.ok(db.prepare(`SELECT COUNT(*) AS n FROM "${col.table}" WHERE "${col.column}" = ?`).get(id).n >= 1,
       `Vorbedingung: ${col.key} hat eine Zeile`);
   }
   assert.deepEqual(userTraces(db, id), [], 'private Zeilen sind keine Spur');
