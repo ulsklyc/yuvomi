@@ -135,10 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
-- **Every request waits less on a long task history, and Health opens faster with many readings.**
-  The check for passed routines that runs before each API request reads only the routines, and a new
-  index answers the count of readings per unit that the vitals page and the Health summary ask for.
-  Answers are unchanged.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
