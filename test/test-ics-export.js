@@ -726,6 +726,25 @@ for (const { zone, start, dateKey, expected } of [
   });
 }
 
+// A day stored before the exact key names the occurrence the calendar hides.
+// Next to a clock change the old calculation wrote an hour off (#4103).
+for (const { zone, start, dateKey, expected } of [
+  { zone: 'Europe/Berlin', start: '2027-03-27T00:30:00Z', dateKey: '2027-03-28', expected: '20270328T013000' },
+  { zone: 'America/New_York', start: '2027-03-13T09:30:00Z', dateKey: '2027-03-14', expected: '20270314T043000' },
+  { zone: 'Australia/Sydney', start: '2027-04-02T06:30:00Z', dateKey: '2027-04-04', expected: '20270404T173000' },
+]) {
+  test(`buildFeed: a stored day at the clock change names the occurrence the calendar hides (${zone})`, () => {
+    const id = d2.prepare(`INSERT INTO calendar_events (title,start_datetime,all_day,external_source,recurrence_rule,tzid,created_by) VALUES ('ClockChange',?,0,'apple','FREQ=DAILY;COUNT=4',?,?)`).run(start, zone, u1).lastInsertRowid;
+    try {
+      d2.prepare('INSERT INTO calendar_event_exceptions (event_id,exception_date) VALUES (?,?)').run(id, dateKey);
+      const ics = buildFeed(d2, u1, NOW, FEED_TZ);
+      assert(ics.includes(`EXDATE;TZID=${zone}:${expected}`), `EXDATE names another time: ${ics}`);
+    } finally {
+      d2.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
+    }
+  });
+}
+
 test('buildFeed: unerreichbare TZID-EXDATE bleibt exportierbar statt den Feed zu beenden', () => {
   const id = d2.prepare(`INSERT INTO calendar_events (title,start_datetime,all_day,external_source,recurrence_rule,tzid,created_by) VALUES ('LegacyTZEx','2025-09-26T05:25:00Z',0,'apple','FREQ=WEEKLY;COUNT=1',?, ?)`).run('Europe/Berlin', u1).lastInsertRowid;
   d2.prepare(`INSERT INTO calendar_event_exceptions (event_id,exception_date) VALUES (?, '2025-12-20')`).run(id);
