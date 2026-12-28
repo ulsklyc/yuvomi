@@ -1252,10 +1252,34 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: what is stored after a choice shows the bar the person asked for, and a favourite that is
+// unavailable right now keeps its place as long as there is room for it.
+test('a chosen place lands where it was chosen and unavailable favourites stay where there is room (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+    .map((orderId) => ({ orderId, enabled: true, sortable: true })));
+  const [LAMP, FAN] = ['third-party-lamp', 'third-party-fan'];
+  /** @type {[string[], number, string[]][]} */
+  const cases = [
+    [[LAMP, 'tasks', 'kitchen'], 0, [LAMP, 'birthdays', 'kitchen']],
+    [[LAMP, 'tasks', 'kitchen'], 1, [LAMP, 'tasks', 'birthdays']],
+    [['tasks', LAMP, 'kitchen'], 1, ['tasks', LAMP, 'birthdays']],
+    [[LAMP, 'tasks', 'kitchen'], 2, ['tasks', 'kitchen', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 1, [FAN, 'tasks', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+    [['tasks', 'calendar', 'kitchen'], 1, ['tasks', 'birthdays', 'kitchen']],
+    [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+  ];
+  for (const [stored, index, expected] of cases) {
+    const after = placesAfterChoice(stored, rows, index, 'birthdays');
+    assert.deepEqual(after, expected, `${stored} / ${index}`);
+    assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
+  }
+});
+
 // #3860: a custom module without its own access gate could be listed here, and put on a place, even
-// though the person who opens this sheet may not open it at all - the one thing a built-in module
-// never gets to do (canAccessNavModule() already gates every built-in row above).
-test('a custom module I may not open gets no row here, the same as a built-in one (#3860)', async () => {
+// though the person who opens this sheet may not open it at all.
+test('a custom module I may not open gets no row here (#3860)', async () => {
   const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
   const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
   const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };

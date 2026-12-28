@@ -113,9 +113,7 @@ export function buildRows(preferences: Preferences, thirdPartyModules: ThirdPart
     sortable: true,
   };
 
-  // A custom module the person may not even open does not get a row here
-  // either (#3860) - the same cut the built-in catalog never needed, since
-  // it has no per-member access gate of its own.
+  // A custom module the person may not open gets no row (#3860).
   const thirdPartyRows = thirdPartyModules
     .filter((module) => canAccessNavModule(`third-party-${module.id}`))
     .map((module): NavigationRow => {
@@ -242,6 +240,26 @@ export function mobileCandidates(rows: NavigationRow[]) {
 export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[]) => (
   resolveMobileNavOrder(order, mobileCandidates(rows).map((row) => row.orderId))
 );
+
+/**
+ * What is stored when `orderId` is chosen for the place `index` of the bar (#3860). The bar leaves
+ * out a favourite that is off or faulty right now and fills up from the defaults, so its places are
+ * not the stored ones. The bar up to the chosen place is kept as shown, with every later favourite;
+ * an unavailable one keeps its position while there is room, the earliest gives way first.
+ */
+export function placesAfterChoice(stored: string[], rows: NavigationRow[], index: number, orderId: string): string[] {
+  const available = new Set(mobileCandidates(rows).map((row) => row.orderId));
+  const bar = mobilePlaces(stored, rows).map((id, slot) => (slot === index ? orderId : id));
+  const parked = stored.filter((id) => !available.has(id));
+  if (!parked.length) return bar;
+  const places = bar.filter((id, slot) => slot <= index || stored.includes(id));
+  const room = Math.max(0, 3 - places.length);
+  for (const id of room ? parked.slice(-room) : []) {
+    const before = stored.slice(0, stored.indexOf(id)).filter((other) => available.has(other) || places.includes(other));
+    places.splice(before.length, 0, id);
+  }
+  return places;
+}
 
 /**
  * Save-Payload dieses Blatts: ausschliesslich Persönliches.

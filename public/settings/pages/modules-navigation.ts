@@ -26,9 +26,9 @@ import {
   buildOrderPayload,
   buildRows,
   hiddenModuleIds,
-  mobileCandidates,
   mobilePlaces,
   moveRow,
+  placesAfterChoice,
   restoreHidden,
   setHidden,
   shownOrder,
@@ -170,7 +170,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         }), 'success');
       } catch (error) {
         restoreHidden(state.rows, hiddenBefore);
-        state.mobile = mobilePlaces(storedPlaces.map((stored, slot) => (chosen?.index === slot ? chosen.orderId : stored)), state.rows);
+        state.mobile = mobilePlaces(chosen ? placesAfterChoice(storedPlaces, state.rows, chosen.index, chosen.orderId) : storedPlaces, state.rows);
         state.busyId = null;
         paint();
         saveFailed(error);
@@ -179,50 +179,19 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
   }
 
   function place(index: number, orderId: string) {
-    const previousId = state.mobile[index];
-    const optimisticMobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
-    // #790: a hide() in flight right now owns the next reconciliation of state.mobile (its own
-    // catch, or its success leaving the bar as shown) - this choice must defer to whatever that
-    // leaves behind, not race it with a second, independently-computed answer (#3860's own fix,
-    // below, assumes nothing else touches storedPlaces/state.mobile between capture and save).
-    const racing = saving !== null;
-    state.mobile = optimisticMobile;
+    state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
     state.savingPlaces = true;
     chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      /*
-       * Resolving for the bar compacts away a favourite that is currently unavailable (#3860):
-       * `storedPlaces` (my real favourites) and `state.mobile` (what the bar shows) can then list
-       * them at different slots, so overwriting `storedPlaces[index]` could drop the WRONG one.
-       * What the chosen slot showed before is this change's true target: still one of my raw
-       * favourites, overwrite it by its id, wherever it sits; stood in for one that fell out
-       * (fewer of `storedPlaces` are available than the bar has slots for), overwrite that one
-       * instead - it is the one this slot is actually standing in for.
-       */
-      let rawPlaces: string[];
-      if (racing) {
-        rawPlaces = state.mobile;
-      } else {
-        const available = new Set(mobileCandidates(state.rows).map((row) => row.orderId));
-        const orphan = storedPlaces.includes(previousId) ? -1 : storedPlaces.findIndex((id) => !available.has(id));
-        rawPlaces = storedPlaces.includes(previousId)
-          ? storedPlaces.map((id) => (id === previousId ? orderId : id))
-          // No raw entry stands in for this slot at all (fewer than three favourites are stored
-          // yet, not because one is unavailable): nothing to overwrite, so keep the bar's other
-          // two slots exactly as shown instead of just appending a fourth id onto storedPlaces.
-          : orphan === -1 ? optimisticMobile : storedPlaces.map((id, slot) => (slot === orphan ? orderId : id));
-      }
-      const payload = buildMobileNavigationPayload(rawPlaces);
+      // Asked only now: a hide() before this one may have moved the places, or have failed.
+      const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, index, orderId));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);
         state.mobile = mobilePlaces(saved, state.rows);
         showToast(t('settings.mobileNavigationSaved'), 'success');
       } catch (error) {
-        // A failed choice must not linger as the optimistic display (as hide()'s own failure
-        // already doesn't, above): the next previousId this function captures reads state.mobile,
-        // and a stale leftover there would hand that capture the WRONG place to replace.
         state.mobile = mobilePlaces(storedPlaces, state.rows);
         saveFailed(error);
       }

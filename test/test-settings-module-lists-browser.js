@@ -280,12 +280,12 @@ test('a place filled in for an unavailable custom favourite is not overwritten b
   await hands.told('settings.mobileNavigationSaved');
 });
 
-test('choosing the place a default filled in for a custom favourite replaces that favourite, not a place next to it (#3860)', async () => {
+test('choosing the place a default filled in puts the choice there and moves no other place (#3860)', async () => {
   await openNavigation({ mobile_nav_order: ['third-party-lamp', 'tasks', 'kitchen'] });
   savesAll();
   await sheet.choose('#mobile-nav-slot-3', 'birthdays');
-  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['birthdays', 'tasks', 'kitchen'] },
-    'choosing the stand-in itself replaces the favourite it stood in for, leaving the others as they were');
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: ['tasks', 'kitchen', 'birthdays'] },
+    'three visible places are taken now, so the favourite the default stood in for gives way');
   await hands.told('settings.mobileNavigationSaved');
 });
 

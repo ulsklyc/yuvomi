@@ -189,16 +189,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **Settings, Navigation: a custom module can lose its place in the bottom bar, or stand in the
-  navigation without its own access gate** (#3860). Choosing one of the three phone places saved all
-  three as the bar showed them; a custom module currently off, broken, or just unlisted because the
-  module request failed had already been resolved away from its place in favor of a stand-in, so
-  picking a *different* place baked the stand-in in and lost the real favorite for good. Choosing a
-  place now changes only that one, leaving the others exactly as last stored, and choosing the place
-  a stand-in sits in replaces the favorite it stands in for rather than a place next to it. A custom
-  module a member may not even open could also be listed here and put on a place, and could appear
-  in the navigation itself, for lack of the same `canAccessNavModule()` check every built-in module
-  already gets - both now leave it out, too.
+- **Choosing one place of the phone bar keeps the other two** (#3860). Under Settings > Navigation, a
+  custom module that was off or faulty at that moment lost its place when you chose another one. It
+  keeps it now, unless all three places of the bar are taken. A custom module you have no access to
+  is no longer listed there or in the navigation.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
