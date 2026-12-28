@@ -9,8 +9,11 @@ import {
   nextOccurrence, matchesRRuleByday, rruleLine, parseRRule, untilInstantMs,
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
-import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
+import { hasExplicitZone, isReadableStamp, localToUTC, localToUTCOccurrence, shiftDateKey, utcToWall } from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
+
+// So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
+const DST_SHIFT_MS = 2 * 3600000;
 
 function unfoldLines(ics) {
   return ics.replace(/\r?\n[ \t]/g, '');
@@ -662,17 +665,22 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   const exRaws = Array.isArray(vevent.exdateRaws)
     ? vevent.exdateRaws
     : (vevent.exdates || []).map((legacy) => ({ value: null, legacy }));
-  // Ein Originalstart zaehlt nur, wenn die Schleife ihn an seinem Ortstag selbst
-  // erzeugt (Review zu #2300): faellt DTSTART in eine Umstellung, liest
-  // `formatICSDate` den Start mit der alten Uhr, die Vorkommen stehen dann eine
-  // Stunde neben der Absage - dort bleibt es beim alten Tag, wie auf main.
-  const loopMakes = (key) => {
+  // Ein Originalstart meint das Vorkommen, das am naechsten liegt, hoechstens eine
+  // Zeitumstellung entfernt (#4076): faellt DTSTART in eine Umstellung, liest
+  // `formatICSDate` den Start mit der alten Uhr, und die Vorkommen stehen eine
+  // Stunde neben der Absage. Liegt keines so nah, bleibt es beim alten Tag.
+  const meantStart = (key) => {
     const day = utcToWall(key, vevent.tzid)?.date;
-    return !!day && instantKey(localToUTCOccurrence(`${day}T${wall.time}`, vevent.tzid)) === key;
+    if (!day) return null;
+    const starts = [0, -1, 1].map((n) => localToUTCOccurrence(`${shiftDateKey(day, n)}T${wall.time}`, vevent.tzid));
+    return starts.find((start) => Math.abs(Date.parse(start) - Date.parse(key)) <= DST_SHIFT_MS) ?? null;
   };
   for (const raw of exRaws) {
     const key = (wall && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
-    if (key && key.length > 10 && loopMakes(key)) exactKeys.add(key);
+    const meant = key && key.length > 10 ? meantStart(key) : null;
+    // Mitternacht UTC neben der Uhrzeit der Serie nennt nur den Tag.
+    const dayOnly = /T000000Z$/i.test(raw.value ?? '') && instantKey(meant) !== key;
+    if (meant && !dayOnly) exactKeys.add(instantKey(meant));
     else if (wall && raw.isDate) exDays.add(raw.legacy);
     else if (raw.legacy) exdateSet.add(raw.legacy);
   }
@@ -776,4 +784,4 @@ function providerStatusOf(ev) {
   return s === 'TENTATIVE' || s === 'CONFIRMED' || s === 'CANCELLED' ? s : null;
 }
 
-export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, rulePicksWeekday, normalizeRecurrenceOverrides };
+export { DST_SHIFT_MS, IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, rulePicksWeekday, normalizeRecurrenceOverrides };

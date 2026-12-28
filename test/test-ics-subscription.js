@@ -750,6 +750,45 @@ await (async () => {
         });
       }
 
+      // #4076: die alten Zeilen im Winter liegen um 23:30 auf dem Tag ihres
+      // Schluessels und sehen richtig aus. Ohne eine Zeile aus der Sommerzeit
+      // verraet nur der letzte Abgleich vor Migration 321, dass sie alt sind.
+      for (const [name, lastSync, follows] of /** @type {const} */ ([
+        ['vor Migration 321: jede bleibt bei ihrem Vorkommen', '2020-01-01T00:00:00.000Z', true],
+        ['danach: es zaehlt allein der Schluessel', null, false],
+      ])) {
+        await atest(`Sync: nur Winterzeilen, zuletzt abgeglichen ${name} (#4076)`, async () => {
+          const zone = 'Europe/Berlin';
+          const hourAt = (/** @type {string} */ date) => localToUTCOccurrence(`${date}T00:30:00`, zone).slice(11, 13);
+          let change = shiftDateKey(todayKey(syncDb), -120);
+          while (!(hourAt(change) === '23' && hourAt(shiftDateKey(change, -1)) === '22')) change = shiftDateKey(change, 1);
+          let first = shiftDateKey(change, -1);
+          while (new Date(`${first}T00:00:00Z`).getUTCDay() !== 1) first = shiftDateKey(first, -1);
+          const uid = `winter-${follows}`;
+          const { id, rows } = legacyRows({
+            uid, zone, start: `${first}T00:30:00`, rule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', count: 15,
+          });
+          const winter = rows.filter((r) => r.day >= change);
+          for (const row of rows) if (row.day < change) syncDb.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
+          const off = [];
+          for (let day = first; day < change; day = shiftDateKey(day, 1)) off.push(`EXDATE;TZID=${zone}:${day.replaceAll('-', '')}T003000`);
+          body = body.replace('SUMMARY:Rent', [...off, 'SUMMARY:Rent'].join('\r\n'));
+          assert(winter.length > 5 && winter.every((r) => utcToWall(r.start, zone)?.date === r.day), JSON.stringify(winter));
+          syncDb.prepare('UPDATE ics_subscriptions SET last_sync = ? WHERE id = ?').run(lastSync ?? new Date().toISOString(), id);
+          await sync(id);
+          const now = after(id);
+          let kept = 0;
+          for (const row of winter) {
+            const stays = now.find((r) => (follows
+              ? Math.abs(Date.parse(r.start) - Date.parse(row.start)) <= 3600000 : r.uid === `${uid}__${row.day}`));
+            if (!stays) continue;
+            kept++;
+            assert(stays.id === row.id && stays.people === 1 && stays.reminders === 1, `${row.start}: Zeile ${stays.id} statt ${row.id}`);
+          }
+          assert(kept > 5, `${kept} Zeilen verglichen`);
+        });
+      }
+
       // Verschiebt der Anbieter die Uhrzeit, bleibt jedes Vorkommen auf seinem Tag
       // bei seiner Zeile. Allein nach dem naechsten Start naehme es die des Vortags.
       const inDays = (/** @type {number} */ n) => shiftDateKey(todayKey(syncDb), n).replaceAll('-', '');

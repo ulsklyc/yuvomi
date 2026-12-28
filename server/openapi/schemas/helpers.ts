@@ -71,6 +71,7 @@ export const calendarOccurrenceMutationProperties = {
   },
   visibility: { type: 'string', enum: [...EVENT_VISIBILITY] },
   countdown: { type: 'boolean' },
+  is_marker: { type: 'boolean' },
   attachment_name: { type: ['string', 'null'] },
   attachment_data: {
     type: ['string', 'null'],
