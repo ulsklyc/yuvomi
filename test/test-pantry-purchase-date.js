@@ -228,6 +228,24 @@ test('#2883 import-shopping undo: two rows into one empty batch give it its old 
   assert.equal(itemRow(item.id).purchased_on, '2026-01-02');
 });
 
+test('#4062 import-shopping undo: stock from a second take-over keeps the date from jumping forward', async () => {
+  db.prepare('DELETE FROM pantry_items').run();
+  const item = (await call('POST', '/pantry', { name: 'Hack', purchased_on: '2026-01-20' })).body.data;
+  const first = await bookIn('Hack', { checkedAt: '2026-01-10T12:00:00Z' });
+  await bookIn('Hack', { checkedAt: '2026-01-15T12:00:00Z' });
+  await call('POST', '/pantry/import-shopping/undo', { changes: first });
+  assert.equal(itemRow(item.id).purchased_on, '2026-01-10', 'the stock of the 15th is still in it, so the 20th would be too fresh');
+  assert.equal(itemRow(item.id).quantity, 2, 'only the amount of the first one is gone');
+});
+
+test('#4062 import-shopping undo: changes without a version, from an older client, go back as before', async () => {
+  db.prepare('DELETE FROM pantry_items').run();
+  const item = (await call('POST', '/pantry', { name: 'Lachs', purchased_on: '2026-01-20' })).body.data;
+  const changes = await bookIn('Lachs', { checkedAt: '2026-01-10T12:00:00Z' });
+  await call('POST', '/pantry/import-shopping/undo', { changes: changes.map((/** @type {any} */ { version: _version, ...rest }) => rest) });
+  assert.equal(itemRow(item.id).purchased_on, '2026-01-20');
+});
+
 test('#2883 import-shopping: the day turns at the household midnight', async () => {
   db.prepare('DELETE FROM pantry_items').run();
   setHouseholdZone('Europe/Berlin');

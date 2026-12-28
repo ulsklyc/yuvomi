@@ -583,7 +583,12 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       }
     }
 
-    return { added, merged, skipped, changes };
+    // The version this take-over leaves behind, where it moved the date: the undo
+    // sees by it whether anyone wrote to the batch since (#4062). After the
+    // loop, because two rows can go into the same batch.
+    const datedChanges = changes.map((change) => (change.purchased_previous === undefined
+      ? change : { ...change, version: getItem(change.pantry_item_id).version }));
+    return { added, merged, skipped, changes: datedChanges };
   });
 
   res.json({ data: result });
@@ -623,6 +628,7 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
         expiresSet: c.expires_set === true,
         boughtSet: c.purchased_previous === undefined || boughtPrev.error ? undefined : c.purchased_on,
         boughtBefore: boughtPrev.value,
+        version: c.version,
       };
     })
     .filter((/** @type {any} */ c) => c.id > 0 && (c.kind === 'added' || Number.isFinite(c.quantity)));
@@ -635,10 +641,14 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
     const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     const redate = db.get().prepare('UPDATE pantry_items SET purchased_on = ? WHERE id = ?');
     // Newest first: two rows of one take-over can move the same batch's date
-    // twice. Only while the date is still the one the take-over set.
+    // twice. Only while the date is still the one the take-over set and nobody
+    // has written to the batch since (#4062): a second take-over can leave the
+    // same date standing, and its stock must not look fresher than it is.
     for (const change of changes.toReversed()) {
       if (change.kind !== 'merged' || !change.boughtSet || change.boughtBefore > today) continue;
-      if (getItem(change.id)?.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
+      const item = getItem(change.id);
+      if (!item || (change.version !== undefined && item.version !== change.version)) continue;
+      if (item.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
     }
     let removed = 0;
     let reduced = 0;
