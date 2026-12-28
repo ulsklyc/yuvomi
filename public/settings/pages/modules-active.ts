@@ -408,8 +408,14 @@ type SwitchState = { disabled: Set<string>; confirmed: string[]; touched: HTMLIn
  * no save undoes another. Beyond the sheet, because it can be left and opened again meanwhile.
  */
 let saving: Promise<unknown> = Promise.resolve();
-/** After this long without an answer the next one goes ahead. */
+/**
+ * After this long without an answer the next one goes ahead. Whether the server took the late one is
+ * open then, so the next one asks for the list first (`unanswered`), and only the save that began
+ * last (`newest`) says what is confirmed.
+ */
 const SAVE_WAIT_MS = 8000;
+let unanswered = 0;
+let newest = 0;
 
 /** Waits until nothing is being saved any more, not even what was switched meanwhile. */
 async function allSaved() {
@@ -427,7 +433,7 @@ async function allSaved() {
  * dieselbe Sperre), 503 `not_writable`, wenn der Datensatz im Modulordner nicht geschrieben werden
  * kann, 403 `module_session_required` fuer ein Token.
  */
-async function switchModule(input: HTMLInputElement, state: SwitchState, rerender: () => Promise<void>) {
+async function switchModule(input: HTMLInputElement, state: SwitchState, rerender: (refused?: boolean) => Promise<void>) {
   const { builtInModuleToggle, kitchenChildToggle, thirdPartyModuleToggle } = input.dataset;
   const own = builtInModuleToggle ?? kitchenChildToggle;
   const enabled = input.checked;
@@ -437,18 +443,28 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   const focused = document.activeElement === input;
   if (focused) state.touched = input;
   input.disabled = true;
-  const turn = saving.then(() => persistHouseholdToggle(input, enabled, async () => {
+  let switched = false;
+  const save = async () => {
+    const mine = ++newest;
+    if (unanswered > 1) state.confirmed = (await api.get('/preferences'))?.data?.disabled_modules ?? state.confirmed;
     if (thirdPartyModuleToggle) {
       await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
+      switched = true;
       await refreshThirdPartyModules();
     }
     const others = state.confirmed.filter((id) => id !== own);
     const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);
     const response = await savePreferences(payload);
-    state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
-    setDisabledModules(state.confirmed);
+    if (mine === newest) {
+      state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
+      setDisabledModules(state.confirmed);
+    }
     showToast(t('settings.thirdPartyModulesSaved'), 'success');
-  }, rerender));
+  };
+  const turn = saving.then(() => {
+    unanswered += 1;
+    return persistHouseholdToggle(input, enabled, () => save().finally(() => { unanswered -= 1; }), () => rerender());
+  });
   saving = saving.then(() => new Promise<void>((resolve) => {
     const limit = setTimeout(resolve, SAVE_WAIT_MS);
     const done = () => { clearTimeout(limit); resolve(); };
@@ -463,8 +479,8 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
       note(input.checked);
     }
     showToast(refusalText(error, installErrorText), 'danger');
-    // The module may be switched already, only the list not saved: show what the server says.
-    if (!own && input.checked !== enabled) await rerender();
+    // The module is switched, only the list was not saved: show what the server says.
+    if (switched && input.checked !== enabled) await rerender(true);
   }
   if (focused && state.touched === input && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
 }
@@ -568,13 +584,14 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   const switchFor = (id: string) => container.querySelector<HTMLInputElement>(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"])`);
 
   // After a save the sheet stays as it stands; only what the switch changed is drawn again.
-  const afterSwitch = async (input: HTMLInputElement) => {
+  const afterSwitch = async (input: HTMLInputElement, refused = false) => {
     const extra = input.dataset.thirdPartyModuleToggle;
     if (extra) {
       const list = await api.get('/modules?admin=1').then((res) => res?.data as ThirdPartyModule[]).catch(() => null);
       // Without the list the row cannot say what the module is now: load the sheet again, once
-      // nothing is being saved.
+      // nothing is being saved. Not after a refusal: then nothing else would load either.
       if (!list) {
+        if (refused) return;
         void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
@@ -603,7 +620,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
       '[data-built-in-module-toggle], [data-third-party-module-toggle], [data-kitchen-child-toggle]',
     );
     if (!input) return;
-    void switchModule(input, state, () => afterSwitch(input)).then(() => {
+    void switchModule(input, state, (refused) => afterSwitch(input, refused)).then(() => {
       // After a refused save too: an earlier answer may have drawn the state it was about to have.
       if (input.isConnected) updateRows(container, buildRows({ disabled_modules: [...disabled] }, modules, installInfo));
     });

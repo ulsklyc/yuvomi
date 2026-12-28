@@ -2577,6 +2577,17 @@ test('module switches are saved one after another, each with its own change; a r
       patchFails = true;
       await sheet.flip('lamp');
       assert.deepEqual([puts.length, sheet.box('lamp').checked, sheet.box('lamp').disabled], [1, false, false]);
+      // Without a connection nothing loads: the sheet stays as it stands.
+      listFails = true;
+      const standing = sheet.box('lamp');
+      await sheet.flip('lamp');
+      assert.deepEqual([standing.isConnected, standing.checked, standing.disabled], [true, false, false]);
+      patchFails = false;
+      await sheet.flip('lamp');
+      await puts[1].answer(false);
+      assert.deepEqual([standing.isConnected, standing.disabled], [true, false], 'nor when only the list was refused');
+      listFails = false;
+      puts.pop();
 
       // Left and opened again while two are being saved: the new sheet knows both.
       await sheet.flip('tasks', 'notes');
@@ -2588,20 +2599,34 @@ test('module switches are saved one after another, each with its own change; a r
       await puts.at(-1)?.answer(true);
 
       // A save without an answer holds up neither the next one nor a sheet that is opened, not for good.
+      // The server took it: the next one carries it along, and the late answer changes nothing.
+      sheet = await open();
       context.mock.timers.enable({ apis: ['setTimeout'] });
-      await sheet.flip('tasks', 'meals');
-      const sent = puts.length;
+      await sheet.flip('tasks', 'notes');
+      server = ['tasks'];
       const container = document.createElement('div');
       const drawn = render(container);
       await settle();
       context.mock.timers.tick(8000);
       await settle();
-      assert.equal(puts.length, sent + 1, 'the next one goes ahead');
+      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks'], ['notes', 'tasks']]);
       assert.equal(container.querySelector('input'), null);
-      await puts[sent].answer(true);
+      await puts[1].answer(true);
       await drawn;
       assert.ok(container.querySelector('input'));
-      await puts[sent - 1].answer(false);
+      server = ['tasks', 'notes'];
+      const both = server;
+      await puts[0].answer(true);
+      server = both;
+      sheet.agrees('answered late');
+      await sheet.flip('contacts');
+      assert.deepEqual(puts[2].sent, ['contacts', 'notes', 'tasks']);
+      await puts[2].answer(true);
+      // Late, but nothing came after it: its answer counts.
+      await sheet.flip('meals');
+      context.mock.timers.tick(8000);
+      await puts[3].answer(true);
+      sheet.agrees('late and alone');
       context.mock.timers.reset();
     });
   } finally {
