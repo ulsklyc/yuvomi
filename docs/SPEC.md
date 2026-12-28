@@ -1776,7 +1776,7 @@ Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud,
 | created_at | TEXT | ISO 8601 |
 | last_sync | TEXT | ISO 8601, nullable |
 | reminders_discovered_at | TEXT | ISO 8601, nullable (migration v125) - `NULL` means no reminder-list discovery has run for this account yet |
-| last_sync_error_reason, _params, _at | TEXT | How the last calendar run ended, nullable: case, its parameters as JSON, time (migration v318, #3530). `NULL`: clean |
+| last_sync_error_reason, _params, _at | TEXT | How the last calendar run ended, nullable: case, its parameters as JSON, time (migration v322, #3530). `NULL`: clean |
 | last_reminders_error_reason, _params, _at | TEXT | The same for the reminder run |
 | UNIQUE | | (caldav_url, username) |
 

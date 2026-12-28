@@ -1,5 +1,5 @@
 export default {
-    version: 318,
+    version: 322,
     description: 'CalDAV accounts keep why the last sync failed, per direction (#3530)',
     up: `
       -- NULL: the last run was clean. Events and reminders each have their own

@@ -128,6 +128,11 @@ async function testConnection(caldavUrl, username, password, { createClient } = 
 // Account Management
 // --------------------------------------------------------
 
+/** One row per address and username. */
+const accountExistsError = () => Object.assign(
+  new Error('Account with this URL and username already exists.'), { code: 'caldav_account_exists' },
+);
+
 /**
  * @param {Connection} conn
  * @param {string} name
@@ -155,11 +160,7 @@ export async function addAccount(conn, name, caldavUrl, username, password, { cr
     'SELECT id FROM caldav_accounts WHERE caldav_url = ? AND username = ?'
   ).get(caldavUrl, username);
 
-  if (existing) {
-    const duplicate = new Error('Account with this URL and username already exists.');
-    duplicate.code = 'caldav_account_exists';
-    throw duplicate;
-  }
+  if (existing) throw accountExistsError();
 
   // Warn if DB_ENCRYPTION_KEY not set
   if (!process.env.DB_ENCRYPTION_KEY) {
@@ -328,6 +329,10 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
   withTx(conn, () => {
     // Die Gates der Route (Admin, Modul) gelten am Schreiben (#2947).
     assertStillAllowed();
+    // Another account already has this address and username: the unique index
+    // would refuse the UPDATE below, and the route could only answer 500 (#3531).
+    if (conn.prepare('SELECT 1 FROM caldav_accounts WHERE caldav_url = ? AND username = ? AND id <> ?')
+      .get(caldavUrl || account.caldav_url, username || account.username, accountId)) throw accountExistsError();
     // If credentials changed, refresh calendar list
     if (calendars) {
       // Wie in getCalendars({ refresh: true }): neue Zugangsdaten heißen neue
