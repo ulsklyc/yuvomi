@@ -2177,6 +2177,12 @@ test('R20 D4: der Wand-Modus fuehrt den Fokus: hinein auf die Flaeche, mit Esc z
     const presets = page.container.querySelector('[role="group"][aria-labelledby="wall-timer-presets-label"]');
     assert.ok(presets, 'die Timer-Kapseln sind eine benannte Gruppe');
     assert.ok(page.byId('wall-timer-presets-label')?.textContent.trim(), 'ihr Name steht sichtbar daneben');
+    // Der stille Neuaufbau (hier: der Tag hat gewechselt) nimmt den Fokus mit.
+    const exit = /** @type {any} */ (page.byId('wall-exit'));
+    exit.focus();
+    await withGlobals({ Date: frozenDate('2036-10-19T10:00:00Z') }, async () => { page.fire('visibilitychange'); await page.settle(); });
+    assert.notEqual(page.byId('wall-exit'), exit, 'Vorbedingung: die Wand ist neu gebaut');
+    assert.equal(active()?.id, 'wall-exit', 'der Fokus steht wieder auf demselben Knopf');
     page.window.dispatchEvent(/** @type {any} */ ({ type: 'keydown', key: 'Escape' }));
     await page.settle();
     assert.ok(!page.byId('wall-surface'), 'Vorbedingung: die Wand ist verlassen');
@@ -2215,18 +2221,22 @@ test('die Rueckkehr in den Tab laedt die Uebersicht nur, wenn ihr Stand alt ist:
   }));
 });
 
-test('ein Filterwechsel ist ein Teilstand, der stille Refresh ein ganzer', async () => {
+test('ein Filterwechsel ist ein Teilstand, der stille Refresh ein ganzer, und beide merken sich den Tag der Frage', async () => {
   // Der Filterwechsel reicht Erinnerungen und Dienstplan vom alten Stand weiter; als frisch gezaehlt unterdrueckte er deren Nachladen.
   await withStage({}, async () => {
     /** @type {unknown[][]} */
     const marks = [];
-    const restore = installGlobals({ __apiStub: { get: async () => ({ data: null }) } });
+    tz.setDisplayTimeZone('Europe/Berlin');
+    const [before, after] = [frozenDate('2026-10-18T21:59:58Z'), frozenDate('2026-10-18T22:00:03Z')];
+    // Jede Antwort kommt nach Mitternacht an: gemerkt ist der Tag vor der Frage, sonst gaelten gestrige Daten als heutige.
+    const restore = installGlobals({ Date: before, __apiStub: { get: async () => { globalThis.Date = after; return { data: null }; } } });
     try {
       const { ses } = await overviewSession({ steps: ['slices', 'draw', 'grid', 'customize', 'refresh', 'config'], markLoaded: (/** @type {unknown[]} */ ...args) => { marks.push(args); }, rebuildDashboard() {} });
       await ses.reloadIfQueryChanged('/dashboard?anders=1');
-      assert.deepEqual(marks.map((m) => m[1]), [{ partial: true }]);
+      assert.deepEqual(marks, [['2026-10-18', { partial: true }]]);
+      globalThis.Date = before;
       await ses.refreshDashboardData();
-      assert.deepEqual(marks.map((m) => m[1]), [{ partial: true }, undefined]);
+      assert.deepEqual(marks.slice(1).map((m) => [m[0], m[1]]), [['2026-10-18', undefined]]);
     } finally { restore(); }
   });
 });
