@@ -8,9 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **A CalDAV account's sign-in can be changed under Settings → Sync** (#3531). A new password meant removing
-  the account and adding it again, which lost the choice of calendars and the default people. An empty
-  password field keeps the saved one; another server or username needs the password again.
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,
