@@ -1052,6 +1052,7 @@
         "recurrenceUntilLabel": "Ulitin hanggang",
         "recurrenceUntilHint": "Iwanang blangko para umulit nang walang hanggan.",
         "recurrenceUntilBeforeStart": "Hindi maaaring mas maaga sa petsa ang pagtatapos ng pag-uulit.",
+        "errorSeriesDayTaken": "May pagkain na ang seryeng ito sa araw na iyon. Pumili ng ibang araw.",
         "recurrenceBadge": "Paulit-ulit na pagkain",
         "recurrenceEditHint": "Umuulit ng lingguhan ang pagkaing ito. Kapag nag-e-edit o nagtatanggal, maaari kang pumili sa pagitan ng petsang ito at ng buong serye.",
         "editScopeLabel": "Ipatupad ang pagbabago sa",

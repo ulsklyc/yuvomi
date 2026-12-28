@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "重複至",
         "recurrenceUntilHint": "留空表示無限重複。",
         "recurrenceUntilBeforeStart": "重複結束日期不能早於該日期。",
+        "errorSeriesDayTaken": "該系列在那一天已有一頓餐食。請選擇其他日期。",
         "recurrenceBadge": "重複餐食",
         "recurrenceEditHint": "這頓餐食每週重複。刪除只會跳過這個日期。",
         "editScopeLabel": "應用更改到",

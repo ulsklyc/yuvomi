@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Repetir até",
         "recurrenceUntilHint": "Deixe vazio para repetir indefinidamente.",
         "recurrenceUntilBeforeStart": "O fim da repetição não pode ser anterior à data inicial.",
+        "errorSeriesDayTaken": "Esta série já tem uma refeição nesse dia. Escolha outro dia.",
         "recurrenceBadge": "Refeição recorrente",
         "recurrenceEditHint": "Esta refeição repete-se semanalmente. Ao apagar, apenas esta data é ignorada.",
         "editScopeLabel": "Aplicar alteração a",

@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Upprepa till",
         "recurrenceUntilHint": "Lämna tomt för att upprepa utan slut.",
         "recurrenceUntilBeforeStart": "Slutet på upprepningen kan inte vara före datumet.",
+        "errorSeriesDayTaken": "Den här serien har redan en måltid den dagen. Välj en annan dag.",
         "recurrenceBadge": "Återkommande måltid",
         "recurrenceEditHint": "Den här måltiden upprepas varje vecka. Om du tar bort den hoppas bara detta datum över.",
         "editScopeLabel": "Tillämpa ändring på",

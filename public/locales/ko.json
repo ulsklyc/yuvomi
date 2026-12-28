@@ -1052,6 +1052,7 @@
         "recurrenceUntilLabel": "반복 종료일",
         "recurrenceUntilHint": "무기한 반복하려면 비워 두세요.",
         "recurrenceUntilBeforeStart": "반복 종료일은 날짜보다 이전일 수 없습니다.",
+        "errorSeriesDayTaken": "그날에는 이미 이 반복 식사가 있습니다. 다른 날을 선택하세요.",
         "recurrenceBadge": "반복 식사",
         "recurrenceEditHint": "이 식사는 매주 반복됩니다. 삭제하면 이 날짜만 건너뜁니다.",
         "editScopeLabel": "변경 적용 대상",

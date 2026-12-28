@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Ismétlés eddig",
         "recurrenceUntilHint": "Hagyd üresen a végtelen ismétléshez.",
         "recurrenceUntilBeforeStart": "Az ismétlés vége nem lehet korábbi a dátumnál.",
+        "errorSeriesDayTaken": "Ennek a sorozatnak azon a napon már van étkezése. Válasszon másik napot.",
         "recurrenceBadge": "Ismétlődő étel",
         "recurrenceEditHint": "Ez az étel hetente ismétlődik. A törlés csak ezt a dátumot hagyja ki.",
         "editScopeLabel": "Módosítás alkalmazása erre",

@@ -1212,6 +1212,7 @@
         "recurrenceUntilLabel": "Powtarzaj do",
         "recurrenceUntilHint": "Pozostaw puste, aby powtarzać bez końca.",
         "recurrenceUntilBeforeStart": "Koniec powtarzania nie może być wcześniejszy niż data.",
+        "errorSeriesDayTaken": "Ta seria ma już posiłek w tym dniu. Wybierz inny dzień.",
         "recurrenceBadge": "Posiłek cykliczny",
         "recurrenceEditHint": "Ten posiłek powtarza się co tydzień. Usunięcie pomija tylko tę datę.",
         "editScopeLabel": "Zastosuj zmianę do",

@@ -1052,6 +1052,7 @@
         "recurrenceUntilLabel": "تکرار تا",
         "recurrenceUntilHint": "برای تکرار نامحدود خالی بگذارید.",
         "recurrenceUntilBeforeStart": "پایان تکرار نمی‌تواند پیش از تاریخ باشد.",
+        "errorSeriesDayTaken": "این مجموعه در آن روز از قبل یک وعده دارد. روز دیگری را انتخاب کنید.",
         "recurrenceBadge": "وعده تکرارشونده",
         "recurrenceEditHint": "این وعده هر هفته تکرار می‌شود. حذف فقط این تاریخ را نادیده می‌گیرد.",
         "editScopeLabel": "اعمال تغییر بر",

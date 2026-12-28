@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Herhalen tot",
         "recurrenceUntilHint": "Laat leeg om onbeperkt te herhalen.",
         "recurrenceUntilBeforeStart": "Het einde van de herhaling mag niet voor de datum liggen.",
+        "errorSeriesDayTaken": "Deze reeks heeft die dag al een maaltijd. Kies een andere dag.",
         "recurrenceBadge": "Terugkerende maaltijd",
         "recurrenceEditHint": "Deze maaltijd wordt wekelijks herhaald. Verwijderen slaat alleen deze datum over.",
         "editScopeLabel": "Wijziging toepassen op",

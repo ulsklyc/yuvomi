@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Lặp lại đến",
         "recurrenceUntilHint": "Để trống để lặp lại vô thời hạn.",
         "recurrenceUntilBeforeStart": "Ngày kết thúc lặp lại không được trước ngày này.",
+        "errorSeriesDayTaken": "Chuỗi này đã có một bữa ăn vào ngày đó. Hãy chọn ngày khác.",
         "recurrenceBadge": "Bữa ăn lặp lại",
         "recurrenceEditHint": "Bữa ăn này lặp lại hằng tuần. Xóa sẽ chỉ bỏ qua ngày này.",
         "editScopeLabel": "Áp dụng thay đổi cho",

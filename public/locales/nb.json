@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Gjenta til",
         "recurrenceUntilHint": "La det stå tomt for å gjenta på ubestemt tid.",
         "recurrenceUntilBeforeStart": "Sluttdatoen for gjentakelse kan ikke være før datoen.",
+        "errorSeriesDayTaken": "Denne serien har allerede et måltid den dagen. Velg en annen dag.",
         "recurrenceBadge": "Gjentakende måltid",
         "recurrenceEditHint": "Dette måltidet gjentas ukentlig. Ved redigering eller sletting kan du velge mellom denne datoen og hele serien.",
         "editScopeLabel": "Bruk endring på",

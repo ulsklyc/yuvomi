@@ -1052,6 +1052,7 @@
         "recurrenceUntilLabel": "Wiederholen bis",
         "recurrenceUntilHint": "Leer lassen, damit die Serie unbegrenzt läuft.",
         "recurrenceUntilBeforeStart": "Das Wiederholungs-Ende darf nicht vor dem Datum liegen.",
+        "errorSeriesDayTaken": "An diesem Tag steht schon eine Mahlzeit dieser Serie. Wähle einen anderen Tag.",
         "recurrenceBadge": "Wiederkehrende Mahlzeit",
         "recurrenceEditHint": "Diese Mahlzeit wiederholt sich wöchentlich. Beim Bearbeiten und Löschen kannst du zwischen diesem Datum und der ganzen Serie wählen.",
         "editScopeLabel": "Änderung anwenden auf",

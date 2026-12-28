@@ -1052,6 +1052,7 @@
         "recurrenceUntilLabel": "Ulangi sampai",
         "recurrenceUntilHint": "Kosongkan untuk mengulang tanpa batas.",
         "recurrenceUntilBeforeStart": "Akhir pengulangan tidak boleh sebelum tanggalnya.",
+        "errorSeriesDayTaken": "Seri ini sudah punya makanan pada hari itu. Pilih hari lain.",
         "recurrenceBadge": "Makanan berulang",
         "recurrenceEditHint": "Makanan ini berulang setiap minggu. Menghapus hanya melewati tanggal ini.",
         "editScopeLabel": "Terapkan perubahan ke",

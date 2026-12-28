@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Ripeti fino al",
         "recurrenceUntilHint": "Lascia vuoto per ripetere all'infinito.",
         "recurrenceUntilBeforeStart": "La fine della ripetizione non può precedere la data.",
+        "errorSeriesDayTaken": "Questa serie ha già un pasto in quel giorno. Scegli un altro giorno.",
         "recurrenceBadge": "Pasto ricorrente",
         "recurrenceEditHint": "Questo pasto si ripete ogni settimana. Quando lo modifichi o lo elimini, puoi scegliere tra questa data e l'intera serie.",
         "editScopeLabel": "Applica modifica a",

@@ -1116,6 +1116,7 @@
         "recurrenceUntilLabel": "Opakovat do",
         "recurrenceUntilHint": "Nechte prázdné pro opakování bez konce.",
         "recurrenceUntilBeforeStart": "Konec opakování nesmí být před datem.",
+        "errorSeriesDayTaken": "V tento den už je jídlo z této série. Vyberte jiný den.",
         "recurrenceBadge": "Opakované jídlo",
         "recurrenceEditHint": "Toto jídlo se opakuje každý týden. Smazání tohoto záznamu přeskočí jen toto datum.",
         "editScopeLabel": "Použít změnu na",

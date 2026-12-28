@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Şu tarihe kadar tekrarla",
         "recurrenceUntilHint": "Sınırsız tekrar için boş bırakın.",
         "recurrenceUntilBeforeStart": "Tekrarın bitişi tarihten önce olamaz.",
+        "errorSeriesDayTaken": "Bu serinin o gün zaten bir öğünü var. Başka bir gün seçin.",
         "recurrenceBadge": "Tekrarlanan öğün",
         "recurrenceEditHint": "Bu öğün haftalık tekrarlanır. Silmek yalnızca bu tarihi atlar.",
         "editScopeLabel": "Değişikliği uygula",

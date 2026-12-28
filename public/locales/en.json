@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "Repeat until",
         "recurrenceUntilHint": "Leave empty to repeat indefinitely.",
         "recurrenceUntilBeforeStart": "The repeat end cannot be before the date.",
+        "errorSeriesDayTaken": "This series already has a meal on that day. Choose another day.",
         "recurrenceBadge": "Recurring meal",
         "recurrenceEditHint": "This meal repeats weekly. When editing or deleting you can choose between this date and the whole series.",
         "editScopeLabel": "Apply change to",

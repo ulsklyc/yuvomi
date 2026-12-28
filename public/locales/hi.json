@@ -1033,6 +1033,7 @@
         "recurrenceUntilLabel": "इस तारीख तक दोहराएँ",
         "recurrenceUntilHint": "असीमित दोहराव के लिए खाली छोड़ें।",
         "recurrenceUntilBeforeStart": "दोहराव का अंत तारीख से पहले नहीं हो सकता।",
+        "errorSeriesDayTaken": "इस शृंखला का उस दिन पहले से एक भोजन है। कोई दूसरा दिन चुनें।",
         "recurrenceBadge": "दोहराया जाने वाला भोजन",
         "recurrenceEditHint": "यह भोजन हर सप्ताह दोहरता है। इसे हटाने से केवल यह तारीख छोड़ी जाएगी।",
         "editScopeLabel": "परिवर्तन लागू करें",
