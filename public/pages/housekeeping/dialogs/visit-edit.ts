@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { openModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
@@ -131,7 +131,7 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
         event.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const form = event.currentTarget as HTMLFormElement;
         const fields = form.elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;

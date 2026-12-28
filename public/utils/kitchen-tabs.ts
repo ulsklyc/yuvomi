@@ -1,5 +1,7 @@
 import { t } from '/i18n.js';
 import { api } from '/api.js';
+import { peekModules } from '/shell/modules.ts';
+import { peekNavigation } from '/shell/navigation.ts';
 import { renderSubTabs, selectSubTab, setSubTabBadge, scrollActiveSubTabIntoView } from '/utils/sub-tabs.ts';
 import { navigationFrom } from '/utils/view-transition.ts';
 import { MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
@@ -42,16 +44,16 @@ const TABS = () => [
   { route: '/recipes',  labelKey: 'nav.recipes'  },
   { route: '/shopping', labelKey: 'nav.shopping' },
   { route: '/pantry',   labelKey: 'nav.pantry'   },
-].filter(({ route }) => !window.yuvomi?.isModuleDisabled(route.slice(1)));
+].filter(({ route }) => !peekModules()?.isModuleDisabled(route.slice(1)));
 
 export function getLastKitchenRoute(): string {
   try {
     const stored = sessionStorage.getItem(KITCHEN_STORAGE_KEY) as string;
-    if (KITCHEN_ROUTES.includes(stored) && !window.yuvomi?.isModuleDisabled(stored.slice(1))) {
+    if (KITCHEN_ROUTES.includes(stored) && !peekModules()?.isModuleDisabled(stored.slice(1))) {
       return stored;
     }
   } catch { /* ignore */ }
-  const first = ['meals', 'recipes', 'shopping', 'pantry'].find((m) => !window.yuvomi?.isModuleDisabled(m));
+  const first = ['meals', 'recipes', 'shopping', 'pantry'].find((m) => !peekModules()?.isModuleDisabled(m));
   return first ? `/${first}` : '/meals';
 }
 
@@ -261,7 +263,7 @@ function syncToLocation(): void {
 function onTabChosen(route: string): void {
   // Abgelehnt loest das Promise sofort auf, angenommen nach dem Render - beide
   // Male steht danach fest, wo die App ist.
-  Promise.resolve(window.yuvomi?.navigate(route)).finally(syncToLocation);
+  Promise.resolve(peekNavigation()?.navigate(route)).finally(syncToLocation);
 }
 
 export function renderKitchenTabsBar(container: HTMLElement, activeRoute: string): HTMLElement {

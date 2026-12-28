@@ -4,7 +4,7 @@
  */
 
 import { accountKey } from '/utils/account-storage.ts';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filter-sheet.ts';
 // See the note on this import in ./reminders.ts.

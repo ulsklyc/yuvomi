@@ -11,7 +11,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import { offerUndo } from '/utils/undo-delete.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { nowDateTimeValue, zonedDateKey } from '/shared/timezone.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { computeDueDoses, computeAdherence, medicationCurrentOn, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
