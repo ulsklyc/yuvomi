@@ -683,6 +683,7 @@ async function assistentMitVorschau(entscheidungen) {
 test('Import uebernehmen sperrt seinen Knopf fuer die Dauer der Anfrage, ein Fehler gibt ihn frei', async () => {
   zustand();
   const { d } = await assistentMitVorschau([['papier', [2]]]);
+  /** @type {string[]} */
   const stand = [];
   globalThis.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
   try {
