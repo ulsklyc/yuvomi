@@ -6829,6 +6829,8 @@
         "takenNothing": "“{{name}}”已经没有剩余。",
         "parkedStepDropped": "你对“{{name}}”的更改未能确认。请检查库存。",
         "parkedStepsDropped": "你对{{names}}的更改未能确认。请检查库存。",
+        "parkedStepUnclear": "不确定你对“{{name}}”的更改是否已应用。请检查库存。",
+        "parkedStepsUnclear": "不确定你对{{names}}的更改是否已应用。请检查库存。",
         "stepDropped": "你对“{{name}}”的更改未能确认。请检查库存。",
         "toShoppingAll": "全部加入购物清单",
         "bulkPillLabel": "{{count}} 件商品即将用完",

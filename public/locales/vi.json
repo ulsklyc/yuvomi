@@ -6829,6 +6829,8 @@
         "takenNothing": "\"{{name}}\" không còn gì để lấy.",
         "parkedStepDropped": "Thay đổi của bạn với \"{{name}}\" chưa được xác nhận. Vui lòng kiểm tra tồn kho.",
         "parkedStepsDropped": "Các thay đổi của bạn với {{names}} chưa được xác nhận. Vui lòng kiểm tra tồn kho.",
+        "parkedStepUnclear": "Không rõ liệu thay đổi của bạn với \"{{name}}\" đã được áp dụng hay chưa. Vui lòng kiểm tra tồn kho.",
+        "parkedStepsUnclear": "Không rõ liệu các thay đổi của bạn với {{names}} đã được áp dụng hay chưa. Vui lòng kiểm tra tồn kho.",
         "stepDropped": "Thay đổi của bạn với \"{{name}}\" chưa được xác nhận. Vui lòng kiểm tra tồn kho.",
         "toShoppingAll": "Tất cả vào danh sách mua sắm",
         "bulkPillLabel": "{{count}} mục sắp hết",

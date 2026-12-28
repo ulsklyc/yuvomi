@@ -6997,6 +6997,8 @@
         "takenNothing": "Z „{{name}}“ už nic nezbylo.",
         "parkedStepDropped": "Vaši změnu u „{{name}}“ se nepodařilo potvrdit. Zkontrolujte prosím stav zásoby.",
         "parkedStepsDropped": "Vaše změny u položek {{names}} se nepodařilo potvrdit. Zkontrolujte prosím stav zásob.",
+        "parkedStepUnclear": "Není jasné, zda se vaše změna u „{{name}}“ projevila. Zkontrolujte prosím stav zásoby.",
+        "parkedStepsUnclear": "Není jasné, zda se vaše změny u položek {{names}} projevily. Zkontrolujte prosím stav zásob.",
         "stepDropped": "Vaši změnu u „{{name}}“ se nepodařilo potvrdit. Zkontrolujte prosím stav zásoby.",
         "toShoppingAll": "Vše na nákupní seznam",
         "bulkPillLabel": "{{count}} položek téměř došlo",
