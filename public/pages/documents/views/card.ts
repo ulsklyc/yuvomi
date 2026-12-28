@@ -70,7 +70,7 @@ function renderDocIconSlot(doc: FamilyDocument): Markup {
   if (!dms && !documentThumbKind(doc)) return icon;
   const glyph = html`<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
   if (!dms) return glyph;
-  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" hidden>`;
+  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" data-thumb-pending>`;
 }
 
 /* Der Rahmen eines Vorschaubilds, in Zeile (42px-Kachel) und Karte (grosse
@@ -160,13 +160,15 @@ export function fileTypeLabel(filename: string | null | undefined): string {
   return ext ? ext.toUpperCase() : '';
 }
 
+// Bis dahin traegt das Bild `data-thumb-pending`, nie `hidden`: ein lazy-Bild
+// ohne Flaeche kommt nie in Bildnaehe, und Chromium laedt es nie (#4089).
 // Zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
 // Cache-Fall ab, in dem das Bild schon vor dem Listener-Bind fertig geladen ist.
 export function wireThumbnails(root: ParentNode): void {
   root.querySelectorAll<HTMLImageElement>('img[data-thumb]').forEach((img) => {
     const reveal = () => {
       if (!img.naturalWidth) { img.remove(); return; }
-      img.hidden = false;
+      img.removeAttribute('data-thumb-pending');
       img.parentElement?.querySelector('[data-thumb-icon]')?.setAttribute('hidden', '');
       // Erst wenn ein Thumbnail steht, signalisiert der Icon-Slot per Cursor/Hover,
       // dass er (wie die ganze Karte) den Viewer öffnet. data-thumb-clickable grenzt
