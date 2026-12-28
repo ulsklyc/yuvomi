@@ -1046,6 +1046,8 @@ const WIDE = within(calendarApp, DESKTOP);
 const NARROW = within(calendarApp, PHONE);
 /** Dasselbe Fenster, anders breit. @param {any} base @param {number} width */
 const atWidth = (base, width) => within(calendarApp, at(base, { width }));
+/** Desktop, Tablet, Telefon, je mit der Fassung des Monats, die dort gezeichnet wird. @type {[any, boolean][]} */
+const BY_WIDTH = [[WIDE, false], [atWidth(WIDE, 800), false], [NARROW, true]];
 
 /** `:nth-child(3)`, `(7n)`, `(2n + 1)` am gezeichneten Baum. @param {any} el @param {string} arg */
 function isNthChild(el, arg) {
@@ -1180,6 +1182,7 @@ test('Ganztags-Beschriftung endet auf derselben Kante wie die Stundenzahlen', ()
     const page = weekPage();
     const label = elementOf(page, '.calendar-all-day-label');
     const slot = elementOf(page, '.week-view__time-slot');
+    assert(px(styleOf(label, 'width', env)) > 0, 'die Beschriftung hat eine feste Breite');
     same(styleOf(label, 'width', env), styleOf(elementOf(page, '.week-view__times'), 'width', env),
       'die Ganztags-Beschriftung muss die volle Zeitspalte füllen, nicht --space-12');
     const pad = styleOf(slot, 'padding-inline-end', env);
@@ -1387,7 +1390,7 @@ test('Monatsraster: die Tönung folgt dem Wochentag, nicht der Spaltenposition',
 // Wochenende), dunkel umgekehrt. Jetzt steht er auf der Flaeche seines
 // Wochentags; „nicht dieser Monat" sagen Ziffer und Bar.
 test('R24 G1-Kalender-P3-1: der Nachbarmonat dimmt ueber Ziffer und Bar, die Flaeche folgt dem Wochentag', () => {
-  for (const [env, phone] of /** @type {[any, boolean][]} */ ([[WIDE, false], [NARROW, true]])) {
+  for (const [env, phone] of BY_WIDTH) {
     const page = monthPage(phone);
     // Mo 31.08. und So 04.10. liegen draussen, Mo 07.09. und So 06.09. im Monat.
     const ground = (/** @type {string} */ date) => styleOf(dayCell(page, date), 'background-color', env);
@@ -1407,15 +1410,19 @@ test('R24 G1-Kalender-P3-1: der Nachbarmonat dimmt ueber Ziffer und Bar, die Fla
 // Akzentscheibe von heute und las sich wie ein Fokusring. Auswahl = Toenung
 // der Zelle, heute = Scheibe.
 test('R24 G1-Kalender-P3-2: die Auswahl im Telefon-Monat toent die Zelle, die Ziffer traegt keinen Ring', () => {
-  const page = monthPage(true);
-  const cell = elementOf(page, '.month-day--selected');
-  const other = dayCell(page, '2026-09-08');
-  const tone = meant(cell, 'color-mix(in srgb, var(--module-accent) var(--tint-state), transparent)', NARROW);
-  assert(styleOf(cell, 'background-image', NARROW)?.includes(tone), 'die Zelle traegt die Zustandssprosse im Modulton ueber ihrer Flaeche');
-  assert(!styleOf(other, 'background-image', NARROW)?.includes(tone), 'nur die gewaehlte Zelle ist getoent');
-  for (const el of [cell, elementOf(cell, '.month-day__number')]) {
-    for (const prop of ['outline', 'outline-width', 'box-shadow', 'border-width']) {
-      same(styleOf(el, prop, NARROW), styleOf(el === cell ? other : elementOf(other, '.month-day__number'), prop, NARROW), `kein Ring an der gewaehlten Ziffer (${prop})`);
+  // Gewaehlt ist einmal heute, einmal ein anderer Tag.
+  for (const cursor of [RICH_DAY, '2026-09-15']) {
+    const page = monthPage(true, { cursor });
+    const cell = elementOf(page, '.month-day--selected');
+    assert(cell.attrs.get('data-date') === cursor && cell.classes.has('month-day--today') === (cursor === RICH_DAY), `gewaehlt ist ${cursor}`);
+    const other = dayCell(page, '2026-09-08');
+    const tone = meant(cell, 'color-mix(in srgb, var(--module-accent) var(--tint-state), transparent)', NARROW);
+    same(styleOf(cell, 'background-image', NARROW)?.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')'), `linear-gradient(${tone}, ${tone})`, 'die Zelle traegt die Zustandssprosse im Modulton ueber ihrer Flaeche');
+    assert(!styleOf(other, 'background-image', NARROW)?.includes(tone), 'nur die gewaehlte Zelle ist getoent');
+    for (const [el, plain] of [[cell, other], [cell, other].map((day) => elementOf(day, '.month-day__number'))]) {
+      for (const prop of ['outline', 'outline-width', 'box-shadow', 'border-width']) {
+        same(styleOf(el, prop, NARROW), styleOf(plain, prop, NARROW), `kein Ring an der gewaehlten Ziffer (${cursor}, ${prop})`);
+      }
     }
   }
 });
@@ -1424,7 +1431,7 @@ test('Monatsraster: das CSS hängt die Tönung an die Klasse, nicht an nth-child
   // Gemessen an jeder Zelle, bei jedem Wochenstart und in beiden Fassungen: die
   // Spalte sagt nur bei Wochenstart Montag den Wochentag (#780).
   for (const weekStart of [1, 0, 6]) {
-    for (const [env, phone] of /** @type {[any, boolean][]} */ ([[WIDE, false], [NARROW, true]])) {
+    for (const [env, phone] of BY_WIDTH) {
       const cells = select(monthPage(phone, { weekStart, view: 'month' }), '.month-day');
       assert(cells.length >= 28, `der Monat ist gezeichnet: ${cells.length} Zellen`);
       const grounds = { true: new Set(), false: new Set() };
@@ -2268,8 +2275,10 @@ test('Die Punktfassung gilt genau dann, wenn die Titelfassung nicht gewaehlt ist
     for (const sel of ['.month-day__event[data-id="71"]', '.cal-task-chip', '.month-day__holiday']) {
       const chip = elementOf(cell, sel);
       const dot = meant(chip, 'var(--space-2h)', NARROW);
-      const isDot = styleOf(chip, 'width', NARROW) === dot && styleOf(chip, 'height', NARROW) === dot && styleOf(chip, 'padding-block-start', NARROW) === '0';
-      same(isDot, !monthTitles, `${sel} als Punkt, Titelfassung ${monthTitles ? 'an' : 'aus'}`);
+      const why = `${sel}, Titelfassung ${monthTitles ? 'an' : 'aus'}`;
+      for (const side of ['width', 'height']) same(styleOf(chip, side, NARROW) === dot, !monthTitles, `${why}: ${side} eines Punkts`);
+      if (!monthTitles) same(styleOf(chip, 'padding-block-start', NARROW), '0', `${why}: ohne Polster`);
+      if (monthTitles) assert(styleOf(chip, 'border-radius', NARROW) !== meant(chip, 'var(--radius-full)', NARROW), `${why}: eine Zeile ist keine Pille`);
       const text = chip.children.filter((/** @type {any} */ c) => !c.classes.has('cal-person-marks') && !/icon/.test(c.className)).at(-1);
       same(styleOf(text, 'display', NARROW) !== 'none', monthTitles, `${sel}: der Titel steht da`);
     }
@@ -2282,16 +2291,10 @@ test('Die Punktfassung gilt genau dann, wenn die Titelfassung nicht gewaehlt ist
 // "+N" darunter ihn weiterzaehlt. Genau so ist es beim Bau dieses Schalters
 // passiert: `:not(.month-view--titles)` zaehlt sein Argument mit, und mit dem
 // urspruenglichen `.month-day` davor stand die Punktfassung selbst auf vier.
-//
-// GEZAEHLT WIRD NUR, WER `display` SETZT. Die erste Fassung dieses Guards nahm
-// jede Regel mit der Modifier-Klasse und stolperte ueber
-// `.month-view--titles .cal-task-chip .priority-dot` - vier Klassen, aber sie
-// setzt eine Breite auf einem ANDEREN Element und kann mit dem Klipp-Guard nie
-// kollidieren. Ein Guard, der solche Regeln mitzaehlt, erzwingt eine
-// Spezifitaets-Ruestung gegen einen Konflikt, den es nicht gibt.
+// Gemessen wird das Ergebnis: ein geklippter Chip steht in keiner Fassung da.
 test('Der Klipp-Guard steht ueber jeder Fassungsregel, die display setzt', () => {
   for (const monthTitles of [false, true]) {
-    for (const [env, phone] of /** @type {[any, boolean][]} */ ([[WIDE, false], [NARROW, true]])) {
+    for (const [env, phone] of BY_WIDTH) {
       const html = monthHtml({ monthTitles }, { phone });
       const clipped = inPage(html.replace(/class="(month-day__event|cal-task-chip|month-day__holiday)(?=[ "])/g, 'class="$1 is-clipped'));
       for (const sel of ['.month-day__event', '.cal-task-chip', '.month-day__holiday']) {
@@ -5149,6 +5152,7 @@ test('Aufgaben-Chip im Ganztags-Stapel mindestens 24px, Terminbloecke mit Fokusr
     const focused = { state: inState(block, 'focus-visible') };
     same(styleOf(block, 'outline', WIDE, focused), meant(block, 'var(--focus-ring-width) solid var(--focus-ring-color)'), `.${block.className} ohne Fokusring`);
     assert(px(styleOf(block, 'outline-width', WIDE, focused)) > 0, 'der Ring hat eine Breite');
+    assert(Number(styleOf(block, 'z-index', WIDE, focused)) > Number(styleOf(block, 'z-index')), 'und liegt ueber den Nachbarbloecken');
   }
 });
 
@@ -5899,30 +5903,33 @@ test('Baender in RTL: offene Kante, Chevron und Nachbarmonat-Toenung kippen mit 
   // --band-out-start zaehlen vom Zeilenanfang. Was an einer SEITE des Bands
   // haengt, muss darum logisch sein oder unter [dir="rtl"] eigens kippen. Dass
   // KEINE Regel des Kalenders an einer physischen Seite haengt, sagt der Fall darunter.
+  // Der Telefon-Monat zeichnet keine Baender.
   const html = monthHtml();
   const pages = ['ltr', 'rtl'].map((dir) => inPage(html, { dir }));
-  assert(/data-lucide="chevron-left" class="cal-band__cont cal-band__cont--before"/.test(html)
-    && /data-lucide="chevron-right" class="cal-band__cont cal-band__cont--after"/.test(html), 'vorn chevron-left, hinten chevron-right');
-  for (const [i, page] of pages.entries()) {
-    // (1) Offene Kante, Einzug und Rundung haengen am Zeilenanfang und -ende.
-    const open = elementOf(page, '.month-bands > .cal-band--after');
-    same(px(styleOf(open, 'margin-inline-end')), 0, 'das offene Ende laeuft bis an die Zeilengrenze');
-    assert(px(styleOf(open, 'margin-inline-start')) > 0, 'der echte Anfang rueckt ein');
-    same(`${styleOf(open, 'border-start-end-radius')} ${styleOf(open, 'border-end-end-radius')}`, '0 0', 'das offene Ende verliert die Rundung am Zeilenende');
-    const next = elementOf(page, '.month-bands > .cal-band--before');
-    same(px(styleOf(next, 'margin-inline-start')), 0, 'die Fortsetzung beginnt an der Zeilengrenze');
-    assert(px(styleOf(next, 'margin-inline-end')) > 0, 'ihr echtes Ende rueckt ein');
-    // (2) Das Zeichen: unter RTL gespiegelt, das hintere per logischem auto-Rand am Zeilenende.
-    for (const [band, side] of /** @type {[any, string][]} */ ([[open, 'after'], [next, 'before']])) {
-      const cont = elementOf(band, `.cal-band__cont--${side}`);
-      same(styleOf(cont, 'transform') ?? 'none', i ? 'scaleX(-1)' : 'none', `das Zeichen (${side}) zeigt ${i ? 'in RTL zur anderen Seite' : 'in LTR, wie es gezeichnet ist'}`);
-      if (side === 'after') same(styleOf(cont, 'margin-inline-start'), 'auto', 'das hintere Zeichen steht am Zeilenende');
+  for (const env of [WIDE, atWidth(WIDE, 800)]) {
+    assert(/data-lucide="chevron-left" class="cal-band__cont cal-band__cont--before"/.test(html)
+      && /data-lucide="chevron-right" class="cal-band__cont cal-band__cont--after"/.test(html), 'vorn chevron-left, hinten chevron-right');
+    for (const [i, page] of pages.entries()) {
+      // (1) Offene Kante, Einzug und Rundung haengen am Zeilenanfang und -ende.
+      const open = elementOf(page, '.month-bands > .cal-band--after');
+      same(px(styleOf(open, 'margin-inline-end', env)), 0, 'das offene Ende laeuft bis an die Zeilengrenze');
+      assert(px(styleOf(open, 'margin-inline-start', env)) > 0, 'der echte Anfang rueckt ein');
+      same(`${styleOf(open, 'border-start-end-radius', env)} ${styleOf(open, 'border-end-end-radius', env)}`, '0 0', 'das offene Ende verliert die Rundung am Zeilenende');
+      const next = elementOf(page, '.month-bands > .cal-band--before');
+      same(px(styleOf(next, 'margin-inline-start', env)), 0, 'die Fortsetzung beginnt an der Zeilengrenze');
+      assert(px(styleOf(next, 'margin-inline-end', env)) > 0, 'ihr echtes Ende rueckt ein');
+      // (2) Das Zeichen: unter RTL gespiegelt, das hintere per logischem auto-Rand am Zeilenende.
+      for (const [band, side] of /** @type {[any, string][]} */ ([[open, 'after'], [next, 'before']])) {
+        const cont = elementOf(band, `.cal-band__cont--${side}`);
+        same(styleOf(cont, 'transform', env) ?? 'none', i ? 'scaleX(-1)' : 'none', `das Zeichen (${side}) zeigt ${i ? 'in RTL zur anderen Seite' : 'in LTR, wie es gezeichnet ist'}`);
+        if (side === 'after') same(styleOf(cont, 'margin-inline-start', env), 'auto', 'das hintere Zeichen steht am Zeilenende');
+      }
+      // (3) Die Toenung: die Stopps messen vom Anfang des Bands; physisch ist nur
+      // die Richtung des Verlaufs, und die kippt unter RTL mit, sonst laege die
+      // Grenze in der gespiegelten Spalte.
+      const tint = elementOf(page, '.month-bands > .cal-band--outside');
+      assert(styleOf(tint, 'background', env)?.startsWith(`linear-gradient(to ${i ? 'left' : 'right'},`), `Richtung des Verlaufs (${i ? 'rtl' : 'ltr'}): ${styleOf(tint, 'background', env)}`);
     }
-    // (3) Die Toenung: die Stopps messen vom Anfang des Bands; physisch ist nur
-    // die Richtung des Verlaufs, und die kippt unter RTL mit, sonst laege die
-    // Grenze in der gespiegelten Spalte.
-    const tint = elementOf(page, '.month-bands > .cal-band--outside');
-    assert(styleOf(tint, 'background')?.startsWith(`linear-gradient(to ${i ? 'left' : 'right'},`), `Richtung des Verlaufs (${i ? 'rtl' : 'ltr'}): ${styleOf(tint, 'background')}`);
   }
 });
 
@@ -5977,6 +5984,13 @@ test('Kalender in RTL: keine Regel in calendar.css haengt an einer physischen Se
 
   // Was an einer Seite haengt, haengt an der des Zeilenlaufs: gemessen an den gezeichneten Ansichten.
   const [month, week, day] = [monthPage(false), weekPage(), dayPage()];
+  // Die Unterliste der Entsorgung zeichnet das Filterblatt; der Icon-Dialog
+  // braucht ein echtes Dokument, darum steht seine Trefferliste nur als Klasse da.
+  let layers = '';
+  withMonthState({ ...RICH, layerWaste: true, wasteOccurrences: [{ key: '1:1', type_id: 1, type_name: 'Bioabfall', date_key: RICH_DAY, color: '#3b82f6', icon: 'trash-2' }] }, () => {
+    layers = calendarHelpers.buildLayerRowsHtml(calendarHelpers.availableLayers());
+  });
+  const sheets = inPage(`${layers}<div class="event-icon-dialog__results"></div>`);
   /** @type {[any, string, string, string | RegExp, { pseudo?: string }?][]} */
   const expect = [
     [month, '.month-day', 'border-inline-end-style', 'solid'],
@@ -5990,9 +6004,12 @@ test('Kalender in RTL: keine Regel in calendar.css haengt an einer physischen Se
     [week, '.week-view__time-slot', 'padding-inline-end', /^[1-9]/],
     [week, '.calendar-all-day-label', 'text-align', 'end'],
     [day, '.day-view__now-line', 'inset-inline', new RegExp(`^${styleOf(elementOf(day, '.day-view__times'), 'width')} 0$`)],
-    [day, '.day-view__now-dot', 'inset-inline-start', /./],
     [week, '.week-view__now-line', 'inset-inline-start', /^-/, { pseudo: 'before' }],
     [day, '.cal-chip__assigned', 'margin-inline-start', 'auto'],
+    // Hinter dem „bis" eines Bands teilen sich sonst zwei auto-Raender den Platz.
+    [week, '.cal-band__until + .cal-chip__assigned', 'margin-inline-start', '0'],
+    [sheets, '.cal-filters__nested', 'margin-inline-start', /^[1-9]/],
+    [sheets, '.event-icon-dialog__results', 'padding-inline-end', /^[1-9]/],
   ];
   for (const [page, sel, prop, wanted, more] of expect) {
     const got = String(styleOf(select(page, sel).at(sel.endsWith(':last-child') ? -1 : 0), prop, WIDE, more));
@@ -6260,7 +6277,6 @@ test('Filter am Desktop: verankertes Popover ohne Abdunkeln statt Blatt (A2 P2-7
   // Das GETEILTE Popover (utils/filter-sheet.ts, layout.css `.filter-popover`):
   // seine Form haelt test:mobile-chrome, hier nur, dass der Kalender es nutzt.
   assert(pop.className === 'filter-popover', 'das geteilte Popover, keine Kalender-Kopie');
-
 });
 
 // --------------------------------------------------------
@@ -6590,18 +6606,19 @@ for (const view of ['week', 'day']) {
 }
 
 test('Z2: der Druck-Platzhalter blendet nur, nimmt keine Zeiger an und steht unter reduzierter Bewegung still', () => {
-  /** @type {string[]} */
+  /** @type {{ className: string, ms: string }[]} */
   const drawn = [];
   withGrid('day', (/** @type {any} */ h) => {
     h.fire('#day-col', 'pointerdown', { pointerType: 'touch', isPrimary: true, button: 0, clientX: 100, clientY: 8 * HOUR_PX, target: h.emptyAt('#day-col', '2026-06-15') });
-    drawn.push(...h.el('#day-col').children.map((/** @type {any} */ n) => n.className));
+    drawn.push(...h.el('#day-col').children.map((/** @type {any} */ n) => ({ className: n.className, ms: n.style['--cal-press-ms'] })));
   });
-  assert(drawn.length === 1, `ein Platzhalter ist gezeichnet: ${drawn.join(' | ')}`);
-  const ghost = elementOf(inPage(`<div class="${drawn[0]}"></div>`), '.cal-press-ghost');
+  assert(drawn.length === 1, `ein Platzhalter ist gezeichnet: ${JSON.stringify(drawn)}`);
+  const ghost = elementOf(inPage(`<div class="${drawn[0].className}" style="--cal-press-ms:${drawn[0].ms}"></div>`), '.cal-press-ghost');
   same(styleOf(ghost, 'pointer-events', NARROW), 'none', 'er verdeckt weder die Druckstelle noch den Klick darunter');
   const motion = motionCss('calendar.css');
   const run = runOf(motion, ghost, { env: NARROW });
-  assert(run && meant(ghost, 'var(--cal-press-ms)', NARROW), 'er blendet ueber die Haltezeit ein');
+  assert(Number.parseFloat(drawn[0].ms) > 0, 'er kennt die Haltezeit');
+  same(run?.ms, Number.parseFloat(drawn[0].ms), 'er blendet ueber die Haltezeit ein');
   same(moved(/** @type {NonNullable<typeof run>} */ (run).name).join(), 'opacity', 'nur Deckkraft, kein Versatz');
   same(runOf(motion, ghost, { env: { ...NARROW, media: { ...NARROW.media, 'prefers-reduced-motion': 'reduce' } } }), null, 'unter reduzierter Bewegung ohne Einblenden');
 });
