@@ -3868,6 +3868,7 @@
         "remoteErrorRedirect": "Le serveur renvoie vers une adresse non chiffrée (http). Yuvomi ne la suit pas, car le serveur est enregistré avec https.",
         "remoteErrorFailed": "La requête vers le serveur a échoué.",
         "caldavSyncCalendarUnreadable": "Un calendrier ou une liste n'a pas pu être lu. Le reste du compte a été synchronisé normalement.",
+        "caldavSyncNothingListed": "Le serveur n'a indiqué aucun calendrier ni aucune liste, alors que certains sont sélectionnés. Rien n'a été synchronisé.",
         "caldavErrorAccountChanged": "Le compte vient d’être modifié ailleurs. Veuillez enregistrer à nouveau.",
         "caldavErrorAccountGone": "Ce compte CalDAV n’existe plus.",
         "outlookErrorAccountGone": "Ce compte Outlook n’existe plus."

@@ -3044,13 +3044,34 @@ describe('CalDAV: how the last run ended stands at the account, per direction (#
     assert.equal(part.syncedAccounts, 1, 'the rest of the account went through');
     assert.deepEqual(events(d), ['caldav_sync_calendar_unreadable', null]);
     await syncReminders({ createClient: answers({ unreadable: LIST }) });
-    assert.deepEqual(reminders(d), ['caldav_sync_calendar_unreadable', null]);
+    assert.deepEqual(reminders(d), ['remote_http_status', { status: 500 }], 'the only list: nothing was read');
 
     const none = await sync({ createClient: answers({ listed: [] }) });
     assert.equal(none.syncedAccounts, 0);
-    assert.deepEqual(events(d), ['caldav_no_calendars', null]);
+    assert.deepEqual(events(d), ['caldav_sync_nothing_listed', null]);
     assert.equal((await syncReminders({ createClient: answers({ listed: [] }) })).syncedAccounts, 0);
-    assert.deepEqual(reminders(d), ['caldav_no_calendars', null]);
+    assert.deepEqual(reminders(d), ['caldav_sync_nothing_listed', null]);
+  }));
+
+  it('with every calendar unreadable the card names the error, not a part', () => withAccount(async (d) => {
+    const listing = answers();
+    const none = async () => ({ ...await listing(), fetchCalendarObjects: refuses(refusal(503)) });
+    await sync({ createClient: none });
+    assert.deepEqual(events(d), ['remote_http_status', { status: 503 }]);
+    await syncReminders({ createClient: none });
+    assert.deepEqual(reminders(d), ['remote_http_status', { status: 503 }]);
+  }));
+
+  it('a run that waited while the account got a new sign-in leaves its outcome alone', () => withAccount(async (d) => {
+    const old = async () => {
+      await updateAccount(d, 1, { password: 'new', createClient: answers() });
+      throw refusal(401);
+    };
+    assert.deepEqual((await sync({ createClient: old })).failedAccounts, []);
+    assert.deepEqual(events(d), [null, null]);
+    d.prepare("UPDATE caldav_accounts SET password = 'p'").run();
+    assert.deepEqual((await syncReminders({ createClient: old })).failedAccounts, []);
+    assert.deepEqual(reminders(d), [null, null]);
   }));
 
   it('switching everything off clears it, and so does a sign-in the server accepts', () => withAccount(async (d) => {

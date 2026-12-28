@@ -189,8 +189,11 @@ test('reminders: the card shows how the reminder run ended, not the calendar run
   const failed = (await sheet.see(card)).text;
   assert.ok(failed.includes(await sheet.t('settings.syncPartiallyFailed')) && failed.includes(await sheet.t('settings.remoteErrorStatus', { status: 503 })), failed);
   sheet.answer('POST /calendar/caldav/reminders/sync', { data: { success: true, failedAccounts: [{ id: 3, name: 'x', reason: 'remote_auth_failed' }] } });
+  sheet.answer('GET /calendar/caldav/reminders/status', { data: { accounts: [{ id: 3 }] } });
   await sheet.click('#reminders-sync-btn');
   assert.equal(await failedToast(), await sheet.t('settings.reminderSyncFailed'));
+  // The list is read again after the toast; the test ends once the card stands.
+  await sheet.until('the card has its new status', (sel, want) => document.querySelector(sel)?.textContent?.includes(want), card, await sheet.t('settings.connected'));
 });
 
 test('reminders: an account that does not answer says so on its own card; without accounts there is a second try', async () => {

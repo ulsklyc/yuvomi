@@ -587,6 +587,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // or the run failed on this server and not at the remote one.
   ['caldav_sync_failed', 'settings.caldavSyncFailed'],
   ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
+  ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],

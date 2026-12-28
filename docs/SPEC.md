@@ -2233,8 +2233,10 @@ How the last run of an account ended stands in `last_sync_error_*` (events) and 
 account and never clear each other's failure. Stored is the case, not the text of the server, which carries its
 address. `POST /caldav/sync` and `POST /caldav/reminders/sync` still answer 200 and name the accounts that failed
 in `failedAccounts`. A skipped run (no collection named) and a single unreadable calendar or list count as a
-failure; a clean run, switching every calendar or list of the direction off, or a new sign-in the server accepts
-clears it.
+failure; when every selected one fails, the error itself is kept. A clean run or a new sign-in the server accepts
+clears it, and so does the next run after every calendar or list of the direction was switched off. A run that
+still waited for the server while the account got another address or sign-in writes no outcome. A paired display
+or a scoped token gets the status without these fields.
 
 **UIDs of uploaded objects (`server/utils/own-uid.js`).** An entry created in Yuvomi goes up under
 `yuvomi-<kind>-<id>-<installation>@yuvomi.local`, with `<kind>` one of `task`, `item`, `event` and

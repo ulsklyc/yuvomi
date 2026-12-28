@@ -3868,6 +3868,7 @@
         "remoteErrorRedirect": "Sunucu şifrelenmemiş bir adrese (http) yönlendiriyor. Sunucu https ile girildiği için Yuvomi bu adrese gitmez.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
         "caldavSyncCalendarUnreadable": "Bir takvim veya liste okunamadı. Hesabın geri kalanı normal şekilde senkronize edildi.",
+        "caldavSyncNothingListed": "Bazıları seçili olmasına rağmen sunucu hiçbir takvim veya liste bildirmedi. Hiçbir şey senkronize edilmedi.",
         "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
         "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",
         "outlookErrorAccountGone": "Bu Outlook hesabı artık yok."

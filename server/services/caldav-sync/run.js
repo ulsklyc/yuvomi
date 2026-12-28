@@ -31,7 +31,7 @@ import {
   uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
-import { NOTHING_LISTED, PART_UNREADABLE, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -489,7 +489,9 @@ async function syncAccount(account, makeClient, inbound) {
   // fehlendes Objekt, dass es auf dem Server fort ist.
   let fetchedEveryCalendar = true;
   // Only a failed fetch counts for the card (#3530), not a calendar switched off during the run.
-  let calendarFetchFailed = false;
+  /** @type {unknown[]} */
+  const fetchErrors = [];
+  let fetchedCount = 0;
   // Ist der Kalender noch eingeschaltet (#2941)? Die Auswahl oben ist vor
   // dem Abruf gelesen; wer ihn währenddessen abwählt (womöglich samt
   // seiner Termine), bekommt sie nicht durch diesen Lauf zurück.
@@ -534,9 +536,10 @@ async function syncAccount(account, makeClient, inbound) {
     } catch (err) {
       log.error(`Failed to fetch calendar objects from ${selCal.calendar_name}:`, err.message);
       fetchedEveryCalendar = false;
-      calendarFetchFailed = true;
+      fetchErrors.push(err);
       continue;
     }
+    fetchedCount++;
     // Während des Abrufs abgewählt: wie ein nicht gelesener Kalender.
     if (!isStillSelected.get(account.id, selCal.calendar_url)) {
       log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
@@ -662,7 +665,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
   acc.changedCount += deletedCount;
 
-  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: calendarFetchFailed ? PART_UNREADABLE : null };
+  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: fetchFailureOf(fetchErrors, fetchedCount) };
 }
 
 /**

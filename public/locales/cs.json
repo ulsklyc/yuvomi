@@ -3990,6 +3990,7 @@
         "remoteErrorRedirect": "Server odkazuje na nešifrovanou adresu (http). Yuvomi ji nepoužije, protože server je zadán s https.",
         "remoteErrorFailed": "Požadavek na server selhal.",
         "caldavSyncCalendarUnreadable": "Jeden kalendář nebo seznam se nepodařilo načíst. Zbytek účtu se synchronizoval normálně.",
+        "caldavSyncNothingListed": "Server neuvedl žádné kalendáře ani seznamy, přestože jsou některé vybrané. Nic se nesynchronizovalo.",
         "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
         "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",
         "outlookErrorAccountGone": "Tento účet Outlook už neexistuje."

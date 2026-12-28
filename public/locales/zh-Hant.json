@@ -3868,6 +3868,7 @@
         "remoteErrorRedirect": "伺服器指向未加密的位址 (http)。由於伺服器是以 https 輸入，Yuvomi 不會連線到該位址。",
         "remoteErrorFailed": "對伺服器的請求失敗。",
         "caldavSyncCalendarUnreadable": "一個行事曆或清單無法讀取。帳戶的其餘部分已正常同步。",
+        "caldavSyncNothingListed": "已選取部分項目，但伺服器未列出任何行事曆或清單。未同步任何內容。",
         "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。",
         "caldavErrorAccountGone": "此 CalDAV 帳戶已不存在。",
         "outlookErrorAccountGone": "此 Outlook 帳戶已不存在。"

@@ -3,9 +3,10 @@
  * Purpose: the event sync (caldav-sync/run.js) and the reminder sync
  *          (caldav-reminders-sync.js) run against the same account, each with its
  *          own columns: a clean run of one leaves the failure of the other.
- * Dependencies: server/utils/http.js (remoteFailure)
+ * Dependencies: server/utils/http.js (remoteFailure), server/utils/caldav-account-check.js
  */
 import { createLogger } from '../logger.js';
+import { sameConnection } from '../utils/caldav-account-check.js';
 import { remoteFailure } from '../utils/http.js';
 
 const log = createLogger('CalDAV');
@@ -14,15 +15,15 @@ const log = createLogger('CalDAV');
 /** @typedef {'sync'|'reminders'} Direction */
 /** @typedef {{ id: number, name: string } & SyncFailure} FailedAccount */
 
-/** One calendar or list could not be fetched; the rest of the account went through. @type {SyncFailure} */
-export const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
+/** @type {SyncFailure} */
+const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
 
 /** The server names no collection although some are selected: an incomplete answer. @type {SyncFailure} */
-export const NOTHING_LISTED = { reason: 'caldav_no_calendars' };
+export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
 
 /**
- * The case of a failed run. An error of this server (the database) is none of
- * the remote ones and gets the general case.
+ * The case of a failed run. An error of the database is none of the remote ones
+ * and gets the general case.
  * @param {unknown} err
  * @returns {SyncFailure}
  */
@@ -30,6 +31,18 @@ export function syncFailureOf(err) {
   const failure = remoteFailure(err);
   if (!failure) return { reason: 'caldav_sync_failed' };
   return failure.params ? { reason: failure.reason, params: failure.params } : { reason: failure.reason };
+}
+
+/**
+ * The case of a run whose fetches of single calendars or lists failed: with the
+ * rest read it is a part, with nothing read it is the error itself.
+ * @param {unknown[]} errors
+ * @param {number} read  how many answered
+ * @returns {SyncFailure | null}
+ */
+export function fetchFailureOf(errors, read) {
+  if (errors.length === 0) return null;
+  return read > 0 ? PART_UNREADABLE : syncFailureOf(errors.at(-1));
 }
 
 // Written out per direction, so that no column name comes from a variable.
@@ -58,13 +71,17 @@ export function recordOutcome(conn, accountId, direction, failure) {
 
 /**
  * Keeps the outcome of one account of a run and notes a failure for the answer.
+ * Not when the account got another server or sign-in, or was deleted, while the
+ * run waited: how the old one ended says nothing about it.
  * @param {any} conn
- * @param {{ id: number, name: string }} account
+ * @param {{ id: number, name: string, caldav_url: string, username: string, password: string }} account  as the run read it
  * @param {Direction} direction
  * @param {SyncFailure | null} failure
  * @param {FailedAccount[]} failed
  */
 export function settleOutcome(conn, account, direction, failure, failed) {
+  const current = conn.prepare('SELECT caldav_url, username, password FROM caldav_accounts WHERE id = ?').get(account.id);
+  if (!current || !sameConnection(current, account)) return;
   recordOutcome(conn, account.id, direction, failure);
   if (failure) failed.push({ id: account.id, name: account.name, ...failure });
 }

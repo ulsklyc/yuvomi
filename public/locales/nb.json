@@ -3868,6 +3868,7 @@
         "remoteErrorRedirect": "Serveren viser til en ukryptert adresse (http). Yuvomi følger den ikke, fordi serveren er lagt inn med https.",
         "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
         "caldavSyncCalendarUnreadable": "En kalender eller liste kunne ikke leses. Resten av kontoen ble synkronisert normalt.",
+        "caldavSyncNothingListed": "Serveren oppga ingen kalendere eller lister, selv om noen er valgt. Ingenting ble synkronisert.",
         "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
         "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",
         "outlookErrorAccountGone": "Denne Outlook-kontoen finnes ikke lenger."

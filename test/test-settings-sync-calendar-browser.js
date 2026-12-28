@@ -214,10 +214,13 @@ test('caldav: a run that failed for an account stands on its card, and the sync 
   assert.ok(card.includes(await sheet.t('settings.syncPartiallyFailed')) && !card.includes(await sheet.t('settings.connected')), card);
   assert.ok(card.includes(await sheet.t('settings.remoteErrorStatus', { status: 503 })), card);
   sheet.answer('POST /calendar/caldav/sync', { data: { success: true, failedAccounts: [{ id: 3, name: DAV.name, reason: 'remote_auth_failed' }] } });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, lastErrorReason: 'remote_auth_failed' }] });
   await press(CARD, 'settings.syncNow');
   assert.equal(await failedToast(), await sheet.t('settings.remoteErrorAuthFailed'));
   sheet.answer('POST /calendar/caldav/sync', { data: { success: true, failedAccounts: [{ id: 4, name: 'x', reason: 'remote_failed' }] } });
   sheet.answer('GET /calendar/caldav/accounts', { data: [DAV] });
+  // The toast comes before the list is read again: press once the card has its new sentence.
+  await contains(CARD, await sheet.t('settings.remoteErrorAuthFailed'));
   await press(CARD, 'settings.syncNow');
   await savedToast('settings.caldavSyncSuccess');
   await contains(CARD, await sheet.t('settings.connected'));

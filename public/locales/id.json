@@ -3887,6 +3887,7 @@
         "remoteErrorRedirect": "Server mengarahkan ke alamat yang tidak terenkripsi (http). Yuvomi tidak mengikutinya karena server dimasukkan dengan https.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
         "caldavSyncCalendarUnreadable": "Satu kalender atau daftar tidak dapat dibaca. Sisa akun disinkronkan secara normal.",
+        "caldavSyncNothingListed": "Server tidak mencantumkan kalender atau daftar apa pun, padahal ada yang dipilih. Tidak ada yang disinkronkan.",
         "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
         "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",
         "outlookErrorAccountGone": "Akun Outlook ini sudah tidak ada."

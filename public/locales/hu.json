@@ -3868,6 +3868,7 @@
         "remoteErrorRedirect": "A kiszolgáló titkosítatlan címre (http) mutat. A Yuvomi ezt nem követi, mert a kiszolgáló https címmel van megadva.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
         "caldavSyncCalendarUnreadable": "Egy naptárt vagy listát nem sikerült beolvasni. A fiók többi része normálisan szinkronizálódott.",
+        "caldavSyncNothingListed": "A szerver nem sorolt fel naptárt vagy listát, pedig van kiválasztva. Semmi sem szinkronizálódott.",
         "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
         "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
         "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik."

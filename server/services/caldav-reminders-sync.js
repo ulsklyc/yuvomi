@@ -9,7 +9,7 @@
  */
 
 import { createLogger } from '../logger.js';
-import { NOTHING_LISTED, PART_UNREADABLE, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
 const log = createLogger('CalDAV-Reminders');
 
 import { withTx } from '../db/tx.ts';
@@ -908,7 +908,9 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     completionTransitions: new Map(),
   };
   // Only a failed fetch counts for the card (#3530), not a list that is gone from the server.
-  let fetchFailed = false;
+  /** @type {unknown[]} */
+  const fetchErrors = [];
+  let fetchedCount = 0;
 
   for (const sel of enabledLists) {
     const module = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
@@ -926,9 +928,10 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     } catch (err) {
       log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
       acc.incompleteModules.add(module);
-      fetchFailed = true;
+      fetchErrors.push(err);
       continue;
     }
+    fetchedCount++;
 
     // Während des Abrufs dem anderen Modul zugeordnet (#3111): dieser Lauf las
     // die Liste noch für das alte und hängte dessen gelöste Einträge wieder an.
@@ -1069,7 +1072,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
 
   conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
-  return { failure: fetchFailed ? PART_UNREADABLE : null };
+  return { failure: fetchFailureOf(fetchErrors, fetchedCount) };
 }
 
 /**

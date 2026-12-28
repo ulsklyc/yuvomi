@@ -220,14 +220,24 @@ router.get('/caldav/status', validateRequest(), (req, res) => {
   // gegen welchen Server dieser Haushalt mit welchem Namen synchronisiert.
   // Die Regel steht in scopes.js, gemessen an den Scopes und nicht am
   // Kontotyp; eine Sitzung sieht unveraendert alles.
-  const data = integrationDetailsVisible(req)
-    ? status
-    : {
-      ...status,
-      accounts: (status.accounts || []).map(({ caldavUrl, username, ...rest }) => rest),
-    };
+  const data = integrationDetailsVisible(req) ? status : withoutDetails(status);
   res.json({ data });
 });
+
+/**
+ * A status without what belongs to the administration: server, username, and how
+ * the last run failed (#3530), as the status of Google and Apple leaves it out.
+ * @param {{ accounts?: any[] }} status
+ */
+function withoutDetails(status) {
+  const hidden = new Set(['caldavUrl', 'username', 'lastErrorReason', 'lastErrorParams', 'lastErrorAt']);
+  return {
+    ...status,
+    accounts: (status.accounts || []).map(
+      (account) => Object.fromEntries(Object.entries(account).filter(([key]) => !hidden.has(key))),
+    ),
+  };
+}
 
 // --------------------------------------------------------
 // CalDAV Reminders (VTODO) Sync Routes — Tasks & Shopping, in beide Richtungen (#617)
@@ -299,7 +309,7 @@ router.post('/caldav/reminders/sync', requireAdmin, validateRequest(), async (re
 
 router.get('/caldav/reminders/status', validateRequest(), (req, res) => {
   const status = caldavReminders.getStatus(db.get());
-  res.json({ data: status });
+  res.json({ data: integrationDetailsVisible(req) ? status : withoutDetails(status) });
 });
 
 export default router;
