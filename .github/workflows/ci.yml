@@ -37,13 +37,16 @@ jobs:
     runs-on: ubuntu-latest
     # The chain runs in parallel since #1814. Ten measured jobs on 2026-11-10
     # (PR #2668, four jobs, nproc 4) took 478 to 798 seconds, medians about ten
-    # minutes; the serial chain took a median of about 30. 25 leaves room for the
-    # slow runner mode (the slowest job above) without letting a hung run sit
-    # for 45 minutes. A cancelled run looks red but says nothing about the tests,
+    # minutes; the serial chain took a median of about 30. By 2026-12-28 the whole
+    # chain took 15 to 24, hence the parts; the first part measured took 7m35s. 25 now
+    # holds for one part and leaves room for the slow runner mode without letting a
+    # hung run sit for 45 minutes. A cancelled run looks red but says nothing about the tests,
     # so the limit moves only on new measurements, not to make a red job green.
     timeout-minutes: 25
 
     strategy:
+      # A red part must not cancel the other: its red steps and logs would stay unseen.
+      fail-fast: false
       matrix:
         # 24.x ist die Laufzeit des Images (Dockerfile) und die Untergrenze von
         # package.json engines, 26.x die naechste Linie, die engines zulaesst
@@ -135,7 +138,7 @@ jobs:
       # unter dist/ (Fertig-Kriterium F5). Rot heisst: der Release-Tarball liesse
       # sich aus dem Quelltarball nicht nachbauen. Einmal je Node-Version genuegt.
       - name: Check that the build is deterministic
-        if: matrix.shard == '1/2'
+        if: startsWith(matrix.shard, '1/')
         run: node scripts/check-build-determinism.mjs
 
       # Die Kette laeuft ueber den Parallel-Runner (#1814): jeder Schritt von

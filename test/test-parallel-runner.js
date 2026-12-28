@@ -945,7 +945,12 @@ test('die Teile der Matrix in ci.yml fahren zusammen jeden Schritt der Kette gen
   assert.ok(count > 1, 'CI faehrt die Kette in Teilen');
   assert.deepEqual(shards, shards.map((_, i) => `${i + 1}/${count}`), 'die Matrix nennt alle Teile 1..n mit demselben n');
   assert.match(job, /^ {10}SHARD: \$\{\{ matrix\.shard \}\}$/m);
-  assert.match(job, /^ {8}run: npm run test-parallel -- .*--shard "\$SHARD"/m, 'der Lauf bekommt seinen Teil');
+  assert.match(job, /^ {8}run: npm run test-parallel -- --jobs \d+ --shard "\$SHARD" --logs "\$RUNNER_TEMP\/test-logs"$/m, 'der Lauf bekommt seinen Teil, und sein Exit-Code zaehlt');
+  assert.doesNotMatch(job, /^\s*(?:-\s+)?(?:exclude|continue-on-error):/m, 'kein Teil faellt aus der Matrix, kein roter Lauf zaehlt als gruen');
+  // Sonst bricht der erste rote Teil den anderen ab: dessen rote Schritte und Logs blieben ungesehen.
+  assert.match(job, /^ {6}fail-fast: false$/m);
+  assert.match(job, /^ {8}if: startsWith\(matrix\.shard, '1\/'\)\n {8}run: node scripts\/check-build-determinism\.mjs$/m,
+    'die Determinismus-Pruefung haengt am ersten Teil, nicht an der Zahl der Teile');
 
   const { steps } = loadSteps();
   const parts = shards.map((shard) => listed(['--shard', shard]));
