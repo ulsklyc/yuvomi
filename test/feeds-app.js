@@ -1,7 +1,7 @@
 /**
  * Test helper: the ICS feeds router as server/index.js mounts it (#2810,
  * group 13)
- * Purpose: the six feeds `/feed/<kind>/<token>.ics` were inline routes in
+ * Purpose: the seven feeds `/feed/<kind>/<token>.ics` were inline routes in
  *          server/index.js until group 13 moved them into
  *          server/routes/ics-feeds.js; a suite can now run them in-process.
  *          validateRequest() finds the operation by the mount
