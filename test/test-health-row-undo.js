@@ -569,3 +569,116 @@ test('#3698: a row that is gone for another reason still says so', async () => {
     }
   } finally { g.__apiStub = keep; }
 });
+
+/**
+ * The editor of report 2 on real nodes, with saves that wait for `answer(i, row)`.
+ * @param {(ctx: { field: (sel: string) => any, open: (id: number) => void, save: () => any, sent: any[], answer: (i: number, row: any) => Promise<void>, fail: (i: number) => Promise<void> }) => Promise<void>} run
+ */
+async function withLabForm(run) {
+  const keep = { api: g.__apiStub, yuvomi: g.window.yuvomi, Event: g.Event };
+  // The tree of the test sets the target itself, which an Event of Node refuses.
+  g.Event = class { constructor(/** @type {string} */ type) { this.type = type; } };
+  /** @type {any[]} */
+  const sent = [];
+  /** @type {{ resolve: (v: any) => void, reject: (e: any) => void }[]} */
+  const out = [];
+  const hold = (/** @type {string} */ verb) => (/** @type {string} */ path, /** @type {any} */ body) => {
+    sent.push([verb, path, body]);
+    return new Promise((resolve, reject) => { out.push({ resolve, reject }); });
+  };
+  const rows = [{ id: 41, analyte: 'Hb', value_num: 14, unit: 'g/dL', ref_low: 13, ref_high: 17 }, { id: 51, analyte: 'CRP', value_num: 3, unit: 'mg/L' }];
+  g.__apiStub = { get: async () => ({ data: structuredClone(labs.reports) }), post: hold('POST'), patch: hold('PATCH') };
+  g.window.yuvomi = { ...keep.yuvomi, showToast() {} };
+  page.setViewStateForTest('labs', { reports: [{ id: 2, report_date: '2026-01-01', results: rows }], selectedReportId: 2 });
+  const panel = litDocument.createElement('div');
+  const host = litDocument.createElement('div');
+  host.id = 'lab-results-editor';
+  panel.append(host);
+  litDocument.body.append(panel);
+  const settled = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+  try {
+    renderResultEditor(/** @type {any} */ (panel), labs.reports[0]);
+    await run({
+      field: (sel) => host.querySelector(sel),
+      open: (id) => /** @type {any} */ (host.querySelector(`[data-result-edit="${id}"]`)).click(),
+      save: () => host.querySelector('[data-action="res-add"], [data-action="res-save"]'),
+      sent,
+      answer: async (i, row) => { out[i].resolve({ data: row }); await settled(); },
+      fail: async (i) => { out[i].reject(new Error('offline')); await settled(); },
+    });
+  } finally {
+    panel.remove();
+    page.setViewStateForTest('labs', { reports: [], selectedReportId: null });
+    g.__apiStub = keep.api; g.window.yuvomi = keep.yuvomi; g.Event = keep.Event;
+  }
+}
+
+test('#4085: the answer to one value keeps what is typed at another one opened meanwhile', () => withLabForm(async ({ field, open, save, answer }) => {
+  open(41);
+  field('#res-value').value = '15';
+  save().click();
+  open(51);
+  field('#res-value').value = '7';
+  await answer(0, { id: 41, analyte: 'Hb', value_num: 15, unit: 'g/dL', ref_low: 13, ref_high: 17 });
+  assert.equal(field('#res-analyte').value, 'CRP', 'the second value is still open');
+  assert.equal(field('#res-value').value, '7', 'with what was typed');
+  assert.equal(field('[data-result-edit="41"]').textContent.includes('15'), true, 'and the list shows the first one saved');
+}));
+
+test('#4085: the answer to an added value keeps the next one typed into the same form', () => withLabForm(async ({ field, save, sent, answer }) => {
+  field('#res-analyte').value = 'Iron';
+  field('#res-value').value = '80';
+  save().click();
+  field('#res-analyte').value = 'Zinc';
+  await answer(0, { id: 6, analyte: 'Iron', value_num: 80 });
+  assert.equal(field('#res-analyte').value, 'Zinc');
+  assert.equal(save().disabled, false, 'and it can be saved');
+  save().click();
+  assert.equal(sent.length, 2);
+  await answer(1, { id: 7, analyte: 'Zinc', value_num: 80 });
+  assert.equal(field('#res-analyte').value, '', 'the form its own answer finds unchanged starts afresh');
+}));
+
+test('#4085: an edit sends only the fields somebody changed', () => withLabForm(async ({ field, open, save, sent, answer }) => {
+  open(41);
+  field('#res-unit').value = 'g/l';
+  field('#res-ref-high').value = '';
+  save().click();
+  assert.deepEqual(sent[0], ['PATCH', '/health/results/41', { unit: 'g/l', ref_high: null }]);
+  await answer(0, { id: 41, analyte: 'Hb', value_num: 14, unit: 'g/l', ref_low: 13, ref_high: null });
+}));
+
+test('#4085: a redraw shows the new value in a field nobody touched and keeps the edited one', () => withLabForm(async ({ field, open, save, sent, answer }) => {
+  open(41);
+  field('#res-value').value = '15';
+  save().click();
+  open(41);
+  assert.equal(field('#res-value').value, '14', 'precondition: the older value, the answer is still out');
+  field('#res-unit').value = 'g/l';
+  await answer(0, { id: 41, analyte: 'Hb', value_num: 15, unit: 'g/dL', ref_low: 13, ref_high: 17 });
+  assert.equal(field('#res-value').value, '15');
+  assert.equal(field('#res-unit').value, 'g/l');
+  save().click();
+  assert.deepEqual(sent[1][2], { unit: 'g/l' });
+  await answer(1, { id: 41, analyte: 'Hb', value_num: 15, unit: 'g/l', ref_low: 13, ref_high: 17 });
+}));
+
+test('#4085: a redraw while a new value is on its way does not offer to add it again', () => withLabForm(async ({ field, open, save, sent, answer, fail }) => {
+  open(41);
+  field('#res-value').value = '15';
+  save().click();
+  field('[data-action="res-edit-cancel"]').click();
+  field('#res-analyte').value = 'Iron';
+  field('#res-value').value = '80';
+  save().click();
+  await answer(0, { id: 41, analyte: 'Hb', value_num: 15, unit: 'g/dL', ref_low: 13, ref_high: 17 });
+  assert.equal(field('#res-analyte').value, 'Iron', 'precondition: the form was drawn again with its input');
+  assert.equal(save().disabled, true);
+  // The button of a browser takes no click while disabled; the handler holds on its own as well.
+  save().disabled = false;
+  save().click();
+  assert.equal(sent.filter(([verb]) => verb === 'POST').length, 1, 'sent once');
+  await fail(1);
+  assert.equal(save().disabled, false, 'a save that failed can be tried again');
+  assert.equal(field('#res-value').value, '80');
+}));
