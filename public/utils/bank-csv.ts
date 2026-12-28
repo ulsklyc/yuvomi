@@ -201,6 +201,56 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
     if (namesColumns(cells)) belowHeader = false;
     else if (cells.length > 1 && holdsDate(cells) && (belowHeader || isBooking(cells))) { at = i; belowHeader = true; }
   }
+  // A preamble line as wide as the table can still pass isHeader(). Walk forward
+  // to the header next to the bookings, without crossing a repeated header,
+  // a similar section header, a currency code in the amount column, or more than one booking.
+  if (isHeader(records[at].cells)) {
+    const fitsHeaderWidth = (cells: string[]) => cells.length === width
+      || (cells.length === width - 1 && rowsEndEmpty)
+      || (cells.length === width + 1 && endsEmpty(cells));
+    const trimCells = (cells: string[]) => {
+      let end = cells.length;
+      while (end > 0 && !cells[end - 1].trim()) end -= 1;
+      return cells.slice(0, end);
+    };
+    const headerSig = (cells: string[]) => headerKey(trimCells(cells));
+    const sharesColumns = (a: string[], b: string[]) => {
+      const right = new Set(trimCells(b).map((c) => c.trim().toLowerCase()).filter(Boolean));
+      let shared = 0;
+      for (const c of new Set(trimCells(a).map((v) => v.trim().toLowerCase()).filter(Boolean))) {
+        if (right.has(c)) shared += 1;
+      }
+      return shared >= 2;
+    };
+    const known = supportedCurrencies();
+    const isCurrencyInAmount = (cells: string[]) => numbersAt.some((c) => {
+      const v = (cells[c] ?? '').trim();
+      return /^[A-Z]{3}$/.test(v) && known.includes(v);
+    });
+    let lastBookingAt = -1;
+    for (let k = records.length - 1; k >= 0; k--) {
+      if (records[k].cells.length > 1 && holdsDate(records[k].cells)) { lastBookingAt = k; break; }
+    }
+    let bookingsBetween = 0;
+    let passedBooking = false;
+    for (let j = at + 1; j < lastBookingAt; j++) {
+      const { cells } = records[j];
+      if (fitsHeaderWidth(cells) && isHeader(cells)) {
+        if (bookingsBetween === 0) {
+          at = j;
+          continue;
+        }
+        if (headerSig(cells) === headerSig(records[at].cells) || sharesColumns(records[at].cells, cells)) break;
+        if (isCurrencyInAmount(cells) && !isCurrencyInAmount(records[at].cells)) break;
+        if (passedBooking || bookingsBetween > 1) break;
+        passedBooking = true;
+        at = j;
+        bookingsBetween = 0;
+        continue;
+      }
+      if (cells.length > 1 && isBooking(cells)) bookingsBetween += 1;
+    }
+  }
   let header = records[at].cells;
   // Only a transaction can have its header above it; anything else there is preamble.
   const above = holdsDate(header) ? records[at - 1]?.cells : undefined;
@@ -358,13 +408,16 @@ function defaultIdentity(m: Mapping): number[] {
 
 const column = (table: CsvTable, index: number) => table.records.map((r) => (r.cells[index] ?? '').trim());
 
+/** Without the list (an old browser) currency codes are not told apart. */
+function supportedCurrencies(): string[] {
+  try { return Intl.supportedValuesOf('currency'); } catch { return []; }
+}
+
 function isCurrencyColumn(values: string[]): boolean {
   // Filled on some rows only, it is the original currency of a payment abroad.
   if (!values.length || !values.every((v) => /^[A-Z]{3}$/.test(v))) return false;
-  let known: string[];
-  // Without the list (an old browser) the column is picked by hand.
-  try { known = Intl.supportedValuesOf('currency'); } catch { return false; }
-  return values.every((v) => known.includes(v));
+  const known = supportedCurrencies();
+  return known.length > 0 && values.every((v) => known.includes(v));
 }
 
 /** What can be told from the file alone. Everything else stays empty and is asked. */
