@@ -4235,6 +4235,7 @@
         "logPortionsInvalid": "Maglagay ng 0.01 hanggang 99 serving.",
         "logSuccess": "Na-log ang {{name}} bilang kinain",
         "logNeedsServings": "I-edit muna ang recipe at ilagay kung ilang serving ang nagagawa nito.",
+        "logNeedsServingsSource": "Ilagay muna sa {{provider}} kung ilang serving ang nagagawa ng recipe.",
         "servingsInvalid": "Buong numero mula 1 hanggang 99.",
         "moreDetailsHint": "Nutrisyon, mga tala, larawan, link",
         "servingsTimes": "× {{value}}",

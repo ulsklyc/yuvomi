@@ -27,6 +27,7 @@ import { createLogger } from '../logger.js';
  */
 import { withTx } from '../db/tx.ts';
 import { getAdapter } from './recipe-providers/index.js';
+import { NUTRIENT_KEYS } from './health-fields.js';
 import { householdCategories } from './recipe-providers/household-categories.js';
 import { householdDisabledModules } from './household-modules.js';
 import { isPrivateNetworkRefusal, withPrivateNetworkHint } from './recipe-providers/private-network.js';
@@ -203,6 +204,9 @@ async function syncAccount(conn, account) {
   const updRecipe = conn.prepare(`
     UPDATE recipes SET title = ?, notes = ?, preparation = ?, recipe_url = ?, provider_updated_at = ?, provider_slug = ?, provider_has_image = ?, servings = ? WHERE id = ?
   `);
+  // Eigene Anweisung, weil nicht jede Quelle Naehrwerte kennt (#1329): sagt sie nichts
+  // darueber, bleibt der letzte bekannte Stand; ein einzelner leerer Wert leert seine Spalte.
+  const setNutrition = conn.prepare(`UPDATE recipes SET ${NUTRIENT_KEYS.map((key) => `nutrition_${key} = @${key}`).join(', ')} WHERE id = @id`);
   const updUrl = conn.prepare('UPDATE recipes SET recipe_url = ? WHERE id = ?');
   const delIngredients = conn.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?');
   const insIngredient = conn.prepare(`
@@ -257,6 +261,7 @@ async function syncAccount(conn, account) {
         id = Number(result.lastInsertRowid);
         imported++;
       }
+      if (detail.nutrition) setNutrition.run({ ...detail.nutrition, id });
       delIngredients.run(id);
       for (const ing of detail.ingredients) {
         const category = categories.match(ing.label) ?? kept?.get(ing.name) ?? ing.category;

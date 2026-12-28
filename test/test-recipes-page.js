@@ -847,6 +847,16 @@ test('#1327: ohne Portionenzahl fragt die Seite danach, statt zu rechnen', async
   });
 });
 
+test('#1329: ein gespiegeltes Rezept ohne Portionenzahl verweist an die Quelle, hier laesst es sich nicht bearbeiten', async () => {
+  for (const [source, name] of [['mealie', 'recipes.sourceMealie'], ['tandoor', 'recipes.sourceTandoor']]) {
+    await withRecipes({ recipes: [fed({ servings: null, source })] }, async ({ pane, tap, opened, toasts }) => {
+      await tap(LOG, pane());
+      assert.equal(opened.length, 0);
+      assert.deepEqual(toasts, [[`recipes.logNeedsServingsSource{"provider":"${name}"}`, 'warning']]);
+    });
+  }
+});
+
 test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich ohne user_id', async () => {
   await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
     await tap(LOG, pane());
