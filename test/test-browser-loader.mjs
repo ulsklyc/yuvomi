@@ -385,7 +385,7 @@ const STUBS = {
     );
   `,
   '/components/modal/footer.ts': `
-    export const mountFooter = () => null;
+    export const mountFooter = (...args) => globalThis.__mountFooter?.(...args) ?? null;
     export const decorateFooterDelete = () => [];
     export const updateHeaderAction = () => null;
   `,

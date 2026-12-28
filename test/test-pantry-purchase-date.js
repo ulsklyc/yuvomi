@@ -86,10 +86,10 @@ async function ticked(name, checkedAt = new Date().toISOString().slice(0, 19) + 
   return { listId, id: Number(id) };
 }
 
-/** @param {string} name @param {{ quantity?: number, checkedAt?: string }} [opts] */
-async function bookIn(name, { quantity = 1, checkedAt } = {}) {
+/** @param {string} name @param {{ quantity?: number, checkedAt?: string, target?: number }} [opts] */
+async function bookIn(name, { quantity = 1, checkedAt, target } = {}) {
   const t = await ticked(name, checkedAt);
-  const res = await call('POST', '/pantry/import-shopping', { list_id: t.listId, items: [{ shopping_item_id: t.id, quantity }] });
+  const res = await call('POST', '/pantry/import-shopping', { list_id: t.listId, items: [{ shopping_item_id: t.id, quantity, target_item_id: target }] });
   assert.equal(res.status, 200);
   return res.body.data.changes;
 }
@@ -171,6 +171,23 @@ test('#2883 import-shopping: a used-up batch takes the new date, and undo brings
   assert.equal(undo.status, 200);
   assert.equal(itemRow(dated.id).purchased_on, '2026-01-05');
   assert.equal(itemRow(undated.id).purchased_on, null);
+});
+
+test('#2883 import-shopping: a chosen row (#1630) follows the same rule, and undo restores it', async () => {
+  db.prepare('DELETE FROM pantry_items').run();
+  const older = (await call('POST', '/pantry', { name: 'Hack', purchased_on: '2026-01-05' })).body.data;
+  const newer = (await call('POST', '/pantry', { name: 'Lauch', purchased_on: '2026-01-20' })).body.data;
+  const empty = (await call('POST', '/pantry', { name: 'Milch', quantity: 0, purchased_on: '2026-01-05' })).body.data;
+  const checkedAt = '2026-01-10T12:00:00Z';
+  const changes = [
+    ...await bookIn('Bio-Hack', { checkedAt, target: older.id }),
+    ...await bookIn('Porree', { checkedAt, target: newer.id }),
+    ...await bookIn('H-Milch', { checkedAt, target: empty.id }),
+  ];
+  const days = () => [older, newer, empty].map((row) => itemRow(row.id).purchased_on);
+  assert.deepEqual(days(), ['2026-01-05', '2026-01-10', '2026-01-10']);
+  await call('POST', '/pantry/import-shopping/undo', { changes });
+  assert.deepEqual(days(), ['2026-01-05', '2026-01-20', '2026-01-05']);
 });
 
 test('#2883 import-shopping undo: a date someone set in between stays', async () => {

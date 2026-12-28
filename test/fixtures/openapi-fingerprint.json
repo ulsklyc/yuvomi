@@ -173,7 +173,7 @@
 ["paths /api/v1/pantry/locations","2762878db53e887491592e4e533afca2bb0f587a1eea4b5ff298403435cbfbcb"],
 ["paths /api/v1/pantry/locations/reorder","87a89586b245aa81b5961fb9cd2a475e9b41f1b234610479a6d44cf326ed4bfa"],
 ["paths /api/v1/pantry/locations/{locId}","e0ed10b4310bea5b3acb9525e9506ebfb9197478b6ae3bfdf3832d4a4de28999"],
-["paths /api/v1/pantry/import-shopping","6f15bb449f7f1257768586fe93c10ce1a213b9e6d13555265dcc21448f723cf2"],
+["paths /api/v1/pantry/import-shopping","03c60211afd502ddb7265193fff07bc9fb8a7c6c95189587c73b8ef3012ac366"],
 ["paths /api/v1/pantry/import-shopping/undo","1e24c36b69535df26c80755ab9478d5c8ef5fa101b730eff1c9614026bd23312"],
 ["paths /api/v1/pantry/products/{productId}","a554cc3f543dd5a5bfbca73dea1db1e1fe5971a149f587c7df5bf10ef36b9d95"],
 ["paths /api/v1/pantry/products/{productId}/merge","14e9a9cc2797a18de318062b955ce304d0482d1b1f8dce04926ba1b0b1024583"],

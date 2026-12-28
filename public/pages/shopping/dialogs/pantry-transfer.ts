@@ -21,6 +21,7 @@ import { readOnly } from '../access.ts';
 import { clearCheckedUndoable } from '../bulk.ts';
 import { reportError } from '../errors.ts';
 import type { ShoppingItem } from '../types.ts';
+import { openPantryTransferSteps } from './pantry-transfer-steps.ts';
 
 /**
  * Übernahme-Dialog „Einkauf → Vorrat". Menge, Einheit und Lagerort je Zeile,
@@ -76,6 +77,10 @@ export async function openPantryTransfer(container: HTMLElement) {
         for (const select of panel.querySelectorAll('.pantry-transfer__loc')) select.value = value;
       });
 
+      panel.querySelector('#pantry-transfer-stepwise')?.addEventListener('click', () => {
+        openPantryTransferSteps(checked, pantry, container, locationLabel);
+      });
+
       panel.querySelector('#pantry-transfer-confirm').addEventListener('click', (e: any) =>
         transferToPantry(panel, e.currentTarget, container, pantry.locations, locationLabel));
     },
@@ -118,7 +123,10 @@ function pantryTransferMarkup(checked: ShoppingItem[], pantry: PantryStock, loca
   // Orte trugen - das Feld wirkte gesetzt, war es aber nicht. Bis zur
   // Wahl steht ein Platzhalter; erst die Wahl gilt fuer alle Zeilen.
   return html`
-      <p class="pantry-transfer__intro">${t('shopping.toPantryDescription', { count: checked.length })}</p>
+      <div class="pantry-transfer__head">
+        <p class="pantry-transfer__intro">${t('shopping.toPantryDescription', { count: checked.length })}</p>
+        <button type="button" class="btn btn--secondary btn--sm pantry-transfer__mode-btn" id="pantry-transfer-stepwise">${t('shopping.toPantryStepMode')}</button>
+      </div>
       <div class="form-group pantry-transfer__all">
         <label class="form-label" for="pantry-transfer-location">${t('shopping.toPantryAllTo')}</label>
         <select id="pantry-transfer-location" class="form-input">
