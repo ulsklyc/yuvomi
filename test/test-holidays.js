@@ -2064,7 +2064,7 @@ test('getForRange: the same holiday on the same days in several regions is one e
   ]);
 });
 
-test('sync: a dead holiday service costs one request, not one per region, year and layer', async () => {
+test('sync: a dead holiday service costs two requests, not one per region, year and layer', async () => {
   const extra = ['BW', 'BE', 'BB', 'HB', 'HH', 'HE', 'NW', 'SN', 'TH'].map((c) => ({ country: 'DE', subdivision: `DE-${c}`, group: null, color: '#0066CC' }));
   setConfig({
     holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en',
@@ -2077,9 +2077,23 @@ test('sync: a dead holiday service costs one request, not one per region, year a
   /** @type {any} */
   let res;
   await captureConsole(async () => { res = await sync(true); });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(res.incomplete, true);
   assert.deepEqual(getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-01`).map((h) => h.name), ['May Day'], 'what is cached stays');
+
+  // One request that keeps hanging costs only itself.
+  calls = 0;
+  __setFetchImpl(async (/** @type {any} */ url) => {
+    calls += 1;
+    const u = new URL(String(url));
+    if (u.pathname === '/SchoolHolidays' && u.searchParams.get('validFrom') === `${THIS_YEAR - 1}-01-01` && u.searchParams.get('subdivisionCode') === 'DE-BY') {
+      throw new DOMException('This operation was aborted', 'AbortError');
+    }
+    return okJson([]);
+  });
+  await captureConsole(async () => { res = await sync(true); });
+  assert.equal(calls, 10 * SYNC_YEAR_SPAN * 2);
+  assert.equal(res.incomplete, true);
 
   // An answer with an error is an answer: the other regions are still asked.
   calls = 0;

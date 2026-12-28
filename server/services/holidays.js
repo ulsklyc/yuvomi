@@ -973,11 +973,12 @@ async function syncNow(database, force = false) {
   let total = 0;
   let anyFailed = false;
   let anyFetched = false;
-  // One unanswered request ends the requests of this run: ten regions would
-  // otherwise wait out up to 80 time limits in a row. What is cached stays, and
-  // the repair mark below lets a later run try again. Public holidays computed
-  // here need no network and still go through.
-  let unreachable = false;
+  // Two unanswered requests in a row end the requests of this run: ten regions
+  // would otherwise wait out up to 80 time limits. Not the first one already: a
+  // single request that keeps hanging would starve all that come after it, at
+  // every retry. What is cached stays, and the repair mark below lets a later run
+  // try again. Public holidays computed here need no network and still go through.
+  let unanswered = 0;
   // Rows stored for the whole country name the days of single regions too, and
   // the calendar shows them below a region. Once a year of a region is here they
   // go, unless the whole country is configured itself: the pruning below waits
@@ -987,13 +988,14 @@ async function syncNow(database, force = false) {
   for (const target of fetchTargets) {
     for (const year of years) {
       for (const type of enabledTypes) {
-        if (unreachable && !(type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country))) continue;
+        const local = type === 'public' && Object.hasOwn(LOCAL_COUNTRIES, target.country);
+        if (unanswered >= 2 && !local) continue;
         const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
         if (!res.failed && target.subdivision && !countrywide.has(target.country)) dropCountrywide.run(type, target.country, year);
         total += res.count;
         anyFailed ||= res.failed;
         anyFetched ||= !res.failed;
-        unreachable ||= res.unreachable === true;
+        if (!local) unanswered = res.unreachable ? unanswered + 1 : 0;
       }
     }
   }
@@ -1160,8 +1162,8 @@ function getForRange(database, from, to) {
       ORDER BY start_date ASC
     `).all(country, ...subArgs, ...groupArgs, typeList.param, to, from);
 
-    // Merge overlapping same-named entries per region so two regions with the
-    // same holiday name never collapse into one bar (#434, #3786).
+    // Merge overlapping same-named entries per region: two regions with the same
+    // name and other dates never collapse into one bar (#434, #3786).
     const merged = mergeOverlappingByName(rows);
     const label = multiRegion ? regionDisplayCode(region, regions) : null;
     for (const r of merged) {

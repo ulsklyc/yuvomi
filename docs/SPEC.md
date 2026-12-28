@@ -1713,9 +1713,9 @@ Configuration lives in `sync_config`: `holiday_country`, `holiday_subdivision`, 
 `holiday_extra_regions` (admin-only) holds up to nine further regions as a JSON array of
 `{ country, subdivision, group, color }`. A sync asks the holiday service once per country and
 subdivision, and after a complete run removes rows of regions no longer configured; a layer that is
-switched off keeps its rows. A request without an answer (time limit, network) ends the requests of
+switched off keeps its rows. Two requests in a row without an answer (time limit, network) end the requests of
 that run; the cache stays and a later run tries again. With more than one region each entry carries
-`regions`, the short codes; the same holiday on the same days is one entry that names them all. The two layer switches apply to all regions.
+`regions`, the short codes; the same holiday on the same days is one entry that names them all, in the colour of the first region. The two layer switches apply to all regions.
 
 ### CalDAV Accounts
 Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud, Nextcloud, Radicale, Baikal, etc.).
