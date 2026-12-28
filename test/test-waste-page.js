@@ -554,6 +554,73 @@ test('Termin-Dialog: die Absage "Wochentag fehlt" vom Server geht an die Tagesgr
   });
 });
 
+/** Was reportFieldErrors() und btnLoading() zu sehen bekommen, dazu die Toasts. */
+function watched() {
+  /** @type {unknown[][]} */
+  const reported = [];
+  /** @type {string[]} */
+  const loading = [];
+  /** @type {unknown[][]} */
+  const toasts = [];
+  return {
+    reported, loading, toasts,
+    yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) },
+    globals: {
+      __reportFieldError: (/** @type {unknown[]} */ ...args) => reported.push(args),
+      __btnLoading: (/** @type {FakeEl} */ btn) => { loading.push(`+${btn.id}`); return () => loading.push(`-${btn.id}`); },
+    },
+  };
+}
+
+/** Der Weg in den Dialog, sein Pflichtfeld, sein Speichern und der Satz am leeren Feld. @type {Array<[string, string, string, string, string]>} */
+const REQUIRED_FIELDS = [
+  ['[data-action="add-type"]', 'wtm-name', 'wtm-save', 'common.nameRequired', 'POST /waste/types'],
+  ['[data-action="add-pickup"]', 'wpm-date', 'wpm-save', 'waste.errorDateRequired', 'POST /waste/pickups'],
+  ['[data-action="edit-schedule"][data-id="1"]', 'wsm-anchor', 'wsm-save', 'waste.errorScheduleAnchorRequired', 'PUT /waste/schedules/1'],
+  ['[data-action="move-occurrence"]', 'wmm-date', 'wmm-save', 'waste.errorDateRequired', 'PUT /waste/schedules/1/overrides/2026-10-13'],
+];
+
+test('ein leeres Pflichtfeld meldet sich am Feld, bevor etwas rausgeht', async () => {
+  for (const [way, field, save, sentence] of REQUIRED_FIELDS) {
+    const w = watched();
+    await withWaste({ ...FULL, yuvomi: w.yuvomi, globals: w.globals }, async (page) => {
+      const { panel } = await dialogFrom(page, way);
+      const input = one(panel, `#${field}`);
+      input.value = '';
+      await page.tap(`#${save}`);
+      assert.deepEqual(w.reported.map(([, text]) => text), [sentence], way);
+      assert.ok(w.reported[0][0] === input, `${way}: der Satz steht am Feld`);
+      assert.deepEqual(page.sent, [], `${way}: nichts geschickt`);
+      assert.deepEqual(w.loading, [], `${way}: der Knopf bleibt frei`);
+    });
+  }
+});
+
+test('Speichern sperrt seinen Knopf fuer die Dauer der Anfrage, ein Fehler gibt ihn frei', async () => {
+  for (const [way, field, save, , path] of REQUIRED_FIELDS) {
+    for (const fails of [false, true]) {
+      const w = watched();
+      const answers = { [path]: () => { if (fails) throw Object.assign(new Error('x'), { status: 500, data: {} }); return { data: {} }; } };
+      await withWaste({ ...FULL, answers, yuvomi: w.yuvomi, globals: w.globals }, async (page) => {
+        const { panel } = await dialogFrom(page, way);
+        if (field === 'wtm-name') one(panel, '#wtm-name').value = 'Bio 2';
+        await page.tap(`#${save}`);
+        assert.deepEqual(page.sent.map(([method, url]) => `${method} ${url}`), [path], `${way}: Reichweite`);
+        assert.deepEqual(w.loading, fails ? [`+${save}`, `-${save}`] : [`+${save}`], `${way}, Fehler: ${fails}`);
+      });
+    }
+  }
+});
+
+test('Quelle mit Adresse: ohne Adresse nennt der Dialog die Adresse, keine Datei', async () => {
+  await withWaste(FULL, async (page) => {
+    const { panel } = await dialogFrom(page, '#waste-page-menu [data-action="open-url-source"]');
+    await page.tap('#wurl-save');
+    assert.equal(one(panel, '#wurl-error').textContent, 'waste.errorSourceUrlInvalid');
+    assert.deepEqual(page.sent, []);
+  });
+});
+
 test('#4110: ohne Abfallart traegt die Seite genau einen Leerzustand', async () => {
   await withWaste({}, (page) => {
     assert.equal(all(page.container, '.empty-state').filter((el) => !el.classList.contains('empty-state--compact')).length, 1, 'der Satz der Quellen ist klein');
@@ -561,5 +628,31 @@ test('#4110: ohne Abfallart traegt die Seite genau einen Leerzustand', async () 
   });
   await withWaste({ types: [REST] }, (page) => {
     assert.ok(one(page.container, '#waste-upcoming-list').querySelector('.empty-state'), 'mit einer Art sagt die Abholliste, dass nichts ansteht');
+  });
+});
+
+test('ein gescheitertes Nachladen behauptet keinen leeren Stand und sagt es', async () => {
+  const failed = () => { throw Object.assign(new Error('x'), { status: 500, data: {} }); };
+  // Der erste Abruf scheitert, das erneute Versuchen auch: der Ladefehler bleibt.
+  const first = watched();
+  await withWaste({ fail: true, yuvomi: first.yuvomi }, async (page) => {
+    const host = one(page.container, '#waste-upcoming-list');
+    const before = host.textContent;
+    assert.match(before, /waste\.loadErrorTitle/, 'Reichweite: der Ladefehler steht');
+    await page.tap('#waste-upcoming-list button');
+    assert.match(host.textContent, /waste\.loadErrorTitle/);
+    assert.equal(all(page.container, '.waste-onboarding').length, 0);
+  });
+  // Mit Daten: die Liste bleibt stehen, und die Seite warnt.
+  const w = watched();
+  let broken = false;
+  const answers = { '/waste/occurrences': () => (broken ? failed() : { data: FULL.occurrences }), 'POST /waste/types': () => { broken = true; return { data: {} }; } };
+  await withWaste({ ...FULL, answers, yuvomi: w.yuvomi }, async (page) => {
+    const { panel } = await dialogFrom(page, '#waste-page-menu [data-action="add-type"]');
+    one(panel, '#wtm-name').value = 'Bio 2';
+    await page.tap('#wtm-save');
+    assert.ok(broken, 'Reichweite: gespeichert, dann scheitert das Laden');
+    assert.ok(w.toasts.some(([text, kind]) => text === 'common.savedReloadFailed' && kind === 'warning'), JSON.stringify(w.toasts));
+    assert.equal(all(page.container, '.waste-occurrence-row').length, 2, 'die Liste bleibt');
   });
 });

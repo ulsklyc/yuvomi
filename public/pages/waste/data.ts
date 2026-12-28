@@ -28,6 +28,7 @@ export async function loadData() {
     state.schedules = schedulesRes.data;
     state.occurrences = occRes.data;
     state.sources = sourcesRes.data;
+    state.loaded = true;
   } catch (err) {
     state.error = err;
   }
@@ -60,12 +61,12 @@ export function reportError(err: unknown, fallbackKey?: string) {
  * Nachladen nach "gibt es nicht mehr". Ein offener Dialog geht zu: er
  * bearbeitet etwas, das es nicht mehr gibt, oder bietet eine Abfallart zur
  * Wahl an, die fehlt. Der Weg ist derselbe `reloadAndRender()` wie nach jedem
- * Speichern; er meldet seine eigenen Fehler nirgends, ein scheiterndes
- * Nachladen kann also kein weiteres ausloesen.
+ * Speichern; er wirft nie, ein scheiterndes Nachladen kann also kein
+ * weiteres ausloesen.
  */
 async function reloadAfterGone() {
   await closeModal({ force: true });
-  await wasteHooks.reloadAndRender();
+  await wasteHooks.reloadAndRender({ warn: false });
   refocusAfterRender();
 }
 

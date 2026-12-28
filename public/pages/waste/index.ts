@@ -17,15 +17,13 @@
  * dialog of a higher one through `wasteHooks` (state.ts), which this entry installs.
  */
 
-import { t } from '/i18n.js';
-import { mountLoadError } from '/utils/empty-state.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { state, resetState, wasteState, wasteHooks } from './state.ts';
 import { loadData } from './data.ts';
 import { renderUpcoming } from './views/upcoming.ts';
 import { renderTypes } from './views/types.ts';
 import { renderSources } from './views/sources.ts';
-import { applyPageMode, reloadAndRender } from './page-mode.ts';
+import { applyPageMode, reloadAndRender, showLoadError } from './page-mode.ts';
 import { bindEvents, renderPage } from './shell.ts';
 import { applyDeepLink, deepLinkNeedsExpand, parseDeepLinkParams } from './deep-link.ts';
 import { openImportWizard } from './dialogs/import-wizard.ts';
@@ -70,8 +68,7 @@ export async function render(container: HTMLElement, { signal: routeSignal = nul
 
   if (state.error) {
     wasteState._container!.querySelector('.waste-page')?.classList.remove('waste-page--loading');
-    const host = wasteState._container!.querySelector<HTMLElement>('#waste-upcoming-list');
-    if (host) mountLoadError(host, { title: t('waste.loadErrorTitle'), error: state.error, onRetry: () => reloadAndRender() });
+    showLoadError();
     return;
   }
 

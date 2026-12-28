@@ -11,7 +11,7 @@ import { html, nothing } from 'lit-html';
 import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal, closeModal, captureModalContext, dialogInitialFocus } from '/components/modal/index.ts';
-import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { btnLoading, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
@@ -169,6 +169,8 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
           showToast(t('birthdays.yearlessIncomplete'), 'warning');
           return;
         }
+        const submit = form.querySelector<HTMLButtonElement>('[type="submit"]');
+        const stopLoading = submit ? btnLoading(submit) : () => {};
         const modalContext = captureModalContext();
         try {
           await api.post('/housekeeping/worker', {
@@ -197,6 +199,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
           if (typeof options.afterSave === 'function') options.afterSave();
           else renderStaff(content!);
         } catch (err) {
+          stopLoading();
           await reportWriteError(err);
         }
       });

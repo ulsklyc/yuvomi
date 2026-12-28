@@ -368,7 +368,8 @@ const STUBS = {
     // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
     // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
     // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
-    export const btnLoading = () => () => {};
+    // Wer den Riegel gegen den zweiten Tipp sehen will, setzt globalThis.__btnLoading.
+    export const btnLoading = (btn) => globalThis.__btnLoading?.(btn) ?? (() => {});
     export const btnSuccess = () => {};
     export const btnError = () => {};
   `,

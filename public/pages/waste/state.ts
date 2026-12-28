@@ -7,12 +7,12 @@
 
 import type { WasteHooks, WasteModuleState, WastePageState } from './types.ts';
 
-export const state: WastePageState = { types: [], schedules: [], occurrences: [], sources: [], loading: true, error: null, upcomingExpanded: false };
+export const state: WastePageState = { types: [], schedules: [], occurrences: [], sources: [], loading: true, loaded: false, error: null, upcomingExpanded: false };
 
 /** A fresh state for a new render(): every field back to its start value, the object stays. */
 export function resetState() {
   for (const key of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[key];
-  Object.assign(state, { types: [], schedules: [], occurrences: [], sources: [], loading: true, error: null, upcomingExpanded: false });
+  Object.assign(state, { types: [], schedules: [], occurrences: [], sources: [], loading: true, loaded: false, error: null, upcomingExpanded: false });
 }
 
 export const wasteState: WasteModuleState = {

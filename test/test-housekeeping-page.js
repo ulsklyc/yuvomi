@@ -530,3 +530,70 @@ test('#4110: das Datumsfeld der Dialoge laesst dem Kalenderknopf seinen Platz', 
     assert.equal(css.value(field, 'padding-right', { env: PHONE }), '40px');
   });
 });
+
+test('Besuch: ohne Tag geht nichts raus, und ein zweiter Versuch laedt den Beleg nicht noch einmal hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {unknown[]} */
+  const reported = [];
+  /** @type {string[]} */
+  const loading = [];
+  g.__reportFieldError = (/** @type {unknown} */ _field, /** @type {unknown} */ text) => reported.push(text);
+  g.__btnLoading = () => { loading.push('+'); return () => loading.push('-'); };
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  /** @type {any[]} */
+  const linked = [];
+  try {
+    await withHousekeeping({
+      tab: 'reports',
+      write: (method, path, body) => {
+        if (path === '/documents') return { data: { id: 90 } };
+        if (method === 'PUT') {
+          linked.push(/** @type {any} */ (body).receipt_document_id);
+          if (linked.length === 1) throw Object.assign(new Error('x'), { status: 503, data: {} });
+        }
+        return { data: {} };
+      },
+    }, async (page) => {
+      const { setPermissions } = await import('../public/permissions.ts');
+      setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+      await page.tap('[data-edit-visit="31"]');
+      const { panel } = page.openDialog();
+      one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+      const written = () => page.asked.filter((path) => /^(POST|PUT) /.test(path));
+
+      await page.submit('#housekeeping-visit-form', { date: '', daily_rate: '45', extras: '0' });
+      assert.deepEqual(reported, ['common.required']);
+      assert.deepEqual(written(), [], 'auch der Beleg nicht');
+
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(loading, ['+', '-'], 'gesperrt, nach dem Fehler wieder frei');
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(written(), ['POST /documents', 'PUT /housekeeping/visits/31', 'PUT /housekeeping/visits/31']);
+      assert.deepEqual(linked, [90, 90], 'beide Versuche nennen denselben Beleg');
+    });
+  } finally {
+    delete g.__reportFieldError;
+    delete g.__btnLoading;
+    delete g.FileReader;
+  }
+});
+
+test('Haushaltshilfe anlegen: Speichern sperrt seinen Knopf fuer die Dauer der Anfrage', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {string[]} */
+  const loading = [];
+  g.__btnLoading = (/** @type {FakeEl} */ btn) => { loading.push(String(btn.getAttribute('type'))); return () => loading.push('frei'); };
+  try {
+    await withHousekeeping({ tab: 'staff', write: () => { throw Object.assign(new Error('x'), { status: 503, data: {} }); } }, async (page) => {
+      page.hk.openStaffModal(null, one(page.container, '#housekeeping-content'));
+      page.openDialog();
+      await page.submit('#housekeeping-worker-form', { display_name: 'Ana', daily_rate: '40' });
+      assert.ok(page.asked.includes('POST /housekeeping/worker'), 'Reichweite');
+      assert.deepEqual(loading, ['submit', 'frei']);
+    });
+  } finally {
+    delete g.__btnLoading;
+  }
+});

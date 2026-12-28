@@ -147,7 +147,7 @@ export function importErrorText(err: unknown) {
  * focus.
  */
 async function refreshImportTypeChoices(panel: HTMLElement) {
-  await reloadAndRender();
+  await reloadAndRender({ warn: false });
   let first: HTMLElement | null = null;
   for (const row of panel.querySelectorAll<HTMLElement>('.waste-import-label-row')) {
     const { typeIds, createNew } = labelTypeSelection(row);

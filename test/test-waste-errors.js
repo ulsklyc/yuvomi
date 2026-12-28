@@ -97,7 +97,7 @@ function zustand() {
   waste.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
   waste.setStateForTest({
     types: [TYPE(), TYPE_B()], schedules: [SCHEDULE()], occurrences: [OCCURRENCE()], sources: [SOURCE()],
-    loading: false, error: null,
+    loading: false, loaded: true, error: null,
   });
 }
 
