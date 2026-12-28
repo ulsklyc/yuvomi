@@ -33,7 +33,7 @@
   "test-calendar-occurrence-overrides.js": {"class":"M","sBlocks":1,"targets":["server/services/calendar-events.js"],"fate":"lint:layers"},
   "test-calendar-people-browser.js": {"class":"V","sBlocks":0,"targets":["public/styles/tokens/"],"fate":"stays:executed"},
   "test-calendar-shift-band-browser.js": {"class":"V","sBlocks":0,"targets":["public/styles/tokens/"],"fate":"stays:executed"},
-  "test-calendar-week-blocks-browser.js": {"class":"V","sBlocks":0,"targets":["public/styles/tokens/"],"fate":"stays:executed"},
+  "test-calendar-week-blocks-browser.js": {"class":"V","sBlocks":0,"targets":["public/","public/styles/tokens/"],"fate":"stays:executed"},
   "test-calendar.js": {"class":"M","sBlocks":2,"targets":["public/index.html","public/styles/","public/styles/calendar.css","public/styles/layout.css","public/styles/time-grid.css","public/styles/tokens.css"],"fate":"falls-with:public/styles/calendar.css"},
   "test-category-manager-lifecycle.js": {"class":"M","sBlocks":1,"targets":["public/pages/"],"fate":"falls-with:public/pages/"},
   "test-category-manager.js": {"class":"V","sBlocks":0,"targets":["public/styles/"],"fate":"stays:cascade"},
