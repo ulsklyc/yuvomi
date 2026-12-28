@@ -71,6 +71,15 @@ test('a nested list ends where a flat one does, with every tag closed', () => {
   assert.equal(shape('- a\n  - b\n\n# c'), '<ul><li>a<ul><li>b</li></ul></li></ul><div>c</div>');
 });
 
+test('an underline over several lines is closed in each item, so every box stays a child of its own item', () => {
+  const box = '<span aria-hidden="true"></span>';
+  assert.equal(shape('- [ ] <u>a\n- [x] b</u>\n- [x] c'),
+    `<ul><li>${box}<span><u>a</u></span></li><li>${box}<span><u>b</u></span></li><li>${box}<span>c</span></li></ul>`);
+  assert.equal(shape('- <u>a\n  - b'), '<ul><li><u>a</u><ul><li><u>b</u></li></ul></li></ul>', 'never closed: it runs on, as before');
+  assert.equal(shape('<u>a\nb</u>\nc'), '<p><u>a</u><br><u>b</u><br>c</p>');
+  assert.equal(shape('a</u> <u>b</u>'), '<p>a <u>b</u></p>', 'a lone end is not shown');
+});
+
 test('the markup of a flat list is what it was', () => {
   assert.equal(
     renderMarkdownLight('- a\n- b\n\n1. c\n\n- [x] d'),

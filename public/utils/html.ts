@@ -50,12 +50,20 @@ export function externalHref(value: unknown): string {
  * Unterstützt: <u>Unterstreichung</u> (vom Editor als Literal eingefügt),
  * `Code`, [Text](url) (nur http/https/mailto), **fett**, ~~durchgestrichen~~, *kursiv*.
  *
+ * An underline may span several lines. `underline` carries it from one segment to the next, and
+ * each segment closes its own tag: left open, the browser would draw it around the next box, and
+ * that box would no longer be a child of its item.
+ *
  * @returns HTML-sicheres Inline-Fragment
  */
-function inlineMarkdown(segment: string): string {
-  let out = esc(segment);
+function inlineMarkdown(segment: string, underline: { open: boolean }): string {
+  const before = underline.open ? '<u>' : '';
   // Unterstreichung: der Editor fügt literale <u>…</u> ein → nach esc() reaktivieren
-  out = out.replace(/&lt;u&gt;/g, '<u>').replace(/&lt;\/u&gt;/g, '</u>');
+  let out = before + esc(segment).replace(/&lt;(\/?)u&gt;/g, (_tag, end) => {
+    if (underline.open === !end) return '';
+    underline.open = !end;
+    return end ? '</u>' : '<u>';
+  }) + (underline.open ? '</u>' : '');
   // Inline-Code zuerst, damit Marker darin nicht als Emphase interpretiert werden
   out = out.replace(/`([^`]+?)`/g, '<code class="note-md-code">$1</code>');
   // Links: nur sichere Schemata, sonst als Literal belassen. url ist bereits escaped.
@@ -175,6 +183,7 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
   // that a deeper list lands inside the item it belongs to.
   const levels: ListLevel[] = [];
   let para: string[] = [];
+  const underline = { open: false };
 
   const flushPara = () => {
     if (para.length) { html.push(`<p class="note-md-p">${para.join('<br>')}</p>`); para = []; }
@@ -187,7 +196,7 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
   };
   /**
    * Opens the <li> of a list line on the level its indent asks for. Two columns
-   * more than the item above are one level deeper; less is the same level, so a
+   * more than the list above are one level deeper; less is the same level, so a
    * stray space does not nest.
    */
   const openItem = (line: string, kind: ListLevel['kind'], open: string) => {
@@ -227,14 +236,14 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
     let m = line.match(/^ {0,3}(#{1,3})\s+(.+?)\s*#*\s*$/);
     if (m) {
       flushPara(); closeList();
-      html.push(`<div class="note-md-h${m[1].length}">${inlineMarkdown(m[2])}</div>`);
+      html.push(`<div class="note-md-h${m[1].length}">${inlineMarkdown(m[2], underline)}</div>`);
       continue;
     }
     // Zitat
     m = line.match(/^ {0,3}>\s?(.*)$/);
     if (m) {
       flushPara(); closeList();
-      html.push(`<blockquote class="note-md-quote">${inlineMarkdown(m[1])}</blockquote>`);
+      html.push(`<blockquote class="note-md-quote">${inlineMarkdown(m[1], underline)}</blockquote>`);
       continue;
     }
     // Checklisten-Eintrag — dieselbe Regel, nach der die Route zurückschreibt
@@ -254,20 +263,20 @@ export function renderMarkdownLight(text: string | null | undefined, options: Ma
         : stateLabels
           ? `<span class="note-md-box" role="img" aria-label="${esc(zustandsLabel)}"></span>`
           : '<span class="note-md-box" aria-hidden="true"></span>';
-      openItem(line, 'check', `<li class="note-md-check${item.checked ? ' is-checked' : ''}">${box}<span>${inlineMarkdown(item.text)}</span>`);
+      openItem(line, 'check', `<li class="note-md-check${item.checked ? ' is-checked' : ''}">${box}<span>${inlineMarkdown(item.text, underline)}</span>`);
       continue;
     }
     // Ungeordnete Liste
     m = line.match(/^[ \t]*[-*+]\s+(.*)$/);
-    if (m) { openItem(line, 'ul', `<li>${inlineMarkdown(m[1])}`); continue; }
+    if (m) { openItem(line, 'ul', `<li>${inlineMarkdown(m[1], underline)}`); continue; }
     // Geordnete Liste
     m = line.match(/^[ \t]*\d+[.)]\s+(.*)$/);
-    if (m) { openItem(line, 'ol', `<li>${inlineMarkdown(m[1])}`); continue; }
+    if (m) { openItem(line, 'ol', `<li>${inlineMarkdown(m[1], underline)}`); continue; }
     // Leerzeile → Absatz-Grenze
     if (line.trim() === '') { flushPara(); closeList(); continue; }
     // Fließtext
     closeList();
-    para.push(inlineMarkdown(line));
+    para.push(inlineMarkdown(line, underline));
   }
   flushPara();
   closeList();
