@@ -4324,13 +4324,66 @@ dialog#shared-modal-overlay.modal-overlay
       row-gap: 16px
       column-gap: 16px
       user-select: text
-      p.pantry-transfer__intro
+      div.pantry-transfer__head
+        display: flex
         box-sizing: border-box
         min-width: auto
         min-height: auto
-        margin-top: 0px
+        margin-bottom: 16px
+        flex-wrap: wrap
+        justify-content: space-between
+        align-items: flex-start
+        row-gap: 8px
+        column-gap: 12px
         user-select: text
-        color: rgb(99, 97, 91)
+        p.pantry-transfer__intro
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-top: 0px
+          margin-bottom: 0px
+          flex-grow: 1
+          flex-basis: 256px
+          user-select: text
+          color: rgb(99, 97, 91)
+        button#pantry-transfer-stepwise.btn.btn--secondary.btn--sm.pantry-transfer__mode-btn
+          display: flex
+          min-width: auto
+          min-height: 40px
+          padding-top: 4px
+          padding-right: 12px
+          padding-bottom: 4px
+          padding-left: 12px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
       div.form-group.pantry-transfer__all
         display: flex
         box-sizing: border-box

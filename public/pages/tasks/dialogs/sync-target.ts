@@ -49,6 +49,29 @@ export function syncTargetField(task: Task | null) {
 `;
 }
 
+/** The reminder lists a new task can go to; none if they cannot be read. */
+async function offeredLists(): Promise<any[]> {
+  try {
+    const res = await api.get('/tasks/sync-targets');
+    return res.data?.caldav ?? [];
+  } catch (err) {
+    console.warn('[Tasks] Sync-Ziele nicht ladbar:', err);
+    return [];
+  }
+}
+
+const targetValue = (list: { accountId: number; listUrl: string }) => `caldav:${list.accountId}|${list.listUrl}`;
+
+/**
+ * The personal default list, for a task made without the form (a template):
+ * empty (local) unless the form would offer it right now.
+ */
+export async function offeredDefaultTarget(): Promise<string> {
+  const wanted = state.defaultSyncTarget;
+  if (!wanted) return '';
+  return (await offeredLists()).some((list) => targetValue(list) === wanted) ? wanted : '';
+}
+
 /**
  * Fuellt das Ziel-Feld aus /tasks/sync-targets.
  *
@@ -65,13 +88,7 @@ export async function wireSyncTarget(panel: HTMLElement, task: Task | null) {
   const select = panel.querySelector<HTMLSelectElement>('#task-sync-target');
   if (!select) return;
 
-  let lists = [];
-  try {
-    const res = await api.get('/tasks/sync-targets');
-    lists = res.data?.caldav ?? [];
-  } catch (err) {
-    console.warn('[Tasks] Sync-Ziele nicht ladbar:', err);
-  }
+  const lists = await offeredLists();
 
   const current = task?.target_caldav_account_id && task?.target_caldav_list_url
     ? `caldav:${task.target_caldav_account_id}|${task.target_caldav_list_url}`
@@ -88,7 +105,7 @@ export async function wireSyncTarget(panel: HTMLElement, task: Task | null) {
     optgroup.label = accountName;
     for (const list of group) {
       const option = document.createElement('option');
-      option.value = `caldav:${list.accountId}|${list.listUrl}`;
+      option.value = targetValue(list);
       option.textContent = list.listName || list.listUrl;
       optgroup.appendChild(option);
     }

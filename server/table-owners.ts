@@ -60,6 +60,7 @@ type Owner = (typeof OWNERS)[number];
 export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   access_permissions: 'auth', // the per-member module rights server/authorize/catalog.ts resolves
   api_tokens: 'auth',
+  birthday_people: 'calendar',
   birthdays: 'calendar',
   budget_accounts: 'budget',
   budget_categories: 'budget',

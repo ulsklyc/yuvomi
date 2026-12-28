@@ -31,6 +31,7 @@ const {
   flushOutbound, pendingDeletions, processPendingShoppingCreations, todoUidFor,
 } = await import('../server/services/caldav-todo-outbound.js');
 const { sync } = await import('../server/services/caldav-reminders-sync.js');
+const { runSerialized } = await import('../server/utils/sync-lock.js');
 const { loadItemTags, setItemTags } = await import('../server/utils/task-tags.js');
 const db = dbmod.get();
 
@@ -64,7 +65,11 @@ async function call(method, path, body) {
 const URL_A = 'https://dav.example/dav/u/alt/';
 const URL_B = 'https://dav.example/dav/u/neu/';
 
-function reset() {
+/** Wartet, bis ein laufender oder wartender Sofortversuch durch ist - ohne einen weiteren zu starten. */
+const settled = () => runSerialized('caldav-todo', 'settle', async () => null);
+
+async function reset() {
+  await settled();
   db.prepare('DELETE FROM caldav_todo_pending_deletions').run();
   db.prepare('DELETE FROM shopping_items').run();
   db.prepare('DELETE FROM shopping_lists').run();
@@ -137,7 +142,7 @@ function fakeClient({ objects = [], onCreate = null } = {}) {
 // --------------------------------------------------------------------------
 
 test('Umzug: dieselbe Zeile, mit Name, Menge, Kategorie, Notiz, Link, Preis und Haken', async () => {
-  reset();
+  await reset();
   const a = list('Wocheneinkauf');
   const b = list('Baumarkt');
   const item = localItem(a, { name: 'Dübel', quantity: '20 Stk', notes: '8 mm', url: 'https://example.org/duebel', is_checked: 1 });
@@ -158,7 +163,7 @@ test('Umzug: dieselbe Zeile, mit Name, Menge, Kategorie, Notiz, Link, Preis und 
 });
 
 test('Umzug: der Rang wird gegen die ZIEL-Liste gesetzt, ans Ende der Kategorie dort', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const b = list('B');
   // In A steht der Artikel auf Rang 1 - derselbe Rang, den in B schon einer hat.
@@ -176,7 +181,7 @@ test('Umzug: der Rang wird gegen die ZIEL-Liste gesetzt, ans Ende der Kategorie 
 });
 
 test('Umzug mit Kategoriewechsel in einem Zug: gezaehlt wird die neue Kategorie der Zielliste', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const b = list('B');
   const cats = (await call('GET', '/categories')).body.data.map((c) => c.name);
@@ -192,7 +197,7 @@ test('Umzug mit Kategoriewechsel in einem Zug: gezaehlt wird die neue Kategorie 
 });
 
 test('Umzug: beide Listen bewegen ihre Laufnummer, die Quittung nennt die Herkunft', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const b = list('B');
   const item = localItem(a);
@@ -211,7 +216,7 @@ test('Umzug: beide Listen bewegen ihre Laufnummer, die Quittung nennt die Herkun
 // --------------------------------------------------------------------------
 
 test('Unbekannte Liste: 400, und der Artikel bleibt, wo und wie er ist', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const item = localItem(a, { name: 'Milch', sort_order: 3 });
 
@@ -221,7 +226,7 @@ test('Unbekannte Liste: 400, und der Artikel bleibt, wo und wie er ist', async (
 });
 
 test('Keine Listen-ID: 400 statt eines stillen Nicht-Umzugs', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const item = localItem(a);
   for (const wert of ['abc', 0, -3, 1.5, true, {}, []]) {
@@ -232,7 +237,7 @@ test('Keine Listen-ID: 400 statt eines stillen Nicht-Umzugs', async () => {
 });
 
 test('Nur eine echte Id zieht um: was Number() als die Zielliste LESEN wuerde, ist keine', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const b = list('B');
   const item = localItem(a);
@@ -254,7 +259,7 @@ test('Nur eine echte Id zieht um: was Number() als die Zielliste LESEN wuerde, i
 });
 
 test('`true` ist keine Liste, auch wenn es die Liste 1 gibt', async () => {
-  reset();
+  await reset();
   // Number(true) ist 1: die Typfrage ist nur dort messbar, wo es Liste 1 gibt.
   db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run('shopping_lists');
   const eins = list('Eins');
@@ -267,7 +272,7 @@ test('`true` ist keine Liste, auch wenn es die Liste 1 gibt', async () => {
 });
 
 test('Der Laden nimmt dieselbe Pruefung: eine verkleidete Id ist kein Laden', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const item = localItem(a);
   const store = Number(db.prepare('INSERT INTO shopping_stores (name, created_by) VALUES (?, ?)').run(`Markt ${Date.now()}`, U).lastInsertRowid);
@@ -282,7 +287,7 @@ test('Der Laden nimmt dieselbe Pruefung: eine verkleidete Id ist kein Laden', as
 });
 
 test('Die eigene Liste oder gar keine: kein Umzug, der Rang bleibt', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const acc = account();
   mirror(acc, URL_A, a);
@@ -318,7 +323,7 @@ function readOnlyMirror(accountId, listUrl, listId, writable = 0) {
 }
 
 test('Listen: jede sagt, ob sie neue Artikel annimmt - nur lesbar gespiegelt nein, sonst ja (#2283)', async () => {
-  reset();
+  await reset();
   const lokal = list('Lokal');
   const offen = list('Beschreibbar');
   const unbekannt = list('Unbekannt');
@@ -339,7 +344,7 @@ test('Listen: jede sagt, ob sie neue Artikel annimmt - nur lesbar gespiegelt nei
 });
 
 test('Umzug auf eine nur lesbar gespiegelte Liste: 400, der Artikel bleibt, wo und wie er ist (#2283)', async () => {
-  reset();
+  await reset();
   const a = list('A');
   const geteilt = list('Nur lesbar');
   readOnlyMirror(account(), URL_B, geteilt, 0);
@@ -351,7 +356,7 @@ test('Umzug auf eine nur lesbar gespiegelte Liste: 400, der Artikel bleibt, wo u
 });
 
 test('Ein Artikel, der schon auf einer nur lesbaren Liste steht, laesst sich weiter bearbeiten (#2283)', async () => {
-  reset();
+  await reset();
   const geteilt = list('Nur lesbar');
   readOnlyMirror(account(), URL_B, geteilt, 0);
   const item = localItem(geteilt, { name: 'Milch' });
@@ -368,7 +373,7 @@ test('Ein Artikel, der schon auf einer nur lesbaren Liste steht, laesst sich wei
 // --------------------------------------------------------------------------
 
 test('Gespiegelt -> gespiegelt: die Zeile bleibt Spiegel ihres Objekts und merkt die Mitnahme vor', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const b = list('Neu');
@@ -396,7 +401,7 @@ test('Gespiegelt -> gespiegelt: die Zeile bleibt Spiegel ihres Objekts und merkt
 });
 
 test('Zurueck auf die Liste, in der das Objekt liegt: die Vormerkung faellt', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const b = list('Neu');
@@ -414,7 +419,7 @@ test('Zurueck auf die Liste, in der das Objekt liegt: die Vormerkung faellt', as
 });
 
 test('Eine Vormerkung zur Mitnahme faellt, wenn der Artikel auf eine Liste ohne Spiegel weiterzieht', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const b = list('Neu');
@@ -432,7 +437,7 @@ test('Eine Vormerkung zur Mitnahme faellt, wenn der Artikel auf eine Liste ohne 
 });
 
 test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const c = list('Nur hier');
@@ -440,6 +445,7 @@ test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt'
   const item = mirroredItem(a, acc, { name: 'Milch' });
 
   await call('PATCH', `/items/${item.id}`, { list_id: c });
+  await settled();
 
   const client = fakeClient();
   await flushOutbound({ createClient: async () => client });
@@ -450,7 +456,7 @@ test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt'
 });
 
 test('Lokal -> gespiegelt: der Artikel entsteht in der Collection der Zielliste', async () => {
-  reset();
+  await reset();
   const acc = account();
   const c = list('Nur hier');
   const b = list('Neu');
@@ -458,6 +464,7 @@ test('Lokal -> gespiegelt: der Artikel entsteht in der Collection der Zielliste'
   const item = localItem(c, { name: 'Salz' });
 
   await call('PATCH', `/items/${item.id}`, { list_id: b });
+  await settled();
 
   const client = fakeClient();
   await flushOutbound({ createClient: async () => client });
@@ -467,7 +474,7 @@ test('Lokal -> gespiegelt: der Artikel entsteht in der Collection der Zielliste'
 });
 
 test('Der Inbound holt den umgezogenen Artikel nicht in die alte Liste zurueck', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const c = list('Nur hier');
@@ -475,6 +482,7 @@ test('Der Inbound holt den umgezogenen Artikel nicht in die alte Liste zurueck',
   const item = mirroredItem(a, acc, { name: 'Milch' });
 
   await call('PATCH', `/items/${item.id}`, { list_id: c });
+  await settled();
 
   // Der Server fuehrt das Objekt noch - das DELETE ist ja noch nicht raus.
   const serverObject = [
@@ -490,7 +498,7 @@ test('Der Inbound holt den umgezogenen Artikel nicht in die alte Liste zurueck',
 });
 
 test('Umzug waehrend eines laufenden Uploads: das eben angelegte Objekt bleibt kein Waise', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const c = list('Nur hier');
@@ -517,7 +525,7 @@ test('Umzug waehrend eines laufenden Uploads: das eben angelegte Objekt bleibt k
 });
 
 test('Scheitert der Umzug, ist auch das Loesen vom Server nicht geschehen', async () => {
-  reset();
+  await reset();
   const acc = account();
   const a = list('Alt');
   const b = list('Neu');
@@ -564,7 +572,7 @@ async function sofortversuch(fn) {
 }
 
 test('Nach einem Umzug auf eine gespiegelte Liste stoesst die Route den Upload selbst an', async () => {
-  reset();
+  await reset();
   const acc = account();
   const c = list('Nur hier');
   const b = list('Neu');
@@ -580,7 +588,7 @@ test('Nach einem Umzug auf eine gespiegelte Liste stoesst die Route den Upload s
 });
 
 test('Gegenfall: ein Speichern ohne Umzug stoesst nichts an', async () => {
-  reset();
+  await reset();
   const acc = account();
   const c = list('Nur hier');
   const b = list('Neu');

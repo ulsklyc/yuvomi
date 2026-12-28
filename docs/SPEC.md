@@ -397,6 +397,25 @@ answer the question the photo was attached for. `GET /api/v1/tasks/{id}` now ret
 array (same visibility rule as `GET /{id}/documents`) — the detail view had been rendering that field
 since it was built, but the API never filled it, so the row was always empty.
 
+### Task Templates (migration v306, #1278)
+A task and its sub-steps saved under a name, to make new tasks from. A template is a copy, not a link: it keeps no reference to the task it was saved from and tasks made from it keep none back, so deleting either side leaves the other alone.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY |
+| name | TEXT | NOT NULL — the name in the picker, at most 200 characters |
+| title | TEXT | NOT NULL — title of the task it makes |
+| steps | TEXT | NOT NULL, default `[]` — JSON array of the sub-step titles in order, read and written whole |
+| visibility | TEXT | NOT NULL, `all` (default) or `private`; a template has no assignees |
+| created_by | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| created_at | TEXT | |
+
+**What is copied:** the title of a top-level task and the titles of the sub-steps the saver can see, at most 100 of them, each title at most 200 characters (`task_template_too_large` otherwise). Nothing else: no description, category, priority, dates, repetition, assignee, points, tags, documents or status. A sub-step cannot be saved as a template.
+
+**Who sees it:** the template is `private` (the saver's alone, administrators included) unless the task and every copied sub-step are open to the whole household. Whoever sees a template and may write tasks may use, rename and delete it; for everyone else it answers 404. Removing the account that saved one deactivates that account, and household templates stay.
+
+**Using it** (`POST /api/v1/tasks/templates/:id/tasks`) creates an open task and its sub-steps in one transaction, without due date or assignee, with the household's default points and the category `misc` (or the first one, if the household deleted it). `visibility` and `locked` come from the request; from a private template the task is private whatever it says. `sync_target` is checked as in `POST /api/v1/tasks` and applies to the task, not its sub-steps. The app sends the caller's personal defaults (below), the reminder list only while `GET /tasks/sync-targets` offers it.
+
 ### Task Comments (migration v149, #734)
 A conversation about a task, next to the task. Modelled on `expense_comments` (v44), which answers the
 same question for a shared expense.
@@ -1601,7 +1620,7 @@ is offered, but only "Apply" uses it. A dismissed reminder is not copied.
 
 ### Task defaults for new tasks (per-user)
 - **`tasks_default_target`** (#695) — the CalDAV reminder list a new task starts out pointing at, in the same identifier format as `calendar_default_target` (`''` or `caldav:<accountId>|<listUrl>`; a `google:` value is rejected, because the VTODO sync runs over CalDAV only). The server validates the shape here and the *eligibility* in `POST/PUT /api/v1/tasks` — a list that was deselected in the meantime must not make the setting unsavable, but it must not silently park a task in a queue that will never drain either.
-- **`tasks_default_visibility`** and **`tasks_default_locked`** (#2125) - the visibility (`all` | `assignees` | `private`, default `all`; anything else is a 400) and the lock (boolean, stored as `'1'`/`'0'`, default off) the new-task dialog opens with. They only prefill the dialog: an edit keeps the task's own values, every new task can still pick others, and `POST /api/v1/tasks` applies neither, so API and MCP clients keep sending their own.
+- **`tasks_default_visibility`** and **`tasks_default_locked`** (#2125) - the visibility (`all` | `assignees` | `private`, default `all`; anything else is a 400) and the lock (boolean, stored as `'1'`/`'0'`, default off) the new-task dialog opens with. They only prefill the dialog: an edit keeps the task's own values, every new task can still pick others, and `POST /api/v1/tasks` applies neither, so API and MCP clients keep sending their own. A task made from a template takes all three from the app the same way (Task Templates).
 
 Configured in Settings → **Modules → Tasks** → Defaults for new tasks ("For me"; the reminder list there only while a list is enabled), deliberately not in the same section as the reminder lists (Settings → Modules → Tasks → Reminder sync, "For the household"): which lists the household syncs at all is an admin decision, which of them *my* new tasks go to is mine, and the value is written per user. While no list is enabled for tasks, the field gives way to an explanation (a reminder list is a CalDAV task list, an admin enables it), and admins get a link to Reminder sync; a failed `GET /tasks/sync-targets` shows an error with a retry instead of that empty state (#1516). The section stays visible either way: settings visibility is role-based and synchronous (`public/settings/registry.ts`), and for members it is the only section of the Tasks sheet.
 
@@ -6165,7 +6184,7 @@ stored one; linked bookings follow the Budget rights as before) and `tasks_reord
 it `PATCH /tasks/reorder` and `POST /tasks/reorder/reset` answer 403 `reason: reorder_not_allowed`).
 The rule sits in the routes, so app, API tokens and the MCP bridge (`call_api_operation` loops back
 through REST) share it. Contacts have no such capability: a contact row records no creator.
-`calendar_edit_others` also covers birthdays (own: created by the account, or the birthday of the account itself).
+`calendar_edit_others` also covers birthdays (own: created by the account, or the birthday of the account itself). Being named in a birthday (`birthday_people`, #2233) makes neither the birthday nor its calendar event your own.
 **Child start permissions (R20):** a new account with family role `child` that is not an admin gets
 member rows from `CHILD_START_PERMISSIONS` when it is created (`POST /auth/users`) or its invitation is
 accepted - `budget` none, `housekeeping` read, `health_use_fasting` and `housekeeping_view_amounts`
@@ -7423,6 +7442,7 @@ Personal birthday tracker with automatic calendar integration.
 - CRUD: name, birth_date (day/month/year, or day and month only with "Year unknown", `year_unknown` - see the data model), notes, photo
 - Profile photo upload (PNG/JPEG/WebP, ≤ 5 MB source file; cropped in the shared dialog and stored as a 256 × 256 Base64 JPEG data URL - see Profile picture). The server still accepts GIF unchanged for API clients, but the UI does not offer it: the crop always returns a JPEG, and an animation would silently become a still
 - **Upcoming view:** people stay sorted by days until their next birthday; an optional name day adds metadata to that person but never changes the order. The birthday age is shown when the birth year is known; without a year the row shows only the date of the next birthday. **Deep link (#1821):** `/birthdays?open=<id>` selects the person in the detail column, where the address is the selection and stays. Below the column threshold it opens the read sheet and the parameter leaves the address before the sheet opens, without a history entry - a reload or Back does not open it again. The overview row and global search use it.
+- **The people a birthday matters to (#2233):** `person_ids` on `POST /api/v1/birthdays` and `PUT /api/v1/birthdays/:id` names household members (stored in `birthday_people`; the answers carry `people` and `person_ids`). It is a filter, not a visibility: everybody who may read the calendar still sees every birthday and who is named. The names are mirrored onto `event_assignments` of the birthday and name day events, so the calendar's person filter narrows them. An event without any assignee passes that filter; a birthday that names nobody keeps the assignees somebody set on its event by hand, and the filter counts those too. Once people are named, their mirror replaces such an assignment, and the right to the event that came with it. `GET /calendar` marks an event with `named_in_birthday` for the member who is on it by name only, so the client offers no change. A changed occurrence that a sync imports (Google, CalDAV, iCloud) takes over the assignments of its series but not the names: nobody gets a right through them. Without an assignee it passes every person filter; one that takes over the visibility `assignees` of its series (iCloud) is not shown to the named people. As with every event assigned to somebody, saving the event in the calendar passes its creator's reminder on to the assigned people. "Only mine" in the list shows the entries that name you. Somebody taken off loses the reminder inherited from the event, not one of their own.
 - **A linked household member shows that person, not a placeholder:** an entry with `family_user_id` displays the member's photo or their initials in that member's **own** avatar colour — the same rule Contacts follows, so one person carries one colour across the overview, the calendar, tasks, contacts and here (see the identity-colour rule in DESIGN.md). Entries that belong to nobody in the household stay deliberately neutral: they have no identity colour, and the disc says so. `GET /api/v1/birthdays`, `GET /api/v1/birthdays/upcoming` and the single-record responses all carry `family_display_name`, `family_avatar_color` and `family_avatar_data`, `NULL` on unlinked entries. Because the avatar colour is freely chosen, the initials take a computed readable ink rather than the fixed one used over curated tones
 - **Countdown chip:** three steps that look like three — today carries the module colour at full strength, "within the next seven days" steps forward into the primary text colour, everything further out stays secondary. No tinted field on any of them (the scale rule in DESIGN.md)
 - **Mobile action hierarchy:** phones expose creation through the persistent FAB only; the duplicate header action is hidden so the title retains the available width.
