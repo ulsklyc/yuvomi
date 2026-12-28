@@ -1054,5 +1054,7 @@ test('R18: die Menge einer Zutat steht in ihrer eigenen rechtsbuendigen Spalte',
   assert.match(body('.recipe-detail__ingredient'), /grid-template-columns:\s*minmax\(var\(--space-12\), max-content\) minmax\(0, 1fr\) fit-content\(45%\)/);
   const sub = (r) => r.at.some((a) => /@supports\s*\(grid-template-columns:\s*subgrid\)/.test(a));
   assert.match(body('.recipe-detail__ingredient', sub), /grid-template-columns:\s*subgrid/, 'mit Subgrid teilt die Liste EINE Mengenspalte');
+  assert.match(body('.recipe-detail__ingredient-group'), /grid-column:\s*1 \/ -1/, 'eine Gruppe spannt ueber alle Spalten (#4004)');
+  assert.match(body('.recipe-detail__ingredient-group', sub), /grid-template-columns:\s*subgrid/, 'und reicht die EINE Mengenspalte an ihre Zeilen weiter');
   assert.match(body('.recipe-detail__ingredients', sub), /grid-template-columns:\s*max-content minmax\(0, 1fr\) fit-content\(45%\)/);
 });

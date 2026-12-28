@@ -233,9 +233,9 @@ export class MealieAdapter {
       const flat = flattenIngredient(ing);
       const groupTitle = typeof flat.groupTitle === 'string' ? flat.groupTitle : '';
       if (!groupTitle) return flat;
-      // Wie lastSection in numberedSteps() (markup-text.js): ein leerer Titel
-      // beendet die Gruppe nicht, Gross-/Kleinschreibung und Leerzeichenfolgen
-      // zaehlen nicht als neue Gruppe (#4004).
+      // Wie lastSection in numberedSteps() (markup-text.js) beendet ein leerer
+      // Titel die Gruppe nicht. Anders als dort zaehlen auch Gross-/Klein-
+      // schreibung und Leerzeichenfolgen nicht als neue Gruppe (#4004).
       const groupKey = groupTitle.replace(/\s+/g, ' ').toLowerCase();
       if (groupKey === lastGroup) {
         delete flat.groupTitle;
