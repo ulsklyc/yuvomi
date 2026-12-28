@@ -443,6 +443,21 @@ test('phone week: all-day entries are one line plus "+n", which opens and closes
   });
 });
 
+test('phone week: opening and closing the row draws bands and markers as a fresh page does (#4098)', async () => {
+  const events = [eventRow(5, TODAY, '2026-09-25'), eventRow(6, TODAY, '2026-09-25', { is_marker: 1 })];
+  await withCalendar({ view: 'week', width: PHONE, events }, (page) => {
+    const drawn = () => page.container.querySelectorAll('.allday-row [data-id]').map((el) => Boolean(el.closest('.allday-cell')));
+    const lanes = () => page.at('.allday-row').style.gridTemplateRows;
+    assert.deepEqual(drawn(), [true, true, true, true], 'folded: an entry of each day');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[false, false], 'repeat(3,auto)'], 'open: one band each');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'), 'the focus stays in the row');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[true, true, true, true], 'repeat(1,auto)'], 'folded again: no lane stays behind');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'));
+  });
+});
+
 test('the band under the pointer is the hour a double click creates, and only for a real pointer (R22 D20)', async () => {
   const rect = () => ({ left: 0, top: 0, width: 100, height: 1440 });
   const move = async (/** @type {Page} */ page, /** @type {Record<string, unknown>} */ over = {}) => {

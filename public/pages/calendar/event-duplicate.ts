@@ -15,7 +15,8 @@ import { state } from './state.ts';
 /**
  * The pre-filled event of the form. An allow list: what is not named here is
  * not copied - no id, no repeat rule, no countdown, no attachment, no external
- * ids. The marker is copied: it is how the event is drawn, like colour and icon. The calendar fields are read to preselect the sync target only; the
+ * ids. The marker is copied: it is how the event is drawn, like colour and
+ * icon. The calendar fields are read to preselect the sync target only; the
  * request is built from the form.
  */
 function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {

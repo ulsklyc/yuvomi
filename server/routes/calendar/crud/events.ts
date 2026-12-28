@@ -995,10 +995,11 @@ function applyEventUpdate(
   const firstUid = firstUidOf(stored, assignees);
   const colorChanged = colorChangedFrom(stored);
   if (stored.external_source !== 'local' && !editsMirroredEvent(input, fresh, assignees!, colorChanged)) {
-    // The row stays as the provider wrote it, down to the form of its times.
+    // The row stays as the provider wrote it, down to the form of its times. Which
+    // of the same people comes first is kept, but is no edit either.
     const flag = (sent: any, kept: any) => (sent !== undefined ? (sent ? 1 : 0) : kept);
-    db.get().prepare('UPDATE calendar_events SET countdown = ?, is_marker = ? WHERE id = ?')
-      .run(flag(req.body.countdown, stored.countdown), flag(req.body.is_marker, stored.is_marker), id);
+    db.get().prepare('UPDATE calendar_events SET countdown = ?, is_marker = ?, assigned_to = ? WHERE id = ?')
+      .run(flag(req.body.countdown, stored.countdown), flag(req.body.is_marker, stored.is_marker), firstUid, id);
     afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
     return stored;
   }

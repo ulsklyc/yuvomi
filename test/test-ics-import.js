@@ -525,6 +525,12 @@ test('#4098: marker and countdown do not cut an event off from its feed, any oth
     assert.deepEqual([row().title, row().is_marker, row().countdown], [title, ...flags], `${name}: the feed still arrives, the marker stays`);
   }
 
+  // Who comes first is kept without an edit: the primary assignee (API contract, `assigned_to`).
+  db.prepare('DELETE FROM event_assignments WHERE event_id = ?').run(id);
+  for (const user of [uid, otherUid]) db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(id, user);
+  await save({ assigned_to: [otherUid, uid] });
+  assert.deepEqual([row().assigned_to, row().user_modified], [otherUid, 0]);
+
   // Each of these is an edit: the row belongs to Yuvomi from then on.
   for (const body of [{ title: 'Mine' }, { description: 'three' }, { location: 'Hall 2' }, { start_datetime: start.replace('T10', 'T09') }, { end_datetime: end.replace('T11', 'T12') }, { all_day: true },
     { color: '#FF3B30' }, { icon: 'star' }, { visibility: 'private' }, { assigned_to: [otherUid] }]) {

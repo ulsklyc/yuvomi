@@ -73,18 +73,45 @@ export function renderWeekView(container: HTMLElement) {
     + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length + markerEvs[i].length);
   const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount + markers.laneCount > 1);
   const alldayOpen = alldayFolds && state.alldayExpanded;
-  const bandsFolded = alldayFolds && !alldayOpen;
-  const laneCount = bandsFolded ? 0 : band.laneCount;
-  const markerLaneCount = bandsFolded ? 0 : markers.laneCount;
-  const alldayMore = (n: number) => (alldayFolds && n > 1
-    ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${alldayOpen}"
-         aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
-    : '');
-  const alldayLabel = alldayFolds
-    ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${alldayOpen}" style="grid-row:1 / -1">
-         <span>${t('calendar.allDayShort')}</span><i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
-       </button>`
-    : `<div class="calendar-all-day-label" style="grid-row:1 / -1">${t('calendar.allDayShort')}</div>`;
+  const alldayRowCount = (open: boolean) => (alldayFolds && !open ? 0 : band.laneCount + markers.laneCount) + 1;
+  // Folded and open are two drawings, not one with a class: a band is a lane of
+  // its own or an entry in each cell. The toggle draws the row again.
+  const alldayRowInner = (open: boolean) => {
+    const bandsFolded = alldayFolds && !open;
+    const markerLaneCount = bandsFolded ? 0 : markers.laneCount;
+    const cellRow = alldayRowCount(open);
+    const alldayMore = (n: number) => (alldayFolds && n > 1
+      ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${open}"
+           aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
+      : '');
+    const alldayLabel = alldayFolds
+      ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${open}" style="grid-row:1 / -1">
+           <span>${t('calendar.allDayShort')}</span><i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
+         </button>`
+      : `<div class="calendar-all-day-label" style="grid-row:1 / -1">${t('calendar.allDayShort')}</div>`;
+    return `
+        ${alldayLabel}
+        ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
+        ${bandsFolded ? '' : markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
+        ${bandsFolded ? '' : band.bands.map((seg) => renderWeekBand(seg, { rowOffset: markerLaneCount })).join('')}
+        ${days.map((d, i) => `
+          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${cellRow}">
+            ${holidaysOnDay(d).map((h) => `
+              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+                ${holidayLabelHtml(h)}
+              </div>
+            `).join('')}
+            ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
+            ${waste[i].map((occ) => renderWasteChip(occ)).join('')}
+            ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
+            ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
+            ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
+            ${bandsFolded ? markerEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
+            ${alldayMore(alldayCounts[i])}
+          </div>
+        `).join('')}
+      `;
+  };
 
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
@@ -106,27 +133,8 @@ export function renderWeekView(container: HTMLElement) {
         }).join('')}
       </div>
       <!-- Ganztägige Ereignisse -->
-      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${markerLaneCount + laneCount + 1},auto);">
-        ${alldayLabel}
-        ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
-        ${bandsFolded ? '' : markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
-        ${bandsFolded ? '' : band.bands.map((seg) => renderWeekBand(seg, { rowOffset: markerLaneCount })).join('')}
-        ${days.map((d, i) => `
-          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${markerLaneCount + laneCount + 1}">
-            ${holidaysOnDay(d).map((h) => `
-              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
-                ${holidayLabelHtml(h)}
-              </div>
-            `).join('')}
-            ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
-            ${waste[i].map((occ) => renderWasteChip(occ)).join('')}
-            ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
-            ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
-            ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
-            ${bandsFolded ? markerEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
-            ${alldayMore(alldayCounts[i])}
-          </div>
-        `).join('')}
+      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${alldayRowCount(alldayOpen)},auto);">
+        ${alldayRowInner(alldayOpen)}
       </div>
       <div class="week-view__scroll page-scrollport" data-scroll-port="calendar-week" id="week-scroll">
         <div class="week-view__body">
@@ -187,12 +195,13 @@ export function renderWeekView(container: HTMLElement) {
     if (foldToggle) {
       state.alldayExpanded = !alldayRow.classList.contains('is-expanded');
       alldayRow.classList.toggle('is-expanded', state.alldayExpanded);
-      for (const btn of alldayRow.querySelectorAll<HTMLElement>('[data-allday-toggle]')) {
-        btn.setAttribute('aria-expanded', String(state.alldayExpanded));
-      }
-      // Die „+n"-Knoepfe verschwinden beim Aufklappen: der Fokus bleibt bei
-      // der Beschriftung, die die Zeile wieder zuklappt.
-      if (foldToggle.classList.contains('allday-more')) alldayRow.querySelector<HTMLElement>('.calendar-all-day-label--toggle')?.focus();
+      alldayRow.style.gridTemplateRows = `repeat(${alldayRowCount(state.alldayExpanded)},auto)`;
+      alldayRow.replaceChildren();
+      alldayRow.insertAdjacentHTML('beforeend', alldayRowInner(state.alldayExpanded));
+      if (window.lucide) lucide.createIcons({ el: alldayRow });
+      // The button that was pressed is gone, and an open row has no "+n": the
+      // focus goes to the caption, which folds the row again.
+      alldayRow.querySelector<HTMLElement>('.calendar-all-day-label--toggle')?.focus();
       return;
     }
     const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
