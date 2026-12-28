@@ -1356,8 +1356,9 @@
   /* In 16px kuerzte „26.10. - 01.11." neben Woche/Tag und Personen auf
    * „26.10. - 01...". Er bleibt hier in der Footnote-Groesse, halbfett wie
    * breit. Umgebrochen wird nur, was auch allein nicht in die Zeile passt.
-   * Die Mindestbreite haelt den Kopf beim Blaettern ruhig: "Nov 2 - 8" bricht
-   * dort, wo auch "Oct 26 - Nov 1" bricht. */
+   * Die Mindestbreite ist das Mass von „26.10. - 01.11." (92px): der kuerzere
+   * einzelne Tag bricht dort, wo die Woche bricht, und der Kopf springt beim
+   * Wechsel nicht. */
   .schedule-overview__stepper > .schedule-overview__week-label {
     flex: 1 1 auto;
     min-inline-size: 5.75rem;

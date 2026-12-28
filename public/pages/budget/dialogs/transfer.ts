@@ -119,11 +119,11 @@ export function transferFields({ transfer = null, accounts, categories, subcateg
     </div>
     <div class="form-group"><label class="form-label" for="bt-title">${t('budget.titleLabel')}</label><input class="form-input" id="bt-title" ${fieldDefault(transfer?.title ?? '')} placeholder="${transferTitle(fromName, toName)}"></div>
     ${field('bt-date', 'budget.dateLabel', html`<yuvomi-datepicker id="bt-date" type="date" value="${date}" required></yuvomi-datepicker>`)}
-    ${recurring ? field('bt-scope', 'budget.recurringSeriesScope', html`<select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select>`) : nothing}
+    ${recurring ? html`<div class="form-group"><label class="form-label" for="bt-scope">${t('budget.recurringSeriesScope')}</label><select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select></div>` : nothing}
     ${advancedSectionMarkup(html`
     ${field('bt-category', 'budget.categoryLabel', html`<select class="form-input" id="bt-category" required>${categoryOptions}</select>`)}
     <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}<span class="required-marker" aria-hidden="true" ?hidden=${!chooseSub}> *</span></label><select class="form-input" id="bt-subcategory" ?required=${chooseSub}></select></div>
-    ${/* No mark: the choice always has a value, like in the entry dialog. */ nothing}
+    ${/* No mark, like at the scope above: the choice always has a value. */ nothing}
     ${budgetMode === 'personal' ? html`<div class="form-group"><label class="form-label" for="bt-visibility">${t('budget.visibilityLabel')}</label><select class="form-input" id="bt-visibility">${['private', 'shared', 'shared_amount'].map(v => html`<option value="${v}" ?selected=${v === (transfer?.visibility ?? 'private')}>${t(`budget.visibility_${v}`)}</option>`)}</select></div>` : nothing}
     ${/* Wie im Buchungsdialog (#2534): eigene Zeile vor "Wiederkehrend", hinter "Weitere Angaben". */ nothing}
     <div class="form-group">${foreign(budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) }))}</div>
