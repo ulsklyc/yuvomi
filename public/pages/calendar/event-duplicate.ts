@@ -22,7 +22,7 @@ function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
   const members = new Set(state.users.map((user) => Number(user.id)));
   const assigned = event.assigned_users ?? [];
   return {
-    title: event.title,
+    title: event.plain_title ?? event.title,
     description: event.description,
     start_datetime: event.start_datetime,
     end_datetime: event.end_datetime ?? (event.all_day ? event.start_datetime : null),

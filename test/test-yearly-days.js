@@ -94,16 +94,16 @@ const CONGRATS_RE = /happy birthday|congratulat|glückwunsch|alles gute|herzlich
 test('migration 0326 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
   const mem = new Database(':memory:');
   try {
-    const before306 = MIGRATIONS.filter((m) => m.version < 326);
-    const upTo306 = MIGRATIONS.filter((m) => m.version <= 326);
-    assert.ok(upTo306.length > before306.length, 'migration 0326 must exist');
+    const before = MIGRATIONS.filter((m) => m.version < 326);
+    const upTo = MIGRATIONS.filter((m) => m.version <= 326);
+    assert.ok(upTo.length > before.length, 'migration 0326 must exist');
 
-    migrate(mem, before306);
+    migrate(mem, before);
     const uid = Number(mem.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'member')").run().lastInsertRowid);
     const cid = Number(mem.prepare("INSERT INTO contacts (name, birthday) VALUES ('Claire', '1990-05-10')").run().lastInsertRowid);
     const bid = Number(mem.prepare("INSERT INTO birthdays (name, birth_date, created_by, contact_id) VALUES ('Claire', '1990-05-10', ?, ?)").run(uid, cid).lastInsertRowid);
 
-    migrate(mem, upTo306);
+    migrate(mem, upTo);
     const existing = mem.prepare('SELECT kind, contact_id FROM birthdays WHERE id = ?').get(bid);
     assert.equal(existing.kind, 'birthday');
     assert.equal(existing.contact_id, cid);
@@ -394,6 +394,29 @@ test('retitleBirthdayEvents puts non-birthday titles into the household language
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key = 'language'").run();
   }
+});
+
+test('a mirrored entry changes its icon with its kind, without a push for the icon alone', async () => {
+  const made = await api('POST', '/birthdays', { name: 'Joe', birth_date: '1950-03-04' });
+  const id = made.body.data.id;
+  const eventOf = () => db.prepare('SELECT e.id, e.icon, e.title, e.outbound_dirty FROM calendar_events e JOIN birthdays b ON b.calendar_event_id = e.id WHERE b.id = ?').get(id);
+  db.prepare("UPDATE calendar_events SET external_source = 'google', external_calendar_id = 'cal-1' WHERE id = ?").run(eventOf().id);
+  assert.equal(eventOf().icon, 'cake');
+  assert.equal((await api('PUT', `/birthdays/${id}`, { kind: 'memorial' })).status, 200);
+  const memorial = eventOf().icon;
+  assert.notEqual(memorial, 'cake', 'no cake on a memorial day');
+  db.prepare("UPDATE calendar_events SET icon = 'cake', outbound_dirty = 0 WHERE id = ?").run(eventOf().id);
+  await api('GET', '/birthdays');
+  assert.deepEqual([eventOf().icon, eventOf().outbound_dirty], [memorial, 0], 'the icon stays in Yuvomi');
+});
+
+test('the count of years takes the plural form of the household language', async () => {
+  const { translateCount } = await import('../server/utils/i18n.js');
+  const say = (/** @type {string} */ locale, /** @type {number} */ count) => translateCount(locale, 'birthdays.memorialCalendarEventTitleYears', { name: 'X', count }).replace(/^.*\((.*)\)$/, '$1');
+  assert.deepEqual([1, 2, 5, 21].map((n) => say('ru', n)), ['1 год', '2 года', '5 лет', '21 год']);
+  assert.deepEqual([1, 2, 5].map((n) => say('cs', n)), ['1 rok', '2 roky', '5 let']);
+  assert.deepEqual([1, 22, 25].map((n) => say('pl', n)), ['1 rok', '22 lata', '25 lat']);
+  assert.deepEqual([1, 2].map((n) => say('de', n)), ['1 Jahr', '2 Jahre']);
 });
 
 test('a reminder counts the years of the day it is for, also across New Year and in the household zone', () => {

@@ -47,13 +47,15 @@ export function localizeBirthdayEvent<T extends object>(ev: T): T {
   if (!isBirthdayKind(kind)) {
     const targetYear = Number.parseInt(String(entry.start_datetime ?? '').slice(0, 4), 10);
     const years = yearlyDayYearsForDate(entry.birthday_date, targetYear, !entry.birthday_date);
+    const plainTitle = t(`birthdays.${kind}CalendarEventTitle`, { name });
     const title = years != null && years > 0
       ? t(`birthdays.${kind}CalendarEventTitleYears`, { name, count: years })
-      : t(`birthdays.${kind}CalendarEventTitle`, { name });
+      : plainTitle;
     const description = entry.birthday_date
       ? t(`birthdays.${kind}CalendarEventDescription`, { name, date: dateText(entry.birthday_date, { year: true }) })
       : t(`birthdays.${kind}CalendarEventDescriptionNoDate`, { name });
-    return { ...ev, title, description };
+    // The count belongs to this one day. What a form sends back is stored for every year.
+    return { ...ev, title, plain_title: plainTitle, description };
   }
   return {
     ...ev,

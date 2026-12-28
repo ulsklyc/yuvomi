@@ -1,7 +1,7 @@
 import { date as validateDate } from '../api/formats.ts';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
-import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
+import { formatDateKey, resolveHouseholdFormats, translate, translateCount } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey, utcToWall } from '../utils/timezone.js';
 import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
 import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
@@ -215,25 +215,19 @@ function eventTitle(name, locale, kind = 'birthday', years = null) {
   const normalized = normalizeYearlyDayKind(kind);
   if (normalized === 'anniversary') {
     if (years != null && years > 0) {
-      return years === 1
-        ? translate(locale, 'birthdays.anniversaryCalendarEventTitleYears_one', { name, count: years })
-        : translate(locale, 'birthdays.anniversaryCalendarEventTitleYears', { name, count: years });
+      return translateCount(locale, 'birthdays.anniversaryCalendarEventTitleYears', { name, count: years });
     }
     return translate(locale, 'birthdays.anniversaryCalendarEventTitle', { name });
   }
   if (normalized === 'memorial') {
     if (years != null && years > 0) {
-      return years === 1
-        ? translate(locale, 'birthdays.memorialCalendarEventTitleYears_one', { name, count: years })
-        : translate(locale, 'birthdays.memorialCalendarEventTitleYears', { name, count: years });
+      return translateCount(locale, 'birthdays.memorialCalendarEventTitleYears', { name, count: years });
     }
     return translate(locale, 'birthdays.memorialCalendarEventTitle', { name });
   }
   if (normalized === 'other') {
     if (years != null && years > 0) {
-      return years === 1
-        ? translate(locale, 'birthdays.otherCalendarEventTitleYears_one', { name, count: years })
-        : translate(locale, 'birthdays.otherCalendarEventTitleYears', { name, count: years });
+      return translateCount(locale, 'birthdays.otherCalendarEventTitleYears', { name, count: years });
     }
     return translate(locale, 'birthdays.otherCalendarEventTitle', { name });
   }
@@ -573,6 +567,11 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
             payload.start_datetime,
             linkedEventId,
           );
+        }
+
+        // Das Symbol folgt der Art (#3789) und bleibt hier: kein Provider traegt es, also kein Push.
+        if (existing.icon !== payload.icon) {
+          database.prepare('UPDATE calendar_events SET icon = ? WHERE id = ?').run(payload.icon, linkedEventId);
         }
 
         // Vorgemerkt wird über markInlineOutbound (ein Leser mit housekeeping.js,

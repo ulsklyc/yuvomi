@@ -115,7 +115,7 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
           </div>
           <div class="form-group">
             <label class="form-label" for="bd-notes">${t('birthdays.notesLabel')}</label>
-            <textarea class="form-input" id="bd-notes" rows="3" placeholder=${t('birthdays.notesPlaceholder')} .defaultValue=${birthday?.notes || ''}></textarea>
+            <textarea class="form-input" id="bd-notes" rows="3" placeholder=${isBirthday ? t('birthdays.notesPlaceholder') : ''} .defaultValue=${birthday?.notes || ''}></textarea>
           </div>
           ${renderBirthdayReminderSection(birthday)}`,
           { open: isEdit && (selectedPersonIds.length > 0 || !!birthday?.contact_id || (isBirthday && !!birthday?.name_day) || !!birthday?.notes || reminderOpensAdvanced(birthday)),
@@ -153,6 +153,8 @@ function wireKindSelect(
     }
     const dateHint = dateLabel?.closest('.form-group')?.querySelector<HTMLElement>('.form-hint');
     if (dateHint) dateHint.textContent = t(isBirthday ? 'birthdays.calendarHint' : 'birthdays.yearlyDayHint');
+    const notes = panel.querySelector<HTMLTextAreaElement>('#bd-notes');
+    if (notes) notes.placeholder = isBirthday ? t('birthdays.notesPlaceholder') : '';
     const nameDayWrap = panel.querySelector<HTMLElement>('#bd-name-day-wrap');
     if (nameDayWrap) nameDayWrap.hidden = !isBirthday;
     const contactHint = panel.querySelector<HTMLElement>('#bd-contact-hint');
@@ -186,7 +188,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
 
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
-    title: isEdit ? t('birthdays.editTitle') : t('birthdays.newTitle'),
+    title: isEdit ? t(isBirthdayKind(normalizeYearlyDayKind(birthday?.kind)) ? 'birthdays.editTitle' : 'birthdays.yearlyDayEditTitle') : t('birthdays.newTitle'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4).
     initialFocus: dialogInitialFocus(isEdit),
     mount: dialogBody(view),
@@ -392,10 +394,10 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         try {
           if (isEdit) {
             await api.put(`/birthdays/${birthday!.id}`, body);
-            showToast(t('birthdays.updatedToast'), 'success');
+            showToast(t(isBirthdayKind(selectedKind()) ? 'birthdays.updatedToast' : 'birthdays.yearlyDaySavedToast'), 'success');
           } else {
             await api.post('/birthdays', body);
-            showToast(t('birthdays.createdToast'), 'success');
+            showToast(t(isBirthdayKind(selectedKind()) ? 'birthdays.createdToast' : 'birthdays.yearlyDaySavedToast'), 'success');
           }
           await reloadAfterSave(() => loadData());
           renderList({ repaint: true, motion: true });

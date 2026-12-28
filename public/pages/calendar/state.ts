@@ -81,6 +81,8 @@ export interface CalendarEvent {
   local_calendar_color?: string | null;
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
+  /** The title without the years of this one day (localizeBirthdayEvent); what a form starts from. */
+  plain_title?: string;
   named_in_birthday?: boolean;
   /** On an imported occurrence of a birthday (#4030): whom it names. For the person filter, no assignment. */
   birthday_person_ids?: number[];
