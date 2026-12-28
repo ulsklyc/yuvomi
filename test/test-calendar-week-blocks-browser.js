@@ -13,15 +13,30 @@
 import { test, before, after } from 'node:test';
 import { register } from 'node:module';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
 import { styleTags } from './read-source.js';
+import { publicFileResponse, LIT_IMPORT_MAP } from './serve-public.js';
+import { packageFiles } from '../scripts/build/vite-plugins.ts';
+import { addLocalDays } from '../public/shared/date.ts';
+
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 register('./test-browser-loader.mjs', import.meta.url);
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PUB = join(ROOT, 'public');
+const PACKAGE_FILES = packageFiles(ROOT);
+const MIME = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.html': 'text/html', '.svg': 'image/svg+xml',
+};
 
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'time-grid', 'calendar'];
 const FULL_DAY = '2026-12-22';
@@ -175,3 +190,176 @@ ${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:${room
     }
   });
 }
+
+// Swiping a scrolled Blocks week (#3976 / #3886): real calendar render(),
+// real stylesheets, real touch input through CDP. The neighbour must match
+// the scroll height while the finger is down and after the redraw.
+test('low phone: swiping to the next and previous week keeps the scroll height', async () => {
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${LIT_IMPORT_MAP}
+${SHEETS.map((name) => `<link rel="stylesheet" href="/styles/${name}.css">`).join('\n')}
+<script src="/lucide.min.js"></script>
+</head><body style="margin:0"><main id="c" class="app-content" style="height:100dvh;display:flex;flex-direction:column"></main></body></html>`;
+
+  const pageErrors = /** @type {string[]} */ ([]);
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width: 390, height: 380, hasTouch: true, isMobile: true });
+    await page.evaluateOnNewDocument(() => {
+      localStorage.setItem('yuvomi-locale', 'de');
+      localStorage.setItem('yuvomi:calendar:view', 'blocks');
+    });
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.pathname === '/probe.html') return req.respond({ status: 200, contentType: 'text/html', body: html });
+      if (url.pathname.startsWith('/api/')) {
+        const path = url.pathname.replace(/^\/api\/v1/, '');
+        if (path === '/preferences') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { week_start: 1 } }) });
+        if (path === '/documents/meta/options') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: {} }) });
+        if (path === '/schedule/entries') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { entries: [], warnings: [] } }) });
+        if (path === '/calendar') {
+          const from = url.searchParams.get('from') ?? '2026-12-01';
+          const events = Array.from({ length: 12 }, (_, i) => ({
+            id: i + 1,
+            title: `Entry ${i + 1}`,
+            start_datetime: `${addLocalDays(from, (i % 7) + 1)}T09:00:00`,
+            end_datetime: `${addLocalDays(from, (i % 7) + 1)}T10:00:00`,
+            all_day: 0,
+            assigned_users: [],
+          }));
+          return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: events }) });
+        }
+        return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) });
+      }
+      const file = url.pathname.startsWith('/node_modules/lit-html/') ? join(ROOT, url.pathname)
+        : PACKAGE_FILES.get(url.pathname.slice(1)) ?? join(PUB, url.pathname);
+      if (!existsSync(file) || statSync(file).isDirectory()) return req.respond({ status: 404, body: '' });
+      return req.respond({ status: 200, ...publicFileResponse(file, MIME) });
+    });
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+    await page.goto('http://probe.local/probe.html', { waitUntil: 'load' });
+
+    await page.evaluate(async () => {
+      const i18nMod = '/i18n.js';
+      const modulesMod = '/shell/modules.ts';
+      const calMod = '/pages/calendar/index.ts';
+      const { initI18n } = await import(i18nMod);
+      await initI18n();
+      const { registerModules } = await import(modulesMod);
+      registerModules({
+        isModuleDisabled: () => false,
+        moduleOrder: () => [],
+        setDisabledModules: () => {},
+        setHiddenModules: () => {},
+        setModuleOrder: () => {},
+        setMobileNavOrder: () => {},
+        refreshThirdPartyModules: async () => {},
+        invalidateModuleCounts: () => {},
+        primeModuleCountsFrom: () => {},
+      });
+      const { render } = await import(calMod);
+      await render(/** @type {HTMLElement} */ (document.querySelector('#c')), { user: { id: 1 } });
+    });
+
+    await page.waitForSelector('#cal-body .cal-blocks.page-scrollport');
+    await page.waitForFunction(() => document.querySelectorAll('#cal-body .period-swipe-ghost--parked').length === 2, { timeout: 5000 });
+
+    const initial = await page.evaluate(() => {
+      const port = /** @type {HTMLElement} */ (document.querySelector('#cal-body .cal-blocks.page-scrollport'));
+      const box = /** @type {HTMLElement} */ (document.querySelector('#cal-body')).getBoundingClientRect();
+      port.scrollTop = 100;
+      return {
+        maxTouchPoints: navigator.maxTouchPoints,
+        scrollHeight: port.scrollHeight,
+        clientHeight: port.clientHeight,
+        scrollTop: port.scrollTop,
+        firstDate: /** @type {HTMLElement} */ (port.querySelector('.cal-block')).dataset.date ?? '',
+        touchY: Math.round(box.top + box.height / 2),
+      };
+    });
+    assert.ok(initial.maxTouchPoints > 0, `expected touch device emulation, got maxTouchPoints=${initial.maxTouchPoints}`);
+    assert.ok(initial.scrollHeight > initial.clientHeight, `expected blocks to overflow viewport (${initial.scrollHeight} <= ${initial.clientHeight})`);
+    assert.ok(Math.abs(initial.scrollTop - 100) <= 1, `expected scrolled part way down, got ${initial.scrollTop}`);
+    assert.ok(initial.scrollTop < initial.scrollHeight - initial.clientHeight - 20, `expected scrollTop ${initial.scrollTop} strictly before bottom`);
+
+    const cdp = await page.createCDPSession();
+    const swipeAndAssert = async (/** @type {1 | -1} */ step, /** @type {string} */ expectedDate, /** @type {string} */ label) => {
+      const startX = step === 1 ? 310 : 80;
+      const lockX = step === 1 ? 280 : 110;
+      const dragX = step === 1 ? 160 : 230;
+      const y = initial.touchY;
+
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: startX, y, id: 1 }],
+      });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: lockX, y, id: 1 }],
+      });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: dragX, y, id: 1 }],
+      });
+
+      const midDrag = await page.evaluate(() => {
+        const live = /** @type {HTMLElement} */ (document.querySelector('#cal-body > .cal-blocks.page-scrollport'));
+        const ghost = /** @type {HTMLElement | null} */ (document.querySelector('#cal-body .period-swipe-ghost:not(.period-swipe-ghost--parked)'));
+        return {
+          liveScrollTop: live?.scrollTop ?? -1,
+          ghostPresent: Boolean(ghost),
+          ghostScrollTop: ghost?.scrollTop ?? -1,
+          ghostFirstDate: ghost?.querySelector('.cal-block')?.getAttribute('data-date') ?? '',
+        };
+      });
+
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+      assert.equal(midDrag.ghostPresent, true, `${label}: neighbour ghost must be visible while dragging`);
+      assert.equal(midDrag.ghostFirstDate, expectedDate, `${label}: neighbour ghost must show ${expectedDate}`);
+      assert.ok(
+        Math.abs(midDrag.liveScrollTop - initial.scrollTop) <= 1,
+        `${label}: live scrollTop while dragging (${midDrag.liveScrollTop}) must stay at ${initial.scrollTop}`,
+      );
+      assert.ok(
+        Math.abs(midDrag.ghostScrollTop - midDrag.liveScrollTop) <= 1,
+        `${label}: ghost scrollTop while dragging (${midDrag.ghostScrollTop}) must match live (${midDrag.liveScrollTop})`,
+      );
+
+      await page.waitForFunction(
+        (date) => {
+          const body = document.querySelector('#cal-body');
+          const first = body?.querySelector(':scope > .cal-blocks.page-scrollport .cal-block');
+          return Boolean(body && !body.classList.contains('is-period-paging') && first?.getAttribute('data-date') === date);
+        },
+        { timeout: 5000 },
+        expectedDate,
+      );
+
+      const afterSwipe = await page.evaluate(() => {
+        const live = /** @type {HTMLElement} */ (document.querySelector('#cal-body > .cal-blocks.page-scrollport'));
+        return {
+          scrollTop: live?.scrollTop ?? -1,
+          firstDate: live?.querySelector('.cal-block')?.getAttribute('data-date') ?? '',
+        };
+      });
+      assert.equal(afterSwipe.firstDate, expectedDate, `${label}: redrawn view must show ${expectedDate}`);
+      assert.ok(
+        Math.abs(afterSwipe.scrollTop - initial.scrollTop) <= 1,
+        `${label}: redrawn scrollTop (${afterSwipe.scrollTop}) must match scrolled position (${initial.scrollTop})`,
+      );
+
+      await page.waitForFunction(() => document.querySelectorAll('#cal-body .period-swipe-ghost--parked').length === 2, { timeout: 5000 });
+    };
+
+    const nextDate = addLocalDays(initial.firstDate, 7);
+    await swipeAndAssert(1, nextDate, 'next week');
+    await swipeAndAssert(-1, initial.firstDate, 'previous week');
+
+    assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
+  } finally {
+    await page.close();
+  }
+});
