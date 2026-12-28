@@ -928,18 +928,12 @@ export function toBudgetAmount(amount, loan) {
 export function loanEntryRate(database, loan, accountId, { bookedRate = null, amountUnchanged = false } = {}) {
   const base = budgetCurrency();
   const target = accountId != null ? budgetAccountCurrency(accountId) : base;
-  if (target === (loan?.currency || base)) {
-    // Der Betrag selbst hat sich nicht geaendert: die gebuchte Rate bleibt,
-    // auch wenn das Konto inzwischen die Darlehenswaehrung traegt. Sonst wird
-    // aus 110 auf dem Konto eine Rate von 110, obwohl 100 gebucht waren
-    // (#4045). Ein geaenderter Betrag rechnet weiter 1:1.
-    if (amountUnchanged && bookedRate > 0 && Number.isFinite(bookedRate)) return bookedRate;
-    return 1;
-  }
+  const validBooked = bookedRate > 0 && Number.isFinite(bookedRate) ? bookedRate : null;
+  if (target === (loan?.currency || base)) return (amountUnchanged && validBooked) || 1; // #4045
   if (target === base) return loanRate(loan);
   // Eine schon gebuchte Rate behaelt ihren Kurs: der Cache aendert sich, die
   // Buchung nicht (Codex zu #2302).
-  if (bookedRate > 0 && Number.isFinite(bookedRate)) return bookedRate;
+  if (validBooked) return validBooked;
   const onward = cachedRate(database, base, target);
   return onward == null ? null : loanRate(loan) * onward;
 }
