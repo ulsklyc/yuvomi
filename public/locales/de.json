@@ -136,7 +136,7 @@
         "transferAllPresent": "Alle Zutaten stehen schon auf der Liste.",
         "transferUsualSkipped": "{{count}} weggelassen (meist zu Hause).",
         "transferUsualSkipped_one": "{{count}} weggelassen (meist zu Hause).",
-        "transferAllUsual": "Alle Zutaten sind als meist zu Hause markiert.",
+        "transferAllUsual": "Nichts zu übernehmen: Was noch offen ist, ist meist zu Hause.",
         "errorTransferTooLarge": "Das sind zu viele Zutaten auf einmal. Höchstens {{limit}} lassen sich zusammen übernehmen und wieder rückgängig machen."
     },
     "nav": {

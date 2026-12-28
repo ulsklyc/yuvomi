@@ -150,7 +150,7 @@
         "transferUsualSkipped_one": "Пропущено: {{count}} (зазвичай вдома).",
         "transferUsualSkipped_few": "Пропущено: {{count}} (зазвичай вдома).",
         "transferUsualSkipped_many": "Пропущено: {{count}} (зазвичай вдома).",
-        "transferAllUsual": "Усі інгредієнти позначені як зазвичай вдома.",
+        "transferAllUsual": "Додавати нічого: решта зазвичай є вдома.",
         "errorTransferTooLarge": "Забагато інгредієнтів за раз. Разом можна перенести й скасувати щонайбільше {{limit}}."
     },
     "nav": {

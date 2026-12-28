@@ -136,7 +136,7 @@
         "transferAllPresent": "All ingredients are already on the list.",
         "transferUsualSkipped": "{{count}} left out (usually at home).",
         "transferUsualSkipped_one": "{{count}} left out (usually at home).",
-        "transferAllUsual": "All ingredients are marked as usually at home.",
+        "transferAllUsual": "Nothing to add: what is left is usually at home.",
         "errorTransferTooLarge": "That is too many ingredients at once. At most {{limit}} can be transferred, and undone, together."
     },
     "nav": {

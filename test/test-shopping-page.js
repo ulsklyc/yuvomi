@@ -294,6 +294,35 @@ test('#3792 part 2: usual ingredients appear unchecked with indicator, can be re
   });
 });
 
+test('#3792: the import says what stays at home, also when nothing else is left', async () => {
+  /** @type {any} */
+  let answer = {};
+  const none = { transferred: 0, added: 0, updated: 0, skipped: 0, meals: 0 };
+  const write = (/** @type {string} */ _m, /** @type {string} */ path, /** @type {any} */ body) => (
+    path.endsWith('/import-meal-plan') ? { data: body.preview ? { ...none, ...answer, preview: true, items: answer.items ?? [] } : { ...none, added_ids: [], updated_items: [], ingredient_ids: [], ...answer } } : { data: {} });
+  const run = async (/** @type {any} */ given, /** @type {(page: any, panel: any, text: () => string) => Promise<void> | void} */ check) => {
+    answer = given;
+    await withShopping({ items: [BROT], write }, async (page) => {
+      page.menu('list-actions-menu');
+      await page.tap('[data-action="import-meals"]');
+      const { panel } = await page.openDialog();
+      await page.quiet();
+      const submit = async () => {
+        panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+        await page.quiet();
+      };
+      await check(page, Object.assign(panel, { submit }), () => String(panel.querySelector('#shopping-import-preview')?.textContent));
+    });
+  };
+  // The marked name is on the list already: no choice to draw, and still not "nothing found".
+  await run({ usual_skipped: 1, items: [{ name: 'Salz', quantity: null, outcome: 'skipped', usual: true }] }, async (_page, panel, text) => {
+    assert.match(text(), /transferAllUsual/);
+    await panel.submit();
+    assert.match(text(), /transferAllUsual/);
+  });
+  await run({}, (_page, _panel, text) => assert.match(text(), /importMealsEmpty/));
+});
+
 test('#3792 part 2: manage usual ingredients dialog lists, adds, and removes marked names', async () => {
   /** @type {Array<{ id: number, ingredient_key: string, name: string }>} */
   let usual = [{ id: 10, ingredient_key: 'salz', name: 'Salz' }];

@@ -136,7 +136,7 @@
         "transferAllPresent": "Todos os ingredientes já estão na lista.",
         "transferUsualSkipped": "{{count}} ignorados (normalmente em casa).",
         "transferUsualSkipped_one": "{{count}} ignorado (normalmente em casa).",
-        "transferAllUsual": "Todos os ingredientes estão marcados como normalmente em casa.",
+        "transferAllUsual": "Nada a adicionar: o que resta normalmente há em casa.",
         "errorTransferTooLarge": "São ingredientes a mais de uma só vez. No máximo {{limit}} podem ser transferidos, e anulados, em conjunto."
     },
     "nav": {

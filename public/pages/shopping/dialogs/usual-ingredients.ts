@@ -47,7 +47,7 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         >
         <button type="submit" class="btn btn--secondary" id="shopping-usual-add">${t('common.add')}</button>
       </form>
-      <div id="shopping-usual-list" role="region" aria-live="polite"></div>
+      <div id="shopping-usual-list" role="region" aria-live="polite" aria-label="${t('shopping.usualIngredientsTitle')}"></div>
       <div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" id="shopping-usual-close">${t('common.close')}</button>
       </div>
@@ -100,9 +100,13 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         `);
       };
 
+      // Only the last question counts: a slow first answer does not know a name added since.
+      let loadRun = 0;
       const load = async () => {
+        loadRun += 1;
+        const run = loadRun;
         const res = await api.get('/shopping/usual-ingredients');
-        if (signal?.aborted) return;
+        if (signal?.aborted || run !== loadRun) return;
         entries = Array.isArray(res?.data) ? res.data : [];
         sortEntries();
         loaded = true;
@@ -138,6 +142,16 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         }
       });
 
+      /** The row is gone: on to the next remove button; the text field only when no name is left. */
+      const removed = (id: number) => {
+        const at = entries.findIndex((e) => e.id === id);
+        entries = entries.filter((e) => e.id !== id);
+        renderList();
+        const next = entries[Math.min(at, entries.length - 1)];
+        const button = next && listEl?.querySelector<HTMLButtonElement>(`[data-remove-usual="${next.id}"]`);
+        (button || input)?.focus();
+      };
+
       listEl?.addEventListener('click', async (event: Event) => {
         const btn = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-remove-usual]');
         if (!btn || signal?.aborted) return;
@@ -147,14 +161,11 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         try {
           await api.delete(`/shopping/usual-ingredients/${id}`);
           if (signal?.aborted) return;
-          entries = entries.filter((e) => e.id !== id);
-          renderList();
-          input?.focus();
+          removed(id);
         } catch (err) {
           if (signal?.aborted) return;
           if (isAlreadyDeleted(err, 'shopping_usual_ingredient_not_found')) {
-            entries = entries.filter((e) => e.id !== id);
-            renderList();
+            removed(id);
             return;
           }
           btn.disabled = false;
@@ -162,7 +173,7 @@ export function openUsualIngredientsManager(container: HTMLElement) {
         }
       });
 
-      load().catch((err) => { if (!signal?.aborted) showToast(errorSentence(err, 'common.errorGeneric'), 'danger'); });
+      load().catch((err) => { if (!signal?.aborted && !loaded) showToast(errorSentence(err, 'common.errorGeneric'), 'danger'); });
     },
   });
 }

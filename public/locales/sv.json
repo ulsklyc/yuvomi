@@ -136,7 +136,7 @@
         "transferAllPresent": "Alla ingredienser finns redan på listan.",
         "transferUsualSkipped": "{{count}} utelämnade (vanligtvis hemma).",
         "transferUsualSkipped_one": "{{count}} utelämnad (vanligtvis hemma).",
-        "transferAllUsual": "Alla ingredienser är markerade som vanligtvis hemma.",
+        "transferAllUsual": "Inget att lägga till: det som är kvar finns vanligtvis hemma.",
         "errorTransferTooLarge": "Det är för många ingredienser på en gång. Högst {{limit}} kan överföras, och ångras, tillsammans."
     },
     "nav": {

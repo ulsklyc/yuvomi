@@ -136,7 +136,7 @@
         "transferAllPresent": "Nasa listahan na ang lahat ng sangkap.",
         "transferUsualSkipped": "{{count}} ang hindi isinama (karaniwang nasa bahay).",
         "transferUsualSkipped_one": "{{count}} ang hindi isinama (karaniwang nasa bahay).",
-        "transferAllUsual": "Lahat ng sangkap ay nakamarkang karaniwang nasa bahay.",
+        "transferAllUsual": "Walang idadagdag: ang natitira ay karaniwang nasa bahay.",
         "errorTransferTooLarge": "Masyadong maraming sangkap nang sabay-sabay. Hanggang {{limit}} lang ang maililipat, at maa-undo, nang magkakasama."
     },
     "nav": {

@@ -136,7 +136,7 @@
         "transferAllPresent": "Alle ingredienser er allerede på listen.",
         "transferUsualSkipped": "{{count}} utelatt (vanligvis hjemme).",
         "transferUsualSkipped_one": "{{count}} utelatt (vanligvis hjemme).",
-        "transferAllUsual": "Alle ingrediensene er merket som vanligvis hjemme.",
+        "transferAllUsual": "Ingenting å legge til: det som gjenstår, er vanligvis hjemme.",
         "errorTransferTooLarge": "Det er for mange ingredienser på en gang. Høyst {{limit}} kan overføres, og angres, samlet."
     },
     "nav": {

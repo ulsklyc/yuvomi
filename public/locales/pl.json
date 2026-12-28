@@ -150,7 +150,7 @@
         "transferUsualSkipped_one": "Pominięto: {{count}} (zwykle w domu).",
         "transferUsualSkipped_few": "Pominięto: {{count}} (zwykle w domu).",
         "transferUsualSkipped_many": "Pominięto: {{count}} (zwykle w domu).",
-        "transferAllUsual": "Wszystkie składniki są oznaczone jako zwykle w domu.",
+        "transferAllUsual": "Nie ma nic do dodania: reszta zwykle jest w domu.",
         "errorTransferTooLarge": "To za dużo składników naraz. Razem można przenieść i cofnąć najwyżej {{limit}}."
     },
     "nav": {

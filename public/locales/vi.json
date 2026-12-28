@@ -136,7 +136,7 @@
         "transferAllPresent": "Tất cả nguyên liệu đã có trong danh sách.",
         "transferUsualSkipped": "Đã bỏ qua {{count}} mục (thường có sẵn).",
         "transferUsualSkipped_one": "Đã bỏ qua {{count}} mục (thường có sẵn).",
-        "transferAllUsual": "Tất cả nguyên liệu đều được đánh dấu thường có sẵn ở nhà.",
+        "transferAllUsual": "Không có gì để thêm: những thứ còn lại thường có sẵn ở nhà.",
         "errorTransferTooLarge": "Quá nhiều nguyên liệu cùng lúc. Chỉ có thể chuyển, và hoàn tác, tối đa {{limit}} nguyên liệu cùng nhau."
     },
     "nav": {

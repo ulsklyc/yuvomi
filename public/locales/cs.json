@@ -143,7 +143,7 @@
         "transferUsualSkipped": "{{count}} vynecháno (běžně doma).",
         "transferUsualSkipped_one": "{{count}} vynechána (běžně doma).",
         "transferUsualSkipped_few": "{{count}} vynechány (běžně doma).",
-        "transferAllUsual": "Všechny suroviny jsou označeny jako běžně doma.",
+        "transferAllUsual": "Není co převzít: co zbývá, bývá doma.",
         "errorTransferTooLarge": "To je najednou příliš mnoho surovin. Najednou lze převést a zase vrátit nejvýše {{limit}}."
     },
     "nav": {

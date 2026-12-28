@@ -136,7 +136,7 @@
         "transferAllPresent": "Semua bahan sudah ada di daftar.",
         "transferUsualSkipped": "{{count}} dilewati (biasanya ada di rumah).",
         "transferUsualSkipped_one": "{{count}} dilewati (biasanya ada di rumah).",
-        "transferAllUsual": "Semua bahan ditandai biasanya ada di rumah.",
+        "transferAllUsual": "Tidak ada yang ditambahkan: sisanya biasanya ada di rumah.",
         "errorTransferTooLarge": "Itu terlalu banyak bahan sekaligus. Paling banyak {{limit}} bahan dapat dipindahkan, dan dibatalkan, bersamaan."
     },
     "nav": {

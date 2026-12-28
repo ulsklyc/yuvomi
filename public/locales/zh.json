@@ -136,7 +136,7 @@
         "transferAllPresent": "所有食材都已在清单中。",
         "transferUsualSkipped": "已略过 {{count}} 项（家中常备）。",
         "transferUsualSkipped_one": "已略过 {{count}} 项（家中常备）。",
-        "transferAllUsual": "所有食材都已标记为家中常备。",
+        "transferAllUsual": "没有要添加的内容：剩下的通常家里都有。",
         "errorTransferTooLarge": "一次的食材太多了。最多只能一起转移并撤销 {{limit}} 项。"
     },
     "nav": {

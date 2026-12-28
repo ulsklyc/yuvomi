@@ -157,7 +157,7 @@
         "transferUsualSkipped_two": "تم استبعاد مكونين ({{count}}) (موجودان عادة في المنزل).",
         "transferUsualSkipped_few": "تم استبعاد {{count}} (موجودة عادة في المنزل).",
         "transferUsualSkipped_many": "تم استبعاد {{count}} (موجودة عادة في المنزل).",
-        "transferAllUsual": "جميع المكونات محددة كموجودة عادة في المنزل.",
+        "transferAllUsual": "لا شيء للنقل: ما تبقى موجود عادة في المنزل.",
         "errorTransferTooLarge": "هذه مكونات كثيرة جدًا دفعة واحدة. يمكن نقل {{limit}} مكونًا كحد أقصى معًا والتراجع عنها."
     },
     "nav": {

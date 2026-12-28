@@ -136,7 +136,7 @@
         "transferAllPresent": "すべての材料はすでにリストにあります。",
         "transferUsualSkipped": "{{count}} 件を除外しました (常備品)。",
         "transferUsualSkipped_one": "{{count}} 件を除外しました (常備品)。",
-        "transferAllUsual": "すべての食材が常備品として登録されています。",
+        "transferAllUsual": "追加するものはありません。残りは普段から家にあるものです。",
         "errorTransferTooLarge": "一度に扱う材料が多すぎます。まとめて移して元に戻せるのは最大 {{limit}} 件です。"
     },
     "nav": {

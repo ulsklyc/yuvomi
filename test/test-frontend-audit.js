@@ -5928,7 +5928,7 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   // meldet sich beim Absenden an derselben Zeile statt als grauer Knopf.
   assert.doesNotMatch(shopping, /id="shopping-import-submit" disabled/, 'der Import-Knopf startet bedienbar');
   assert.doesNotMatch(shopping, /submitBtn\.disabled/, 'und wird nie gesperrt');
-  assert.match(shopping, /if \(previewEl\) previewEl\.textContent = t\('shopping\.importMealsEmpty'\)/,
+  assert.match(shopping, /if \(previewEl\) previewEl\.textContent = [^;\n]*t\('shopping\.importMealsEmpty'\)/,
     'ein leerer Zeitraum sagt es an der Vorschauzeile');
 });
 

@@ -848,6 +848,7 @@ test('#3792 part 2: usual ingredients stay off meal-plan imports by default, sur
   assert.equal(preview.body.data.added, 1);
   assert.equal(preview.body.data.transferred, 1);
   assert.equal(preview.body.data.meals, 1);
+  assert.equal(preview.body.data.usual_skipped, 2, 'and it says what stays at home');
   assert.deepEqual(preview.body.data.items, [
     { name: 'SALZ', quantity: '1 TL', outcome: 'added', usual: true },
     { name: 'Karotten', quantity: '500 g', outcome: 'added' },
@@ -862,11 +863,15 @@ test('#3792 part 2: usual ingredients stay off meal-plan imports by default, sur
   // Exclude wins over include if both specify the same name.
   const previewConflict = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true, include: ['öl'], exclude: ['ÖL'] });
   assert.equal(previewConflict.body.data.added, 1);
+  assert.equal(previewConflict.body.data.usual_skipped, 1, 'what was left out by hand is not counted as usual');
 
   // Default import leaves usual items off the list and unmaterialized/open.
   const imported = await call('POST', `/${list}/import-meal-plan`, range);
   assert.equal(imported.status, 200);
   assert.equal(imported.body.data.added, 1);
+  assert.equal(imported.body.data.usual_skipped, 2);
+  const nothingLeft = await call('POST', `/${list}/import-meal-plan`, range);
+  assert.deepEqual([nothingLeft.body.data.transferred, nothingLeft.body.data.usual_skipped], [0, 2], 'a second import says why nothing came over');
   assert.deepEqual(db.prepare('SELECT name FROM shopping_items WHERE list_id = ? ORDER BY id').pluck().all(list), ['Karotten']);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(onlyUsualMeal).c, 0, 'only-usual recipe meal is not materialized');
   assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal), ['öl']);

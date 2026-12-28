@@ -136,7 +136,7 @@
         "transferAllPresent": "Tüm malzemeler zaten listede.",
         "transferUsualSkipped": "{{count}} malzeme atlandı (genelde evde).",
         "transferUsualSkipped_one": "{{count}} malzeme atlandı (genelde evde).",
-        "transferAllUsual": "Tüm malzemeler genelde evde olarak işaretli.",
+        "transferAllUsual": "Eklenecek bir şey yok: kalanlar genelde evde bulunur.",
         "errorTransferTooLarge": "Bir seferde çok fazla malzeme var. En fazla {{limit}} malzeme birlikte aktarılıp geri alınabilir."
     },
     "nav": {

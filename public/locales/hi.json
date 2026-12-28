@@ -136,7 +136,7 @@
         "transferAllPresent": "सभी सामग्रियाँ पहले से सूची में हैं।",
         "transferUsualSkipped": "{{count}} छोड़े गए (आमतौर पर घर पर)।",
         "transferUsualSkipped_one": "{{count}} छोड़ा गया (आमतौर पर घर पर)।",
-        "transferAllUsual": "सभी सामग्रियां आमतौर पर घर पर चिह्नित हैं।",
+        "transferAllUsual": "जोड़ने के लिए कुछ नहीं: जो बचा है वह आमतौर पर घर पर होता है।",
         "errorTransferTooLarge": "एक साथ बहुत ज़्यादा सामग्री हैं। अधिकतम {{limit}} एक साथ स्थानांतरित और पूर्ववत की जा सकती हैं।"
     },
     "nav": {

@@ -136,7 +136,7 @@
         "transferAllPresent": "Alle ingrediënten staan al op de lijst.",
         "transferUsualSkipped": "{{count}} overgeslagen (meestal in huis).",
         "transferUsualSkipped_one": "{{count}} overgeslagen (meestal in huis).",
-        "transferAllUsual": "Alle ingrediënten zijn gemarkeerd als meestal in huis.",
+        "transferAllUsual": "Niets toe te voegen: wat over is, is meestal in huis.",
         "errorTransferTooLarge": "Dat zijn te veel ingrediënten tegelijk. Er kunnen er hoogstens {{limit}} samen worden overgezet en ongedaan gemaakt."
     },
     "nav": {

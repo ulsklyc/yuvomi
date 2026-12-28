@@ -136,7 +136,7 @@
         "transferAllPresent": "Minden hozzávaló már a listán van.",
         "transferUsualSkipped": "{{count}} kihagyva (általában otthon).",
         "transferUsualSkipped_one": "{{count}} kihagyva (általában otthon).",
-        "transferAllUsual": "Minden hozzávaló általában otthon lévőként van jelölve.",
+        "transferAllUsual": "Nincs mit átvenni: ami maradt, általában van otthon.",
         "errorTransferTooLarge": "Ez egyszerre túl sok hozzávaló. Egyszerre legfeljebb {{limit}} vihető át és vonható vissza."
     },
     "nav": {
