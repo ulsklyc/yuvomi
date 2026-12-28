@@ -18,7 +18,7 @@ import {
   MAX_TEXT,
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
-import { isEndBeforeStart } from '../../../../public/shared/date.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../../../services/event-interval.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -145,30 +145,6 @@ const END_BEFORE_START = 'end_datetime: the end cannot be before the start.';
 
 function sendEndBeforeStart(res: any) {
   return res.status(400).json({ error: END_BEFORE_START, code: 400, reason: 'calendar_end_before_start' });
-}
-
-function comparableEventTime(value: string | null | undefined, allDay: boolean, zone: string): string | null {
-  if (!value) return null;
-  const raw = String(value);
-  if (allDay) return raw.slice(0, 10);
-  if (hasExplicitZone(raw)) {
-    const wall = utcToWall(raw, zone);
-    if (wall) return `${wall.date}T${wall.time.slice(0, 5)}`;
-  }
-  return raw.slice(0, 16);
-}
-
-function eventEndBeforeStart(
-  start: string | null | undefined,
-  end: string | null | undefined,
-  allDay: boolean,
-  zone: string,
-): boolean {
-  if (!start || !end) return false;
-  return isEndBeforeStart(
-    comparableEventTime(start, allDay, zone)!,
-    comparableEventTime(end, allDay, zone),
-  );
 }
 
 /**
@@ -330,7 +306,7 @@ function registerEventCreateRoute(router: any) {
       const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
       if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
-      if (eventEndBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
+      if (eventEndsBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
         return sendEndBeforeStart(res);
       }
       // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
@@ -816,7 +792,7 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const rangeChanged = zoneOpts.allDay !== Boolean(row.all_day)
     || moment(effectiveStart, zoneOpts.allDay) !== moment(row.start_datetime, zoneOpts.allDay)
     || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
-  if (rangeChanged && eventEndBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
+  if (rangeChanged && eventEndsBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
     return refuse(sendEndBeforeStart);
   }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
