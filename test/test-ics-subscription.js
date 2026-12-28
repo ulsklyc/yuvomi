@@ -580,7 +580,7 @@ await (async () => {
 
     await atest('Migration 313 leert ETag und Last-Modified der Abos (#3145)', async () => {
       const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 313));
-      assert(m, 'Migration 301 fehlt');
+      assert(m, 'Migration 313 fehlt');
       const id = syncDb.prepare(`
         INSERT INTO ics_subscriptions (name, url, color, created_by, etag, last_modified)
         VALUES ('E', 'https://x.com/e.ics', '#000000', 1, '"abc"', 'Wed, 01 Jan 2026 00:00:00 GMT')
