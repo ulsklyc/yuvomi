@@ -4451,7 +4451,7 @@
         "descriptionLabel": "Description",
         "categoryLabel": "Catégorie",
         "fileLabel": "Fichier",
-        "fileHint": "PDF, images, texte et fichiers Office jusqu'à {{size}} Mo.",
+        "fileHint": "PDF, images, texte, fichiers Office et OpenDocument jusqu'à {{size}} Mo.",
         "visibilityLabel": "Visibilité",
         "statusLabel": "Statut",
         "allowedMembersLabel": "Membres autorisés",

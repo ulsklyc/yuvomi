@@ -4451,7 +4451,7 @@
         "descriptionLabel": "विवरण",
         "categoryLabel": "श्रेणी",
         "fileLabel": "फ़ाइल",
-        "fileHint": "PDF, चित्र, टेक्स्ट और Office फ़ाइलें {{size}} MB तक।",
+        "fileHint": "PDF, चित्र, टेक्स्ट, Office और OpenDocument फ़ाइलें {{size}} MB तक।",
         "visibilityLabel": "दृश्यता",
         "statusLabel": "स्थिति",
         "allowedMembersLabel": "अनुमत सदस्य",

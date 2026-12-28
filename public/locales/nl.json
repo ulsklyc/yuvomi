@@ -4513,7 +4513,7 @@
         "descriptionLabel": "Beschrijving",
         "categoryLabel": "Categorie",
         "fileLabel": "Bestand",
-        "fileHint": "PDF, afbeeldingen, tekst en Office-bestanden tot {{size}} MB.",
+        "fileHint": "PDF, afbeeldingen, tekst, Office- en OpenDocument-bestanden tot {{size}} MB.",
         "visibilityLabel": "Zichtbaarheid",
         "statusLabel": "Status",
         "allowedMembersLabel": "Toegestane leden",

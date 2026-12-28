@@ -4451,7 +4451,7 @@
         "descriptionLabel": "Açıklama",
         "categoryLabel": "Kategori",
         "fileLabel": "Dosya",
-        "fileHint": "PDF, resimler, metin ve Office dosyaları en fazla {{size}} MB.",
+        "fileHint": "PDF, resimler, metin, Office ve OpenDocument dosyaları en fazla {{size}} MB.",
         "visibilityLabel": "Görünürlük",
         "statusLabel": "Durum",
         "allowedMembersLabel": "İzin verilen üyeler",

@@ -4736,7 +4736,7 @@
         "descriptionLabel": "Popis",
         "categoryLabel": "Kategorie",
         "fileLabel": "Soubor",
-        "fileHint": "PDF, obrázky, textové a Office soubory do {{size}} MB.",
+        "fileHint": "PDF, obrázky, textové, Office a OpenDocument soubory do {{size}} MB.",
         "visibilityLabel": "Viditelnost",
         "statusLabel": "Stav",
         "allowedMembersLabel": "Povolení členové",

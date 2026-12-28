@@ -4513,7 +4513,7 @@
         "descriptionLabel": "Description",
         "categoryLabel": "Category",
         "fileLabel": "File",
-        "fileHint": "PDF, images, text and Office files up to {{size}} MB.",
+        "fileHint": "PDF, images, text, Office and OpenDocument files up to {{size}} MB.",
         "visibilityLabel": "Visibility",
         "statusLabel": "Status",
         "allowedMembersLabel": "Allowed members",

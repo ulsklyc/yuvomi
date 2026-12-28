@@ -4451,7 +4451,7 @@
         "descriptionLabel": "説明",
         "categoryLabel": "カテゴリ",
         "fileLabel": "ファイル",
-        "fileHint": "PDF、画像、テキスト、Officeファイル（{{size}}MBまで）。",
+        "fileHint": "PDF、画像、テキスト、Office、OpenDocumentファイル（{{size}}MBまで）。",
         "visibilityLabel": "公開範囲",
         "statusLabel": "ステータス",
         "allowedMembersLabel": "許可メンバー",
