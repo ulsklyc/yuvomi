@@ -721,7 +721,7 @@ test('whatever the order of the writes in a transaction, only the readers before
 });
 
 // --------------------------------------------------------------------------
-// Members, rotation order and requests (migration 308)
+// Members, rotation order and requests (migration 309)
 // --------------------------------------------------------------------------
 const ALL = { tasks: 1, calendar: 1, rewards: 1 };
 const STILL = { tasks: 0, calendar: 0, rewards: 0 };
@@ -753,9 +753,9 @@ test('signing in, a new password, another role or a feed address of a member mov
     }), STILL, `role ${role}`);
   }
   assert.deepEqual(await moved(() => run("UPDATE users SET calendar_feed_token = 'x' WHERE id = ?", id)), STILL, 'a feed address');
-  // Nothing but these three columns counts, whatever joins the table later.
+  // Nothing but these four columns counts, whatever joins the table later.
   const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_live_users_au'").get();
-  assert.deepEqual([...sql.matchAll(/NEW\.(\w+) IS NOT OLD/g)].map((m) => m[1]), ['display_name', 'avatar_color', 'avatar_key']);
+  assert.deepEqual([...sql.matchAll(/NEW\.(\w+) IS NOT OLD/g)].map((m) => m[1]), ['display_name', 'avatar_color', 'avatar_key', 'deactivated_at']);
 });
 
 test('a new rotation order alone moves the tasks, saving the same order again does not (#3944)', async () => {
@@ -775,8 +775,21 @@ test('a new rotation order alone moves the tasks, saving the same order again do
   assert.deepEqual(await moved(save([])), tasksOnly, 'emptied');
 });
 
-test('a second run of migration 308 leaves the same triggers', async () => {
-  const { default: migration } = await import('../server/migrations/0308.ts');
+test('through the route: a member who leaves is no longer named next, and the open pages are told (#3944)', async () => {
+  const [a, b, c] = await Promise.all(['rota', 'rotb', 'rotc'].map(async (name) => (await call('POST', '/auth/users', { username: name, display_name: name, password: `${name}pass12345` })).body.user.id));
+  const made = await call('POST', '/tasks', { title: 'Bins', due_date: '2030-01-07', is_recurring: true, recurrence_rule: 'FREQ=WEEKLY', assigned_to: [a], rotation_mode: 'round_robin', rotation_pool: [a, b, c] });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const next = async () => (await call('GET', `/tasks/${made.body.data.id}`)).body.data.rotation_next_user;
+  assert.equal(await next(), b);
+  // An account leaves a trace here, so the route deactivates it instead of deleting it.
+  run('INSERT INTO tasks (title, created_by) VALUES (?, ?)', 'Trace', b);
+  assert.deepEqual(await moved(async () => assert.equal((await call('DELETE', `/auth/users/${b}`)).status, 200)), ALL);
+  assert.ok(db.prepare('SELECT deactivated_at FROM users WHERE id = ?').get(b)?.deactivated_at);
+  assert.equal(await next(), c);
+});
+
+test('a second run of migration 309 leaves the same triggers', async () => {
+  const { default: migration } = await import('../server/migrations/0309.ts');
   const triggers = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
   const before = triggers();
   assert.ok(before.some((/** @type {{ name: string }} */ row) => row.name === 'trg_live_users_au'));

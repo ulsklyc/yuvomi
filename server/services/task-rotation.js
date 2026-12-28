@@ -213,12 +213,14 @@ export function setRotation(d, taskId, { mode = null, pool = null, lastUser = nu
     const rows = pool.map((entry, i) => (typeof entry === 'number'
       ? { user_id: entry, position: i }
       : { user_id: entry.user_id, position: entry.position }));
-    // Derselbe Pool wird nicht neu geschrieben (#3944): der Dialog sendet ihn bei jedem
-    // Speichern mit, und jede Schreibung meldet den offenen Seiten eine Aenderung.
+    // Derselbe Pool wird nicht neu geschrieben (#3944): jede Schreibung meldet den
+    // offenen Seiten eine Aenderung, und der Dialog sendet ihn bei jedem Speichern mit.
+    // Zustaendige und Tags schreibt dieselbe Route weiter bei jedem Speichern neu.
     const stored = /** @type {{ user_id: number, position: number }[]} */ (
       d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId));
     const positions = new Map(stored.map((r) => [r.user_id, r.position]));
-    if (stored.length === rows.length && rows.every((r) => positions.get(r.user_id) === r.position)) return;
+    if (stored.length === rows.length && new Set(rows.map((r) => r.user_id)).size === rows.length
+      && rows.every((r) => positions.has(r.user_id) && positions.get(r.user_id) === r.position)) return;
     d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
     const ins = d.prepare('INSERT INTO task_rotation_pool (task_id, user_id, position) VALUES (?, ?, ?)');
     for (const r of rows) ins.run(taskId, r.user_id, r.position);

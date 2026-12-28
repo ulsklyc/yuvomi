@@ -1,6 +1,6 @@
 // Three more tables that open pages show (#3940, #3944, #3946), told through the
 // counters of migration 307: a member's name, colour and picture, the order of a
-// rotating task, and a request for a reward or for money. Its triggers stay as they are.
+// rotating task (which also passes over a member who left), and a request for a reward or for money. Its triggers stay as they are.
 //
 // THE RULES ARE COPIED from migration 307, as it copied them from authorize/ and
 // moneyVisibleSql(): a migration must not change when another file does. A changed rule
@@ -8,7 +8,7 @@
 // what moved whose number).
 
 export default {
-  version: 308,
+  version: 309,
   description: 'change counters: members, rotation order and reward requests move the numbers for live updates',
   up(db: import('../authorize/index.ts').Database) {
     type Row = 'OLD' | 'NEW';
@@ -50,9 +50,11 @@ export default {
 
     db.exec([
       // The table is written for many reasons (password, role, feed tokens); names and
-      // pictures stand on every task, event and reward, for everyone. A new account has
-      // none of them yet, and a deleted one takes its rows along through their own triggers.
-      trigger('users_au', `AFTER UPDATE ON users WHEN ${changed('display_name avatar_color avatar_key')}`,
+      // pictures stand on every task, event and reward, for everyone. A member who leaves
+      // is passed over in a rotation and drops out of the rewards. A new account stands
+      // nowhere yet (one made with a picture still counts once: migration 251 writes the
+      // key after it), and a deleted one takes its rows along through their own triggers.
+      trigger('users_au', `AFTER UPDATE ON users WHEN ${changed('display_name avatar_color avatar_key deactivated_at')}`,
         ['tasks', 'calendar', 'rewards'].map((area) => bump(area, 'TRUE')).join('')),
 
       // In the way of task_tags.
