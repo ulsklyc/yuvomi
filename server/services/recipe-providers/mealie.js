@@ -21,6 +21,7 @@ import { safeRequest } from '../../utils/http.js';
 import { createGuardedLookup } from '../../utils/ssrf.js';
 // Opt-in RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK: eine Stelle fuer beide Adapter
 // und die Route, damit der Schalter in der Fehlermeldung derselbe ist wie hier.
+import { MAX_NUTRIENT } from '../health-fields.js';
 import { isPrivateNetworkAllowed, isPrivateNetworkRefusal } from './private-network.js';
 import { probeFailure, ProviderResponseError } from './failure.js';
 
@@ -105,6 +106,41 @@ function flattenIngredient(ing) {
   return { name, quantity, category, ...(label && { label }) };
 }
 
+/**
+ * Mealies Naehrwerte je Portion auf die acht eigenen (#1329). Mealie schickt sie
+ * als Text ohne Einheit: Energie in kcal, Natrium in mg, alles andere in g. Die
+ * Angabe gilt schon fuer EINE Portion, durch recipeServings wird nicht geteilt.
+ * Was keine blosse Zahl ist, wird nicht gedeutet, sondern bleibt leer (NULL ist
+ * nicht 0). Cholesterin, Transfette und ungesaettigte Fette haben hier keinen
+ * Platz (docs/DECISIONS.md Abschnitt 8).
+ *
+ * `null` heisst: die Quelle sagt gar nichts ueber Naehrwerte. Der Sync laesst
+ * dann den letzten bekannten Stand stehen.
+ * @param {unknown} nutrition
+ */
+function nutritionFrom(nutrition) {
+  if (!nutrition || typeof nutrition !== 'object' || Array.isArray(nutrition)) return null;
+  const given = /** @type {Record<string, unknown>} */ (nutrition);
+  const amount = (/** @type {string} */ field, factor = 1) => {
+    const text = ['string', 'number'].includes(typeof given[field]) ? String(given[field]).trim() : '';
+    if (!/^\d+(\.\d+)?$/.test(text)) return null;
+    const value = Number(text) * factor;
+    return value <= MAX_NUTRIENT ? value : null;
+  };
+  // Salz = Natrium x 2,5 (Verordnung (EU) Nr. 1169/2011, Anhang I), auf zwei Stellen wie auf der Packung.
+  const salt = amount('sodiumContent', 2.5 / 1000);
+  return {
+    energy_kcal: amount('calories'),
+    fat_g: amount('fatContent'),
+    saturated_fat_g: amount('saturatedFatContent'),
+    carbs_g: amount('carbohydrateContent'),
+    sugar_g: amount('sugarContent'),
+    protein_g: amount('proteinContent'),
+    salt_g: salt === null ? null : Math.round(salt * 100) / 100,
+    fiber_g: amount('fiberContent'),
+  };
+}
+
 export class MealieAdapter {
   constructor(account) {
     this.provider = 'mealie';
@@ -117,8 +153,8 @@ export class MealieAdapter {
     // 4 = Abschnitt und Schrittueberschrift in notes, Name eines verknuepften
     // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875), 5 = Schritte
     // in preparation statt in notes (#1751), 6 = Label gegen die
-    // Einkaufskategorien des Haushalts (#3790).
-    this.mirrorFormat = 6;
+    // Einkaufskategorien des Haushalts (#3790), 7 = Naehrwerte je Portion (#1329).
+    this.mirrorFormat = 7;
     // getRecipe() liefert je Zutat `label`; der Sync holt ein Rezept dann auch
     // neu, wenn sich die Einkaufskategorien aendern.
     this.matchesLabels = true;
@@ -199,6 +235,7 @@ export class MealieAdapter {
       // Mealie 1.x+: recipeServings (Zahl, 0 = keine Angabe). recipeYield ist
       // freier Text ("1 Laib") und bewusst KEINE Quelle fuer Portionen.
       servings: servingsFrom(detail.recipeServings),
+      nutrition: nutritionFrom(detail.nutrition),
       ingredients: (detail.recipeIngredient || []).map(flattenIngredient),
     };
   }

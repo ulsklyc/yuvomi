@@ -484,7 +484,8 @@ arithmetic over ingredients would be the catalogue. Entry 8 records where that p
 
 **Nutrition enters Yuvomi as a figure a person states about their own recipe or their own meal.
 Values per portion on a recipe, a daily target per person and a logged intake are the household's
-own data; #1328 and #1329 are agreed and ticketed, not yet built. What stays declined is the step
+own data, and a recipe mirrored from Mealie brings the values its source states (#1329); #1328 is
+agreed and ticketed, not yet built. What stays declined is the step
 in between: turning "200 g flour"
 into grams of carbohydrate, which needs a table of facts about products that somebody would have
 to keep correct forever.**
@@ -529,7 +530,9 @@ Two consequences follow from the same reasoning rather than from taste:
 Not in one function, for the same reason as entry 7: it is a rule about which columns get written
 at all. Half of it exists: #1326 built the daily target, the logged intake and the dashboard
 progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
-portion on a recipe and "Log as eaten". #1328 and #1329 are still ahead, so what follows is partly
+portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
+values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
+#1328 is still ahead, so what follows is partly
 a description of the schema and partly what the rule requires of the tickets that remain:
 
 - `recipe_ingredients.quantity` stays TEXT (`server/migrations/0013.ts`), and no code path parses

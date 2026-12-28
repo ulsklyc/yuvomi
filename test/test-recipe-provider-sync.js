@@ -182,6 +182,50 @@ test('sync(): servings des Adapters landet in recipes.servings, bei Insert und U
   assert.equal(servingsNow(), null);
 });
 
+// #1329: die Naehrwerte der Quelle. `null` je Wert heisst "nicht angegeben" und leert
+// ihn; fehlt die ganze Angabe, bleibt der letzte bekannte Stand stehen.
+test('sync(): nutrition des Adapters landet in den acht Spalten, ohne Angabe bleibt der letzte Stand (#1329)', async () => {
+  const accountId = newAccount('Naehrwerte');
+  const columns = ['energy_kcal', 'fat_g', 'saturated_fat_g', 'carbs_g', 'sugar_g', 'protein_g', 'salt_g', 'fiber_g'];
+  const stored = () => conn.prepare(`SELECT ${columns.map((c) => `nutrition_${c} AS ${c}`).join(', ')} FROM recipes WHERE provider_account_id = ?`).get(accountId);
+  let day = 0;
+  const run = async (/** @type {object} */ extra) => {
+    const updatedAt = `2026-01-0${++day}T00:00:00Z`;
+    _setAdapterFactory(fakeAdapter([{ id: 'uuid-lasagna', ref: 'lasagna', updatedAt }], { lasagna: {
+      id: 'uuid-lasagna', updatedAt, slug: 'lasagna', title: 'Lasagna', notes: null, hasImage: false, servings: 6, ingredients: [], ...extra,
+    } }));
+    await sync.sync();
+  };
+  const full = { energy_kcal: 307, fat_g: 18, saturated_fat_g: 9, carbs_g: 18, sugar_g: 10, protein_g: 20, salt_g: 1.44, fiber_g: 0 };
+  await run({ nutrition: full });
+  assert.deepEqual(stored(), full, 'beim Anlegen');
+  await run({ nutrition: { ...full, energy_kcal: 310, sugar_g: null } });
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'beim Aktualisieren, ein geleerter Wert ist leer');
+  await run({ nutrition: Object.fromEntries(columns.map((c) => [c, null])) });
+  assert.deepEqual(stored(), Object.fromEntries(columns.map((c) => [c, null])), 'bei der Quelle ganz geleert');
+  await run({ nutrition: { ...full, energy_kcal: 310, sugar_g: null } });
+  await run({ nutrition: null });
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'keine Angabe');
+  await run({});
+  assert.deepEqual(stored(), { ...full, energy_kcal: 310, sugar_g: null }, 'ein Adapter ohne das Feld (Tandoor)');
+});
+
+test('sync(): ein vor #1329 gespiegeltes, bei Mealie unveraendertes Rezept bekommt die Naehrwerte im naechsten Lauf, danach kein Abruf mehr', async (t) => {
+  const recipe = await labelledMealie(t, [null]);
+  await sync.sync();
+  const { stamp } = /** @type {{ stamp: string }} */ (conn.prepare("SELECT provider_updated_at AS stamp FROM recipes WHERE provider_recipe_id = 'uuid-l'").get());
+  assert.match(stamp, /#f\d+#c/);
+  conn.prepare("UPDATE recipes SET provider_updated_at = ? WHERE provider_recipe_id = 'uuid-l'").run(stamp.replace(/#f\d+/, '#f6'));
+  recipe.nutrition = { calories: '307', sodiumContent: '577' };
+  const row = () => conn.prepare("SELECT nutrition_energy_kcal AS energy, nutrition_salt_g AS salt, nutrition_fat_g AS fat FROM recipes WHERE provider_recipe_id = 'uuid-l'").get();
+  assert.deepEqual(row(), { energy: null, salt: null, fat: null });
+  await sync.sync();
+  assert.deepEqual(row(), { energy: 307, salt: 1.44, fat: null });
+  assert.equal(recipe.fetched, 2);
+  await sync.sync();
+  assert.equal(recipe.fetched, 2, 'unveraendert, also kein Abruf');
+});
+
 test('sync(): unveränderte updatedAt, aber geänderte external_url → recipe_url wird trotzdem neu gebaut, ohne getRecipe erneut aufzurufen', async () => {
   const accountId = newAccount('LinkWechsel');
   const summaries = [{ id: 'uuid-tarte', ref: 'tarte', updatedAt: '2026-01-01T00:00:00Z' }];
@@ -1044,7 +1088,7 @@ test('Konto waehrend der Detailabrufe geloescht: "Jetzt synchronisieren" meldet 
  */
 async function labelledMealie(t, labels) {
   const recipe = {
-    labels, updatedAt: '2026-01-01T00:00:00Z', fetched: 0,
+    labels, updatedAt: '2026-01-01T00:00:00Z', fetched: 0, nutrition: /** @type {object|undefined} */ (undefined),
     ingredients: () => /** @type {{ name: string, quantity: string|null, category: string }[]} */ ([]),
     categories: () => recipe.ingredients().map((i) => i.category),
   };
@@ -1057,7 +1101,7 @@ async function labelledMealie(t, labels) {
     } else if (url === '/api/recipes/l') {
       recipe.fetched++;
       body = {
-        id: 'uuid-l', slug: 'l', name: 'Labels', updatedAt: recipe.updatedAt,
+        id: 'uuid-l', slug: 'l', name: 'Labels', updatedAt: recipe.updatedAt, nutrition: recipe.nutrition,
         recipeIngredient: recipe.labels.map((name, i) => ({ food: { name: `item-${i}`, label: name && { name } } })),
       };
     }
