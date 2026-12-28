@@ -414,6 +414,17 @@ test('#1457 Familienkarte: wer auf Reise ist, ist nicht „heute frei"', inBrows
   assert.equal(status, 'Reise', `die laufende Reise ist der Termin von heute, bekam ${status}`);
 }));
 
+test('#4030 family card: an imported occurrence of a birthday stands with the person the birthday names', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  const page = /** @type {any} */ (dash);
+  const events = [ev(1, 'Feier', '2026-09-24T19:00', '2026-09-24T20:00', { assigned_users: [], birthday_person_ids: [KID.id] })];
+  const html = markupOf(page.renderFamilyWidget([KID], { upcomingEvents: [], familyEvents: events }));
+  assert.match((/family-member__status[^"]*">([^<]*)</.exec(html) || [])[1], /Feier/);
+  const { lanes } = page.buildTodayTimeline({ users: [KID], upcomingEvents: [], familyEvents: events }, { now: new Date() });
+  const [row] = page.buildTodayProgram({ upcomingEvents: events }, { includeTasks: false, includeMeals: false, now: new Date() }).rows;
+  assert.deepEqual(row.people.map((/** @type {any} */ person) => person.id), [KID.id], 'and the wall counts it for them');
+  assert.deepEqual(lanes.filter((/** @type {any} */ lane) => lane.items.length).map((/** @type {any} */ lane) => lane.member?.id), [KID.id], 'and in the lane of that person');
+}));
+
 test('#1457: im Browser entscheidet die Haushaltszone, nicht die Geraetezone', inBrowser('2026-09-24T20:00:00Z', 'Pacific/Honolulu', () => {
   // 10:00 in Honolulu. Beide als Instant, wie synchronisiert.
   const events = [

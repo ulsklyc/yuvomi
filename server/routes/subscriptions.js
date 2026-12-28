@@ -1138,6 +1138,10 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
     ORDER BY s.next_payment_date, s.name COLLATE NOCASE
   `).all(...params);
   hideUnreadableEntryLinks(rows, actorId(req));
+  // The due days already paid: the question about missed payments leaves them out (#3858).
+  // Only for whoever may save the form: another reader may have those entries masked (#1844).
+  const paidDays = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
+  for (const row of rows) if (mayEditSub(req, row)) row.paid_days = paidDays.all(row.id);
   const configured = settings();
   const converted = await subscriptionsWithConversions(database, rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
@@ -1211,8 +1215,8 @@ router.post('/', validateRequest(), async (req, res) => {
         (name, description, amount, currency, billing_cycle, cycle_interval, next_payment_date,
          category_id, payment_method_id, reminder_days, reminder_enabled, enabled, website_url, logo_data,
          brand_color, notes, account_username, created_by, owner_id, visibility,
-         end_type, end_date, occurrence_count, account_id, auto_renew)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         end_type, end_date, occurrence_count, account_id, auto_renew, never_started)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       req.body.name.trim(), req.body.description?.trim() || null, Number(req.body.amount), validated.currency,
       req.body.billing_cycle, validated.cycleInterval, nextPaymentDate,
@@ -1222,6 +1226,7 @@ router.post('/', validateRequest(), async (req, res) => {
       req.body.brand_color || null, req.body.notes?.trim() || null,
       req.body.account_username?.trim() || null, me, me, visibility,
       endType, endDate, occurrenceCount, account.value, req.body.auto_renew ? 1 : 0,
+      req.body.enabled === false ? 1 : 0,
     );
     const row = await syncBudgetExpense(Number(result.lastInsertRowid));
     syncReminder(row);
@@ -1306,7 +1311,8 @@ async function updateSubscription(req, res, rate = null, attempt = 0, before = n
         name = ?, description = ?, amount = ?, currency = ?, billing_cycle = ?, cycle_interval = ?,
         next_payment_date = ?, category_id = ?, payment_method_id = ?, reminder_days = ?, reminder_enabled = ?, enabled = ?,
         website_url = ?, logo_data = ?, brand_color = ?, notes = ?, account_username = ?, visibility = ?,
-        end_type = ?, end_date = ?, occurrence_count = ?, completed_at = ?, account_id = ?, auto_renew = ?
+        end_type = ?, end_date = ?, occurrence_count = ?, completed_at = ?, account_id = ?, auto_renew = ?,
+        never_started = CASE WHEN ? THEN 0 ELSE never_started END
       WHERE id = ?
     `).run(
       value('name', current.name)?.trim(), value('description', current.description)?.trim() || null,
@@ -1319,7 +1325,7 @@ async function updateSubscription(req, res, rate = null, attempt = 0, before = n
       value('website_url', current.website_url)?.trim() || null, value('logo_data', current.logo_data) || null,
       value('brand_color', current.brand_color) || null, value('notes', current.notes)?.trim() || null,
       value('account_username', current.account_username)?.trim() || null, nextVisibility,
-      endType, endDate, occurrenceCount, completedAt, account.value, autoRenew, id,
+      endType, endDate, occurrenceCount, completedAt, account.value, autoRenew, nextEnabled, id,
     );
     const row = await syncBudgetExpense(id, rate);
     syncReminder(row);

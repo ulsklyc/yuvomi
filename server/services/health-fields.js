@@ -116,3 +116,17 @@ const VITAL_TYPE_PATTERN = '^[a-z][a-z0-9_]{0,49}$';
 
 /** Every scope key a visibility default may have, as one pattern. */
 export const SCOPE_KEY_PATTERN = `^(?:${VITAL_SCOPE_PREFIX}${VITAL_TYPE_PATTERN.slice(1, -1)}|${FLAT_SCOPE_KEYS.join('|')})$`;
+
+/** Area keys accepted by `GET /api/v1/health/summary?areas=...` (#4020). */
+export const SUMMARY_AREAS = Object.freeze([
+  'vitals',
+  'medications',
+  'cycle_periods',
+  'cycle_logs',
+  'cycle_settings',
+  'fasting',
+  'prevention_due',
+  'labs',
+  'activities',
+  'nutrition',
+]);
