@@ -313,6 +313,16 @@ test('a line without a date between the first bookings is not taken for the head
   assert.deepEqual([above.header, above.records.length], [['Date', 'Text', 'Amount'], 2]);
   const dated = readTable('2026-01-31;Statement\nBalance;2026-01-31;100,00;;\nDate;Text;Amount\n2026-01-01;a;-1,00\n2026-01-02;b;-2,00\n', ';');
   assert.deepEqual([dated.header, dated.records.length], [['Date', 'Text', 'Amount'], 2]);
+  // Not even a balance that is written like a booking.
+  for (const balance of ['2026-01-31;Balance;100,00;', '2026-01-31;100,00', 'Date;Balance\n2026-01-31;100,00', '2026-01-31;100,00\n2026-01-31;Balance;100,00;']) {
+    for (const [end, tail] of [['', ''], [';', ';'], [';', ''], ['', ';']]) {
+      // As wide as the table it is still taken for its first row; that is not this case.
+      if (tail && balance.includes('Balance;100')) continue;
+      const lines = [balance, `Date;Text;Amount${end}`, ...[1, 2, 3].map((day) => `2026-01-0${day};Shop ${day};-${day},00${tail}`)];
+      const table = readTable(lines.join('\n'), ';');
+      assert.deepEqual([table.header.slice(0, 3), table.records.length], [['Date', 'Text', 'Amount'], 3], lines.join(' | '));
+    }
+  }
 });
 
 test('one empty field too many is no wrong column count, unless a stray separator can have pushed it there (#3990)', () => {

@@ -182,8 +182,11 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const dateAt = records.slice(at).find((r) => r.cells.length > 1 && holdsDate(r.cells))?.cells.findIndex((c) => isDate(c.trim())) ?? 0;
   const isBooking = (cells: string[]) => isDate((cells[dateAt] ?? '').trim())
     && Math.abs(cells.length - width) <= 1 && cells.some((c) => !isDate(c.trim()) && bareNumber(c));
+  // A line that names every column is the header, unless there is another one above it.
+  const namesAll = (cells: string[]) => namesColumns(cells) && cells.filter((c) => c.trim()).length >= (rowsEndEmpty ? width - 1 : width);
+  const topHeader = records.findIndex((r) => namesAll(r.cells));
   let belowHeader = true;
-  for (let i = at; i >= 0; i--) {
+  for (let i = at; i >= 0 && i !== topHeader; i--) {
     const { cells } = records[i];
     if (namesColumns(cells)) belowHeader = false;
     else if (cells.length > 1 && holdsDate(cells) && (belowHeader || isBooking(cells))) { at = i; belowHeader = true; }
