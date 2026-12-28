@@ -123,12 +123,13 @@
 
 // LARGER TEXT (#2886): the member's own choice, copied to this device by
 // utils/large-text.ts. Set here so the first picture already has the size, also
-// offline. The key is a literal for the same reason as below. Not on /login:
-// a session that ended while the app was closed leaves the copy behind, and
-// the sign-in screen must not open at the previous member's size (#4013).
+// offline. The key is a literal for the same reason as below. Not on the pages
+// before signing in: a session that ended while the app was closed leaves the
+// copy behind, and they must not open at the previous member's size (#4013).
+// test-large-text.js keeps the list in step with the routes.
 (function () {
   try {
-    if (location.pathname === '/login') return;
+    if (['/login', '/setup', '/forgot-password', '/reset-password', '/join', '/pair'].indexOf(location.pathname) !== -1) return;
     if (localStorage.getItem('yuvomi-large-text') === '1') document.documentElement.setAttribute('data-large-text', '');
   } catch (e) { void e; /* no storage -> default size */ }
 })();

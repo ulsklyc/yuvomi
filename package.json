@@ -833,7 +833,7 @@
     "test:weather-settings-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-weather-settings-ui.js",
     "test:preferences-navigation": "node --test test/test-preferences-navigation.js",
     "test:preferences-weekstart": "node --test test/test-preferences-weekstart.js",
-    "test:large-text": "node --test test/test-large-text.js",
+    "test:large-text": "node --loader ./test/test-browser-loader.mjs --test test/test-large-text.js",
     "test:preferences-module-colors": "node --test test/test-preferences-module-colors.js",
     "test:preferences-routes": "node --test test/test-preferences-routes.js",
     "test:preferences-budget-mode": "node --test test/test-preferences-budget-mode.js",
