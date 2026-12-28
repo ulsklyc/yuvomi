@@ -1166,7 +1166,7 @@ test('requestDeleteEvent() riegelt alle drei Serien-Löschwege ab', async () => 
   }
 });
 
-test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', async () => {
+test('Kalender: FAB und die Leerzustands-CTAs von Agenda und Monatsliste hängen an readOnly()', async () => {
   // Einen eigenen Kopfknopf gibt es nicht mehr (Re-Critique 2026-09-27, D3):
   // am Zeigergeraet dockt die Shell den FAB in den Kopf.
   const seite = async (/** @type {string} */ recht) => {
@@ -1188,15 +1188,24 @@ test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', 
         Object.assign(calendar.state, { today: '2026-10-09', cursor: '2031-03-01', events: [] });
         calendar.renderAgendaView(/** @type {any} */ (liste));
       });
-      return { ...kopf, leer: liste.querySelectorAll('#agenda-view .empty-state').length, cta: liste.querySelectorAll('#agenda-empty-cta').length };
+      // Derselbe Anlegeweg in der Tagesliste unter dem Telefon-Monat.
+      const monat = s.doc.createElement('div');
+      s.doc.body.append(monat);
+      await amKalender(recht, () => {
+        Object.assign(calendar.state, { today: '2026-10-09', cursor: '2031-03-01', events: [] });
+        monat.insertAdjacentHTML('beforeend', calendar.monthListHtml());
+        calendar.renderMonthList(/** @type {any} */ (monat));
+      });
+      const tag = { tagLeer: monat.querySelectorAll('.month-list__empty').length, tagCta: monat.querySelectorAll('#month-list-cta').length };
+      return { ...kopf, ...tag, leer: liste.querySelectorAll('#agenda-view .empty-state').length, cta: liste.querySelectorAll('#agenda-empty-cta').length };
     } finally {
       abbruch.abort();
       zurueck();
       s.restore();
     }
   };
-  assert.deepEqual(await seite('write'), { seite: 1, fab: 1, kopfknopf: 0, leer: 1, cta: 1 }, 'mit Schreibrecht genau ein Primaerknopf und der CTA');
-  assert.deepEqual(await seite('read'), { seite: 1, fab: 0, kopfknopf: 0, leer: 1, cta: 0 }, 'mit Leserecht faellt beides weg, der Leerzustand bleibt');
+  assert.deepEqual(await seite('write'), { seite: 1, fab: 1, kopfknopf: 0, tagLeer: 1, tagCta: 1, leer: 1, cta: 1 }, 'mit Schreibrecht genau ein Primaerknopf und beide CTAs');
+  assert.deepEqual(await seite('read'), { seite: 1, fab: 0, kopfknopf: 0, tagLeer: 1, tagCta: 0, leer: 1, cta: 0 }, 'mit Leserecht faellt alles weg, der Leerzustand bleibt');
 });
 
 test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg, die Karte bleibt', async () => {
