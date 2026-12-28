@@ -4812,7 +4812,7 @@
         "descriptionLabel": "الوصف",
         "categoryLabel": "الفئة",
         "fileLabel": "الملف",
-        "fileHint": "ملفات PDF والصور والنصوص وملفات Office حتى {{size}} ميغابايت.",
+        "fileHint": "ملفات PDF والصور والنصوص وملفات Office وOpenDocument حتى {{size}} ميغابايت.",
         "visibilityLabel": "مستوى الرؤية",
         "statusLabel": "الحالة",
         "allowedMembersLabel": "الأعضاء المسموح لهم",

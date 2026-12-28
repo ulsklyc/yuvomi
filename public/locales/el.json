@@ -4448,7 +4448,7 @@
         "descriptionLabel": "Περιγραφή",
         "categoryLabel": "Κατηγορία",
         "fileLabel": "Αρχείο",
-        "fileHint": "PDF, εικόνες, κείμενο και αρχεία Office έως {{size}} MB.",
+        "fileHint": "PDF, εικόνες, κείμενο, αρχεία Office και OpenDocument έως {{size}} MB.",
         "visibilityLabel": "Ορατότητα",
         "statusLabel": "Κατάσταση",
         "allowedMembersLabel": "Επιτρεπόμενα μέλη",

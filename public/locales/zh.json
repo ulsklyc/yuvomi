@@ -4448,7 +4448,7 @@
         "descriptionLabel": "描述",
         "categoryLabel": "类别",
         "fileLabel": "文件",
-        "fileHint": "PDF、图片、文本和Office文件，最大{{size}} MB。",
+        "fileHint": "PDF、图片、文本、Office和OpenDocument文件，最大{{size}} MB。",
         "visibilityLabel": "可见性",
         "statusLabel": "状态",
         "allowedMembersLabel": "允许的成员",

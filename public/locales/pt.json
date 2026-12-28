@@ -4448,7 +4448,7 @@
         "descriptionLabel": "Descricao",
         "categoryLabel": "Categoria",
         "fileLabel": "Arquivo",
-        "fileHint": "PDF, imagens, texto e arquivos Office ate {{size}} MB.",
+        "fileHint": "PDF, imagens, texto, arquivos Office e OpenDocument ate {{size}} MB.",
         "visibilityLabel": "Visibilidade",
         "statusLabel": "Estado",
         "allowedMembersLabel": "Membros permitidos",

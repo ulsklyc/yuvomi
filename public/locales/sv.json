@@ -4448,7 +4448,7 @@
         "descriptionLabel": "Beskrivning",
         "categoryLabel": "Kategori",
         "fileLabel": "Fil",
-        "fileHint": "PDF, bilder, text och Office-filer upp till {{size}} MB.",
+        "fileHint": "PDF, bilder, text, Office- och OpenDocument-filer upp till {{size}} MB.",
         "visibilityLabel": "Synlighet",
         "statusLabel": "Status",
         "allowedMembersLabel": "Tillåtna medlemmar",

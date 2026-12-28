@@ -4510,7 +4510,7 @@
         "descriptionLabel": "Paglalarawan",
         "categoryLabel": "Kategorya",
         "fileLabel": "File",
-        "fileHint": "PDF, larawan, teksto at mga file ng Office hanggang {{size}} MB.",
+        "fileHint": "PDF, larawan, teksto, mga file ng Office at OpenDocument hanggang {{size}} MB.",
         "visibilityLabel": "Pagiging nakikita",
         "statusLabel": "Katayuan",
         "allowedMembersLabel": "Mga pinapayagang miyembro",
