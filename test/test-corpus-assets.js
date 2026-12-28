@@ -153,7 +153,7 @@ test('the CLI still writes the list when it exits 1, so the drill can run the re
 
 /**
  * Replaces globalThis.fetch for the duration of fn, then puts the real one back.
- * @param {typeof fetch} stub
+ * @param {(...args: any[]) => Promise<any>} stub
  * @param {() => Promise<void>} fn
  */
 async function withFetch(stub, fn) {
