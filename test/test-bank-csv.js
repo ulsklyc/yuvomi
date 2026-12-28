@@ -246,6 +246,25 @@ test('rows that end in a separator the header lacks do not cost the header or th
   assert.deepEqual([rows.map((r) => r.title), failed], [['Bakery', 'Grocer'], []]);
 });
 
+test('a table whose rows end in a separator only sometimes keeps the bookings above the first usual row', () => {
+  const row = (/** @type {number} */ day, tail = '') => `2026-01-0${day};Shop ${day};-${day},00${tail}`;
+  const titles = [1, 2, 3, 4, 5, 6].map((day) => `Shop ${day}`);
+  for (const [name, header, lines] of /** @type {[string, string, string[]][]} */ ([
+    ['most rows longer', 'Date;Text;Amount', [row(1), row(2), row(3, ';'), row(4, ';'), row(5, ';'), row(6, ';')]],
+    ['without a header row', '', [row(1), row(2), row(3, ';'), row(4, ';'), row(5, ';'), row(6, ';')]],
+  ])) {
+    const table = readTable([header, ...lines, ''].filter((l, i) => i || l).join('\n'), ';');
+    assert.deepEqual(table.header, header ? header.split(';') : ['', '', ''], name);
+    const { rows, failed } = mapRows(table, picked(table), none, 'EUR');
+    assert.deepEqual([rows.map((r) => r.title), failed], [titles, []], name);
+  }
+  // Most rows shorter, the header long: the longer ones are reported, none goes missing.
+  const table = readTable(['Date;Text;Amount;', row(1, ';'), row(2, ';'), row(3), row(4), row(5), row(6)].join('\n'), ';');
+  assert.deepEqual(table.header, ['Date', 'Text', 'Amount']);
+  const { rows, failed } = mapRows(table, picked(table), none, 'EUR');
+  assert.deepEqual([rows.length + failed.length, failed.map((f) => f.title)], [6, ['Shop 1', 'Shop 2']]);
+});
+
 test('a stray comma is not hidden by the empty field it pushes past the last column', () => {
   const table = readTable('Date,Text,Amount,Note\n2026-01-01,a,1.00,\n2026-01-02,b, 5,2.00,\n2026-01-03,c,3.00,\n');
   const { rows, failed } = mapRows(table, { ...guessMapping(table), title: 1, amount: 2, decimal: '.', identity: [1] }, none, 'EUR');

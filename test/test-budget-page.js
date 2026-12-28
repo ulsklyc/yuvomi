@@ -12,7 +12,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
+import { withBudget, META, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
@@ -847,6 +847,26 @@ test('#1000: gelesen gilt die zuletzt gewaehlte Datei, auch wenn die erste spaet
     const [, path, body] = writes(page)[0];
     assert.equal(path, '/budget/import');
     assert.deepEqual(body.rows.map((/** @type {any} */ r) => r.title), ['Neu', 'Neu']);
+  });
+});
+
+test('#1000: der Schluessel einer Kategorie gilt vor dem Namen, den eine andere traegt', async () => {
+  const meta = structuredClone(META);
+  // Umbenannt ist erlaubt: "housing" heisst jetzt wie der Schluessel von "food" und steht davor.
+  const housing = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'housing');
+  const food = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'food');
+  housing.name = 'food';
+  food.name = 'Groceries';
+  meta.expenseCategories = [housing, food];
+  await withBudget({ entries: [], answers: { ...MAPPINGS, '/budget/meta': { data: meta } }, write: () => ({ data: { imported: 1, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const text = 'Date;Text;Amount;Category\n2026-10-13;Brot;-9,00;food\n2026-10-14;Kaese;-8,00;groceries\n';
+    choose(panel, { size: 100, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
+    await settle(20);
+    mapColumns(panel);
+    set(panel, 'bi-category', '3');
+    await page.tap('#bi-submit');
+    assert.deepEqual(writes(page)[0][2].rows.map((/** @type {any} */ r) => r.category), ['food', 'food']);
   });
 });
 

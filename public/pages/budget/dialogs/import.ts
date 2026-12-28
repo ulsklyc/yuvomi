@@ -39,7 +39,9 @@ interface ImportResult { imported: number; skipped: { line: number; title: strin
 /** A category as a file names it: its key or the name shown here. */
 function importCategoryKey(value: string): string | null {
   const wanted = value.trim().toLowerCase();
-  const found = [...expenseCategories(), ...incomeCategories()].find((c) => [
+  const all = [...expenseCategories(), ...incomeCategories()];
+  // The key first, for every category: another one may have been renamed to it.
+  const found = all.find((c) => c.key === value.trim()) ?? all.find((c) => [
     c.key, c.name, categoryLabel(c.key), budgetCategoryLabel(c.key, c.name, t),
   ].some((name) => String(name ?? '').toLowerCase() === wanted));
   return found?.key ?? null;

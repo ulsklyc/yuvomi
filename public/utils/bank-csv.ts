@@ -154,12 +154,17 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const { width } = commonWidth(records);
   let at = records.findIndex((r) => r.cells.length === width);
   if (at === -1) return { delimiter, header: [], rowWidth: 0, records: [] };
-  let header = records[at].cells;
   const holdsDate = (cells: string[]) => cells.some((c) => isDate(c.trim()));
+  const endsEmpty = (cells: string[]) => !cells[cells.length - 1].trim();
+  const rowsEndEmpty = records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells));
+  // The same rows with or without that last separator: bookings above the first usual one count too.
+  const isBooking = (cells: string[]) => holdsDate(cells)
+    && ((cells.length === width - 1 && rowsEndEmpty) || (cells.length === width + 1 && endsEmpty(cells)));
+  if (holdsDate(records[at].cells)) while (at > 0 && isBooking(records[at - 1].cells)) at -= 1;
+  let header = records[at].cells.slice(0, width);
   // Only a transaction can have its header above it; anything else there is preamble.
   const above = holdsDate(header) ? records[at - 1]?.cells : undefined;
-  const endsEmpty = (cells: string[]) => !cells[cells.length - 1].trim();
-  if (above?.length === width - 1 && records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells))) {
+  if (above?.length === width - 1 && rowsEndEmpty) {
     header = above;
     at -= 1;
   } else if (above?.length === width + 1 && endsEmpty(above)) {
