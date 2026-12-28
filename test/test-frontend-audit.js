@@ -302,7 +302,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 });
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
-// in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
+// in components/modal/ (`closeModal({ force, context })`, fuer das Oeffnen
 // der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
@@ -393,7 +393,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Ungeschuetzt: Speichern, dann schliessen.
   assert.deepEqual(zaehle('async function s() { await api.put(1); closeModal({ force: true }); }'), ['close/await/offen']);
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
-  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal/index.ts';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
   // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
@@ -424,7 +424,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal/index.ts';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
   // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
@@ -446,7 +446,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // #2134: confirmModal() oeffnet ueber openModal() - als Meldung nach einem
   // Fehlschlag und als Frage aus einer Antwort, auch unter einem Alias.
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal/index.ts';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
     catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
@@ -1744,7 +1744,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates', 'contact_name_order'],
     },
   };
 
@@ -1862,7 +1862,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // diesen Schaltern (Aufgaben kam später dazu) und einem einzigen
   // /preferences-Request statt einem pro Schalter.
   const options = read('../public/settings/pages/modules-options.ts');
-  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator']) {
+  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator', 'contacts-family-name-first']) {
     assert.match(options, controlIdPattern(id));
   }
   // Die drei Schichtplan-Vorlagen-Kontrollkaestchen teilen sich EINE
@@ -1877,7 +1877,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
   // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
-  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 7);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
   // One choice list beside the switches: the day the budget month starts (#2063).
   assert.equal([...options.matchAll(/<(?:input|textarea)\b/g)].length, 0);
@@ -11377,7 +11377,7 @@ test('D8: keine Zeilenliste steht waagerecht unter dem Einzug der geteilten Zeil
 test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dialoge', () => {
   // window.confirm blockiert den Thread, ignoriert das Design-System, hat
   // keinen Fokus-Trap und keine Danger-Farbe. confirmModal/promptModal/
-  // selectModal aus components/modal.js decken alle Fälle ab.
+  // selectModal aus components/modal/ decken alle Fälle ab.
   const native = /(?:\bwindow\.(?:confirm|alert|prompt)\s*\(|(?:^|[^.\w])(?:confirm|alert|prompt)\s*\()/;
   const offenders = [];
 
@@ -11390,7 +11390,7 @@ test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dial
     });
   }
 
-  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal.js verwenden');
+  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal/ verwenden');
 });
 
 /**
@@ -19129,8 +19129,8 @@ function seitenGriffe(datei) {
 function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
-  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
+  // Every import of the dialog: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\/index\.ts'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
@@ -20028,15 +20028,19 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
+  let importeure = 0;
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/dialog-focus\.ts'/.test(src);
       if (!importiert) continue;
+      importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
       tot.push(datei);
     }
   }
+  // Zieht der Name noch einmal um, faende die Sonde keinen Importeur und bliebe gruen.
+  assert.ok(importeure >= 35, `nur ${importeure} Importeure gefunden`);
   assert.deepEqual(tot, [],
     `Diese Dateien importieren refocusAfterRender, ohne es zu rufen:\n  ${tot.join('\n  ')}`);
 });
@@ -20159,7 +20163,7 @@ test('rumpfAb liest bis zum Neuaufbau auf demselben Weg (#1083)', () => {
 });
 
 test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufbau (#1083)', () => {
-  const namen = schliessNamen(['import { promptModal } from \'/components/modal.js\';']);
+  const namen = schliessNamen(['import { promptModal } from \'/components/modal/index.ts\';']);
   for (const n of ['promptModal', 'confirmModal', 'selectModal', 'confirmOverModal']) {
     assert.ok(namen.has(n), `${n} schliesst den Dialog, bevor es aufloest`);
   }
@@ -20167,7 +20171,7 @@ test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufb
 
   // Der Griff eines Dialogs schliesst, ein beliebiges `.close()` nicht.
   const griff = schliessNamen([
-    "import { openModal as openSharedModal } from '/components/modal.js';",
+    "import { openModal as openSharedModal } from '/components/modal/index.ts';",
     'const dialog = openSharedModal({ title });', 'const source = openStream(url);',
   ]);
   assert.ok(istSchliessen('    dialog.close({ force: true });', griff));
@@ -21762,7 +21766,7 @@ const SERVER_TEXT_OWNERS = new Set([
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
 // Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
-// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
+// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal/
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
 // von #1909 raeumt sie mit eigenen Gruenden und Saetzen ab. Die beiden Toasts
 // des Kalender-Managers sind abgeraeumt (calendar 7 -> 5), danach Speichern,
@@ -22718,7 +22722,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
 
 /* Esc gehoert der obersten Ebene. Das geteilte Modal schliesst bei Esc, solange
  * kein Handler darunter `preventDefault()` gerufen hat (`onEscape` in
- * components/modal.js). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
+ * components/modal/). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
  * Zahlungsart) und der Logo-Picker im Abo-Formular schlossen sich selbst, ohne
  * das Ereignis zu verbrauchen: dasselbe Esc schloss danach das ganze Formular,
  * ein unveraendertes sofort.

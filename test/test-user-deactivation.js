@@ -316,6 +316,27 @@ test('ein Quick-Link genuegt: 200 und deaktiviert statt 500 (NO ACTION)', async 
   assert.equal(count('SELECT COUNT(*) AS n FROM quick_links WHERE id = ?', link), 1, 'der Quick-Link bleibt');
 });
 
+test('#3783: the answer counts the open tasks the account still has - only those the administrator sees', async () => {
+  const u = /** @type {any} */ (await member('Aufgaben'));
+  const make = async (/** @type {any} */ by, /** @type {object} */ body) => {
+    const r = await by('POST', '/tasks', body);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.data.id;
+  };
+  const open = await make(admin, { title: 'Open', assigned_to: [u.id] });
+  await make(admin, { title: 'Second', assigned_to: [u.id] });
+  await make(admin, { title: 'Of somebody else' });
+  const done = await make(admin, { title: 'Done', assigned_to: [u.id] });
+  db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(done);
+  const archived = await make(admin, { title: 'Archived', assigned_to: [u.id] });
+  db.prepare("UPDATE tasks SET archived_at = '2026-10-01T00:00:00Z' WHERE id = ?").run(archived);
+  await make(u.call, { title: 'Private', assigned_to: [u.id], visibility: 'private' });
+  const r = await remove(u);
+  assert.equal(r.body.outcome, 'deactivated');
+  assert.equal(r.body.open_tasks, 2);
+  assert.equal(count('SELECT COUNT(*) AS n FROM task_assignments WHERE task_id = ? AND user_id = ?', open, u.id), 1, 'they stay assigned');
+});
+
 test('ein zweites Entfernen laesst ein deaktiviertes Konto, wie es ist', async () => {
   const u = await member('Zweimal');
   await deactivate(u);

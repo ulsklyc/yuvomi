@@ -5,7 +5,9 @@
 import type { Contact } from '../types.ts';
 import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { closeDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';

@@ -120,9 +120,9 @@ export const CALENDAR_PART_ORDER = [
   'constants.ts', 'icon-picker.ts', 'colors.ts', 'state.ts', 'dates.ts', 'filters-model.ts', 'time-text.ts', 'bands.ts',
   'day-items.ts', 'data.ts', 'index.ts', 'toolbar.ts', 'period-title.ts', 'navigation.ts', 'views/dispatch.ts',
   'views/month-fit.ts', 'views/period-swipe.ts', 'views/month.ts', 'views/month-keys.ts', 'views/month-list.ts',
-  'page-listeners.ts', 'overlays.ts', 'views/week.ts', 'views/time-grid.ts', 'views/day.ts', 'views/people.ts', 'sidebar.ts',
+  'page-listeners.ts', 'overlays.ts', 'views/week.ts', 'views/time-grid.ts', 'views/day.ts', 'views/blocks.ts', 'views/people.ts', 'sidebar.ts',
   'views/agenda.ts', 'filters-sheet.ts', 'local-calendars.ts', 'search.ts', 'test-hooks.ts', 'detail.ts',
-  'reminders.ts', 'sync-targets.ts', 'event-form.ts', 'series-scope.ts', 'event-save.ts', 'event-delete.ts',
+  'reminders.ts', 'sync-targets.ts', 'calendar-presets.ts', 'event-form.ts', 'series-scope.ts', 'event-save.ts', 'event-delete.ts', 'event-duplicate.ts',
 ];
 
 /**
@@ -320,7 +320,7 @@ export function formerPageName(file) {
 export const PANTRY_PART_ORDER = [
   'state.ts', 'types.ts', 'write-queue.ts', 'outbox.ts', 'stock.ts', 'format.ts', 'products.ts', 'data.ts', 'index.ts', 'views/filters.ts',
   'views/bulk-bar.ts', 'common.ts', 'views/list.ts', 'views/row.ts', 'views/product.ts', 'events.ts', 'quantity.ts',
-  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'dialogs/product.ts', 'test-hooks.ts',
+  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/new-choice.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'dialogs/product.ts', 'test-hooks.ts',
 ];
 
 /**

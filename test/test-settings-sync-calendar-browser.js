@@ -65,7 +65,7 @@ async function savedToast(key, params) {
 async function lateAnswerSpares() {
   assert.equal(await sheet.heldCount(), 1);
   await sheet.page.evaluate(`(async () => {
-    const { openModal } = await import('/components/modal.js');
+    const { openModal } = await import('/components/modal/index.js');
     openModal({ title: 'x', content: '<p id="another-dialog">x</p>' });
   })()`);
   await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #another-dialog'));
@@ -73,7 +73,7 @@ async function lateAnswerSpares() {
   assert.equal((await sheet.toast())[0], 'success');
   await sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 400); }));
   assert.ok(await sheet.see('dialog[open] #another-dialog'), 'a late answer closed a dialog that is not its own');
-  await sheet.page.evaluate(`import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))`);
+  await sheet.page.evaluate(`import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))`);
   await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
 }
 
@@ -830,7 +830,7 @@ test('default people: the count comes before the question, and what was counted 
 test('default people: a count that arrives after the page is left, or behind another dialog, asks nothing', async () => {
   sheet.answer(`GET ${ENDPOINT}`, { data: { count: 3, token: 'abc', moved: [] } });
   for (const leave of [
-    "import('/components/modal.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
+    "import('/components/modal/index.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
     "import('/components/modal/lifecycle.js').then((m) => m.leaveModalRoute())",
   ]) {
     await openSync();
@@ -841,7 +841,7 @@ test('default people: a count that arrives after the page is left, or behind ano
     await sheet.release();
     await pause();
     assert.equal(await sheet.see('#confirm-modal-ok'), null, leave);
-    await sheet.page.evaluate("import('/components/modal.js').then((m) => m.closeModal({ force: true })).then(() => {})");
+    await sheet.page.evaluate("import('/components/modal/index.js').then((m) => m.closeModal({ force: true })).then(() => {})");
     await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
   }
 });

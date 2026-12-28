@@ -68,6 +68,14 @@ const TOGGLES: Toggle[] = [
     payload: (checked: boolean) => ({ tasks_show_creator: checked }),
     savedKey: 'settings.tasksShowCreatorSaved',
   },
+  {
+    id: 'contacts-family-name-first',
+    key: 'contact_name_order',
+    // Two named orders on the server, one question here (#3791).
+    read: (preferences: Preferences) => preferences.contact_name_order === 'family_first',
+    payload: (checked: boolean) => ({ contact_name_order: checked ? 'family_first' : 'given_first' }),
+    savedKey: 'settings.contactsFamilyNameFirstSaved',
+  },
 ];
 
 // Nicht Teil von TOGGLES: das sind DREI Kontrollkästchen ueber EINEM
@@ -92,7 +100,7 @@ function checkedState(preferences: Preferences): Map<string, boolean> {
  * (registry.js, `part`). Die Ueberschrift mit dem Modulnamen entfaellt deshalb:
  * das Blatt heisst schon so, und darueber steht die Reichweite.
  */
-const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 'tasks', 'schedule'];
+const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 'tasks', 'schedule', 'contacts'];
 
 /**
  * EIN TRAEGER JE TEIL, ZEILEN DARIN (R17, E9). Bis dahin stand jeder Schalter
@@ -182,6 +190,16 @@ function partTemplate(part: string | undefined, preferences: Preferences, checke
         footer: html`
       <p class="form-hint settings-group__footer" id="tasks-subtasks-expanded-hint">${t('settings.tasksSubtasksExpandedHint')}</p>
       <p class="form-hint settings-group__footer" id="tasks-show-creator-hint">${t('settings.tasksShowCreatorHint')}</p>`,
+      });
+    case 'contacts':
+      return groupTemplate({
+        rows: settingSwitchRowTemplate({
+          label: t('settings.contactsFamilyNameFirstLabel'),
+          checked: checked.get('contacts-family-name-first'),
+          attrs: { id: 'contacts-family-name-first', 'aria-describedby': 'contacts-family-name-first-hint' },
+        }),
+        footer: html`
+      <p class="form-hint settings-group__footer" id="contacts-family-name-first-hint">${t('settings.contactsFamilyNameFirstHint')}</p>`,
       });
     case 'schedule':
       return groupTemplate({

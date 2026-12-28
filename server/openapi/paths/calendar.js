@@ -344,7 +344,7 @@ function calendarLocalCalendarPaths() {
       post: op({
         summary: 'Create local calendar',
         tag: 'Calendar',
-        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`.',
+        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`. `default_assignee_user_ids` and `default_visibility` are what the event form of the app starts with in this calendar; `POST /calendar` applies neither on its own. A person without an account or outside the household returns 400 with `reason: calendar_assignee_unknown` or `calendar_assignee_not_member`.',
         stateChanging: true,
         responses: {
           201: { description: 'Local calendar created' },
@@ -370,7 +370,7 @@ function calendarLocalCalendarPaths() {
       put: op({
         summary: 'Update local calendar',
         tag: 'Calendar',
-        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`; an unknown calendar returns 404 with `reason: calendar_calendar_not_found`.',
+        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`; an unknown calendar returns 404 with `reason: calendar_calendar_not_found`. `default_assignee_user_ids` and `default_visibility` are what the event form of the app starts with in this calendar; `POST /calendar` applies neither on its own. A person without an account or outside the household returns 400 with `reason: calendar_assignee_unknown` or `calendar_assignee_not_member`. A change leaves existing events as they are.',
         params: [idParam()],
         stateChanging: true,
         responses: {
@@ -418,7 +418,7 @@ function calendarLocalCalendarPaths() {
       get: op({
         summary: 'List selectable sync targets for the event editor',
         tag: 'Calendar',
-        description: 'Available to every authenticated user (#618). Returns `{ data: { google: [{ id, summary, defaultAssigneeUserIds, defaultAssigneeUserId }], caldav: [{ accountId, accountName, calendarUrl, calendarName, defaultAssigneeUserIds, defaultAssigneeUserId }], outlook: [{ accountId, accountName, calendarId, calendarName }] } }`, pre-filtered to enabled and writable calendars (#1840: for CalDAV a calendar whose `current-user-privilege-set` grants neither `all`, `write` nor `bind` is left out; a server that does not report privileges counts as writable). POST/PUT /calendar refuse such a calendar as a new `target_caldav_calendar_url` with 400; an event whose stored target became read-only later can still be edited with that target unchanged, and waits locally. `defaultAssigneeUserIds` are the default assignees set on that calendar (#459, #1897), in the order chosen; the event editor reads them backwards to pick the calendar whose people are exactly the people a new event is assigned to (#1060). `defaultAssigneeUserId` carries the person only when there is exactly one, otherwise null. Carries no credentials, server URLs, or usernames - account management stays admin-only. A provider that cannot be reached yields an empty list instead of failing the request.',
+        description: 'Available to every authenticated user (#618). Returns `{ data: { google: [{ id, summary, defaultAssigneeUserIds, defaultAssigneeUserId, calendarRefId }], caldav: [{ accountId, accountName, calendarUrl, calendarName, defaultAssigneeUserIds, defaultAssigneeUserId, calendarRefId }], outlook: [{ accountId, accountName, calendarId, calendarName }] } }`, pre-filtered to enabled and writable calendars (#1840: for CalDAV a calendar whose `current-user-privilege-set` grants neither `all`, `write` nor `bind` is left out; a server that does not report privileges counts as writable). POST/PUT /calendar refuse such a calendar as a new `target_caldav_calendar_url` with 400; an event whose stored target became read-only later can still be edited with that target unchanged, and waits locally. `defaultAssigneeUserIds` are the default assignees set on that calendar (#459, #1897), in the order chosen; the event editor reads them backwards to pick the calendar whose people are exactly the people a new event is assigned to (#1060). `defaultAssigneeUserId` carries the person only when there is exactly one, otherwise null. `calendarRefId` is the id an event synced from that calendar carries as `source_calendar_ref_id`, or null while nothing was synced from it (#1632). Carries no credentials, server URLs, or usernames - account management stays admin-only. A provider that cannot be reached yields an empty list instead of failing the request.',
       }),
     },
   };

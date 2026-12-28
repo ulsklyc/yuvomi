@@ -12,7 +12,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
-import { reportFieldErrors } from '/components/modal.js';
+import { reportFieldErrors } from '/components/form-feedback.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { preferredGroup } from '../last-group.ts';
