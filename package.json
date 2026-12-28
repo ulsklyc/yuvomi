@@ -552,7 +552,7 @@
     "test:child-start-permissions": "node --test test/test-child-start-permissions.js",
     "test:edit-others-permissions": "node --test test/test-edit-others-permissions.js",
     "test:edit-others-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-edit-others-ui.js",
-    "test:feedback-undo-ui": "node --test test/test-feedback-undo-ui.js",
+    "test:feedback-undo-ui": "node --loader ./test/test-browser-loader.mjs --test test/test-feedback-undo-ui.js",
     "test:child-health-defaults-migration": "node --test test/test-child-health-defaults-migration.js",
     "test:payment-task-backfill": "node --test test/test-payment-task-backfill.js",
     "test:reminders": "node test/test-reminders.js",

@@ -7,7 +7,7 @@
  *        Buchungen, Ausgabengruppe). Die Server-Gegenwege halten die Route-Suiten
  *        (rewards-routes, housekeeping-routes, health-api,
  *        subscription-renew-permission); hier steht, dass die Seiten sie nutzen.
- * Ausfuehren: node --test test/test-feedback-undo-ui.js
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-feedback-undo-ui.js
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
