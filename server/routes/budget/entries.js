@@ -1179,12 +1179,14 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Kurs der Buchung selbst - Betrag der Buchung durch Betrag der Rate -,
     // nicht der heutige Cache (Codex zu #2302): sonst verschoebe ein
     // unveraendert gespeicherter Betrag die Restschuld.
+    // Eine verteilte Serie haelt in `amount` nur den Monatsanteil, gebucht ist der volle Betrag.
+    const bookedAmount = Math.abs(Number(entry.recurrence_full_amount ?? entry.amount));
     const linkedAccount = req.body.account_id !== undefined ? (parseInt(req.body.account_id, 10) || null) : entry.account_id;
     const bookedRate = linkedAccount === entry.account_id
-      ? Math.abs(Number(entry.amount)) / Number(linkedPayment?.amount)
+      ? bookedAmount / Number(linkedPayment?.amount)
       : null;
     const linkedRate = linkedPayment && amount !== undefined
-      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate, amountUnchanged: Math.abs(Number(amount)) === Math.abs(Number(entry.amount)) })
+      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate, amountUnchanged: Math.abs(Number(amount)) === bookedAmount })
       : null;
     const linkedPaymentAmount = linkedRate ? Math.abs(cents(Number(amount || 0) / linkedRate)) : null;
     if (linkedPayment && amount !== undefined) {

@@ -578,6 +578,37 @@ test('PUT /:id: ein unveraenderter Betrag rundet die Rate nicht neu (#4045)', as
   assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 33.33);
 });
 
+test('PUT /:id: ein geaenderter Betrag folgt der heutigen Kontowaehrung, nicht dem gebuchten Kurs (#4045)', async () => {
+  // 100 EUR Rate, gebucht als 110 auf einem Dollar-Konto, das heute EUR traegt.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-23', currency: 'EUR' });
+  db.prepare('UPDATE budget_entries SET amount = -110, account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -120 } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 120);
+});
+
+test('PUT /:id: bei einer verteilten Serie zaehlt der volle Betrag, nicht der Monatsanteil (#4045)', async () => {
+  // Rate 1200, jaehrlich verteilt: die Buchung traegt 100 im Monat und 1200 voll.
+  const spread = (/** @type {string} */ date) => {
+    const made = loanWithPayment({ direction: 'borrowed', amount: 1200, total: 5000, date });
+    db.prepare(`UPDATE budget_entries SET amount = -100, recurrence_full_amount = -1200, is_recurring = 1,
+                recurrence_interval = 'yearly', recurrence_virtual = 1 WHERE id = ?`).run(made.eid);
+    return made;
+  };
+  const paid = (/** @type {any} */ pid) => db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount;
+
+  const same = spread('2033-05-24');
+  assert.equal((await call('PUT', `/${same.eid}`, { body: { amount: -1200, title: 'nur der Titel' } })).status, 200);
+  assert.equal(paid(same.pid), 1200, 'der volle Betrag blieb gleich');
+
+  const changed = spread('2033-05-25');
+  assert.equal((await call('PUT', `/${changed.eid}`, { body: { amount: -100, recurrence_virtual: false } })).status, 200);
+  assert.equal(paid(changed.pid), 100, 'aus 1200 wurden 100, auch wenn das der Monatsanteil war');
+});
+
 test('PUT /:id: Rate eines aufgenommenen Kredits bleibt korrigierbar (#859)', async () => {
   // Der gemeldete Bug: Seit die Richtung existiert (#638), bucht eine Rate auf einen
   // aufgenommenen Kredit als Ausgabe - also negativ. Die alte Prüfung "muss Einkommen
