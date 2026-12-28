@@ -416,6 +416,26 @@ A task and its sub-steps saved under a name, to make new tasks from. A template 
 
 **Using it** (`POST /api/v1/tasks/templates/:id/tasks`) creates an open task and its sub-steps in one transaction, without due date or assignee, with the household's default points and the category `misc` (or the first one, if the household deleted it). `visibility` and `locked` come from the request; from a private template the task is private whatever it says. `sync_target` is checked as in `POST /api/v1/tasks` and applies to the task, not its sub-steps. The app sends the caller's personal defaults (below), the reminder list only while `GET /tasks/sync-targets` offers it.
 
+### Comments on records (migration v317, #3799)
+One table for the conversation at a record, starting with calendar events. Task and expense comments
+keep their own tables.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| entity_type | TEXT | `calendar_event` / `budget_entry` / `document`, NOT NULL |
+| entity_id | INTEGER | the record; no foreign key, a trigger removes the comments of a deleted event |
+| user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| comment | TEXT | NOT NULL, max 5000 characters |
+| created_at | TEXT | ISO 8601, default now |
+| updated_at | TEXT | NULL until someone edits |
+| held_key, held_at | TEXT | a Google event that left one calendar and may return from another |
+
+API: `GET/POST /api/v1/calendar/{id}/comments`, `PATCH/DELETE /api/v1/calendar/{id}/comments/{commentId}`.
+Rights, mentions and undo as for task comments; who may see the event may read them. A recurring event
+has one thread for the series. Nothing is written to a synced calendar. A synced event that is deleted
+loses its comments. A Google event that moves to another calendar keeps them if the whole household
+could see it.
+
 ### Task Comments (migration v149, #734)
 A conversation about a task, next to the task. Modelled on `expense_comments` (v44), which answers the
 same question for a shared expense.
