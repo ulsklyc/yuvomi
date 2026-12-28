@@ -452,6 +452,22 @@ const CYCLE_IMPORT_RESPONSES = {
 /** `/api/v1/health/vitals` to `/api/v1/health/export/meds-logs`. */
 function healthRecordPaths() {
   return {
+    '/api/v1/health/summary': {
+      get: checked({
+        summary: 'Read all health areas in one request',
+        tag: 'Health',
+        params: [
+          PERSON_QUERY,
+          { name: 'include', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`: \`schedules\`, \`logs\`. ${QUERY_NOTE}` },
+          { name: 'logs_from', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'logs_to', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'vitals_latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `\`latest\` of \`GET /health/vitals\`: without it \`vitals\` holds every reading of the period, or the whole history when no period is given. ${QUERY_NOTE}` },
+          { name: 'vitals_from', in: 'query', required: false, schema: { type: 'string' }, description: `\`from\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+          { name: 'vitals_to', in: 'query', required: false, schema: { type: 'string' }, description: `\`to\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+        ],
+        description: 'Each key of `data` is the `data` of one area route for the same caller and the same `user_id`, under that route\'s own visibility and permission rules: `vitals`, `medications`, `cycle_periods`, `cycle_logs`, `cycle_settings`, `fasting` (`/fasting/state`), `prevention_due`, `labs`, `activities`, `nutrition` (`/nutrition/summary` for today). With `vitals_latest` it also holds `vital_unit_counts`, the `unit_counts` of `/vitals`. Two keys can be missing: `fasting` where its route refuses, without the fasting right of the caller or the person, and `cycle_settings` for another person (they are always the caller\'s own). Without the Health module the whole request is 403. A preference that hides the cycle area in the app does not change the answer, as it does not on the cycle routes.',
+      }),
+    },
     '/api/v1/health/vitals': {
       get: checked({
         summary: 'List vital measurements',
