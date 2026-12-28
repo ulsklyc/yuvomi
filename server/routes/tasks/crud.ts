@@ -69,7 +69,7 @@ import {
  * @returns {{ok: true, target: {accountId: number, listUrl: string}|null}
  *          |{ok: false, error: string}} target === null heißt "nur lokal".
  */
-function resolveTaskSyncTarget(value: any, current: any = null) {
+export function resolveTaskSyncTarget(value: any, current: any = null) {
   const parsed = parseSyncTargetValue(value);
   if (parsed === null) {
     return { ok: false, error: 'sync_target must be "caldav:<accountId>|<url>" or empty.' };
