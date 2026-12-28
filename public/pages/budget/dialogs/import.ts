@@ -195,8 +195,7 @@ function changedMapping(table: CsvTable, mapping: Mapping, el: HTMLInputElement)
     if (el.checked) identity.push(index);
     return { ...mapping, identity: identity.sort((a, b) => a - b) };
   }
-  if (el.dataset.choice === 'dateFormat') return { ...mapping, dateFormat: el.value as Mapping['dateFormat'] };
-  return chooseNotation(table, mapping, el.dataset.choice as NotationField, el.value);
+  return chooseNotation(table, mapping, el.dataset.choice as 'dateFormat' | NotationField, el.value);
 }
 
 function downloadMapping(header: string[], mapping: Mapping): void {

@@ -398,6 +398,17 @@ export function guessMapping(table: CsvTable): Mapping {
   return withGuessedNotation(table, mapping);
 }
 
+/** Longer than the header only as far as the file's rows usually are, or by one field, and empty there. */
+function columnsFit(table: CsvTable, m: Mapping, cells: string[]): boolean {
+  const width = table.header.length;
+  const extra = cells.slice(width);
+  // A stray separator pushes the last column out. Where no booking can do without that column, the
+  // field pushed out would not be empty; anywhere else (a balance, a note) it could be, and hide a wrong amount.
+  const lastNeeded = [m.date, m.title, m.amount].includes(width - 1);
+  const fits = !extra.length || cells.length === table.rowWidth || (extra.length === 1 && lastNeeded);
+  return cells.length >= width && fits && !extra.some((c) => c.trim());
+}
+
 /** The usual sign stands on at least this many bookings, and on this many times as many as the other. */
 const CLEAR_MAJORITY = 3;
 
@@ -405,7 +416,7 @@ const CLEAR_MAJORITY = 3;
  * The usual sign of a debit or credit column, or null when it has to be asked. A few
  * amounts without a sign are read as the common way to write a column, but do not
  * prove it; a few with a minus can be a signed column or refunds. Rows without a
- * date (a total) or with an amount that cannot be read have no say.
+ * date (a total), and rows mapRows() cannot read, have no say.
  */
 function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | null; shown: boolean } {
   let plus = 0;
@@ -414,7 +425,7 @@ function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | n
   for (const { cells } of table.records) {
     const day = (cells[m.date ?? -1] ?? '').trim();
     const cents = read(cells[index] ?? '');
-    if (!cents || !(m.dateFormat ? parseDate(day, m.dateFormat) : isDate(day))) continue;
+    if (!cents || !columnsFit(table, m, cells) || !(m.dateFormat ? parseDate(day, m.dateFormat) : isDate(day))) continue;
     if (cents < 0) minus += 1; else plus += 1;
   }
   if (!minus && plus < CLEAR_MAJORITY) return { sign: 1, shown: false };
@@ -439,8 +450,8 @@ function withGuessedNotation(table: CsvTable, mapping: Mapping): Mapping {
     if (index === null || next[`${role}Sign`]) continue;
     const { sign, shown } = guessSign(table, next, index);
     next[`${role}Sign`] = sign;
-    // Which amounts can be read is open as long as the decimal separator is.
-    if (!shown || !next.decimal) assume(`${role}Sign`);
+    // Which rows can be read is open as long as one of these is.
+    if (!shown || !next.decimal || !next.dateFormat) assume(`${role}Sign`);
   }
   if (!next.identity.length) next.identity = defaultIdentity(next);
   return next;
@@ -495,10 +506,6 @@ export function mapRows(
   const rows: ImportRow[] = [];
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
-  const width = table.header.length;
-  // A stray separator pushes the last column out. Where no booking can do without that column, the
-  // field pushed out would not be empty; anywhere else (a balance, a note) it could be, and hide a wrong amount.
-  const lastNeeded = [m.date, m.title, m.amount].includes(width - 1);
   for (const { line, cells } of table.records) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
@@ -507,10 +514,7 @@ export function mapRows(
     const title = description.slice(0, MAX_TITLE_LENGTH).trim();
     const fail = (problem: RowProblem) => failed.push({ line, problem, title });
 
-    // Longer than the header only as far as the file's rows usually are, or by one field, and empty there.
-    const extra = cells.slice(width);
-    const fits = !extra.length || cells.length === table.rowWidth || (extra.length === 1 && lastNeeded);
-    if (cells.length < width || !fits || extra.some((c) => c.trim())) { fail('columns'); continue; }
+    if (!columnsFit(table, m, cells)) { fail('columns'); continue; }
     const date = parseDate(text(m.date), m.dateFormat as DateFormat);
     if (!date) { fail('date'); continue; }
     const cents = rowCents(cells, m);
@@ -585,11 +589,17 @@ export function readMappingFile(text: string, header: string[]): Mapping | 'othe
   return cleanMapping(data.mapping, header.length) ?? 'invalid';
 }
 
+/** What was only assumed is open again. */
+function withoutAssumed(mapping: Mapping): Mapping {
+  const next: Mapping = { ...mapping, assumed: [] };
+  for (const field of mapping.assumed) Object.assign(next, { [field]: field === 'decimal' ? '' : null });
+  return next;
+}
+
 /** A column picked for a role, and what follows from it. */
 export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole, index: number | null): Mapping {
   const ownIdentity = mapping.identity.join() !== defaultIdentity(mapping).join();
-  const next: Mapping = { ...mapping, [role]: index, assumed: [] };
-  for (const field of mapping.assumed) Object.assign(next, { [field]: field === 'decimal' ? '' : null });
+  const next: Mapping = { ...withoutAssumed(mapping), [role]: index };
   if (role === 'debit' || role === 'credit') next[`${role}Sign`] = null;
   // One sum column or a pair, never both.
   if (index !== null && role === 'amount') { next.debit = null; next.credit = null; }
@@ -600,13 +610,11 @@ export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole
   return withGuessedNotation(table, next);
 }
 
-/** A notation the person picked: from now on it is known. A sign only assumed so far is read again with a new decimal separator. */
-export function chooseNotation(table: CsvTable, mapping: Mapping, field: NotationField, value: string): Mapping {
-  const assumed = mapping.assumed.filter((f) => f !== field);
-  if (field !== 'decimal') return { ...mapping, [field]: Number(value) || null, assumed };
-  const next: Mapping = { ...mapping, decimal: value as Mapping['decimal'], assumed: [] };
-  for (const sign of assumed) if (sign !== 'decimal') next[sign] = null;
-  return withGuessedNotation(table, next);
+/** A notation the person picked: from now on it is known, and what was assumed without it is read again. */
+export function chooseNotation(table: CsvTable, mapping: Mapping, field: 'dateFormat' | NotationField, value: string): Mapping {
+  const chosen = field === 'decimal' || field === 'dateFormat' ? value : Number(value) || null;
+  const picked = { ...mapping, [field]: chosen, assumed: mapping.assumed.filter((f) => f !== field) };
+  return withGuessedNotation(table, withoutAssumed(picked));
 }
 
 /** A saved mapping first: a person made it for exactly this header. Otherwise what the file tells. */
