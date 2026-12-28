@@ -228,8 +228,10 @@ test('Form: Swatch + Abstand = Zielgroesse, keine Flaeche ueberlappt, Innenkante
   const row = elementOf(root, '.color-picker__swatches');
   const custom = elementOf(root, '.color-picker__custom');
   const native = elementOf(root, '.color-picker__native');
-  // Auch mit jedem Seitenblatt: keine Seite fuehrt eine eigene Fassung.
-  for (const own of ['', ...PAGES.map((page) => page.sheet)]) {
+  // Auch mit jedem Seitenblatt: keine Seite fuehrt eine eigene Fassung. PAGES kennt
+  // den Kalender, die Einstellungen und die Unterseiten des Budgets nicht.
+  const more = ['calendar.css', 'dashboard.css', 'settings-shell.css', 'settings.css', 'subscriptions.css', 'split-expenses.css'];
+  for (const own of ['', ...PAGES.map((page) => page.sheet), ...more]) {
     const css = appCss(own);
     for (const pointer of ['fine', 'coarse']) {
       const env = { viewport: pointer === 'fine' ? 1280 : 390, media: { pointer, hover: pointer === 'fine' ? 'hover' : 'none' } };

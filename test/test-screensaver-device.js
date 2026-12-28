@@ -216,6 +216,9 @@ function drawn(node) {
 }
 /** The corner an element is pinned to: its offsets, `null` where it has none. @param {any} el */
 const corner = (el) => Object.fromEntries(['left', 'right', 'top', 'bottom'].map((side) => [side, CSS.value(el, side, { env: DESKTOP })]));
+/** Everything that can place an element, in every spelling. @param {any} el */
+const placing = (el) => Object.fromEntries(['position', 'left', 'right', 'top', 'bottom', ...['inset', 'inset-block', 'inset-inline'].flatMap((name) => (name === 'inset' ? [name] : [name, `${name}-start`, `${name}-end`]))]
+  .map((prop) => [prop, CSS.value(el, prop, { env: DESKTOP })]));
 
 test('the clock shows formatTime of now, diagonally opposite the caption', async () => {
   const calls = [];
@@ -322,9 +325,12 @@ test('caption and clock sit in opposite corners, whatever photo is shown', async
     assert.deepEqual([...sides(here), ...sides(there)].sort(), ['bottom', 'left', 'right', 'top'], `positions ${text.dataset.position} and ${clock.dataset.position}`);
     // The clock adds size, never a place of its own: pinned to one corner it would be a fixed
     // bright area again, the burn-in the moving caption exists to avoid.
-    clock.className = '';
-    assert.deepEqual(corner(clock), there, 'the clock takes its corner from the caption rules');
-    assert.equal(CSS.value(text, 'position', { env: DESKTOP }), 'absolute');
+    // On a second tree: the cascade remembers what it measured per element.
+    const placed = placing(clock);
+    const plain = drawn(node).clock;
+    plain.className = '';
+    assert.deepEqual(placing(plain), placed, 'the clock takes its corner from the caption rules');
+    assert.deepEqual([placed.position, CSS.value(text, 'position', { env: DESKTOP })], ['absolute', 'absolute']);
     seen.add(sides(here).join());
     mock.timers.tick(20_000);
   }

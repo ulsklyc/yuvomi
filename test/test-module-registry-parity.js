@@ -112,6 +112,24 @@ test('jedes Dashboard-Widget ist sperrbar und im Rechteblatt benannt', async () 
   assert.equal(names.pantry, widgetLabel('pantry'), 'die Vorratskachel heisst im Rechteblatt wie im Dashboard');
 });
 
+test('das Widget eines Fremdmoduls heisst im Rechteblatt, wie das Modul es uebersetzt', async () => {
+  // Der Name steht unter der Modul-Id, dem Teil VOR dem Doppelpunkt der Widget-Id.
+  const { render } = await import('../public/settings/pages/admin-permissions.ts');
+  const catalog = {
+    roles: ['parent'], members: [], capabilities: [],
+    modules: [{ key: 'ext:demo-ext', label: 'Demo' }],
+    widgets: [{ id: 'demo-ext:summary', module: 'ext:demo-ext', labelKey: 'widget.summary', label: 'Summary' }],
+  };
+  // extension-i18n.ts nimmt die echte i18n (relativer Import), nicht den Stub des Loaders.
+  const { clearExtensionLocaleBundles, setExtensionLocaleBundles } = await import('../public/utils/extension-i18n.ts');
+  setExtensionLocaleBundles('demo-ext', { defaultLocale: 'en', trees: { en: { widget: { summary: 'Uebersicht' } } } });
+  try {
+    const name = await drawnSheet(render, (path) => (path === '/permissions/catalog' ? { data: catalog } : EMPTY_RIGHTS()),
+      (container) => container.querySelector('select[data-group="widget:demo-ext:summary"]')?.getAttribute('aria-label'));
+    assert.equal(name, 'Uebersicht');
+  } finally { clearExtensionLocaleBundles('demo-ext'); }
+});
+
 test('eine Wahl fuer ein Fremdmodul schickt seinen ganzen Schluessel (#1009)', async () => {
   // Der Schluessel traegt selbst einen Doppelpunkt: `module:ext:demo-ext`,
   // `widget:demo-ext:summary`. Am zweiten abgeschnitten wies der Server ihn ab.
