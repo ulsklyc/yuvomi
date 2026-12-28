@@ -13,6 +13,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
+import express from 'express';
 
 import { startTestServer } from './server-ready.js';
 
@@ -21,6 +23,7 @@ const { baseUrl } = await startTestServer({
   env: { SESSION_SECRET: 'test-health-summary-secret-32-chars!!' },
 });
 const db = (await import('../server/db.js')).get();
+const { DISPLAY_COOKIE } = await import('../server/services/display-accounts.js');
 
 const { todayKey } = await import('../server/utils/timezone.js');
 const DAY = todayKey(db);
@@ -331,4 +334,180 @@ test('with the cycle area switched off the summary still follows the cycle route
   assert.equal(prefs.data.health_cycle_effective, false);
   await compare('member', undefined, 'member without cycle');
   await compare('admin', ids.member, 'admin -> member without cycle');
+});
+
+test('a paired wall display is refused with 403', async () => {
+  const created = await ok(sessions.admin, 'POST', '/displays', { display_name: 'Kitchen tablet' });
+  const issued = await ok(sessions.admin, 'POST', `/displays/${created.data.id}/pairing-code`, {});
+  const paired = await call({ ip: nextIp(), headers: {} }, 'POST', '/displays/pair', { code: issued.data.code });
+  assert.equal(paired.status, 201);
+  const cookie = paired.cookies.find((c) => c.startsWith(`${DISPLAY_COOKIE}=`))?.split(';')[0];
+  assert.ok(cookie, 'pairing returns the display cookie');
+  const display = { ip: nextIp(), headers: { Cookie: cookie } };
+  for (const path of [summaryPath(), `${summaryPath()}&areas=vitals`, summaryPath(ids.member)]) {
+    const res = await call(display, 'GET', path);
+    assert.equal(res.status, 403, path);
+    assert.equal(res.body.data, undefined, path);
+  }
+});
+
+test('areas parameter narrows the summary, dedupes, treats empty as all, and rejects invalid input', async () => {
+  const all = (await call(sessions.member, 'GET', summaryPath(ids.member))).body.data;
+
+  const subset = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=vitals,medications`);
+  assert.equal(subset.status, 200);
+  assert.deepEqual(Object.keys(subset.body.data).sort(), ['medications', 'vitals']);
+  assert.deepEqual(subset.body.data.vitals, all.vitals);
+  assert.deepEqual(subset.body.data.medications, all.medications);
+  assert.equal(subset.body.failed, undefined);
+
+  const duped = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=vitals,vitals`);
+  assert.equal(duped.status, 200);
+  assert.deepEqual(Object.keys(duped.body.data), ['vitals']);
+  assert.deepEqual(duped.body.data.vitals, all.vitals);
+
+  const empty = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=`);
+  assert.equal(empty.status, 200);
+  assert.deepEqual(Object.keys(empty.body.data).sort(), Object.keys(all).sort());
+
+  const vitalsWindow = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=vitals&vitals_latest=1`);
+  assert.equal(vitalsWindow.status, 200);
+  assert.deepEqual(Object.keys(vitalsWindow.body.data).sort(), ['vital_unit_counts', 'vitals']);
+  assert.ok(Array.isArray(vitalsWindow.body.data.vital_unit_counts));
+
+  const otherSettings = await call(sessions.member, 'GET', `${summaryPath(ids.child)}&areas=cycle_settings`);
+  assert.equal(otherSettings.status, 200);
+  assert.deepEqual(otherSettings.body, { data: {} });
+
+  setRight.run(String(ids.member), 'capability', 'health_use_fasting', 'none');
+  try {
+    const noFasting = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=fasting`);
+    assert.equal(noFasting.status, 200);
+    assert.deepEqual(noFasting.body, { data: {} });
+  } finally {
+    setRight.run(String(ids.member), 'capability', 'health_use_fasting', 'allow');
+  }
+
+  for (const bad of ['areas=bogus', 'areas=vitals,bogus', 'areas=vitals,', 'areas=,vitals', 'areas=vitals&areas=labs']) {
+    const res = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&${bad}`);
+    assert.equal(res.status, 400, bad);
+  }
+});
+
+/**
+ * Starts a minimal express server hosting createSummaryRouter() with custom readers.
+ * @param {import('../server/routes/health/summary.ts').SummaryReaders} readers
+ * @param {(base: string) => Promise<void>} fn
+ */
+async function withInjectedSummary(readers, fn) {
+  const { createSummaryRouter } = await import('../server/routes/health/summary.ts');
+  const app = express();
+  app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+    req.authUserId = ids.member;
+    req.session = { userId: ids.member };
+    next();
+  });
+  app.use('/api/v1/health', createSummaryRouter(readers));
+  app.use((/** @type {any} */ err, /** @type {any} */ _req, /** @type {any} */ res, /** @type {any} */ _next) => {
+    const status = Number.isInteger(err?.status) ? err.status : 500;
+    res.status(status).json({ error: status === 500 ? 'Internal server error.' : 'Request refused.', code: status });
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const addr = /** @type {import('node:net').AddressInfo} */ (server.address());
+  const base = `http://127.0.0.1:${addr.port}/api/v1/health`;
+  try {
+    await fn(base);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test('skipped area readers are not called, duplicates run once, and cycle_settings is skipped for another person', async () => {
+  /** @type {Record<string, number>} */
+  const calls = {};
+  const count = (/** @type {string} */ area, /** @type {any} */ value = []) => () => {
+    calls[area] = (calls[area] ?? 0) + 1;
+    return value;
+  };
+  const readers = {
+    vitals: count('vitals', { data: [{ id: 1 }], unit_counts: [{ type: 'weight', unit: 'kg', count: 1 }] }),
+    medications: count('medications', [{ id: 2 }]),
+    cycle_periods: () => { calls.cycle_periods = (calls.cycle_periods ?? 0) + 1; throw new Error('must not run'); },
+    cycle_logs: () => { calls.cycle_logs = (calls.cycle_logs ?? 0) + 1; throw new Error('must not run'); },
+    cycle_settings: count('cycle_settings', { luteal_length: 14 }),
+    fasting: count('fasting', { active: null }),
+    prevention_due: () => { calls.prevention_due = (calls.prevention_due ?? 0) + 1; throw new Error('must not run'); },
+    labs: () => { calls.labs = (calls.labs ?? 0) + 1; throw new Error('must not run'); },
+    activities: () => { calls.activities = (calls.activities ?? 0) + 1; throw new Error('must not run'); },
+    nutrition: () => { calls.nutrition = (calls.nutrition ?? 0) + 1; throw new Error('must not run'); },
+  };
+  await withInjectedSummary(readers, async (base) => {
+    const res = await fetch(`${base}/summary?user_id=${ids.child}&areas=vitals,medications,vitals,cycle_settings`);
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(body, {
+      data: {
+        vitals: [{ id: 1 }],
+        vital_unit_counts: [{ type: 'weight', unit: 'kg', count: 1 }],
+        medications: [{ id: 2 }],
+      },
+    });
+    assert.deepEqual(calls, { vitals: 1, medications: 1 });
+  });
+});
+
+test('a throwing area reader is isolated; if all attempted readers throw the request answers 500', async () => {
+  const { error: origError } = console;
+  console.error = () => {};
+  try {
+    const makeReaders = (/** @type {Set<string>} */ failSet, /** @type {Record<string, any>} */ overrides = {}) => /** @type {import('../server/routes/health/summary.ts').SummaryReaders} */ (Object.fromEntries(
+      Object.keys(AREAS).map((area) => [area, () => {
+        if (area in overrides) return overrides[area];
+        if (failSet.has(area)) throw new Error(`secret-${area}-boom`);
+        return area === 'vitals' ? { data: [{ id: 1 }] } : [{ area }];
+      }]),
+    ));
+
+    await withInjectedSummary(makeReaders(new Set(['labs'])), async (base) => {
+      const res = await fetch(`${base}/summary`);
+      const text = await res.text();
+      const body = JSON.parse(text);
+      assert.equal(res.status, 200);
+      assert.deepEqual(body.failed, ['labs']);
+      assert.ok(!('labs' in body.data));
+      assert.deepEqual(body.data.vitals, [{ id: 1 }]);
+      assert.deepEqual(body.data.activities, [{ area: 'activities' }]);
+      assert.ok(!text.includes('secret-labs-boom'), 'internal error text is not leaked');
+    });
+
+    await withInjectedSummary(makeReaders(new Set(['labs', 'activities'])), async (base) => {
+      const res = await fetch(`${base}/summary`);
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.deepEqual(body.failed, ['labs', 'activities']);
+      assert.ok(!('labs' in body.data) && !('activities' in body.data));
+      assert.deepEqual(body.data.vitals, [{ id: 1 }]);
+    });
+
+    await withInjectedSummary(makeReaders(new Set(Object.keys(AREAS))), async (base) => {
+      const res = await fetch(`${base}/summary`);
+      assert.equal(res.status, 500);
+    });
+
+    await withInjectedSummary(makeReaders(new Set(['labs'])), async (base) => {
+      const res = await fetch(`${base}/summary?areas=labs`);
+      assert.equal(res.status, 500);
+    });
+
+    // fasting returning undefined is a normal refusal, not a failure
+    await withInjectedSummary(makeReaders(new Set(['labs']), { fasting: undefined }), async (base) => {
+      const res = await fetch(`${base}/summary?areas=fasting,labs`);
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.deepEqual(body, { data: {}, failed: ['labs'] });
+    });
+  } finally {
+    console.error = origError;
+  }
 });

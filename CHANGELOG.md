@@ -135,6 +135,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **Health summary accepts `areas` and isolates single-area failures** (#4020).
+  `GET /api/v1/health/summary` now takes an optional comma-separated `areas` query parameter so
+  viewing another person's overview only queries the areas shown (omitted or empty still reads all
+  areas, duplicates are ignored, unknown or repeated values answer 400). If one area reader throws,
+  the healthy areas still return 200 with the failing keys listed in the optional top-level `failed`
+  array, and the page only falls back for the failed area; if every attempted reader throws, the
+  request answers 500.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
