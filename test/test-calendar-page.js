@@ -555,37 +555,99 @@ const search = async (page, text) => {
 };
 const FOUND = { '/calendar/search': { data: [SWIM], total: 1 } };
 
-test('a search takes the sidebar away and its end brings it back; the field one types in stays the same', async () => {
-  await withCalendar({ view: 'week', width: WIDE, answers: FOUND, local: [['yuvomi:calendar:assigned-to-me:1', 'true']] }, async (page) => {
-    const rail = () => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), page.at('#cal-sidebar').hidden];
+const railStands = (/** @type {Page} */ page) => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), !page.at('#cal-sidebar').hidden];
+const filterCountOf = (/** @type {Page} */ page) => Number(/"count":(\d+)/.exec(String(page.at('#cal-filters').getAttribute('aria-label')))?.[1] ?? 0);
+
+test('a search takes the sidebar away and its end brings it back; the filter button counts what the sidebar no longer shows', async () => {
+  await withCalendar({ view: 'week', width: WIDE, answers: FOUND }, async (page) => {
     page.state.assignedToMe = true;
-    page.resized();
-    assert.deepEqual(rail(), [true, false]);
+    page.resized(); // the first report of the observer changes nothing
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[true, true], 0]);
     const input = await search(page, 'schwimmen');
-    page.resized();
-    assert.deepEqual(rail(), [false, true]);
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[false, false], 1]);
     assert.ok(page.container.querySelector('#cal-body [data-id="1"]'), 'reach: the results stand');
+    page.resized();
     assert.ok(page.at('#cal-search-input') === input, 'a field built anew would drop the cursor and an open composition');
     assert.ok(page.doc.activeElement === input);
-    assert.match(String(page.at('#cal-filters').getAttribute('aria-label')), /"count":1/, 'the switches are in the sheet now, so the button counts them');
+    assert.equal(filterCountOf(page), 1);
     await search(page, '');
-    page.resized();
-    assert.deepEqual(rail(), [true, false]);
-    assert.doesNotMatch(String(page.at('#cal-filters').getAttribute('aria-label')), /\d/);
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[true, true], 0]);
   });
 });
 
 test('a filter changed during a search ends it: the calendar never stands under a term it does not answer', async () => {
   for (const width of [WIDE, DESKTOP, PHONE]) {
     await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      page.state.assignedToMe = true;
       await search(page, 'schwimmen');
       flip(/** @type {FakeElement} */ (openFilters(page).querySelector('[data-filter-layer="birthdays"]')), false);
       await page.quiet();
       assert.ok(page.container.querySelector('#month-grid'), 'reach: the calendar is drawn');
       assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, ''], String(width));
+      assert.equal(page.at('.page-search').classList.contains('is-filled'), false);
       assert.equal(page.state.layerBirthdays, false);
+      assert.equal(filterCountOf(page), width === WIDE ? 1 : 2, 'beside the sidebar only what the sheet alone holds');
     });
   }
+});
+
+test('what one does to the calendar ends a search: a reset, a save, a change to the calendars', async () => {
+  /** @type {Record<string, (page: Page) => Promise<void>>} */
+  const steps = {
+    reset: async (page) => {
+      const reset = openFilters(page).querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'));
+      assert.ok(reset);
+      reset.click();
+    },
+    save: async (page) => {
+      page.at('.page-fab, #fab-new-event').click();
+      await until(() => page.doc.querySelector('#modal-title') !== null, 'the form');
+      page.opened.at(-1).onSave(page.doc.querySelector('.modal-panel'));
+      /** @type {FakeElement} */ (page.doc.querySelector('#modal-title')).value = 'Zahnarzt';
+      /** @type {FakeElement} */ (page.doc.querySelector('#modal-save')).click();
+      await until(() => page.asked.some((path) => path.startsWith('POST /calendar')), 'the save');
+    },
+    calendars: async (page) => {
+      page.at('#cal-calendars').click();
+      await page.quiet();
+      /** @type {FakeElement} */ (page.doc.querySelector('.cal-calendar-manager [data-action="calendar-move-down"]')).click();
+    },
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    await withCalendar({ view: 'month', width: DESKTOP, calendars: LOCAL, answers: FOUND, globals: { __rruleValues: { valid_until: true, recurrence_rule: null } } }, async (page) => {
+      await search(page, 'schwimmen');
+      await step(page);
+      await page.quiet();
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, ''], name);
+      assert.ok(page.container.querySelector('#month-grid'), name);
+    });
+  }
+});
+
+test('a drawing that comes late leaves a running search alone; its end draws the calendar', async () => {
+  for (const width of [WIDE, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      const input = await search(page, 'schwimmen');
+      input.value = 'schwimmen geh';
+      page.calHooks.renderView();
+      assert.deepEqual([page.calState.searchActive, input.value], [true, 'schwimmen geh'], 'typed text is never taken away');
+      assert.ok(page.container.querySelector('#cal-body [data-id="1"]'), 'the results stay');
+      assert.ok(!page.container.querySelector('#month-grid'));
+      await search(page, '');
+      assert.ok(page.container.querySelector('#month-grid'));
+    });
+  }
+});
+
+test('the sidebar comes back after a search over a period that failed to load', async () => {
+  await withCalendar({ view: 'week', width: WIDE, answers: FOUND }, async (page) => {
+    page.state.loadError = Object.assign(new Error('down'), { status: 503 });
+    await search(page, 'schwimmen');
+    assert.deepEqual(railStands(page), [false, false]);
+    await search(page, '');
+    assert.ok(page.container.querySelector('#cal-body .empty-state, #cal-body .load-error'), 'reach: the error stands');
+    assert.deepEqual(railStands(page), [true, true]);
+  });
 });
 
 // --------------------------------------------------------

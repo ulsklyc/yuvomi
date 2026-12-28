@@ -220,8 +220,12 @@ export function renderSidebar() {
   const aside = calState._container?.querySelector<HTMLElement>('#cal-sidebar');
   if (!page || !aside) return;
   const wanted = sidebarWanted();
+  // The filter button counts what the sidebar does not show. The page keeps its
+  // width when the sidebar steps aside, so the observer below does not see it (#4038).
+  const moved = aside.hidden === wanted;
   page.classList.toggle('has-cal-sidebar', wanted);
   aside.hidden = !wanted;
+  if (moved) calHooks.syncFilterCount!();
   if (!sidebarShown(aside)) { aside.replaceChildren(); return; }
   if (upNextWanted() && upNextNeedsLoad()) loadUpNext();
 
@@ -291,8 +295,8 @@ export function wireSidebar(signal?: AbortSignal) {
       // Der Zaehler am Filterknopf haengt daran, ob die Leiste steht
       // (activeFilterCount) - beim Wechsel der Breite neu, nicht beim Aufbau.
       if (first) return;
-      // A search takes the sidebar away while one is typing: building the head
-      // anew would replace the field, its cursor and an open composition (#4038).
+      // During a search one may be typing: building the head anew would replace
+      // the field, its cursor and an open composition (#4038).
       if (calState.searchActive) calHooks.syncFilterCount!();
       else calHooks.renderToolbar!();
     });

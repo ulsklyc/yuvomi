@@ -132,6 +132,8 @@ export async function renderCalendar({
   /** @type {any} */
   let calState = null;
   /** @type {any} */
+  let calHooks = null;
+  /** @type {any} */
   let state = null;
   /** @type {Map<string, unknown> | null} */
   let neighbors = null;
@@ -157,7 +159,7 @@ export async function renderCalendar({
   let page;
   try {
     page = await import('../public/pages/calendar/index.ts');
-    ({ calState, state } = await import('../public/pages/calendar/state.ts'));
+    ({ calHooks, calState, state } = await import('../public/pages/calendar/state.ts'));
     neighbors = (await import('../public/pages/calendar/views/period-swipe.ts'))._neighborData;
     start ??= { state: { ...state }, calState: { ...calState } };
     const done = page.render(/** @type {any} */ (container), { user });
@@ -172,7 +174,7 @@ export async function renderCalendar({
     throw err;
   }
   return {
-    container, doc: s.doc, stage: s, asked, opened, details, visited, state, calState, calendar: page.__test, quiet, restore: undo,
+    container, doc: s.doc, stage: s, asked, opened, details, visited, state, calState, calHooks, calendar: page.__test, quiet, restore: undo,
     /** Die Groesse der beobachteten Flaechen hat sich geaendert. */
     resized() { for (const fn of [...observers]) fn(); },
     /** Ein Tastendruck auf `el`. @param {FakeElement} el @param {string} key */

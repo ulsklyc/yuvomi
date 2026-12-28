@@ -44,6 +44,7 @@ export function closeCalendarSearch({ restoreView = true }: { restoreView?: bool
     input.value = '';
     const clear = input.closest('.page-search__control')?.querySelector<HTMLElement>('[data-page-search-clear]');
     if (clear) clear.hidden = true;
+    input.closest('.page-search')?.classList.remove('is-filled');
   }
   setSearchLive('');
   if (restoreView) calHooks.renderView!();
