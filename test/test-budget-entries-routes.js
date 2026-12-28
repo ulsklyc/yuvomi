@@ -520,6 +520,7 @@ test('PUT /:id: laufende Dokumentlöschung lässt Buchung unverändert', async (
  * Legt ein Darlehen samt bezahlter Rate und gekoppeltem Budget-Eintrag an (#638/#859).
  * Das Vorzeichen des Eintrags folgt der Richtung - genau so, wie der Loans-Router
  * bucht; die Rate selbst bleibt positiv (CHECK amount > 0).
+ * @param {{ direction?: string, amount?: number, date?: string, total?: number, currency?: string | null, rate?: number | null }} [options]
  */
 function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000, currency = null, rate = null } = {}) {
   const loan = db.prepare(`INSERT INTO budget_loans (title, borrower, total_amount, installment_count, start_month, created_by, direction, currency, exchange_rate)
@@ -537,6 +538,21 @@ function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000,
               VALUES (?,1,?,?,?,?)`).run(loan, amount, date, eid, A).lastInsertRowid;
   return { loan, eid, pid };
 }
+
+test('PUT /:id: ein unveraenderter Betrag laesst die Rate stehen, wenn das Konto inzwischen die Darlehenswaehrung traegt (#4045)', async () => {
+  // 100 EUR Rate, gebucht als 110 auf einem Dollar-Konto (Kurs 1,1). Das Konto
+  // wird danach auf EUR umgestellt. Nur der Titel aendert sich: die Rate bleibt 100.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-20', currency: 'EUR', rate: 1.1 });
+  db.prepare('UPDATE budget_entries SET amount = -110, account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -110, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.amount, -110, 'der gebuchte Betrag bleibt');
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 100,
+    'die Rate bleibt 100, obwohl das Konto heute EUR ist');
+});
 
 test('PUT /:id: Rate eines aufgenommenen Kredits bleibt korrigierbar (#859)', async () => {
   // Der gemeldete Bug: Seit die Richtung existiert (#638), bucht eine Rate auf einen

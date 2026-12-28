@@ -1184,7 +1184,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? Math.abs(Number(entry.amount)) / Number(linkedPayment?.amount)
       : null;
     const linkedRate = linkedPayment && amount !== undefined
-      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate })
+      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate, amountUnchanged: Math.abs(Number(amount)) === Math.abs(Number(entry.amount)) })
       : null;
     const linkedPaymentAmount = linkedRate ? Math.abs(cents(Number(amount || 0) / linkedRate)) : null;
     if (linkedPayment && amount !== undefined) {
