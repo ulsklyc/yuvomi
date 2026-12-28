@@ -702,7 +702,7 @@ const fitsWithoutRegion = (h) => h.nationwide === true
  * @param {string} langCode Sprachcode in GROSSBUCHSTABEN, wie OpenHolidays ihn
  *   im `name`-Array fuehrt ('ES', 'EN'). Aufrufer normalisieren, nicht diese
  *   Funktion - sonst stuende dieselbe Umwandlung an zwei Stellen.
- * @returns {Promise<{count: number, failed: boolean}>} `failed` heisst: der
+ * @returns {Promise<{count: number, failed: boolean, unreachable?: boolean}>} `failed` heisst: der
  *   Abruf ist GESCHEITERT und kein lokaler Ersatz sprang ein. Das ist etwas
  *   anderes als `count: 0` - manche Laender fuehren schlicht keine Schulferien,
  *   und diese beiden Faelle auseinanderzuhalten ist der ganze Punkt: nur der
@@ -727,6 +727,7 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
 
   let holidays;
   let fetchFailed = false;
+  let unreachable = false;
   // KEIN LIVE-ABRUF FUER DIE LOKAL BERECHNETEN LAENDER (Review-Fund zu #965):
   // /PublicHolidays antwortet fuer sie belegt mit 200 [] (fuer BR und US
   // gemessen, GB fuehrt die API gar nicht) - der Request loeste also nur den
@@ -755,6 +756,8 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
     } catch (err) {
       log.warn(`Fetch ${endpoint} ${country}/${subdivision ?? '-'}/${year}: ${err.message}`);
       fetchFailed = true;
+      // No status and no broken body: the time limit or the network, not an answer.
+      unreachable = err.status === undefined && !(err instanceof SyntaxError);
       holidays = localHolidayFallback(country, type, year, langCode, subdivision);
     }
   }
@@ -762,7 +765,9 @@ async function syncYearAndType(database, country, subdivision, year, type, langC
   if (!Array.isArray(holidays) || holidays.length === 0) {
     holidays = localHolidayFallback(country, type, year, langCode, subdivision);
   }
-  if (!Array.isArray(holidays) || holidays.length === 0) return finishEmpty(database, fetchFailed, country, subdivision, type, year);
+  if (!Array.isArray(holidays) || holidays.length === 0) {
+    return { ...finishEmpty(database, fetchFailed, country, subdivision, type, year), unreachable };
+  }
 
   // OpenHolidays liefert für Sub-Regionen abweichende Varianten desselben
   // Feiertags/derselben Ferien als eigene, mit "Exception" getaggte Einträge
@@ -968,13 +973,20 @@ async function syncNow(database, force = false) {
   let total = 0;
   let anyFailed = false;
   let anyFetched = false;
+  // One unanswered request ends the requests of this run: ten regions would
+  // otherwise wait out up to 80 time limits in a row. What is cached stays, and
+  // the repair mark below lets a later run try again. Public holidays computed
+  // here need no network and still go through.
+  let unreachable = false;
   for (const target of fetchTargets) {
     for (const year of years) {
       for (const type of enabledTypes) {
+        if (unreachable && !(type === 'public' && LOCAL_COUNTRIES[target.country])) continue;
         const res = await syncYearAndType(database, target.country, target.subdivision, year, type, langCode);
         total += res.count;
         anyFailed ||= res.failed;
         anyFetched ||= !res.failed;
+        unreachable ||= res.unreachable === true;
       }
     }
   }
@@ -1086,7 +1098,7 @@ function mergeOverlappingByName(rows) {
  * @param {Connection} database
  * @param {string} from YYYY-MM-DD
  * @param {string} to   YYYY-MM-DD
- * @returns {Array<{id: any, type: any, start_date: any, end_date: any, name: any, color: string | null, region?: string}>}
+ * @returns {Array<{id: any, type: any, start_date: any, end_date: any, name: any, color: string | null, regions?: string[]}>}
  */
 function getForRange(database, from, to) {
   const regions    = getConfiguredRegions(database);
@@ -1104,6 +1116,10 @@ function getForRange(database, from, to) {
   const typeList = sqlInList(types);
   const multiRegion = regions.length > 1;
   const out = [];
+  // The same holiday on the same days in several regions is one entry that names
+  // them all, in the colour of the first; other dates stay entries of their own.
+  /** @type {Map<string, { regions?: string[] }>} */
+  const sameDays = new Map();
 
   for (const region of regions) {
     const { country, subdivision, group, isPrimary, color } = region;
@@ -1142,11 +1158,19 @@ function getForRange(database, from, to) {
     const merged = mergeOverlappingByName(rows);
     const label = multiRegion ? regionDisplayCode(region, regions) : null;
     for (const r of merged) {
+      const key = [r.type, r.start_date, r.end_date, r.name].join('\x00');
+      const same = sameDays.get(key);
+      if (same && label) {
+        if (!same.regions?.includes(label)) same.regions?.push(label);
+        continue;
+      }
+      /** @type {{ id: any, type: any, start_date: any, end_date: any, name: any, color: string | null, regions?: string[] }} */
       const entry = {
         ...r,
         color: isPrimary ? (r.type === 'public' ? pubColor : schColor) : color,
       };
-      if (label) entry.region = label;
+      if (label) entry.regions = [label];
+      sameDays.set(key, entry);
       out.push(entry);
     }
   }
@@ -1154,7 +1178,7 @@ function getForRange(database, from, to) {
   if (multiRegion) {
     out.sort((a, b) => (a.start_date < b.start_date ? -1 : a.start_date > b.start_date ? 1
       : a.name < b.name ? -1 : a.name > b.name ? 1
-        : (a.region ?? '') < (b.region ?? '') ? -1 : (a.region ?? '') > (b.region ?? '') ? 1 : 0));
+        : (a.regions?.[0] ?? '') < (b.regions?.[0] ?? '') ? -1 : (a.regions?.[0] ?? '') > (b.regions?.[0] ?? '') ? 1 : 0));
   }
   return out;
 }

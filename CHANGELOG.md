@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
-  primary region, each with its own color. Overlapping days keep each region separate with its
-  color and short region code; households with one region see no change.
+  primary region, each with its own color. Each entry carries its region's short code; the same holiday
+  on the same days is one entry that names all its regions. Households with one region see no change.
 - **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
   values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
   on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied

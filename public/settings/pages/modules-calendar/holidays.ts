@@ -485,7 +485,7 @@ function openAddExtraRegionModal({
     size: 'sm',
     mount: (body: HTMLElement) => {
       draw(body, html`
-        <form class="settings-form settings-form--compact" id="holiday-extra-form" novalidate>
+        <form class="settings-form" id="holiday-extra-form" novalidate>
           <div class="row-carrier settings-group">
             ${settingRowTemplate({
               label: t('settings.holidayCountryLabel'), labelFor: 'holiday-extra-country',

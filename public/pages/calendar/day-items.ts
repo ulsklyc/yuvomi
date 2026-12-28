@@ -45,13 +45,13 @@ export function holidaysOnDay(dateStr: string): CalendarHoliday[] {
 
 /** Plain-text label for tooltips and accessible names; unchanged when a single region is configured. */
 export function holidayTitleText(h: CalendarHoliday): string {
-  return h.region ? `${h.name} (${h.region})` : h.name;
+  return h.regions?.length ? `${h.name} (${h.regions.join(', ')})` : h.name;
 }
 
-/** Markup inside a holiday band; keeps the short region code visible before a long name truncates. */
+/** Markup inside a holiday band: one region code stands before the name, where truncation spares it; several follow the name. */
 export function holidayLabelHtml(h: CalendarHoliday): string {
-  if (!h.region) return `<span>${esc(h.name)}</span>`;
-  return `<span class="cal-holiday__region">${esc(h.region)}</span><span>${esc(h.name)}</span>`;
+  if (h.regions?.length !== 1) return `<span>${esc(holidayTitleText(h))}</span>`;
+  return `<span class="cal-holiday__region">${esc(h.regions[0])}</span><span>${esc(h.name)}</span>`;
 }
 
 /** Rendert einen read-only Task-Chip für Kalenderansichten. In der Monatsansicht

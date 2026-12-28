@@ -62,7 +62,7 @@ export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }:
   const rows = dayRowsHtml(date, events, tasks);
   return `
     ${holidays.length ? `<div class="agenda-holidays">${holidays.map((h) => `
-      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}"${h.region ? ` title="${esc(holidayTitleText(h))}"` : ''}>
+      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}"${h.regions ? ` title="${esc(holidayTitleText(h))}"` : ''}>
         <span class="agenda-holiday__dot"></span>
         ${holidayLabelHtml(h)}
       </div>`).join('')}</div>` : ''}
