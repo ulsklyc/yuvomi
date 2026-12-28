@@ -131,9 +131,9 @@ test('#1802: die Blattfeder ist kritisch gedaempft - monoton, nie ueber 1, ab 75
 });
 
 test('Lade-Schimmer, Wisch-Hinweis und Spinner nehmen ihr Tempo aus ihrem Token', () => {
-  /** @type {[string, string][]} */
   // Der Schimmer malt sonst in jedem Frame, auf jeder Linie, genau waehrend des Starts (R19).
   assert.deepEqual(moved('skeleton-shimmer'), ['transform']);
+  /** @type {[string, string][]} */
   const clocks = [['skeleton-shimmer', '--shimmer-period'], ['swipe-nudge', '--hint-nudge'], ['swipe-nudge', '--hint-delay'], ['status-spin', '--spin-period']];
   for (const [name, clock] of clocks) {
     assert.ok(ms(clock) > 0, `${clock}: keine Zeit`);
@@ -264,7 +264,7 @@ test('reduzierte Bewegung: kein Element der App bewegt sich - es blendet hoechst
       const q = query(built, css, reduced(env));
       const props = listed(css.value(el, 'transition-property', q));
       const took = css.value(el, 'transition-duration', q) ?? '';
-      if (!splitTop(took).some((t) => inMs(t) > 0) || !props.length) { still += 1; continue; }
+      if (splitTop(took).every((t) => inMs(t) <= 0) || !props.length) { still += 1; continue; }
       assert.ok(onlyFades(props), `${built.own}: ${selector} laeuft ${took} und bewegt ${props.join(', ')}`);
       kept.add(selector);
     }
@@ -603,11 +603,12 @@ test('Glas sieht die Seite: kein Vorfahre eines Glas-Elements ist dauerhaft eine
   for (const width of [390, 1280]) {
     await withShell({ width }, ({ doc, app }) => {
       one(app, '#fab-layer').insertAdjacentHTML('beforeend', `<div class="page-fab-group">${FAB}<div class="fab-actions"><button class="fab-action"><span class="fab-action__label">x</span><span class="fab-action__btn"></span></button></div><div class="fab-backdrop fab-backdrop--visible"></div></div>`);
-      doc.body.insertAdjacentHTML('beforeend', '<div class="onboarding-overlay"></div>');
+      // Die Symbolauswahl des Kalenders ist kein <dialog>: ihr Overlay traegt das Glas selbst.
+      doc.body.insertAdjacentHTML('beforeend', '<div class="onboarding-overlay"></div><div class="modal-overlay event-icon-dialog"></div>');
       one(app, '.app-content').insertAdjacentHTML('beforeend', '<div class="toast-container"><div class="toast">x</div></div>');
       one(app, '.bulk-pill-layer').insertAdjacentHTML('beforeend', '<div class="list-bulkbar">x</div>');
       measure(doc.documentElement, 'dashboard.css', width < 1024 ? PHONE : DESKTOP, `Shell ${width}`);
-      doc.body.insertAdjacentHTML('beforeend', '<dialog class="modal-overlay" open><div class="modal-panel"><div class="document-viewer"><div class="document-viewer__pdf-indicator"></div></div></div></dialog><div class="auth-page"></div>');
+      doc.body.insertAdjacentHTML('beforeend', '<dialog class="modal-overlay" open><div class="modal-panel"><div class="document-viewer"><div class="document-viewer__pdf-pages"><div class="document-viewer__pdf-indicator"></div></div></div></div></dialog><div class="auth-page"></div>');
       for (const sheet of ['documents.css', 'auth.css']) measure(doc.documentElement, sheet, width < 1024 ? PHONE : DESKTOP, `${sheet} ${width}`);
     });
   }
@@ -615,8 +616,8 @@ test('Glas sieht die Seite: kein Vorfahre eines Glas-Elements ist dauerhaft eine
   // Jede Flaeche, der ein Blatt Glas gibt, ist gezeichnet und gemessen.
   const meant = [...rulesSetting('backdrop-filter', (d) => d.value !== 'none')].map((b) => ({ selector: b.selector, classes: /** @type {string[]} */ ([...b.el.classList]) }));
   assert.ok(meant.length >= 15, `Reichweite: ${meant.length} Glas-Selektoren`);
-  // Ohne Vorfahren, der stoeren koennte: `::backdrop` liegt in der obersten Ebene, und der Dialog gibt sein Glas an den Grund in ihm ab.
-  const NOWHERE = ['dialog.dialog-surface::backdrop', '.modal-overlay'];
+  // Ohne Vorfahren, der stoeren koennte: `::backdrop` liegt in der obersten Ebene.
+  const NOWHERE = ['dialog.dialog-surface::backdrop'];
   assert.deepEqual([...new Set(meant.filter((m) => !NOWHERE.includes(m.selector) && !m.classes.some((c) => glass.has(c))).map((m) => m.selector))], [], 'Glas, das hier niemand zeichnet: ergaenzen');
 });
 

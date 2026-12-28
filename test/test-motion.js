@@ -49,7 +49,7 @@ const OVERVIEW = () => SCRIPTS().filter(({ file }) => file.startsWith('pages/das
 const KEYWORD_CURVE = /(?<![\w-])(?:ease|ease-in|ease-out|ease-in-out|linear)(?![\w(-])/;
 /** Die Tokens, die Dauer UND Kurve tragen - gelesen, wo sie stehen: ein neues zaehlt von selbst mit. */
 const SHORTHANDS = [...readFileSync(new URL('styles/tokens.css', PUBLIC), 'utf8').matchAll(/(--(?:transition|sheet)-[\w-]+)\s*:\s*([^;]+);/g)]
-  .filter(([, , value]) => /var\(--duration-/.test(value) && /var\(--ease-/.test(value)).map(([, name]) => name);
+  .filter(([, , value]) => /var\(--duration-|\d(?:ms|s)\b/.test(value) && /var\(--ease-|cubic-bezier|steps\(|(?<![\w-])(?:ease|linear)(?![\w])/.test(value)).map(([, name]) => name);
 /** Alles, was in einem Listenteil eine Kurve ist - auch ein Shorthand-Token, das seine mitbringt. */
 const ANY_CURVE = new RegExp(String.raw`(?<![\w-])(?:ease|ease-in|ease-out|ease-in-out|linear)(?![\w-])|cubic-bezier\(|steps\(|var\(--ease-[\w-]+\)|var\((?:${SHORTHANDS.join('|')})\)`, 'g');
 const ENDLESS = /(?<![\w-])infinite(?![\w-])/;
