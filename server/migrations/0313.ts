@@ -1,13 +1,14 @@
 export default {
-    version: 313,
-    description: 'pantry: an optional purchase date per batch (#2883)',
-    // The calendar day a batch was bought, YYYY-MM-DD. NULL (every existing row)
-    // means unknown and stays unknown: no backfill from created_at.
-    // Guarded like 308: a second run on a drifted database must not fail.
-    up(database: import('../authorize/index.ts').Database) {
-      const columns = database.prepare('PRAGMA table_info(pantry_items)').all() as { name: string }[];
-      if (!columns.some((c) => c.name === 'purchased_on')) {
-        database.exec('ALTER TABLE pantry_items ADD COLUMN purchased_on TEXT');
-      }
-    },
-  };
+  version: 313,
+  description: 'birthdays: name the people a birthday matters to (#2233)',
+  // Filter, NOT visibility: every birthday stays visible to the whole household.
+  // A birthday with no rows here belongs to everyone, so existing entries do not change.
+  up: `
+    CREATE TABLE birthday_people (
+      birthday_id INTEGER NOT NULL REFERENCES birthdays(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (birthday_id, user_id)
+    );
+    CREATE INDEX idx_birthday_people_user ON birthday_people(user_id);
+  `,
+};

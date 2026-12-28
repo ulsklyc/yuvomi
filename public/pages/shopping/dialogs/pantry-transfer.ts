@@ -168,7 +168,9 @@ async function transferToPantry(panel: HTMLElement, btn: any, container: HTMLEle
   }));
 
   const modalContext = captureModalContext();
-  btn.disabled = true;
+  // The step mode would book the same items a second time.
+  const stepwise = panel.querySelector<HTMLButtonElement>('#pantry-transfer-stepwise')!;
+  btn.disabled = stepwise.disabled = true;
   try {
     const res = await api.post('/pantry/import-shopping', { list_id: listId, items });
     const stored = (res.data?.added ?? 0) + (res.data?.merged ?? 0);
@@ -209,7 +211,7 @@ async function transferToPantry(panel: HTMLElement, btn: any, container: HTMLEle
       scheduleUndoableDelete({ message, commit: async () => {}, restore: (err) => { if (!err) undoPantry(); } });
     }
   } catch (err) {
-    btn.disabled = false;
+    btn.disabled = stepwise.disabled = false;
     reportError(err, container);
   }
 }

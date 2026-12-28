@@ -744,11 +744,12 @@ export function openPantryTransferSteps(
         expires_on: session.expiresOn || null,
         create_new: true,
       });
-      setBusy(false);
       if (!stored) {
+        setBusy(false);
         showError(t('shopping.toPantryNothing'));
         return false;
       }
+      // Busy until the dialog is gone: the amount in the field is booked already.
       if (await removeFinishedShoppingItem(item, listId, container) && !stillListed) {
         showToast(t('shopping.toPantryDone', { count: session.bookedCount }), 'success');
       }

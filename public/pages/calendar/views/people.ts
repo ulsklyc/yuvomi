@@ -14,7 +14,7 @@ import type { CalendarEvent } from '../state.ts';
 import { DAY_NAMES_SHORT, UNASSIGNED, readOnly } from '../constants.ts';
 import { eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, startOfWeekOf, timeToMinutes } from '../dates.ts';
-import { agendaSegmentKind, showsPerson } from '../filters-model.ts';
+import { agendaSegmentKind, isBirthday, showsPerson } from '../filters-model.ts';
 import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift, scheduleOwnerName } from '../overlays.ts';
 import { dayGroup, eventForChip, holidayLabelHtml, holidayTitleText, occurrenceAttr, renderTaskChip } from '../day-items.ts';
@@ -102,7 +102,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
       html: () => renderScheduleChip(entry, 'allday-holiday', { clickable: true }),
     })),
     // Birthdays go across the row, see acrossHtml().
-    ...events.filter((ev) => !ev.birthday_name && mine(ev)).map((ev) => eventLine(ev, date, column.id)),
+    ...events.filter((ev) => !isBirthday(ev) && mine(ev)).map((ev) => eventLine(ev, date, column.id)),
     ...tasks.filter(mine).map((task) => {
       const at = task.due_time ? timeToMinutes(task.due_time) : -1;
       return { start: at, end: at, html: () => renderTaskChip(task) };
@@ -115,7 +115,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
 function acrossHtml({ date, holidays, waste, events }: DayGroup): string {
   return [
     ...holidays.map((h) => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">${holidayLabelHtml(h)}</div>`),
-    ...events.filter((ev) => ev.birthday_name).map((ev) => eventLine(ev, date).html()),
+    ...events.filter((ev) => isBirthday(ev)).map((ev) => eventLine(ev, date).html()),
     ...waste.map((occ) => renderWasteChip(occ, { interactive: true })),
   ].join('');
 }

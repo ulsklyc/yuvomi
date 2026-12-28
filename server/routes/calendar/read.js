@@ -23,6 +23,8 @@ import {
   VALID_SOURCES, ASSIGNED_USERS_SQL, getUserId, serializeEvents,
 } from './helpers.js';
 import { todayKey } from '../../utils/timezone.js';
+import { peopleOfImportedBirthdays } from '../../services/birthday-people.ts';
+import { sqlInList } from '../../utils/sql-in-list.ts';
 import { birthdaysSwitchedOff, notBirthdayEventSql } from '../../services/household-modules.js';
 
 const router = express.Router();
@@ -108,8 +110,11 @@ router.get('/', validateRequest(), (req, res) => {
   if (birthdaysSwitchedOff(db.get())) sql += ` AND ${notBirthdayEventSql('e')}`;
 
   if (req.query.assigned_to) {
-    sql += ' AND EXISTS (SELECT 1 FROM event_assignments ea WHERE ea.event_id = e.id AND ea.user_id = ?)';
-    params.push(parseInt(req.query.assigned_to, 10));
+    const person = parseInt(req.query.assigned_to, 10);
+    // An imported occurrence of a birthday counts for the people it names (#4030).
+    const named = sqlInList([...peopleOfImportedBirthdays(db.get())].filter(([, people]) => people.includes(person)).map(([id]) => id));
+    sql += ` AND (EXISTS (SELECT 1 FROM event_assignments ea WHERE ea.event_id = e.id AND ea.user_id = ?) OR e.id IN (${named.sql}))`;
+    params.push(person, named.param);
   }
 
   if (req.query.source && VALID_SOURCES.includes(req.query.source)) {

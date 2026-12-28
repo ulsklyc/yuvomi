@@ -631,3 +631,54 @@ test('a chosen row whose unit changed elsewhere is read again, and the step says
     assert.equal(posts, 1, 'no new row behind the back of the user');
   });
 });
+
+test('while the bulk transfer is on its way the step mode cannot be opened, after a refusal it can again', async () => {
+  /** @type {any} */
+  let bulk;
+  /** @type {unknown[]} */
+  const during = [];
+  await withShopping({
+    items: [itemRow({ id: 905, name: 'Reis', quantity: '3', category: 'Backwaren', is_checked: 1 })],
+    answers: { '/pantry': { data: [], locations: LOCATIONS } },
+    write: () => {
+      during.push(bulk.querySelector('#pantry-transfer-stepwise').disabled);
+      throw Object.assign(new Error('no'), { status: 500 });
+    },
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="checked-to-pantry"]');
+    ({ panel: bulk } = await page.openDialog());
+    bulk.querySelector('#pantry-transfer-confirm').click();
+    await page.quiet();
+    assert.deepEqual(during, [true]);
+    assert.ok(!bulk.querySelector('#pantry-transfer-stepwise').disabled, 'usable again');
+  });
+});
+
+test('the remainder is booked once, also when "Book" is pressed while the item leaves the list', async () => {
+  /** @type {any} */
+  let panel;
+  /** @type {number[]} */
+  const booked = [];
+  await withShopping({
+    items: [itemRow({ id: 906, name: 'Reis', quantity: '3', category: 'Backwaren', is_checked: 1 })],
+    answers: { '/pantry': { data: [], locations: LOCATIONS } },
+    write: (method, _path, body) => {
+      if (method === 'POST') booked.push(/** @type {any} */ (body).items[0].quantity);
+      else if (booked.length === 2) panel.querySelector('#pantry-step-confirm').click();
+      return method === 'POST' ? ADDED : { deleted: 1 };
+    },
+  }, async (page) => {
+    panel = await openSteps(page);
+    const step = page.opened.at(-1);
+    setField(panel.querySelector('#pantry-step-qty'), '1', 'input');
+    panel.querySelector('#pantry-step-confirm').click();
+    await page.quiet();
+    const closing = step.beforeClose();
+    await settle(5);
+    /** @type {any} */ ((await page.openDialog()).panel.querySelector('[data-midsplit="create-new"]')).click();
+    assert.equal(await closing, true);
+    await page.quiet();
+    assert.deepEqual(booked, [1, 2]);
+  });
+});

@@ -41,7 +41,12 @@
  * von `tee`.
  *
  * Aufruf:  node scripts/run-tests-parallel.mjs [--jobs N] [--logs DIR]
- *          [--timeout SEKUNDEN] [--grace SEKUNDEN] [--list] [--package DATEI]
+ *          [--timeout SEKUNDEN] [--grace SEKUNDEN] [--shard I/N] [--list]
+ *          [--package DATEI]
+ * `--shard 1/2` faehrt den ersten von zwei Teilen. Die Teile entstehen reihum
+ * aus der Kette (Schritt 1 in Teil 1, Schritt 2 in Teil 2, Schritt 3 wieder in
+ * Teil 1), also ohne zweite Liste; `test:parallel-runner` haelt, dass die
+ * Matrix in ci.yml zusammen die ganze Kette faehrt.
  * Logs ohne `--logs`: `<tmpdir>/yuvomi-test-parallel-*`, je Lauf per `mkdtemp`
  * neu (0700); eigene Laufordner ueber 24 h raeumt der naechste Lauf weg.
  * Nur POSIX: `/bin/sh`, Prozessgruppen - wie die `test`-Kette selbst.
@@ -218,6 +223,34 @@ export function loadSteps(packagePath = REPO_PACKAGE) {
   return { steps: parseChain(pkg.scripts.test), cwd: path.dirname(path.resolve(packagePath)) };
 }
 
+/**
+ * Liest `i/n`. Alles andere ist ein Aufruffehler: ein verschriebener Teil darf
+ * nicht als ganze Kette oder als leerer gruener Lauf enden.
+ *
+ * @param {string} raw
+ * @returns {{ index: number, count: number }}
+ */
+function parseShard(raw) {
+  const m = /^(\d+)\/(\d+)$/.exec(raw);
+  const index = Number(m?.[1]);
+  const count = Number(m?.[2]);
+  if (!m || index < 1 || index > count) throw new Error(`--shard erwartet I/N mit 1 <= I <= N, nicht '${raw}'`);
+  return { index, count };
+}
+
+/**
+ * Die Schritte eines Teils, reihum aus der Kette: lange Nachbarn verteilen sich.
+ *
+ * @param {string[]} steps
+ * @param {{ index: number, count: number } | null} shard
+ */
+function stepsOfShard(steps, shard) {
+  if (!shard) return steps;
+  const part = steps.filter((_, i) => i % shard.count === shard.index - 1);
+  if (!part.length) throw new Error(`--shard ${shard.index}/${shard.count} enthaelt keinen der ${steps.length} Schritte`);
+  return part;
+}
+
 /** Groesster Sekundenwert, den ein Node-Timer noch haelt: floor((2^31-1) / 1000). */
 const MAX_TIMER_SECONDS = Math.floor(2147483647 / 1000);
 
@@ -228,6 +261,7 @@ function parseArgs(argv) {
     timeout: 900,
     grace: 5,
     heartbeat: HEARTBEAT_SECONDS,
+    shard: /** @type {{ index: number, count: number } | null} */ (null),
     list: false,
     packagePath: REPO_PACKAGE,
   };
@@ -254,6 +288,7 @@ function parseArgs(argv) {
     else if (arg === '--grace') opts.grace = seconds(value());
     else if (arg === '--heartbeat') opts.heartbeat = count(value(), 1, MAX_TIMER_SECONDS); // Pruefnaht fuer den Test
     else if (arg === '--package') opts.packagePath = path.resolve(value());
+    else if (arg === '--shard') opts.shard = parseShard(value());
     else if (arg === '--list') opts.list = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else throw new Error(`Unbekanntes Argument: ${arg}`);
@@ -405,9 +440,11 @@ function verdict(r) {
 /**
  * Faehrt die Schritte: der parallele Teil mit `jobs` Plaetzen, danach die
  * SERIAL-Eintraege einzeln. Liefert die Ergebnisse in Kettenreihenfolge.
+ * `chain` ist die ganze Kette, wenn `steps` nur ein Teil ist: ein SERIAL-Eintrag
+ * aus einem anderen Teil ist nicht veraltet.
  */
-export async function runSteps(steps, { cwd, logDir, jobs, timeoutMs, serial = SERIAL, onResult = () => {} }) {
-  const stale = [...serial.keys()].filter((s) => !steps.includes(s));
+export async function runSteps(steps, { cwd, logDir, jobs, timeoutMs, serial = SERIAL, chain = steps, onResult = () => {} }) {
+  const stale = [...serial.keys()].filter((s) => !chain.includes(s));
   if (stale.length) throw new Error(`SERIAL nennt Schritte, die nicht in der Kette stehen: ${stale.join(', ')}`);
 
   const items = steps.map((step, index) => ({ step, index }));
@@ -435,18 +472,22 @@ export async function runSteps(steps, { cwd, logDir, jobs, timeoutMs, serial = S
 async function main(argv) {
   let opts;
   let loaded;
+  let steps;
   try {
     opts = parseArgs(argv);
     if (opts.help) {
-      console.log('node scripts/run-tests-parallel.mjs [--jobs N] [--logs DIR] [--timeout SEKUNDEN] [--grace SEKUNDEN] [--list] [--package DATEI]');
+      console.log('node scripts/run-tests-parallel.mjs [--jobs N] [--logs DIR] [--timeout SEKUNDEN] [--grace SEKUNDEN] [--shard I/N] [--list] [--package DATEI]');
       return 0;
     }
     loaded = loadSteps(opts.packagePath);
+    steps = stepsOfShard(loaded.steps, opts.shard);
   } catch (err) {
     console.error(err.message);
     return 2;
   }
-  const { steps, cwd } = loaded;
+  const { steps: chain, cwd } = loaded;
+  const shard = opts.shard && `${opts.shard.index}/${opts.shard.count}`;
+  const part = shard ? `Teil ${shard}: ` : '';
   if (opts.list) {
     for (const step of steps) console.log(step);
     return 0;
@@ -516,12 +557,13 @@ async function main(argv) {
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 
-  console.log(`${steps.length} Schritte, ${opts.jobs} Jobs, Logs in ${logDir}`);
+  console.log(`${part}${steps.length} ${shard ? `von ${chain.length} Schritten` : 'Schritte'}, ${opts.jobs} Jobs, Logs in ${logDir}`);
   const width = String(steps.length).length;
   const started = performance.now();
   let results;
   try {
     results = await runSteps(steps, {
+      chain,
       cwd,
       logDir,
       jobs: opts.jobs,
@@ -545,6 +587,7 @@ async function main(argv) {
   const slowest = [...results].sort((a, b) => b.ms - a.ms).slice(0, 10);
   writeFileSync(path.join(logDir, 'summary.json'), `${JSON.stringify({
     jobs: opts.jobs,
+    shard,
     wallMs: Math.round(wall),
     sumMs: Math.round(sum),
     steps: results.map((r) => ({ step: r.step, ok: r.ok, code: r.code, signal: r.signal, timedOut: r.timedOut, ms: Math.round(r.ms), log: r.logPath })),
@@ -559,7 +602,7 @@ async function main(argv) {
     for (const r of red) console.log(`  ${r.step}  (${verdict(r)})\n    ${r.logPath}`);
   }
   console.log('');
-  console.log(`${results.length} Schritte, ${results.length - red.length} gruen, ${red.length} rot - ${opts.jobs} Jobs, Dauer ${fmt(wall)} (Summe der Schritte ${fmt(sum)})`);
+  console.log(`${part}${results.length} Schritte, ${results.length - red.length} gruen, ${red.length} rot - ${opts.jobs} Jobs, Dauer ${fmt(wall)} (Summe der Schritte ${fmt(sum)})`);
   console.log(`Logs: ${logDir}`);
   heartbeat.stop();
   return red.length ? 1 : 0;
