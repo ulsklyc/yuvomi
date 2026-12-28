@@ -361,13 +361,14 @@ const labResultSaveQueue = new Map<number, Promise<void>>();
 
 function enqueueLabResultSave<T>(id: number | null | undefined, task: () => Promise<T>): Promise<T> {
   if (id == null) return task();
-  const prev = labResultSaveQueue.get(id) ?? Promise.resolve();
-  const run = prev.then(task);
-  const tail = run.then(() => undefined, () => undefined);
-  labResultSaveQueue.set(id, tail);
-  tail.then(() => {
+  const prev = labResultSaveQueue.get(id);
+  const run = prev ? prev.then(task) : task();
+  let tail!: Promise<void>;
+  const clear = () => {
     if (labResultSaveQueue.get(id) === tail) labResultSaveQueue.delete(id);
-  });
+  };
+  tail = run.then(clear, clear);
+  labResultSaveQueue.set(id, tail);
   return run;
 }
 
