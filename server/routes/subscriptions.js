@@ -10,28 +10,29 @@ import {
   addBillingCycle,
   convertAmount,
   monthlyEquivalent,
-  occurrencesRemaining,
   parseDateKey,
-  reminderDate,
   resolveRenewal,
 } from '../services/subscriptions.js';
 import { getRates } from '../services/subscription-rates.js';
+import { insertSubscriptionEntry, recordSubscriptionPayment } from '../services/subscription-entries.ts';
 import { waitingBookings } from '../services/subscription-waiting-bookings.js';
 import { noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
 import {
-  subscriptionBudgetAmount, subscriptionBudgetCurrency, subscriptionBudgetTitle,
+  subscriptionBudgetAmount, subscriptionBudgetTitle,
 } from '../services/subscription-budget-projection.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { findLogoOptions } from '../services/subscription-logo.js';
 import {
   normalizeObjectVisibility,
   budgetDetailsVisibleWhere,
-  canEditEntry,
-  resolveBudgetMode,
   visibleWhere,
 } from '../authorize/index.ts';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { budgetFilter, budgetAccountCurrency, listAccounts, validateAccountRef } from './budget/helpers.js';
+import {
+  ACCOUNT_COLUMNS, actorId, bookingAccountId, bookingCurrency, budgetCurrency, budgetMode, decorate, loadSubscription,
+  mayEditSub, subscriptionGone, syncReminder,
+} from './subscription-helpers.ts';
 import { remoteFailure } from '../utils/http.js';
 import { todayKey } from '../utils/timezone.js';
 import { nextPaymentNotBefore } from '../utils/interval-date.js';
@@ -75,12 +76,6 @@ export function _setLogoFinderForTest(fn) { logoFinder = fn || findLogoOptions; 
 
 /** Das Abo verschwand, waehrend seine Buchung berechnet wurde (#1909). */
 class SubscriptionGoneError extends Error {}
-
-// #1909: die Faelle, die ein Nutzer erreicht, nennen sich mit `reason`; den
-// Satz dazu besitzt die App. `error` bleibt der englische Text fuer die API.
-function subscriptionGone(res) {
-  return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'subscriptions_subscription_not_found' });
-}
 
 function noExchangeRate(res) {
   return res.status(409).json({ error: 'There is no exchange rate to the currency of the account.', code: 409, reason: 'subscriptions_no_exchange_rate' });
@@ -139,71 +134,8 @@ function accountChoice(req, current = null) {
   return { value: ref.value };
 }
 
-function actorId(req) {
-  return req.authUserId || req.session.userId;
-}
-
-// Persönlich/geteilt (#476/#505): Abonnements folgen dem Haushalts-Budget-Modus.
-function budgetMode() {
-  return resolveBudgetMode(db.get());
-}
-
-/** Schreib-Berechtigung im personal-Modus (kein Admin-Bypass); shared-Modus offen. */
-function mayEditSub(req, row) {
-  if (budgetMode() !== 'personal') return true;
-  return canEditEntry(row, { id: actorId(req) });
-}
-
 function settings() {
   return db.get().prepare('SELECT * FROM subscription_settings WHERE id = 1').get();
-}
-
-function syncReminder(subscription) {
-  const database = db.get();
-  database.prepare(`
-    DELETE FROM reminders WHERE entity_type = 'subscription' AND entity_id = ?
-  `).run(subscription.id);
-  if (!subscription.enabled || !subscription.reminder_enabled) return;
-  database.prepare(`
-    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
-    VALUES ('subscription', ?, ?, ?)
-  `).run(
-    subscription.id,
-    reminderDate(subscription.next_payment_date, subscription.reminder_days),
-    subscription.created_by,
-  );
-}
-
-/**
- * DAS KONTO AM ABO (#1277), mitgelesen: Name und ob es archiviert ist. Eine
- * Huelle (archived = 2, budget/helpers.js) zaehlt als archiviert - eine
- * Vorgabe zeigt nie auf sie, denn das Loeschen eines Kontos leert jede.
- */
-const ACCOUNT_COLUMNS = 'a.name AS account_name, a.archived AS account_archived';
-
-/**
- * Das Konto, auf das die Buchung des Abos geht: die Vorgabe, solange ihr Konto
- * aktiv ist. Ist es archiviert, bucht das Abo OHNE Konto (Entscheidung zu
- * #1277) und sagt es am Abo (`account_archived`) - auf ein archiviertes Konto
- * soll nichts Neues mehr laufen, und eine Absage braeche jede Zahlung ab.
- */
-function bookingAccountId(row) {
-  return row.account_id != null && !row.account_archived ? row.account_id : null;
-}
-
-function loadSubscription(id) {
-  return db.get().prepare(`
-    SELECT s.*, c.name AS category_name, c.color AS category_color,
-           c.label_key AS category_label_key, c.budget_subcategory_key,
-           p.name AS payment_method_name, p.label_key AS payment_method_label_key,
-           u.display_name AS creator_name, ${ACCOUNT_COLUMNS}
-    FROM budget_subscriptions s
-    LEFT JOIN subscription_categories c ON c.id = s.category_id
-    LEFT JOIN subscription_payment_methods p ON p.id = s.payment_method_id
-    LEFT JOIN users u ON u.id = s.created_by
-    LEFT JOIN budget_accounts a ON a.id = s.account_id
-    WHERE s.id = ?
-  `).get(id);
 }
 
 /**
@@ -233,24 +165,6 @@ function hideUnreadableEntryLinks(rows, viewer) {
   for (const row of linked) {
     if (!readable.has(row.budget_entry_id)) row.budget_entry_id = null;
   }
-}
-
-function subscriptionStatus(row) {
-  if (row.completed_at) return 'completed';
-  return row.enabled ? 'active' : 'paused';
-}
-
-// Response-Form: enabled als Boolean + abgeleiteter Status + verbleibende Zahlungen.
-function decorate(row) {
-  return {
-    ...row,
-    enabled: Boolean(row.enabled),
-    reminder_enabled: Boolean(row.reminder_enabled),
-    auto_renew: Boolean(row.auto_renew),
-    account_archived: row.account_id != null && Boolean(row.account_archived),
-    status: subscriptionStatus(row),
-    occurrences_remaining: occurrencesRemaining(row),
-  };
 }
 
 // Prüft die Ende-Bedingung gegen die zusammengeführten Effektivwerte (#594).
@@ -284,21 +198,6 @@ function endConfigErrors({ end_type, end_date, occurrence_count, next_payment_da
     }
   }
   return errors;
-}
-
-function budgetCurrency() {
-  return subscriptionBudgetCurrency(db.get());
-}
-
-/**
- * Die Waehrung der Buchung (#2302): die ihres Kontos, ohne Konto die
- * Budget-Waehrung. Eine Buchung auf einem Konto in Fremdwaehrung steht in
- * dessen Waehrung wie jede andere dort; das Abo rechnet mit demselben
- * Kurs-Cache in sie um wie bisher in die Budget-Waehrung.
- */
-function bookingCurrency(row) {
-  const accountId = bookingAccountId(row);
-  return accountId != null ? budgetAccountCurrency(accountId) : budgetCurrency();
 }
 
 // Betrag und Titel der Buchung rechnet services/subscription-budget-projection.js:
@@ -391,12 +290,9 @@ function writeLinkedBooking(row, budgetCur, amount) {
     `).run(...values, row.budget_entry_id);
     if (updated.changes) return row.budget_entry_id;
   }
-  const [title, signed, subcategory, date, ownerId, visibility, accountId] = values;
-  const entryId = database.prepare(`
-    INSERT INTO budget_entries
-      (title, amount, category, subcategory, date, is_recurring, created_by, owner_id, visibility, account_id)
-    VALUES (?, ?, 'subscriptions', ?, ?, 0, ?, ?, ?, ?)
-  `).run(title, signed, subcategory, date, row.created_by, ownerId, visibility, accountId).lastInsertRowid;
+  const entryId = insertSubscriptionEntry(database, row, {
+    title: values[0], amount, date: row.next_payment_date, accountId: bookingAccountId(row),
+  });
   database.prepare('UPDATE budget_subscriptions SET budget_entry_id = ? WHERE id = ?').run(entryId, row.id);
   return entryId;
 }
@@ -566,8 +462,7 @@ const renewBooking = (/** @type {any} */ current, /** @type {{completed: boolean
     // for the same payment, written when somebody set the date back.
     database.prepare('DELETE FROM budget_entries WHERE id = ?').run(linked.id);
   } else if (linked) {
-    database.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)')
-      .run(current.id, current.next_payment_date, linked.id);
+    recordSubscriptionPayment(database, current.id, current.next_payment_date, linked.id);
     // Die bezahlte Buchung: Betrag, Titel und Tag nach dem Stand des Abos am
     // bezahlten Tag, dann abgekoppelt. Eigentuemer und Sichtbarkeit bleiben,
     // wie sie sind - wie auf main: wer die Buchung selbst privat gestellt
@@ -1495,5 +1390,8 @@ router.delete('/:id', validateRequest(), (req, res) => {
 // `next(err)` with 500, the 400 of validateRequest() too. An unexpected error
 // reaches the central handler (server/middleware/error-handler.js) like in
 // every other route file.
+
+// For the earlier payments (routes/subscription-history.ts): the rate comes through the seam above.
+export { fetchBookingRates };
 
 export default router;

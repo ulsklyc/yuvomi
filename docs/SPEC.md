@@ -1791,6 +1791,8 @@ Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud,
 | created_at | TEXT | ISO 8601 |
 | last_sync | TEXT | ISO 8601, nullable |
 | reminders_discovered_at | TEXT | ISO 8601, nullable (migration v125) - `NULL` means no reminder-list discovery has run for this account yet |
+| last_sync_error_reason, _params, _at | TEXT | How the last calendar run ended, nullable: case, its parameters as JSON, time (migration v322, #3530). `NULL`: clean |
+| last_reminders_error_reason, _params, _at | TEXT | The same for the reminder run |
 | UNIQUE | | (caldav_url, username) |
 
 **Editing an account (`PUT /api/v1/calendar/caldav/accounts/:id`, admin-only):** an omitted or empty password keeps the stored one only while the server (scheme, host, port) and the username stay the same. A different server or username without a new password is refused with `400 password_required` before any connection test runs, and nothing is saved - the same rule as for CardDAV accounts, from the same helper (`server/utils/credential-origin.js`). Until then the connection test ran against the new address with the stored password, so a stored password could travel to a server it was not entered for. A different path on the same server needs no password.
@@ -2281,10 +2283,15 @@ they do to network errors:
 - A move's destination counts as known as soon as the **listing** names it, not only after its
   objects were fetched: a move writes into the destination, it does not read it.
 
-A known gap, not closed here: CalDAV accounts have no `last_error` column: `POST /caldav/sync`
-answers `success: true`
-even when an account's listing was refused; the refusal is only in the server log (CardDAV records
-it on the account).
+How the last run of an account ended stands in `last_sync_error_*` (events) and `last_reminders_error_*`
+(reminders), each with a reason, its parameters and the time (#3530). The two directions run against the same
+account and never clear each other's failure. Stored is the case, not the text of the server, which carries its
+address. `POST /caldav/sync` and `POST /caldav/reminders/sync` still answer 200 and name the accounts that failed
+in `failedAccounts`. A skipped run (no collection named) and a single unreadable calendar or list count as a
+failure; when every selected one fails, the error itself is kept. A clean run or a new sign-in the server accepts
+clears it, and so does the next run after every calendar or list of the direction was switched off. A run that
+still waited for the server while the account got another address or sign-in writes no outcome. A paired display
+or a scoped token gets the status without these fields.
 
 **UIDs of uploaded objects (`server/utils/own-uid.js`).** An entry created in Yuvomi goes up under
 `yuvomi-<kind>-<id>-<installation>@yuvomi.local`, with `<kind>` one of `task`, `item`, `event` and
