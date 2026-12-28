@@ -135,10 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
-- **Calendar Blocks swipe scrolling is now covered in a real browser** (#3976).
-  `test/test-calendar-week-blocks-browser.js` opens the real calendar page in a low phone viewport
-  scrolled partway down, swipes to the next and previous weeks with real touch input, and checks
-  that both the dragged neighbour and the redrawn week stay at the same scroll height.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
