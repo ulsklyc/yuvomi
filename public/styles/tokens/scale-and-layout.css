@@ -496,7 +496,7 @@
    *    -Margin oder eine Breitenbegrenzung beisteuern.
    * 2. GENAU EINMAL PRO AHNENKETTE: wer darunter noch einmal horizontal
    *    polstert, addiert die Ränder (16px-Versatz im Budget, #577).
-   * Guard: `page-inline-pad contract` in test/test-frontend-audit.js. */
+   * Guard: die #577-Faelle in test/test-control-cascade-pages.js. */
   --page-inline-pad: max(
     var(--page-gutter),
     calc((100% - var(--content-max-width)) / 2)

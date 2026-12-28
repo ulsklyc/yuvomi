@@ -13,7 +13,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, candidates, flat, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { appCss, candidates, live, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from './drawn-masters.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
 import { matchesComplex } from './fake-dom.js';
 import { withOverview, withStage } from './overview-harness/index.js';
@@ -22,36 +23,9 @@ import { cardEmptyRowHtml } from '../public/utils/empty-state.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
 import { TOAST_SURFACES } from '../public/utils/toast-surface.ts';
 
-/** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
+/** @typedef {import('./drawn-masters.js').Master} Master */
 /** @typedef {typeof PHONE} Env */
 /** @typedef {import('./fake-dom.js').FakeElement} El */
-
-const MASTERS = await masters();
-/** @param {string} page @param {string} [state] @returns {Master} */
-function master(page, state = 'admin') {
-  const found = MASTERS.find((m) => m.page === page && m.state === state);
-  assert.ok(found, `kein Abzug ${page}/${state}`);
-  return found;
-}
-/** Jeder Abzug, der `selector` zeichnet, mit seinen Treffern. @param {string} selector @param {(m: Master) => boolean} [keep] */
-const drawing = (selector, keep = () => true) => MASTERS.filter(keep)
-  .map((m) => ({ m, css: appCss(m.sheet), els: /** @type {El[]} */ ([...m.root.querySelectorAll(selector)]) }))
-  .filter(({ els }) => els.length > 0);
-/** Welche Seiten ein Element zeichnen. @param {ReturnType<typeof drawing>} hits */
-const pagesOf = (hits) => [...new Set(hits.map(({ m }) => m.page))];
-
-/** @param {string} name */
-const token = (name) => appCss().resolve(`var(${name})`);
-/** Eine Laenge in px, ohne Kerbe. @param {string | null} value */
-const len = (value) => px(flat(value));
-const WIDE = at(DESKTOP, { width: 1440 });
-
-/**
- * Der Wert am Element; Container sind so breit wie das Fenster, `containers` nennt andere.
- * @param {ReturnType<typeof appCss>} css @param {El} el @param {string} prop @param {Env} env
- * @param {{ pseudo?: string, containers?: Record<string, number | null>, state?: any }} [more]
- */
-const val = (css, el, prop, env, { pseudo, containers, state = live() } = {}) => css.value(el, prop, { env: within(css, env, containers), state, pseudo });
 
 // ------------------------------------------------------------------
 // Zeilen
@@ -913,13 +887,6 @@ test('DW-P2-4: Kacheln der Uebersicht ausser Sicht warten, die erste Reihe je Sp
 // ------------------------------------------------------------------
 // Critique R19 bis R24: Zeilen, Blaetter, Zustaende
 // ------------------------------------------------------------------
-
-/** Das erste gezeichnete `sel` einer Seite. @param {string} page @param {string} sel */
-function first(page, sel) {
-  const [hit] = drawing(sel, (m) => m.page === page);
-  assert.ok(hit, `Reichweite: ${page} zeichnet ${sel}`);
-  return { css: hit.css, el: hit.els[0], m: hit.m };
-}
 
 test('D5: die Schnellzeile des Einkaufs traegt die Kapsel und den Fuellton der Suche, auch im Fokus', () => {
   const SKIN = ['border-radius', 'background-color', 'border-top-width', 'border-top-color', 'box-shadow', 'outline-width'];

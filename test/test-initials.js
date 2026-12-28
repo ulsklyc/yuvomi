@@ -883,3 +883,18 @@ test('R19: der Avatar-Stapel ueberlappt nicht, die Scheiben stehen mit 2px Luft'
   const stack = read('styles/user-multi-select.css');
   assert.match(stack, /\.avatar-stack \{[^}]*gap:\s*var\(--space-0h\)/, '2px Luft als logische Luecke');
 });
+
+test('Avatar-Stapel und Personenauswahl: die Schrift liest sich auf jeder gewaehlten Farbe, und nur #RRGGBB kommt ins Markup', async () => {
+  const ums = await import('../public/components/user-multi-select.ts');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
+  const { token } = await import('./css-cascade.js');
+  const { AVATAR_FALLBACK_COLOR } = await import('../public/utils/color.ts');
+  for (const color of ['#FDE047', '#1E3A8A', '#34C759', '#808080', 'red;position:fixed', null]) {
+    const user = { id: 1, display_name: 'Ada', color, avatar_color: color };
+    for (const html of [ums.renderAvatarStack([user], { size: 28 }), ums.renderUserMultiSelect([user], [], 'assignees', 'tasks.assignedTo')]) {
+      const [, ground, ink] = /background-color:([^;"]+);color:([^;"]+)/.exec(String(html)) ?? [];
+      assert.equal(ground, /^#[0-9A-F]{6}$/.test(color ?? '') ? color : AVATAR_FALLBACK_COLOR, `${color}: der Grund`);
+      assert.ok(Number(contrastRatio(ink.startsWith('var(') ? token(ink.slice(4, -1)) : ink, ground)) >= 4.5, `${color}: ${ink} auf ${ground}`);
+    }
+  }
+});
