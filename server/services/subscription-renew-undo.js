@@ -56,3 +56,8 @@ export function takeRenewal(/** @type {number} */ id, /** @type {unknown} */ tok
   renewalUndo.delete(id);
   return saved;
 }
+
+/** What the renewal counted has been booked since: there is no way back from it any more (#3788). */
+export function forgetRenewal(/** @type {number} */ id) {
+  renewalUndo.delete(id);
+}

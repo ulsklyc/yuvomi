@@ -25,7 +25,7 @@ import { errorText, reportError } from '../errors.ts';
 import type { ApiErrorLike, Subscription } from '../types.ts';
 
 type Choice = 'paid' | 'pending' | 'skip';
-type Row = { date: string; status: 'new' | 'existing' | 'similar'; counted?: boolean };
+type Row = { date: string; status: 'new' | 'existing' | 'similar' | 'counted'; counted?: boolean };
 type Preview = {
   account_id: number | null;
   rows: Row[];
@@ -55,7 +55,7 @@ const usedUp = (preview: Preview, choices: Map<string, Choice>) =>
 function defaultChoices(preview: Preview): Map<string, Choice> {
   let left = preview.remaining ?? Infinity;
   return new Map(preview.rows.filter((row) => row.status !== 'existing').map((row) => {
-    if (row.status === 'similar' || left < 1) return [row.date, 'skip'];
+    if (row.status !== 'new' || left < 1) return [row.date, 'skip'];
     left -= 1;
     return [row.date, 'paid'];
   }));
@@ -74,7 +74,7 @@ function rowMarkup(row: Row, preview: Preview, choices: Map<string, Choice>, onC
             ${(['paid', 'pending', 'skip'] as const).map((value) => html`
               <option value="${value}" ?selected=${choices.get(row.date) === value}>${t(`subscriptions.historyChoice_${value}`)}</option>`)}
           </select>`}
-      ${row.status === 'similar' ? html`<span class="form-hint subscription-history__similar">${t(row.counted ? 'subscriptions.historyCounted' : 'subscriptions.historySimilar')}</span>` : nothing}
+      ${row.status === 'similar' || row.status === 'counted' ? html`<span class="form-hint subscription-history__similar">${t(row.status === 'counted' ? 'subscriptions.historyCounted' : 'subscriptions.historySimilar')}</span>` : nothing}
     </li>`;
 }
 
@@ -200,7 +200,9 @@ function wireHistoryForm(panel: HTMLElement, subscription: Subscription) {
     try {
       const { data } = await api.post(url, {
         ...range, booking_currency: preview.booking_currency, account_id: preview.account_id,
-        rows: [...choices].map(([date, status]) => ({ date, status, similar: preview.rows.some((row) => row.date === date && row.status === 'similar') })),
+        // With what the preview showed: the server asks again when that is no longer so.
+        rows: preview.rows.filter((row) => row.status !== 'existing')
+          .map((row) => ({ date: row.date, status: choices.get(row.date), shown: row.status, counted: row.counted === true })),
       });
       showToast(t('subscriptions.historyAdded', { count: data.created }), 'success');
       const open = dialog.isOpen();

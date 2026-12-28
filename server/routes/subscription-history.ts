@@ -23,6 +23,7 @@ import { subscriptionBudgetTitle } from '../services/subscription-budget-project
 import {
   EARLIEST_HISTORY_DATE, historyRows, pastDueDates, writeHistory, type HistoryRow, type HistorySubscription,
 } from '../services/subscription-history.ts';
+import { forgetRenewal } from '../services/subscription-renew-undo.js';
 import { todayKey } from '../utils/timezone.js';
 
 const router = express.Router();
@@ -33,7 +34,7 @@ type Request = ActingRequest & {
   body: {
     from: string; to: string; amount: number;
     currency: string; booking_currency?: string; account_id?: number | null;
-    rows?: { date: string; status: 'paid' | 'pending' | 'skip'; similar: boolean }[];
+    rows?: { date: string; status: 'paid' | 'pending' | 'skip'; shown: 'new' | 'similar' | 'counted'; counted: boolean }[];
   };
 };
 type Response = { status: (code: number) => Response; json: (body: unknown) => unknown };
@@ -132,8 +133,13 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   const dates = new Set(list.map((item) => item.date));
   if (choices.size !== (req.body.rows ?? []).length || [...choices.keys()].some((date) => !dates.has(date))
     || list.some((item) => item.status !== 'existing' && !choices.has(item.date))) return changed(res);
-  // An entry of the same name came after the preview: "paid" was said without knowing it (#4079).
-  if (list.some((item) => item.status === 'similar' && !choices.get(item.date)!.similar && choices.get(item.date)!.status !== 'skip')) return changed(res);
+  // A row to be booked is no longer what the preview showed (#4079): an entry of the same
+  // name came, or its payment was counted or booked meanwhile. It was chosen without knowing that.
+  if (list.some((item) => {
+    const choice = choices.get(item.date);
+    return item.status !== 'existing' && choice && choice.status !== 'skip'
+      && (choice.shown !== item.status || choice.counted !== Boolean(item.counted));
+  })) return changed(res);
   const payments = list
     .filter((item) => item.status !== 'existing' && choices.get(item.date)?.status !== 'skip')
     .map((item) => ({ date: item.date, pending: choices.get(item.date)?.status === 'pending', counted: item.counted }));
@@ -145,6 +151,8 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
     const completes = writeHistory(db.get(), row, payments, {
       title: subscriptionBudgetTitle(row, currency), amount, accountId: bookingAccountId(row),
     });
+    // One that was counted before has its entry now: an undo would take the count and leave the entry (#3788).
+    if (payments.some((payment) => payment.counted)) forgetRenewal(row.id);
     if (completes) syncReminder({ ...row, enabled: 0 });
   });
   res.json({ data: { created: payments.length, subscription: decorate(loadSubscription(row.id)) } });

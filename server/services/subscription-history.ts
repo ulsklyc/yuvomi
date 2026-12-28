@@ -28,8 +28,8 @@ export type HistorySubscription = EntrySubscription & {
   occurrences_done?: number | null;
   completed_at?: string | null;
 };
-/** `counted`: its payment was counted without an entry (#3788); booked now, it is not counted again. */
-export type HistoryRow = { date: string; status: 'new' | 'existing' | 'similar'; counted?: true };
+/** The flag `counted`: its payment was counted without an entry (#3788); booked now, it is not counted again. */
+export type HistoryRow = { date: string; status: 'new' | 'existing' | 'similar' | 'counted'; counted?: true };
 
 /** More than a year of daily payments; a longer history is added in parts. */
 const MAX_HISTORY_ROWS = 400;
@@ -74,10 +74,9 @@ export const pastDueDates = (
  * moved the next payment, or renewals went from the 31st over February to the
  * 28th. Counted back from the next payment, the days no longer meet the recorded
  * ones, and each of them would be offered as a payment that is missing. A payment
- * counted while nothing was booked (#3788) stands for its day as well; the value
- * says that only such a one does.
+ * counted while nothing was booked (#3788) stands for its day as well (`counted`).
  */
-function shiftedPayments(database: Database, subscription: HistorySubscription, from: string, to: string): Map<string, boolean> {
+function shiftedPayments(database: Database, subscription: HistorySubscription, from: string, to: string): { paid: Set<string>; counted: Set<string> } {
   const { next_payment_date: next, billing_cycle: cycle } = subscription;
   const interval = Number(subscription.cycle_interval);
   // One cycle more on both sides: a payment there can be the one of the first or last row.
@@ -90,13 +89,13 @@ function shiftedPayments(database: Database, subscription: HistorySubscription, 
     ) WHERE subscription_id = ? AND due_date BETWEEN ? AND ? GROUP BY due_date ORDER BY due_date
   `).all(subscription.id, ...around(1)) as { due_date: string; counted: number }[];
   const grid = [...dueDates(subscription, ...around(2), MAX_HISTORY_ROWS * 2) ?? [], next];
-  const shifted = new Map<string, boolean>();
+  const shifted = { paid: new Set<string>(), counted: new Set<string>() };
   const distance = (date: string, day: string) => Math.abs(Date.parse(date) - Date.parse(day));
   let at = 0;
   // Both lists are in order, so the nearest day only ever moves forward.
   for (const { due_date: day, counted } of recorded) {
     while (at + 1 < grid.length && distance(grid[at + 1], day) < distance(grid[at], day)) at += 1;
-    if (grid[at] !== day) shifted.set(grid[at], Boolean(counted) && shifted.get(grid[at]) !== false);
+    if (grid[at] !== day) (counted ? shifted.counted : shifted.paid).add(grid[at]);
   }
   return shifted;
 }
@@ -106,8 +105,9 @@ function shiftedPayments(database: Database, subscription: HistorySubscription, 
  * again; `similar` has an unlinked subscriptions entry of the same name on that
  * day (a payment from before bookings were recorded, or of a deleted
  * subscription) or is the nearest one to a payment recorded on another day
- * (shiftedPayments), left out unless the person says otherwise; so is one that was
- * counted without an entry (`counted`, #3788). `new` otherwise.
+ * (shiftedPayments), left out unless the person says otherwise; so is
+ * `counted`, one that was counted while nothing was booked (#3788) and has no
+ * such entry. `new` otherwise.
  */
 export function historyRows(
   database: Database, subscription: HistorySubscription, dates: string[], { viewer, mode }: { viewer: number; mode: string },
@@ -128,13 +128,13 @@ export function historyRows(
       AND NOT EXISTS (SELECT 1 FROM subscription_payments p WHERE p.budget_entry_id = b.id)
       AND NOT EXISTS (SELECT 1 FROM budget_subscriptions s WHERE s.budget_entry_id = b.id)${readable}
   `);
-  const shifted = dates.length ? shiftedPayments(database, subscription, dates[0], dates[dates.length - 1]) : new Map<string, boolean>();
+  const shifted = dates.length ? shiftedPayments(database, subscription, dates[0], dates[dates.length - 1]) : null;
   const names = [subscription.name, `${subscription.name} (${subscription.currency})`];
   const owner = subscription.owner_id ?? subscription.created_by;
   return dates.map((date) => {
     if (booked.has(date)) return { date, status: 'existing' };
-    if (unbooked.has(date) || shifted.get(date)) return { date, status: 'similar', counted: true };
-    const found = shifted.has(date) || similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
+    const found = shifted?.paid.has(date) || similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
+    if (unbooked.has(date) || shifted?.counted.has(date)) return { date, status: found ? 'similar' : 'counted', counted: true };
     return { date, status: found ? 'similar' : 'new' };
   });
 }

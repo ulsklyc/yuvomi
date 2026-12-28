@@ -286,7 +286,7 @@ test('Earlier payments: the next period starts with a price the field accepts, i
   });
 });
 
-test('Earlier payments: the confirmation says which rows were shown as similar (#4079)', async () => {
+test('Earlier payments: the confirmation says what each row was shown as (#4079)', async () => {
   const entry = subscription({ next_payment_date: '2030-01-15' });
   const rows = [{ date: '2025-01-15', status: 'existing' }, { date: '2025-02-15', status: 'similar' }, { date: '2025-03-15', status: 'new' }];
   const answer = (/** @type {string} */ path) => (path.endsWith('/preview') ? previewOf({ rows, currency: 'EUR', booking_currency: 'EUR' })
@@ -297,24 +297,30 @@ test('Earlier payments: the confirmation says which rows were shown as similar (
     await fire('form', 'submit');
     await fire('add', 'click');
     assert.deepEqual(sent[1][1].rows, [
-      { date: '2025-02-15', status: 'skip', similar: true }, { date: '2025-03-15', status: 'paid', similar: false },
+      { date: '2025-02-15', status: 'skip', shown: 'similar', counted: false }, { date: '2025-03-15', status: 'paid', shown: 'new', counted: false },
     ]);
   });
 });
 
 test('Earlier payments: a day counted without booking says so and uses up nothing that is left (#3788)', async () => {
   const entry = subscription({ next_payment_date: '2030-01-15' });
-  const rows = [{ date: '2025-01-15', status: 'similar', counted: true }, { date: '2025-02-15', status: 'new' }];
+  const rows = [{ date: '2025-01-15', status: 'counted', counted: true }, { date: '2025-02-15', status: 'new' }, { date: '2025-03-15', status: 'new' }];
   await historyDialog(entry, () => previewOf({ rows, remaining: 1, currency: 'EUR', booking_currency: 'EUR' }), async ({ at, fire, panels }) => {
     at('from').value = '2025-01-01';
-    at('to').value = '2025-02-28';
+    at('to').value = '2025-03-31';
     await fire('form', 'submit');
     assert.match(String(at('result').innerHTML), /historyCounted/);
     assert.doesNotMatch(String(at('result').innerHTML), /historySimilar/);
-    const [counted] = panels.at(-1).querySelectorAll('select');
-    counted.value = 'paid';
-    counted.dispatchEvent({ type: 'change', bubbles: true, preventDefault() {} });
+    const choose = (/** @type {number} */ index) => {
+      const select = panels.at(-1).querySelectorAll('select')[index];
+      select.value = 'paid';
+      select.dispatchEvent({ type: 'change', bubbles: true, preventDefault() {} });
+    };
+    assert.equal(at('add').textContent, 'subscriptions.historyAdd{"count":1}', 'the counted one is left out at first');
+    choose(0);
     assert.equal(at('add').disabled, false, 'both can be booked although one is left');
+    choose(2);
+    assert.equal(at('add').disabled, true, 'two that count are more than are left');
   });
 });
 

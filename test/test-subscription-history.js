@@ -75,7 +75,7 @@ async function payload(/** @type {number} */ id, /** @type {object} */ range = {
   return {
     ...RANGE, ...range, currency, booking_currency: booking, account_id: account,
     rows: rows.filter((/** @type {any} */ r) => r.status !== 'existing')
-      .map((/** @type {any} */ r) => ({ date: r.date, status: choose[r.date] ?? (r.status === 'similar' ? 'skip' : 'paid'), similar: r.status === 'similar' })),
+      .map((/** @type {any} */ r) => ({ date: r.date, status: choose[r.date] ?? (r.status === 'similar' ? 'skip' : 'paid'), shown: r.status, counted: r.counted === true })),
   };
 }
 const add = async (/** @type {number} */ id, /** @type {object} */ range = {}, /** @type {Record<string, string>} */ choose = {}) =>
@@ -230,14 +230,14 @@ test('an entry of the same name added after the preview is not booked over witho
 test('the request only chooses per row: another date, a missing one or another currency is refused', async () => {
   const { id } = await create();
   const body = await payload(id);
-  for (const rows of [body.rows.slice(1), [...body.rows, { date: '2025-01-16', status: 'paid', similar: false }], [...body.rows, body.rows[0]]]) {
+  for (const rows of [body.rows.slice(1), [...body.rows, { date: '2025-01-16', status: 'paid', shown: 'new', counted: false }], [...body.rows, body.rows[0]]]) {
     const res = await call('POST', `/${id}/history`, { ...body, rows });
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.reason, 'subscriptions_history_changed');
   }
   assert.equal((await call('POST', `/${id}/history`, { ...body, booking_currency: 'USD' })).status, 409);
   assert.equal((await call('POST', `/${id}/history`, { ...body, currency: 'USD' })).status, 409);
-  assert.equal((await call('POST', `/${id}/history`, { ...body, rows: [{ date: '2025-01-15', status: 'gift', similar: false }] })).status, 400);
+  assert.equal((await call('POST', `/${id}/history`, { ...body, rows: [{ date: '2025-01-15', status: 'gift', shown: 'new', counted: false }] })).status, 400);
   assert.equal(past().length, 0);
 });
 
