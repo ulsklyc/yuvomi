@@ -837,7 +837,7 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   }
 
   return {
-    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach,
+    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach, rangeChanged,
     seriesAuthoredHere, targets,
     caldavProvided: fields.caldavProvided,
     googleProvided: fields.googleProvided,
@@ -936,6 +936,34 @@ function attachmentColumnsAfterEdit(input: EventUpdateInput, attachment: any, st
 }
 
 /**
+ * Does this request change more than the fields only Yuvomi keeps (#4098)? The
+ * marker and the countdown are no edit of a mirrored event: counted as one, they
+ * would cut a subscribed event off from its feed. Compared by value, because the
+ * form sends the whole event back; its text field loses the feed's outer spaces
+ * and its kind of line break.
+ */
+function editsMirroredEvent(input: EventUpdateInput, fresh: any, assignees: number[], colorChanged: boolean): boolean {
+  const { req, title, description, replacementRequested, removalRequested } = input;
+  const { row, targets } = fresh;
+  const text = (value: any) => String(value ?? '').replace(/\r\n?/g, '\n').trim();
+  const people = (ids: any[]) => ids.map(Number).sort((a, b) => a - b).join();
+  return fresh.rangeChanged || fresh.seriesAuthoredHere || colorChanged
+    || replacementRequested || removalRequested || req.body.remove_from_icloud === true
+    || (title !== undefined && title !== null && text(title) !== text(row.title))
+    || (description !== undefined && text(description) !== text(row.description))
+    || (fresh.locationNow !== undefined && text(fresh.locationNow) !== text(row.location))
+    || (req.body.icon !== undefined && fresh.vIcon !== row.icon)
+    || (req.body.visibility !== undefined && normalizeVisibility(req.body.visibility, row.visibility) !== row.visibility)
+    || people(assignees) !== people(storedEventAssignees(db.get(), row.id))
+    || targets.caldavAccountId !== row.target_caldav_account_id
+    || targets.caldavCalendarUrl !== row.target_caldav_calendar_url
+    || targets.googleTargetId !== row.target_google_calendar_id
+    || targets.outlookAccountId !== row.target_outlook_account_id
+    || targets.outlookCalendarId !== row.target_outlook_calendar_id
+    || targets.localCalendarId !== row.local_calendar_id;
+}
+
+/**
  * Das einfache Schreiben (und der Master-Teil des Serienwegs). Der Anhang
  * gegen den Stand, den dieses Schreiben vorfindet (#1358) - und die
  * Sichtbarkeit davor, gegen die setEventAssignments() prueft, ob sich das
@@ -966,6 +994,14 @@ function applyEventUpdate(
   const assignees = assignedTouched ? userIds : storedAssignees;
   const firstUid = firstUidOf(stored, assignees);
   const colorChanged = colorChangedFrom(stored);
+  if (stored.external_source !== 'local' && !editsMirroredEvent(input, fresh, assignees!, colorChanged)) {
+    // The row stays as the provider wrote it, down to the form of its times.
+    const flag = (sent: any, kept: any) => (sent !== undefined ? (sent ? 1 : 0) : kept);
+    db.get().prepare('UPDATE calendar_events SET countdown = ?, is_marker = ? WHERE id = ?')
+      .run(flag(req.body.countdown, stored.countdown), flag(req.body.is_marker, stored.is_marker), id);
+    afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
+    return stored;
+  }
   const { targets, locationNow } = fresh;
   const {
     documentId, attachmentName, attachmentMime, attachmentSize, attachmentData,

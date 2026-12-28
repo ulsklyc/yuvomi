@@ -843,7 +843,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
 
     <div class="form-group">
       ${formSwitchRowHtml({
-        label: t('calendar.markerToggle'), checked: Boolean(isEdit && event.is_marker),
+        label: t('calendar.markerToggle'), checked: Boolean(from?.is_marker),
         hint: t('calendar.markerHint'), hintId: 'modal-marker-hint', attrs: { id: 'modal-marker' },
       })}
     </div>

@@ -66,13 +66,16 @@ export function renderWeekView(container: HTMLElement) {
   // Zelle, die sie beruehren (`bandEvs`); erst aufgeklappt laufen sie wieder
   // als ein Band ueber ihre Spalten.
   const bandEvs: CalendarEvent[][] = days.map((d) => eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && band.events.has(ev)));
+  // Marker lanes fold the same way (#4098); in a cell they stand last, so that a
+  // folded cell shows an entry before it shows a thin line.
+  const markerEvs: CalendarEvent[][] = days.map((d) => eventsOnDay(d).filter((ev: CalendarEvent) => markers.events.has(ev)));
   const alldayCounts = days.map((d, i) => holidaysOnDay(d).length + scheduleChips[i].length
-    + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length);
-  const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount > 1);
+    + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length + markerEvs[i].length);
+  const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount + markers.laneCount > 1);
   const alldayOpen = alldayFolds && state.alldayExpanded;
   const bandsFolded = alldayFolds && !alldayOpen;
   const laneCount = bandsFolded ? 0 : band.laneCount;
-  const markerLaneCount = markers.laneCount;
+  const markerLaneCount = bandsFolded ? 0 : markers.laneCount;
   const alldayMore = (n: number) => (alldayFolds && n > 1
     ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${alldayOpen}"
          aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
@@ -106,7 +109,7 @@ export function renderWeekView(container: HTMLElement) {
       <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${markerLaneCount + laneCount + 1},auto);">
         ${alldayLabel}
         ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
-        ${markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
+        ${bandsFolded ? '' : markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
         ${bandsFolded ? '' : band.bands.map((seg) => renderWeekBand(seg, { rowOffset: markerLaneCount })).join('')}
         ${days.map((d, i) => `
           <div class="allday-cell" style="grid-column:${i + 2};grid-row:${markerLaneCount + laneCount + 1}">
@@ -120,6 +123,7 @@ export function renderWeekView(container: HTMLElement) {
             ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
             ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
             ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
+            ${bandsFolded ? markerEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
             ${alldayMore(alldayCounts[i])}
           </div>
         `).join('')}

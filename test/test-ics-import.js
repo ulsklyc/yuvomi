@@ -15,7 +15,7 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET ||= 'test-secret-ics-import';
 
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
-const { importToLocal, toLocalRRule } = await import('../server/services/ics-subscription.js');
+const { importToLocal, sync, toLocalRRule } = await import('../server/services/ics-subscription.js');
 const { expandRecurringEvents, loadEventExceptions } = await import('../server/services/calendar-events.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 
@@ -485,4 +485,51 @@ test('importToLocal: more entries than one run takes are refused before anything
   const ics = Array.from({ length: 25_001 }, (_, i) => `BEGIN:VEVENT\nUID:many-${i}\nDTSTART;VALUE=DATE:20260301\nEND:VEVENT\n`).join('');
   await assert.rejects(importToLocal(db, uid, /** @type {any} */ ({ ics })), { code: 'calendar_ics_too_many_events', message: /more than 25000 entries/ });
   assert.equal(count(), before);
+});
+
+test('#4098: marker and countdown do not cut an event off from its feed, any other change still does', async (t) => {
+  const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
+  const day = shiftDateKey(todayKey(db), 7).replaceAll('-', '');
+  let title = 'Choir';
+  const feed = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/calendar' });
+    res.end(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:choir@x', `SUMMARY:${title}`, 'DESCRIPTION:one\\ntwo ', 'LOCATION:Hall 1',
+      `DTSTART:${day}T100000Z`, `DTEND:${day}T113000Z`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'));
+  });
+  await new Promise((r) => feed.listen(0, '127.0.0.1', () => r(undefined)));
+  const allowed = process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK;
+  process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = 'true';
+  t.after(() => {
+    feed.close();
+    if (allowed === undefined) delete process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK;
+    else process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = allowed;
+  });
+  const { port: feedPort } = /** @type {import('node:net').AddressInfo} */ (feed.address());
+  const sub = Number(db.prepare("INSERT INTO ics_subscriptions (name, url, color, shared, created_by) VALUES ('choir', ?, '#34C759', 1, ?)").run(`http://127.0.0.1:${feedPort}/c.ics`, uid).lastInsertRowid);
+  const row = () => /** @type {any} */ (db.prepare('SELECT * FROM calendar_events WHERE subscription_id = ?').get(sub));
+  await sync(sub);
+  const { id, start_datetime: start, end_datetime: end } = row();
+  // What the form sends when nobody touched the times (#1958), with the text of a <textarea>.
+  const form = () => ({ title: row().title, description: 'one\ntwo', all_day: false, location: 'Hall 1', color: null, icon: 'calendar', assigned_to: [], visibility: 'all', countdown: false, is_marker: false, recurrence_rule: null });
+  const save = async (/** @type {object} */ body) => assert.equal((await request('PUT', `/api/v1/calendar/${id}`, body)).status, 200);
+
+  for (const [name, body, flags] of /** @type {const} */ ([
+    ['the form', () => ({ ...form(), is_marker: true, countdown: true }), [1, 1]],
+    ['an API client', () => ({ is_marker: true }), [1, 1]],
+    ['the form with the times it shows', () => ({ ...form(), start_datetime: start, end_datetime: end, is_marker: true }), [1, 0]],
+  ])) {
+    await save(body());
+    assert.equal(row().user_modified, 0, name);
+    title = `Choir ${name}`;
+    await sync(sub);
+    assert.deepEqual([row().title, row().is_marker, row().countdown], [title, ...flags], `${name}: the feed still arrives, the marker stays`);
+  }
+
+  // Each of these is an edit: the row belongs to Yuvomi from then on.
+  for (const body of [{ title: 'Mine' }, { description: 'three' }, { location: 'Hall 2' }, { start_datetime: start.replace('T10', 'T09') }, { end_datetime: end.replace('T11', 'T12') }, { all_day: true },
+    { color: '#FF3B30' }, { icon: 'star' }, { visibility: 'private' }, { assigned_to: [otherUid] }]) {
+    db.prepare('UPDATE calendar_events SET user_modified = 0 WHERE id = ?').run(id);
+    await save({ ...body, is_marker: true });
+    assert.equal(row().user_modified, 1, JSON.stringify(body));
+  }
 });
