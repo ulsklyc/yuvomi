@@ -212,7 +212,7 @@ function followSeriesStarts(database, subId, series, windowStart) {
   const moves = [], drops = [];
   for (const [prefix, { tzid, occurrences }] of series) {
     const rows = rowsBySeries.get(prefix) ?? [];
-    const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart
+    const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart?.includes('T')
       && (utcToWall(row.feedStart, tzid)?.date ?? row.day) !== row.day;
     if (!rows.some(legacy)) continue;
     const byUid = new Map(rows.map((/** @type {any} */ row) => [row.uid, row]));

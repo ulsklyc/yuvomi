@@ -631,9 +631,11 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
   // auf einem anderen Tag (abends westlich, frueh morgens oestlich), lief sie
   // bis #3145 auf UTC-Tagen: `BYDAY=MO` traf den UTC-Montag, in Chicago den
   // Sonntagabend. Dieselbe Regel wie `lokalRechnen` in calendar-events.js.
-  const wall = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
+  // Ein reines Datum ist schon der Ortstag, auch wenn der Feed eine TZID danebenschreibt.
+  const local = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
+  const wall = vevent.dtstart.includes('T') ? local : null;
   const seriesDay = wall ? wall.date : startDate;
-  const zonenUnsicher = !!vevent.tzid && !wall;
+  const zonenUnsicher = !!vevent.tzid && !wall && local?.date !== startDate;
   const parsedRule = parseRRule(vevent.rrule);
   // DER SCHLUESSEL EINES VORKOMMENS BLEIBT, WIE ER WAR: an `uid__Tag` haengen
   // Zuweisungen und Erinnerungen der gespiegelten Zeile. Die alte Rechnung
@@ -703,6 +705,8 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
       const skip = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
       if (!skip || skip <= current) break;
       current = skip;
+      // Der Sprung kann im selben Monat bleiben: `keyDay` folgt nur in einen neuen.
+      if (keyDay && keyDay.slice(0, 7) < current.slice(0, 7)) keyDay = nextOccurrence(keyDay, keyRule, { anchor: startDate });
       continue;
     }
 

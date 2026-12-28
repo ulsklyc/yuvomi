@@ -555,6 +555,30 @@ test('expandRRULE: eine Monatsletzten-Serie behaelt den gezaehlten UTC-Tag als S
   assert(walls('Asia/Tokyo', tokyo) === 'Tue 2026-06-30 08:00 | Fri 2026-07-31 08:00 | Mon 2026-08-31 08:00', walls('Asia/Tokyo', tokyo));
 });
 
+test('expandRRULE: liegt DTSTART vor dem Monatsletzten, nennt der Schluessel den Monat des Vorkommens (#3145)', () => {
+  // DTSTART am 1. Juli, in UTC noch der 30. Juni: das erste Vorkommen ist der 31. Juli.
+  const occ = expandRRULE(googleSeries('Asia/Tokyo', '20250701T003000', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'),
+    '2025-01-01', '2026-12-31');
+  assert(walls('Asia/Tokyo', occ) === 'Thu 2025-07-31 00:30 | Sun 2025-08-31 00:30 | Tue 2025-09-30 00:30', walls('Asia/Tokyo', occ));
+  assert(keys(occ) === '2025-07-30,2025-08-30,2025-09-30', keys(occ));
+});
+
+test('expandRRULE: ein reines Datum mit TZID bleibt ein reines Datum (#3145)', () => {
+  for (const zone of ['America/Chicago', 'Europe/Berlin']) {
+    for (const [rule, day, expected] of [
+      ['FREQ=WEEKLY;BYDAY=MO;COUNT=2', '20261005', '2026-10-05,2026-10-12'],
+      ['FREQ=WEEKLY;COUNT=2', '20261005', '2026-10-05,2026-10-12'],
+      ...(zone === 'Europe/Berlin' ? [['FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=2', '20260930', '2026-09-30,2026-10-31']] : []),
+    ]) {
+      const [event] = parseICS(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:day@test', `DTSTART;TZID=${zone};VALUE=DATE:${day}`,
+        `RRULE:${rule}`, 'SUMMARY:Day', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
+      const occ = expandRRULE(event, '2026-01-01', '2027-12-31');
+      assert(occ.map((/** @type {any} */ o) => o.dtstart).join() === expected, `${zone} ${rule}: ${JSON.stringify(occ)}`);
+      assert(keys(occ) === expected, keys(occ));
+    }
+  }
+});
+
 test('expandRRULE: monatlich ohne BYDAY bleibt abends am Tag des DTSTART (#3145)', () => {
   const occ = expandRRULE(googleSeries('America/Chicago', '20261015T190000', 'FREQ=MONTHLY;COUNT=3'),
     '2026-10-01', '2027-12-31');
