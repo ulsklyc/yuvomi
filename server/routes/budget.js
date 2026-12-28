@@ -7,6 +7,7 @@
  * Die eigentliche Logik liegt domänenweise in ./budget/*.js:
  *   helpers.js    geteilte Helfer (Sichtbarkeit, Formatierung, Locale, Loans, Konten, Stats-Range)
  *   entries.js    Übersicht, Eintragsliste, CSV-Export, Eintrags-CRUD + Serien
+ *   import.js     Bank file import and saved column mappings (#1000)
  *   categories.js Kategorien/Subkategorien CRUD + Reihenfolge, Meta
  *   loans.js      Kredite/Darlehen + Raten
  *   accounts.js   Konten (#495)
@@ -17,6 +18,7 @@
 import express from 'express';
 
 import entriesRouter from './budget/entries.js';
+import importRouter from './budget/import.js';
 import transfersRouter from './budget/transfers.js';
 import categoriesRouter from './budget/categories.js';
 import loansRouter from './budget/loans.js';
@@ -36,17 +38,17 @@ router.use(accountsRouter);
 router.use(plansRouter);
 router.use(statsRouter);
 router.use(transfersRouter);
+router.use(importRouter);
 router.use(entriesRouter);
 
 export default router;
 
 // Öffentliche Export-Fläche unverändert (von Tests + index.js konsumiert).
 export {
-  computeStatsRange,
   generateRecurringInstances, occurrencesPerYear, occurrenceDatesInMonth, effectiveMonthly,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, normalizeIntervalCount,
   categoryInUseCount, subcategoryInUseCount, categoryCountByType, subcategoryCountForCategory,
 } from './budget/helpers.js';
-export { resolveExportRange } from './budget/entries.js';
+export { computeStatsRange, resolveExportRange } from './budget/ranges.js';
 export { BUDGET_SAVINGS_KEY, computePlanProgress } from './budget/plans.js';
 export { computeStats, statsHandler } from './budget/stats.js';

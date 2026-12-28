@@ -18,6 +18,7 @@ import {
   readPrivateNetworkOptIn,
   createGuardedLookup,
   isLinkLocalAddress,
+  withoutNat64,
   readPrivateNetworkOptOut,
   homeTargetLookup,
 } from '../server/utils/ssrf.js';
@@ -239,6 +240,23 @@ test('isLinkLocalAddress: Link-Local und die Metadaten-Adresse von AWS, sonst ni
     assert.equal(isLinkLocalAddress(ip), false, `${ip} ist ein moegliches Ziel im Heimnetz`);
   }
   assert.equal(isLinkLocalAddress('not-an-ip'), true, 'fail-closed wie isBlockedAddress');
+  assert.equal(isLinkLocalAddress('64:ff9b::a9fe:a9fe'), true, 'NAT64 zaehlt als die eingebettete IPv4');
+  assert.equal(isLinkLocalAddress('64:ff9b::c0a8:70a'), false);
+  // Lokales NAT64 (RFC 8215) in jeder Laenge des Praefixes nach RFC 6052, und 6to4.
+  for (const ip of ['64:ff9b:1::a9fe:a9fe', '64:ff9b:1:a9fe:a9:fe00::', '64:ff9b:1:a9:fe:a9fe::', '64:ff9b:1:5:a9:fea9:fe00:0', '2002:a9fe:a9fe::1']) {
+    assert.equal(isLinkLocalAddress(ip), true, ip);
+  }
+  for (const ip of ['64:ff9b:1::c0a8:70a', '2002:5db8:d822::1', '2a02:a9fe:a9fe::1']) assert.equal(isLinkLocalAddress(ip), false, ip);
+});
+
+test('withoutNat64: die eingebettete IPv4, jede andere Adresse bleibt; isBlockedAddress sperrt den Bereich weiter ganz', () => {
+  for (const [address, expected] of [
+    ['64:ff9b::5db8:d822', '93.184.216.34'], ['64:FF9B:0:0:0:0:5DB8:D822', '93.184.216.34'],
+    ['64:ff9b::93.184.216.34', '93.184.216.34'], ['[64:ff9b::a00:1]', '10.0.0.1'], ['64:ff9b::1', '0.0.0.1'], ['64:ff9b::', '0.0.0.0'],
+    ['64:ff9b:1::5db8:d822', '64:ff9b:1::5db8:d822'], ['64:ff9b::1:5db8:d822', '64:ff9b::1:5db8:d822'],
+    ['2a02::1', '2a02::1'], ['10.0.0.1', '10.0.0.1'], ['not-an-ip', 'not-an-ip'],
+  ]) assert.equal(withoutNat64(address), expected, address);
+  assert.equal(isBlockedAddress('64:ff9b::5db8:d822'), true, 'fuer alle anderen Integrationen unveraendert');
 });
 
 test('readPrivateNetworkOptOut: nur ein ausdrueckliches false/0 schaltet die Sperre ein', () => {

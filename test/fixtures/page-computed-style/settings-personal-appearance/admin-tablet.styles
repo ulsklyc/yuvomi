@@ -2018,7 +2018,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px
@@ -2224,7 +2223,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px
@@ -3159,7 +3157,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px
@@ -4347,6 +4344,19 @@ main#component-root
                         line-height: 20.8px
                         white-space: pre
                         cursor: pointer
+                        option
+                          box-sizing: border-box
+                          min-width: 24px
+                          min-height: 24px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          background-color: rgb(255, 255, 255)
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(29, 27, 23)
+                          white-space: nowrap
                         option
                           box-sizing: border-box
                           min-width: 24px
@@ -11497,7 +11507,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px

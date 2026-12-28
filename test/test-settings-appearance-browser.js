@@ -126,11 +126,15 @@ test('another display language redraws the sheet in it; one that does not load p
   assert.deepEqual([back.value, back.disabled], [before, false]);
   await sheet.page.evaluate(() => /** @type {any} */ (window).__restoreFetch());
 
+  // The daily summary is written on the server and follows the language (#3798).
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'fr' } });
+  sheet.takeWrites();
   await sheet.choose('#locale-select', 'fr');
   await sheet.until('the sheet speaks French', () => document.documentElement.lang === 'fr'
     && /** @type {HTMLSelectElement} */ (document.querySelector('#locale-select'))?.value === 'fr');
   await sheet.says('label[for="locale-select"]', await sheet.t('settings.localeLabel'));
   assert.equal(await kept('yuvomi-locale'), 'fr');
+  assert.deepEqual(sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body), [{ locale: 'fr' }]);
 });
 
 test('storage that refuses does not keep the sheet from standing', async () => {
@@ -468,7 +472,7 @@ async function openDevice(preferences = {}, role = 'admin') {
 
 test('what holds only for this device stands in its sheet, not under Darstellung (R19)', async () => {
   await openDevice();
-  const ids = ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until', '#screensaver-idle-select', '#screensaver-clock-toggle', '#screensaver-cover-toggle'];
+  const ids = ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until', '#screensaver-idle-select', '#screensaver-night-only-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle'];
   for (const id of ids) assert.equal((await sheet.see(id))?.shown, true, id);
   assert.equal((await sheet.see('#wall-displays-link')).attrs.href, '/settings/admin/displays');
   await openAppearance();
@@ -480,7 +484,7 @@ test('what holds only for this device stands in its sheet, not under Darstellung
 test('without Immich one row says what the screensaver lacks; admins get the way there (R20)', async () => {
   for (const role of ['member', 'admin']) {
     await openDevice({ screensaver_enabled: false }, role);
-    for (const id of ['#screensaver-idle-select', '#screensaver-clock-toggle', '#screensaver-cover-toggle']) assert.equal(await sheet.see(id), null, id);
+    for (const id of ['#screensaver-idle-select', '#screensaver-night-only-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle']) assert.equal(await sheet.see(id), null, id);
     assert.ok((await sheet.see('#screensaver-off-row')).text.includes(await sheet.t('settings.screensaverNeedsImmich')));
     assert.equal(Boolean(await sheet.see('#screensaver-connect')), role === 'admin');
     for (const id of ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until']) assert.equal((await sheet.see(id))?.shown, true, `${id} holds for the wall too (#2234)`);
@@ -511,7 +515,9 @@ test('wall mode and the screensaver keep their choice on this device and confirm
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
   await sheet.click('#screensaver-cover-toggle');
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
-  assert.deepEqual([await kept('yuvomi-screensaver-idle'), await kept('yuvomi-screensaver-clock'), await kept('yuvomi-screensaver-cover')], ['60', '0', '1']);
+  await sheet.click('#screensaver-night-only-toggle');
+  assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
+  assert.deepEqual([await kept('yuvomi-screensaver-idle'), await kept('yuvomi-screensaver-clock'), await kept('yuvomi-screensaver-cover'), await kept('yuvomi-screensaver-night-only')], ['60', '0', '1', '1']);
 
   await openDevice();
   const checked = async () => Promise.all(['#wall-mode-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle'].map(async (id) => (await sheet.see(id)).checked));

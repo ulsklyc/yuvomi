@@ -134,6 +134,8 @@ export function bindModuleColors(container: HTMLElement, tokens: ModuleColorToke
       `);
       // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.ts, E6).
       wireColorPicker(panel);
+      // The page has drawn its icons long before the first opening.
+      window.lucide?.createIcons({ el: panel });
 
       const light = panel.querySelector<HTMLInputElement>(`#module-color-${id}-light`);
       const dark = panel.querySelector<HTMLInputElement>(`#module-color-${id}-dark`);

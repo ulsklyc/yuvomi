@@ -3,9 +3,9 @@
     "target": "esnext",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["esnext", "dom", "dom.iterable", "webworker"],
+    "lib": ["esnext", "dom", "dom.iterable"],
     "types": [],
-    "allowJs": true, "checkJs": true, "strict": true, "noEmit": true, "incremental": false, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "skipLibCheck": true,
+    "allowJs": false, "strict": true, "noEmit": true, "incremental": false, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "skipLibCheck": true,
     "paths": { "/vendor/pdfjs/pdf.min.mjs": ["../node_modules/pdfjs-dist/legacy/build/pdf.d.mts"], "/*": ["./*"] }
   },
   "include": ["./**/*", "../types/**/*.d.ts"],

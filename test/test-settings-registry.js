@@ -309,6 +309,7 @@ const GET_STATES = {
       date_format: 'ymd_dot',
       time_format: '12h',
       week_start: 'saturday',
+      contact_name_order: 'family_first',
       region: 'de-CH',
       household_timezone: 'Europe/Zurich',
       household_timezone_hint_dismissed: '1',
@@ -325,6 +326,7 @@ const GET_STATES = {
       disabled_modules: '["budget","health"]',
       housekeeping_payment_tasks: '1',
       budget_mode: 'personal',
+      budget_month_start: '27',
       calendar_default_duration: '45',
       health_cycle_enabled: '0',
       rewards_require_approval: '0',
@@ -347,6 +349,7 @@ const GET_STATES = {
       holiday_show_school: '1',
       holiday_public_color: '#112233',
       holiday_school_color: '#445566',
+      holiday_extra_regions: '[{"country":"DE","subdivision":"DE-NW","group":null,"color":"#0066CC"}]',
       holiday_last_sync: '2035-01-02T03:04:05Z',
       // Not keys of the route, but screensaver_enabled reads them.
       immich_url: 'https://immich.example',
@@ -365,6 +368,7 @@ const GET_STATES = {
       date_format: 'iso',
       time_format: '13h',
       week_start: 'friday',
+      contact_name_order: 'sideways',
       region: '',
       household_timezone: 'Mars/Base',
       household_timezone_hint_dismissed: 'yes',
@@ -378,6 +382,7 @@ const GET_STATES = {
       disabled_modules: '{broken',
       housekeeping_payment_tasks: 'true',
       budget_mode: 'both',
+      budget_month_start: '40',
       calendar_default_duration: 'abc',
       health_cycle_enabled: 'no',
       rewards_require_approval: '',
@@ -400,6 +405,7 @@ const GET_STATES = {
       holiday_show_school: '',
       holiday_public_color: 'red',
       holiday_school_color: '',
+      holiday_extra_regions: '{broken',
       holiday_last_sync: '',
       ...personalInvalid('admin'),
       ...personalInvalid('member'),
@@ -429,21 +435,21 @@ const GET_STATES = {
 // Every storage key the route reads or writes. The valid and the invalid seed
 // set each of them (personal keys for all three accounts).
 const HOUSEHOLD_KEYS = [
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start',
+  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
   'region', 'household_timezone', 'household_timezone_hint_dismissed', 'language', 'app_name',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_widgets', 'dashboard_today_glance', 'module_order', // fossils, household-wide last stage
-  'disabled_modules', 'housekeeping_payment_tasks', 'budget_mode', 'calendar_default_duration',
+  'disabled_modules', 'housekeeping_payment_tasks', 'budget_mode', 'budget_month_start', 'calendar_default_duration',
   'health_cycle_enabled', 'rewards_require_approval', 'tasks_subtasks_expanded', 'tasks_show_creator',
   'tasks_default_points', 'tasks_late_decay_enabled', 'countdown_grace_days', 'schedule_hidden_templates',
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
-  'holiday_public_color', 'holiday_school_color', 'holiday_last_sync',
+  'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
 ];
 const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replace(/:user:x$/, ''));
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
-  assert.equal(HOUSEHOLD_KEYS.length, 42);
+  assert.equal(HOUSEHOLD_KEYS.length, 45);
   assert.equal(PERSONAL_KEYS.length, 20);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
@@ -528,10 +534,14 @@ const PUT_CASES = [
   { name: 'time_format invalid', body: { time_format: '13h' } },
   { name: 'week_start valid', body: { week_start: 'sunday' } },
   { name: 'week_start invalid', body: { week_start: 'friday' } },
+  { name: 'contact_name_order valid', body: { contact_name_order: 'family_first' } },
+  { name: 'contact_name_order invalid', body: { contact_name_order: 'sideways' } },
 
   // --- budget_mode, region, timezone, language, app_name --------------------
   { name: 'budget_mode valid', body: { budget_mode: 'personal' } },
   { name: 'budget_mode invalid', body: { budget_mode: 'both' } },
+  { name: 'budget_month_start valid', body: { budget_month_start: 27 } },
+  { name: 'budget_month_start too large', body: { budget_month_start: 29 } },
   { name: 'region valid', body: { region: 'fr-CA' } },
   { name: 'region custom', body: { region: 'custom' } },
   { name: 'region null', body: { region: null }, seed: { region: 'de-DE' } },
@@ -701,6 +711,8 @@ const PUT_CASES = [
   { name: 'holiday_public_color invalid', body: { holiday_public_color: 'red' } },
   { name: 'holiday_school_color valid', body: { holiday_school_color: '#abcdef' } },
   { name: 'holiday_school_color invalid', body: { holiday_school_color: 'red' } },
+  { name: 'holiday_extra_regions valid', body: { holiday_extra_regions: [{ country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' }] } },
+  { name: 'holiday_extra_regions invalid', body: { holiday_extra_regions: 'nope' } },
   { name: 'holiday_country and subdivision null together', body: { holiday_country: 'AT', holiday_subdivision: null }, seed: { holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_group: 'DE-BY-X' } },
 
   // --- order: which refusal wins, and whole patch or nothing ----------------
@@ -758,8 +770,8 @@ for (const { name, body, seed = {} } of PUT_CASES) {
 // so a swap of any two neighbours is red, not only the pairs named above.
 const CHECK_ORDER = [
   'schedule_hidden_templates', 'timezone_hint_dismissed',
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start',
-  'budget_mode', 'region', 'timezone', 'language', 'app_name',
+  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
+  'budget_mode', 'budget_month_start', 'region', 'timezone', 'language', 'app_name',
   'dashboard_widgets', 'dashboard_widgets_phone', 'dashboard_today_glance',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'disabled_modules', 'hidden_modules', 'module_order', 'mobile_nav_order',
@@ -770,7 +782,7 @@ const CHECK_ORDER = [
   'tasks_late_decay_enabled', 'countdown_grace_days',
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_units', 'weather_auto_locate', 'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
-  'holiday_public_color', 'holiday_school_color',
+  'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions',
 ];
 
 /** The first recorded single-field case of `field` that the admin got a 400 for. */
@@ -1064,8 +1076,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (54 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 54, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (57 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 57, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });
@@ -1227,4 +1239,29 @@ test('every recorded expectation belongs to a case of this suite (no stale rows)
   assert.equal(names.size, PUT_CASES.length, 'case names are unique');
   assert.deepEqual(Object.keys(EXPECTED.put).filter((name) => !names.has(name)), []);
   assert.deepEqual(Object.keys(EXPECTED.get).sort(), Object.keys(GET_STATES).sort());
+});
+
+test('holiday_extra_regions: validates shape, country/subdivision/group prefix, color, duplicates and cap (#3786)', async () => {
+  const effects = { householdZoneChanged() {}, healthModuleToggled() {}, preventionCaregiversChanged() {} };
+  /** @type {any} */
+  const admin = Object.freeze({ kind: 'session', userId: USER_IDS.admin, role: 'admin', familyRole: null, scopes: null, moduleAccess: null, deviceId: null, unresolved: false });
+  /** @type {any} */
+  const member = Object.freeze({ kind: 'session', userId: USER_IDS.member, role: 'member', familyRole: null, scopes: null, moduleAccess: null, deviceId: null, unresolved: false });
+  restore();
+  assert.deepEqual(writeSettings(db, member, { holiday_extra_regions: [] }, effects), { kind: 'forbidden' });
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' }] }, effects), null);
+  assert.deepEqual(readSetting(db, 'holiday_extra_regions', USER_IDS.admin), [{ country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' }]);
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: 'AT-9', group: null, color: '#0066CC' }] }, effects)?.kind, 'invalid');
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: 'DE-NW', group: 'CH-BE-VS', color: '#0066CC' }] }, effects)?.kind, 'invalid');
+  // The Netherlands name their groups after the country, below a province too.
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'NL', subdivision: 'NL-ZH', group: 'NL-MI', color: '#0066CC' }] }, effects), null);
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [{ country: 'DE', subdivision: null, group: null, color: 'blue' }] }, effects)?.kind, 'invalid');
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [
+    { country: 'DE', subdivision: 'DE-NW', group: null, color: '#0066CC' },
+    { country: 'DE', subdivision: 'DE-NW', group: null, color: '#8B5CF6' },
+  ] }, effects)?.kind, 'invalid');
+  const ten = Array.from({ length: 10 }, (_, i) => ({ country: 'DE', subdivision: `DE-R${i}`, group: null, color: '#0066CC' }));
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: ten }, effects)?.kind, 'invalid');
+  assert.equal(writeSettings(db, admin, { holiday_extra_regions: [] }, effects), null);
+  assert.deepEqual(readSetting(db, 'holiday_extra_regions', USER_IDS.admin), []);
 });

@@ -17,6 +17,9 @@ import { byRank } from '../model.ts';
 import { shown } from '../access.ts';
 import { renderTabs } from './tabs.ts';
 import type { ShoppingItem } from '../types.ts';
+import { PANTRY_UNITS } from '/shared/pantry-units.ts';
+import { parseQuickShopping } from '/utils/quick-add/index.ts';
+import { pantryUnitWords } from '../quantity.ts';
 
 // --------------------------------------------------------
 // Autocomplete
@@ -109,6 +112,8 @@ export function applyAutocompleteSuggestion(container: HTMLElement, el: HTMLElem
   // Merker ist dafuer nicht noetig - das Absenden gleicht den Namen selbst ab,
   // gewaehlt oder getippt.
   const ticked = tickedItemNamed(el.dataset.name);
+  // A chosen name is settled: only an edited one is split into amount and name (#3829).
+  shopState.quickAddSettledName = ticked?.name ?? el.dataset.name ?? null;
   if (ticked) {
     nameInput.value = ticked.name;
     if (catSelect && [...catSelect.options].some((o) => o.value === ticked.category)) {
@@ -377,6 +382,28 @@ export function wireQuickAdd(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
+  shopState.quickAddSettledName = null;
+  const tryPrefillShopping = (nameInput: HTMLInputElement | null, qtyInput: HTMLInputElement | null): boolean => {
+    if (!nameInput || !qtyInput) return false;
+    if (qtyInput.value.trim() || nameInput.value === shopState.quickAddSettledName) return false;
+    const parsed = parseQuickShopping(nameInput.value, { unitWords: pantryUnitWords(PANTRY_UNITS) });
+    if (!parsed.changed || !parsed.quantity) return false;
+    shopState.quickAddSettledName = nameInput.value;
+    nameInput.value = parsed.name;
+    qtyInput.value = parsed.quantity;
+    return true;
+  };
+
+  container.querySelector<HTMLInputElement>('#item-name-input')?.addEventListener?.('blur', () => {
+    const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
+    const qtyInput = container.querySelector<HTMLInputElement>('#item-qty-input');
+    tryPrefillShopping(nameInput, qtyInput);
+  });
+
+  // Pressing "+" must not blur the name first: the blur would split it and the
+  // click would save at once, before anyone saw the two fields.
+  form.querySelector<HTMLButtonElement>('.quick-add__btn')?.addEventListener?.('mousedown', (e) => e.preventDefault());
+
   // EIN ABSENDEN ZUR ZEIT. Enter zweimal schnell hintereinander schickte sonst
   // zweimal: das erste holt die abgehakte Zeile zurueck, das zweite findet sie
   // schon offen und legt eine zweite an.
@@ -388,6 +415,14 @@ export function wireQuickAdd(container: HTMLElement) {
     const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
     const qtyInput  = container.querySelector<HTMLInputElement>('#item-qty-input');
     const catSelect = container.querySelector<HTMLSelectElement>('#item-cat-select');
+
+    // The parser proposes, the form decides: split quantity+unit into the form
+    // fields and pause this submit once so the person sees both before saving.
+    if (tryPrefillShopping(nameInput, qtyInput)) {
+      showToast(t('quickAdd.shoppingPrefilled', { qty: qtyInput!.value, name: nameInput!.value }), 'info');
+      form.querySelector<HTMLButtonElement>('.quick-add__btn')?.focus();
+      return;
+    }
 
     const name     = nameInput!.value.trim();
     const quantity = qtyInput!.value.trim() || null;
@@ -424,6 +459,7 @@ export function wireQuickAdd(container: HTMLElement) {
       }
       nameInput!.value = '';
       qtyInput!.value  = '';
+      shopState.quickAddSettledName = null;
       resetQuickAddCategory(catSelect!);
       // Erfolgs-Feedback auf dem +-Button (DOM-API, kein innerHTML)
       _flashAddBtn(form.querySelector<HTMLButtonElement>('.quick-add__btn'));

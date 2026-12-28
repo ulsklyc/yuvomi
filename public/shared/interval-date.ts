@@ -157,3 +157,41 @@ export function nextRunNotBefore(dateText: string, frequency: string, today: str
   }
   return { date, skipped };
 }
+
+/** Days per step of the subscription cycles that count in days. */
+const CYCLE_DAYS: Record<string, number> = { daily: 1, weekly: 7 };
+
+/** One billing cycle of a subscription after `value`: `interval` days, weeks, months or years, without an anchor day. */
+export function addCycle(value: string, cycle: string, interval: number): string {
+  if (cycle === 'monthly') return addMonthsClamped(value, interval);
+  if (cycle === 'yearly') return addYearsClamped(value, interval);
+  const date = parseDateKey(value);
+  date.setUTCDate(date.getUTCDate() + CYCLE_DAYS[cycle] * interval);
+  return dateKey(date);
+}
+
+/**
+ * The first payment of a subscription that is not before `today`, and how many
+ * lie before it (#1233): the dialog names that number, the server moves on to
+ * that date. A payment due `today` is not missed. `lastDay`, the end date of the
+ * subscription, only limits the number.
+ */
+export function nextPaymentNotBefore(value: string, cycle: string, interval: number, today: string, lastDay: string | null = null): IntervalRun {
+  let date = value;
+  let skipped = 0;
+  if (!(date < today)) return { date, skipped };
+  const days = CYCLE_DAYS[cycle];
+  if (days) {
+    // Steps of equal length: computed, a daily date typed decades back is no loop.
+    const step = days * interval * 86_400_000;
+    const start = parseDateKey(value).getTime();
+    const steps = Math.ceil((parseDateKey(today).getTime() - start) / step);
+    const last = lastDay && lastDay < today ? Math.max(0, Math.floor((parseDateKey(lastDay).getTime() - start) / step) + 1) : steps;
+    return { date: dateKey(new Date(start + steps * step)), skipped: last };
+  }
+  while (date < today) {
+    if (!lastDay || date <= lastDay) skipped += 1;
+    date = addCycle(date, cycle, interval);
+  }
+  return { date, skipped };
+}

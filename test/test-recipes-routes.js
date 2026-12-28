@@ -516,6 +516,18 @@ function mirroredRecipe(title, providerRecipeId, provider = 'mealie') {
 
 test.after(() => recipeProviders._setAdapterFactory(null));
 
+test('GET /: die Gruppe einer Zutat kommt mit; ein eigenes Rezept nimmt sie nicht an (#2822)', async () => {
+  const { recipeId } = mirroredRecipe('Apfelkuchen', 'mirror-groups');
+  const add = db.prepare('INSERT INTO recipe_ingredients (recipe_id, name, group_title) VALUES (?, ?, ?)');
+  for (const [name, title] of [['Mehl', 'Teig'], ['Wasser', null], ['Äpfel', 'Füllung']]) add.run(recipeId, name, title);
+  const own = await call('POST', '/', { title: 'Eigenes', ingredients: [{ name: 'Mehl', group_title: 'Teig' }] });
+  assert.equal(own.status, 201);
+  const rows = (await call('GET', '/')).body.data;
+  const groups = (/** @type {any} */ id) => rows.find((/** @type {any} */ x) => x.id === id).ingredients.map((/** @type {any} */ i) => i.group_title);
+  assert.deepEqual(groups(recipeId), ['Teig', null, 'Füllung']);
+  assert.deepEqual(groups(own.body.data.id), [null]);
+});
+
 test('GET /:id/provider-thumbnail: natives Rezept → 404', async () => {
   const native = await call('POST', '/', { title: 'Kein Provider' });
   const r = await call('GET', `/${native.body.data.id}/provider-thumbnail`);

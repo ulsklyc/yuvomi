@@ -56,7 +56,7 @@ export function groupToolsMenu(): Markup {
       <button type="button" role="menuitem" class="popover-menu__item${danger ? ' popover-menu__item--danger' : ''}" id="${id}">
         <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${text}</span>
       </button>`;
-  return html`${groupToolsTrigger()}
+  return html`
     <div class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu" aria-label="${label}">
       ${item('split-invite', 'user-plus', t('splitExpenses.addMember'))}
       ${item('split-edit-group', 'pencil', t('splitExpenses.editGroup'))}
@@ -64,6 +64,17 @@ export function groupToolsMenu(): Markup {
       <div class="popover-menu__separator" role="separator"></div>
       ${item('split-delete-group', 'trash-2', t('splitExpenses.deleteGroup'), true)}
     </div>`;
+}
+
+/* The group as a file (#2591). Outside the tools menu: a guest, `budget: read`
+ * and an archived group have no such menu, and all of them may read the group. */
+function exportLinks(groupId: number): Markup {
+  const link = (format: 'csv' | 'json', label: string) => html`
+      <a class="btn btn--secondary btn--sm" href="/api/v1/split-expenses/groups/${groupId}/export?format=${format}" download>
+        <i data-lucide="download" class="icon-md" aria-hidden="true"></i>
+        ${label}
+      </a>`;
+  return html`<div class="split-export">${link('csv', t('budget.csvExport'))}${link('json', t('splitExpenses.exportJson'))}</div>`;
 }
 
 /* Ausgaben und Serien der Gruppe tragen `data-row-key`: die Zeile hat je nach
@@ -154,9 +165,12 @@ function drawMain(main: HTMLElement) {
         <button class="btn btn--secondary" id="split-restore-group" ?hidden=${isSplitGuest()}>
           <i data-lucide="archive-restore" class="icon-md" aria-hidden="true"></i>
           ${t('splitExpenses.restoreGroup')}
-        </button>` : groupToolsMenu()}
+        </button>` : groupToolsTrigger()}
       </div>`}
     </section>
+    ${/* Das Menue steht NEBEN dem Kopf: schmal ist dessen Leiste `display: none`,
+        * und darin ginge es auch im Top-Layer ohne Flaeche auf (0x0). */ nothing}
+    ${canAct ? groupToolsMenu() : nothing}
     ${/* ABSCHNITTSTITEL AUF DER BUEHNE, ZEILEN IM TRAEGER (R16 Schritt 2b,
         * Reiter-Skelett des Budgets). Hier standen drei Karten mit dem Titel
         * als 17px-Kartentitel IN der Flaeche und den Zeilen in deren Polster -
@@ -211,6 +225,7 @@ function drawMain(main: HTMLElement) {
         <div class="split-activity">${renderActivity()}</div>
       </section>
     </div>
+    ${exportLinks(group.id)}
   `);
   main.querySelector('#split-restore-group')?.addEventListener('click', () => restoreGroup(group.id));
   main.querySelector('#split-edit-group')?.addEventListener('click', () => openGroupModal(group));
