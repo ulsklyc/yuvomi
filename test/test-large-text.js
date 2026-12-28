@@ -126,7 +126,7 @@ test('the device copy decides the size before the first paint, offline too', asy
 test('an answer that arrives late does not bring a size back', async () => {
   const dev = device();
   Object.assign(globalThis, { document: dev, localStorage: dev.localStorage });
-  const { largeTextMark, applyFetchedLargeText, saveLargeText, forgetLargeText } = await import('../public/utils/large-text.ts');
+  const { applyLargeText, largeTextMark, applyFetchedLargeText, saveLargeText, forgetLargeText } = await import('../public/utils/large-text.ts');
   const big = () => dev.attributes.has('data-large-text');
   const held = () => Promise.withResolvers();
 
@@ -150,6 +150,17 @@ test('an answer that arrives late does not bring a size back', async () => {
   assert.ok(!big());
   applyFetchedLargeText(undefined, largeTextMark());
   assert.ok(!big());
+
+  // A read that starts while the save is on its way may still hold the state from before the write.
+  applyLargeText(false);
+  const slow = held();
+  const savingSlow = saveLargeText(true, () => slow.promise);
+  const during = largeTextMark();
+  slow.resolve(undefined);
+  await savingSlow;
+  applyFetchedLargeText(false, during);
+  assert.ok(big(), 'a read from during the save does not undo it');
+  assert.equal(dev.values.size, 1, 'and the device copy stays');
 
   // The same for the session's own read of /preferences (a reconnect after offline).
   const { applyStoredLargeText } = await import('../public/utils/large-text.ts');

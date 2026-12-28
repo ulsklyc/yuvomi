@@ -60,6 +60,10 @@ html[data-large-text] {
   --type-page-title-mobile: 1.7rem;
   --type-page-title-desktop: 1.7rem;
   --type-toolbar-title: 1.1rem;
+
+  /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
+   * ran 5px over the screen edge. */
+  --cal-gutter-width-compact: 52px;
 }
 
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).

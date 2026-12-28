@@ -33,7 +33,10 @@ export function forgetLargeText(): void {
 export async function saveLargeText(on: boolean, save: () => Promise<unknown>): Promise<void> {
   const mine = ++revision;
   await save();
-  if (mine === revision) applyLargeText(on);
+  if (mine !== revision) return;
+  // Once more: a read that started during the save may hold the state from before it.
+  revision += 1;
+  applyLargeText(on);
 }
 
 /** Taken before a read of `/preferences` and handed to applyFetchedLargeText() with its answer. */
