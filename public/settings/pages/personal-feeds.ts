@@ -49,6 +49,7 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 
 type FeedWasteType = { id: number; name: string; color?: string | null };
 
@@ -65,10 +66,17 @@ type FeedData = {
  * test:frontend-audit) lesen die t()-Aufrufe im Quelltext, und eine gebaute Adresse
  * saehen sie nicht. `path` ist die Route: GET liest, DELETE schaltet ab, POST
  * `<path>/regenerate` erzeugt die Adresse - beim ersten Mal heisst das "an".
+ *
+ * WHAT A READER MAY DO (#4101): end the own address, nothing more. `mayEnd` and
+ * `mayIssue` ask with the call they stand for, written out because the guard of
+ * test:module-write-access reads the paths. Without `mayIssue` the switch of a
+ * feed that is off stands locked, and the options are signs.
  */
 export const FEEDS = Object.freeze({
   birthdays: {
     path: '/birthdays/feed',
+    mayEnd: () => mayWritePath('/birthdays/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/birthdays/feed/regenerate'),
     text: {
       title: () => t('settings.birthdayFeedTitle'),
       description: () => t('settings.birthdayFeedDescription'),
@@ -86,6 +94,8 @@ export const FEEDS = Object.freeze({
   },
   calendar: {
     path: '/calendar/feed',
+    mayEnd: () => mayWritePath('/calendar/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/calendar/feed/regenerate'),
     text: {
       title: () => t('settings.feedExportTitle'),
       description: () => t('settings.feedExportDescription'),
@@ -103,6 +113,8 @@ export const FEEDS = Object.freeze({
   },
   inventory: {
     path: '/inventory/deadlines-feed',
+    mayEnd: () => mayWritePath('/inventory/deadlines-feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/inventory/deadlines-feed/regenerate'),
     text: {
       title: () => t('settings.inventoryFeedTitle'),
       description: () => t('settings.inventoryFeedDescription'),
@@ -120,6 +132,8 @@ export const FEEDS = Object.freeze({
   },
   cycle: {
     path: '/health/cycle/feed',
+    mayEnd: () => mayWritePath('/health/cycle/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/health/cycle/feed/regenerate'),
     text: {
       title: () => t('settings.cycleFeedTitle'),
       description: () => t('settings.cycleFeedDescription'),
@@ -137,6 +151,8 @@ export const FEEDS = Object.freeze({
   },
   schedule: {
     path: '/schedule/feed',
+    mayEnd: () => mayWritePath('/schedule/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/schedule/feed/regenerate'),
     text: {
       title: () => t('settings.scheduleFeedTitle'),
       description: () => t('settings.scheduleFeedDescription'),
@@ -154,6 +170,8 @@ export const FEEDS = Object.freeze({
   },
   waste: {
     path: '/waste/feed',
+    mayEnd: () => mayWritePath('/waste/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/waste/feed/regenerate'),
     text: {
       title: () => t('settings.wasteFeedTitle'),
       description: () => t('settings.wasteFeedDescription'),
@@ -171,6 +189,8 @@ export const FEEDS = Object.freeze({
   },
   meals: {
     path: '/meals/feed',
+    mayEnd: () => mayWritePath('/meals/feed', 'DELETE'),
+    mayIssue: () => mayWritePath('/meals/feed/regenerate'),
     text: {
       title: () => t('settings.mealFeedTitle'),
       description: () => t('settings.mealFeedDescription'),
@@ -191,23 +211,25 @@ export const FEEDS = Object.freeze({
 type Feed = (typeof FEEDS)[keyof typeof FEEDS];
 
 
-function wasteFeedTypeRows(types: FeedWasteType[], selectedIds: number[] | null) {
+function wasteFeedTypeRows(types: FeedWasteType[], selectedIds: number[] | null, writable: boolean) {
   return types.map((type) => foreign(toggleRowHtml({
     control: 'switch',
     label: type.name,
     checked: selectedIds === null || selectedIds.includes(type.id),
+    disabled: !writable,
     swatchColor: type.color,
     attrs: { 'data-waste-feed-type': String(type.id) },
   })));
 }
 
 /** Was nur ein Feed kennt: Personen im Titel (Kalender), Arten (Entsorgung). */
-function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]) {
+function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[], writable: boolean) {
   if (part === 'calendar') {
     return html`
     ${settingSwitchRowTemplate({
       label: t('settings.feedExportShowAssignees'),
       checked: !!data.showAssignees,
+      disabled: !writable,
       description: t('settings.feedExportShowAssigneesHint'),
       descriptionId: 'feed-show-assignees-hint',
       attrs: { id: 'feed-show-assignees', 'aria-describedby': 'feed-show-assignees-hint' },
@@ -215,6 +237,7 @@ function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]
     ${settingSwitchRowTemplate({
       label: t('settings.feedExportIncludeBirthdays'),
       checked: data.includeBirthdays !== false,
+      disabled: !writable,
       description: t('settings.feedExportIncludeBirthdaysHint'),
       descriptionId: 'feed-include-birthdays-hint',
       attrs: { id: 'feed-include-birthdays', 'aria-describedby': 'feed-include-birthdays-hint' },
@@ -227,7 +250,7 @@ function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]
         <span class="settings-setting-row__label">${t('settings.wasteFeedTypesLabel')}</span>
         <p class="settings-setting-row__description">${t('settings.wasteFeedTypesHint')}</p>
       </div>
-      <div class="settings-setting-row__control" id="waste-feed-types">${wasteFeedTypeRows(types, data.type_ids)}</div>
+      <div class="settings-setting-row__control" id="waste-feed-types">${wasteFeedTypeRows(types, data.type_ids, writable)}</div>
     </div>`;
   }
   return nothing;
@@ -235,6 +258,7 @@ function extras(part: keyof typeof FEEDS, data: FeedData, types: FeedWasteType[]
 
 function renderFeed(host: HTMLElement, part: keyof typeof FEEDS, feed: Feed, data: FeedData | null, types: FeedWasteType[]) {
   const on = Boolean(data);
+  const writable = feed.mayIssue();
   const urlId = `${part}-feed-url`;
   draw(host, html`
     <!-- EIN TRAEGER, ZEILEN STATT KARTE (R17, E9): abgeschaltet ist der Feed
@@ -244,6 +268,7 @@ function renderFeed(host: HTMLElement, part: keyof typeof FEEDS, feed: Feed, dat
       ${settingSwitchRowTemplate({
         label: feed.text.title(),
         checked: on,
+        disabled: on ? !feed.mayEnd() : !writable,
         description: feed.text.description(),
         descriptionId: `${part}-feed-description`,
         attrs: { 'data-feed-switch': part, 'aria-describedby': `${part}-feed-description` },
@@ -259,11 +284,11 @@ function renderFeed(host: HTMLElement, part: keyof typeof FEEDS, feed: Feed, dat
           <div class="settings-form-actions">
             <button type="button" class="btn btn--secondary" data-feed-copy>${feed.text.copy()}</button>
             <a class="btn btn--secondary" href="webcal://${data!.url.replace(/^https?:\/\//i, '')}">${feed.text.subscribe()}</a>
-            <button type="button" class="btn btn--secondary" data-feed-regen>${feed.text.regenerate()}</button>
+            ${writable ? html`<button type="button" class="btn btn--secondary" data-feed-regen>${feed.text.regenerate()}</button>` : nothing}
           </div>
         </div>
       </div>
-      ${extras(part, data!, types)}` : nothing}
+      ${extras(part, data!, types, writable)}` : nothing}
     </div>
   `);
 }
