@@ -2231,6 +2231,8 @@
         "tabBackup": "백업 관리",
         "tabsAriaLabel": "설정 영역",
         "sectionDesign": "디자인",
+        "largeTextLabel": "큰 글자",
+        "largeTextHint": "나에게만, 로그인한 모든 기기에 적용됩니다.",
         "sectionAppName": "앱 이름",
         "sectionModules": "모듈",
         "modulesTitle": "활성 모듈",
