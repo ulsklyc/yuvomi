@@ -55,11 +55,11 @@ html {
  * scaled with the rest, a module name was cut to "Kale..." at 320px. */
 html[data-large-text] {
   font-size: var(--root-size-large);
-  --type-hero-mobile: 1.7rem;
-  --type-hero-desktop: 1.7rem;
-  --type-page-title-mobile: 1.7rem;
-  --type-page-title-desktop: 1.7rem;
-  --type-toolbar-title: 1.1rem;
+  --type-hero-mobile: var(--type-page-title-large);
+  --type-hero-desktop: var(--type-page-title-large);
+  --type-page-title-mobile: var(--type-page-title-large);
+  --type-page-title-desktop: var(--type-page-title-large);
+  --type-toolbar-title: var(--type-toolbar-title-large);
 
   /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
    * ran 5px over the screen edge. */
@@ -70,8 +70,8 @@ html[data-large-text] {
  * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
  * two lines at 375px, and the badge is a fixed 18px circle. */
 html[data-large-text] .nav-bottom {
-  --type-micro: 0.55rem;
-  --text-xs: 0.6rem;
+  --type-micro: var(--type-micro-large);
+  --text-xs: var(--text-xs-large);
 }
 
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).

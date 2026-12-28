@@ -24,7 +24,7 @@ import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from '../constants.ts';
 import { state, budgetMod } from '../state.ts';
-import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
+import { writeTabToUrl, tabCaps, searchingLedger, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
 import { categoryLabel, expenseCategories, categoryColors, getMonthName } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
@@ -198,7 +198,7 @@ export function renderBody() {
          Seitenleiste steht im Markup VORN, damit Lese- und Tab-Reihenfolge
          einspaltig dieselbe bleibt (Bilanz, Kategorien, Buchungen). -->
     <div class="budget-overview">
-    ${monthEmpty ? nothing : html`<div class="budget-overview__aside">
+    ${monthEmpty ? nothing : html`<div class="budget-overview__aside" ?hidden=${searchingLedger()}>
     ${balanceGlance(s, { expensesOnly, forecast, balanceTone })}
     <div class="budget-balance-details${state.balanceExpanded ? ' is-expanded' : ''}" id="budget-balance-details">
     <!-- Kopfzeile der Bilanz: Titel links, "Nur Ausgaben" rechts - der
@@ -293,7 +293,7 @@ export function renderBody() {
   }))}
         <div class="budget-list-header__actions">${listToolsMenu()}</div>
       </div>
-      <div class="budget-subcategory-breakdown">
+      <div class="budget-subcategory-breakdown" ?hidden=${searchingLedger()}>
         ${renderSubcategoryBreakdowns()}
       </div>
       <p class="budget-list-search__status" id="budget-ledger-status" role="status">${ledgerStatusText()}</p>
@@ -599,6 +599,12 @@ export function updateTabs() {
   if (panel) panel.setAttribute('aria-labelledby', `budget-tab-${state.activeTab}`);
   // Scroll-Fade der Tab-Leiste hält wireScrollFade selbst aktuell (Audit F-06).
 
+  syncPeriod();
+  syncAddAction();
+}
+
+/** What the head says about the period; the ledger search calls it alone (views/ledger.ts). */
+export function syncPeriod() {
   // Monatsnavigation als Block: entweder der ganze Monats-Umschalter gehört zum
   // Tab oder keines seiner Teile. Kein sichtbares Monatslabel ohne Pfeile mehr.
   const caps = tabCaps();
@@ -619,8 +625,6 @@ export function updateTabs() {
   const rangeSlot = budgetMod._container!.querySelector<HTMLElement>('#budget-range-slot');
   if (rangeSlot) rangeSlot.hidden = !caps.range;
   syncStatsRange();
-
-  syncAddAction();
 }
 
 /**

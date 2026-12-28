@@ -60,14 +60,14 @@ export { hintFoldHtml } from '/utils/hint-fold.ts';
  *
  * @param input the switch element (null when there is none)
  * @param options.save persists the new value; a rejected promise flips the switch back
- * @param options.savedMessage toast shown after saving
+ * @param options.savedMessage toast shown after saving (optional; omit when the change is visible at once)
  * @param options.onRevert brings the dependent state in line after a flip-back (optional)
  */
 export function bindInstantSwitch(
   input: HTMLInputElement | null,
   { save, savedMessage, onRevert = () => {} }: {
     save: (checked: boolean) => Promise<unknown>;
-    savedMessage: string;
+    savedMessage?: string;
     onRevert?: (checked: boolean) => void;
   },
 ): void {
@@ -77,7 +77,7 @@ export function bindInstantSwitch(
     input.disabled = true;
     try {
       await save(value);
-      showToast(savedMessage, 'success');
+      if (savedMessage) showToast(savedMessage, 'success');
     } catch (error) {
       input.checked = !value;
       onRevert(!value);

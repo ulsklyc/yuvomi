@@ -30,6 +30,34 @@ export function dockFoldables(actions: Element | null | undefined): Element[] {
     && (el.matches('button') || Boolean(el.querySelector('button'))));
 }
 
+/**
+ * A folded filter button takes its count along (#1503): active filters stay
+ * visible on the "..." it folded into. The number is only drawn while docked
+ * (head-mobile.css), the description reads the name of the button itself.
+ */
+export function syncDockFoldCount(trigger: HTMLElement | null | undefined, folded: Element[]): void {
+  if (!trigger) return;
+  const source = folded.find((el) => el.matches('.page-filter-btn--active'));
+  const count = source?.querySelector('.page-filter-btn__count')?.textContent?.trim() ?? '';
+  let badge = trigger.querySelector<HTMLElement>('.page-tools-btn__fold-count');
+  if (!count) {
+    if (badge) {
+      badge.remove();
+      trigger.removeAttribute('aria-describedby');
+    }
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'page-filter-btn__count page-tools-btn__fold-count';
+    badge.setAttribute('aria-hidden', 'true');
+    trigger.append(badge);
+  }
+  // Only on a change: the observer of the head watches this subtree.
+  if (badge.textContent !== count) badge.textContent = count;
+  if (source!.id && trigger.getAttribute('aria-describedby') !== source!.id) trigger.setAttribute('aria-describedby', source!.id);
+}
+
 function dockFoldLabel(btn: Element): string {
   return (btn.getAttribute('aria-label') || btn.getAttribute('title') || btn.textContent || '')
     .replace(/\s+/g, ' ').trim();
