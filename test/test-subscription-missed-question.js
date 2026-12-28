@@ -63,7 +63,7 @@ const automatisch = (/** @type {Record<string, any>} */ extra = {}) => subscript
  * Speichert das Formular und antwortet auf die Frage mit `antwort`.
  * `fragen` sind die gezeigten Saetze, `gesendet` die Koerper der Schreibanfragen.
  */
-async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: string | null, werte?: Record<string, string>, an?: boolean, frisch?: any, beimLaden?: (wechsle: (neu: string) => void) => void, beimAntworten?: (wechsle: (neu: string) => void) => void }} */ { antwort = 'book', werte = WOCHE(), an = true, frisch = existing, beimLaden, beimAntworten } = {}) {
+async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: string | null, werte?: Record<string, string>, an?: boolean, frisch?: any, beimLaden?: (wechsle: (neu: string) => void, panel: any) => void, beimAntworten?: (wechsle: (neu: string) => void) => void }} */ { antwort = 'book', werte = WOCHE(), an = true, frisch = existing, beimLaden, beimAntworten } = {}) {
   const panel = form(werte);
   panel.querySelector('#subscription-auto-renew').checked = true;
   panel.querySelector('#subscription-enabled').checked = an;
@@ -88,7 +88,7 @@ async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: str
   g.__apiStub = {
     get: async (/** @type {string} */ path) => {
       if (path !== '/budget/subscriptions') return { data: { subscriptions: [], summary: null, rates: null } };
-      beimLaden?.(wechsle);
+      beimLaden?.(wechsle, panel);
       return { data: { subscriptions: frisch ? [frisch] : [] } };
     },
     put: write, post: write,
@@ -147,4 +147,16 @@ test('Frage: ein Dialog, der waehrend des Nachladens kam, bekommt keine Frage; s
   const gescheitert = await speichern(offen, { beimLaden: () => { throw problem(500); } });
   assert.deepEqual([gescheitert.zahl, gescheitert.gesendet], [[], []]);
   assert.deepEqual(toasts, ['common.unknownError']);
+});
+
+test('Frage: was waehrend des Nachladens im Formular geaendert wird, aendert nicht, worauf die Antwort gilt', async () => {
+  const { zahl, gesendet } = await speichern(automatisch({ auto_renew: 0 }), {
+    beimLaden: (_wechsle, panel) => {
+      panel.querySelector('#subscription-next-date').value = tag(-94);
+      panel.querySelector('#subscription-interval').value = '1';
+    },
+  });
+  assert.deepEqual(zahl, [4]);
+  const [{ next_payment_date: date, cycle_interval: interval, billing_cycle: cycle, auto_renew: auto, enabled, missed }] = gesendet;
+  assert.deepEqual([date, interval, cycle, auto, enabled, missed], [tag(-24), 7, 'daily', true, true, 'book'], 'gebucht wird, was die Frage nannte');
 });
