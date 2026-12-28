@@ -237,7 +237,7 @@ test('Planblock auf der Achse wie der Kalender-Termin, Punkt nur ohne Stunde', a
 // Kopf und Werkzeuge
 // ------------------------------------------------------------------
 
-test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem Wert, der Zeitraum bricht um statt zu kuerzen (#4013)', async () => {
+test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem Wert, der Zeitraum kuerzt', async () => {
   const nav = one(WEEK.root, '.schedule-nav');
   const tabs = one(WEEK.root, '.schedule-tabs');
   const stepper = one(nav, '.schedule-overview__stepper');
@@ -251,7 +251,7 @@ test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem W
     assert.deepEqual([read(reset, 'position', env), read(reset, 'color', env)], ['absolute', 'transparent'], `${width}px: Heute liegt auf dem Wert`);
     // Vorher setzte die natuerliche Breite der Werkzeuge (441px bei 390) die Breite der ganzen Sektion.
     assert.equal(read(stepper, 'min-width', env), '0', `${width}px: der Zeitraum darf schrumpfen`);
-    assert.deepEqual([shown(label, 'text-overflow', env), read(label, 'white-space', env)], [null, 'normal'], `${width}px`);
+    assert.deepEqual([read(label, 'text-overflow', env), read(label, 'overflow', env), read(label, 'white-space', env)], ['ellipsis', 'hidden', 'nowrap'], `${width}px`);
   }
   for (const env of [PHONE, DESKTOP]) assert.equal(read(one(WEEK.root, '.schedule-overview'), 'grid-template-columns', env), 'minmax(0, 1fr)', 'die Sektion waechst nicht mit ihrem Inhalt');
   assert.notEqual(read(nav, 'flex-basis', TABLET), '100%', 'ab 768px teilt der Zeitraum die Zeile mit dem Titel');
@@ -259,6 +259,23 @@ test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem W
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/shifts' }, async ({ container }) => {
     const empty = one(container, '.schedule-nav');
     for (const env of [PHONE, DESKTOP]) assert.equal(shown(empty, 'display', env, { state: emptiness(empty) }), 'none', 'ein anderer Reiter hat keinen Zeitraum: der leere Slot oeffnet keine Zeile');
+  });
+});
+
+test('mobil: die Woche ueber Neujahr nennt Jahre und bekommt eine eigene Zeile statt einer Ellipse (#4013)', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const parts = () => [one(page.container, '.schedule-nav'), one(page.container, '.schedule-overview__stepper'), one(page.container, '.schedule-overview__week-label')];
+    const look = (/** @type {Env} */ env) => {
+      const [nav, stepper, label] = parts();
+      const state = live(new Map([[nav, new Set(stepper.classList.contains('schedule-overview__stepper--year') ? ['has(> .schedule-overview__stepper--year)'] : [])]]));
+      return [shown(stepper, 'flex-basis', env, { state }), shown(label, 'white-space', env, { state })];
+    };
+    assert.deepEqual(look(PHONE), ['0', 'nowrap'], 'eine gewoehnliche Woche teilt die Zeile');
+    for (let i = 0; i < 60 && !parts()[1].classList.contains('schedule-overview__stepper--year'); i += 1) await page.tap('[data-action="overview-week"][data-direction="next"]');
+    assert.deepEqual(look(PHONE), ['100%', 'normal']);
+    assert.deepEqual(look(DESKTOP).at(1), 'nowrap', 'ab 768px bleibt es eine Zeile');
+    await page.tap('[data-action="overview-view-mode"][data-mode="day"]');
+    assert.equal(parts()[1].classList.contains('schedule-overview__stepper--year'), false, 'ein Tag passt in die Zeile');
   });
 });
 

@@ -1298,7 +1298,7 @@
 
 /* MOBIL: EINE WERKZEUGZEILE UNTER DEN REITERN (R22 D6, seit R24 S7b im
  * Kopf). Zeitraum, Woche/Tag und die Personen teilen eine Zeile; der Wert
- * nimmt den Rest und bricht um (#4013). Die Zeile ist die letzte des Kopfs: die Reiter
+ * nimmt den Rest und kuerzt. Die Zeile ist die letzte des Kopfs: die Reiter
  * stehen auf jedem Reiter an derselben Stelle, und eingeklappt geht nur der
  * Large Title (layout.css, `--period ... is-collapsed`). Die Selektorform ist
  * die der Regeln, die sie zuruecknimmt (layout.css, `--wrap` und
@@ -1315,7 +1315,6 @@
     min-width: 0;
     margin-inline: 0;
     gap: var(--space-1);
-    flex-wrap: wrap;
   }
 
   .schedule-nav .segmented__item {
@@ -1335,12 +1334,9 @@
   .schedule-overview__stepper > .schedule-overview__week-label {
     flex: 1 1 0;
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: var(--text-sm);
-    /* A week across New Year names both years and is wider than the row leaves:
-     * two lines instead of an ellipsis over the end (#4013). */
-    white-space: normal;
-    text-wrap: balance;
-    line-height: var(--line-height-snug);
   }
 
   .schedule-overview__stepper > .period-stepper__reset.is-current {
@@ -1359,25 +1355,21 @@
     box-shadow: none;
     color: transparent;
   }
-}
 
-/* Too narrow for one full date between the arrows beside Week/Day and the
- * people: the week gets a line of its own (#4013). Asked of the row itself. */
-@media (max-width: 767px) {
-  .schedule-nav {
-    container: schedule-nav / inline-size;
+  /* A week that names a year ("28.12.2026 - 03.01.2027") is longer than the
+   * room beside the other tools in every language: it gets a line of its own,
+   * and a second one where even that is too narrow (#4013). */
+  .page-toolbar.schedule-toolbar > .schedule-nav:has(> .schedule-overview__stepper--year) {
+    flex-wrap: wrap;
   }
 
-  @container schedule-nav (max-width: 327px) {
-    .schedule-nav > .schedule-overview__stepper {
-      flex-basis: 100%;
-    }
+  .schedule-nav > .schedule-overview__stepper--year {
+    flex-basis: 100%;
   }
 
-  @container schedule-nav (max-width: 387px) {
-    [data-large-text] .schedule-nav > .schedule-overview__stepper {
-      flex-basis: 100%;
-    }
+  .schedule-overview__stepper--year > .schedule-overview__week-label {
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 

@@ -464,6 +464,14 @@ test('/login: falsche Zugangsdaten stehen am Passwort und nennen den Weg, den es
   assert.match(de.login.invalidCredentialsAskAdmin, /^Ungültige Anmeldedaten\. .*Administration/);
 });
 
+test('/login: das Namensfeld ist ein Benutzername, keine E-Mail - die Tastatur schreibt ihn nicht um', async () => {
+  await on(login, {}, (page) => {
+    const field = page.$('#username');
+    assert.deepEqual(['type', 'autocomplete', 'autocapitalize', 'autocorrect'].map((name) => field.getAttribute(name)), ['text', 'username', 'none', 'off']);
+    assert.notEqual(field.getAttribute('inputmode'), 'email');
+  });
+});
+
 test('/login: ein leeres Feld bekommt die Meldung und den Fokus', async () => {
   for (const [values, field] of /** @type {const} */ ([[{}, '#username'], [{ '#username': 'kim' }, '#password']])) {
     await on(login, {}, async (page) => {

@@ -460,7 +460,7 @@
     "test:mobile-chrome": "node --loader ./test/test-browser-loader.mjs --test test/test-mobile-chrome.js",
     "test:frontend-audit": "node --test test/test-frontend-audit.js",
     "test:late-modal-open": "node --loader ./test/test-browser-loader.mjs --test test/test-late-modal-open.js",
-    "test:control-cascade": "node --loader ./test/test-browser-loader.mjs --test test/test-control-cascade.js",
+    "test:control-cascade": "node --loader ./test/test-browser-loader.mjs --test test/test-control-cascade.js test/test-control-cascade-pages.js",
     "test:control-pages": "node --loader ./test/test-browser-loader.mjs --test test/test-control-pages.js",
     "test:control-dialect": "node --loader ./test/test-browser-loader.mjs --test test/test-control-dialect.js",
     "test:manager-endzone": "node --loader ./test/test-browser-loader.mjs --test test/test-manager-endzone.js",
