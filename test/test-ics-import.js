@@ -145,12 +145,12 @@ test('toLocalRRule: every rule it returns passes the rrule() check (#3921)', asy
   }
 });
 
-test('toLocalRRule: beside a weekday with a position the day of the month goes (#3921)', () => {
-  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
-  assert.equal(toLocalRRule('FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=-1FR'), 'FREQ=MONTHLY;BYDAY=-1FR');
-  assert.equal(toLocalRRule('freq=monthly;byday=-1fr;bymonthday=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
-  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO;BYMONTHDAY=-1;COUNT=4'), 'FREQ=MONTHLY;BYDAY=2MO;COUNT=4');
-  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1;COUNT=10000'), 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=9999');
+test('toLocalRRule: a weekday with a position and the last day of the month limit each other, so both stay (#3921)', () => {
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYMONTHDAY=-1;BYDAY=-1FR'), 'FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('freq=monthly;byday=-1fr;bymonthday=-1'), 'FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO;BYMONTHDAY=-1;COUNT=4'), 'FREQ=MONTHLY;BYDAY=2MO;BYMONTHDAY=-1;COUNT=4');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1;COUNT=10000'), 'FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1;COUNT=9999');
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=MO;BYMONTHDAY=-1');
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=-1');
   assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO,FR;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=-1');
@@ -159,6 +159,20 @@ test('toLocalRRule: beside a weekday with a position the day of the month goes (
   assert.equal(toLocalRRule('FREQ=DAILY;COUNT=10000'), 'FREQ=DAILY;COUNT=9999');
   assert.equal(toLocalRRule('FREQ=DAILY;COUNT=0;UNTIL=20261231'), 'FREQ=DAILY;UNTIL=20261231');
   assert.equal(toLocalRRule('FREQ=DAILY;COUNT=10000;UNTIL=20261231'), 'FREQ=DAILY;COUNT=9999');
+});
+
+test('an imported rule names the dates its source names, also after a cut (#3921)', async () => {
+  const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
+  const { truncateRuleBefore } = await import('../public/utils/recurrence-scope.ts');
+  const { RRULE_RE } = await import('../server/api/formats.ts');
+  const rule = String(toLocalRRule('FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1'));
+  const days = (/** @type {string} */ r) => expandRecurringEvents(
+    [{ id: 1, title: 'x', start_datetime: '2026-07-31', end_datetime: null, all_day: 1, recurrence_rule: r, tzid: null }], '2026-07-01', '2027-12-31',
+  ).map((/** @type {any} */ e) => String(e.start_datetime).slice(0, 10));
+  assert.deepEqual(days(rule), ['2026-07-31', '2027-04-30', '2027-12-31']);
+  const cut = String(truncateRuleBefore(rule, '2027-12-31'));
+  assert.ok(RRULE_RE.test(cut), cut);
+  assert.deepEqual(days(cut), ['2026-07-31', '2027-04-30']);
 });
 
 test('toLocalRRule: keeps BYMONTHDAY=-1, drops every other value (#960)', () => {

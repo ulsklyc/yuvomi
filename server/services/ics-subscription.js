@@ -461,9 +461,9 @@ function toLocalRRule(raw) {
   // seit "am letzten Tag des Monats" darstellbar ist, gehoert es dazu. Ohne
   // diese Zeile kaeme eine importierte Monatsletzten-Serie als blosses
   // `FREQ=MONTHLY` an und liefe danach auf dem Tag ihres Startdatums.
-  // Beside a weekday with a position the day goes, like every other value of it: the validator takes
-  // only one of the two (#3921), and the weekday alone still hits every date the source rule names.
-  if (!nth && freq === 'MONTHLY' && String(parts.BYMONTHDAY ?? '').trim() === '-1') rule += ';BYMONTHDAY=-1';
+  // Beside a weekday the two limit each other (RFC 5545), and that is how the engine computes them:
+  // "the last Friday, where it is the last day of the month". Dropping one would add dates (#3921).
+  if (freq === 'MONTHLY' && String(parts.BYMONTHDAY ?? '').trim() === '-1') rule += ';BYMONTHDAY=-1';
   const count = parts.COUNT ? parseInt(parts.COUNT, 10) : null;
   if (Number.isInteger(count) && count > 0) {
     // The validator takes four digits; a longer count would leave a rule that cannot be cut (#3921).
