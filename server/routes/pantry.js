@@ -387,8 +387,9 @@ function requireShoppingRead(req, res, next) {
 // --------------------------------------------------------
 /**
  * The day a ticked shopping item was bought, as the household counts it (#2883).
- * `updated_at` is when it was ticked off, or a later edit: never before the
- * purchase, and closer to it than the day it is put away.
+ * `updated_at` is when it was ticked off, or the last later change to the row:
+ * an edit, but also sorting or renaming its category. The day can then be too
+ * late, at most the day it is put away; the tick itself is not stored.
  * @param {{ updated_at: string }} source
  * @param {string} zone
  * @param {string} today
