@@ -26,6 +26,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { useLivePublic } from './live-public-loader.js';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
@@ -59,13 +60,11 @@ function addDays(key, days) {
 }
 
 /**
- * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.ts
- * importiert `/shared/date.ts` als Browser-Wurzelpfad und laesst sich in Node
- * nicht laden. Diese Suite prueft deshalb den konkreten Wert; dass Client und
- * Server DIESELBE Zahl meinen, haelt der Guard in test/test-frontend-audit.js
- * ("der Vorlauf der Ablauferinnerung ist die Schwelle des Chips") zusammen.
+ * Der Vorlauf ist die Zahl, die den Chip in der Liste faerbt: sie kommt aus dem
+ * Client. Meldet der Server an einem anderen Tag, ist in der Liste nichts markiert.
  */
-const EXPIRY_SOON_DAYS = 7;
+useLivePublic();
+const { EXPIRY_SOON_DAYS } = await import('../public/utils/pantry-status.ts');
 
 const A = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a','A','x','member')").run().lastInsertRowid;
 
