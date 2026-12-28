@@ -423,3 +423,20 @@ test('R22 D9: ein Konto beginnt mit der Lead-Kachel: Masse und Toenung aus Token
     }
   });
 });
+
+// `Math.max(6, pct)` gab jeder Kategorie unter 6 % denselben Balken: 234,98 und 25,00 Euro sahen gleich aus.
+test('ein Kategoriebalken bleibt proportional: kein Boden im Anteil, der Zwerg bleibt als Laenge sichtbar, die Null fehlt', async () => {
+  const entries = [1000, 20, 2, 0].map((amount, i) => entryRow({ id: 900 + i, amount: -amount, category: `K${i}`, title: `B${i}` }));
+  await withBudget({ tab: 'budget', entries }, (page) => {
+    const rows = alle(page, '.budget-chart-block .budget-bar-row');
+    const at = (/** @type {number} */ i) => {
+      const row = rows.find((r) => String(r.textContent).includes(`K${i}`));
+      const fill = /** @type {FakeEl} */ (row?.querySelector('.budget-bar-row__fill'));
+      const track = /** @type {FakeEl} */ (fill?.parentElement);
+      return fill && { scale: Number(/--bar-scale:([\d.]+)/.exec(String(fill.getAttribute('style')))?.[1]), least: css.value(track, 'min-inline-size', { env: DESKTOP, state: new Map(), pseudo: 'after' }) };
+    };
+    assert.deepEqual([0, 1, 2].map((i) => at(i)?.scale), [1, 0.02, 0.002]);
+    assert.match(String(at(2)?.least), /^calc\(1 \* /, 'sichtbar als Laenge');
+    assert.equal(at(3), undefined, 'eine Null bekommt keinen Balken');
+  });
+});

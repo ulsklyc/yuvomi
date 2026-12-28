@@ -13,7 +13,7 @@ import {
 import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
-import { eventEndsBeforeStart } from '../event-interval.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../event-interval.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
@@ -25,9 +25,13 @@ import {
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
 /** The end rule of POST and PUT /calendar (event-interval.ts), for one occurrence or the rest of a series (#4051).
- * @param {any} values @param {string} zone */
-export function assertValidEffectiveInterval(values, zone) {
+ * As in PUT it is checked only when the times change: what was stored with its end before its start can still be renamed.
+ * @param {any} values @param {any} previous the times before this write @param {string} zone */
+export function assertValidEffectiveInterval(values, previous, zone) {
   if (!values.end_datetime) return;
+  const times = (/** @type {any} */ row) => [Boolean(row.all_day), ...[row.start_datetime, row.end_datetime]
+    .map((value) => comparableEventTime(value, Boolean(row.all_day), zone))].join();
+  if (times(values) === times(previous)) return;
   const start = wallTimeMs(values.start_datetime);
   const end = wallTimeMs(values.end_datetime);
   if (!Number.isFinite(start) || !Number.isFinite(end)
@@ -398,7 +402,7 @@ export function upsertOccurrenceOverride(database, {
     const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
     const { master, base, forms, existing } = slot;
     const materialized = materializeScalarChanges(slot.current, changes);
-    assertValidEffectiveInterval(materialized, householdTimeZone(database));
+    assertValidEffectiveInterval(materialized, slot.current, householdTimeZone(database));
     const people = effectiveAssignmentState(database, slot, assignments);
     const files = effectiveAttachmentState(slot, attachment, createAttachment);
     const remindersWereOwned = slot.existingFields.includes('reminders');

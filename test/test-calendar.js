@@ -8,6 +8,7 @@
 import { readdirSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, select, splitTop } from './css-cascade.js';
+import { contrastRatio } from '../public/utils/contrast.ts';
 import { moved, motionCss, runOf } from './css-motion.js';
 import { eachRule } from './css-rules.js';
 import { appCss, freshCss, live, within } from './drawn-app.js';
@@ -1124,6 +1125,18 @@ const toolbarPage = (classes = '', opts = {}) => inPage('', { toolbar:
 const splitTracks = (value) => String(value).split(/\s+(?![^()]*\))/);
 /** Die Monatszelle eines Tages. @param {any} tree @param {string} date */
 const dayCell = (tree, date) => elementOf(tree, `.month-day[data-date="${date}"]`);
+
+test('Feiertage lesen sich auf jeder gewaehlten Farbe, in Monat, Woche und Tag', () => {
+  for (const color of ['#7c3aed', '#fde047', '#808080']) {
+    const holidays = [{ ...RICH.holidays[0], color }];
+    for (const [page, selector] of /** @type {[any, string][]} */ ([[monthPage(false, { holidays }), '.month-day__holiday'], [weekPage({ holidays }), '.allday-holiday'], [dayPage({ holidays }), '.allday-holiday']])) {
+      const chip = elementOf(page, selector);
+      const ink = String(styleOf(chip, 'color'));
+      const ratio = contrastRatio(ink, color);
+      assert(ratio >= 4.5, `${selector}: ${ink} auf ${color} ist ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
 
 test('Wochenraster: Kopf, Ganztagszeile und Stunden verwenden dieselbe Zeitspaltenbreite', () => {
   for (const [env, phone] of /** @type {[any, boolean][]} */ ([[WIDE, false], [NARROW, true]])) {

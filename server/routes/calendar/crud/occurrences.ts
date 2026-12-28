@@ -458,7 +458,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const { values: validated } = mutation;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       const errors = vAttachment.error ? [...mutation.errors, vAttachment.error] : mutation.errors;
       if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -594,7 +594,7 @@ function registerFollowingUpdateRoute(router: any) {
       const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       const errors = [
         ...mutation.errors,
         ...[vCaldav, vGoogle, vOutlook, vAttachment].filter(Boolean),

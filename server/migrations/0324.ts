@@ -3,7 +3,7 @@
 // The trigger is rebuilt from its own text with this one comparison more.
 
 export default {
-  version: 323,
+  version: 324,
   description: 'Calendar events: marker display flag (#2501), told to live updates',
   up(db: import('../authorize/index.ts').Database) {
     const cols = db.prepare('PRAGMA table_info(calendar_events)').all() as { name: string }[];

@@ -291,7 +291,7 @@ function registerEventCreateRoute(router: any) {
       const vAssigned = validateOccurrenceAssignments(db.get(), req.body.assigned_to);
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Schreiben (#2810); bis dahin warf parseAttachment, und es wurde 500.
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       // Die Form (Text, bei Beschreibung und Ort auch null) prueft das Schema
       // davor (CalendarEventCreateInput, #2810); `str()` prueft den Inhalt.
       const checks = [vTitle, vDesc, vStart, vEnd, vColor, vLoc, vRrule, vCaldav, vGoogle, vOutlook, vLocalCalendar, vAssigned, vAttachment];
@@ -527,7 +527,7 @@ function eventUpdateInput(req: any, database: any): EventUpdateInput {
     && req.body.attachment_data.trim() !== '';
   const removalRequested = req.body.remove_attachment === true
     || (attachmentDataProvided && req.body.attachment_data === null);
-  const vAttachment = parseAttachment(req.body.attachment_data);
+  const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
   return {
     req, database, id, rights, title, description, all_day, colorVal, recurrence_rule,
     replacementRequested, removalRequested, vAttachment,
