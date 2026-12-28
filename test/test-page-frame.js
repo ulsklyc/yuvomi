@@ -12,7 +12,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DESKTOP, PHONE, hasState, parseHtml, px } from './css-cascade.js';
+import { DESKTOP, PHONE, at, hasState, parseHtml, px } from './css-cascade.js';
 import { appCss, candidates, flat, live, masters, nameOf, snapshot, within } from './drawn-app.js';
 import { COMPOSITION_PENDING } from './composition-pending.js';
 import { markupOf as litMarkup } from './lit-markup.js';
@@ -167,6 +167,8 @@ test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it
   assert.ok(framed.size >= 18, `reach: ${framed.size} pages`);
   const bare = new Set(DRAWN.filter((m) => !framed.has(m.page) && !BEFORE_SHELL.test(m.page)).map((m) => m.page.replace(/^settings-.*/, 'settings')));
   assert.deepEqual([...bare].sort(), [...COMPOSITION_PENDING], 'a page behind the shell without a frame, or a migrated one still on the list');
+  // The comparison alone would let the list grow with the page. Lower the number when a page moves (PAGE-011).
+  assert.equal(COMPOSITION_PENDING.length, 3, `PAGE-011: ${COMPOSITION_PENDING.length} pages without a frame`);
   /** @type {Set<string>} */
   const wrong = new Set();
   let panels = 0;
@@ -194,7 +196,7 @@ test('PAGE-003/-006: the page root, its body and the blocks on it take the width
     // Parts inside a block (a chip, an avatar) keep their own width; a bleed section goes out by contract (PAGE-002/-004).
     const measured = [root, ...root.children, ...(body?.children ?? []), ...root.querySelectorAll('.metric-grid')].filter((el) => !['page-section--bleed', 'sr-only', 'page-fab'].some((name) => el.classList.contains(name)));
     blocks += measured.length;
-    for (const base of [PHONE, DESKTOP]) {
+    for (const base of [PHONE, at(PHONE, { width: 820 }), DESKTOP]) {
       const env = within(css, base);
       const state = snapshot();
       const measure = String(css.value(root, '--page-measure', { env, state }));

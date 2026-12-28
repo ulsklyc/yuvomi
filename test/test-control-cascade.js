@@ -20,6 +20,7 @@ import { withOverview, withStage } from './overview-harness/index.js';
 import { MODULE_ICON, moduleIconHTML } from '../public/nav-icons.ts';
 import { cardEmptyRowHtml } from '../public/utils/empty-state.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
+import { TOAST_SURFACES } from '../public/utils/toast-surface.ts';
 
 /** @typedef {Awaited<ReturnType<typeof masters>>[number]} Master */
 /** @typedef {typeof PHONE} Env */
@@ -632,7 +633,7 @@ test('das aktive Segment ist ueberall dieselbe Pille: Flaeche, Schatten und Tint
       if (text && !/^color-mix\(in srgb, .+ 70%, .+\)$/.test(val(css, el, 'color', env) ?? '')) halves.add(`${m.page}: ${nameOf(el)} ohne Tinte`);
     }
     // Der Vollton gehoert dem Filter-Chip, nicht dem Umschalter.
-    for (const el of m.root.querySelectorAll('.segmented__item.is-active, .sub-tab--active')) {
+    for (const el of m.root.querySelectorAll('.segmented__item.is-active, .sub-tab--active, .list-tab--active')) {
       if (val(css, el, 'color', env) === token('--color-ink-on-vivid')) filled.add(`${m.page}: ${nameOf(el)}`);
     }
   }
@@ -706,6 +707,14 @@ test('Aufgaben: der Mehr-Knopf der Zeile steht auf jedem Geraet, und der einer T
   for (const { css, els } of actions) for (const el of els) assert.ok(px(val(css, el, 'min-height', PHONE)) >= 44, nameOf(el));
 });
 
+test('die Shell traegt die beiden Live-Regionen der Meldungen, hoeflich und dringend', async () => {
+  // Der Toast selbst hat bewusst keine Rolle (test:toast-show): ohne diese beiden sagt ihn kein Screenreader an.
+  await withShell({ width: 390 }, ({ $ }) => {
+    const regions = Object.entries(TOAST_SURFACES).map(([kind, id]) => [kind, $(`#${id}`)?.getAttribute('aria-live')]);
+    assert.deepEqual(regions, [['polite', 'polite'], ['assertive', 'assertive']]);
+  });
+});
+
 // ------------------------------------------------------------------
 // Die Wand
 // ------------------------------------------------------------------
@@ -722,7 +731,7 @@ test('Wand: Groessen haengen an der knappen Seite, und hochkant traegt eine Zeil
     // vh wuechse hochkant mit der langen Seite. Nur die ganze Bildschirmhoehe ist keine Skala.
     /** @param {El} root */
     const scaled = (root) => tall.flatMap((prop) => candidates(css, /** @type {any} */ (root), prop, HEIGHT)
-      .filter((el) => !(/^(?:min-|max-)?height$/.test(prop) && /^100[ds]?vh$/.test(val(css, /** @type {El} */ (el), prop, DESKTOP) ?? '')))
+      .filter((el) => !(/^(?:min-|max-)?height$/.test(prop) && /^100[ds]vh$/.test(val(css, /** @type {El} */ (el), prop, DESKTOP) ?? '')))
       .map((el) => `${nameOf(el)} ${prop}`));
     assert.deepEqual(scaled(wall), [], state);
     // Was dieser Zustand nicht zeigt (Haken, Fehler, Zeilentoene): jede Wandklasse des Blatts einmal, in der Wand gebaut.

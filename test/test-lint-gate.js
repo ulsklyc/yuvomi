@@ -5,7 +5,8 @@
  *          (relative to the workspace), with the `!` of production mode; a glob or a negated
  *          pattern is no file name. `--rename <old> <new>` moves the keys of a renamed file in
  *          the baseline and the reasons, count for count, and refuses everything that is no plain
- *          rename. In a file of its own: test/test-lint-baseline.js stands at its line limit.
+ *          rename. Also TX-ASYNC-FN over an overloaded function (#3979). In a file of its own:
+ *          test/test-lint-baseline.js stands at its line limit.
  * Run:     npm run test:lint-baseline
  */
 
@@ -13,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { baselineOf, project, run } from './lint-harness.js';
+import { baselineOf, markedFixture, project, run } from './lint-harness.js';
 
 const NONE = 'export function f(db) { return db; }\n';
 const UTC = 'oxlint/no-restricted-syntax/UTC-DAY-KEY';
@@ -128,4 +129,10 @@ test('--rename takes a change of upper and lower case, also where the disk does 
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(baselineOf(dir), { [`server/X.js\t${UTC}`]: 1 });
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('an async overload passed by name to withTx() is reported at the argument, a synchronous one is not (#3979)', () => {
+  const { marked, found } = markedFixture('tx-overload', 'tx-overload', 'TX-ASYNC-FN');
+  assert.equal(marked.length, 1);
+  assert.deepEqual(found, marked);
 });

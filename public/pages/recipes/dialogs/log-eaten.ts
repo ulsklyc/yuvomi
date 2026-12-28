@@ -60,6 +60,11 @@ async function loadPeople(meId: number | null, meName: string | null): Promise<{
   return { people, loadFailed };
 }
 
+/** Ein gespiegeltes Rezept laesst sich hier nicht bearbeiten: der Weg fuehrt zur Quelle (#1329). */
+const needsServings = (recipe: Recipe) => (recipe.source === 'native'
+  ? t('recipes.logNeedsServings')
+  : t('recipes.logNeedsServingsSource', { provider: t(recipe.source === 'tandoor' ? 'recipes.sourceTandoor' : 'recipes.sourceMealie') }));
+
 /**
  * "Als gegessen erfassen" (#1327): wie viele Portionen, fuer wen, an welchem
  * Tag zu welcher Mahlzeit. Gerechnet wird auf dem Server
@@ -70,10 +75,7 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   if (!mayLogRecipe()) return;
   // Ohne Portionenzahl wird gefragt, nichts angenommen.
   if (!recipe.servings) {
-    // Ein gespiegeltes Rezept laesst sich hier nicht bearbeiten: der Weg fuehrt zur Quelle (#1329).
-    showToast(recipe.source === 'native'
-      ? t('recipes.logNeedsServings')
-      : t('recipes.logNeedsServingsSource', { provider: t(recipe.source === 'tandoor' ? 'recipes.sourceTandoor' : 'recipes.sourceMealie') }), 'warning');
+    showToast(needsServings(recipe), 'warning');
     return;
   }
   const owner = recipesMod._container;
@@ -160,6 +162,11 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
           showToast(t('recipes.logSuccess', { name: recipe.title }), 'success');
         } catch (err) {
           confirmBtn.disabled = false;
+          // Die Quelle hat die Portionen gestrichen, waehrend der Dialog offen war.
+          if (recipe.source !== 'native' && (err as { data?: { reason?: string } }).data?.reason === 'health_nutrition_recipe_no_servings') {
+            showToast(needsServings(recipe), 'danger');
+            return;
+          }
           reportError(err, { owner, dialog, recipeId: recipe.id });
         }
       });

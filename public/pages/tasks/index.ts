@@ -25,7 +25,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, refreshTaskList } from './data.ts';
+import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, orderSaved, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -342,6 +342,9 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
   // Daten laden (Filter-State aus vorheriger Session berücksichtigen)
   try {
+    // Back on the page while a move of the last visit is still being saved: an answer from before it
+    // would show the old order, and the next move would send that one (#3930).
+    if (taskState.orderRuns.size) await orderSaved();
     const [tasksData, metaData, preferencesData, displayPeople] = await Promise.all([
       api.get(`/tasks${taskQuery()}`),
       api.getWithSource('/tasks/meta/options'),
