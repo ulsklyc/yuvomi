@@ -260,8 +260,8 @@ whose JSDoc tags it `public`, `beta` or `alias`; such a tag counts like a disabl
 file): a comment block under `public/styles/` that only records what used to be there ("removed",
 "Hier stand", and the other words at `TOMBSTONE` in the script). Their number only sinks; say what
 a rule does, not what it replaced. A stylesheet that is split or renamed takes its tombstone keys
-along like any other key (see below): the counts move to the new paths by hand, split across the
-files where the blocks land, and their sum does not rise. In the same job zizmor
+along like any other key (see below): after a split the counts are divided across the files where
+the blocks land, and their sum does not rise. In the same job zizmor
 audits `.github/`; a finding that stays is listed in `.github/zizmor.yml` with its reason, per file
 and audit. actionlint checks the workflow syntax there as well.
 Each pattern rule (a tag such as `TX-DRIVER`, the start of its message) is an oxlint rule of its
@@ -283,8 +283,10 @@ fixes findings runs `node scripts/check-lint-baseline.ts --update`, which only l
 rules themselves are tested on the fixture `test/fixtures/lint/` (`npm run test:lint-baseline`).
 An `eslint-disable` or `oxlint-disable` comment counts as a finding of its own (`directive/disable`),
 so a suppression needs the same review as the finding it hides; one without a rule list or one that
-names `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard finding. A file that is renamed or split takes its keys
-along by hand: move them to the new path in `lint-baseline.json` with the same or lower counts.
+names `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard finding. A file that is renamed takes
+its keys along with `node scripts/check-lint-baseline.ts --rename <old> <new>`, which moves them in
+`lint-baseline.json` and `lint-baseline-reasons.json` and never raises a count; for a file that is
+split, move them by hand to the new paths with the same or lower counts in total.
 
 The `ERROR-TEXT` rule (no text of an exception in a response, see [Backend](#backend)), the
 `RIGHTS-SQL` rule (a write, never a read), the `RIGHTS-ROW` rule (a write filter or data

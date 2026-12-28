@@ -2341,6 +2341,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
     /const settledAt\s*=\s*new Map(?:<[^(]*>)?\(/,       // Bestaetigungszeit je Eintrag
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
+    /\bstartLiveRefresh\(/,                  // laedt von selbst neu (#2994): eine Kopie waere kein neuer Stand
   ];
 
   const sw = read('../public/sw.js');
@@ -23065,7 +23066,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
     const arg = call[1];
     const decl = src.lastIndexOf(`const ${arg} = householdToday();`, call.index);
     assert.ok(decl > 0, `${arg} ist nicht vor dem Ladepunkt festgehalten`);
-    assert.match(src.slice(decl, call.index), /api\.get\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
+    assert.match(src.slice(decl, call.index), /api\.get(?:WithSource)?\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
   }
   // Der Filterwechsel holt nur /dashboard und reicht Erinnerungen und
   // Dienstplan vom alten Stand weiter - das ist kein frischer Stand, sonst

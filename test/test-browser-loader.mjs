@@ -395,7 +395,7 @@ const STUBS = {
     export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
   `,
   '/components/modal/dirty.ts': `
-    export const refreshDirtySnapshot = () => {};
+    export const refreshDirtySnapshot = () => { globalThis.__refreshDirtySnapshot?.(); };
   `,
   '/components/modal/lifecycle.ts': `
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
