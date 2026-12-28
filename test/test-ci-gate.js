@@ -107,6 +107,7 @@ test('renderer-browser faehrt jede Suite, auch nach einer roten, und ist dann ro
 test('main-Laeufe teilen eine Gruppe und laufen zu Ende, ein PR bricht seinen ueberholten Lauf ab, ein Lauf von Hand steht fuer sich', () => {
   const block = /^concurrency:\n {2}group: ci-\$\{\{ (.+) \}\}\n {2}cancel-in-progress: \$\{\{ (.+) \}\}\n(?! )/m.exec(source);
   assert.ok(block, 'der Block concurrency hat genau group und cancel-in-progress');
+  for (const expression of block.slice(1)) assert.doesNotMatch(expression, /"|===|!==|\?/, 'das kennt JavaScript, Actions nicht: der Workflow waere ungueltig');
   /** @param {{ event_name: string, run_id: number, event?: object }} github */
   const evaluate = (github) => block.slice(1).map((expression) => runInNewContext(expression, {
     github: { event: {}, ...github },
