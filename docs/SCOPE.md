@@ -203,7 +203,7 @@ deletions cannot be learned at all. Tracked as #1002.
   statement about their own thing and not a fact about a product, and so are a daily target
   per person and a meal somebody logs. Those are agreed and ticketed (#1326 to #1329): the
   daily target and the logged intake shipped in v2.69.0 (#1326), the values per portion on a
-  recipe are built (#1327) and a recipe mirrored from Mealie brings its own (#1329), #1328 is
+  recipe are built (#1327) and a recipe mirrored from Mealie brings its own (#1329); #1328 is
   not yet built. They carry a fixed set of eight values: the seven the EU requires on a
   package, plus fibre. What stays declined is the step
   between them, deriving a total from what the ingredients *are*, which is the catalogue
@@ -368,7 +368,7 @@ argument.
   ([CONTRIBUTING.md](../CONTRIBUTING.md#what-a-human-guarantees)); two automated reviewers
   comment on every pull request and merge nothing. A required second approval with one person
   holding the key would be theatre. *Opens with:* the same second maintainer.
-- **No translation platform.** The 27 locales live in the repository as JSON, and a guard
+- **No translation platform.** The 28 locales live in the repository as JSON, and a guard
   (`test:i18n-translated`) refuses a locale that regresses toward untranslated English. A hosted
   platform would not run that guard, so a pull request from it could turn a translated file back
   into a copy of the reference without anyone seeing it. Translations arrive as pull requests

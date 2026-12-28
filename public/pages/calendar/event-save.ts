@@ -473,7 +473,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     state.events.sort((a, b) => String(a.start_datetime).localeCompare(String(b.start_datetime)));
 
     closeModal({ force: true, context: dialog });
-    if (hosted) calHooks.renderView!();
+    if (hosted) calHooks.renderView!({ endSearch: true });
     else await notifyAwayChanged();
     showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
   } catch (err) {

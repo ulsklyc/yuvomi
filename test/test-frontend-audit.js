@@ -539,7 +539,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // ihrer Medikamente - sonst spielte eine spaetere Bedarfsdosis die alte Antwort ab.
   for (const loader of ['loadMeds', 'loadOverview']) {
     const body = fn(loader);
-    assert.match(body, /^async function \w+\(\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
+    assert.match(body, /^async function \w+\([^)]*\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
     assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*$/, `${loader}: klaert am Ende`);
   }
 });
@@ -21156,7 +21156,7 @@ const ALIAS_PENDING = new Set([
   '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.ts',
   '../public/components/tag-manager.ts',
   // The two fields of a comment: always .input, unseen while the component set className.
-  '../public/components/task-detail/comments.ts',
+  '../public/components/comments/thread.ts',
 ]);
 
 test('R17 E6: Dialog-Markup traegt `.form-label`/`.form-input`, nicht die Alias-Klassen', () => {
