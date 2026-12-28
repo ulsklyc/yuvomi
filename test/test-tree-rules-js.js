@@ -14,7 +14,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { appSources } from './app-sources.js';
 import { useLivePublic } from './live-public-loader.js';
 import { withStage } from './overview-harness/stage.js';
@@ -38,9 +39,9 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
 // without a route lands on the nearest ancestor, and the message is about something else.
 test('every address a push message names is a route', async () => {
   const routes = new Set(await withStage({}, async () => (await import('../public/shell/router/routes.ts')).allRoutes().map((r) => r.path)));
-  const dir = new URL('../server/services/', import.meta.url);
-  const targets = readdirSync(dir).filter((file) => /\.(js|ts)$/.test(file)).flatMap((file) => [...readFileSync(new URL(file, dir), 'utf8')
+  const root = fileURLToPath(new URL('../server/services/', import.meta.url));
+  const targets = appSources({ root }).flatMap((file) => [...readFileSync(join(root, file), 'utf8')
     .matchAll(/\burl:\s*['"`](\/[^'"`?#$]*)/g)].map((m) => ({ file, path: m[1] })));
-  assert.ok(targets.length >= 18, `only ${targets.length} addresses read - the pattern no longer finds them`);
+  assert.ok(targets.length >= 21, `only ${targets.length} addresses read - the pattern no longer finds them`);
   assert.deepEqual(targets.filter(({ path }) => !routes.has(path)), [], 'an address no route answers');
 });

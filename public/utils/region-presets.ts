@@ -52,6 +52,7 @@ export const REGION_PRESETS: Record<string, RegionPreset> = {
   'en-SG': { currency: 'SGD', date_format: 'dmy_slash', time_format: '12h' },
   'fil-PH': { currency: 'PHP', date_format: 'mdy', time_format: '12h' },
   'es-ES': { currency: 'EUR', date_format: 'dmy_slash', time_format: '24h' },
+  'ca-ES': { currency: 'EUR', date_format: 'dmy_slash', time_format: '24h' },
   'es-CL': { currency: 'CLP', date_format: 'dmy_slash', time_format: '24h' },
   // America: all sovereign states of North, Central and South America plus the Caribbean.
   // Date and time formats come from the CLDR defaults of the respective locale,

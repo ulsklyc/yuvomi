@@ -23,12 +23,16 @@ const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
 const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
+const { litDocument } = await import('./lit-document.mjs');
 const { fmtLocation: realFmtLocation } = await import('../public/utils/html.ts');
 
-// Der Kalender-Chip der Leseansicht wird als Knoten gebaut.
+// Der Kalender-Chip der Leseansicht wird als Knoten gebaut; der Kommentar-Thread
+// (#3799) zeichnet mit lit-html in das Dokument von lit-html.
 globalThis.document = globalThis.document ?? /** @type {any} */ ({
   createElement: () => ({ style: { setProperty() {} }, dataset: {}, append() {}, appendChild() {}, setAttribute() {} }),
   createTextNode: (/** @type {string} */ text) => text,
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
 });
 
 // Der Loader stubt utils/html.ts; hier gilt die eine Regel, auf die es ankommt.

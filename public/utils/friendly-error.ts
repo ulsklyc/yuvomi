@@ -470,6 +470,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Einzelausnahme ohne Praefix (invalid_recurrence_id ...) liest die Seite
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
+  ['calendar_comment_not_found', 'tasks.errorCommentGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
   // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
   // dort in einem Objekt, einzeln loescht der Server es nicht.
@@ -759,6 +760,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipe_providers_account_not_found',
   'calendar_calendar_not_found',
   'calendar_event_not_found',
+  'calendar_comment_not_found',
   'calendar_selected_calendar_not_found',
   'calendar_subscription_not_found',
   'caldav_account_not_found',

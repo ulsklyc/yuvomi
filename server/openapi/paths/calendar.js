@@ -23,6 +23,8 @@ const SUBSCRIPTION_NOT_FOUND = apiError('Subscription not found (reason `calenda
 const SUBSCRIPTION_NOT_YOURS = apiError('The subscription belongs to another member: only its creator or an admin may change it.');
 const CALENDAR_NOT_FOUND = apiError('Local calendar not found (reason `calendar_calendar_not_found`).');
 const EVENT_NOT_FOUND = apiError('Calendar event not found (reason `calendar_event_not_found`).');
+const COMMENT_NOT_FOUND = apiError('The event or the comment does not exist or is not visible to the caller.');
+const NOT_THE_AUTHOR = apiError('The caller did not write the comment (deleting it is also open to an administrator), or may only read the calendar.');
 
 // The provider routes (#2810, group 10b). An operation without path, query or
 // body keeps its answers without the 400 of the check.
@@ -625,6 +627,14 @@ function calendarEventPaths() {
         },
       }),
     },
+    '/api/v1/calendar/{id}/comments': {
+      get: op({ summary: 'List comments on a calendar event', tag: 'Calendar', params: [idParam()], responses: answers({ ...OK, 404: EVENT_NOT_FOUND }), description: 'Oldest first. Anyone who may see the event may read its comments. The comments of a recurring event belong to the whole series; only those stored on a row the caller sees are listed. A paired display reads under the wall rule.' }),
+      post: op({ summary: 'Comment on a calendar event', tag: 'Calendar', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/EventCommentInput'), responses: answers({ 201: { description: 'Comment created' }, 403: FORBIDDEN, 404: EVENT_NOT_FOUND }), description: 'Body: { comment }. `@Name` mentions are read from the text and push-notify the mentioned members that may see the event. Nothing is written to a synced calendar.' }),
+    },
+    '/api/v1/calendar/{id}/comments/{commentId}': {
+      patch: op({ summary: 'Edit an event comment', tag: 'Calendar', params: [idParam(), idParam('commentId', 'Comment ID')], stateChanging: true, requestBody: jsonBody('#/components/schemas/EventCommentInput'), responses: answers({ ...OK, 403: NOT_THE_AUTHOR, 404: COMMENT_NOT_FOUND }), description: 'Body: { comment }. The author only; sets updated_at.' }),
+      delete: op({ summary: 'Delete an event comment', tag: 'Calendar', params: [idParam(), idParam('commentId', 'Comment ID')], stateChanging: true, responses: answers({ ...OK, 403: NOT_THE_AUTHOR, 404: COMMENT_NOT_FOUND }), description: 'The author, or an admin moderating.' }),
+    },
     '/api/v1/calendar/{id}': {
       get: op({
         summary: 'Get calendar event',
@@ -824,6 +834,11 @@ const CASE_REASONS = {
     patch: `${ASSIGNEE_REASONS}, \`reminder_list_assignee_not_tasks\` (400, default assignees for a list mapped to shopping), ${CALDAV_ACCOUNT_GONE}, \`caldav_reminder_list_not_found\` (404, no reminder list with this URL belongs to this account)`,
   },
   '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}` },
+  '/api/v1/calendar/{id}/comments': { get: EVENT_GONE, post: EVENT_GONE },
+  '/api/v1/calendar/{id}/comments/{commentId}': {
+    patch: `${EVENT_GONE}, \`calendar_comment_not_found\` (404, the comment is not there - deleted in the meantime)`,
+    delete: `${EVENT_GONE}, \`calendar_comment_not_found\` (404, the comment is not there - deleted in the meantime)`,
+  },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
     put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
