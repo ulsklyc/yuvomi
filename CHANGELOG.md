@@ -189,9 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **Estimated prices follow the purchase history** (#3280). Recording, correcting or taking back a
-  purchase now updates the estimate and the totals on every open shopping list that has an item of
-  the same name without a price, including another row of the list you are editing.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
