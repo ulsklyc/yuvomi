@@ -186,7 +186,7 @@ test('fixture: one row of each kind exists', () => {
   }
 });
 
-test('every route of the health router carries validateRequest(): 87', () => {
+test('every route of the health router carries validateRequest(): 88', () => {
   let routes = 0;
   let checked = 0;
   for (const layer of /** @type {any} */ (healthRouter).stack) {
@@ -196,8 +196,8 @@ test('every route of the health router carries validateRequest(): 87', () => {
       if (inner.route.stack.some((/** @type {any} */ l) => l.name === 'validateRequestMiddleware')) checked++;
     }
   }
-  assert.equal(routes, 87);
-  assert.equal(checked, 87);
+  assert.equal(routes, 88);
+  assert.equal(checked, 88);
 });
 
 // ---------------------------------------------------------------------------

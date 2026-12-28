@@ -77,6 +77,8 @@
 @media (max-width: 639px) {
   html[data-large-text] .cal-when:not(.cal-when--dates) {
     grid-template-columns: max-content minmax(0, 1fr);
+    /* The cell beside a time stays empty: with an error, `dense` put "To" there. */
+    grid-auto-flow: row;
   }
 
   html[data-large-text] .cal-when:not(.cal-when--dates) > yuvomi-datepicker[type="time"] {
