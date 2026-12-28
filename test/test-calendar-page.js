@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './read-source.js';
 import { TODAY, eventRow, withCalendar } from './calendar-harness.js';
 import { until } from './overview-harness/stage.js';
 

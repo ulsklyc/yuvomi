@@ -1769,8 +1769,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 3.1875px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -1795,6 +1797,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -2788,8 +2793,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 3.1875px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2814,6 +2821,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -2868,8 +2878,10 @@ main#component-root
                       text-overflow: ellipsis
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2894,6 +2906,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -3017,8 +3032,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 3.1875px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3043,6 +3060,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3124,8 +3144,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3150,6 +3172,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3180,8 +3205,10 @@ main#component-root
                       text-overflow: ellipsis
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3206,6 +3233,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3287,8 +3317,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3313,6 +3345,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3394,8 +3429,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3420,6 +3457,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3497,8 +3537,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 6.375px
+                margin-bottom: 3.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3523,6 +3565,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
