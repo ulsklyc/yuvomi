@@ -564,7 +564,7 @@ await (async () => {
 
       // Kommentare gehoeren der Serie (#3799): der Trigger auf calendar_events
       // nimmt sie mit der Zeile weg, an der sie zufaellig haengen.
-      const READER = { userId: 1, role: 'admin' };
+      const READER = { userId: 1, wall: false };
       const commentOn = (/** @type {any} */ row, /** @type {string} */ text) => syncDb.prepare(
         "INSERT INTO comments (entity_type, entity_id, user_id, comment) VALUES ('calendar_event', ?, 1, ?)"
       ).run(row, text);
