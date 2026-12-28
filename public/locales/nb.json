@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "Ikke betalt ennå",
         "historyChoice_skip": "Utelat",
         "historyExisting": "Allerede registrert",
-        "historySimilar": "Det finnes allerede en post med dette navnet på denne dagen.",
+        "historySimilar": "Det finnes allerede en tilsvarende post på eller nær denne dagen.",
         "historyConverted": "Regnet om fra {{from}} til {{to}} med dagens kurs, ikke kursen på hver dato.",
         "historyArchived": "Kontoen er arkivert: postene legges til uten konto.",
         "historyBalance": "Betalte betalinger senker saldoen på kontoen. Hvis startsaldoen allerede tar høyde for dem, justerer du den etterpå.",

@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "未払い",
         "historyChoice_skip": "追加しない",
         "historyExisting": "記録済み",
-        "historySimilar": "この日には同じ名前の項目があります。",
+        "historySimilar": "この日またはその前後に、該当する項目がすでにあります。",
         "historyConverted": "各日付のレートではなく、本日のレートで{{from}}から{{to}}に換算しています。",
         "historyArchived": "口座はアーカイブ済みです。項目は口座なしで追加されます。",
         "historyBalance": "支払い済みの分は口座の残高を減らします。開始残高にすでに反映されている場合は、追加後に開始残高を調整してください。",

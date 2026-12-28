@@ -1,9 +1,8 @@
 /**
  * Test: the question about missed payments before a subscription renews
- *       automatically (#3858, #3876)
- * Module: public/pages/subscriptions/dialogs/missed-payments.ts, subscription-save.ts
- *       and what the preview of earlier payments says about an account (#1056)
- * Module: also dialogs/earlier-payments.ts
+ *       automatically (#3858, #3876), and the dialog of the earlier payments
+ *       that follows a save (#1056)
+ * Module: public/pages/subscriptions/dialogs/missed-payments.ts, earlier-payments.ts, subscription-save.ts
  *
  * The real save handler and the real question run over the browser loader's api
  * and modal stubs; the number it names is read from the dialog it draws.
@@ -172,4 +171,35 @@ test('Earlier payments: with an account the preview says that they move its bala
   const text = (/** @type {number | null} */ account) => String(markupOf(resultMarkup(preview(account), new Map([['2025-01-15', 'paid']]), () => {})));
   assert.match(text(4), /subscriptions\.historyBalance/);
   assert.doesNotMatch(text(null), /subscriptions\.historyBalance/);
+});
+
+test('Earlier payments: the dialog follows a save, but not one whose form is no longer open', async () => {
+  const save = async (anotherOpens = false) => {
+    const panel = form({ ...FORM, '#subscription-next-date': '2030-01-15', '#subscription-cycle': 'monthly', '#subscription-interval': '1' });
+    panel.querySelector('#subscription-enabled').checked = true;
+    panel.querySelector('#subscription-add-history').checked = true;
+    /** @type {string[]} */
+    const opened = [];
+    let context = 'form';
+    const before = { api: g.__apiStub, close: g.__closeModal };
+    g.__modalContextId = () => context;
+    g.__closeModal = () => true;
+    g.__openModal = (/** @type {any} */ opts) => { opened.push(opts.title); };
+    g.__apiStub = {
+      get: async () => ({ data: { subscriptions: [], summary: null, rates: null } }),
+      post: async () => { if (anotherOpens) context = 'another-dialog'; return { data: subscription({ next_payment_date: '2030-01-15' }) }; },
+    };
+    try {
+      await page.saveSubscription(panel, null);
+      for (let i = 0; i < 8; i += 1) await new Promise((r) => setImmediate(r));
+    } finally {
+      g.__apiStub = before.api;
+      g.__closeModal = before.close;
+      delete g.__modalContextId;
+      delete g.__openModal;
+    }
+    return opened;
+  };
+  assert.deepEqual(await save(), ['subscriptions.historyTitle']);
+  assert.deepEqual(await save(true), [], 'the other dialog keeps what was typed into it');
 });

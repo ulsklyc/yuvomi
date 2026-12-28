@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "Aún sin pagar",
         "historyChoice_skip": "Omitir",
         "historyExisting": "Ya registrado",
-        "historySimilar": "Ya hay un apunte con este nombre en este día.",
+        "historySimilar": "Ya hay un apunte que coincide en este día o en uno cercano.",
         "historyConverted": "Convertido de {{from}} a {{to}} con el cambio de hoy, no con el de cada día.",
         "historyArchived": "La cuenta está archivada: los apuntes se añaden sin cuenta.",
         "historyBalance": "Los pagos realizados reducen el saldo de la cuenta. Si el saldo inicial ya los tiene en cuenta, ajústalo después.",

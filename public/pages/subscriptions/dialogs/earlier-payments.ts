@@ -62,7 +62,7 @@ function rowMarkup(row: Row, preview: Preview, choices: Map<string, Choice>, onC
   return html`
     <li class="subscription-history__row">
       <span class="subscription-history__date">${date}</span>
-      <span class="subscription-history__amount">${money(preview.amount, preview.booking_currency)}</span>
+      <span class="subscription-history__amount">${/* A recorded one may have had another price. */ row.status === 'existing' ? nothing : money(preview.amount, preview.booking_currency)}</span>
       ${row.status === 'existing'
         ? html`<span class="form-hint">${t('subscriptions.historyExisting')}</span>`
         : html`<select class="form-input subscription-history__status" aria-label="${t('subscriptions.historyStatusLabel', { date })}"

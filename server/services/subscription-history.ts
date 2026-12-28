@@ -63,10 +63,32 @@ export function pastDueDates(
 }
 
 /**
+ * The due dates that a payment recorded on another day stands for: somebody
+ * moved the next payment, or renewals went from the 31st over February to the
+ * 28th. Counted back from the next payment, the days no longer meet the recorded
+ * ones, and each of them would be offered as a payment that is missing.
+ */
+function shiftedPayments(database: Database, subscription: HistorySubscription, from: string, to: string): Set<string> {
+  const { next_payment_date: next, billing_cycle: cycle } = subscription;
+  const interval = Number(subscription.cycle_interval);
+  const recorded = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? AND due_date BETWEEN ? AND ?')
+    .all(subscription.id, addCycle(from, cycle, -interval), addCycle(to, cycle, interval)) as { due_date: string }[];
+  const shifted = new Set<string>();
+  for (const { due_date: day } of recorded) {
+    const around = [...pastDueDates(subscription, addCycle(day, cycle, -interval), addCycle(day, cycle, interval)) ?? [], next];
+    const distance = (date: string) => Math.abs(Date.parse(date) - Date.parse(day));
+    const nearest = around.reduce((best, date) => (distance(date) < distance(best) ? date : best));
+    if (nearest !== day) shifted.add(nearest);
+  }
+  return shifted;
+}
+
+/**
  * What each due date is: `existing` has its booking already and is never booked
- * again; `similar` is an unlinked subscriptions entry of the same name on that
+ * again; `similar` has an unlinked subscriptions entry of the same name on that
  * day (a payment from before bookings were recorded, or of a deleted
- * subscription), left out unless the person says otherwise; `new` otherwise.
+ * subscription) or is the nearest one to a payment recorded on another day
+ * (shiftedPayments), left out unless the person says otherwise; `new` otherwise.
  */
 export function historyRows(
   database: Database, subscription: HistorySubscription, dates: string[], { viewer, mode }: { viewer: number; mode: string },
@@ -85,11 +107,12 @@ export function historyRows(
       AND NOT EXISTS (SELECT 1 FROM subscription_payments p WHERE p.budget_entry_id = b.id)
       AND NOT EXISTS (SELECT 1 FROM budget_subscriptions s WHERE s.budget_entry_id = b.id)${readable}
   `);
+  const shifted = dates.length ? shiftedPayments(database, subscription, dates[0], dates[dates.length - 1]) : new Set<string>();
   const names = [subscription.name, `${subscription.name} (${subscription.currency})`];
   const owner = subscription.owner_id ?? subscription.created_by;
   return dates.map((date) => {
     if (booked.has(date)) return { date, status: 'existing' };
-    const found = similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
+    const found = shifted.has(date) || similar.get(date, ...names, owner, ...(readable ? [viewer] : []));
     return { date, status: found ? 'similar' : 'new' };
   });
 }

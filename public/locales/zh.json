@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "尚未支付",
         "historyChoice_skip": "不添加",
         "historyExisting": "已记录",
-        "historySimilar": "当天已有同名条目。",
+        "historySimilar": "这一天或相近日期已有对应条目。",
         "historyConverted": "按今天的汇率将{{from}}换算为{{to}}，而非各日期当时的汇率。",
         "historyArchived": "账户已归档：条目将不带账户添加。",
         "historyBalance": "已付款的项目会减少账户余额。如果起始余额已将其计入，请在之后调整起始余额。",

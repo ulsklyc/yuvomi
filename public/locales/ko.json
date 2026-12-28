@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "아직 미결제",
         "historyChoice_skip": "제외",
         "historyExisting": "이미 기록됨",
-        "historySimilar": "이날에 같은 이름의 항목이 이미 있습니다.",
+        "historySimilar": "이 날짜 또는 가까운 날짜에 일치하는 항목이 이미 있습니다.",
         "historyConverted": "각 날짜의 환율이 아닌 오늘 환율로 {{from}}에서 {{to}}(으)로 환산했습니다.",
         "historyArchived": "계좌가 보관되어 있어 항목이 계좌 없이 추가됩니다.",
         "historyBalance": "결제 완료 항목은 계좌 잔액을 줄입니다. 시작 잔액에 이미 반영되어 있다면 추가한 뒤 시작 잔액을 조정하세요.",

@@ -170,6 +170,26 @@ test('an unlinked entry of the same name on the day is left out unless chosen', 
   assert.equal((await add(id)).body.data.created, 3);
 });
 
+test('a payment recorded on another day is not offered as missing: a February, a moved next payment', async () => {
+  const record = (/** @type {number} */ id, /** @type {string} */ day) => {
+    const entry = db.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by, owner_id) VALUES ('Paid', -5, 'subscriptions', ?, ?, ?)").run(day, ADA, ADA).lastInsertRowid;
+    db.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)').run(id, day, entry);
+  };
+  const shown = async (/** @type {number} */ id) => (await preview(id)).body.data.rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`);
+  // Renewed from the 31st: February made it the 28th for good.
+  const february = await create({ name: 'February', next_payment_date: '2025-04-28' });
+  for (const day of ['2025-01-31', '2025-02-28', '2025-03-28']) record(february.id, day);
+  assert.deepEqual(await shown(february.id), ['2025-01-28 similar', '2025-02-28 existing', '2025-03-28 existing']);
+  assert.equal((await add(february.id)).body.data.created, 0);
+  // Payments on the 15th, then the next one moved to the 20th.
+  const moved = await create({ name: 'Moved', next_payment_date: '2025-04-20' });
+  for (const day of ['2025-02-15', '2025-03-15']) record(moved.id, day);
+  assert.deepEqual(await shown(moved.id), ['2025-01-20 new', '2025-02-20 similar', '2025-03-20 similar']);
+  // One recorded just outside the range still stands for the row inside it.
+  assert.deepEqual((await preview(moved.id, { from: '2025-02-18', to: '2025-02-25' })).body.data.rows.map((/** @type {any} */ r) => r.status), ['similar']);
+  assert.equal((await add(moved.id)).body.data.created, 1);
+});
+
 test('the request only chooses per row: another date, a missing one or another currency is refused', async () => {
   const { id } = await create();
   const body = await payload(id);

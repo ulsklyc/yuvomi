@@ -190,11 +190,12 @@ export async function saveSubscription(panel: HTMLElement, existing: Subscriptio
     const saved: { data: Subscription } = existing
       ? await api.put(`/budget/subscriptions/${existing.id}`, payload)
       : await api.post('/budget/subscriptions', payload);
+    // Only from this dialog: a late answer opens nothing over what came after it.
+    // From here on any other dialog and leaving the page abort it.
+    const history = addHistory && dialog.isOpen() ? beginModalOpen() : null;
     // Nur DIESEN Dialog: einen inzwischen geoeffneten anderen laesst die
     // spaete Antwort stehen (#1997).
     await closeModal({ force: true, context: dialog });
-    // Aborted by any dialog opened from now on, and by leaving the page.
-    const history = addHistory ? beginModalOpen() : null;
     if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     showToast(t(existing ? 'subscriptions.savedToast' : 'subscriptions.addedToast'), 'success');
     if (history && !history.aborted) openEarlierPaymentsDialog(saved.data);

@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "Pas encore payé",
         "historyChoice_skip": "Ignorer",
         "historyExisting": "Déjà enregistré",
-        "historySimilar": "Une écriture de ce nom existe déjà à cette date.",
+        "historySimilar": "Une écriture correspondante existe déjà à cette date ou à une date proche.",
         "historyConverted": "Converti de {{from}} en {{to}} au taux d'aujourd'hui, et non à celui de chaque date.",
         "historyArchived": "Le compte est archivé : les écritures sont ajoutées sans compte.",
         "historyBalance": "Les paiements réglés diminuent le solde du compte. Si le solde initial en tient déjà compte, ajustez-le ensuite.",

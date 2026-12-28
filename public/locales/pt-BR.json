@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "Ainda não pago",
         "historyChoice_skip": "Deixar de fora",
         "historyExisting": "Já registrado",
-        "historySimilar": "Já existe um lançamento com este nome neste dia.",
+        "historySimilar": "Já existe um lançamento correspondente neste dia ou em um dia próximo.",
         "historyConverted": "Convertido de {{from}} para {{to}} pela cotação de hoje, não pela de cada dia.",
         "historyArchived": "A conta está arquivada: os lançamentos são adicionados sem conta.",
         "historyBalance": "Os pagamentos efetuados reduzem o saldo da conta. Se o saldo inicial já os considera, ajuste-o depois.",

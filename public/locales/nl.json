@@ -5491,7 +5491,7 @@
         "historyChoice_pending": "Nog niet betaald",
         "historyChoice_skip": "Overslaan",
         "historyExisting": "Al geregistreerd",
-        "historySimilar": "Op deze dag staat al een boeking met deze naam.",
+        "historySimilar": "Op of rond deze dag staat al een overeenkomende boeking.",
         "historyConverted": "Omgerekend van {{from}} naar {{to}} tegen de koers van vandaag, niet die van elke dag.",
         "historyArchived": "De rekening is gearchiveerd: de boekingen worden zonder rekening toegevoegd.",
         "historyBalance": "Betaalde betalingen verlagen het saldo van de rekening. Houdt het beginsaldo er al rekening mee, pas het dan daarna aan.",

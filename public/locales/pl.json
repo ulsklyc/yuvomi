@@ -5767,7 +5767,7 @@
         "historyChoice_pending": "Jeszcze niezapłacone",
         "historyChoice_skip": "Pomiń",
         "historyExisting": "Już zapisane",
-        "historySimilar": "W tym dniu jest już wpis o tej nazwie.",
+        "historySimilar": "W tym dniu lub blisko niego jest już pasujący wpis.",
         "historyConverted": "Przeliczono z {{from}} na {{to}} po dzisiejszym kursie, nie po kursie z dnia płatności.",
         "historyArchived": "Konto jest zarchiwizowane: wpisy zostaną dodane bez konta.",
         "historyBalance": "Opłacone płatności obniżają saldo konta. Jeśli saldo początkowe już je uwzględnia, dostosuj je potem.",

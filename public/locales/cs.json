@@ -5635,7 +5635,7 @@
         "historyChoice_pending": "Zatím nezaplaceno",
         "historyChoice_skip": "Vynechat",
         "historyExisting": "Již zaznamenáno",
-        "historySimilar": "V tento den už je záznam s tímto názvem.",
+        "historySimilar": "K tomuto dni nebo blízko něj už existuje odpovídající záznam.",
         "historyConverted": "Převedeno z {{from}} na {{to}} dnešním kurzem, ne kurzem z data platby.",
         "historyArchived": "Účet je archivovaný: záznamy se přidají bez účtu.",
         "historyBalance": "Zaplacené platby snižují zůstatek účtu. Pokud je počáteční zůstatek už zahrnuje, potom ho upravte.",
