@@ -202,6 +202,31 @@ test('writing back what is already there moves nothing, and a rolled back write 
   }))), still, 'rolled back');
 });
 
+test('saving a task unchanged with the same assignee and tags moves nothing', async () => {
+  const created = await call('POST', '/tasks', { title: 'Water plants', assigned_to: [1], tags: ['garden'] });
+  assert.equal(created.status, 201);
+  const id = created.body.data.id;
+  const payload = { title: 'Water plants', assigned_to: [1], tags: ['garden'] };
+  const put = async (/** @type {Record<string, unknown>} */ body) => {
+    const res = await call('PUT', `/tasks/${id}`, body);
+    assert.equal(res.status, 200);
+    return res;
+  };
+  const still = { tasks: 0, calendar: 0, rewards: 0 };
+
+  assert.deepEqual(await moved(() => put(payload)), still, 'unchanged PUT');
+  assert.equal(
+    (await moved(() => put({ ...payload, tags: ['Garden'] }))).tasks,
+    1,
+    'tag casing change still writes'
+  );
+  assert.deepEqual(
+    await moved(() => put({ ...payload, tags: ['Garden'] })),
+    still,
+    'unchanged PUT after tag rename'
+  );
+});
+
 test('every column of tasks and calendar_events is either watched or listed as bookkeeping', () => {
   // A new column that a screen shows must join the trigger (in a new migration).
   for (const [table, skipped] of Object.entries(BOOKKEEPING)) {

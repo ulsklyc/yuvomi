@@ -212,9 +212,19 @@ export function defaultTaskPoints() {
 }
 
 export function setAssignments(d: ReturnType<typeof db.get>, taskId: number | bigint, userIds: any[]) {
-  d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
+  const existing = new Set(
+    (d.prepare('SELECT user_id FROM task_assignments WHERE task_id = ?').all(taskId) as { user_id: number }[])
+      .map((r) => r.user_id)
+  );
+  const desired = new Set(userIds);
+  const del = d.prepare('DELETE FROM task_assignments WHERE task_id = ? AND user_id = ?');
+  for (const uid of existing) {
+    if (!desired.has(uid)) del.run(taskId, uid);
+  }
   const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
-  for (const uid of userIds) ins.run(taskId, uid);
+  for (const uid of desired) {
+    if (!existing.has(uid)) ins.run(taskId, uid);
+  }
 }
 
 export function syncHousekeepingPaymentStatus(d: ReturnType<typeof db.get>, taskId: number | bigint, status: string) {
