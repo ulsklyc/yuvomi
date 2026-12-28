@@ -3909,6 +3909,8 @@
         "remoteErrorUnreachable": "Servern kan inte nås. Kontrollera adressen och att servern är igång.",
         "remoteErrorRedirect": "Servern hänvisar till en okrypterad adress (http). Yuvomi följer den inte eftersom servern är angiven med https.",
         "remoteErrorFailed": "Begäran till servern misslyckades.",
+        "caldavSyncCalendarUnreadable": "En kalender eller lista kunde inte läsas. Resten av kontot synkroniserades normalt.",
+        "caldavSyncNothingListed": "Servern angav inga kalendrar eller listor, trots att några är valda. Ingenting synkroniserades.",
         "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
         "caldavErrorPasswordRequired": "En annan server eller ett annat användarnamn kräver lösenordet igen.",
         "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",

@@ -4261,6 +4261,8 @@
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
         "remoteErrorRedirect": "يحيل الخادم إلى عنوان غير مشفّر (http). لا يتبعه Yuvomi لأن الخادم مُدخل بعنوان https.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
+        "caldavSyncCalendarUnreadable": "تعذّرت قراءة تقويم أو قائمة واحدة. تمت مزامنة باقي الحساب بشكل طبيعي.",
+        "caldavSyncNothingListed": "لم يذكر الخادم أي تقويمات أو قوائم رغم أن بعضها محدد. لم تتم مزامنة أي شيء.",
         "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
         "caldavErrorPasswordRequired": "يتطلب خادم أو اسم مستخدم مختلف إدخال كلمة المرور مرة أخرى.",
         "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
