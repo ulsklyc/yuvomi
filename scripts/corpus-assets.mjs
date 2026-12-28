@@ -133,14 +133,13 @@ export async function schemaOfTree(read) {
 /**
  * `fetch`, but a 5xx or 429 (raw.githubusercontent.com's own file server, not
  * this script's logic - #3877) is tried again a few times with a growing
- * pause before it fails the job. Anything else - 404, another 4xx, a
- * connection error - comes back (or throws) on the first try: those are
- * answers, not a server that is momentarily out of capacity.
+ * pause before it fails the job: about seven seconds in all. Any other
+ * answer comes back on the first try; a connection error still throws.
  * @param {string} url
  * @param {{ attempts?: number, pauseMs?: number }} [config]
  * @returns {Promise<Response>}
  */
-export async function fetchRetryingServerErrors(url, { attempts = 4, pauseMs = 300 } = {}) {
+export async function fetchRetryingServerErrors(url, { attempts = 4, pauseMs = 1000 } = {}) {
   for (let attempt = 1; ; attempt += 1) {
     const res = await fetch(url);
     if (res.status < 500 && res.status !== 429) return res;

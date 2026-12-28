@@ -189,11 +189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A single busy answer from GitHub's file server no longer fails the restore drill** (#3877). The
-  job reads each release's schema version straight from `raw.githubusercontent.com`, with one fetch
-  and no second try. A 503 there ended the whole "Restore every corpus database" run; a 5xx or 429
-  answer is now tried again a few times before it gives up, while a 404 (the file genuinely isn't on
-  that release) and any other answer still fail right away.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
