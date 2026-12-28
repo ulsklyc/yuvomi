@@ -46,6 +46,7 @@ export interface CalendarEventDetail extends CalendarEvent {
   visibility?: 'all' | 'assignees' | 'private' | null;
   tzid?: string | null;
   countdown?: boolean | 0 | 1;
+  is_marker?: boolean | 0 | 1;
   user_modified?: 0 | 1;
   creator_name?: string | null;
   assigned_name?: string | null;
@@ -706,6 +707,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
     t('calendar.descriptionLabel'),
     visibilityOffered ? t('common.visibility.label') : null,
     t('dashboard.countdownTitle'),
+    t('calendar.markerLabel'),
     t('calendar.colorLabel'),
     t('calendar.iconLabel'),
     t('calendar.syncTargetLabel'),
@@ -775,6 +777,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     Boolean(from.description?.trim())
     || (visibilityOffered && visibility !== 'all')
     || !!from.countdown
+    || !!from.is_marker
     || hasAttachment(from)
     || from.attachment_locked === true
   );
@@ -839,6 +842,13 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     </div>
 
     <div class="form-group">
+      ${formSwitchRowHtml({
+        label: t('calendar.markerToggle'), checked: Boolean(isEdit && event.is_marker),
+        hint: t('calendar.markerHint'), hintId: 'modal-marker-hint', attrs: { id: 'modal-marker' },
+      })}
+    </div>
+
+    <div class="form-group">
       <label class="form-label" id="event-color-label">${t('calendar.colorLabel')}</label>
       <!-- DER EINE FARBWAEHLER (R24, E6; utils/color-picker.js): vorn der
            Erben-Swatch - er ist der Standard, ein Termin ohne eigene Farbe
@@ -897,7 +907,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     <div class="form-group">
       <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="modal-title" required
-             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(from ? from.title : '')}">
+             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(from ? from.plain_title ?? from.title : '')}">
       ${isEdit ? '' : `<p class="form-hint" id="modal-quick-add-hint">${esc(quickAddHintText('event'))}</p>
       <div class="quick-add-proposal" id="modal-quick-add-proposal" role="status" aria-live="polite" hidden></div>`}
     </div>

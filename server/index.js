@@ -53,6 +53,7 @@ import tasksRouter from './routes/tasks/index.ts';
 import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
+import mealsFeedRouter from './routes/meals-feed.js';
 import recipesRouter from './routes/recipes.js';
 import pantryRouter from './routes/pantry.js';
 import inventoryRouter from './routes/inventory/index.js';
@@ -588,7 +589,7 @@ app.get('/openapi.json', apiLimiter, requireAuth, requireAdmin, validateRequest(
 // --------------------------------------------------------
 // Öffentlicher read-only ICS-Feed (Discussion #387)
 // Außerhalb /api/v1: keine Session/CSRF - Token in URL ist das Geheimnis. Die
-// sechs Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
+// sieben Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
 // server/routes/ics-feeds.js (#2810, Gruppe 13).
 // --------------------------------------------------------
 app.use('/feed', icsFeedsRouter);
@@ -758,6 +759,8 @@ app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
+// In front of mealsRouter: its `/:id` routes would take `feed` for a meal.
+app.use('/api/v1/meals/feed', mealsFeedRouter);
 app.use('/api/v1/meals', mealsRouter);
 app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/recipe-providers', recipeProvidersRouter);

@@ -633,7 +633,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
       UPDATE calendar_events
       SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
           all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-          visibility = ?, countdown = ?, attachment_name = ?,
+          visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?,
           attachment_mime = ?, attachment_size = ?, attachment_data = ?,
           attachment_document_id = ?, recurrence_parent_id = ?, recurrence_id = ?,
           overridden_fields = ?, local_calendar_id = ?
@@ -650,6 +650,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
       people.differ ? people.effectivePrimary : (materialized.assigned_to ?? null),
       materialized.visibility ?? 'all',
       materialized.countdown ? 1 : 0,
+      materialized.is_marker ? 1 : 0,
       effectiveAttachment.attachment_name,
       effectiveAttachment.attachment_mime,
       effectiveAttachment.attachment_size,
@@ -667,10 +668,10 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
     INSERT INTO calendar_events (
       title, description, start_datetime, end_datetime, all_day, location,
       color, icon, assigned_to, created_by, external_source, recurrence_rule,
-      visibility, countdown, attachment_name, attachment_mime, attachment_size,
+      visibility, countdown, is_marker, attachment_name, attachment_mime, attachment_size,
       attachment_data, attachment_document_id, recurrence_parent_id,
       recurrence_id, overridden_fields, local_calendar_id, series_authored
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).run(
     materialized.title,
     materialized.description ?? null,
@@ -684,6 +685,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
     master.created_by,
     materialized.visibility ?? 'all',
     materialized.countdown ? 1 : 0,
+    materialized.is_marker ? 1 : 0,
     effectiveAttachment.attachment_name,
     effectiveAttachment.attachment_mime,
     effectiveAttachment.attachment_size,
@@ -901,7 +903,7 @@ export function materializeDetachedChild(database, child, master, {
     UPDATE calendar_events
     SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
         all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-        visibility = ?, countdown = ?, attachment_name = ?, attachment_mime = ?,
+        visibility = ?, countdown = ?, is_marker = ?, attachment_name = ?, attachment_mime = ?,
         attachment_size = ?, attachment_data = ?, attachment_document_id = ?,
         recurrence_parent_id = NULL, recurrence_id = NULL, overridden_fields = NULL
     WHERE id = ?
@@ -917,6 +919,7 @@ export function materializeDetachedChild(database, child, master, {
     resolved.assigned_to ?? null,
     resolved.visibility ?? 'all',
     resolved.countdown ? 1 : 0,
+    /** @type {any} */ (resolved).is_marker ? 1 : 0,
     detachedAttachment.attachment_name,
     detachedAttachment.attachment_mime,
     detachedAttachment.attachment_size,

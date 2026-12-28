@@ -257,7 +257,9 @@ test('DMS: die Vorschau ist gross genug zum Erkennen und oeffnet ueber der Auswa
     assert.equal(media.getAttribute('aria-label'), 'documents.dmsPreviewOpen');
     assert.ok(media.querySelector('.dms-result__glyph[data-thumb-icon] [data-lucide="file-text"]'), 'das Typzeichen steht, bis das Vorschaubild da ist');
     assert.ok(media.querySelector('.dms-result__open [data-lucide="zoom-in"]'), 'die Lupe sagt, dass die Vorschau groesser wird');
-    thumb.hidden = false;
+    assert.equal(css.value(thumb, 'visibility'), 'hidden', 'bis es geladen ist, bleibt das Bild unsichtbar');
+    assert.equal(thumb.hidden, false, 'aber nie display: none, sonst laedt es nie (#4089)');
+    thumb.removeAttribute('data-thumb-pending');
     const dialogs = page.opened.length;
     media.click();
     await settle();
@@ -1254,6 +1256,45 @@ test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und
       assert.equal(css.value(poster, 'opacity', LIVE), '0', 'nach dem Laden tritt das Poster zurueck');
       assert.notEqual(css.value(img, 'opacity', LIVE), '0');
       assert.equal(css.value(status, 'display', LIVE), 'none');
+    } finally {
+      undo();
+    }
+  });
+});
+
+test('#4091: das Bild einer Paperless-Karte steht nach einem Neuzeichnen sofort wieder da', async () => {
+  class SeenAtOnce {
+    /** @param {(entries: { isIntersecting: boolean, target: unknown }[], observer: SeenAtOnce) => void} cb */
+    constructor(cb) { this.cb = cb; }
+    /** @param {unknown} target */
+    observe(target) { this.cb([{ isIntersecting: true, target }], this); }
+    unobserve() {}
+    disconnect() {}
+  }
+  const { createDocumentThumbs } = await import('../public/utils/document-thumbs.ts');
+  const scan = documentRow({ id: 7, name: 'Scan', storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' });
+  await withDocuments({ documents: [scan], globals: { IntersectionObserver: SeenAtOnce } }, async (page) => {
+    /** @type {string[]} */
+    const asked = [];
+    const undo = await useThumbs(/** @type {any} */ (createDocumentThumbs({
+      fetchImpl: async (url) => {
+        asked.push(url);
+        return { ok: true, status: 200, blob: async () => ({ size: 10, type: 'image/webp', arrayBuffer: async () => new ArrayBuffer(0) }) };
+      },
+      renderers: { image: () => 'data:image/webp;base64,ZZ', pdf: () => null },
+    })));
+    const shown = () => /** @type {any} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media img'))?.src;
+    try {
+      await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+      await settle(20);
+      assert.equal(shown(), 'data:image/webp;base64,ZZ');
+      const card = page.container.querySelector('.document-card[data-id="7"]');
+      await page.tap('.documents-view-toggle__btn[data-view="list"]');
+      page.container.querySelector('.documents-view-toggle__btn[data-view="grid"]')?.click();
+      assert.equal(page.container.querySelector('.document-card[data-id="7"]') === card, false, 'precondition: a new card');
+      assert.equal(shown(), 'data:image/webp;base64,ZZ', 'ohne Warten');
+      await settle(20);
+      assert.deepEqual(asked, ['/api/v1/documents/7/thumbnail'], 'und ohne zweiten Abruf');
     } finally {
       undo();
     }

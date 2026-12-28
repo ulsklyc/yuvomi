@@ -9,6 +9,9 @@ import { reportFieldErrors, constraintErrors } from '/components/form-feedback.t
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { t } from '/i18n.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { idempotentHeaders } from '/utils/health-meds.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
@@ -95,6 +98,7 @@ export function openSettlementModal() {
         form.querySelector<HTMLInputElement>('[name="amount"]')!.placeholder = amountPlaceholder(currencySel.value);
       });
       panel.querySelector('#split-cancel-settlement')?.addEventListener('click', () => closeModal());
+      const createHeaders = idempotentHeaders();
       form?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         if (readOnly()) return;
@@ -109,12 +113,23 @@ export function openSettlementModal() {
           { original: debt?.amount ?? null, originalCurrency: debt?.currency ?? null, required: true })) return;
         const dialog = captureModalContext();
         const members = state.groupMembers.length ? state.groupMembers : state.members;
-        const proofIds = proof ? await proof.commit() : [];
-        if (proofIds.length) data.proof_document_id = proofIds[0];
-        // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        const res = await api.post(`/split-expenses/groups/${group.id}/settlements`,
-          { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
-        const created = res?.data;
+        // A payment is sent once at a time, and a failed one can be sent again, as in expense.ts.
+        const save = panel.querySelector<HTMLButtonElement>('#split-save-settlement')!;
+        if (save.disabled) return;
+        save.disabled = true;
+        let created;
+        try {
+          const proofIds = proof ? await proof.commit() : [];
+          if (proofIds.length) data.proof_document_id = proofIds[0];
+          // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
+          const payload = { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) };
+          const res = await api.post(`/split-expenses/groups/${group.id}/settlements`, payload, { headers: createHeaders(payload) });
+          created = res?.data;
+        } catch (err) {
+          save.disabled = false;
+          showToast(errorSentence(err), 'danger');
+          return;
+        }
         const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).

@@ -167,6 +167,56 @@ test('phone held sideways: a full day still shows an entry, not only the count',
   assert.ok(full.shown >= 1 && full.whole, `${full.shown} entries: ${JSON.stringify(full)}`);
 });
 
+// A marker (#2501) is drawn thinner than an ordinary bar, but is a button like it:
+// 24px to hit (WCAG 2.5.8), also where two of them run side by side.
+for (const [name, width, phone] of /** @type {const} */ ([['wide', 1440, false], ['phone', 390, true]])) {
+  for (const which of /** @type {const} */ (['renderWeekView', 'renderDayView'])) {
+    test(`${name}, ${which}: a marker is a thin band with 24px to hit`, async () => {
+      const { __test } = await import('../public/pages/calendar/index.ts');
+      const allDay = (/** @type {number} */ id, /** @type {string} */ from, /** @type {string} */ to, marker = 1) => (
+        { id, title: `Entry ${id}`, start_datetime: from, end_datetime: to, all_day: 1, is_marker: marker, assigned_users: [] });
+      Object.assign(__test.state, STATE, {
+        view: which === 'renderDayView' ? 'day' : 'week',
+        events: [allDay(1, '2026-12-22', '2026-12-25'), allDay(2, '2026-12-23', '2026-12-24'), allDay(3, '2026-12-23', '2026-12-23'), allDay(4, '2026-12-23', '2026-12-23', 0)],
+      });
+      globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: phone }) });
+      let html = '';
+      const drawn = new Error('drawn');
+      const container = /** @type {any} */ ({
+        replaceChildren() {},
+        insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ chunk) { html = chunk; throw drawn; },
+      });
+      assert.throws(() => __test[which](container), drawn);
+      const file = join(dir, `marker-${name}-${which}.html`);
+      writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${styleTags(SHEETS)}</head><body><div class="calendar-page" style="height:700px"><div id="cal-body" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${html}</div></div></body></html>`);
+      const page = await browser.newPage();
+      try {
+        await page.setViewport({ width, height: 800, hasTouch: phone, isMobile: phone });
+        await page.goto(pathToFileURL(file).href);
+        const bars = await page.evaluate(() => [...document.querySelectorAll('.allday-event')].map((el) => {
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          let hit = 0;
+          for (let y = box.top - 30; y < box.bottom + 30; y += 0.25) if (document.elementFromPoint(x, y)?.closest('.allday-event') === el) hit += 0.25;
+          return { id: el.getAttribute('data-id'), marker: el.classList.contains('allday-event--marker'), height: box.height, hit };
+        }));
+        const markers = bars.filter((bar) => bar.marker);
+        const plain = bars.filter((bar) => !bar.marker);
+        assert.equal(markers.length, 3, JSON.stringify(bars));
+        assert.equal(plain.length, 1, JSON.stringify(bars));
+        for (const bar of markers) {
+          assert.ok(bar.hit >= 23.75, `${bar.hit}px to hit: ${JSON.stringify(bars)}`);
+          assert.ok(bar.height < plain[0].height, `not thinner than a bar: ${JSON.stringify(bars)}`);
+        }
+      } finally {
+        await page.close();
+      }
+    });
+  }
+}
+
 // The page keeps a strip free under the view for the bottom bar (--page-scroll-clearance).
 for (const [name, width, room] of /** @type {const} */ ([['low phone', 390, 440], ['low landscape', 667, 220]])) {
   test(`${name}: the end of the week scrolls clear of the strip kept under it`, async () => {

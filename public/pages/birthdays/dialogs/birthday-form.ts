@@ -15,10 +15,12 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
+import { YEARLY_DAY_KINDS, isBirthdayKind, normalizeYearlyDayKind } from '/shared/yearly-day-kinds.ts';
+import type { YearlyDayKind } from '/shared/yearly-day-kinds.ts';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { state } from '../state.ts';
-import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody, dateLabelForKind, kindLabel } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
@@ -26,8 +28,8 @@ import { renderList } from '../views/list.ts';
 import { deleteBirthday } from '../delete.ts';
 import { birthdayAdvancedTopics, birthdayPreviewHtml } from './form-parts.ts';
 import { openBirthdayReadModal } from './read.ts';
-import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions } from './contact-link.ts';
-import type { Birthday, BirthdayModalOptions, ReminderFields } from '../types.ts';
+import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions, applyContactLinkOptions } from './contact-link.ts';
+import type { Birthday, BirthdayModalOptions, ImportCandidates, ReminderFields } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 /** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
@@ -50,6 +52,9 @@ function sameIdSet(a: number[], b: number[]) {
  * sie spaeter (Vorlage 2c (13)).
  */
 function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, today }: { isEdit: boolean; photoData: string | null; today: string }) {
+  const currentKind = normalizeYearlyDayKind(birthday?.kind);
+  const isBirthday = isBirthdayKind(currentKind);
+  const isMemberBirthday = isEdit && Boolean(birthday?.family_user_id);
   const selectablePeople = withChosenPeople(state.members, isEdit ? birthday?.people : []);
   const selectedPersonIds = isEdit ? (birthday?.people ?? []).map((p) => p.id) : [];
   // EIN BEDIENELEMENT FUER DAS BILD (Critique R24 G1-Geburtstage-P3-1,
@@ -72,13 +77,20 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
             <button type="button" class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo" ?hidden=${!photoData}>${t('birthdays.removePhoto')}</button>
           </div>
           <div class="birthday-modal__fields">
+            ${isMemberBirthday ? nothing : html`
+            <div class="form-group">
+              <label class="form-label" for="bd-kind">${t('birthdays.kindLabel')}</label>
+              <select class="form-input birthday-modal__select" id="bd-kind">
+                ${YEARLY_DAY_KINDS.map((kind) => html`<option value=${kind} ?selected=${currentKind === kind}>${kindLabel(kind)}</option>`)}
+              </select>
+            </div>`}
             <div class="form-group">
               <label class="form-label" for="bd-name">${t('birthdays.nameLabel')}${foreign(REQUIRED_MARK)}</label>
               <input class="form-input" id="bd-name" type="text" ${fieldDefault(birthday?.name || '')} autocomplete="name" required>
             </div>
             ${foreign(birthDateFieldHtml({
               id: 'bd-birth-date',
-              label: t('birthdays.birthDateLabel'),
+              label: dateLabelForKind(currentKind),
               value: birthday?.birth_date || '',
               yearUnknown: birthday?.year_unknown,
               max: today,
@@ -87,7 +99,7 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
               // G1-Geburtstage-P3-1): was mit dem Datum geschieht (Kalender,
               // Erinnerung), sagt der Hinweis des Felds, wo es eingegeben wird -
               // nicht mehr unter dem Aufklapper ueber dem Fuss.
-              hint: t('birthdays.calendarHint'),
+              hint: t(isBirthday ? 'birthdays.calendarHint' : 'birthdays.yearlyDayHint'),
             }))}
           </div>
         </div>
@@ -97,15 +109,17 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
             ${foreign(renderUserMultiSelect(selectablePeople, selectedPersonIds, PEOPLE_INPUT, 'birthdays.peopleForLabel'))}
             <p class="form-hint">${t('birthdays.peopleForHint')}</p>
           </div>` : nothing}
-          ${mayLinkContacts(birthday) ? contactLinkFieldHtml(birthday) : nothing}
-          ${renderNameDayField(birthday)}
+          ${mayLinkContacts(birthday) ? contactLinkFieldHtml(birthday, currentKind) : nothing}
+          <div id="bd-name-day-wrap" ?hidden=${!isBirthday}>
+            ${renderNameDayField(birthday)}
+          </div>
           <div class="form-group">
             <label class="form-label" for="bd-notes">${t('birthdays.notesLabel')}</label>
-            <textarea class="form-input" id="bd-notes" rows="3" placeholder=${t('birthdays.notesPlaceholder')} .defaultValue=${birthday?.notes || ''}></textarea>
+            <textarea class="form-input" id="bd-notes" rows="3" placeholder=${isBirthday ? t('birthdays.notesPlaceholder') : ''} .defaultValue=${birthday?.notes || ''}></textarea>
           </div>
           ${renderBirthdayReminderSection(birthday)}`,
-          { open: isEdit && (selectedPersonIds.length > 0 || !!birthday?.contact_id || !!birthday?.name_day || !!birthday?.notes || reminderOpensAdvanced(birthday)),
-            hint: birthdayAdvancedTopics(mayLinkContacts(birthday), selectablePeople.length > 0) })}
+          { open: isEdit && (selectedPersonIds.length > 0 || !!birthday?.contact_id || (isBirthday && !!birthday?.name_day) || !!birthday?.notes || reminderOpensAdvanced(birthday)),
+            hint: birthdayAdvancedTopics(mayLinkContacts(birthday), selectablePeople.length > 0, isBirthday) })}
         <div class="modal-panel__footer modal-panel__footer--plain">
           ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="bd-delete">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
@@ -118,6 +132,45 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
       </div>
     `;
 
+}
+
+function wireKindSelect(
+  panel: HTMLElement,
+  birthday: Birthday | null,
+  contactSelect: HTMLSelectElement | null,
+  candidatesRef: { value: ImportCandidates | null },
+) {
+  const kindSelect = panel.querySelector<HTMLSelectElement>('#bd-kind');
+  const selectedKind = (): YearlyDayKind => normalizeYearlyDayKind(kindSelect?.value ?? birthday?.kind ?? 'birthday');
+  const syncKindFields = () => {
+    const kind = selectedKind();
+    const isBirthday = isBirthdayKind(kind);
+    const dateLabel = panel.querySelector<HTMLElement>('#bd-birth-date-label');
+    if (dateLabel) {
+      const reqMark = dateLabel.querySelector('.required-marker');
+      dateLabel.textContent = dateLabelForKind(kind);
+      if (reqMark) dateLabel.appendChild(reqMark);
+    }
+    const dateHint = dateLabel?.closest('.form-group')?.querySelector<HTMLElement>('.form-hint');
+    if (dateHint) dateHint.textContent = t(isBirthday ? 'birthdays.calendarHint' : 'birthdays.yearlyDayHint');
+    const notes = panel.querySelector<HTMLTextAreaElement>('#bd-notes');
+    if (notes) notes.placeholder = isBirthday ? t('birthdays.notesPlaceholder') : '';
+    const nameDayWrap = panel.querySelector<HTMLElement>('#bd-name-day-wrap');
+    if (nameDayWrap) nameDayWrap.hidden = !isBirthday;
+    const contactHint = panel.querySelector<HTMLElement>('#bd-contact-hint');
+    if (contactHint) {
+      contactHint.textContent = t(!isBirthday
+        ? 'birthdays.contactLinkHintYearlyDay'
+        : (birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint'));
+    }
+    const advHint = panel.querySelector<HTMLElement>('.form-advanced__hint');
+    if (advHint) advHint.textContent = birthdayAdvancedTopics(mayLinkContacts(birthday), !!panel.querySelector('#bd-people-group'), isBirthday);
+    if (contactSelect && candidatesRef.value) {
+      applyContactLinkOptions(panel, contactSelect, candidatesRef.value, birthday, { allowAlreadyImported: !isBirthday });
+    }
+  };
+  kindSelect?.addEventListener('change', syncKindFields);
+  return selectedKind;
 }
 
 export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
@@ -135,7 +188,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
 
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
-    title: isEdit ? t('birthdays.editTitle') : t('birthdays.newTitle'),
+    title: isEdit ? t(isBirthdayKind(normalizeYearlyDayKind(birthday?.kind)) ? 'birthdays.editTitle' : 'birthdays.yearlyDayEditTitle') : t('birthdays.newTitle'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4).
     initialFocus: dialogInitialFocus(isEdit),
     mount: dialogBody(view),
@@ -194,11 +247,21 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       if (hasPeopleWidget) bindUserMultiSelect(panel, PEOPLE_INPUT);
       const peopleAsOpened = hasPeopleWidget ? getSelectedUserIds(panel, PEOPLE_INPUT) : [];
 
+      const candidatesRef: { value: ImportCandidates | null } = { value: null };
       // Die Auswahl steht mit dem, was der Geburtstag schon weiss (verknuepft:
       // sein Kontakt, sonst "Keiner"); die uebrigen Kontakte kommen nach.
       const contactSelect = panel.querySelector<HTMLSelectElement>('#bd-contact');
       const contactAsOpened = contactSelect?.value ?? '';
-      if (contactSelect) fillContactLinkOptions(panel, contactSelect, birthday);
+      const selectedKind = wireKindSelect(panel, birthday, contactSelect, candidatesRef);
+      if (contactSelect) {
+        fillContactLinkOptions(panel, contactSelect, birthday, { allowAlreadyImported: !isBirthdayKind(selectedKind()) })
+          .then((candidates) => {
+            candidatesRef.value = candidates;
+            if (candidates && contactSelect.isConnected) {
+              applyContactLinkOptions(panel, contactSelect, candidates, birthday, { allowAlreadyImported: !isBirthdayKind(selectedKind()) });
+            }
+          });
+      }
 
       const reminderOffset = panel.querySelector<HTMLSelectElement>('#bd-reminder-offset');
       const reminderCustom = panel.querySelector<HTMLElement>('#bd-reminder-custom');
@@ -273,7 +336,9 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
             && [panel.querySelector('#bd-birth-date-month'), t('birthdays.yearlessIncomplete')],
           !birth.yearUnknown && dateMissing && [panel.querySelector('#bd-birth-date'), t('common.required')],
         ])) return;
-        const nameDay = normalizeNameDaySelection(nameDayMonth?.value, nameDayDay?.value);
+        const kind = selectedKind();
+        const isBirthday = isBirthdayKind(kind);
+        const nameDay = isBirthday ? normalizeNameDaySelection(nameDayMonth?.value, nameDayDay?.value) : { value: null, complete: true };
         if (!nameDay.complete) {
           showToast(t('birthdays.nameDayIncomplete'), 'warning');
           return;
@@ -284,6 +349,9 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
           notes: panel.querySelector<HTMLTextAreaElement>('#bd-notes')!.value.trim(),
           photo_data: photoData,
         };
+        if (!isEdit || kind !== normalizeYearlyDayKind(birthday!.kind)) {
+          body.kind = kind;
+        }
         // The date goes along only when it was changed here (#2124). The contact may
         // have moved it since the dialog opened: sent back unasked, the old date
         // would undo that and end the following.
@@ -326,10 +394,10 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         try {
           if (isEdit) {
             await api.put(`/birthdays/${birthday!.id}`, body);
-            showToast(t('birthdays.updatedToast'), 'success');
+            showToast(t(isBirthdayKind(selectedKind()) ? 'birthdays.updatedToast' : 'birthdays.yearlyDaySavedToast'), 'success');
           } else {
             await api.post('/birthdays', body);
-            showToast(t('birthdays.createdToast'), 'success');
+            showToast(t(isBirthdayKind(selectedKind()) ? 'birthdays.createdToast' : 'birthdays.yearlyDaySavedToast'), 'success');
           }
           await reloadAfterSave(() => loadData());
           renderList({ repaint: true, motion: true });
@@ -342,7 +410,13 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
           // Der gewaehlte Kontakt ist inzwischen vergeben oder weg (D7): der
           // Dialog bleibt offen und bietet die Kontakte an, die es jetzt gibt.
           if (contactSelect && CONTACT_CHOICE_REFUSALS.has((err as { data?: { reason?: string } } | null)?.data?.reason)) {
-            fillContactLinkOptions(panel, contactSelect, birthday);
+            fillContactLinkOptions(panel, contactSelect, birthday, { allowAlreadyImported: !isBirthdayKind(selectedKind()) })
+              .then((candidates) => {
+                candidatesRef.value = candidates;
+                if (candidates && contactSelect.isConnected) {
+                  applyContactLinkOptions(panel, contactSelect, candidates, birthday, { allowAlreadyImported: !isBirthdayKind(selectedKind()) });
+                }
+              });
           }
           // Den Geburtstag gibt es nicht mehr (#1909): das Formular geht zu,
           // solange es das offene ist, und der Eintrag faellt aus der Liste.

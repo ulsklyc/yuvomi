@@ -9,7 +9,8 @@ import { pathAccess } from '/utils/module-access.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { mayChangeBirthday, countdownLabel, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, countdownLabel, dateLabelForKind, kindIcon, kindLabel, photoAvatar, yearCountLabel } from '../common.ts';
+import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { reminderReadText } from '../reminders.ts';
 import { nameDayReadText } from '../name-day.ts';
 import { deleteBirthday } from '../delete.ts';
@@ -43,10 +44,12 @@ function mayOpenContacts() {
  * (components/detail-view/index.ts), damit die Spalte aussieht wie in Kontakten.
  */
 export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { onLinked?: ((fresh: Birthday) => void) | null } = {}) {
-  const nameDay = nameDayReadText(birthday.name_day);
+  const isBirthday = isBirthdayKind(birthday.kind);
+  const nameDay = isBirthday ? nameDayReadText(birthday.name_day) : '';
   const nameDayNext = nameDay && Number.isInteger(birthday.name_day_days_until)
     ? `${nameDay} · ${countdownLabel(birthday.name_day_days_until)}` : nameDay;
   return [
+    isBirthday ? null : { icon: kindIcon(birthday.kind), label: t('birthdays.kindLabel'), value: kindLabel(birthday.kind) },
     // Das Bild steht seit R18 im Kopf (birthdayDetailHead), gross und immer -
     // auch als Monogramm, wo kein Foto hinterlegt ist.
     // DIE ZEILE "02.11.2026 - Wird in 16 Tagen 41 Jahre alt." ENTFAELLT (R19,
@@ -57,8 +60,8 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
     // seinen Kontakt (`contact_id`, Migration 90). Wie "Kontakt anzeigen" an
     // einem Geburtstag in Apples Kalender - an der Datumszeile, nicht im Fuss.
     {
-      icon: 'cake',
-      label: t('birthdays.birthDateLabel'),
+      icon: kindIcon(birthday.kind),
+      label: dateLabelForKind(birthday.kind),
       value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false),
       action: birthday.contact_id && mayOpenContacts() ? {
         id: 'birthday-detail-contact',
@@ -67,9 +70,9 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
         onClick: () => leaveDetailTo(contactHref(birthday.contact_id!)),
       } : null,
     },
-    contactSuggestionRow(birthday, onLinked),
+    isBirthday ? contactSuggestionRow(birthday, onLinked) : null,
     assignedRow(birthday.people, t('birthdays.peopleForLabel')),
-    { icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayNext },
+    isBirthday ? { icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayNext } : null,
     { icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true },
     { icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) },
   ].filter(Boolean);
@@ -87,15 +90,18 @@ export function birthdayDetailHead(birthday: Birthday) {
   media.className = 'birthday-pane__photo';
   draw(media, photoAvatar(birthday, 'birthday-avatar--pane'));
   const days = birthday.days_until;
+  const isBirthday = isBirthdayKind(birthday.kind);
   return {
     media,
     // Das Datum des naechsten Geburtstags, einmal: unter dem Bild, ueber Alter
     // und Abstand (vorher zusaetzlich als erste Zeile darunter, R19).
     // Mit Etikett (Critique R22, a3 Klein): ohne stand "02.11.2026" ueber
     // der Zeile "Geburtsdatum 02.11.1985" - zwei Daten, eins davon namenlos.
-    subtitle: birthday.next_birthday ? t('birthdays.nextBirthdayOn', { date: dateText(birthday.next_birthday, { weekday: true }) }) : '',
+    subtitle: birthday.next_birthday
+      ? t(isBirthday ? 'birthdays.nextBirthdayOn' : 'birthdays.nextYearlyDayOn', { date: dateText(birthday.next_birthday, { weekday: true }) })
+      : '',
     facts: [
-      birthday.next_age != null ? t('birthdays.turnsAge', { age: birthday.next_age }) : '',
+      yearCountLabel(birthday),
       Number.isInteger(days) ? countdownLabel(days) : '',
     ],
   };

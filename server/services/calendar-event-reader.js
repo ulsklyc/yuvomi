@@ -32,7 +32,7 @@ import { sqlInList } from '../utils/sql-in-list.ts';
 export const RESOLVER_EVENT_COLUMNS = Object.freeze([
   'id', 'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
   'location', 'color', 'icon', 'assigned_to', 'created_by', 'external_source',
-  'recurrence_rule', 'visibility', 'countdown', 'attachment_name',
+  'recurrence_rule', 'visibility', 'countdown', 'is_marker', 'attachment_name',
   'attachment_mime', 'attachment_size', 'attachment_document_id', 'tzid',
   'recurrence_parent_id', 'recurrence_id', 'overridden_fields',
   // Die Absage des Anbieters (#2499): der Kalender zeigt den Termin
@@ -305,7 +305,7 @@ export function getUpcomingEvents(d, {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM calendar_events e
     LEFT JOIN users u_assigned ON u_assigned.id = e.assigned_to
@@ -487,7 +487,7 @@ export function getEventsOverlappingDays(d, {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM calendar_events e
     LEFT JOIN users u_assigned ON u_assigned.id = e.assigned_to
