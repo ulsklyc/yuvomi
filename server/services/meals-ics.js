@@ -2,8 +2,11 @@
  * Module: meal plan ICS export (#1759)
  * Purpose: the planned meals as a read-only iCalendar feed, generated from the
  *          plan on every fetch - nothing is stored, so a change to the plan is
- *          the next state of the feed. One all-day VEVENT per meal, also for one
- *          with an own start time (#2676), the recipe in DESCRIPTION.
+ *          the next state of the feed. One VEVENT per meal, the recipe in
+ *          DESCRIPTION: all-day, or at its time when the meal carries a start
+ *          time of its own (#4101). The usual time of a meal type
+ *          (public/shared/meal-time.ts) is nothing somebody planned and stays
+ *          all-day.
  *
  * WHAT A SUBSCRIBER SEES is what a member with `meals: read` sees on the meal
  * plan: the plan has no row visibility, and the meal types the household hides
@@ -23,7 +26,8 @@
 import { randomBytes } from 'node:crypto';
 import { resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { escapeICSText, foldLine, emptyFeed, findUserIdByFeedToken as sharedFindUserIdByFeedToken } from './ics-export.js';
-import { todayKey, shiftDateKey } from '../utils/timezone.js';
+import { MEAL_DEFAULT_DURATION } from '../../public/shared/meal-time.ts';
+import { householdTimeZone, localToUTCOccurrence, shiftDateKey, todayKey } from '../utils/timezone.js';
 import { parseMealTypeNames } from '../settings/values.ts';
 import { pendingOccurrences } from './meal-recurrence.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookForNewOccurrence } from './meal-cook.js';
@@ -152,7 +156,7 @@ function buildEmptyMealsFeed(conn) {
  * @param {Date} [now]
  */
 function buildMealsFeed(conn, now = new Date()) {
-  const today = todayKey(conn);
+  const today = todayKey(conn, now);
   const meals = plannedMeals(conn, shiftDateKey(today, -FEED_PAST_DAYS), shiftDateKey(today, FEED_FUTURE_DAYS));
 
   const { locale } = resolveHouseholdFormats(conn);
@@ -160,8 +164,19 @@ function buildMealsFeed(conn, now = new Date()) {
     /** @type {any} */ (conn.prepare("SELECT value FROM sync_config WHERE key = 'meal_type_names'").get())?.value ?? null
   );
   const recipeOf = recipeReader(conn);
-  const dtstamp = now.toISOString().replace(/[-:]|\.\d{3}/g, '');
   const date = (/** @type {string} */ key) => key.replaceAll('-', '');
+  const zone = householdTimeZone(conn);
+  // The instant of the household's clock, in UTC: no VTIMEZONE is needed, and
+  // on the day the clocks change the end is the start plus the duration, never
+  // an hour that comes twice or not at all.
+  const instant = (/** @type {number} */ ms) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const when = (/** @type {any} */ meal) => {
+    // DTEND is exclusive (RFC 5545).
+    if (!meal.start_time) return [`DTSTART;VALUE=DATE:${date(meal.date)}`, `DTEND;VALUE=DATE:${date(shiftDateKey(meal.date, 1))}`];
+    const start = Date.parse(localToUTCOccurrence(`${meal.date}T${meal.start_time}:00`, zone));
+    const minutes = meal.duration_minutes || MEAL_DEFAULT_DURATION;
+    return [`DTSTART:${instant(start)}`, `DTEND:${instant(start + minutes * 60_000)}`];
+  };
 
   const lines = meals.flatMap((meal) => {
     const type = names[meal.meal_type] ?? translate(locale, /** @type {any} */ (TYPE_LABEL_KEYS)[meal.meal_type]);
@@ -169,10 +184,8 @@ function buildMealsFeed(conn, now = new Date()) {
     return [
       'BEGIN:VEVENT',
       `UID:${meal.uid}`,
-      `DTSTAMP:${dtstamp}`,
-      `DTSTART;VALUE=DATE:${date(meal.date)}`,
-      // DTEND is exclusive (RFC 5545).
-      `DTEND;VALUE=DATE:${date(shiftDateKey(meal.date, 1))}`,
+      `DTSTAMP:${instant(now.getTime())}`,
+      ...when(meal),
       `SUMMARY:${escapeICSText(`${type}: ${meal.title}`)}`,
       ...(description ? [`DESCRIPTION:${escapeICSText(description)}`] : []),
       'END:VEVENT',

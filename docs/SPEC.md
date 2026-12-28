@@ -998,11 +998,15 @@ switches it on; `GET /api/v1/meals/feed`, `POST /api/v1/meals/feed/regenerate` a
 follows their rules: 404 for an unknown, revoked or deactivated owner's token; 200 with an empty
 calendar when `meals` is `none` for the owner, and for a display or split-expense guest; switching
 the module off for the household leaves it open (DECISIONS.md entry 11). As with the other feeds,
-`meals: read` sees an existing address but cannot switch it on. A token limited to modules gets
+`meals: read` sees an existing address and can end it, but cannot switch it on or renew it (#4101:
+`DELETE` on the seven personal feed addresses is lowered to `read` in `READ_LEVEL_WRITES`,
+`server/scopes.js`). A token limited to modules gets
 403 from the three management routes, as for the other feed addresses.
 
-- **One all-day event per meal**, `DTSTART;VALUE=DATE` being the day of the plan,
-  also for a meal with an own start time (#2676), and there is no time setting per meal type. Several meals in one slot are several events.
+- **One event per meal.** A meal with a start time of its own (#2676) is an event at that time of the
+  household clock, for its duration or 30 minutes, written as a UTC instant. Every other meal is
+  all-day, `DTSTART;VALUE=DATE` being the day of the plan; the usual time of a meal type never makes
+  a time (#4101). Several meals in one slot are several events.
 - **`SUMMARY`** is `<meal type>: <title>`, the type in the household's data language or under the
   household's own name for that slot.
 - **`DESCRIPTION`** holds, each only when present: the cook, the meal's notes and the recipe's (the
