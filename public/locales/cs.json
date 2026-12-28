@@ -2216,6 +2216,7 @@
         "importPreviewCount": "Připraveno k importu: {{ready}}, s chybami: {{failed}}",
         "importResult": "Záznamy k importu: {{total}}; importováno: {{imported}}; přeskočeno: {{skipped}}; chyby: {{failed}}",
         "importLogLine": "Řádek {{line}}: {{reason}}",
+        "importReasonAbove": "je nad řádkem záhlaví",
         "importReasonColumns": "nesprávný počet sloupců",
         "importReasonDate": "datum nelze přečíst",
         "importReasonAmount": "částku nelze přečíst",

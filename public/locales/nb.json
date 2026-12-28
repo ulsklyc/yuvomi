@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Klare til import: {{ready}}, med feil: {{failed}}",
         "importResult": "Poster å importere: {{total}}; importert: {{imported}}; hoppet over: {{skipped}}; feil: {{failed}}",
         "importLogLine": "Linje {{line}}: {{reason}}",
+        "importReasonAbove": "står over overskriftsraden",
         "importReasonColumns": "feil antall kolonner",
         "importReasonDate": "datoen kan ikke leses",
         "importReasonAmount": "beløpet kan ikke leses",

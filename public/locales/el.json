@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Έτοιμες για εισαγωγή: {{ready}}, με σφάλματα: {{failed}}",
         "importResult": "Εγγραφές προς εισαγωγή: {{total}}· εισήχθησαν: {{imported}}· παραλείφθηκαν: {{skipped}}· σφάλματα: {{failed}}",
         "importLogLine": "Γραμμή {{line}}: {{reason}}",
+        "importReasonAbove": "βρίσκεται πάνω από τη γραμμή επικεφαλίδων",
         "importReasonColumns": "λάθος αριθμός στηλών",
         "importReasonDate": "η ημερομηνία δεν διαβάζεται",
         "importReasonAmount": "το ποσό δεν διαβάζεται",

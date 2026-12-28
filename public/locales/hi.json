@@ -2121,6 +2121,7 @@
         "importPreviewCount": "आयात के लिए तैयार: {{ready}}, त्रुटि वाली: {{failed}}",
         "importResult": "आयात के लिए रिकॉर्ड: {{total}}; आयात हुए: {{imported}}; छोड़े गए: {{skipped}}; त्रुटियाँ: {{failed}}",
         "importLogLine": "पंक्ति {{line}}: {{reason}}",
+        "importReasonAbove": "शीर्षक पंक्ति के ऊपर है",
         "importReasonColumns": "स्तंभों की संख्या गलत है",
         "importReasonDate": "तारीख़ पढ़ी नहीं जा सकती",
         "importReasonAmount": "राशि पढ़ी नहीं जा सकती",

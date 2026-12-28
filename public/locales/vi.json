@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Sẵn sàng nhập: {{ready}}, bị lỗi: {{failed}}",
         "importResult": "Bản ghi cần nhập: {{total}}; đã nhập: {{imported}}; bỏ qua: {{skipped}}; lỗi: {{failed}}",
         "importLogLine": "Dòng {{line}}: {{reason}}",
+        "importReasonAbove": "nằm phía trên hàng tiêu đề",
         "importReasonColumns": "sai số cột",
         "importReasonDate": "không đọc được ngày",
         "importReasonAmount": "không đọc được số tiền",

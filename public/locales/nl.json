@@ -2121,6 +2121,7 @@
         "importPreviewCount": "Klaar om te importeren: {{ready}}, met fouten: {{failed}}",
         "importResult": "Te importeren records: {{total}}; geïmporteerd: {{imported}}; overgeslagen: {{skipped}}; fouten: {{failed}}",
         "importLogLine": "Regel {{line}}: {{reason}}",
+        "importReasonAbove": "staat boven de kopregel",
         "importReasonColumns": "verkeerd aantal kolommen",
         "importReasonDate": "de datum is niet leesbaar",
         "importReasonAmount": "het bedrag is niet leesbaar",

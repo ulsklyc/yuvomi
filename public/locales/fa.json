@@ -2140,6 +2140,7 @@
         "importPreviewCount": "آماده درون‌ریزی: {{ready}}، دارای خطا: {{failed}}",
         "importResult": "رکوردهای قابل درون‌ریزی: {{total}}؛ درون‌ریزی‌شده: {{imported}}؛ ردشده: {{skipped}}؛ خطاها: {{failed}}",
         "importLogLine": "سطر {{line}}: {{reason}}",
+        "importReasonAbove": "بالای ردیف سرستون‌ها قرار دارد",
         "importReasonColumns": "تعداد ستون‌ها نادرست است",
         "importReasonDate": "تاریخ خوانده نمی‌شود",
         "importReasonAmount": "مبلغ خوانده نمی‌شود",
