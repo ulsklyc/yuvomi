@@ -29,16 +29,19 @@
  *          Limits: a key is a file, not a function, so a new place in a file that has a key
  *          stays green while the count does not rise; and the reason is free text, nothing
  *          checks it against the places it names.
- * Run:     node scripts/check-lint-baseline.ts [--update | --init] [--root <dir>]
+ * Run:     node scripts/check-lint-baseline.ts [--update | --init] [--rename <old> <new>] [--root <dir>]
  *   --update  writes back ONLY lower or vanished counts, never higher ones; the reason of a
  *             key it removes goes with it.
  *   --init    fills a missing or empty baseline completely (one-time start).
+ *   --rename  first moves the keys of a renamed file to its new path, in the baseline and in the
+ *             reasons, counts unchanged. Only a plain rename: the old file is gone, the new one
+ *             has no key of the same rule yet. A split is moved by hand.
  * Erasable TS syntax only (runs through type stripping on Node 24.12+ and 26, no build).
  */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type Counts = Record<string, number>;
@@ -358,6 +361,23 @@ function depcruise(counts: Counts) {
 
 type KnipIssue = { file?: string } & Record<string, unknown>;
 
+type KnipConfig = { entry?: unknown; workspaces?: Record<string, { entry?: unknown }> };
+
+// The glob spellings of knip: *, ?, {a,b}, [ab], the extglobs @(a|b), +(a), !(a) and (a|b).
+const GLOB = /[*?{[]|[@+!]\(|\([^)]*\|/;
+
+/**
+ * The entry files knip.json names, relative to the root: a list or a single string, at the top
+ * and in every workspace (relative to it). A trailing `!` marks an entry for production mode and
+ * is no part of the name; a glob, a negated pattern and a workspace named by a glob name no file.
+ */
+function knipEntryFiles(config: KnipConfig): string[] {
+  const areas = [['.', config.entry], ...Object.entries(config.workspaces ?? {}).map(([dir, w]) => [dir, w.entry])] as [string, unknown][];
+  return areas.filter(([dir]) => !GLOB.test(dir)).flatMap(([dir, entry]) => (Array.isArray(entry) ? entry : [entry])
+    .filter((e): e is string => typeof e === 'string' && !e.startsWith('!') && !GLOB.test(e))
+    .map((e) => join(dir, e.replace(/!$/, '')).split(sep).join('/')));
+}
+
 function knip(counts: Counts) {
   const configPath = resolve(root, KNIP_CONFIG);
   if (!existsSync(configPath)) {
@@ -367,14 +387,13 @@ function knip(counts: Counts) {
   if (!existsSync(knipBin)) fail(`knip is not installed (${knipBin}); run npm ci.`);
   // knip skips an entry that names no file without a word: after a rename the files behind a
   // CLI entry would count as dead, or a static page's exports would go unchecked.
-  let entries: unknown;
+  let config: KnipConfig = {};
   try {
-    entries = JSON.parse(readFileSync(configPath, 'utf8')).entry;
+    config = JSON.parse(readFileSync(configPath, 'utf8'));
   } catch {
     fail(`${KNIP_CONFIG} is not valid JSON.`);
   }
-  const named = (Array.isArray(entries) ? entries : []).map(String).filter((e) => !/[*?{[!]/.test(e));
-  const gone = named.filter((e) => !existsSync(resolve(root, e)));
+  const gone = knipEntryFiles(config).filter((e) => !existsSync(resolve(root, e)));
   if (gone.length > 0) fail(`${KNIP_CONFIG} names entry files that do not exist: ${gone.join(', ')}.`);
   const run = spawnSync(process.execPath, [knipBin, '--config', KNIP_CONFIG, '--reporter', 'json', '--no-exit-code', '--no-progress'], {
     cwd: root, encoding: 'utf8', maxBuffer: 1 << 29,
@@ -450,6 +469,37 @@ function checkReasons(counts: Counts, reasons: Reasons) {
   console.error(`A key of ${[...REASONED].join(', ')} needs a reason of at least ${MIN_REASON} characters; a reason needs its key (CONTRIBUTING.md, "Linting").`);
   process.exit(1);
 }
+
+/** Moves the keys of a renamed file, or stops with exit 2 and writes nothing. */
+function rename(from: string | undefined, to: string | undefined) {
+  if (!from || !to || from.startsWith('--') || to.startsWith('--')) return fail('--rename needs two paths: --rename <old> <new>.');
+  const [old, next] = [posix(from), posix(to)];
+  if (existsSync(resolve(root, old))) fail(`${old} still exists; --rename moves the keys of a file that is gone, a split is moved by hand.`);
+  if (!existsSync(resolve(root, next))) fail(`${next} does not exist.`);
+  if (!existsSync(baselinePath)) fail('lint-baseline.json is missing (one-time: --init).');
+  const move = <T>(entries: Record<string, T>, name: string) => {
+    let moved = 0;
+    const result: Record<string, T> = {};
+    for (const [key, value] of Object.entries(entries)) {
+      const own = key.startsWith(`${old}\t`);
+      const target = own ? `${next}\t${ruleOf(key)}` : key;
+      if (own && target in entries) fail(`${next} already has a key for ${ruleOf(key)} in ${name}; move it by hand.`);
+      if (own) moved += 1;
+      result[target] = value;
+    }
+    return { moved, result: Object.fromEntries(Object.entries(result).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
+  };
+  const keys = move(JSON.parse(readFileSync(baselinePath, 'utf8')) as Counts, 'lint-baseline.json');
+  if (keys.moved === 0) fail(`no baseline key names ${old}.`);
+  const why = move(readReasons(), 'lint-baseline-reasons.json');
+  write(keys.result);
+  if (why.moved > 0) writeFileSync(reasonsPath, `${JSON.stringify(why.result, null, 1)}\n`);
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  console.log(`Moved ${count(keys.moved, 'baseline key')} and ${count(why.moved, 'reason')} from ${old} to ${next}.`);
+}
+
+const renameIdx = args.indexOf('--rename');
+if (renameIdx >= 0) rename(args[renameIdx + 1], args[renameIdx + 2]);
 
 const current = measure();
 const exists = existsSync(baselinePath);
