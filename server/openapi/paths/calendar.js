@@ -122,7 +122,8 @@ const UNREADABLE_INPUT = ' An assignee id without an account is rejected with 40
   + '(`attachment_data: the content does not match the declared file type.`). Nothing is written or uploaded.';
 const END_BEFORE_START_INPUT = ' An `end_datetime` before `start_datetime` is rejected with 400 '
   + '(`end_datetime: the end cannot be before the start.`, `reason: calendar_end_before_start`) for both timed and all-day events; '
-  + 'values with `Z` or an offset are compared in the household time zone, and for all-day events only the date counts. '
+  + 'values with `Z` or an offset are compared as household wall time, which is what gets stored: in the hour a clock change repeats, an end that is later in time '
+  + 'but earlier on the clock is rejected too. For all-day events only the date counts. '
   + 'An omitted or null end and an end equal to the start are accepted. PUT checks the resulting pair only when '
   + 'the request changes the start, the end or `all_day`, so an event already stored that way stays editable.';
 const SERIES_END_INPUT = ' A `recurrence_rule` whose `UNTIL` day lies before the start day is rejected with 400 '

@@ -7198,6 +7198,17 @@ test('#4021: POST and PUT reject end_datetime before start_datetime', async () =
     assert.equal(wallBeforeInstant.body.reason, 'calendar_end_before_start');
     assert.equal((await send('PUT', `/${syncedId}`, { end_datetime: '2042-03-10T11:30' })).status, 200);
 
+    // An inverted synced row sent back unchanged, once as the instant and once as wall time.
+    const invertedInstant = insertEvent({
+      title: 'EBS-synced-inverted', start_datetime: '2042-03-10T10:00:00Z', end_datetime: '2042-03-10T09:00:00Z',
+      all_day: 0, created_by: ADMIN.id,
+    });
+    const stored = db.prepare('SELECT start_datetime, end_datetime FROM calendar_events WHERE id = ?').get(invertedInstant);
+    for (const pair of [{ ...stored }, { start_datetime: '2042-03-10T11:00', end_datetime: '2042-03-10T10:00' }]) {
+      const back = await send('PUT', `/${invertedInstant}`, { title: 'EBS-synced-renamed', ...pair });
+      assert.equal(back.status, 200, JSON.stringify(back.body));
+    }
+
     // Stored naive timestamp with seconds compares at minute precision (matching datetime()).
     const withSecondsId = insertEvent({
       title: 'EBS-with-seconds', start_datetime: '2042-03-10T10:00:00', end_datetime: '2042-03-10T11:00:00',
