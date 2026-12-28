@@ -19,20 +19,27 @@ import { readFileSync } from '../read-source.js';
 export const order = 63;
 
 const FASTING = JSON.parse(readFileSync(new URL('../fixtures/page-golden-stubs/fasting.json', import.meta.url), 'utf8'));
+/**
+ * The page reads all areas from one request on entry (#2360), which would answer with the fast of
+ * the seed. Without a key it asks the area route, and that one is stubbed here.
+ * @type {[string, string, unknown, number]}
+ */
+const NO_SUMMARY = ['GET', '/api/v1/health/summary', { data: {} }, 200];
 /** Three completed fasts, none running: goal presets, statistics and history. @type {Array<[string, string, unknown, number]>} */
 const HISTORY = [
+  NO_SUMMARY,
   ['GET', '/api/v1/health/fasting/state', FASTING.history.state, 200],
   ['GET', '/api/v1/health/fasting/stats', FASTING.history.stats, 200],
 ];
 /** A fast running for 30 hours towards 36. @type {Array<[string, string, unknown, number]>} */
-const LONG = [['GET', '/api/v1/health/fasting/state', FASTING.long.state, 200]];
+const LONG = [NO_SUMMARY, ['GET', '/api/v1/health/fasting/state', FASTING.long.state, 200]];
 /**
  * The same fast started 16 days and 4 hours before the frozen clock, without a goal: the dial
  * draws fourteen days and names the two completed days beyond them (`additionalDays` in
  * public/utils/health-fasting.ts). Only the start and the goal of the captured row differ.
  * @type {Array<[string, string, unknown, number]>}
  */
-const WEEKS = [['GET', '/api/v1/health/fasting/state', {
+const WEEKS = [NO_SUMMARY, ['GET', '/api/v1/health/fasting/state', {
   data: {
     ...FASTING.long.state.data,
     active: { ...FASTING.long.state.data.active, start_at: '2026-02-23T05:30:00.000Z', goal_minutes: null },
