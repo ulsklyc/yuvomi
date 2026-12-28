@@ -898,12 +898,12 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-backup/webdav.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
   ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
   ['admin-family/member-dialogs.ts#add-member-form', 'Anlegen eines Mitglieds'],
-  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.ts#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['notifications.ts#${channel.id ?? \'\'}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
   ['personal-calendar-subscriptions.ts#ics-add-form', 'Anlegen eines Abos'],
-  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
 ]);
 
 test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert sofort oder steht im Guard mit Grund (R15 A7 P1-1)', async () => {

@@ -7,7 +7,8 @@ import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, reportFieldError } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { scaledIngredients } from '/utils/scale-quantity.ts';
@@ -17,7 +18,7 @@ import { mayPlanRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 

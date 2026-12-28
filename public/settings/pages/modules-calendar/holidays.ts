@@ -12,7 +12,7 @@ import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { USER_COLORS } from '/utils/color.ts';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { savePreferences, type HolidayExtraRegion, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';

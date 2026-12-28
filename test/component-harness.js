@@ -292,7 +292,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
         // Without the app's stylesheets no exit animation ends, and a closed
         // dialog would stay in the document for the next case to find.
         document.querySelectorAll('dialog.modal-overlay').forEach((el) => el.remove());
-      }, ROOT_ID, '/components/modal.js');
+      }, ROOT_ID, '/components/modal/index.js');
     },
 
     async close() {

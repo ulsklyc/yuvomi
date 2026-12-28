@@ -981,11 +981,13 @@ async function syncNow(database, force = false) {
 
   // After a complete sync, remove cached rows for scopes that are no longer
   // configured (e.g. switched or removed regions, #434 / #3786). On partial
-  // failure keep old rows so an outage never drops existing entries.
+  // failure keep old rows so an outage never drops existing entries. A layer
+  // that is switched off keeps its rows: switching it on shows them at once,
+  // the changed scope fetches them anew with the next run.
   if (!anyFailed) {
     const activeScopes = new Set();
     for (const target of fetchTargets) {
-      for (const type of enabledTypes) {
+      for (const type of ['public', 'school']) {
         const storedSubdivision = target.subdivision ?? (type === 'school' ? NO_REGION : null);
         activeScopes.add(`${type}\x00${target.country}\x00${storedSubdivision === null ? '\x01NULL' : storedSubdivision}`);
       }

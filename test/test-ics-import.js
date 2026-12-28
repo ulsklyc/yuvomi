@@ -96,8 +96,15 @@ test('toLocalRRule: keeps UNTIL', () => {
   assert.equal(toLocalRRule('FREQ=DAILY;UNTIL=20261231T235959Z'), 'FREQ=DAILY;UNTIL=20261231T235959Z');
 });
 
-test('toLocalRRule: drops ordinal BYDAY (e.g. 2MO)', () => {
-  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=2MO'), 'FREQ=MONTHLY');
+test('toLocalRRule: keeps a monthly ordinal BYDAY, in either spelling (#2876)', () => {
+  assert.equal(toLocalRRule('RRULE:FREQ=MONTHLY;BYDAY=2MO'), 'FREQ=MONTHLY;BYDAY=2MO');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;INTERVAL=2;BYDAY=+3SU;COUNT=4'), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU;COUNT=4');
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1'), 'FREQ=MONTHLY;BYDAY=-1FR');
+});
+
+test('toLocalRRule: drops an ordinal BYDAY it cannot express', () => {
+  assert.equal(toLocalRRule('FREQ=MONTHLY;BYDAY=5MO'), 'FREQ=MONTHLY');
+  assert.equal(toLocalRRule('FREQ=WEEKLY;BYDAY=2MO'), 'FREQ=WEEKLY');
 });
 
 test('toLocalRRule: returns null for null / unsupported FREQ', () => {

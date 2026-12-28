@@ -3,7 +3,8 @@ import { recipeProviders } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { dateTimeText } from '/utils/date-format.ts';
-import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender } from '/components/modal.js';
+import { captureModalContext, closeModal, confirmModal, openModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import {
   createRetryState,
   createStatusSummary,

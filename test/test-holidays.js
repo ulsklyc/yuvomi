@@ -2007,6 +2007,22 @@ test('sync: fetches and keeps multiple regions in the same country without wipin
   assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE country='DE' AND subdivision='DE-BY'").get().c, SYNC_YEAR_SPAN);
 });
 
+test('sync: a layer switched off keeps its cached days, so switching it on shows them at once', async () => {
+  const day = (/** @type {string} */ text) => async (/** @type {any} */ url) => {
+    const year = new URL(String(url)).searchParams.get('validFrom')?.slice(0, 4);
+    return okJson([{ startDate: `${year}-05-01`, endDate: `${year}-05-01`, name: [{ language: 'EN', text }] }]);
+  };
+  setConfig({ holiday_country: 'DE', holiday_subdivision: 'DE-BY', holiday_show_public: '1', holiday_show_school: '1', language: 'en' });
+  seedHoliday({ type: 'public', country: 'DE', subdivision: 'DE-NW', start: `${THIS_YEAR}-05-01`, end: `${THIS_YEAR}-05-01`, name: 'Old region' });
+  __setFetchImpl(day('Day'));
+  await sync();
+  setConfig({ holiday_show_public: '0' });
+  await sync();
+  setConfig({ holiday_show_public: '1' });
+  assert.equal(getForRange(db, `${THIS_YEAR}-05-01`, `${THIS_YEAR}-05-01`).filter((h) => h.type === 'public').length, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM holiday_cache WHERE subdivision='DE-NW'").get().c, 0, 'a region no longer configured is still pruned');
+});
+
 test('sync: failed fetch for extra region keeps previous cache and does not prune stale rows', async () => {
   setConfig({
     holiday_country: 'DE',

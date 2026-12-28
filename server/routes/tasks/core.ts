@@ -21,6 +21,7 @@ import {
   taskScopeNeedsToday,
   taskScopeWhere,
 } from '../../services/task-scope.js';
+import { taskIdsFromLists } from '../../services/task-synced-list.ts';
 import { normalizeTags, tagKey } from '../../utils/task-tags.js';
 
 export const log = createLogger('Tasks');
@@ -91,7 +92,7 @@ export function todayInHouseholdZone() {
  * The positional `params` go first, then `{ me: reader.userId }`.
  */
 export function taskListWhere(reader: TaskReader, query: any) {
-  const { status, priority, assigned_to, category, tag, include_future, archived } = query;
+  const { status, priority, assigned_to, category, tag, synced_list, include_future, archived } = query;
   let sql = taskScopeWhere('t', { includeFuture: !!include_future, indexParent: false });
   const params = [];
 
@@ -176,6 +177,15 @@ export function taskListWhere(reader: TaskReader, query: any) {
   for (const value of tagFilters) {
     sql += ' AND EXISTS (SELECT 1 FROM task_tags tt WHERE tt.task_id = t.id AND tt.tag_key = ?)';
     params.push(tagKey(value));
+  }
+
+  // The reminder list a task comes from (#3800), several values OR-ed. The match runs
+  // before this query (services/task-synced-list.ts): it compares addresses, SQL cannot.
+  const listIds = asList(synced_list).map(Number).filter(Number.isInteger);
+  if (listIds.length) {
+    const fromLists = sqlInList(taskIdsFromLists(db.get(), reader, listIds));
+    sql += ` AND t.id IN (${fromLists.sql})`;
+    params.push(fromLists.param);
   }
 
   // Sichtbarkeit (#474): eigene + für alle sichtbare + zugewiesene-sichtbare;

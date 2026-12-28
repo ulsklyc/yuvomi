@@ -24,7 +24,7 @@
  *      contact_*, carddav_* -> contacts; cycle_*, health_*, medication* -> health;
  *      family_document*, dms_* -> documents; meal_*, meals, recipe_*, recipes -> meals;
  *      note_*, notes -> notes; task_*, tasks -> tasks; display_* -> display;
- *      notification_*, push_* -> delivery; housekeeping_*, inventory_*, pantry_*, reward_*,
+ *      notification_*, push_*, daily_summary_settings -> delivery; housekeeping_*, inventory_*, pantry_*, reward_*,
  *      schedule_*, shopping_*, waste_* -> the module of that name.
  *   3. A table named after a nav id goes to the module that lists it: birthdays -> calendar.
  *   4. No clear answer from the name: decided on 2026-11-12 by what the table is
@@ -66,6 +66,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   budget_entries: 'budget',
   budget_entry_attachments: 'budget',
   budget_entry_responsibles: 'budget',
+  budget_import_fingerprints: 'budget',
+  budget_import_mappings: 'budget',
   budget_loan_payments: 'budget',
   budget_loans: 'budget',
   budget_plans: 'budget',
@@ -97,6 +99,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   cycle_periods: 'health',
   cycle_reminder_anchors: 'health',
   cycle_settings: 'health',
+  daily_summary_settings: 'delivery',
   device_pairing_codes: 'auth', // a code that signs a person in on a phone
   display_accounts: 'display',
   display_devices: 'display',
@@ -146,6 +149,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  live_change_counters: 'core', // read by /dashboard/versions, filtered per module there
+  live_change_touched: 'core', // rows the counters still have to count, see services/live-versions.ts
   local_calendar_assignees: 'calendar',
   local_calendars: 'calendar',
   meal_ingredients: 'meals',
@@ -230,6 +235,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   task_documents: 'tasks',
   task_rotation_pool: 'tasks',
   task_tags: 'tasks',
+  task_templates: 'tasks',
   tasks: 'tasks',
   user_availability: 'core', // a member's own status, not gated by a module permission
   user_passkey_handles: 'auth',

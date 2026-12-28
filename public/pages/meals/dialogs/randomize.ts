@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, captureModalContext } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';

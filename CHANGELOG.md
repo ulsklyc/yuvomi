@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
   primary region, each with its own color. Overlapping days keep each region separate with its
   color and short region code; households with one region see no change.
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
@@ -69,6 +75,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are. A label
+  you change in Mealie counts once Mealie reports the recipe as changed.
+- **Import a bank export file into the budget** (#1000). "Import CSV" in the menu of the transaction
+  list reads the file your bank exports, shows it before anything is saved, and lets you say which
+  column is the date, the amount (or debit and credit) and the description. The mapping is remembered
+  for the next file with the same header row and can be saved to a file and handed on. Rows you
+  imported before are skipped, a broken row does not stop the others, and the result names both. An
+  account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
+  exports is read back without any choice, as plain entries (not a restore). An amount in another
+  currency than the account is reported, not converted.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
@@ -122,6 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
+  phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -129,6 +150,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the group whose dialog you opened, even if a delayed search selects another group.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
+- **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,
+  "Open in Maps" and "Copy address" now move as one group and stay aligned at the end of the row
+  whether they share a line or stack on narrow screens and longer translations.
 - **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
   breaks of every region ran together into one long bar. Now only holidays that apply nationwide
   appear, and Settings asks for the region. **Households without a region lose the bars they
@@ -141,6 +165,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
   household currency, converted at the last known exchange rate, and name the date of that rate.
   An amount without a known rate is left out and named in its own currency.
+- **Calendar, People view: focus stays on a shared event after saving it** (#3875). It jumped to the start of
+  the page, because the event stands in one column per person and nothing told the copies apart.
+- **Duplicating a calendar event keeps meeting links in the location intact** (#3935). Semicolons and commas inside a URL are no longer rewritten when the copy form opens, while multi-line plain addresses still fold cleanly.
 - **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
   outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
   the wrong day, and the "take again in" countdown read the gap in the wrong zone too.
@@ -150,6 +177,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
   Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
   Enter always inserted that one instead of the one you had chosen.
+- **Uploading a new event to a CalDAV calendar keeps the calendar's stored colour** (#3942). Previously the upload cleared the stored colour until the next sync run.
 - **The overview keeps the arrangement and head band that were just saved** (#3701). After saving,
   resetting, undoing or publishing the household default, leaving the overview and coming back within
   a minute drew the arrangement from before that save, and the next save wrote it over the new one.
@@ -177,9 +205,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for every row of a recipe or meal; now each field names its row. "Remove image" in the recipe form
   is only there when there is an image.
 - **The empty budget month no longer shows a dollar sign** (#1689), whatever the currency.
+- **Saving a whole series from the night of a clock change keeps its end** (#3918). The end of the
+  series could move by an hour although nobody had touched the times.
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **A pantry step that went out as you left the page gets its own message** (#3706). If the next load
+  cannot tell whether it landed, it now says that this is unclear and asks you to check the stock,
+  apart from a step that was never written. Both kinds at once stand in one message.
 - **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
   whenever a session ends. If two tabs send the same change, the second one no longer reports it as
   not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to
@@ -187,9 +220,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asks you to check the stock.
 - **Passing through a date field without changing it no longer counts as a change** (#3453). Leaving
   the field, or going from it into its calendar, was reported as a new date although it was the same.
+- **A synced monthly series suggests the weekday it repeats on** (#3920). For a series that carries no
+  time zone of its own, the option "on a weekday of the month" could name the day before or after when
+  the event lies close to midnight.
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **Reordering tasks right after another action no longer drops the move** (#3930). A list that was
+  still loading no longer draws the old order over the new one: it asks again once the move is saved, so
+  a task just added or ticked off shows as well. A second move after a redraw is saved too.
 - **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
   offered a reminder list for new tasks, could not load it and offered a retry that could not help.
   The field is now left out for them.

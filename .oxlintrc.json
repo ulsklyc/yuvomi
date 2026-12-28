@@ -64,18 +64,10 @@
       }
     ],
     "yv/tx-async-fn": [
-      "error",
-      {
-        "selector": "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function[async=true]",
-        "message": "TX-ASYNC-FN: db.transaction() and withTx() need a synchronous function; both throw on a returned promise and roll back, and code after the first await runs outside the transaction."
-      }
+      "error"
     ],
     "yv/tx-await-inside": [
-      "error",
-      {
-        "selector": "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function:not([async=true]) AwaitExpression",
-        "message": "TX-AWAIT-INSIDE: an await inside a db.transaction() or withTx() body runs after the commit."
-      }
+      "error"
     ],
     "yv/tx-manual": [
       "error",
@@ -1241,6 +1233,7 @@
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
         "server/services/admin-notices.js",
+        "server/services/daily-summary.ts",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js",
         "server/services/sign-in-changes.js"

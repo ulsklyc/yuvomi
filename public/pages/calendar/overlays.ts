@@ -4,7 +4,7 @@
  */
 
 import { accountKey } from '/utils/account-storage.ts';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { t, getLocale, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.ts';
