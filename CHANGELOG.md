@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A household can set the start time of each meal slot** (#2676). Settings → Modules → Kitchen has
+  a time per slot under the names. A planned meal without a time of its own starts at it: the overview
+  and the timeline place it there, the meal dialog offers it, and it ends the meal before it in
+  "Today at a glance" - with dinner at 17:30, lunch gives way at 17:30. A time of the meal's own still
+  wins, and a duration of its own is kept. A slot left alone keeps its built-in time (08:00, 12:30,
+  15:30, 18:30, named under the fields), so nothing changes for a household that sets none; a wall
+  display takes the times when it loads the overview. `PUT /api/v1/preferences` takes
+  `meal_type_times`, an object of `HH:MM` times keyed by slot that replaces the stored one; `GET`
+  returns the slots the household set.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

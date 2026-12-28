@@ -28,6 +28,7 @@ import { dashboardQuery, dashboardQueryFiltersCounts, dashboardRequest } from '/
 import { loadPendingReminders, todayFingerprint } from './helpers.ts';
 import { MEAL_ORDER, greeting, greetingPeriod, mastheadDateLabel, normalizeVisibleMealTypes } from '../format.ts';
 import { primeMealTypeNames } from '/utils/meal-types.ts';
+import { setHouseholdMealTimes } from '/shared/meal-time.ts';
 import { localizeEventLists } from '../events.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { confirmModal } from '/components/modal/index.ts';
@@ -265,6 +266,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Telefon-Anordnung fehlt ihm: er zeigt, aber er gilt nicht als gelesen.
     if (prefsRes?.offlineSnapshot) ses.arrangementUnknown = true;
     primeMealTypeNames(prefsRes?.data);
+    setHouseholdMealTimes(prefsRes?.data?.meal_type_times);
     ses.data         = dashRes;
     ses.wallPeople   = wallPeople ?? [];
     ses.firstSteps.update(Array.isArray(ses.data?.users) ? ses.data.users.length : null);

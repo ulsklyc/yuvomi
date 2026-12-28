@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { recipeProviders } from '/api.js';
-import { t } from '/i18n.js';
+import { formatTime, getLocale, t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { captureModalContext, closeModal, confirmModal, openModal } from '/components/modal/index.ts';
@@ -16,7 +16,11 @@ import { getPreferences, savePreferences, type Preferences } from '/settings/pre
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { isImeComposing } from '/utils/tactile.ts';
+import { MEAL_DEFAULT_TIMES } from '/shared/meal-time.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type TimeField = HTMLElement & { value: string };
 
 type RecipeProviderAccount = {
   id: number;
@@ -49,6 +53,12 @@ const MAX_MEAL_TYPE_NAME = 40;
  * verbaerge, was das Feld eigentlich ueberschreibt. */
 function builtInMealTypeLabel(mealType: string) {
   return t(`meals.type${mealType[0].toUpperCase()}${mealType.slice(1)}`);
+}
+
+/** Die eingebauten Uhrzeiten fuer den Hinweis: wer sie wieder eintraegt, setzt den Slot zurueck. */
+function builtInMealTimesText() {
+  return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' })
+    .format(MEAL_TYPES.map((mealType) => `${builtInMealTypeLabel(mealType)} ${formatTime(MEAL_DEFAULT_TIMES[mealType])}`));
 }
 
 // Anzeigename je Provider - Eigenname, keine i18n-Übersetzung (wie
@@ -135,6 +145,9 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
   const mealTypeNames = (preferences.meal_type_names && typeof preferences.meal_type_names === 'object')
     ? preferences.meal_type_names
     : {};
+  const mealTypeTimes = (preferences.meal_type_times && typeof preferences.meal_type_times === 'object')
+    ? preferences.meal_type_times
+    : {};
 
   draw(container, html`
     <section class="settings-section">
@@ -168,6 +181,16 @@ function renderPage(container: HTMLElement, preferences: Preferences) {
         }))}
       </div>
       <p class="form-hint settings-group__footer">${t('settings.mealTypeNamesHint')}</p>
+      <h3 class="settings-card__title settings-group__title">${t('settings.mealTypeTimesLabel')}</h3>
+      <div class="row-carrier settings-group" id="meal-type-times">
+        ${MEAL_TYPES.map((mealType) => settingRowTemplate({
+          label: builtInMealTypeLabel(mealType),
+          labelFor: `meal-time-${mealType}`,
+          control: html`<yuvomi-datepicker type="time" id="meal-time-${mealType}" data-meal-time="${mealType}"
+                     value="${mealTypeTimes[mealType] ?? MEAL_DEFAULT_TIMES[mealType]}"></yuvomi-datepicker>`,
+        }))}
+      </div>
+      <p class="form-hint settings-group__footer">${t('settings.mealTypeTimesHint', { times: builtInMealTimesText() })}</p>
       <p class="form-hint settings-group__footer">${t('settings.kitchenExternalHint')}</p>
     </section>
 
@@ -505,6 +528,92 @@ function bindEvents(container: HTMLElement) {
     } finally {
       nameInputs.forEach((i) => { i.disabled = false; });
     }
+  });
+
+  /* Uhrzeiten der Slots (#2676), gespeichert wie die Uhrzeit der
+   * Tageszusammenfassung (settings/daily-summary.ts): das Feld meldet schon
+   * "06" auf dem Weg zu "06:30", deshalb erst beim Verlassen, mit Enter oder
+   * nach einer Wahl im Panel - und eine Anfrage nach der anderen. Gesendet
+   * werden alle Slots, die von der eingebauten Zeit abweichen, als ein Objekt. */
+  const timeFields = [...container.querySelectorAll<TimeField>('[data-meal-time]')];
+  const slotOf = (field: TimeField) => field.dataset.mealTime!;
+  // Aus dem Attribut, nicht aus `.value`: das Element ist hier womoeglich noch nicht aufgewertet.
+  let savedTimes: Record<string, string> = Object.fromEntries(timeFields.map((f) => [slotOf(f), f.getAttribute('value') ?? '']));
+  /** Die zuletzt gewuenschten Zeiten, auch waehrend ihre Antwort noch unterwegs ist. */
+  let wantedTimes = { ...savedTimes };
+  let timesPending = 0;
+  let timeQueue: Promise<void> = Promise.resolve();
+  // Was der Server zuletzt je Slot abgelehnt hat und das Feld noch zeigt: nur
+  // Enter, eine Wahl im Panel oder neues Tippen schickt es noch einmal.
+  const rejected: Record<string, string> = {};
+  const typingIn = (field: TimeField) => {
+    const active = document.activeElement;
+    return Boolean(active?.closest('[data-meal-time]') === field && active.matches('input'));
+  };
+  // Das Panel meldet Stunde und Minute einzeln: solange es offen ist, gehoert
+  // das Feld noch der Hand, wie beim Tippen.
+  const inHand = (field: TimeField) => typingIn(field) || Boolean(field.querySelector('[aria-expanded="true"]'));
+  // Erst nach der letzten Antwort: eine spaetere Anfrage traegt die Wahl einer
+  // abgelehnten mit, die Felder zeigen dann, was der Server am Ende haelt.
+  const showSavedTimes = () => {
+    wantedTimes = { ...savedTimes };
+    timeFields.forEach((f) => {
+      if (inHand(f) || f.value === savedTimes[slotOf(f)]) return;
+      f.value = savedTimes[slotOf(f)];
+      delete rejected[slotOf(f)];
+    });
+  };
+  const saveTime = (field: TimeField, { deliberate = true } = {}) => {
+    const slot = slotOf(field);
+    // Ein geleertes Feld ist keine Uhrzeit: zurueck zu der, die gilt.
+    if (!field.value || (!deliberate && field.value === rejected[slot])) {
+      field.value = wantedTimes[slot];
+      delete rejected[slot];
+      return;
+    }
+    if (field.value === wantedTimes[slot]) return;
+    delete rejected[slot];
+    wantedTimes = { ...wantedTimes, [slot]: field.value };
+    const wanted = wantedTimes;
+    const differing = Object.fromEntries(
+      Object.entries(wanted).filter(([key, value]) => value !== MEAL_DEFAULT_TIMES[key]),
+    );
+    timesPending += 1;
+    timeQueue = timeQueue.then(async () => {
+      try {
+        await savePreferences({ meal_type_times: differing });
+        savedTimes = wanted;
+        showToast(t('settings.mealTypeTimesSaved'), 'success');
+      } catch (error) {
+        rejected[slot] = wanted[slot]!;
+        showToast(errorSentence(error), 'danger');
+      }
+      timesPending -= 1;
+      if (!timesPending) showSavedTimes();
+    });
+  };
+  timeFields.forEach((field) => {
+    // Waehrend der Fokus im Feld bleibt (Tippen, eigener Uhr-Knopf), ist es noch keine Wahl.
+    // Im blur steht der Fokus noch auf body: dann erst nach dem Wechsel entscheiden.
+    field.addEventListener('change', () => {
+      const decide = () => { if (!field.contains(document.activeElement)) saveTime(field); };
+      if (document.activeElement === document.body) setTimeout(decide); else decide();
+    });
+    // Zum eigenen Uhr-Knopf oder ins Panel (am body) verlaesst der Fokus das Feld nicht.
+    field.addEventListener('focusout', (e) => {
+      const to = e.relatedTarget;
+      if (to instanceof Element && (field.contains(to) || to.closest('.ydp-popover'))) return;
+      saveTime(field, { deliberate: false });
+    });
+    field.addEventListener('input', () => { delete rejected[slotOf(field)]; });
+    field.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !isImeComposing(e) && typingIn(field)) saveTime(field); });
+    // Schliesst das Panel ohne weitere Wahl (Esc, Klick daneben), meldet es nichts:
+    // dann zeigt das Feld wieder, was gilt - etwa nach einer abgelehnten Stunde.
+    new MutationObserver(() => {
+      if (timesPending || inHand(field) || field.value === wantedTimes[slotOf(field)]) return;
+      field.value = wantedTimes[slotOf(field)];
+      delete rejected[slotOf(field)];
+    }).observe(field, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
   });
 }
 

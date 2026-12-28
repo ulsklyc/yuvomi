@@ -93,6 +93,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -189,6 +190,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -218,6 +220,7 @@
       "mobile_nav_order": [],
       "dashboard_widgets": [],
       "dashboard_today_glance": true,
+      "meal_type_times": {},
       "tasks_subtasks_expanded": false,
       "tasks_show_creator": false,
       "holiday_show_public": false,
@@ -400,6 +403,9 @@
       ],
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
+      "meal_type_times": {
+       "dinner": "17:30"
+      },
       "screensaver_enabled": true
      }
     }
@@ -572,6 +578,9 @@
       ],
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
+      "meal_type_times": {
+       "dinner": "17:30"
+      },
       "screensaver_enabled": true
      }
     }
@@ -628,6 +637,9 @@
        }
       ],
       "dashboard_today_glance": false,
+      "meal_type_times": {
+       "dinner": "17:30"
+      },
       "tasks_subtasks_expanded": true,
       "tasks_show_creator": true,
       "holiday_show_public": true,
@@ -740,6 +752,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -836,6 +849,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -863,6 +877,7 @@
       "mobile_nav_order": [],
       "dashboard_widgets": [],
       "dashboard_today_glance": true,
+      "meal_type_times": {},
       "tasks_subtasks_expanded": false,
       "tasks_show_creator": false,
       "holiday_show_public": false,
@@ -984,6 +999,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -1096,6 +1112,7 @@
       "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
+      "meal_type_times": {},
       "screensaver_enabled": false
      }
     }
@@ -1141,6 +1158,7 @@
        }
       ],
       "dashboard_today_glance": false,
+      "meal_type_times": {},
       "tasks_subtasks_expanded": false,
       "tasks_show_creator": false,
       "holiday_show_public": false,
@@ -1235,7 +1253,8 @@
    "holiday_school_color": "#34C759",
    "holiday_extra_regions": [],
    "holiday_last_sync": null,
-   "contact_name_order": "given_first"
+   "contact_name_order": "given_first",
+   "meal_type_times": {}
   },
   "member": {
    "visible_meal_types": [
@@ -1317,7 +1336,8 @@
    "holiday_school_color": "#34C759",
    "holiday_extra_regions": [],
    "holiday_last_sync": null,
-   "contact_name_order": "given_first"
+   "contact_name_order": "given_first",
+   "meal_type_times": {}
   }
  },
  "put": {
@@ -1705,6 +1725,152 @@
     "rows": {},
     "body": {
      "error": "meal_type_names.lunch may be at most 40 characters long.",
+     "code": 400
+    }
+   }
+  },
+  "meal_type_times valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": "{\"dinner\":\"17:30\"}"
+    },
+    "changed": {
+     "meal_type_times": {
+      "dinner": "17:30"
+     }
+    }
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": "{\"dinner\":\"17:30\"}"
+    },
+    "changed": {
+     "meal_type_times": {
+      "dinner": "17:30"
+     }
+    }
+   }
+  },
+  "meal_type_times null": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": ""
+    },
+    "changed": {}
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": ""
+    },
+    "changed": {}
+   }
+  },
+  "meal_type_times empty object": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": ""
+    },
+    "changed": {}
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "meal_type_times": ""
+    },
+    "changed": {}
+   }
+  },
+  "meal_type_times string": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times must be an object.",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times must be an object.",
+     "code": 400
+    }
+   }
+  },
+  "meal_type_times array": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times must be an object.",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times must be an object.",
+     "code": 400
+    }
+   }
+  },
+  "meal_type_times value not a string": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
+     "code": 400
+    }
+   }
+  },
+  "meal_type_times value without leading zero": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
+     "code": 400
+    }
+   }
+  },
+  "meal_type_times value past the day": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "meal_type_times.dinner must be a time HH:MM (00:00 to 23:59).",
      "code": 400
     }
    }

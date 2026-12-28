@@ -19,10 +19,10 @@ const own = mealRow({ id: 2, date: MONDAY, start_time: '14:00', duration_minutes
 const series = mealRow({ ...own, recurrence_template_id: 4, recurrence_start_time: '14:00', recurrence_duration_minutes: 45 });
 
 /** Opens the dialog, runs `act`, saves and returns the body of the meal request. */
-async function saved(/** @type {any} */ meal, /** @type {(dialog: Dialog) => void} */ act = () => {}) {
+async function saved(/** @type {any} */ meal, /** @type {(dialog: Dialog) => void} */ act = () => {}, /** @type {Record<string, string>} */ householdTimes = {}) {
   /** @type {any} */
   let body;
-  await withMeals({ meals: meal ? [meal] : [] }, async (page) => {
+  await withMeals({ meals: meal ? [meal] : [], answers: { '/preferences': { data: { week_start: 'monday', meal_type_times: householdTimes } } } }, async (page) => {
     const { mealsHooks } = await import('../public/pages/meals/state.ts');
     mealsHooks.openMealModal?.(meal
       ? { mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' }
@@ -80,6 +80,23 @@ test('an own time is shown, stays over a type change, and clearing it takes it a
   assert.deepEqual([kept.start_time, kept.duration_minutes], ['14:00', 45]);
   const cleared = await saved(own, ({ field }) => { field('#modal-start-time').value = ''; field('#modal-duration').value = ''; });
   assert.deepEqual([cleared.start_time, cleared.duration_minutes], [null, null]);
+});
+
+test('the dialog offers the household time of the slot, and saving it untouched stores nothing', async () => {
+  /** @type {string[][]} */
+  const shown = [];
+  const body = await saved(null, (dialog) => { shown.push(fields(dialog)); dialog.type('dinner'); shown.push(fields(dialog)); }, { lunch: '13:15', dinner: '17:45' });
+  assert.match(shown[0][0], /(13|1):15/);
+  assert.match(shown[1][0], /(17|5):45/, 'a type change moves the untouched field to the household time of the new slot');
+  assert.deepEqual([body.meal_type, body.start_time, body.duration_minutes], ['dinner', null, null]);
+});
+
+test('an own time stays next to a household time of the slot', async () => {
+  /** @type {string[]} */
+  let shown = [];
+  const body = await saved(own, (dialog) => { shown = fields(dialog); }, { lunch: '13:15' });
+  assert.match(shown[0], /14|2:00/);
+  assert.equal(body.start_time, '14:00');
 });
 
 test('an invalid time or duration is not sent', async () => {

@@ -11,7 +11,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createContactsMealsApp } from './contacts-meals-app.js';
-import { mealTime, compareMealsByTime } from '../public/shared/meal-time.ts';
+import { mealTime, compareMealsByTime, setHouseholdMealTimes, MEAL_DEFAULT_TIMES } from '../public/shared/meal-time.ts';
 
 const dbmod = await import('../server/db.js');
 const { mealsOverviewSlice } = await import('../server/services/meals-slices.ts');
@@ -69,6 +69,24 @@ test('the rule: without own values the default of the type, with them the own on
 test('the rule orders a day by the real time', () => {
   const day = [{ meal_type: 'dinner' }, { meal_type: 'lunch', start_time: '19:00' }, { meal_type: 'snack' }, { meal_type: 'breakfast' }];
   assert.deepEqual([...day].sort(compareMealsByTime).map((m) => m.meal_type), ['breakfast', 'snack', 'dinner', 'lunch']);
+});
+
+test('the household times of the slots: a meal without an own start follows them, an own start and an own duration stay', () => {
+  try {
+    setHouseholdMealTimes({ dinner: '17:30', lunch: 'noon', brunch: '10:00' });
+    assert.deepEqual(mealTime({ meal_type: 'dinner' }), { start: '17:30', startMinute: 1050, duration: 30, endMinute: 1080, end: '18:00', own: false });
+    assert.equal(mealTime({ meal_type: 'lunch' }).start, '12:30', 'a value that is no time keeps the built-in one');
+    assert.equal(mealTime({ meal_type: 'dinner', start_time: '19:00' }).start, '19:00', 'the own start goes first');
+    assert.deepEqual([mealTime({ meal_type: 'dinner', duration_minutes: 45 }).start, mealTime({ meal_type: 'dinner', duration_minutes: 45 }).end], ['17:30', '18:15'], 'an own duration on the household start');
+    assert.equal(mealTime({ meal_type: 'dinner' }, MEAL_DEFAULT_TIMES).start, '18:30', 'the built-in times on request');
+    setHouseholdMealTimes(undefined);
+    assert.equal(mealTime({ meal_type: 'dinner' }).start, '17:30', 'no object (field missing, failed request) keeps what was there');
+    setHouseholdMealTimes({ dinner: '19:15' });
+    assert.equal(mealTime({ meal_type: 'dinner' }).start, '19:15', 'a later change reaches every meal without an own start');
+  } finally {
+    setHouseholdMealTimes({});
+  }
+  assert.equal(mealTime({ meal_type: 'dinner' }).start, '18:30');
 });
 
 test('POST stores own values; nothing sent stores nothing', async () => {
@@ -150,6 +168,20 @@ test('the overview orders the day by the real time, and the wall keeps the time'
   assert.deepEqual(todayMeals.map((/** @type {any} */ m) => m.title), ['L', 'L-late', 'S', 'D']);
   const wall = /** @type {any[]} */ (wallMeals(todayMeals, { display: true, household: true }));
   assert.deepEqual(times(wall[1]), ['14:00', 45]);
+});
+
+test('the overview orders by the household times of the slots next to an own start time', () => {
+  const insert = db.prepare(`INSERT INTO meals (date, meal_type, title, start_time, created_by) VALUES ('2026-10-03', 'dinner', ?, ?, ?)`);
+  insert.run('Salat', '18:00', U);
+  insert.run('Suppe', null, U);
+  const titles = () => mealsOverviewSlice(db, /** @type {any} */ ({}), /** @type {any} */ ({ today: '2026-10-03' })).todayMeals.map((/** @type {any} */ m) => m.title);
+  assert.deepEqual(titles(), ['Salat', 'Suppe'], 'the built-in 18:30');
+  db.prepare(`INSERT INTO sync_config (key, value) VALUES ('meal_type_times', '{"dinner":"17:30"}')`).run();
+  try {
+    assert.deepEqual(titles(), ['Suppe', 'Salat'], 'the household time 17:30');
+  } finally {
+    db.prepare(`DELETE FROM sync_config WHERE key = 'meal_type_times'`).run();
+  }
 });
 
 test('a day without any own start time keeps the order the answer always had', () => {

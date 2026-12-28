@@ -307,6 +307,7 @@ const GET_STATES = {
     seed: {
       visible_meal_types: 'dinner,lunch',
       meal_type_names: '{"lunch":"Zmittag","snack":"Znueni, spaet"}',
+      meal_type_times: '{"dinner":"17:30","brunch":"11:00"}',
       currency: 'CHF',
       date_format: 'ymd_dot',
       time_format: '12h',
@@ -366,6 +367,7 @@ const GET_STATES = {
     seed: {
       visible_meal_types: 'brunch,,nope',
       meal_type_names: '{broken',
+      meal_type_times: '{broken',
       currency: 'XYZ',
       date_format: 'iso',
       time_format: '13h',
@@ -437,7 +439,7 @@ const GET_STATES = {
 // Every storage key the route reads or writes. The valid and the invalid seed
 // set each of them (personal keys for all three accounts).
 const HOUSEHOLD_KEYS = [
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
+  'visible_meal_types', 'meal_type_names', 'meal_type_times', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
   'region', 'household_timezone', 'household_timezone_hint_dismissed', 'language', 'app_name',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_widgets', 'dashboard_today_glance', 'module_order', // fossils, household-wide last stage
@@ -451,7 +453,7 @@ const HOUSEHOLD_KEYS = [
 const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replace(/:user:x$/, ''));
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
-  assert.equal(HOUSEHOLD_KEYS.length, 45);
+  assert.equal(HOUSEHOLD_KEYS.length, 46);
   assert.equal(PERSONAL_KEYS.length, 21);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
@@ -526,6 +528,15 @@ const PUT_CASES = [
   { name: 'meal_type_names array', body: { meal_type_names: ['Zmittag'] } },
   { name: 'meal_type_names value not a string', body: { meal_type_names: { lunch: 42 } } },
   { name: 'meal_type_names value too long', body: { meal_type_names: { lunch: LONG_41 } } },
+  // --- meal_type_times (#2676) ----------------------------------------------
+  { name: 'meal_type_times valid', body: { meal_type_times: { dinner: '17:30', lunch: '', snack: null, brunch: '11:00' } } },
+  { name: 'meal_type_times null', body: { meal_type_times: null }, seed: { meal_type_times: '{"dinner":"17:30"}' } },
+  { name: 'meal_type_times empty object', body: { meal_type_times: {} }, seed: { meal_type_times: '{"dinner":"17:30"}' } },
+  { name: 'meal_type_times string', body: { meal_type_times: '17:30' } },
+  { name: 'meal_type_times array', body: { meal_type_times: ['17:30'] } },
+  { name: 'meal_type_times value not a string', body: { meal_type_times: { dinner: 1730 } } },
+  { name: 'meal_type_times value without leading zero', body: { meal_type_times: { dinner: '7:30' } } },
+  { name: 'meal_type_times value past the day', body: { meal_type_times: { dinner: '24:00' } } },
 
   // --- currency, date_format, time_format, week_start ----------------------
   { name: 'currency valid', body: { currency: 'CHF' } },
@@ -774,7 +785,7 @@ for (const { name, body, seed = {} } of PUT_CASES) {
 // so a swap of any two neighbours is red, not only the pairs named above.
 const CHECK_ORDER = [
   'schedule_hidden_templates', 'timezone_hint_dismissed',
-  'visible_meal_types', 'meal_type_names', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
+  'visible_meal_types', 'meal_type_names', 'meal_type_times', 'currency', 'date_format', 'time_format', 'week_start', 'contact_name_order',
   'budget_mode', 'budget_month_start', 'region', 'timezone', 'language', 'app_name',
   'dashboard_widgets', 'dashboard_widgets_phone', 'dashboard_today_glance',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
@@ -1080,8 +1091,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (58 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 58, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (59 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 59, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });

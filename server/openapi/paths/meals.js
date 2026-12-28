@@ -51,7 +51,7 @@ const MEAL_TYPE = { type: 'string', enum: [...MEAL_TYPES] };
 // Own time and duration of a meal (#2676, public/shared/meal-time.ts).
 const START_TIME = {
   type: ['string', 'null'], pattern: OPTIONAL_TIME_PATTERN,
-  description: 'Own start time of the meal, `HH:MM` in the household time zone; `null` or `""` means none, then the meal counts at the default of its type (breakfast 08:00, lunch 12:30, snack 15:30, dinner 18:30). On an update a missing field keeps the stored time.',
+  description: 'Own start time of the meal, `HH:MM` in the household time zone; `null` or `""` means none, then the meal counts at the household time of its type (`meal_type_times` in `/preferences`), else at the built-in one (breakfast 08:00, lunch 12:30, snack 15:30, dinner 18:30). On an update a missing field keeps the stored time.',
 };
 const DURATION_MINUTES = {
   type: ['integer', 'null'], minimum: 1, maximum: 1440,

@@ -160,6 +160,44 @@ test('GET meal_type_names: eine kaputte Zeile liefert {}, keinen 500er', async (
 });
 
 // --------------------------------------------------------
+// meal_type_times (#2676) - Uhrzeiten der Slots, Abweichungen von der eingebauten
+// --------------------------------------------------------
+test('PUT meal_type_times: Nicht-Objekt -> 400', async () => {
+  assert.equal((await put({ meal_type_times: '17:30' })).status, 400);
+  assert.equal((await put({ meal_type_times: ['17:30'] })).status, 400);
+});
+test('PUT meal_type_times: was keine Uhrzeit HH:MM ist -> 400, auch unter einem unbekannten Slot', async () => {
+  for (const value of [1730, '7:30', '24:00', '17:60', '17:30:00', ' 17:30']) {
+    assert.equal((await put({ meal_type_times: { dinner: value } })).status, 400, JSON.stringify(value));
+  }
+  assert.equal((await put({ meal_type_times: { brunch: 'elf' } })).status, 400);
+  assert.equal((await put({ meal_type_times: { dinner: '00:00' } })).status, 200);
+  assert.equal((await put({ meal_type_times: { dinner: '23:59' } })).status, 200);
+});
+test('PUT meal_type_times: Zeiten werden gespeichert und wieder gelesen, unbekannte Slots fallen weg', async () => {
+  const { status, body } = await put({ meal_type_times: { dinner: '17:30', snack: '20:00', brunch: '11:00' } });
+  assert.equal(status, 200);
+  assert.deepEqual(body.data.meal_type_times, { dinner: '17:30', snack: '20:00' });
+  assert.deepEqual((await get()).body.data.meal_type_times, { dinner: '17:30', snack: '20:00' });
+});
+test('PUT meal_type_times: ein ausgelassener, leerer oder null-Slot gilt wieder mit der eingebauten Zeit', async () => {
+  await put({ meal_type_times: { dinner: '17:30', lunch: '13:00', snack: '20:00' } });
+  // Das Objekt ersetzt das gespeicherte als Ganzes: was fehlt, ist zurueckgesetzt.
+  const { body } = await put({ meal_type_times: { dinner: '17:30', lunch: '', snack: null } });
+  assert.deepEqual(body.data.meal_type_times, { dinner: '17:30' });
+  await put({ meal_type_times: null });
+  assert.deepEqual((await get()).body.data.meal_type_times, {});
+});
+test('GET meal_type_times: eine kaputte Zeile liefert {}, keinen 500er', async () => {
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('meal_type_times', '{kaputt')"
+    + " ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  const { status, body } = await get();
+  assert.equal(status, 200);
+  assert.deepEqual(body.data.meal_type_times, {});
+  await put({ meal_type_times: null });
+});
+
+// --------------------------------------------------------
 // currency / date_format / time_format / region
 // --------------------------------------------------------
 test('PUT currency: ungültig -> 400, gültig -> persist', async () => {

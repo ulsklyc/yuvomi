@@ -546,6 +546,114 @@
                   <p class="form-hint settings-group__footer">
                     Wie dein Haushalt die vier Mahlzeiten nennt. Leer lassen für den eingebauten Namen. Der Name gilt in jeder Sprache so, wie du ihn eintippst.
                   </p>
+                  <h3 aria-level="4" class="settings-card__title settings-group__title">
+                    Essenszeiten
+                  </h3>
+                  <div class="row-carrier settings-group" id="meal-type-times">
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-time-breakfast">
+                          Frühstück
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <yuvomi-datepicker class="ydp" data-meal-time="breakfast" id="meal-time-breakfast" type="time" value="08:00">
+                          <div class="ydp__fields">
+                            <div class="ydp__sub ydp__sub--time">
+                              <input :value="08:00" aria-invalid="false" aria-label="Frühstück" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                  <circle cx="12" cy="12" r="9">
+                                  </circle>
+                                  <path d="M12 7v5l3 2">
+                                  </path>
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </yuvomi-datepicker>
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-time-lunch">
+                          Mittagessen
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <yuvomi-datepicker class="ydp" data-meal-time="lunch" id="meal-time-lunch" type="time" value="12:30">
+                          <div class="ydp__fields">
+                            <div class="ydp__sub ydp__sub--time">
+                              <input :value="12:30" aria-invalid="false" aria-label="Mittagessen" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                  <circle cx="12" cy="12" r="9">
+                                  </circle>
+                                  <path d="M12 7v5l3 2">
+                                  </path>
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </yuvomi-datepicker>
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-time-dinner">
+                          Abendessen
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <yuvomi-datepicker class="ydp" data-meal-time="dinner" id="meal-time-dinner" type="time" value="18:30">
+                          <div class="ydp__fields">
+                            <div class="ydp__sub ydp__sub--time">
+                              <input :value="18:30" aria-invalid="false" aria-label="Abendessen" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                  <circle cx="12" cy="12" r="9">
+                                  </circle>
+                                  <path d="M12 7v5l3 2">
+                                  </path>
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </yuvomi-datepicker>
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="meal-time-snack">
+                          Snack
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <yuvomi-datepicker class="ydp" data-meal-time="snack" id="meal-time-snack" type="time" value="15:30">
+                          <div class="ydp__fields">
+                            <div class="ydp__sub ydp__sub--time">
+                              <input :value="15:30" aria-invalid="false" aria-label="Snack" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                  <circle cx="12" cy="12" r="9">
+                                  </circle>
+                                  <path d="M12 7v5l3 2">
+                                  </path>
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        </yuvomi-datepicker>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="form-hint settings-group__footer">
+                    Geplante Mahlzeiten ohne eigene Uhrzeit beginnen zu diesen Zeiten. Standard: Frühstück 08:00, Mittagessen 12:30, Abendessen 18:30 und Snack 15:30.
+                  </p>
                   <p class="form-hint settings-group__footer">
                     Rezepte und Einkaufskategorien werden direkt in den Modulen Rezepte und Einkaufen verwaltet.
                   </p>

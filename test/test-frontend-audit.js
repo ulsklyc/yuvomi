@@ -1604,7 +1604,7 @@ test('module-specific settings leaves only reference their owned preferences and
   const ownership = {
     '../public/settings/pages/modules-kitchen.ts': {
       endpoints: ['/preferences'],
-      preferences: ['meal_type_names', 'visible_meal_types'],
+      preferences: ['meal_type_names', 'meal_type_times', 'visible_meal_types'],
     },
     '../public/settings/pages/modules-calendar.ts': {
       endpoints: [

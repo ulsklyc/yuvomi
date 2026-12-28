@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
 import { weekStartIndex } from '/shared/date.ts';
 import { primeMealTypeNames } from '/utils/meal-types.ts';
+import { setHouseholdMealTimes } from '/shared/meal-time.ts';
 import { state } from './state.ts';
 import { getWeekStartOf } from './common.ts';
 
@@ -93,6 +94,7 @@ export async function loadPreferences() {
     // Der frische Wert auch fuer den Datepicker, der ihn aus i18n.js liest (#2533).
     if (res.data.week_start) setWeekStart(res.data.week_start);
     primeMealTypeNames(res.data);
+    setHouseholdMealTimes(res.data.meal_type_times);
   } catch {
     // Default beibehalten
   }

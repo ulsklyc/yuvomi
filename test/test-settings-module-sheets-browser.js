@@ -545,6 +545,167 @@ test('a meal carries the name of the household; all four are sent together, trim
   assert.deepEqual(await values(), ['', 'Mittags & "mehr"', 'Abendbrot', '']);
 });
 
+const mealTime = (/** @type {string} */ type) => `#meal-time-${type}`;
+
+test('a meal slot shows the time that holds; a change sends every time that differs from the built-in one (#2676)', async () => {
+  // The router registers <yuvomi-datepicker> for every page (test/router-components.js); this harness has no router.
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen({ meal_type_times: { lunch: '13:00' } });
+  const times = () => Promise.all(MEALS.map(async (type) => (await sheet.see(mealTime(type)))?.value));
+  assert.deepEqual(await times(), ['08:00', '13:00', '18:30', '15:30'], 'the household time, else the built-in one');
+
+  hands.savesAs();
+  await sheet.fill(mealTime('dinner'), '17:30');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { lunch: '13:00', dinner: '17:30' } });
+  await hands.told('settings.mealTypeTimesSaved');
+
+  // The built-in time again is the way back: the slot is no longer sent.
+  hands.savesAs();
+  await sheet.fill(mealTime('lunch'), '12:30');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:30' } });
+  await hands.told('settings.mealTypeTimesSaved');
+
+  hands.refuses();
+  await sheet.fill(mealTime('dinner'), '19:00');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '19:00' } });
+  await hands.failedToast();
+  await sheet.until('the field shows what holds', (sel) => /** @type {any} */ (document.querySelector(sel))?.value === '17:30', mealTime('dinner'));
+  assert.deepEqual(await times(), ['08:00', '12:30', '17:30', '15:30']);
+
+  // An emptied field is no time: it shows the one that holds and sends nothing.
+  await sheet.fill(mealTime('dinner'), '');
+  assert.equal((await sheet.see(mealTime('dinner')))?.value, '17:30');
+  assert.deepEqual(sheet.takeWrites(), []);
+});
+
+test('meal slot times go one after the other; the fields show what the server holds after the last answer (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const hint = await sheet.see('#meal-type-times + .form-hint');
+  assert.ok(hint?.text.includes('08:00') && hint.text.includes('18:30'), `the hint names the built-in times: ${hint?.text}`);
+
+  const held = await hands.gate('/preferences', 'PUT');
+  await sheet.fill(mealTime('breakfast'), '07:00');
+  await held.waiting(1);
+  // The second waits in the page for the first answer: it carries the breakfast along.
+  await sheet.fill(mealTime('lunch'), '13:00');
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  assert.equal(await held.count(), 1, 'the second request has not gone out yet');
+  hands.refuses();
+  await held.passOne();
+  await held.waiting(1);
+  hands.savesAs();
+  await held.passOne();
+  const [refused, taken] = await sheet.writes(2);
+  assert.deepEqual(refused.body, { meal_type_times: { breakfast: '07:00' } });
+  assert.deepEqual(taken.body, { meal_type_times: { breakfast: '07:00', lunch: '13:00' } });
+  await held.open();
+  await sheet.until('the fields show what the server holds', (b, l) => /** @type {any} */ (document.querySelector(b))?.value === '07:00'
+    && /** @type {any} */ (document.querySelector(l))?.value === '13:00', mealTime('breakfast'), mealTime('lunch'));
+
+  // The next change builds on that, not on the refused state.
+  await hands.quiet();
+  await sheet.takeToasts();
+  hands.savesAs();
+  await sheet.fill(mealTime('dinner'), '17:30');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { breakfast: '07:00', lunch: '13:00', dinner: '17:30' } });
+});
+
+test('the time panel reports hour and minute apart: a refused hour leaves the open panel alone (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const held = await hands.gate('/preferences', 'PUT');
+  const option = (/** @type {string} */ part, /** @type {string} */ value) => `.ydp-popover .ydp-time__list[data-part="${part}"] [data-value="${value}"]`;
+  await sheet.page.click(`${mealTime('dinner')} .ydp__trigger`);
+  await sheet.until('the panel opens', (sel) => document.querySelector(sel), option('hour', '17'));
+
+  hands.refuses();
+  await sheet.page.click(option('hour', '17'));
+  await held.waiting(1);
+  await held.passOne();
+  await hands.failedToast();
+  hands.savesAs();
+  await sheet.page.click(option('minute', '45'));
+  await held.waiting(1);
+  await held.passOne();
+  const [hour, minute] = await sheet.writes(2);
+  assert.deepEqual(hour.body, { meal_type_times: { dinner: '17:30' } });
+  assert.deepEqual(minute.body, { meal_type_times: { dinner: '17:45' } }, 'the minute lands on the hour picked, not on the one that holds');
+  await held.open();
+});
+
+test('a time panel closed after a refused hour shows the time that holds again (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const option = (/** @type {string} */ part, /** @type {string} */ value) => `.ydp-popover .ydp-time__list[data-part="${part}"] [data-value="${value}"]`;
+  await sheet.page.click(`${mealTime('dinner')} .ydp__trigger`);
+  await sheet.until('the panel opens', (sel) => document.querySelector(sel), option('hour', '17'));
+
+  hands.refuses();
+  await sheet.page.click(option('hour', '17'));
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:30' } });
+  await hands.failedToast();
+  assert.equal((await sheet.see(mealTime('dinner')))?.value, '17:30', 'while the panel is open, the field keeps the hour picked');
+  await sheet.page.keyboard.press('Escape');
+  await sheet.until('the field shows what holds', (sel) => /** @type {any} */ (document.querySelector(sel))?.value === '18:30', mealTime('dinner'));
+  assert.deepEqual(sheet.takeWrites(), []);
+});
+
+test('a time refused after Enter is not sent again by leaving the field, only by another Enter (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const typed = `${mealTime('dinner')} .ydp__input`;
+  await sheet.page.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.focus(); input.select(); }, typed);
+  await sheet.page.keyboard.type('17:30');
+  hands.refuses();
+  await sheet.page.keyboard.press('Enter');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:30' } });
+  await hands.failedToast();
+
+  await sheet.page.evaluate((sel) => /** @type {HTMLElement} */ (document.querySelector(sel))?.blur(), typed);
+  await sheet.until('the field shows what holds', (sel) => /** @type {any} */ (document.querySelector(sel))?.value === '18:30', mealTime('dinner'));
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  assert.deepEqual(sheet.takeWrites(), [], 'leaving the field is no second try');
+
+  await sheet.page.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.focus(); input.select(); }, typed);
+  await sheet.page.keyboard.type('17:30');
+  hands.savesAs();
+  await sheet.page.keyboard.press('Enter');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:30' } });
+});
+
+test('half a time typed is not sent when the focus moves on to the clock of the same field (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const typed = `${mealTime('dinner')} .ydp__input`;
+  await sheet.page.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.focus(); input.select(); }, typed);
+  await sheet.page.keyboard.type('1');
+  await sheet.page.evaluate((sel) => /** @type {HTMLElement} */ (document.querySelector(sel))?.focus(), `${mealTime('dinner')} .ydp__trigger`);
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  assert.deepEqual(sheet.takeWrites(), []);
+});
+
+test('after a refused Enter, the focus going into the time panel leaves the typed hour for the minute picked there (#2676)', async () => {
+  await sheet.page.evaluate("import('/components/datepicker/index.js')");
+  await openKitchen();
+  const typed = `${mealTime('dinner')} .ydp__input`;
+  const option = (/** @type {string} */ part, /** @type {string} */ value) => `.ydp-popover .ydp-time__list[data-part="${part}"] [data-value="${value}"]`;
+  await sheet.page.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.focus(); input.select(); }, typed);
+  await sheet.page.keyboard.type('17:30');
+  hands.refuses();
+  await sheet.page.keyboard.press('Enter');
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:30' } });
+  await hands.failedToast();
+
+  await sheet.page.keyboard.press('ArrowDown');
+  await sheet.until('the panel opens', (sel) => document.querySelector(sel), option('minute', '45'));
+  assert.equal((await sheet.see(mealTime('dinner')))?.value, '17:30', 'the field keeps the typed time while the panel is open');
+  assert.deepEqual(sheet.takeWrites(), []);
+  hands.savesAs();
+  await sheet.page.evaluate((sel) => /** @type {HTMLElement} */ (document.querySelector(sel)).click(), option('minute', '45'));
+  assert.deepEqual(await hands.saved(), { meal_type_times: { dinner: '17:45' } });
+});
+
 test('the recipe services: none says so, one shows its state, one that does not load offers a retry', async () => {
   const LIST_OF_SERVICES = '#recipe-provider-accounts';
   await openKitchen();
