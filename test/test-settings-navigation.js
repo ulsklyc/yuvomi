@@ -2471,36 +2471,40 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
   assert.equal(input.checked, true);
 });
 
-test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', async (context) => {
+/**
+ * The sheet of the active modules with a server that answers each save when the case says so.
+ * `on` is that server: the list it has, the module of the household's own, and what fails.
+ * @typedef {{ sent: string[], answer: (ok: boolean, list?: string[]) => Promise<void> }} Save
+ * @typedef {{ get?: Promise<void>, patch?: Promise<void> }} Held
+ * @param {import('node:test').TestContext} context
+ * @param {(stage: { open: (how?: { again?: boolean }) => Promise<any>, render: (container: HTMLElement) => Promise<void>, puts: Save[], held: Held, on: any, asked: string[], IDS: string[] }) => Promise<void>} run
+ */
+async function withActiveModules(context, run) {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  /** @type {string[]} */
-  let server = [];
-  /** @type {{ sent: string[], answer: (ok: boolean, list?: string[]) => Promise<void> }[]} */
+  const on = { server: /** @type {string[]} */ ([]), lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
+  /** @type {Save[]} */
   const puts = [];
-  const lamp = { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' };
-  let listFails = false;
-  let patchFails = false;
-  /** Holds the next request of the kind until it is let go. @type {{ get?: Promise<void>, patch?: Promise<void> }} */
+  /** Holds the next request of the kind until it is let go. @type {Held} */
   const held = {};
   const api = apiStub({
     get: async (path) => {
       if (path === '/preferences' && held.get) {
-        const [wait, then] = [held.get, [...server]];
+        const [wait, then] = [held.get, [...on.server]];
         delete held.get;
         await wait;
         return { data: { disabled_modules: then } };
       }
-      if (path === '/preferences') return { data: { disabled_modules: [...server] } };
+      if (path === '/preferences') return { data: { disabled_modules: [...on.server] } };
       if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
-      if (listFails) throw new Error('no list');
-      return { data: [{ ...lamp }] };
+      if (on.listFails) throw new Error('no list');
+      return { data: [{ ...on.lamp }] };
     },
-    patch: async (_path, body) => { const wait = held.patch; delete held.patch; await wait; if (patchFails) throw new Error('busy'); Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
+    patch: async (_path, body) => { const wait = held.patch; delete held.patch; await wait; if (on.patchFails) throw new Error('busy'); Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
     put: (_path, body) => new Promise((resolve, reject) => {
       const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
       puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
-        if (ok) { server = list; resolve({ data: { disabled_modules: [...list] } }); } else reject(new Error('refused'));
+        if (ok) { on.server = list; resolve({ data: { disabled_modules: [...list] } }); } else reject(new Error('refused'));
         await settle();
       } });
     }),
@@ -2511,7 +2515,7 @@ test('module switches are saved one after another, each with its own change; a r
       const IDS = ['tasks', 'notes', 'contacts', 'meals'];
       const open = async ({ again = false } = {}) => {
         resetPreferencesCache();
-        if (!again) { server = []; puts.length = 0; }
+        if (!again) { on.server = []; puts.length = 0; }
         const container = document.createElement('div');
         document.body.append(container);
         const drawn = render(container);
@@ -2531,176 +2535,184 @@ test('module switches are saved one after another, each with its own change; a r
         };
         /** The sheet agrees with the server: switches free, state and row alike. */
         const agrees = (/** @type {string} */ why) => {
-          assert.deepEqual(IDS.filter((id) => !box(id).checked), IDS.filter((id) => server.includes(id)), why);
+          assert.deepEqual(IDS.filter((id) => !box(id).checked), IDS.filter((id) => on.server.includes(id)), why);
           assert.deepEqual(IDS.filter((id) => box(id).disabled), [], `${why}: nothing stays locked`);
           for (const id of ['tasks', 'notes', 'contacts']) {
-            assert.equal(Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled')), server.includes(id), `${why}: the row of ${id}`);
+            assert.equal(Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled')), on.server.includes(id), `${why}: the row of ${id}`);
           }
         };
         return { flip, agrees, box };
       };
 
-      let sheet = await open();
-      await sheet.flip('tasks', 'notes', 'contacts', 'meals');
-      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']], 'the others wait');
-      assert.deepEqual(IDS.map((id) => sheet.box(id).disabled), [true, true, true, true], 'and are locked until it is their turn');
-      await puts[0].answer(false);
-      assert.deepEqual(puts[1].sent, ['notes'], 'the refused one is not carried along');
-      await puts[1].answer(true);
-      assert.deepEqual(['contacts', 'meals'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[false, true], [false, true]], 'a waiting switch keeps what was set on it');
-      await puts[2].answer(false);
-      assert.deepEqual(puts[3].sent, ['meals', 'notes']);
-      await puts[3].answer(true);
-      sheet.agrees('refused, saved, refused, saved');
-      assert.equal(api.asked.filter((path) => path === '/preferences').length, 3, 'loaded once, and asked for after each refusal');
-      await sheet.flip('health');
-      assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
-      // Another device switched the contacts off: also the refused one after it shows that.
-      await sheet.flip('contacts');
-      await puts[4].answer(true, ['contacts', 'health', 'meals', 'notes']);
-      await puts[5].answer(false);
-      sheet.agrees('switched elsewhere, then refused here');
-
-      // A module of the household's own changes nothing of the list; without the module list the sheet is loaded again, after the last save.
-      sheet = await open();
-      listFails = true;
-      await sheet.flip('lamp', 'tasks');
-      assert.deepEqual(puts.map(({ sent }) => sent), [[]]);
-      await puts[0].answer(true);
-      const before = sheet.box('tasks');
-      assert.deepEqual([puts[1].sent, before.isConnected], [['tasks'], true], 'not loaded again while a switch is being saved');
-      listFails = false;
-      await puts[1].answer(true);
-      assert.notEqual(sheet.box('tasks'), before, 'loaded again');
-      sheet.agrees('after loading again');
-      await sheet.flip('notes');
-      assert.deepEqual(puts[2].sent, ['notes', 'tasks']);
-      await puts[2].answer(true);
-
-      // The module is switched, only the list is refused: the switch shows what the module is. Refused itself, it goes back.
-      sheet = await open();
-      assert.equal(sheet.box('lamp').checked, true);
-      await sheet.flip('lamp');
-      await puts[0].answer(false);
-      assert.deepEqual([lamp.enabled, sheet.box('lamp').checked, sheet.box('lamp').disabled], [false, false, false]);
-      patchFails = true;
-      await sheet.flip('lamp');
-      assert.deepEqual([puts.length, sheet.box('lamp').checked, sheet.box('lamp').disabled], [1, false, false]);
-      // Without a connection nothing loads: the sheet stays as it stands.
-      listFails = true;
-      const standing = sheet.box('lamp');
-      await sheet.flip('lamp');
-      assert.deepEqual([standing.isConnected, standing.checked, standing.disabled], [true, false, false]);
-      patchFails = false;
-      await sheet.flip('lamp');
-      await puts[1].answer(false);
-      assert.deepEqual([standing.isConnected, standing.disabled], [true, false], 'nor when only the list was refused');
-      listFails = false;
-      puts.pop();
-
-      // Left and opened again while two are being saved: the new sheet knows both.
-      await sheet.flip('tasks', 'notes');
-      puts.shift();
-      sheet = await open({ again: true });
-      sheet.agrees('opened again');
-      await sheet.flip('contacts');
-      assert.deepEqual(puts.at(-1)?.sent, ['contacts', 'notes', 'tasks']);
-      await puts.at(-1)?.answer(true);
-
-      // A save without an answer holds up neither the next one nor a sheet that is opened, not for good.
-      // The server took it: the next one carries it along, and the late answer changes nothing.
-      sheet = await open();
-      context.mock.timers.enable({ apis: ['setTimeout'] });
-      await sheet.flip('tasks', 'notes');
-      server = ['tasks'];
-      const container = document.createElement('div');
-      const drawn = render(container);
-      await settle();
-      context.mock.timers.tick(8000);
-      await settle();
-      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks'], ['notes', 'tasks']]);
-      assert.equal(container.querySelector('input'), null);
-      await puts[1].answer(true);
-      await drawn;
-      assert.ok(container.querySelector('input'));
-      server = ['tasks', 'notes'];
-      const both = server;
-      await puts[0].answer(true);
-      server = both;
-      sheet.agrees('answered late');
-      await sheet.flip('contacts');
-      assert.deepEqual(puts[2].sent, ['contacts', 'notes', 'tasks']);
-      await puts[2].answer(true);
-      // Late, but nothing came after it: its answer counts.
-      await sheet.flip('meals');
-      context.mock.timers.tick(8000);
-      await puts[3].answer(true);
-      sheet.agrees('late and alone');
-      const asked = api.asked.length;
-      await sheet.flip('meals');
-      await puts[4].answer(true);
-      assert.deepEqual(api.asked.slice(asked), ['PUT /preferences'], 'every save was answered: nothing to ask first');
-
-      // The next one is refused while the first is still open; the first is answered after it.
-      sheet = await open();
-      await sheet.flip('tasks', 'notes');
-      context.mock.timers.tick(8000);
-      await settle();
-      await puts[1].answer(false);
-      await puts[0].answer(true);
-      await sheet.flip('contacts');
-      assert.deepEqual(puts[2].sent, ['contacts', 'tasks'], 'the late one is not taken back');
-      await puts[2].answer(true);
-      sheet.agrees('refused, then answered late');
-      // The server took it, only the answer was lost.
-      await sheet.flip('meals');
-      server = ['contacts', 'meals', 'tasks'];
-      await puts[3].answer(false);
-      await sheet.flip('notes');
-      assert.deepEqual(puts[4].sent, ['contacts', 'meals', 'notes', 'tasks'], 'nor one whose answer was lost');
-      await puts[4].answer(true);
-      sheet.agrees('answer lost');
-
-      // Asking for the list takes too long, and a later switch is saved meanwhile: the old answer
-      // counts for nothing, and nothing is sent with it.
-      sheet = await open();
-      await sheet.flip('meals');
-      await puts[0].answer(false);
-      let letGo = () => {};
-      held.get = new Promise((resolve) => { letGo = resolve; });
-      await sheet.flip('tasks', 'notes');
-      context.mock.timers.tick(8000);
-      await settle();
-      assert.deepEqual(puts[1].sent, ['notes']);
-      await puts[1].answer(true);
-      letGo();
-      await settle();
-      assert.equal(puts.length, 2, 'nothing is sent with a list that is out of date');
-      sheet.agrees('asked too long');
-      await sheet.flip('contacts');
-      assert.deepEqual(puts[2].sent, ['contacts', 'notes']);
-      await puts[2].answer(true);
-
-      // The same for a module of the household's own: it is switched, the list stays with the later one.
-      sheet = await open();
-      held.patch = new Promise((resolve) => { letGo = resolve; });
-      await sheet.flip('lamp', 'tasks');
-      context.mock.timers.tick(8000);
-      await settle();
-      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']]);
-      letGo();
-      await settle();
-      assert.equal(puts.length, 1, 'no list is sent beside the later one');
-      await puts[0].answer(true);
-      sheet.agrees('own module switched late');
-      assert.equal(sheet.box('lamp').checked, lamp.enabled);
+      await run({ open, render, puts, held, on, asked: api.asked, IDS });
     });
   } finally {
     context.mock.timers.reset();
     restore();
     resetPreferencesCache();
   }
-});
+}
+
+test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', (context) => withActiveModules(context, async ({ open, puts, asked, IDS }) => {
+  let sheet = await open();
+  await sheet.flip('tasks', 'notes', 'contacts', 'meals');
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']], 'the others wait');
+  assert.deepEqual(IDS.map((id) => sheet.box(id).disabled), [true, true, true, true], 'and are locked until it is their turn');
+  await puts[0].answer(false);
+  assert.deepEqual(puts[1].sent, ['notes'], 'the refused one is not carried along');
+  await puts[1].answer(true);
+  assert.deepEqual(['contacts', 'meals'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[false, true], [false, true]], 'a waiting switch keeps what was set on it');
+  await puts[2].answer(false);
+  assert.deepEqual(puts[3].sent, ['meals', 'notes']);
+  await puts[3].answer(true);
+  sheet.agrees('refused, saved, refused, saved');
+  assert.equal(asked.filter((path) => path === '/preferences').length, 3, 'loaded once, and asked for after each refusal');
+  await sheet.flip('health');
+  assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
+  // Another device switched the contacts off: also the refused one after it shows that.
+  await sheet.flip('contacts');
+  await puts[4].answer(true, ['contacts', 'health', 'meals', 'notes']);
+  await puts[5].answer(false);
+  sheet.agrees('switched elsewhere, then refused here');
+}));
+
+test('a module of the household\'s own, and a sheet that is left and opened again, keep to what the server has (#3967)', (context) => withActiveModules(context, async ({ open, puts, on }) => {
+  // A module of the household's own changes nothing of the list; without the module list the sheet is loaded again, after the last save.
+  let sheet = await open();
+  on.listFails = true;
+  await sheet.flip('lamp', 'tasks');
+  assert.deepEqual(puts.map(({ sent }) => sent), [[]]);
+  await puts[0].answer(true);
+  const before = sheet.box('tasks');
+  assert.deepEqual([puts[1].sent, before.isConnected], [['tasks'], true], 'not loaded again while a switch is being saved');
+  on.listFails = false;
+  await puts[1].answer(true);
+  assert.notEqual(sheet.box('tasks'), before, 'loaded again');
+  sheet.agrees('after loading again');
+  await sheet.flip('notes');
+  assert.deepEqual(puts[2].sent, ['notes', 'tasks']);
+  await puts[2].answer(true);
+
+  // The module is switched, only the list is refused: the switch shows what the module is. Refused itself, it goes back.
+  sheet = await open();
+  assert.equal(sheet.box('lamp').checked, true);
+  await sheet.flip('lamp');
+  await puts[0].answer(false);
+  assert.deepEqual([on.lamp.enabled, sheet.box('lamp').checked, sheet.box('lamp').disabled], [false, false, false]);
+  on.patchFails = true;
+  await sheet.flip('lamp');
+  assert.deepEqual([puts.length, sheet.box('lamp').checked, sheet.box('lamp').disabled], [1, false, false]);
+  // Without a connection nothing loads: the sheet stays as it stands.
+  on.listFails = true;
+  const standing = sheet.box('lamp');
+  await sheet.flip('lamp');
+  assert.deepEqual([standing.isConnected, standing.checked, standing.disabled], [true, false, false]);
+  on.patchFails = false;
+  await sheet.flip('lamp');
+  await puts[1].answer(false);
+  assert.deepEqual([standing.isConnected, standing.disabled], [true, false], 'nor when only the list was refused');
+  on.listFails = false;
+  puts.pop();
+
+  // Left and opened again while two are being saved: the new sheet knows both.
+  await sheet.flip('tasks', 'notes');
+  puts.shift();
+  sheet = await open({ again: true });
+  sheet.agrees('opened again');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts.at(-1)?.sent, ['contacts', 'notes', 'tasks']);
+  await puts.at(-1)?.answer(true);
+}));
+
+test('a late or lost answer to a module switch undoes nothing (#3967)', (context) => withActiveModules(context, async ({ open, render, puts, held, on, asked }) => {
+  // A save without an answer holds up neither the next one nor a sheet that is opened, not for good.
+  // The server took it: the next one carries it along, and the late answer changes nothing.
+  let sheet = await open();
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  await sheet.flip('tasks', 'notes');
+  on.server = ['tasks'];
+  const container = document.createElement('div');
+  const drawn = render(container);
+  await settle();
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks'], ['notes', 'tasks']]);
+  assert.equal(container.querySelector('input'), null);
+  await puts[1].answer(true);
+  await drawn;
+  assert.ok(container.querySelector('input'));
+  on.server = ['tasks', 'notes'];
+  const both = on.server;
+  await puts[0].answer(true);
+  on.server = both;
+  sheet.agrees('answered late');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'notes', 'tasks']);
+  await puts[2].answer(true);
+  // Late, but nothing came after it: its answer counts.
+  await sheet.flip('meals');
+  context.mock.timers.tick(8000);
+  await puts[3].answer(true);
+  sheet.agrees('late and alone');
+  const before = asked.length;
+  await sheet.flip('meals');
+  await puts[4].answer(true);
+  assert.deepEqual(asked.slice(before), ['PUT /preferences'], 'every save was answered: nothing to ask first');
+
+  // The next one is refused while the first is still open; the first is answered after it.
+  sheet = await open();
+  await sheet.flip('tasks', 'notes');
+  context.mock.timers.tick(8000);
+  await settle();
+  await puts[1].answer(false);
+  await puts[0].answer(true);
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'tasks'], 'the late one is not taken back');
+  await puts[2].answer(true);
+  sheet.agrees('refused, then answered late');
+  // The server took it, only the answer was lost.
+  await sheet.flip('meals');
+  on.server = ['contacts', 'meals', 'tasks'];
+  await puts[3].answer(false);
+  await sheet.flip('notes');
+  assert.deepEqual(puts[4].sent, ['contacts', 'meals', 'notes', 'tasks'], 'nor one whose answer was lost');
+  await puts[4].answer(true);
+  sheet.agrees('answer lost');
+
+  // Asking for the list takes too long, and a later switch is saved meanwhile: the old answer
+  // counts for nothing, and nothing is sent with it.
+  sheet = await open();
+  await sheet.flip('meals');
+  await puts[0].answer(false);
+  let letGo = () => {};
+  held.get = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('tasks', 'notes');
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts[1].sent, ['notes']);
+  await puts[1].answer(true);
+  letGo();
+  await settle();
+  assert.equal(puts.length, 2, 'nothing is sent with a list that is out of date');
+  sheet.agrees('asked too long');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'notes']);
+  await puts[2].answer(true);
+
+  // The same for a module of the household's own: it is switched, the list stays with the later one.
+  sheet = await open();
+  held.patch = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('lamp', 'tasks');
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']]);
+  letGo();
+  await settle();
+  assert.equal(puts.length, 1, 'no list is sent beside the later one');
+  await puts[0].answer(true);
+  sheet.agrees('own module switched late');
+  assert.equal(sheet.box('lamp').checked, on.lamp.enabled);
+}));
 
 test('all locales contain the settings IA translation foundation', async () => {
   const localesDirectory = new URL('../public/locales/', import.meta.url);
