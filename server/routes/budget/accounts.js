@@ -177,14 +177,8 @@ router.put('/accounts/:id', validateRequest(), async (req, res) => {
   // ABOS MIT DIESEM KONTO (#1277): die Buchung ihrer naechsten Zahlung
   // folgt dem Abo, und ein Abo auf einem archivierten Konto bucht ohne Konto
   // (bookingAccountId in routes/subscriptions.js). Archivieren nimmt ihr das
-  // Konto, Zurueckholen gibt es ihr wieder; bezahlte Buchungen sind nicht
-  // mehr verknuepft und bleiben, wie sie sind.
-  if (Boolean(archived) !== Boolean(existing.archived)) {
-    db.get().prepare(`UPDATE budget_entries SET account_id = ?
-      WHERE id IN (SELECT budget_entry_id FROM budget_subscriptions
-                   WHERE account_id = ? AND budget_entry_id IS NOT NULL)`)
-      .run(archived ? null : id, id);
-  }
+  // Konto, Zurueckholen gibt es ihr wieder - samt Betrag, also nur dort
+  // geschrieben (#3867). Bezahlte Buchungen sind nicht mehr verknuepft.
   // Mit dem Konto wechselt die Waehrung ihrer Buchung (#2302).
   if (Boolean(archived) !== Boolean(existing.archived) || currency !== existing.currency) {
     await resyncSubscriptionBookings(subscriptionsOn(id));
