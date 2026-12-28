@@ -238,6 +238,18 @@ test('#4062 import-shopping undo: stock from a second take-over keeps the date f
   assert.equal(itemRow(item.id).quantity, 2, 'only the amount of the first one is gone');
 });
 
+test('#4062 import-shopping undo: an older day comes back even after the batch was written to', async () => {
+  db.prepare('DELETE FROM pantry_items').run();
+  const item = (await call('POST', '/pantry', { name: 'Brie', quantity: 1, purchased_on: '2026-01-02' })).body.data;
+  await call('POST', `/pantry/${item.id}/take`, { amount: 1 });
+  const changes = await bookIn('Brie');
+  assert.notEqual(itemRow(item.id).purchased_on, '2026-01-02', 'precondition: the empty batch took the new day');
+  await call('POST', `/pantry/${item.id}/take/undo`, { amount: 1 });
+  await call('POST', '/pantry/import-shopping/undo', { changes });
+  assert.equal(itemRow(item.id).quantity, 1);
+  assert.equal(itemRow(item.id).purchased_on, '2026-01-02', 'what is left is the old piece');
+});
+
 test('#4062 import-shopping undo: changes without a version, from an older client, go back as before', async () => {
   db.prepare('DELETE FROM pantry_items').run();
   const item = (await call('POST', '/pantry', { name: 'Lachs', purchased_on: '2026-01-20' })).body.data;

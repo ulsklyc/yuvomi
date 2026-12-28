@@ -304,7 +304,7 @@ function stockPaths() {
       post: withValidationRefusal(op({
         summary: 'Undo a take-over from a shopping list',
         description: 'Body: `{ changes }`, the `changes` of one `POST /api/v1/pantry/import-shopping` response. A batch the take-over created is deleted; a batch it topped up is reduced by exactly the amount it added, and a best-before date the take-over set is cleared again. '
-          + 'A purchase date the take-over changed goes back to `purchased_previous`, unless someone has changed it since; with `version`, any later write to the batch leaves the date alone. '
+          + 'A purchase date the take-over changed goes back to `purchased_previous`, unless someone has changed it since; with `version`, a later day comes back only if the batch has not been written to since. '
           + 'The amount is subtracted, not written back, so a change someone made to the batch in the meantime stays. Batches that are gone are skipped; `removed` and `reduced` report what actually went back. '
           + 'A `merged` entry without `quantity_added` is skipped.',
         tag: 'Pantry',
@@ -325,7 +325,7 @@ function stockPaths() {
                   expires_set: { type: 'boolean' },
                   purchased_on: { type: ['string', 'null'] },
                   purchased_previous: { type: ['string', 'null'] },
-                  version: { type: 'integer' },
+                  version: { type: 'integer', description: 'As the take-over returned it. Without it only the date is compared.' },
                 },
               },
             },

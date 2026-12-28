@@ -115,8 +115,8 @@ const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 // real start of each meal (#2676). A meal without an own time counts for its period,
 // but no longer than until one with an own time starts; one with an own time counts
 // until its end, and as the last one of the day as long as its slot lasts. Of two
-// with own times that overlap, the one that started later counts (#4067). Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
-// an die Wand.
+// with own times that overlap, the one that started later counts (#4067).
+// Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
   const list: OverviewMeal[] = Array.isArray(meals)

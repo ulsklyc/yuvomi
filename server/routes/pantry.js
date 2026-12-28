@@ -641,13 +641,15 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
     const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     const redate = db.get().prepare('UPDATE pantry_items SET purchased_on = ? WHERE id = ?');
     // Newest first: two rows of one take-over can move the same batch's date
-    // twice. Only while the date is still the one the take-over set and nobody
-    // has written to the batch since (#4062): a second take-over can leave the
-    // same date standing, and its stock must not look fresher than it is.
+    // twice. Only while the date is still the one the take-over set. A fresher
+    // day comes back only if nobody has written to the batch since (#4062): a
+    // second take-over can leave the same date standing, and its stock must not
+    // look fresher than it is. An older day is always the safe one.
     for (const change of changes.toReversed()) {
       if (change.kind !== 'merged' || !change.boughtSet || change.boughtBefore > today) continue;
       const item = getItem(change.id);
-      if (!item || (change.version !== undefined && item.version !== change.version)) continue;
+      const fresher = change.boughtBefore > change.boughtSet;
+      if (!item || (fresher && change.version !== undefined && item.version !== change.version)) continue;
       if (item.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
     }
     let removed = 0;
