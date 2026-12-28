@@ -311,6 +311,17 @@ router.delete('/nutrition/entries/:id', validateRequest(), (req, res) => {
 // --------------------------------------------------------
 
 /**
+ * The answer of GET /nutrition/summary without `date`, today's; also read by
+ * GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function readNutritionToday(viewer, query) {
+  const ownerId = query.user_id ? parseInt(query.user_id, 10) : viewer;
+  return nutritionSummaryFor(db.get(), viewer, ownerId, todayKey(db.get()));
+}
+
+/**
  * Die eine Zahl, fuer die dieser Tab gebaut ist. Ohne `date` gilt `todayKey()`,
  * also der Kalendertag der HAUSHALTSZONE - `toISOString().slice(0, 10)` waere
  * der UTC-Tag und lieferte je nach Zone und Uhrzeit die Bilanz des Nachbartags.

@@ -3,7 +3,6 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
@@ -12,12 +11,13 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
-import { vitalSpan, vitalsPath } from '/utils/health-vitals-window.ts';
+import { vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
+import { loadHealthSummary, overviewVitals, readRoute, readSummary, type AreaRead } from '../summary.ts';
 import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
 import { beginLoad, visibleRows } from '../undo-delete.ts';
@@ -62,10 +62,10 @@ async function mountOverview() {
         : overview.meId);
     if (person) {
       overview.personId = person;
-      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview()]);
+      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead)]);
     } else {
       await loadHealthMembers(overview, healthState.healthUser);
-      await loadOverview();
+      await loadOverview(entryRead);
     }
     overview.error = false;
   } catch (err) {
@@ -76,9 +76,16 @@ async function mountOverview() {
   renderOverviewShell();
 }
 
-async function loadOverview() {
+/** Entering reads the overview from the summary (#2360), the request the area list shares. */
+function entryRead(): AreaRead {
+  return readSummary(loadHealthSummary(overview.personId, { fresh: true }));
+}
+
+async function loadOverview(source?: () => AreaRead) {
   const startedAt = Date.now();
   const scheduleLoad = beginLoad('medSchedules');
+  // After the two lines above: the summary request leaves here.
+  const read = source ? source() : readRoute;
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
@@ -99,12 +106,12 @@ async function loadOverview() {
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
   const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
     // The month the tiles draw, and per type the latest reading and the one before.
-    api.get(vitalsPath(overview.personId, { span: vitalSpan('month', todayKey()), latest: 2 })),
-    api.get(medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
-    healthState.cycleEnabled ? api.get(`/health/cycle/periods${query}`) : empty,
-    healthState.cycleEnabled ? api.get(`/health/cycle/logs${query}`) : empty,
+    read('vitals', vitalsPath(overview.personId, overviewVitals())),
+    read('medications', medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
+    healthState.cycleEnabled ? read('cycle_periods', `/health/cycle/periods${query}`) : empty,
+    healthState.cycleEnabled ? read('cycle_logs', `/health/cycle/logs${query}`) : empty,
     healthState.cycleEnabled && ownView
-      ? api.get('/health/cycle/settings').then((res) => res.data || {}, () => ({}))
+      ? read('cycle_settings', '/health/cycle/settings').then((res) => res.data || {}, () => ({}))
       : null,
   ]);
   overview.vitals = vRes.data || [];
