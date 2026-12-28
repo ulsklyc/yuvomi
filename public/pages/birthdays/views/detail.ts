@@ -4,9 +4,9 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, leaveDetailTo } from '/components/detail-view/index.ts';
+import { openDetailView, leaveDetailTo, assignedRow } from '/components/detail-view/index.ts';
 import { pathAccess } from '/utils/module-access.ts';
-import { peekModules } from '/shell/modules.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { mayChangeBirthday, countdownLabel, photoAvatar } from '../common.ts';
@@ -33,7 +33,7 @@ export function contactHref(id: number) {
  * zurueck auf die Uebersicht (Critique R21, D7).
  */
 function mayOpenContacts() {
-  return !peekModules()?.isModuleDisabled('contacts') && pathAccess('/contacts') !== 'none';
+  return !isModuleDisabled('contacts') && pathAccess('/contacts') !== 'none';
 }
 
 /**
@@ -68,6 +68,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
       } : null,
     },
     contactSuggestionRow(birthday, onLinked),
+    assignedRow(birthday.people, t('birthdays.peopleForLabel')),
     { icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayNext },
     { icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true },
     { icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) },

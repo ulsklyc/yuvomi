@@ -83,7 +83,7 @@
 // Schluessel und Route stehen als Literale da und nicht als Import: dieses
 // Skript laeuft als klassisches <script> im <head>, vor jedem Modul. Die eine
 // Quelle bleibt `utils/wall-mode.ts`; dass die beiden nicht auseinanderlaufen,
-// haelt ein Guard in test-frontend-audit.js.
+// haelt test-screensaver-device.js.
 //
 // DIE NACHT FRAGT DIESELBE FUNKTION WIE DER ROUTER (#2234). Bis dahin stand
 // hier `new Date().getHours()` gegen zwei Literale - die Geraeteuhr, waehrend
@@ -121,6 +121,15 @@
   } catch (e) { /* ohne Meta bleibt es beim System */ }
 })();
 
+// LARGER TEXT (#2886): the member's own choice, copied to this device by
+// utils/large-text.ts. Set here so the first picture already has the size, also
+// offline. The key is a literal for the same reason as below.
+(function () {
+  try {
+    if (localStorage.getItem('yuvomi-large-text') === '1') document.documentElement.setAttribute('data-large-text', '');
+  } catch (e) { void e; /* no storage -> default size */ }
+})();
+
 // THE SCREENSAVER DELAY BELONGS TO THE INITIAL STATE TOO (#885).
 //
 // components/photo-screensaver.ts arms its idle timer as soon as somebody is
@@ -129,8 +138,8 @@
 // module, so the first idle period already uses the delay chosen on this device. Only a step from
 // utils/screensaver-idle.ts is applied; anything else leaves the attribute off
 // and the component keeps its five-minute default. The key and the steps are
-// literals because this classic script cannot import - a guard in
-// test-frontend-audit.js keeps them in step with the module.
+// literals because this classic script cannot import -
+// test-screensaver-device.js keeps them in step with the module.
 (function () {
   try {
     var idle = localStorage.getItem('yuvomi-screensaver-idle');

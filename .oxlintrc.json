@@ -423,7 +423,7 @@
             "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules."
           },
           {
-            "selector": "VariableDeclarator:matches([init.type='Identifier'][init.name=/^(window|globalThis|self)$/], [init.type='MemberExpression'][init.object.name=/^(window|globalThis|self)$/][init.property.name=/^(window|globalThis|self)$/], [init.expression.type='Identifier'][init.expression.name=/^(window|globalThis|self)$/], [init.expression.type='MemberExpression'][init.expression.object.name=/^(window|globalThis|self)$/][init.expression.property.name=/^(window|globalThis|self)$/], [init.expression.expression.type='Identifier'][init.expression.expression.name=/^(window|globalThis|self)$/], [init.expression.expression.type='MemberExpression'][init.expression.expression.object.name=/^(window|globalThis|self)$/][init.expression.expression.property.name=/^(window|globalThis|self)$/]) > ObjectPattern > Property[key.name=/^(yuvomi|oikos)$/]",
+            "selector": "VariableDeclarator:matches([init.type='Identifier'][init.name=/^(window|globalThis|self)$/], [init.type='MemberExpression'][init.object.name=/^(window|globalThis|self)$/][init.property.name=/^(window|globalThis|self)$/], [init.expression.type='Identifier'][init.expression.name=/^(window|globalThis|self)$/], [init.expression.type='MemberExpression'][init.expression.object.name=/^(window|globalThis|self)$/][init.expression.property.name=/^(window|globalThis|self)$/], [init.expression.expression.type='Identifier'][init.expression.expression.name=/^(window|globalThis|self)$/], [init.expression.expression.type='MemberExpression'][init.expression.expression.object.name=/^(window|globalThis|self)$/][init.expression.expression.property.name=/^(window|globalThis|self)$/]) > ObjectPattern > Property:matches([computed=false][key.name=/^(yuvomi|oikos)$/], [key.value=/^(yuvomi|oikos)$/])",
             "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules."
           }
         ],
@@ -1230,6 +1230,7 @@
     },
     {
       "files": [
+        "server/routes/calendar/crud/comments.ts",
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
         "server/services/admin-notices.js",

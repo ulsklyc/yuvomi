@@ -4,6 +4,7 @@
  *        genutzt werden. Aufgeteilt aus server/routes/calendar.js (God-File-Split).
  */
 
+import { namedInBirthdayMark, peopleOfImportedBirthdays } from '../../services/birthday-people.ts';
 import {
   STORAGE_CONFIG_CHANGED_MESSAGE,
   StorageError,
@@ -560,6 +561,11 @@ export function serializeEvent(event, context = null) {
   // Feld.
   const reminderOwner = Number(metadata?.reminder_owner_id ?? event.id);
   const reminderMarks = eventReminderMarks(context, reminderOwner);
+  // Whom the birthday names, on an occurrence of it that a sync imported (#4030).
+  const { database, birthdayPeople: loadedPeople } = /** @type {any} */ (context ?? {});
+  const birthdayPeople = database && event.external_calendar_id
+    ? (loadedPeople ?? peopleOfImportedBirthdays(database, event.id)).get(Number(event.id))
+    : undefined;
   return {
     ...rest,
     ...(birthday_name ? {
@@ -567,7 +573,10 @@ export function serializeEvent(event, context = null) {
       birthday_date: birthday_date ?? null,
       birthday_event_kind: birthday_event_kind ?? 'birthday',
       name_day: name_day ?? null,
+      // Assigned by name only: the client offers no change the server would refuse (ownsEvent).
+      ...namedInBirthdayMark(context, event.id, assigned_users),
     } : {}),
+    ...(birthdayPeople ? { birthday_person_ids: birthdayPeople } : {}),
     assigned_users,
     ...(documentHidden ? { attachment_name: null, attachment_mime: null, attachment_size: null } : {}),
     attachment_document_id: documentId,
@@ -626,6 +635,8 @@ export function serializeEvents(events, context) {
   const bulkContext = {
     ...context,
     capabilitiesBySeriesId,
+    // Asked only when a synced event is in the list: a local one is never imported.
+    birthdayPeople: events.some((event) => event?.external_calendar_id) ? peopleOfImportedBirthdays(context.database) : new Map(),
     visibleAttachmentDocumentIds: visibleAttachmentDocumentIds(events, context),
     // Eine Abfrage fuer die ganze Liste. Gefragt wird nach beiden moeglichen
     // Eignern (Termin und Serie); serializeEvent waehlt den richtigen.

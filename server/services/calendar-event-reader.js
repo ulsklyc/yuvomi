@@ -17,6 +17,7 @@ import {
   readerBinds,
   readerVisibleWhere,
 } from '../authorize/index.ts';
+import { peopleOfImportedBirthdays } from './birthday-people.ts';
 import { birthdaysSwitchedOff, notBirthdayEventSql } from './household-modules.js';
 import { calendarSelectionSql } from './calendar-selection.js';
 import { notCancelledEventSql } from './reminder-deleted-occurrence.js';
@@ -172,13 +173,16 @@ export function expandAndResolveEventRows(database, rows, from, to, options = {}
  * (#814, Begruendung an `matchesAssignment` in getUpcomingEvents). Eine
  * Funktion fuer beide Leser, damit Liste und Wochenstreifen der Uebersicht
  * denselben Satz gleich auslegen. Ohne Filter ist jede Zeile gemeint.
+ * `birthdayPeople` (peopleOfImportedBirthdays): eine eingelesene Ausnahme eines
+ * Geburtstags zaehlt fuer die Genannten, ohne ihnen zugewiesen zu sein (#4030).
  */
-function isAssignedTo(event, assignedTo) {
+function isAssignedTo(event, assignedTo, /** @type {Map<number, number[]> | null} */ birthdayPeople) {
   if (!assignedTo) return true;
   const assigned = event.assigned_users_json
     ? JSON.parse(event.assigned_users_json)
     : [];
-  return assigned.some((user) => Number(user.id) === Number(assignedTo));
+  return assigned.some((user) => Number(user.id) === Number(assignedTo))
+    || Boolean(birthdayPeople?.get(Number(event.id))?.includes(Number(assignedTo)));
 }
 
 /**
@@ -250,6 +254,7 @@ export function getUpcomingEvents(d, {
 } = {}) {
   const audience = eventAudience(userId, household, reader);
   const { includeBirthdays, birthdaySql } = birthdayFilter(d, wantsBirthdays);
+  const birthdayPeople = assignedTo ? peopleOfImportedBirthdays(d) : null;
   // Die Kalender-Auswahl der Kachel (#2062) in SQL, also VOR Expansion und
   // Deckel - dieselbe Lehre wie bei „nur meine" und den Geburtstagen unten.
   const selection = calendarSelectionSql(calendars);
@@ -364,7 +369,7 @@ export function getUpcomingEvents(d, {
     // VOR der Deckelung, nicht danach: gefiltert würde sonst innerhalb der
     // fünf, die ohnehin schon feststehen, und ein Widget mit „nur meine" zeigte
     // je nach Fremdterminen mal fünf und mal keinen (dieselbe Lehre wie #647).
-    return isAssignedTo(event, assignedTo);
+    return isAssignedTo(event, assignedTo, birthdayPeople);
   };
   /* GEBURTSTAGE ABWAEHLEN (#927) - und zwar hier, VOR der Deckelung, aus
    * demselben Grund wie „nur meine" eine Zeile darueber: gefiltert wuerde
@@ -458,6 +463,7 @@ export function getEventsOverlappingDays(d, {
 } = {}) {
   const audience = eventAudience(userId, household, reader);
   const { includeBirthdays, birthdaySql } = birthdayFilter(d, wantsBirthdays);
+  const birthdayPeople = assignedTo ? peopleOfImportedBirthdays(/** @type {any} */ (d)) : null;
   const selection = calendarSelectionSql(calendars);
   const tz = householdTimeZone(d);
   const toKey = shiftDateKey(fromKey, days);          // exklusiv
@@ -527,13 +533,13 @@ export function getEventsOverlappingDays(d, {
   const matchesBirthday = (event) => includeBirthdays || !event.birthday_name;
 
   const candidates = rawEvents.filter((event) => !event.recurrence_rule
-    || (isAssignedTo(event, assignedTo) && matchesBirthday(event)));
+    || (isAssignedTo(event, assignedTo, birthdayPeople) && matchesBirthday(event)));
   return expandAndResolveEventRows(d, candidates, expandFrom, sqlTo, {
     lightweight: true,
     expansion: { maxIterations: MAX_EXPANSION_ITERATIONS },
   })
     .filter(overlaps)
-    .filter((event) => isAssignedTo(event, assignedTo))
+    .filter((event) => isAssignedTo(event, assignedTo, birthdayPeople))
     .filter(matchesBirthday)
     .sort((a, b) => (storedToInstantMs(isAllDay(a) ? String(a.start_datetime).slice(0, 10) : a.start_datetime, tz) ?? 0)
       - (storedToInstantMs(isAllDay(b) ? String(b.start_datetime).slice(0, 10) : b.start_datetime, tz) ?? 0))

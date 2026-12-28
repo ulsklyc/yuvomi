@@ -71,9 +71,8 @@ test('die Signatur bleibt: fuenf Positionsargumente plus optionaler Siegel-Slug'
 // R18: DER SLUG DES SIEGELS IST EIN MODUL, KEIN STUECK ADRESSE. Das Budget-Widget
 // verlinkt auf `/budget?tab=budget`; der Slug wurde am ersten `/` geschnitten und
 // ergab `var(--module-budget?tab=budget, ...)` - ungueltig, das Siegel stand im
-// geerbten Violett. Der Text-Guard „wer ein Markensiegel baut, benennt eine
-// Herkunft" (test-frontend-audit.js) sah die Zeichenkette `--seal-accent` und
-// war gruen. Deshalb hier die ZEICHNUNG: jede Kachel, die das Raster zeichnet,
+// geerbten Violett. Der fruehere Text-Guard der Siegel sah die Zeichenkette
+// `--seal-accent` und war gruen. Deshalb hier die ZEICHNUNG: jede Kachel, die das Raster zeichnet,
 // und jede Fehlerkachel traegt ein Siegel, und sein Ton ist ein Token, das
 // tokens.css kennt.
 test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', async () => {
@@ -1035,11 +1034,8 @@ test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die an
 // und Praeferenzen fuer das Formular selbst und meldet sich nach dem
 // Schreiben bei der Uebersicht. Am echten Aufrufer: openEventById mit den
 // Stubs aus test-browser-loader.mjs (Detailansicht, API, Rueckgaengig).
-test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die Uebersicht frischt auf', async () => {
-  globalThis.window ??= {};
-  globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
-  const priorYuvomi = globalThis.window.yuvomi;
+test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die Uebersicht frischt auf', () => withStage({ width: 1280 }, async (s) => {
+  const page = new AbortController();
   const navigated = [];
   globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: () => {}, navigate: (to) => navigated.push(to) }));
   const event = { id: 7, title: 'Sportfest', start_datetime: '2026-10-23', end_datetime: '2026-10-23', all_day: 1, assigned_users: [], external_source: 'local' };
@@ -1068,12 +1064,14 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
       user: { id: 1, role: 'admin' },
       onChanged: () => { changed.push('rerender'); },
       onRemoving: (scope, on) => removing.push([scope.eventId, on]),
+      signal: page.signal,
     });
     assert.ok(opened, 'das Blatt geht auf');
     const ids = (opened.actions ?? []).map((a) => a.id);
     assert.ok(ids.includes('detail-delete'), `Loeschen steht im Fuss: ${ids}`);
     assert.ok(!ids.includes('detail-open-calendar'), 'kein Umweg in den Kalender mehr');
     assert.equal(typeof opened.edit?.mount, 'function', 'Bearbeiten steht im Blatt');
+    for (const el of s.doc.head.children) el.dispatchEvent({ type: 'load', bubbles: false });
     await opened.edit.ready;
     assert.deepEqual(cal.state.users.map((u) => u.display_name), ['Linda', 'Alex'], 'die Mitglieder fuer die Zuweisung sind geladen');
     assert.equal(cal.state.localCalendars.length, 1, 'die eigenen Kalender sind geladen');
@@ -1124,7 +1122,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
     delete globalThis.__openDetailView;
     delete globalThis.__undoStub;
     delete globalThis.__rruleValues;
-    globalThis.window.yuvomi = priorYuvomi;
+    page.abort();
   }
 
   // Welche Zeilen der Uebersicht ein Loeschen mitnimmt.
@@ -1136,7 +1134,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
   assert.equal(eventRowRemovedBy(row(7, '2026-10-23'), { eventId: 7, seriesId: 7, scope: 'this', occurrenceDate: '2026-10-23' }), true);
   assert.equal(eventRowRemovedBy(row(7, '2026-10-22'), { eventId: 7, seriesId: 7, scope: 'following', recurrenceId: '2026-10-23' }), false, 'vor dem Vorkommen bleibt');
   assert.equal(eventRowRemovedBy(row(7, '2026-10-30'), { eventId: 7, seriesId: 7, scope: 'following', recurrenceId: '2026-10-23' }), true, 'danach geht mit');
-});
+}));
 
 // R22 D16 (Critique 2026-10-22, a1 P3): neben vier Chips der Ablage stand ein
 // freier Regler-Kreis ohne Wort. Die Optionen stehen jetzt AM Chip - ein

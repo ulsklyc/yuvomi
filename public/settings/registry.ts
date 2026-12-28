@@ -288,6 +288,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.pageAppearanceDescription',
     options: [
       { key: 'settings.sectionDesign', also: ['settings.themeSystem', 'settings.themeLight', 'settings.themeDark'], synonyms: 'settingsSynonyms.theme' },
+      'settings.largeTextLabel',
       'settings.localeLabel',
       'settings.dataLanguageLabel',
       'settings.regionLabel',

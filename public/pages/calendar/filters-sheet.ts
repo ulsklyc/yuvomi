@@ -334,7 +334,7 @@ export function openCalendarFilters() {
   const afterChange = () => {
     calHooks.renderToolbar!();
     if (asPopover) calState._container?.querySelector('#cal-filters')?.setAttribute('aria-expanded', 'true');
-    calHooks.renderView!();
+    calHooks.renderView!({ endSearch: true });
   };
 
   const onChange = (input: EventTarget | null, panel: HTMLElement) => {
@@ -370,7 +370,7 @@ export function openCalendarFilters() {
     } catch {}
     if (!rail) persistPeopleFilter();
     calHooks.renderToolbar!();
-    calHooks.renderView!();
+    calHooks.renderView!({ endSearch: true });
   };
 
   // `dirtyGuard: false` setzt der Baustein: ein ANSICHTSBLATT, jeder Schalter

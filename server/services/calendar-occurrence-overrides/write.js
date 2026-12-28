@@ -13,6 +13,7 @@ import {
 import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
+import { eventEndsBeforeStart } from '../event-interval.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
@@ -23,11 +24,14 @@ import {
 } from './core.js';
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
-export function assertValidEffectiveInterval(values) {
+/** The end rule of POST and PUT /calendar (event-interval.ts), for one occurrence or the rest of a series (#4051).
+ * @param {any} values @param {string} zone */
+export function assertValidEffectiveInterval(values, zone) {
   if (!values.end_datetime) return;
   const start = wallTimeMs(values.start_datetime);
   const end = wallTimeMs(values.end_datetime);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+  if (!Number.isFinite(start) || !Number.isFinite(end)
+    || eventEndsBeforeStart(values.start_datetime, values.end_datetime, Boolean(values.all_day), zone)) {
     throw new CalendarOccurrenceError(
       'end_datetime must not precede the effective start_datetime.',
       { status: 400, code: 'invalid_occurrence_interval' },
@@ -394,7 +398,7 @@ export function upsertOccurrenceOverride(database, {
     const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
     const { master, base, forms, existing } = slot;
     const materialized = materializeScalarChanges(slot.current, changes);
-    assertValidEffectiveInterval(materialized);
+    assertValidEffectiveInterval(materialized, householdTimeZone(database));
     const people = effectiveAssignmentState(database, slot, assignments);
     const files = effectiveAttachmentState(slot, attachment, createAttachment);
     const remindersWereOwned = slot.existingFields.includes('reminders');

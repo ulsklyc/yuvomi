@@ -513,7 +513,9 @@ const DB_HOME = ['server/services/**', 'server/authorize/**'];
 // see; the global is not. The router defines the global for third-party modules and is the one
 // exception; no file has a baseline entry since K5 reached 0.
 // Seen: the global object by name, as a member of itself (globalThis.window), behind a cast or `!`,
-// and destructured. Blind: an alias (`const w = window; w.yuvomi`) and a name built at run time.
+// and destructured in a declaration (the key bare, quoted, or a string in brackets). Blind: an alias
+// (`const w = window; w.yuvomi`), destructuring in an assignment or a parameter, a host that is not
+// the bare object (`window ?? {}`), and a name built at run time or written as a template literal.
 const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules.';
 const SHELL_HOSTS = '/^(window|globalThis|self)$/';
 const SHELL_NAMES = '/^(yuvomi|oikos)$/';
@@ -524,7 +526,7 @@ const shellHostsAt = (/** @type {string} */ path) => ['', '.expression', '.expre
 ]);
 const SHELL_GLOBAL_SELECTORS = [
   { selector: `MemberExpression:matches(${shellHostsAt('object').join(', ')}):matches([computed=false][property.name=${SHELL_NAMES}], [computed=true][property.value=${SHELL_NAMES}])`, message: SHELL_GLOBAL },
-  { selector: `VariableDeclarator:matches(${shellHostsAt('init').join(', ')}) > ObjectPattern > Property[key.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
+  { selector: `VariableDeclarator:matches(${shellHostsAt('init').join(', ')}) > ObjectPattern > Property:matches([computed=false][key.name=${SHELL_NAMES}], [key.value=${SHELL_NAMES}])`, message: SHELL_GLOBAL },
 ];
 const SHELL_HOME = 'public/router.ts';
 

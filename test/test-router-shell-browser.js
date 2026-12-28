@@ -367,6 +367,28 @@ test('4b: a count changed by a module is asked again and shown, and survives a r
   assert.equal((await badge()).text, String(overdue), 'the redraw keeps the count');
 });
 
+// Replaces: frontend-audit "das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)".
+test('4b: the more sheet shows the counts already known the moment it opens, without asking', async () => {
+  const tab = await app({ device: 'mobile' });
+  await tab.load('/notes');
+  const dashboard = await tab.page.evaluate(async () => (await fetch('/api/v1/dashboard')).json());
+  Object.assign(dashboard, { overdueTaskCount: 7, health: { ...dashboard.health, dosesTotal: 3, dosesTaken: 0, dosesSkipped: 0 } });
+  tab.stub('GET', '/api/v1/dashboard', dashboard);
+  await tab.load('/notes');
+  // The same answer fills the bar and the memory of the sheet.
+  await tab.until(`[...document.querySelectorAll('.nav-bottom [data-route="/tasks"] [class*="badge"]')].some((b) => b.textContent.trim() === '7')`, 'the counts of the start');
+  tab.takeRequests();
+  const shown = await tab.page.evaluate(() => {
+    const badge = () => document.querySelector('#more-sheet .more-item[data-nav-id="health"] .more-item__badge')?.textContent?.trim();
+    document.querySelectorAll('#more-sheet .more-item__badge').forEach((el) => el.remove());
+    const before = badge() ?? null;
+    /** @type {HTMLElement} */ (document.querySelector('#more-btn')).click();
+    return [before, badge()];
+  });
+  assert.deepEqual(shown, [null, '3'], 'in the same step, before any answer could arrive');
+  assert.deepEqual(tab.takeRequests().filter((r) => r.startsWith('GET /api/v1/dashboard')), []);
+});
+
 // Replaces: frontend-audit "runtime locale changes ...".
 // In part: frontend-audit "Suche und Einklappen ... folgen dem Sprachwechsel" (the open sidebar).
 test('4b: a language switch renames the navigation and its tools, and turns the reading direction', async () => {
@@ -1096,9 +1118,10 @@ const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.tex
 /** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
 const LATE_PAGES = [
   {
-    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    // Entering Health reads all areas from one request (#2360).
+    path: '/health', asks: '/health/summary', texts: ['95,5', '72,5'],
     /** @param {any} real @param {number} which */
-    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+    body: (real, which) => ({ ...real, data: { ...real.data, vitals: [{ ...real.data.vitals.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] } }),
   },
   {
     path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],

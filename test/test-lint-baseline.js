@@ -792,8 +792,9 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks/comments.ts', 'server/services/admin-notices.js',
-    'server/services/daily-summary.ts', 'server/services/medication-scheduler.js', 'server/services/notifications.js',
+    'server/routes/calendar/crud/comments.ts', 'server/routes/push.js', 'server/routes/tasks/comments.ts',
+    'server/services/admin-notices.js', 'server/services/daily-summary.ts',
+    'server/services/medication-scheduler.js', 'server/services/notifications.js',
     'server/services/sign-in-changes.js',
   ]);
 });
@@ -1095,11 +1096,11 @@ test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothin
   assert.deepEqual(found, marked);
 });
 
-test('the SHELL-GLOBAL fixture gives exactly its sixteen marked reaches, nothing in router.ts (phase 4, B2)', () => {
+test('the SHELL-GLOBAL fixture gives exactly its eighteen marked reaches, nothing in router.ts (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
-  assert.equal(marked.length, 16, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis, self and globalThis.window, behind a cast or `!`, destructured, and the bare object');
+  assert.equal(marked.length, 18, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis, self and globalThis.window, behind a cast or `!`, destructured (also with a quoted or bracketed key), and the bare object');
   // Silent: the import from public/shell/, a property of the same name on another object, a longer
-  // name, a string, and router.ts, which defines the global for third-party modules.
+  // name, a string, a computed key from a variable of that name, and router.ts, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 

@@ -157,10 +157,21 @@ function loadFor(database, { table, fk }, ids) {
  */
 function set(database, { table, fk }, id, tags) {
   const normalized = normalizeTags(tags);
-  database.prepare(`DELETE FROM ${table} WHERE ${fk} = ?`).run(id);
+  const desiredByKey = new Map(normalized.map((tag) => [tagKey(tag), tag]));
+  const existingRows = database
+    .prepare(`SELECT tag, tag_key FROM ${table} WHERE ${fk} = ?`)
+    .all(id);
+  const existingByKey = new Map(existingRows.map((/** @type {{ tag_key: string, tag: string }} */ r) => [r.tag_key, r.tag]));
+
+  const del = database.prepare(`DELETE FROM ${table} WHERE ${fk} = ? AND tag_key = ?`);
+  for (const [key, existingTag] of existingByKey) {
+    if (desiredByKey.get(key) !== existingTag) del.run(id, key);
+  }
   const ins = database.prepare(
     `INSERT OR IGNORE INTO ${table} (${fk}, tag, tag_key) VALUES (?, ?, ?)`);
-  for (const tag of normalized) ins.run(id, tag, tagKey(tag));
+  for (const [key, tag] of desiredByKey) {
+    if (existingByKey.get(key) !== tag) ins.run(id, tag, key);
+  }
   return normalized;
 }
 

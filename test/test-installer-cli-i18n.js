@@ -117,6 +117,7 @@ test('normalize_locale nimmt erst Sprache mit Region, dann die Basissprache', ()
   assert.equal(run('de_DE@euro'), 'de');
   assert.equal(run('fil_PH.UTF-8'), 'fil');
   assert.equal(run('nb_NO.UTF-8'), 'nb', 'Norwegisch bokmaal aus der Shell (#1529)');
+  assert.equal(run('ca_ES.UTF-8'), 'ca', 'Katalanisch aus der Shell');
   // `no_NO` ist auf vielen Systemen der Name fuer Norwegisch, `nn_NO` ist
   // Nynorsk ohne eigene Datei. Beide fallen auf nb statt auf Englisch.
   assert.equal(run('no_NO.UTF-8'), 'nb');
@@ -397,9 +398,9 @@ test('jedes Antwortwort wird auch gross geschrieben angenommen', () => {
 test('jede Locale nimmt ihr eigenes Ja und Nein an, nicht nur y/n', () => {
   const PLACEHOLDER = new Set(['y', 'yes', 'n', 'no']);
   // Ausnahmen, in denen das englische Wort das eigene ist: "no" heisst auf
-  // Spanisch und Italienisch nein. Wird ein Eintrag ueberfluessig, meldet der
+  // Spanisch, Italienisch und Katalanisch nein. Wird ein Eintrag ueberfluessig, meldet der
   // Test das, damit die Karte nicht still waechst.
-  const SAME_AS_ENGLISH = new Set(['es MSG_no_chars', 'it MSG_no_chars']);
+  const SAME_AS_ENGLISH = new Set(['es MSG_no_chars', 'it MSG_no_chars', 'ca MSG_no_chars']);
   const offenders = [];
   for (const locale of SUPPORTED_LOCALES.filter(l => l !== REFERENCE)) {
     const values = localeValues(locale);

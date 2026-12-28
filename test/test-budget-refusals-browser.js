@@ -67,7 +67,7 @@ before(async () => {
   // sein Zustand auch, genau wie beim Wechsel zu einer anderen Seite und zurueck.
   window.__enter = () => render(document.getElementById('c'), { user: { id: ${A}, role: 'admin' } });
   window.__toasts = [];
-  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => { window.__toasts.push({ message, kind }); } };
   await window.__enter();
   window.__ready = true;
 </script></body></html>`));

@@ -256,6 +256,7 @@ function personalValid(label, variant) {
       ? '{"dashboard":{"light":"#112233","dark":"#445566"}}'
       : '{"tasks":{"light":"#223344","dark":"#556677"}}',
     [`mobile_nav_order:user:${label}`]: '["tasks","kitchen","notes"]',
+    [`large_text:user:${label}`]: '1',
     [`calendar_default_reminders:user:${label}`]: '[60,15]',
     [`calendar_default_assign_me:user:${label}`]: '1',
     [`calendar_default_target:user:${label}`]: 'google:primary',
@@ -282,6 +283,7 @@ function personalInvalid(label) {
     [`module_order:user:${label}`]: 'null',
     [`module_colors:user:${label}`]: '{"tasks":"bad","notes":{"light":"#112233","dark":"#445566"}}',
     [`mobile_nav_order:user:${label}`]: '[1,2,"bogus"]',
+    [`large_text:user:${label}`]: 'true',
     [`calendar_default_reminders:user:${label}`]: '[7,"60",60]',
     [`calendar_default_assign_me:user:${label}`]: 'true',
     [`calendar_default_target:user:${label}`]: '',
@@ -450,7 +452,7 @@ const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replac
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
   assert.equal(HOUSEHOLD_KEYS.length, 45);
-  assert.equal(PERSONAL_KEYS.length, 20);
+  assert.equal(PERSONAL_KEYS.length, 21);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
     assert.deepEqual(HOUSEHOLD_KEYS.filter((key) => !keys.includes(key)), [], `${state}: household`);
@@ -646,6 +648,8 @@ const PUT_CASES = [
   { name: 'health_cycle_enabled_user not boolean', body: { health_cycle_enabled_user: 'x' } },
   { name: 'health_prevention_notify_caregivers true', body: { health_prevention_notify_caregivers: true } },
   { name: 'health_prevention_notify_caregivers not boolean', body: { health_prevention_notify_caregivers: 'x' } },
+  { name: 'large_text true', body: { large_text: true } },
+  { name: 'large_text not boolean', body: { large_text: 'x' } },
 
   // --- household weather (one gate for six fields) --------------------------
   { name: 'weather_provider valid', body: { weather_provider: 'openweathermap' } },
@@ -774,7 +778,7 @@ const CHECK_ORDER = [
   'budget_mode', 'budget_month_start', 'region', 'timezone', 'language', 'app_name',
   'dashboard_widgets', 'dashboard_widgets_phone', 'dashboard_today_glance',
   'dashboard_widgets_default', 'dashboard_today_glance_default',
-  'disabled_modules', 'hidden_modules', 'module_order', 'mobile_nav_order',
+  'disabled_modules', 'hidden_modules', 'module_order', 'large_text', 'mobile_nav_order',
   'housekeeping_payment_tasks', 'calendar_default_duration', 'calendar_default_reminders',
   'calendar_default_target', 'tasks_default_target', 'tasks_default_visibility', 'tasks_default_locked',
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_prevention_notify_caregivers',
@@ -1076,8 +1080,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (57 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 57, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (58 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 58, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });
