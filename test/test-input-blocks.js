@@ -20,6 +20,7 @@ import { DESKTOP, PHONE } from './css-cascade.js';
 import { appCss, live, one, within } from './drawn-app.js';
 import { select } from './fake-dom.js';
 import { withHousekeeping } from './housekeeping-harness.js';
+import { markupOf } from './lit-markup.js';
 import { withMeals } from './meals-harness.js';
 import { withStage } from './overview-harness/stage.js';
 import { readFileSync } from './read-source.js';
@@ -181,9 +182,19 @@ test('Schichtart: Beginn und Ende in EINER Zeile, das Symbol ohne durchgestriche
   assert.doesNotMatch(html, /image-off/);
   assert.match(html, /data-action="pick-shift-icon"><i [^>]*data-lucide="plus"/, 'ohne Symbol das Plus der Auswahl');
   assert.match(schedule.shiftFields({ icon: 'moon' }), /data-action="pick-shift-icon"><i [^>]*data-lucide="moon"/);
-  // Und so auch auf der Seite, an einer Schichtart ohne Symbol und im geoeffneten Dialog.
-  await withSchedule({ path: '/schedule/planning', types: [shiftTypeRow()] }, (page) => {
-    assert.ok(page.container.querySelectorAll('*').length > 20, 'Reichweite: die Seite steht');
+  // Und so auch, wenn eine Vorlage oder die Auswahl das Symbol am offenen Formular setzt oder wegnimmt,
+  // und in der Liste an einer Schichtart ohne Symbol.
+  await withSchedule({ path: '/schedule/planning', types: [shiftTypeRow()] }, async (page) => {
+    const { setShiftIconButtonIcon } = await import('../public/pages/schedule/presets.ts');
+    const { shiftTypeRow: row } = await import('../public/pages/schedule/views/shift-types.ts');
+    page.container.insertAdjacentHTML('beforeend', `<div id="probe">${html}${markupOf(row(/** @type {any} */ (shiftTypeRow())))}</div>`);
+    const button = one(page.container, '#probe [data-action="pick-shift-icon"]');
+    const icons = () => button.querySelectorAll('svg').map((el) => String(el.getAttribute('class')));
+    setShiftIconButtonIcon(/** @type {any} */ (button), 'moon');
+    assert.deepEqual(icons(), ['lucide lucide-moon']);
+    setShiftIconButtonIcon(/** @type {any} */ (button), null);
+    assert.deepEqual(icons(), ['lucide lucide-plus'], 'weggenommen: wieder das Plus');
+    assert.equal(page.container.querySelectorAll('#probe .schedule-type-row > :is(i, svg)').length, 0, 'die Zeile zeigt kein Ersatzbild');
     assert.equal(page.container.querySelectorAll('[data-lucide="image-off"], .lucide-image-off').length, 0);
   });
 });
