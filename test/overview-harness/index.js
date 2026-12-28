@@ -17,6 +17,6 @@
  *        registrieren test/test-browser-loader.mjs selbst.
  */
 export { FakeDocument, FakeElement, element, parseHtml } from '../fake-dom.js';
-export { answerConfirms, answerOptionsModal, apiStub, asAdmin, hooks, installGlobals, memoryStore, settle, stage, withGlobals, withStage } from './stage.js';
+export { answerConfirms, answerOptionsModal, apiStub, asAdmin, frozenDate, hooks, installGlobals, memoryStore, settle, stage, withGlobals, withStage } from './stage.js';
 export { overviewMarkup, overviewSession, renderOverview, withOverview } from './session.js';
 export { awayPage, gestureSession, gestureStyle, hideTile, liveGrid, pressControl, tapRow, toggleFixture, walkTour } from './gestures.js';

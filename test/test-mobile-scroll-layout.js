@@ -193,6 +193,22 @@ test('cold dashboard load does not transform the scroll surface', async () => {
   }
 });
 
+test('on the way back the lists hear it before they draw: whole until the place stands, in portions otherwise', async () => {
+  // Rows above the target need their real height (utils/row-fill.ts reads it; test:ux-utils).
+  const { isRestoringScroll } = await import('../public/utils/scroll-restore.ts');
+  for (const [options, expected] of /** @type {[object, boolean][]} */ ([[{}, false], [{ scrollTarget: 400 }, true], [{ ports: { tasks: 300 } }, true]])) {
+    /** @type {boolean[]} */
+    const heard = [];
+    await swapInShell({
+      previousPath: '/',
+      ...options,
+      render: async () => { heard.push(isRestoringScroll()); await Promise.resolve(); heard.push(isRestoringScroll()); },
+    }, () => {});
+    assert.deepEqual(heard, [expected, expected], JSON.stringify(options));
+    assert.equal(isRestoringScroll(), false, 'over once the place stands');
+  }
+});
+
 test('a forward navigation opens the target page at the top, a back navigation where it was', () => {
   forgetScrollPositions();
 
