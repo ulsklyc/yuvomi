@@ -590,6 +590,21 @@ test('in personal mode the right to reverse the payment does not reach an income
   });
 });
 
+test('a snapshot that does not say who booked the income leaves it to its owner; no answer names the snapshot', async () => {
+  await inPersonalMode(async () => {
+    for (const [who, kept] of /** @type {Array<[any, boolean]>} */ ([[ALICE, true], [BOB, false]])) {
+      const { settlementId, entryId } = await bookedForBob();
+      assert.equal(JSON.parse(db.prepare('SELECT budget_entry_snapshot AS s FROM settlements WHERE id = ?').get(settlementId).s).booked_by, ALICE.id);
+      db.prepare("UPDATE settlements SET budget_entry_snapshot = json_remove(budget_entry_snapshot, '$.booked_by') WHERE id = ?").run(settlementId);
+      const feed = await who.call('GET', `/split-expenses/groups/${GROUP}/activity?limit=50`);
+      const rev = await reverse(who, settlementId, { remove_budget_income: true });
+      assert.equal(rev.status, 200, JSON.stringify(rev.body));
+      assert.equal(Boolean(entryRow(entryId)), kept);
+      assert.doesNotMatch(JSON.stringify([feed.body, rev.body]), /booked_by|snapshot/);
+    }
+  });
+});
+
 test('a receipt, an inventory link and a series that was ended again count as a change of the income', async () => {
   await inPersonalMode(async () => {
     const doc = db.prepare("INSERT INTO family_documents (name, original_name, mime_type, file_size, content_data, created_by) VALUES ('Receipt', 'r.pdf', 'application/pdf', 1, 'x', ?)").run(BOB.id).lastInsertRowid;
