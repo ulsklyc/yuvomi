@@ -52,7 +52,7 @@ async function openUpload(page) {
  */
 async function openEdit(page, id) {
   await page.tap(`.document-row[data-id="${id}"] [data-action="menu"]`);
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="edit"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="edit"]')).click();
   await settle();
   return page.openDialog();
 }
@@ -291,7 +291,7 @@ async function askToDelete(page) {
   const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
   /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
   await settle();
-  /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+  /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="delete"]')).click();
   await settle(20);
 }
 
@@ -1371,7 +1371,7 @@ test('Hochladen im Ordner: der Ordner der Ansicht ist vorgewaehlt, Unterordner b
     const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
     /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
     await settle();
-    /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="subfolder"]')).click();
+    /** @type {FakeEl} */ (page.doc.querySelector('#documents-context-menu [data-action="subfolder"]')).click();
     await settle();
     const { panel } = page.openDialog();
     assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-folder-parent')).value, '10', 'der neue Ordner haengt unter dem gewaehlten');

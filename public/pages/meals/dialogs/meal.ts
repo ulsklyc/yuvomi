@@ -10,7 +10,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
-import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { announceTransfer, transferMessage, nothingTransferredMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.ts';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.ts';
@@ -247,7 +247,7 @@ export function openMealModal(opts: MealModalOptions) {
               message: transferMessage('meals.transferSuccess', {
                 added: res.data.transferred,
                 updated: res.data.updated ?? 0,
-                skipped: res.data.skipped ?? 0,
+                skipped: res.data.skipped ?? 0, usual: res.data.usual_skipped ?? 0,
                 list: state.lists.find((l) => l.id === listId)?.name ?? '',
               }),
               addedIds: res.data.added_ids ?? [],
@@ -270,7 +270,7 @@ export function openMealModal(opts: MealModalOptions) {
             } else {
               btn.disabled = false;
             }
-            showToast(t('kitchen.transferAllPresent'), 'info');
+            showToast(nothingTransferredMessage({ skipped: res.data.skipped, usual: res.data.usual_skipped }), 'info');
           }
         } catch (err) {
           showToast(errorSentence(err), 'danger');

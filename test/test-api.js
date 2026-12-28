@@ -1021,6 +1021,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // `auth_failed` meint die 401/403 des ANBIETERS, nicht eine Antwort hier.
   ['routes/recipe-providers.js: failure?.reason ?? null', { sites: 2, at403: [], why: 'Verbindungstest: gespeichert und in der 200-Antwort' }],
   ['services/recipe-provider-sync.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'Ergebnis eines Abgleichs: gespeichert und in der 200-Antwort' }],
+  ['services/caldav-outcome.js: failure.reason', { sites: 2, at403: [], why: 'Ergebnis eines Abgleichs (#3530): gespeichert und in der 200-Antwort' }],
   ['services/recipe-providers/failure.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'probeFailure: Feld im Ergebnis des Verbindungstests' }],
   ['services/recipe-providers/failure.js: probe.reason', { sites: 1, at403: [], why: 'classifyProbe: reicht den Fall des Adapters weiter' }],
   ['services/document-deletion-lock.js: err.reason', { sites: 1, at403: [], why: 'feste 409' }],

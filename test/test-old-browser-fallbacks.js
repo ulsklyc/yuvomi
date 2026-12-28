@@ -1045,9 +1045,8 @@ test('die Pille der Kapsel steht nur dort, wo translate gilt', async () => {
  * ────────────────────────────────────────────────────────────────────────── */
 const OPEN_CLASS = ':popover-open';
 
-/** Popover, die kein Abzug zeigt: das Kontextmenue der Dokumente und der Hinweis auf uebrige Notiz-Kategorien. */
+/** Popover, das kein Abzug zeigt: der Hinweis auf uebrige Notiz-Kategorien. */
 const UNDRAWN = /** @type {[string, string][]} */ ([
-  ['documents.css', '<div class="documents-context-menu" popover="auto"></div>'],
   ['notes.css', '<span class="note-category-overflow-tooltip" popover="manual"></span>'],
 ]);
 

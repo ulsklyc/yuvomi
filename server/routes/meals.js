@@ -11,7 +11,17 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, mealWeekday, datesForTemplateInRange } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource, shoppingNameKey } from '../services/kitchen-handover.js';
+import {
+  handOverToShoppingList,
+  handoverTooLarge,
+  handoverTooLargeAnswer,
+  leaveOut,
+  materializeRecipeIngredients,
+  mealPlanSource,
+  namesLeftOut,
+  shoppingNameKey,
+  usualIngredientKeys,
+} from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
@@ -999,6 +1009,23 @@ function requireShoppingWrite(req, res, next) {
 }
 
 /**
+ * Prepare open ingredients of a meal or range, leaving out names marked as
+ * usually at home (#3792) without marking them transferred or materializing
+ * recipe meals whose ingredients are all usual.
+ * @param {any} range
+ */
+function prepareMealHandover(range) {
+  const usual = usualIngredientKeys(db.get());
+  const whole = mealPlanSource(db.get(), range, { materialize: false });
+  const dryRun = leaveOut(whole, [], { usual });
+  const usualSkipped = namesLeftOut(whole.ingredients, dryRun.ingredients);
+  if (!dryRun.ingredients.length) return { rows: [], usualSkipped };
+  materializeRecipeIngredients(db.get(), [...new Set(dryRun.ingredients.map((i) => i.meal_id))]);
+  const { rows } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), [], { usual });
+  return { rows, usualSkipped };
+}
+
+/**
  * POST /api/v1/meals/:id/to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
  * Body: { listId: number, category?: string }
@@ -1031,13 +1058,17 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
   // echte meal_ingredients (materializeRecipeIngredients, dort begruendet) -
   // seit R23 derselbe Weg wie im Wochen- und im Listenimport. Passt das
   // Rueckgaengig nicht in eine Anfrage, 400 vor dem Schreiben (#2810, Folge 5b).
-  if (handoverTooLarge(mealPlanSource(db.get(), /** @type {any} */ ({ mealId }), { materialize: false }).ingredients.length)) {
+  const usualBefore = usualIngredientKeys(db.get());
+  const counted = leaveOut(mealPlanSource(db.get(), /** @type {any} */ ({ mealId }), { materialize: false }), [], { usual: usualBefore });
+  if (handoverTooLarge(counted.ingredients.length)) {
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows } = mealPlanSource(db.get(), { mealId });
-    if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
+    const { rows, usualSkipped } = prepareMealHandover({ mealId });
+    if (!rows.length) {
+      return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
+    }
+    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
@@ -1074,13 +1105,17 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
   const to   = weekEnd(week);
 
   // Wie beim Einzel-Transfer: das Rueckgaengig muss in eine Anfrage passen (#2810, Folge 5b).
-  if (handoverTooLarge(mealPlanSource(db.get(), { from, to }, { materialize: false }).ingredients.length)) {
+  const usualBefore = usualIngredientKeys(db.get());
+  const counted = leaveOut(mealPlanSource(db.get(), { from, to }, { materialize: false }), [], { usual: usualBefore });
+  if (handoverTooLarge(counted.ingredients.length)) {
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows } = mealPlanSource(db.get(), { from, to });
-    if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows, { addAmounts: true });
+    const { rows, usualSkipped } = prepareMealHandover({ from, to });
+    if (!rows.length) {
+      return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
+    }
+    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
