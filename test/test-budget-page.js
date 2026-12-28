@@ -16,9 +16,11 @@ import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, prist
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
+import { event, set, writes } from './budget-dialog-fixtures.js';
 import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
 
 const DE = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 /** @param {string} key */
@@ -797,4 +799,92 @@ test('Uebersicht mobil (#1508): was die Kurzzeile aufklappt, blendet ein statt z
       assert.equal(moved.length, 2, 'Zuklappen und der schon sichtbare Abschnitt bewegen nichts');
     } finally { globalThis.getComputedStyle = real; delete stub.__expandIn; }
   });
+});
+
+// --------------------------------------------------------
+// Bankdatei einlesen (#1000)
+// --------------------------------------------------------
+
+/** Eine Datei, deren Lesen der Test in der Hand hat. @param {string} title */
+function csvFile(title) {
+  /** @type {() => void} */
+  let read = () => {};
+  const bytes = new Promise((resolve) => {
+    read = () => resolve(new TextEncoder().encode(`Date;Text;Amount\n2026-10-13;${title};-9,00\n2026-10-14;${title};-8,00\n`).buffer);
+  });
+  return { file: { size: 100, arrayBuffer: () => bytes }, read: () => read() };
+}
+/** Waehlt eine Datei im Import-Dialog. */
+const choose = (/** @type {FakeEl} */ panel, /** @type {unknown} */ file) => {
+  const input = /** @type {any} */ (panel.querySelector('#bi-file'));
+  input.files = [file];
+  input.dispatchEvent(event('change', input));
+};
+/** Oeffnet den Import, liest eine Datei und ordnet zu, was die Seite nie raet. */
+async function importDialog(/** @type {Page} */ page) {
+  page.menu('budget-list-tools-menu');
+  await page.tap('#budget-import-csv');
+  return page.dialog();
+}
+function mapColumns(/** @type {FakeEl} */ panel) {
+  for (const [id, value] of [['bi-date', '0'], ['bi-dateFormat', 'iso'], ['bi-title', '1'], ['bi-amount', '2'], ['bi-decimal', ',']]) set(panel, id, value);
+}
+const MAPPINGS = { '/budget/import/mappings': { data: [] } };
+
+test('#1000: gelesen gilt die zuletzt gewaehlte Datei, auch wenn die erste spaeter fertig wird', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS, write: () => ({ data: { imported: 2, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const a = csvFile('Alt');
+    const b = csvFile('Neu');
+    choose(panel, a.file);
+    choose(panel, b.file);
+    b.read();
+    await settle(20);
+    a.read();
+    await settle(20);
+    mapColumns(panel);
+    await page.tap('#bi-submit');
+    const [, path, body] = writes(page)[0];
+    assert.equal(path, '/budget/import');
+    assert.deepEqual(body.rows.map((/** @type {any} */ r) => r.title), ['Neu', 'Neu']);
+  });
+});
+
+test('#1000: eine Antwort nach dem Schliessen laesst den Dialog in Ruhe, der inzwischen offen ist, und sagt das Ergebnis', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let snapshots = 0;
+  let back = 0;
+  g.__refreshDirtySnapshot = () => { snapshots += 1; };
+  g.__refocusAfterRender = () => { back += 1; };
+  try {
+    for (const [name, other, fails] of /** @type {const} */ ([['offen', false, false], ['ersetzt', true, false], ['ersetzt, gescheitert', true, true]])) {
+      snapshots = 0;
+      back = 0;
+      await withBudget({
+        entries: [], answers: MAPPINGS,
+        write: () => {
+          if (other) g.__modalContextId = () => 'neue-buchung';
+          if (fails) throw Object.assign(new Error('Server'), { status: 500 });
+          return { data: { imported: 2, skipped: [], failed: [] } };
+        },
+      }, async (page) => {
+        const panel = await importDialog(page);
+        const { file, read } = csvFile('Brot');
+        choose(panel, file);
+        read();
+        await settle(20);
+        mapColumns(panel);
+        await page.tap('#bi-submit');
+        await settle(40);
+        assert.deepEqual([snapshots, back], other ? [0, 0] : [1, 1], name);
+        assert.equal(page.toasts.length, other ? 1 : 0, name);
+        if (other && !fails) assert.match(String(page.toasts[0][0]), /^budget\.importResult/, name);
+      });
+      delete g.__modalContextId;
+    }
+  } finally {
+    delete g.__refreshDirtySnapshot;
+    delete g.__refocusAfterRender;
+    delete g.__modalContextId;
+  }
 });
