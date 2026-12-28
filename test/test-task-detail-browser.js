@@ -94,7 +94,6 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     if (perms) (await import(paths.permissions)).setPermissions(perms);
     const row = document.createElement('div');
     row.dataset.taskId = String(data.id);
@@ -105,7 +104,7 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
     root.insertAdjacentHTML('beforeend', `<div class="cockpit" data-object-kind="task" data-object-id="${data.id}">row</div><div class="other" data-object-kind="event" data-object-id="${data.id}">row</div>`);
     w.__task = data;
     mod.openTaskDetail({ task: data, currentUserId: 2, categories: [{ key: 'household' }], container: root, onChanged: () => { w.__changed += 1; }, ...opts });
-  }, { toasts: '/utils/toast-show.js', permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
+  }, { permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
   // The view before it stays for its exit, and the conversation arrives after the sheet.
   await until((loading) => !document.querySelector('.modal-overlay--closing') && document.querySelector('.task-comments__list')?.textContent !== loading, await said('common.loading'));
 }
