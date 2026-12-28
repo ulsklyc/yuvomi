@@ -198,6 +198,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
+- **Repeating events from an ICS subscription are on the right day again** (#3145). A series in
+  a time zone behind UTC that starts late enough to fall on the next UTC day - a Monday 19:00
+  practice from a Google calendar in Chicago - was shown on the day before, at the right time; a
+  series ahead of UTC that starts shortly after midnight was shown a day late. The series is now
+  worked out in its own time zone, which also keeps its clock time across daylight saving changes.
+  On the first sync after the update, existing entries are matched to the series by their start, or
+  else by their day, and keep their assigned people and reminders. A series on several weekdays can
+  have had an entry the evening before that the series never meant: it is removed, and the day that
+  was missing is added new, without the old entry's reminders. An entry you edited by hand keeps your
+  changes. Waste calendars subscribed by URL are read again too.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
