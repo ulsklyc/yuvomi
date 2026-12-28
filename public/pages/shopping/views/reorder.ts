@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.ts';
 import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { makeSortable } from '/utils/sortable.ts';
@@ -274,19 +274,17 @@ export function wireSwipeGestures(container: HTMLElement) {
     leading: {
       reveal: '.swipe-reveal--done',
       flyOut: true,
-      run: (row) => shopHooks.toggleShoppingItem!(
-        Number(row.dataset.swipeId),
-        Number(row.dataset.swipeChecked),
-        container,
-      ),
+      // Ohne Rueckgabe: die Zeile steht sofort wieder, nicht erst mit der Antwort.
+      run: (row) => {
+        void shopHooks.toggleShoppingItem!(Number(row.dataset.swipeId), Number(row.dataset.swipeChecked), container);
+      },
     },
     // Zeilenende: loeschen, widerrufbar - dieselbe Kante wie bei den
-    // Geburtstagen. Die Karte federt zurück statt hinauszufliegen, aus
-    // demselben Grund wie dort: eine hinausgeflogene Karte behauptet, die
-    // Sache sei erledigt, während der Rückgängig-Weg noch fünf Sekunden
-    // offen steht.
+    // Geburtstagen. Die Zeile verlaesst die Liste, also laeuft die Flaeche zur
+    // vollen Breite (#1804); "Rueckgaengig" bringt die Zeile zurueck.
     trailing: {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row) => shopHooks.deleteItemUndoable!(Number(row.dataset.swipeId), container),
     },
   });

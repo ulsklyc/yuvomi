@@ -2,7 +2,7 @@
  * Modul: Rezepte als Programm (Phase 4, Rezepte PR 3).
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js (test/recipes-harness.js), mit dem ECHTEN
- *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut: was
+ *        Baustein utils/master-detail.ts. Gemessen wird, was die Seite tut: was
  *        ein abgeschaltetes Modul wegnimmt und nicht mehr abfragt, wann der
  *        Sammelknopf der Zuordnung steht, was unter der Schwelle NICHT
  *        ausgewaehlt wird, was Dialoge zeigen und an den Server schicken.
@@ -11,6 +11,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FakeElement } from './fake-dom.js';
 import { withRecipes, recipeRow, ingredient, settle, RECIPES, PANTRY } from './recipes-harness.js';
 
 /**
@@ -102,6 +103,22 @@ test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine S
     const sections = all(pane(), '.recipe-detail__section');
     assert.ok(sections[0].querySelector('h3') && sections[0].querySelector('.recipe-detail__ingredients'));
     assert.ok(sections[1].querySelector('h3') && sections[1].querySelector('.recipe-detail__notes'));
+  });
+});
+
+// ── Gruppen der Zutaten (#2822) ─────────────────────────────────────────────
+
+test('#2822: die Gruppe steht als Ueberschrift vor ihrer ersten Zutat, Markup bleibt Text; ohne Gruppen aendert sich nichts', async () => {
+  const lines = (/** @type {(string|null)[]} */ titles) => titles.map((title, i) => ingredient(i + 1, `z${i + 1}`, { quantity: '100 g', group_title: title }));
+  const list = (/** @type {any} */ root) => [...at(root, '.recipe-detail__ingredients').children].map((li) =>
+    [li.tagName.toLowerCase(), li.querySelector('h4')?.textContent ?? at(li, '.recipe-detail__ingredient-name').textContent]);
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { servings: 2, ingredients: lines(['Teig', null, '<b>Füllung</b>']) })] }, ({ pane }) => {
+    assert.deepEqual(list(pane()), [['li', 'Teig'], ['li', 'z1'], ['li', 'z2'], ['li', '<b>Füllung</b>'], ['li', 'z3']]);
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'eine Ueberschrift zaehlt nicht als Zutat');
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { ingredients: lines([null, null]) })] }, ({ pane }) => {
+    assert.deepEqual(list(pane()), [['li', 'z1'], ['li', 'z2']]);
+    assert.equal(pane().querySelector('h4'), null);
   });
 });
 
@@ -296,6 +313,19 @@ test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste t
   });
 });
 
+test('Ein Fall ueber 200 ms: die Zahlen der Kuechen-Leiste kommen, ohne zu den Abrufen der Seite zu zaehlen', async () => {
+  await withRecipes({ summary: { shopping: { open: 4 } } }, async ({ container, asked, bodies, background }) => {
+    const badge = at(container, '.kitchen-tabs-bar [data-tab-id="/shopping"] .sub-tab__badge');
+    const [before, bodiesBefore] = [asked.length, bodies.length];
+    // Die Leiste fragt 200 ms nach dem Zeichnen (refreshKitchenBadges).
+    for (let i = 0; i < 100 && !badge.textContent; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+    assert.equal(badge.textContent, '4', 'der Einkauf traegt seine Zahl');
+    assert.equal(background.length, 1);
+    assert.match(background[0], /^\/kitchen\/summary\?today=/);
+    assert.deepEqual([asked.length, bodies.length], [before, bodiesBefore], 'wer den letzten Abruf der Seite liest, liest nicht den der Leiste');
+  });
+});
+
 // ── Portionen und Formular ──────────────────────────────────────────────────
 
 test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufsliste und Essensplan bekommen die Wahl', async () => {
@@ -400,6 +430,37 @@ test('Formular: „Zutat hinzufuegen" ist der sekundaere Knopf mit dem Plus zuer
   });
 });
 
+test('#1507: jedes Feld einer Zutat nennt seine Zeile, auch nach Hinzufuegen und Entfernen', async () => {
+  await withRecipes({}, async ({ tap, pane, openDialog }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    const names = (/** @type {string} */ part) => all(panel, `.ingredient-row__${part}`).map((el) => el.getAttribute('aria-label'));
+    const places = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => `meals.ingredientNamePlaceholder ${i + 1}`);
+    assert.deepEqual(names('name'), places(3));
+    await tap('#recipe-add-ingredient', panel);
+    assert.deepEqual(names('name'), places(4));
+    await tap('[data-action="remove-ingredient"]', panel);
+    assert.deepEqual(names('name'), places(3), 'die Nummern ruecken nach');
+    assert.deepEqual(names('qty'), places(3).map((place) => `meals.ingredientQtyPlaceholder, ${place}`));
+    assert.deepEqual(names('cat'), places(3).map((place) => `meals.ingredientCategoryLabel, ${place}`));
+  });
+});
+
+test('#1507: "Bild entfernen" steht nur da, wenn es ein Bild gibt, und die Beschriftung gehoert zum Dateifeld', async () => {
+  for (const hasImage of [false, true]) {
+    await withRecipes({ recipes: [recipeRow(12, 'Curry', { has_own_image: hasImage })] }, async ({ tap, pane, openDialog }) => {
+      await tap('#recipes-detail-edit', pane());
+      const { panel } = await openDialog();
+      const remove = at(panel, '#recipe-image-remove');
+      assert.equal(remove.hidden, !hasImage, `Bild: ${hasImage}`);
+      assert.equal(at(panel, '#recipe-image-group .form-label').getAttribute('for'), 'recipe-image');
+      if (!hasImage) return;
+      await tap('#recipe-image-remove', panel);
+      assert.equal(remove.hidden, true, 'nach dem Entfernen gibt es nichts mehr zu entfernen');
+    });
+  }
+});
+
 // ── Schliessen ohne Anfrage ─────────────────────────────────────────────────
 
 test('Abbrechen schliesst jeden Dialog OHNE force: die Frage nach ungespeicherten Aenderungen bleibt (#1997: nur den eigenen)', async () => {
@@ -424,6 +485,7 @@ test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT forc
   await withRecipes({}, async ({ container, pane, tap, openDialog, closed, asked }) => {
     await tap('#recipes-detail-edit', pane());
     const { panel } = await openDialog();
+    assert.ok(at(panel, '#recipe-delete').classList.contains('btn--danger-outline'));
     await tap('#recipe-delete', panel);
     assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
     assert.deepEqual(all(container, '.recipe-row-item').filter((row) => row.style.display === 'none').map((row) => row.dataset.id), ['12'], 'seine Zeile ist sofort weg');
@@ -439,6 +501,259 @@ test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT forc
   });
 });
 
+// ── What can I cook? (#1688) ────────────────────────────────────────────────
+
+/** @param {string} status @param {number} i @param {number} o @param {number} u */
+const reading = (status, i, o, u) => ({ status, in_stock_count: i, out_of_stock_count: o, unknown_count: u });
+/** @param {number} id @param {string} name @param {'in_stock' | 'out_of_stock' | 'unknown'} stock */
+const stocked = (id, name, stock) => ingredient(id, name, stock === 'unknown'
+  ? { pantry_stock_status: stock }
+  : { pantry_product_id: id, pantry_product_name: name, pantry_stock_status: stock });
+
+const cookRecipes = () => [
+  recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'in_stock')], cookability: reading('ready', 1, 0, 0) }),
+  recipeRow(2, 'Open Dish', {
+    ingredients: [stocked(21, 'Rice', 'in_stock'), stocked(22, 'Spice', 'unknown')], cookability: reading('unknown', 1, 0, 1),
+  }),
+  recipeRow(3, 'Missing Dish', {
+    ingredients: [stocked(31, 'Milk', 'out_of_stock'), stocked(32, 'Sugar', 'unknown')], cookability: reading('missing', 0, 1, 1),
+  }),
+  recipeRow(4, 'Blank Dish', { ingredients: [stocked(41, 'Beans', 'unknown')], cookability: reading('unknown', 0, 0, 1) }),
+];
+/** @param {any} container @param {number} id */
+const stockLine = (container, id) => container.querySelector(`.recipe-row-item[data-id="${id}"] .recipe-row__stock`)?.textContent ?? null;
+
+test('#1688: "Can cook" keeps only the confirmed recipes; unknown is never worded as out of stock', async () => {
+  await withRecipes({ recipes: cookRecipes(), search: '?open=2' }, async ({ container, pane, rows, tap }) => {
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+    assert.equal(stockLine(container, 2), 'recipes.stockUnknown{"count":1}');
+    assert.equal(stockLine(container, 3), 'recipes.stockOutOfStock{"count":1}');
+    assert.equal(stockLine(container, 4), null, 'nothing confirmed, nothing said');
+    assert.equal(at(pane(), '.recipe-detail__cookability').textContent, 'recipes.stockInStock{"count":1} · recipes.stockUnknown{"count":1}');
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient-stock').map((el) => el.textContent), ['recipes.stockBadgeInStock']);
+
+    const bar = at(container, '#recipes-cookable-filters');
+    assert.equal(at(bar, '.filter-chip__count').textContent, '1');
+    await tap('[data-cookable-filter]', bar);
+    assert.deepEqual(rows(), ['Ready Dish']);
+    assert.equal(at(bar, '[data-cookable-filter]').getAttribute('aria-pressed'), 'true');
+    await tap('[data-cookable-filter]', bar);
+    assert.equal(rows().length, 4);
+  });
+});
+
+test('#1688: no pantry access, or nothing confirmed, leaves no chip and no stock line', async () => {
+  const PARTS = '.recipe-row__stock, .recipe-detail__cookability, .recipe-detail__ingredient-stock';
+  // Even with stale readings in the loaded answer.
+  await withRecipes({ recipes: cookRecipes(), access: { pantry: 'none' }, search: '?open=2' }, ({ container }) => {
+    assert.equal(all(container, PARTS).length, 0);
+  });
+  await withRecipes({ recipes: cookRecipes(), access: { pantry: 'none' }, preset: { cookableOnly: true } }, ({ container, rows }) => {
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, true);
+    assert.equal(rows().length, 4, 'a filter left from before hides nothing');
+  });
+  await withRecipes({ recipes: [cookRecipes()[3]] }, ({ container }) => {
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, true);
+  });
+});
+
+test('#1688: clearing a match redraws the row, the chip and the pressed filter', async () => {
+  const recipes = cookRecipes();
+  const cleared = {
+    data: { name: 'Oats', ingredient_key: 'oats', pantry_product_id: null, pantry_product_name: null, pantry_stock_status: 'unknown' },
+  };
+  await withRecipes({ recipes, preset: { cookableOnly: true }, answers: { 'PUT /recipes/1/ingredient-match': cleared } }, async ({ container, pane, rows, tap, openDialog }) => {
+    assert.deepEqual(rows(), ['Ready Dish']);
+    await tap('[data-action="match-ingredient"]', pane());
+    const { panel } = await openDialog();
+    at(panel, '#pantry-match-select').value = '';
+    await tap('#pantry-match-save', panel);
+    assert.deepEqual(rows(), [], 'no longer cookable, so the pressed filter drops it');
+    assert.equal(at(container, '#recipes-cookable-filters').hidden, false, 'the switch stays with the empty list');
+    assert.equal(at(container, '#recipes-cookable-filters .filter-chip__count').textContent, '0');
+  });
+});
+
+test('#1688: an ingredient the server no longer has leaves the reading too', async () => {
+  const gone = () => { throw Object.assign(new Error('gone'), { status: 404, data: { reason: 'recipes_ingredient_not_found' } }); };
+  const answers = { 'PUT /recipes/3/ingredient-match': gone };
+  await withRecipes({ recipes: cookRecipes(), search: '?open=3', answers }, async ({ container, pane, tap, openDialog }) => {
+    assert.equal(stockLine(container, 3), 'recipes.stockOutOfStock{"count":1}');
+    await tap('[data-action="match-ingredient"]', pane());
+    const { panel } = await openDialog();
+    await tap('#pantry-match-save', panel);
+    assert.equal(stockLine(container, 3), null, 'Milk is gone, nothing confirmed is left');
+  });
+});
+
+test('#1688: a new recipe that "Can cook" would hide drops the filter and is shown', async () => {
+  const answers = { 'POST /recipes': { data: recipeRow(40, 'Copy', { cookability: reading('unknown', 0, 0, 0) }) } };
+  await withRecipes({ recipes: cookRecipes(), answers, preset: { cookableOnly: true } }, async ({ recipes: page, state, rows }) => {
+    await page.duplicateRecipe(state.recipes[0]);
+    assert.equal(state.cookableOnly, false);
+    assert.ok(rows().includes('Copy'));
+  });
+});
+
+test('#1688: after a take the new readings are drawn; a failed read keeps the list', async () => {
+  const take = { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  for (const fails of [false, true]) {
+    let reads = 0;
+    const answers = {
+      'POST /recipes/1/take-from-pantry': take,
+      '/recipes': () => {
+        reads += 1;
+        if (reads === 1) return { data: cookRecipes() };
+        if (fails) throw Object.assign(new Error('offline'), { status: 0 });
+        return { data: structuredClone(after) };
+      },
+    };
+    await withRecipes({ answers }, async ({ container, pane, rows, tap }) => {
+      await tap('[data-action="take-from-pantry"]', pane());
+      await settle();
+      assert.equal(reads, 2);
+      assert.equal(rows().length, 4);
+      assert.equal(stockLine(container, 1), fails ? 'recipes.cookableReady' : 'recipes.stockOutOfStock{"count":1}');
+    });
+  }
+});
+
+test('#1688: an open link and the empty search result both let go of "Can cook"', async () => {
+  await withRecipes({ recipes: cookRecipes(), search: '?open=2', preset: { cookableOnly: true } }, ({ state, rows }) => {
+    assert.equal(state.cookableOnly, false);
+    assert.equal(rows().length, 4);
+  });
+  await withRecipes({ recipes: cookRecipes().slice(1), preset: { cookableOnly: true } }, async ({ container, state, rows, tap }) => {
+    assert.deepEqual(rows(), []);
+    await tap('button', at(container, '#recipes-list'));
+    assert.equal(state.cookableOnly, false);
+    assert.equal(rows().length, 3);
+  });
+});
+
+test('#1688: undoing a take reads the stock again', async () => {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let out = false;
+  /** @type {Array<() => unknown>} */
+  const undos = [];
+  const answers = {
+    '/recipes': () => ({ data: structuredClone(out ? after : cookRecipes()) }),
+    'POST /recipes/1/take-from-pantry': () => {
+      out = true;
+      return { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+    },
+    'POST /pantry/take/undo': () => { out = false; return { data: {} }; },
+  };
+  const yuvomi = { showToast: (/** @type {string} */ _m, /** @type {string} */ _t, /** @type {number} */ _d, /** @type {any} */ undo) => { if (undo) undos.push(undo); return true; } };
+  await withRecipes({ answers, yuvomi }, async ({ container, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.stockOutOfStock{"count":1}');
+    await undos[0]();
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+  });
+});
+
+test('#1688: a stock read that answers after the page was left changes nothing', async () => {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  let reads = 0;
+  const answers = {
+    'POST /recipes/1/take-from-pantry': { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } },
+    '/recipes': async () => {
+      reads += 1;
+      if (reads === 1) return { data: cookRecipes() };
+      await gate;
+      return { data: structuredClone(after) };
+    },
+  };
+  await withRecipes({ answers }, async ({ container, state, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    container.remove();
+    assert.equal(container.isConnected, false, 'precondition: the page is gone');
+    release();
+    await settle();
+    assert.equal(state.recipes[0].cookability.status, 'ready');
+  });
+});
+
+/** A take that empties the oats and an undo that brings them back; `read` may hold an answer of GET /recipes back. */
+function takeAndUndo(/** @type {(answer: any, reads: number) => any} */ read = (answer) => answer) {
+  const after = cookRecipes();
+  after[0] = recipeRow(1, 'Ready Dish', { ingredients: [stocked(11, 'Oats', 'out_of_stock')], cookability: reading('missing', 0, 1, 0) });
+  let [out, reads] = [false, 0];
+  /** @type {Array<() => unknown>} */
+  const undos = [];
+  const answers = {
+    '/recipes': () => read({ data: structuredClone(out ? after : cookRecipes()) }, reads += 1),
+    'POST /recipes/1/take-from-pantry': () => {
+      out = true;
+      return { data: { taken: [], skipped: [], changes: [{ pantry_item_id: 1, quantity_taken: 1 }] } };
+    },
+    'POST /pantry/take/undo': () => { out = false; return { data: {} }; },
+  };
+  const yuvomi = { showToast: (/** @type {string} */ _m, /** @type {string} */ _t, /** @type {number} */ _d, /** @type {any} */ undo) => { if (undo) undos.push(undo); return true; } };
+  return { answers, yuvomi, undos };
+}
+
+test('#3816: the open sheet on a phone shows the new stock after a take, and after its undo', async () => {
+  const { answers, yuvomi, undos } = takeAndUndo();
+  await withRecipes({ answers, yuvomi, split: false }, async ({ doc, tap, sheets }) => {
+    await tap('.recipe-row-item[data-id="1"] .recipe-row__toggle');
+    const sheet = sheets[0].sections[0].node;
+    doc.body.append(sheet);
+    const stock = () => at(sheet, '.recipe-detail__cookability').textContent;
+    const before = stock();
+    await tap('[data-action="take-from-pantry"]', sheet);
+    await settle();
+    assert.equal(stock(), 'recipes.stockOutOfStock{"count":1}');
+    await undos[0]();
+    await settle();
+    assert.equal(stock(), before);
+  });
+});
+
+test('#3816: a slow answer from before the undo does not overwrite the newer one', async () => {
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  const { answers, yuvomi, undos } = takeAndUndo((answer, reads) => (reads === 2 ? gate.then(() => answer) : answer));
+  await withRecipes({ answers, yuvomi }, async ({ container, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await undos[0]();
+    await settle();
+    release();
+    await settle();
+    assert.equal(stockLine(container, 1), 'recipes.cookableReady');
+  });
+});
+
+test('#3816: undo refreshes the recipes page that is shown when it is pressed', async () => {
+  const { answers, yuvomi, undos } = takeAndUndo();
+  const { render } = await import('../public/pages/recipes/index.ts');
+  await withRecipes({ answers, yuvomi }, async ({ container, doc, pane, tap }) => {
+    await tap('[data-action="take-from-pantry"]', pane());
+    await settle();
+    // Another kitchen tab and back: the page is mounted anew, the message still stands.
+    container.remove();
+    const again = /** @type {any} */ (doc.createElement('div'));
+    at(doc, '#main-content').append(again);
+    const controller = new AbortController();
+    await render(again, { signal: controller.signal });
+    await settle();
+    assert.equal(stockLine(again, 1), 'recipes.stockOutOfStock{"count":1}', 'precondition: the new page read the stock after the take');
+    await undos[0]();
+    await settle();
+    assert.equal(stockLine(again, 1), 'recipes.cookableReady');
+    controller.abort();
+  });
+});
+
 // ── Die Harness selbst ──────────────────────────────────────────────────────
 
 test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Seite den Fehler faengt', async () => {
@@ -446,4 +761,184 @@ test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Se
     await recipes.duplicateRecipe(state.recipes[0]);
   }), /Pfade ohne Antwort: POST \/recipes/);
   assert.equal(PANTRY.products.length, 3);
+});
+
+// ── Aufbau aller Seiten-Harnesses ───────────────────────────────────────────
+
+/** Wer das Zeichnen abwartet, sieht dessen Fehler; die uebrigen reichen `rendering` heraus. */
+const AWAITED = {
+  budget: 'withBudget', documents: 'withDocuments', health: 'withHealth', meals: 'withMeals', notes: 'withNotes', pantry: 'withPantry',
+  recipes: 'withRecipes', rewards: 'withRewards', schedule: 'withSchedule', shopping: 'withShopping', tasks: 'withTasks', waste: 'withWaste',
+};
+const NOT_AWAITED = { birthdays: 'withBirthdays', housekeeping: 'withHousekeeping', inventory: 'withInventory' };
+const HOOKS = ['__apiStub', '__openModal', 'document', 'window'];
+const hooksNow = () => HOOKS.map((name) => /** @type {any} */ (globalThis)[name]);
+
+/**
+ * Der Aufbau scheitert mit `broken`, danach steht kein Global mehr, und die Seite zeichnet wieder.
+ * @param {string} name @param {string} fn @param {() => () => void} sabotage
+ */
+async function failsAndCleansUp(name, fn, sabotage) {
+  const run = (await import(`./${name}-harness.js`))[fn];
+  const before = hooksNow();
+  const undo = sabotage();
+  try {
+    await assert.rejects(run({}, () => assert.fail(`${name}: der Fall laeuft trotz gescheitertem Aufbau`)), /broken/, name);
+  } finally { undo(); }
+  assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), `${name}: ${HOOKS.join(', ')} stehen wie vorher`);
+  await run({}, (/** @type {any} */ page) => assert.ok(page.container.children.length > 0, `${name}: der naechste Fall zeichnet`));
+}
+
+test('scheitert schon das erste Zeichnen, raeumt jeder Seiten-Harness auf', async () => {
+  for (const [name, fn] of Object.entries(AWAITED)) {
+    await failsAndCleansUp(name, fn, () => {
+      const { insertBefore } = FakeElement.prototype;
+      FakeElement.prototype.insertBefore = /** @this {any} @param {any[]} args @returns {any} */ function broken(...args) {
+        if (this.parentElement?.id === 'main-content') throw new Error('broken');
+        return insertBefore.apply(this, /** @type {any} */ (args));
+      };
+      return () => { FakeElement.prototype.insertBefore = insertBefore; };
+    });
+  }
+});
+
+test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die es nicht abwarten', async () => {
+  for (const [name, fn] of Object.entries(NOT_AWAITED)) {
+    await failsAndCleansUp(name, fn, () => {
+      const real = globalThis.structuredClone;
+      globalThis.structuredClone = () => { globalThis.structuredClone = real; throw new Error('broken'); };
+      return () => { globalThis.structuredClone = real; };
+    });
+  }
+  const { withContacts } = await import('./contacts-harness.js');
+  const before = hooksNow();
+  await assert.rejects(withContacts({ preset: { get query() { throw new Error('broken'); } } }, () => assert.fail('laeuft')), /broken/);
+  assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
+});
+
+// ── Nährwerte je Portion und „Als gegessen erfassen" (#1327) ────────────────
+
+const LOG = '[data-action="log-eaten"]';
+const fed = (over = {}) => recipeRow(12, 'Curry', {
+  servings: 4, ingredients: [ingredient(1, 'Salz')], nutrition_energy_kcal: 650, nutrition_sugar_g: 0, ...over,
+});
+/** Ich bin 1 und betreue 2; 3 gehört nicht dazu. */
+const PEOPLE = {
+  '/family/members': { data: [{ id: 2, display_name: 'Bo' }, { id: 3, display_name: 'Cy' }, { id: 1, display_name: 'Ada' }] },
+  '/health/caregivers/me': { data: [] },
+  'POST /health/nutrition/entries/from-recipe': { data: { id: 1 } },
+};
+/** @param {any} panel @param {string} key */
+const nutritionField = (panel, key) => at(panel, `[data-nutrition="${key}"]`);
+
+test('#1327: das Detail nennt nur die angegebenen Werte, die 0 gehört dazu', async () => {
+  await withRecipes({ recipes: [fed()] }, ({ pane }) => {
+    assert.deepEqual(all(pane(), '.recipe-detail__nutrient').map((el) => el.dataset.nutrient), ['energy_kcal', 'sugar_g']);
+    assert.match(at(pane(), '[data-nutrient="sugar_g"] dd').textContent, /^0(?!\d)/);
+    assert.ok(pane().querySelector(LOG));
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Curry', { servings: 4, ingredients: [ingredient(1, 'Salz')] })] }, ({ pane }) => {
+    assert.equal(pane().querySelector('.recipe-detail__nutrition'), null);
+    assert.equal(pane().querySelector(LOG), null);
+  });
+});
+
+test('#1327: ohne Gesundheitsmodul oder Schreibrecht steht der Knopf nicht und nichts wird geschrieben', async () => {
+  const cases = [{ disabled: ['health'] }, { access: { health: 'read' } }, { access: { health: 'none' } }];
+  for (const options of cases) {
+    await withRecipes({ recipes: [fed()], ...(/** @type {any} */ (options)) }, async ({ pane, recipes, state, opened, asked }) => {
+      assert.equal(pane().querySelector(LOG), null, JSON.stringify(options));
+      await recipes.SPLIT_ACTIONS['log-eaten'](state.recipes[0], /** @type {any} */ (null));
+      assert.equal(opened.length, 0, JSON.stringify(options));
+      assert.deepEqual(asked.filter((path) => path.includes('health')), []);
+    });
+  }
+});
+
+test('#1327: ohne Portionenzahl fragt die Seite danach, statt zu rechnen', async () => {
+  await withRecipes({ recipes: [fed({ servings: null })] }, async ({ pane, tap, opened, toasts }) => {
+    await tap(LOG, pane());
+    assert.equal(opened.length, 0);
+    assert.deepEqual(toasts, [['recipes.logNeedsServings', 'warning']]);
+  });
+});
+
+test('#1329: ein gespiegeltes Rezept ohne Portionenzahl verweist an die Quelle, hier laesst es sich nicht bearbeiten', async () => {
+  for (const [source, name] of [['mealie', 'recipes.sourceMealie'], ['tandoor', 'recipes.sourceTandoor']]) {
+    await withRecipes({ recipes: [fed({ servings: null, source })] }, async ({ pane, tap, opened, toasts }) => {
+      await tap(LOG, pane());
+      assert.equal(opened.length, 0);
+      assert.deepEqual(toasts, [[`recipes.logNeedsServingsSource{"provider":"${name}"}`, 'warning']]);
+    });
+  }
+});
+
+test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich ohne user_id', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person'), null, 'ohne Betreute keine Wahl');
+    at(panel, '#log-portions').value = '1,5';
+    at(panel, '#log-date').value = '2026-12-01';
+    const confirm = at(panel, '#log-confirm');
+    const click = () => confirm.dispatchEvent({ type: 'click', target: confirm, currentTarget: confirm, bubbles: true, preventDefault() {}, stopPropagation() {} });
+    click();
+    click();
+    await settle();
+    const posts = asked.filter((path) => path.startsWith('POST'));
+    assert.deepEqual(posts, ['POST /health/nutrition/entries/from-recipe']);
+    assert.deepEqual(bodies.at(-1), { recipe_id: 12, portions: 1.5, consumed_at: '2026-12-01T12:00', meal_type: 'dinner' });
+  });
+});
+
+test('#1327: ohne gültiges Datum wird nichts erfasst, auch nicht still für heute', async () => {
+  await withRecipes({ recipes: [fed()], answers: PEOPLE }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    // Das Datumsfeld meldet ein geleertes und ein unlesbares Datum gleich: als ''.
+    at(panel, '#log-date').value = '';
+    await tap('#log-confirm', panel);
+    assert.deepEqual(asked.filter((path) => path.startsWith('POST')), []);
+    at(panel, '#log-date').value = '2026-12-01';
+    await tap('#log-confirm', panel);
+    assert.equal(/** @type {any} */ (bodies.at(-1)).consumed_at, '2026-12-01T12:00');
+  });
+});
+
+test('#1327: zur Wahl stehen ich und wen ich betreue, sonst niemand', async () => {
+  const answers = { ...PEOPLE, '/health/caregivers/me': { data: [2] } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.deepEqual(all(panel, '#log-person option').map((el) => el.textContent).sort(), ['Ada', 'Bo']);
+  });
+});
+
+test('#1327: das Formular liest Dezimalkomma, leer bleibt null und 0 bleibt 0', async () => {
+  const answers = { 'PUT /recipes/12': { data: fed() } };
+  await withRecipes({ recipes: [fed({ nutrition_salt_g: 0.125 })], answers }, async ({ recipes, state, openDialog, bodies }) => {
+    recipes.openRecipeModal('edit', state.recipes[0]);
+    const { panel } = await openDialog();
+    assert.equal(nutritionField(panel, 'energy_kcal').value, '650');
+    assert.equal(nutritionField(panel, 'sugar_g').value, '0');
+    assert.equal(nutritionField(panel, 'fat_g').value, '');
+    // In der Schreibweise der Region (der Stub ist de), damit Speichern sie wieder liest.
+    assert.equal(nutritionField(panel, 'salt_g').value, '0,125');
+    nutritionField(panel, 'protein_g').value = '12,5';
+    await recipes.saveRecipe(panel, 'edit', state.recipes[0], /** @type {any} */ ({ close() {}, isOpen: () => true }));
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual(Object.fromEntries(Object.entries(body).filter(([key]) => key.startsWith('nutrition_'))), {
+      nutrition_energy_kcal: 650, nutrition_fat_g: null, nutrition_saturated_fat_g: null, nutrition_carbs_g: null,
+      nutrition_sugar_g: 0, nutrition_protein_g: 12.5, nutrition_salt_g: 0.125, nutrition_fiber_g: null,
+    });
+  });
+});
+
+test('#1327: Duplizieren nimmt die Werte mit, 0 und nicht angegeben unverändert', async () => {
+  const answers = { 'POST /recipes': { data: fed({ id: 40 }) } };
+  await withRecipes({ recipes: [fed()], answers }, async ({ recipes, state, bodies }) => {
+    await recipes.duplicateRecipe(state.recipes[0]);
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual([body.nutrition_energy_kcal, body.nutrition_sugar_g, body.nutrition_fat_g], [650, 0, null]);
+  });
 });

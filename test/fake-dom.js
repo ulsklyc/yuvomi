@@ -234,19 +234,19 @@ function liveState(el, name) {
   if (name === 'disabled') return el.hasAttribute('disabled');
   // showPopover()/hidePopover() unten setzen und nehmen diese Markierung.
   if (name === 'popover-open') return el.hasAttribute('data-popover-open');
+  // Kommentare (auch die Marken von lit) zaehlen nicht, Text schon - auch Leerraum.
+  if (name === 'empty') return !el.childNodes.some((n) => n instanceof FakeElement || (n.nodeType === 3 && n.textContent !== ''));
   throw new Error(`fake-dom: Pseudoklasse :${name} kennt diese Attrappe nicht`);
 }
 
 /**
- * Eine DOM-Abfrage unter `root` (`:scope > x` vom Element selbst aus).
+ * Eine DOM-Abfrage unter `root`; `:scope` ist `root` selbst, auch am Anfang einer Kette (`:scope > a > b`).
  * @param {FakeElement} root
  * @param {string} sel
  * @returns {FakeElement[]}
  */
 function queryAll(root, sel) {
-  const scoped = /^:scope\s*>\s*(.*)$/.exec(sel.trim());
-  if (scoped) return root.children.filter((c) => splitTop(scoped[1]).some((s) => matchesComplex(s, c, liveState)));
-  return select(root, sel, liveState);
+  return select(root, sel, (el, name) => (name === 'scope' ? el === root : liveState(el, name)));
 }
 
 // --------------------------------------------------------------------------

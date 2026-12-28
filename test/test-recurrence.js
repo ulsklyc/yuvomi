@@ -12,10 +12,12 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { rrule } from '../server/api/formats.ts';
 
 const {
   parseRRule, nextOccurrence, nextOccurrenceAfter, matchesRRuleByday, hasAnyOccurrence, seriesStartFor,
 } = await import('../server/services/recurrence.js');
+const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 
 // -------------------------------------------------------------------------
 // parseRRule: what gets recognized as ordinal BYDAY, and what deliberately doesn't
@@ -194,4 +196,55 @@ test('seriesStartFor: an unsynchronized DTSTART resolves to the real first occur
   assert.equal(seriesStartFor('2026-01-05', 'FREQ=MONTHLY;BYDAY=2MO'), '2026-01-12');
   // Already-synchronized DTSTART is returned unchanged.
   assert.equal(seriesStartFor('2026-01-12', 'FREQ=MONTHLY;BYDAY=2MO'), '2026-01-12');
+});
+
+// --------------------------------------------------------
+// #2876: die Form, die der Kalender selbst schreibt, und die aus Fremdkalendern
+// --------------------------------------------------------
+
+test('#2876 rrule(): an ordinal weekday passes under FREQ=MONTHLY and nowhere else', () => {
+  for (const rule of ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=-1FR', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=1MO;COUNT=5',
+    'FREQ=MONTHLY;BYDAY=4TH;UNTIL=20271231']) {
+    assert.equal(rrule(rule, 'r').error, null, rule);
+  }
+  for (const rule of ['FREQ=WEEKLY;BYDAY=3SU', 'FREQ=YEARLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=5SU', 'FREQ=MONTHLY;BYDAY=-2SU',
+    'FREQ=MONTHLY;BYDAY=1SU,3SU', 'FREQ=MONTHLY;BYDAY=3SU;BYMONTHDAY=-1']) {
+    assert.ok(rrule(rule, 'r').error, rule);
+  }
+});
+
+test('#2876 parseRRule: BYDAY=SU;BYSETPOS=3 means the same as BYDAY=3SU', () => {
+  assert.deepEqual(parseRRule('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3')?.bydayOrdinal, { ordinal: 3, weekday: 0 });
+  assert.deepEqual(parseRRule('RRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=FR')?.bydayOrdinal, { ordinal: -1, weekday: 5 });
+  assert.equal(nextOccurrence('2026-01-18', 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3'), '2026-02-15');
+});
+
+test('#2876 parseRRule: a BYSETPOS it cannot express stays unread', () => {
+  for (const rule of ['FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=3', 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=5', 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=1,3',
+    'FREQ=YEARLY;BYDAY=SU;BYSETPOS=3', 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3;BYMONTHDAY=15']) {
+    assert.equal(parseRRule(rule)?.bydayOrdinal, null, rule);
+  }
+});
+
+test('#2876 expandRecurringEvents: a monthly nth weekday lands on that weekday, with INTERVAL, COUNT and UNTIL', () => {
+  const days = (/** @type {string} */ rule, /** @type {string} */ start) => expandRecurringEvents(
+    [{ id: 1, start_datetime: start, end_datetime: null, all_day: 1, recurrence_rule: rule }], '2026-01-01', '2026-12-31',
+  ).map((/** @type {any} */ event) => event.start_datetime.slice(0, 10));
+
+  assert.deepEqual(days('FREQ=MONTHLY;BYDAY=3SU;COUNT=3', '2026-01-18'), ['2026-01-18', '2026-02-15', '2026-03-15']);
+  assert.deepEqual(days('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3;COUNT=3', '2026-01-18'), ['2026-01-18', '2026-02-15', '2026-03-15']);
+  assert.deepEqual(days('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1SU;UNTIL=20260601', '2026-03-29'), ['2026-03-29', '2026-05-31']);
+});
+
+test('#2876 expandRecurringEvents: the weekday is that of the series zone, across DST and past midnight', () => {
+  const starts = (/** @type {string} */ start_datetime, /** @type {string} */ tzid, /** @type {string} */ recurrence_rule) => expandRecurringEvents(
+    [{ id: 1, start_datetime, end_datetime: null, all_day: 0, tzid, recurrence_rule }], '2026-01-01', '2026-05-31',
+  ).map((/** @type {any} */ event) => event.start_datetime);
+
+  // 23:30 on the third Sunday in New York is already Monday in UTC.
+  assert.deepEqual(starts('2026-02-16T04:30:00Z', 'America/New_York', 'FREQ=MONTHLY;BYDAY=3SU'),
+    ['2026-02-16T04:30:00Z', '2026-03-16T03:30:00Z', '2026-04-20T03:30:00Z', '2026-05-18T03:30:00Z']);
+  // 00:30 on the third Sunday in Berlin is still Saturday in UTC.
+  assert.deepEqual(starts('2026-01-17T23:30:00Z', 'Europe/Berlin', 'RRULE:FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3'),
+    ['2026-01-17T23:30:00Z', '2026-02-14T23:30:00Z', '2026-03-14T23:30:00Z', '2026-04-18T22:30:00Z', '2026-05-16T22:30:00Z']);
 });

@@ -132,13 +132,13 @@ export interface InventoryPageState {
   activeCategory: string | null;
 }
 
-/** The search of the head (utils/page-search.js, wirePageSearch). */
+/** The search of the head (utils/page-search.ts, wirePageSearch). */
 interface PageSearch {
   input: HTMLInputElement | null;
   clear: () => void;
 }
 
-/** The list and detail building block (utils/master-detail.js, mountMasterDetail). */
+/** The list and detail building block (utils/master-detail.ts, mountMasterDetail). */
 type MasterDetail = ReturnType<typeof mountMasterDetail>;
 
 /** The module state that more than one part reads or writes. */
@@ -146,6 +146,7 @@ export interface InventoryModuleState {
   _container: HTMLElement | null;
   _search: PageSearch | null;
   _householdCurrency: string;
+  _budgetMonthStart: number;
   _md: MasterDetail | null;
   _userId: number | null;
 }

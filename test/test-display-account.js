@@ -229,7 +229,7 @@ test('das Display erreicht keine Auth-Route ausser der eigenen Zeile', async () 
 
 test('das Display darf genau die drei Geruestpfade LESEN, und nur lesend', async () => {
   // Ohne sie startet die App auf dem Tablett nicht: der Auth-Guard in
-  // public/router.js fragt `/auth/me` als erstes und wirft bei einem Fehler auf
+  // public/router.ts fragt `/auth/me` als erstes und wirft bei einem Fehler auf
   // die Anmeldeseite. Im Browser gemessen - jeder Endpunkt fuer sich verhielt
   // sich richtig, und die Wand blieb trotzdem leer.
   //
@@ -545,7 +545,7 @@ test('das Display liest keine Abo-URLs, ein Mensch schon', async () => {
 
 test('die eigene Zeile nennt das Display als das, was es ist', async () => {
   // `access_scope` traegt die dritte Auspraegung, und das Frontend haengt daran:
-  // die schmale Navigation in public/router.js entscheidet danach, ob sie vier
+  // die schmale Navigation in public/router.ts entscheidet danach, ob sie vier
   // Eintraege zeigt oder die volle Mitglieder-Leiste.
   const me = await asDisplay(displayToken)('GET', '/auth/me');
   assert.equal(me.status, 200);
@@ -754,14 +754,10 @@ test('die Kopplung toetet die Sitzung, aus der heraus gekoppelt wurde', async ()
   assert.equal(after.status, 401, 'die Sitzung ist serverseitig zerstoert, nicht nur ueberdeckt');
 });
 
-test('auch ein falscher Code meldet die Sitzung ab - und verbrennt nichts', async () => {
-  // DIE REIHENFOLGE IST DER PUNKT. `redeemPairingCode()` ist unumkehrbar: es
-  // verbrennt den Code, legt das Geraet an und widerruft das bisherige Geraet
-  // desselben Displays. Stuende das Zerstoeren der Sitzung DAHINTER, liesse ein
-  // Fehlschlag dort einen verbrauchten Code, ein Tablett ohne Cookie und ein
-  // bereits widerrufenes Vorgaengergeraet zurueck - der Fehlschlag wuerde den
-  // Zustand also nicht nur verhindern, sondern zerstoeren. Zuerst zerstoeren
-  // kostet nichts, und der Preis dafuer steht hier: ein Tippfehler meldet ab.
+test('ein falscher Code beendet nichts und verbrennt nichts', async () => {
+  // Gefragt wird der Code vor dem Abmelden, verbraucht erst danach: das
+  // Einloesen ist unumkehrbar (es widerruft das bisherige Geraet), und ein
+  // Fehlversuch soll weder das noch die Sitzung kosten.
   const session = await login('admin', 'adminpass123');
   assert.equal((await fetch(`${BASE}/api/v1/documents`, { headers: { Cookie: session.cookie } })).status, 200);
 
@@ -776,8 +772,8 @@ test('auch ein falscher Code meldet die Sitzung ab - und verbrennt nichts', asyn
   assert.equal(res.status, 400, 'der falsche Code wird abgewiesen');
   assert.equal(
     (await fetch(`${BASE}/api/v1/documents`, { headers: { Cookie: session.cookie } })).status,
-    401,
-    'die Sitzung ist trotzdem weg - sie stirbt VOR dem Einloesen',
+    200,
+    'die Sitzung bleibt',
   );
 
   // Und der echte Code lebt noch: der Fehlversuch hat ihn nicht angefasst.
@@ -1394,14 +1390,14 @@ test('an admin manages this display’s night hours and screensaver without chan
   const id = created.body.data.id;
   const issued = await admin('POST', `/displays/${id}/pairing-code`, {});
   const device = asDisplay((await pair(issued.body.data.code)).token);
-  const settings = { night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true };
+  const settings = { night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true };
   assert.equal((await device('GET', '/preferences')).body.data.display_device_settings, null, 'existing local choices remain in use until configured');
   assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:settings})).status, 200);
   assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, settings);
   assert.deepEqual((await admin('GET', '/displays')).body.data.find(d => d.id === id).device_settings, settings);
   assert.equal((await admin('GET', '/preferences')).body.data.display_device_settings, undefined, 'a member gets no display override');
   assert.equal((await device('PATCH', `/displays/${id}`, {device_settings:{...settings, idle_seconds:300}})).status, 403);
-  for (const invalid of [{...settings, night_from:7}, {...settings, night_until:24}, {...settings, idle_seconds:61}, {...settings, show_clock:'false'}, {...settings, cover_photo:1}, {night_from:21}, {...settings, unknown:true}, null]) {
+  for (const invalid of [{...settings, night_from:7}, {...settings, night_until:24}, {...settings, idle_seconds:61}, {...settings, show_clock:'false'}, {...settings, cover_photo:1}, {...settings, night_only:'true'}, {night_from:21}, {...settings, unknown:true}, null]) {
     const rejected = await admin('PATCH', `/displays/${id}`, {device_settings:invalid, show_screensaver:true});
     assert.equal(rejected.status, 400, JSON.stringify(invalid));
     // The schema names the field in `fields` (#2810); a rule across fields stays the handler's sentence.
@@ -1412,6 +1408,10 @@ test('an admin manages this display’s night hours and screensaver without chan
   assert.ok(names(rejectedSwitch.body, 'show_screensaver'), JSON.stringify(rejectedSwitch.body));
   const listed = (await admin('GET', '/displays')).body.data.find(d => d.id === id);
   assert.deepEqual(listed.device_settings, settings); assert.equal(listed.show_screensaver, false, 'invalid changes are atomic');
+  // #2590: never is a delay, and a caller that knows no night_only gets it as off.
+  const { night_only: _, ...five } = settings;
+  assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...five, idle_seconds:0}})).status, 200);
+  assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, {...settings, idle_seconds:0, night_only:false});
   const other = (await admin('POST', '/displays', { display_name:'Other display' })).body.data;
   assert.equal((await admin('GET', '/displays')).body.data.find(d => d.id === other.id).device_settings, null);
 });

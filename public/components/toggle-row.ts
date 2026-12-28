@@ -103,8 +103,8 @@ export interface FormSwitchRowOptions extends ToggleRowOptions {
 
 /**
  * The switch row of a DIALOG (R19, settings B7): `toggleRowHtml` as a row of the dialog's
- * `.form-rows` carrier (utils/form-row.js), the hint underneath and linked through
- * `aria-describedby`. The counterpart of `settingSwitchRowHtml` (settings/components.ts) for
+ * `.form-rows` carrier (utils/form-row.ts), the hint underneath and linked through
+ * `aria-describedby`. The counterpart of `settingSwitchRowTemplate` (settings/components.ts) for
  * the sheets, where the group (`.settings-group`) carries its own measures.
  */
 export function formSwitchRowHtml({ hint = '', hintId = null, ...toggle }: FormSwitchRowOptions): string {

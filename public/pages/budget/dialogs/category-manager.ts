@@ -2,12 +2,13 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
-import '/components/category-manager.ts';
+import '/components/category-manager/index.ts';
 import { budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { loadBudgetMeta } from '../data.ts';
@@ -20,7 +21,7 @@ export function openCategoryManager() {
   if (readOnly()) return;
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.ts).
+  // (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     await loadBudgetMeta();
     // `renderBody()` baut `#budget-body` neu auf - und darin liegt der Knopf,

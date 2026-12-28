@@ -208,7 +208,7 @@ export function pantryFilterCounts(items: PantryItemLike[], todayKey: string = h
  * Dashboard-Kachel „Läuft bald ab" sagen dieselbe Sache über dieselbe Charge.
  * Stünde der Satz zweimal da, hiesse dieselbe Milch auf der Übersicht „in 1
  * Tag" und eine Seite weiter „Läuft morgen ab". Rein und ohne i18n-Import,
- * dasselbe Muster wie `countdownPhrase()` in utils/countdown.js.
+ * dasselbe Muster wie `countdownPhrase()` in utils/countdown.ts.
  *
  * @param days - Resttage (negativ = abgelaufen)
  * @returns

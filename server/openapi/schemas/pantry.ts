@@ -31,10 +31,11 @@ const PANTRY_ITEM = {
     created_at: { type: 'string' },
     updated_at: { type: 'string' },
     product_id: { type: ['integer', 'null'] },
+    version: { type: 'integer', minimum: 1, description: 'Bumped on every write to this batch; pass as `expected_version` on `PATCH /api/v1/pantry/{itemId}` to refuse stale writes.' },
   },
   required: [
     'id', 'name', 'quantity', 'unit', 'location_id', 'location_name', 'location_icon',
-    'category', 'expires_on', 'min_quantity', 'notes', 'created_by', 'created_at', 'updated_at', 'product_id',
+    'category', 'expires_on', 'min_quantity', 'notes', 'created_by', 'created_at', 'updated_at', 'product_id', 'version',
   ],
 };
 
@@ -80,6 +81,8 @@ const PANTRY_CATEGORY = {
 };
 
 export const pantrySchemas = {
+  // The product of `products` and of the answers of the product operations (#1448, step 5).
+  PantryProduct: PANTRY_PRODUCT,
   PantryListResponse: {
     type: 'object',
     properties: {

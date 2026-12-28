@@ -3,7 +3,7 @@
  */
 
 import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.ts';
-import { collapseOut, expandIn } from '/utils/ux.js';
+import { collapseOut, expandIn } from '/utils/collapse.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
@@ -96,11 +96,11 @@ export function renderListContent(container: HTMLElement) {
   if (!state.activeList) {
     // Ohne aktive Liste gibt es nichts zu benennen: renderTabs lässt die
     // Aktionszone der Leiste dann weg, statt vier tote Menü-Einträge zu zeigen.
-    // Geteilter Renderer (utils/empty-state.js), damit dieser Zustand dieselbe
+    // Geteilter Renderer (utils/empty-state.ts), damit dieser Zustand dieselbe
     // Reihenfolge und Rolle trägt wie die drei Geschwister-Tabs.
     // Bei `read` bleibt nur der Titel: Beschreibung und Hinweis laden zum
     // Anlegen und Fuellen ein, und der Knopf, den sie meinen, entfaellt
-    // (Regel 9 in utils/module-access.js).
+    // (Regel 9 in utils/module-access.ts).
     const ro = readOnly();
     mountEmptyState(content, {
       icon: 'shopping-cart',
@@ -233,7 +233,7 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
   // DER ERSTE AUFBAU ZEICHNET NUR, WAS IM BILD STEHT (Critique R22-F, F2.1):
   // jede andere Zeile steht als Platzhalter in ihrer Hoehe (48px, die
   // Spalten verteilen also schon richtig) und kommt in Happen nach
-  // (utils/row-fill.js). Jeder spaetere Aufbau zeichnet ganz.
+  // (utils/row-fill.ts). Jeder spaetere Aufbau zeichnet ganz.
   const fill = beginRowFill(listEl, { group: '.list-group' });
   // EINE HUELLE UM DIE GRUPPEN (R11 H5): sie ist die Flaeche, die am Desktop
   // in zwei Spalten packt (shopping.css, `.items-lanes`). Der Scroller selbst
@@ -303,7 +303,7 @@ type RowsMarkup = (items: ShoppingItem[], render: (item: ShoppingItem) => Markup
 
 /**
  * The rows of the first build through row-fill: placeholders in their height
- * (markup strings of utils/row-fill.js, entering as foreign markup), each
+ * (markup strings of utils/row-fill.ts, entering as foreign markup), each
  * filled later with the nodes of its drawn row. Every later build draws whole.
  */
 function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
@@ -316,7 +316,7 @@ function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsM
 /**
  * @param {RowsMarkup} [rows]
  *   baut die Zeilen einer Kategorie - der erste Aufbau setzt dort Platzhalter
- *   (utils/row-fill.js)
+ *   (utils/row-fill.ts)
  */
 export function renderItems(rows: RowsMarkup = (items, render) => items.map(render)): Markup {
   const { groups, ticked } = listSections(state.items);

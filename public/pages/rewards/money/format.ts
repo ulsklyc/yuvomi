@@ -127,7 +127,7 @@ export function moneyAmountProblem(text: string, ctx: MoneyUnit | null | undefin
 export function readMoneyAmount(input: HTMLInputElement, errEl: HTMLElement, ctx: MoneyUnit | null | undefined) {
   const problem = moneyAmountProblem(input.value, ctx);
   if (problem) {
-    // Der EINE Satzbaustein (utils/amount-field.js, D1); die Stellen des
+    // Der EINE Satzbaustein (utils/amount-field.ts, D1); die Stellen des
     // kleinsten Schritts nach dem SERVER, nicht nach `Intl`.
     errEl.textContent = amountProblemText(problem, moneyCurrencyCode(ctx), { digits: moneyDigits(ctx) });
     errEl.hidden = false;

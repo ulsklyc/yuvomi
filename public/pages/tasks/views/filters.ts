@@ -8,7 +8,7 @@ import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } f
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/utils/task-fields.ts';
+import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS, syncedListLabel } from '/utils/task-fields.ts';
 import { taskHooks, DEFAULT_STATUS_FILTER, defaultFilters, state, SHOW_FUTURE_KEY } from '../state.ts';
 import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
@@ -20,7 +20,7 @@ import type { TaskFilters } from '../types.ts';
 
 /**
  * A lit template as the markup string `openFilterSheet` takes for a group
- * (utils/filter-sheet.js builds the whole sheet as one string and hands it to
+ * (utils/filter-sheet.ts builds the whole sheet as one string and hands it to
  * the dialog or the popover). lit binds the values and the DOM serialises
  * them, so nothing is escaped by hand - the same bridge as `emptyStateHTML()`
  * (`emptyStateEl(...).outerHTML`). lit's part markers are comments; they are
@@ -56,6 +56,7 @@ export function activeFilterCount() {
     + state.filters.assigned_to.length
     + state.filters.category.length
     + state.filters.tags.length
+    + (state.filters.synced_list?.length ?? 0)
     + (state.showFuture ? 1 : 0)
     + (state.dueToday ? 1 : 0)
     + (activeCreatorFilter() ? 1 : 0);
@@ -73,7 +74,7 @@ export function activeFilterCount() {
  *   und zaehlt als einer.
  */
 function statusDeviationCount() {
-  if (state.viewMode === 'kanban') return 0;
+  if (state.viewMode === 'kanban' || state.viewMode === 'routines') return 0;
   const status = state.filters.status;
   const isDefault = status.length === DEFAULT_STATUS_FILTER.length
     && DEFAULT_STATUS_FILTER.every((value) => status.includes(value));
@@ -107,6 +108,7 @@ export function toolsMenuItems() {
       { action: 'view-list', label: t('tasks.listView'), icon: 'list', checked: isList, attrs: { 'data-view-choice': 'list' } },
       { action: 'view-kanban', label: t('tasks.kanbanView'), icon: 'columns', checked: state.viewMode === 'kanban', attrs: { 'data-view-choice': 'kanban' } },
       { action: 'view-history', label: t('tasks.historyView'), icon: 'history', checked: state.viewMode === 'history', attrs: { 'data-view-choice': 'history' } },
+      { action: 'view-routines', label: t('tasks.routinesView'), icon: 'rotate-cw', checked: state.viewMode === 'routines', attrs: { 'data-view-choice': 'routines' } },
     ],
   }, { separator: true }];
   // DER FILTER IM MENUE, NUR IN EINEM MODUL UNTER 390px (#2425; tasks.css blendet
@@ -153,7 +155,7 @@ export function toolsMenuItems() {
  *   deshalb ohne aria-pressed), zuerst, weil sie die schnellste Wahl sind.
  * - Anzeigen: „Bis heute faellig" als Schalter.
  * - „Mir zugewiesen" ist der erste Schalter der Personengruppe, darunter die
- *   Personen-Chips - dieselbe Stelle wie im Kalender (utils/filter-sheet.js,
+ *   Personen-Chips - dieselbe Stelle wie im Kalender (utils/filter-sheet.ts,
  *   „Der eine Filterblatt-Baustein").
  * - Gruppieren nach: nur in der Liste; das Brett gruppiert nach Status.
  * - Status (nicht im Kanban, Audit A1-07), Prioritaet, Person, Kategorie
@@ -182,6 +184,12 @@ export function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
+    for (const id of f.synced_list ?? []) {
+      const list = state.syncedLists.find((entry) => String(entry.id) === id);
+      // Not loaded: a chip that cannot name the list must not set it either.
+      if (!list) return null;
+      parts.push(syncedListLabel(list));
+    }
     if (f.creator) {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
@@ -209,7 +217,7 @@ export function filterSheetGroups() {
     html: toggleRowHtml({ label: t('tasks.filterDueToday'), icon: 'calendar-check', checked: state.dueToday,
       control: 'switch', attrs: { 'data-filter-due-today': 'true' } }) });
 
-  if (state.viewMode !== 'kanban') {
+  if (state.viewMode !== 'kanban' && state.viewMode !== 'routines') {
     groups.push({ heading: t('tasks.filterGroupStatus'),
       html: chipsHtml('status', t('tasks.filterGroupStatus'), FILTER_STATUSES().map((s) => ({ value: s.value, label: s.label }))) });
   }
@@ -222,7 +230,7 @@ export function filterSheetGroups() {
       ? toggleRowHtml({ label: t('tasks.assignedToMe'), icon: 'user', checked: isAssignedToMe(),
         control: 'switch', attrs: { 'data-filter-mine': 'true' } })
       : '';
-    // Die EINE Personenzeile (utils/filter-sheet.js, Critique R24): Scheibe +
+    // Die EINE Personenzeile (utils/filter-sheet.ts, Critique R24): Scheibe +
     // Vorname wie im Kalenderblatt und im Verlauf.
     groups.push({ heading: t('tasks.filterGroupPerson'),
       html: mine + personChipsHtml({
@@ -285,6 +293,14 @@ export function filterSheetGroups() {
     groups.push({ heading: t('tasks.filterGroupTag'),
       fold: state.filters.tags.length ? 'open' : 'closed',
       html: chipsHtml('tag', t('tasks.filterGroupTag'), state.allTags.map((entry) => ({ value: entry.tag, label: entry.tag }))) });
+  }
+
+  // The reminder list a task comes from (#3800): only where a task comes from one, so
+  // a household without a sync sees nothing new. Folded like category and tag.
+  if (state.syncedLists.length) {
+    groups.push({ heading: t('tasks.syncTargetLabel'),
+      fold: state.filters.synced_list?.length ? 'open' : 'closed',
+      html: chipsHtml('synced_list', t('tasks.syncTargetLabel'), state.syncedLists.map((list) => ({ value: list.id, label: syncedListLabel(list) }))) });
   }
 
   // ANSICHT, ABGESETZT AM ENDE (R16). „Gruppieren nach" und „Geplante anzeigen"
@@ -406,12 +422,12 @@ export function syncFilterMenu(container: HTMLElement) {
  * Das Filterblatt oeffnen - EIN Knopf im Kopf statt einer Chipzeile darunter.
  *
  * Ein Ansichtsblatt, kein Formular: jeder Chip und jeder Schalter wirkt sofort
- * (utils/filter-sheet.js). Das alte Inline-Panel stand im Fluss, schob die
+ * (utils/filter-sheet.ts). Das alte Inline-Panel stand im Fluss, schob die
  * Liste um seine Hoehe nach unten und lief am Desktop 1156px ueber einer
  * 720px-Liste (A3 P2-8); Schliessen per Esc, Tipp daneben und Zurueck-Geste
  * bringt das Blatt jetzt von der Modal-Schicht mit, den Fokus gibt sie an den
  * Knopf zurueck. Ab 1024px ist es ein Popover am Knopf ohne Overlay
- * (utils/filter-sheet.js, `anchor`).
+ * (utils/filter-sheet.ts, `anchor`).
  */
 export function openTaskFilters(container: HTMLElement) {
   const panel = openFilterSheet({

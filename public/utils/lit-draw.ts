@@ -65,8 +65,8 @@ function parseForeignSvg(markup: string, doc: Document): ChildNode[] {
  *
  * EXCEPT WHERE A LIST DRAWS ITS ICONS IN SIGHT ORDER (R20/R22): the task and
  * shopping lists leave the placeholders of every row past the first screen
- * for later tasks (`drawIconsInSightOrder` in utils/ux.js, `drawRowIcons` in
- * utils/row-fill.js, both look for `i[data-lucide]`) - 200 rows held the
+ * for later tasks (`drawIconsInSightOrder` in utils/stagger.ts, `drawRowIcons` in
+ * utils/row-fill.ts, both look for `i[data-lucide]`) - 200 rows held the
  * frame of the switch 100-210 ms at 4x CPU. Such a caller passes
  * `{ icons: false }` and owns its icons; nobody else does.
  */

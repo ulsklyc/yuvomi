@@ -15,7 +15,7 @@ import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
 import { bandSegments } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
-import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
+import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
@@ -91,7 +91,7 @@ export function renderWeekView(container: HTMLElement) {
           const dt = new Date(d + 'T00:00:00');
           // Der Kopf fuehrt in den Tag - als Knopf, nicht nur als Klickflaeche.
           // Die Form (Kuerzel, Ziffer, Heute-Kreis) ist die des geteilten
-          // Zeitrasters (utils/time-grid.js), dieselbe wie im Schichtplan.
+          // Zeitrasters (utils/time-grid.ts), dieselbe wie im Schichtplan.
           return timeGridDayHeadHtml({
             dayName: DAY_NAMES_SHORT()[dt.getDay()],
             dayNum: dt.getDate(),
@@ -108,8 +108,8 @@ export function renderWeekView(container: HTMLElement) {
         ${days.map((d, i) => `
           <div class="allday-cell" style="grid-column:${i + 2};grid-row:${laneCount + 1}">
             ${holidaysOnDay(d).map((h) => `
-              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
-                <span>${esc(h.name)}</span>
+              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+                ${holidayLabelHtml(h)}
               </div>
             `).join('')}
             ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}

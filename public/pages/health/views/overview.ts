@@ -7,11 +7,12 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { expandIn } from '/utils/ux.js';
+import { expandIn } from '/utils/collapse.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { vitalSpan, vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { isPhone } from '../charts.ts';
@@ -19,13 +20,13 @@ import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
 import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
-import { visibleRows } from '../undo-delete.ts';
+import { beginLoad, visibleRows } from '../undo-delete.ts';
 import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
 import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
-import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
+import { medsWithPlansPath, splitMedPlans, wirePrn, withoutPendingSchedules } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
 import { navigate } from '/shell/navigation.ts';
 
@@ -77,6 +78,7 @@ async function mountOverview() {
 
 async function loadOverview() {
   const startedAt = Date.now();
+  const scheduleLoad = beginLoad('medSchedules');
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
@@ -96,7 +98,8 @@ async function loadOverview() {
   // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
   const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
-    api.get(`/health/vitals${query}`),
+    // The month the tiles draw, and per type the latest reading and the one before.
+    api.get(vitalsPath(overview.personId, { span: vitalSpan('month', todayKey()), latest: 2 })),
     api.get(medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
     healthState.cycleEnabled ? api.get(`/health/cycle/periods${query}`) : empty,
     healthState.cycleEnabled ? api.get(`/health/cycle/logs${query}`) : empty,
@@ -105,9 +108,10 @@ async function loadOverview() {
       : null,
   ]);
   overview.vitals = vRes.data || [];
+  overview.vitalUnits = vRes.unit_counts ?? null;
   const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;
-  overview.schedulesByMed = medPlans.schedulesByMed;
+  overview.schedulesByMed = withoutPendingSchedules(medPlans.schedulesByMed, scheduleLoad);
   // Ein Dosis-Eintrag in der Loeschfrist fehlt auch hier (R23 S11, Rest aus
   // S4): reloadMedViews zeichnet die Uebersicht neu, und der Server kennt den
   // Eintrag noch - er stand fuenf Sekunden weiter in Zaehlern und Liste.

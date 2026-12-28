@@ -3,7 +3,7 @@
  */
 
 import type { Birthday } from '../types.ts';
-import { stagger } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.ts';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { t, formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -15,7 +15,7 @@ import { renderSkeletonList } from '/utils/skeleton.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, birthdaysHooks } from '../state.ts';
-import { readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
 import { filteredBirthdays } from '../data.ts';
 
 export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
@@ -52,8 +52,8 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   // die Kontaktzeile (`.contact-item__open`): `.list-row__main--interactive`
   // bringt Knopf-Reset und Zielgroesse mit. Deshalb ist die Metazeile ein
   // `span` - in einem `button` steht nur Phrasing-Inhalt.
-  const ro = readOnly();
-  // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
+  const ro = !mayChangeBirthday(birthday);
+  // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.ts): der
   // Tipp auf die Zeile oeffnet den Editor schon, Stift und Papierkorb
   // standen trotzdem in jeder Zeile. Beide sind jetzt Eintraege mit
   // Wort; Wischen bleibt der Zusatzweg.
@@ -157,7 +157,7 @@ const BIRTHDAY_ROW = '.swipe-row[data-swipe-id]';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (angelegt, gespeichert,
  * geloescht, per "Rueckgaengig" zurueckgeholt): die neue Zeile zieht auf, und
- * was dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Die Suche
+ * was dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Die Suche
  * zeichnet ohne Bewegung neu - dort wechselt die Frage, nicht die Liste. */
 export function renderList({ repaint = false, motion = false } = {}) {
   const host = state._container!.querySelector('#birthdays-list');
@@ -208,10 +208,9 @@ function drawList(host: Element, { repaint = false } = {}) {
  * die auf Zeigergeräten als Knöpfe in der Zeile stehen - zum Zeilenanfang hin
  * wischen bearbeitet, zum Zeilenende hin löscht.
  *
- * Beide federn zurück, statt hinauszufliegen: das Bearbeiten öffnet nur einen
- * Dialog und die Zeile bleibt, und das Löschen ist über den geteilten
- * Rückgängig-Weg (`scheduleUndoableDelete`) fünf Sekunden lang widerrufbar -
- * eine hinausgeflogene Karte hätte behauptet, die Sache sei erledigt.
+ * Das Bearbeiten federt zurück: es öffnet nur einen Dialog und die Zeile bleibt.
+ * Das Löschen nimmt die Zeile weg, also läuft seine Fläche zur vollen Breite
+ * (#1804); widerrufbar bleibt es fünf Sekunden (`scheduleUndoableDelete`).
  */
 export function wireBirthdaySwipe(host: Element) {
   // BEI `calendar: read` BLEIBT DIE VERDRAHTUNG AUS. Die Geste hat kein
@@ -226,9 +225,11 @@ export function wireBirthdaySwipe(host: Element) {
   // sichtbar (dieselbe Bauart wie `wireSwipeGestures` in tasks.js).
   const ro = readOnly();
   const optionen = {
-    card: '.birthday-item',
+    // Eine Zeile ohne Recht (`mayChangeBirthday`) traegt keine Geste.
+    card: '.swipe-row:not(.swipe-row--static) .birthday-item',
     trailing: ro ? null : {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => birthdaysHooks.deleteBirthday(Number(row.dataset.swipeId)),
     },
     leading: ro ? null : {

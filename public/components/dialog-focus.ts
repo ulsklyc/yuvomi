@@ -1,7 +1,7 @@
 // Dialog focus: where focus goes when a dialog opens, closes or its page
-// re-renders (phase 4, B3, decision E2). Moved out of components/modal.js,
-// which re-exports the public names until the last page imports from here.
-// modal.js owns the open dialog; it tells this module through
+// re-renders (phase 4, B3, decision E2). Callers import from
+// here, the door of the dialog (components/modal/index.ts) hands none of it on.
+// The door owns the open dialog; it tells this module through
 // registerDialogOpenProbe() instead of being imported (no cycle).
 
 /** Der gemerkte Ausloeser eines Dialogs, wie `rememberFocus()` ihn baut. */
@@ -21,7 +21,7 @@ interface LastRestore {
 
 let _dialogOpenProbe: () => boolean = () => false;
 
-/** Called once by components/modal.js: is a shared dialog open right now? */
+/** Called once by components/modal/index.ts: is a shared dialog open right now? */
 export function registerDialogOpenProbe(probe: () => boolean) {
   _dialogOpenProbe = probe;
 }
@@ -35,7 +35,7 @@ function _dialogOpen(): boolean {
 let _lastRestore: LastRestore | null = null;
 
 // Die Seitenwurzel - letzter Halt fuer den Fokus, wenn der Ausloeser weg ist.
-// `renderAppShell()` in router.js vergibt die id und setzt `tabIndex = -1`; sie
+// `renderAppShell()` in shell/router/app-shell.ts vergibt die id und setzt `tabIndex = -1`; sie
 // ist ausserdem das Ziel des Skip-Links, also per Design die Stelle „hier
 // beginnt der Seiteninhalt".
 const PAGE_ROOT_ID = 'main-content';
@@ -255,8 +255,13 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Rueckfall auf die Wurzel laufen, obwohl der Knopf eindeutig bestimmt waere
   // (Review zu #1070).
   const istIdentitaet = (k: string) => k === 'action' || k === 'id' || /Id$/.test(k);
-  const identitaet = alle.filter(istIdentitaet);
-  const engerAlsAlle = identitaet.length && identitaet.length < alle.length;
+  // DERSELBE EINTRAG MEHRFACH IM BILD (#3875): in "Personen" steht ein Termin in
+  // jeder zugewiesenen Spalte und an jedem Tag. `data-copy-*` nennt die Kopie,
+  // nicht den Eintrag: es entscheidet zuerst mit und faellt dann weg, sonst
+  // faende ein Termin, der die Spalte gewechselt hat, sich nicht wieder.
+  const eintrag = alle.filter((k) => !k.startsWith('copy'));
+  const identitaet = eintrag.filter(istIdentitaet);
+  const engerAlsAlle = identitaet.length && identitaet.length < eintrag.length;
   // DIE KLASSE IST DARSTELLUNG, KEINE IDENTITAET - im dritten Anlauf faellt sie
   // weg. Eine Mahlzeitenkarte traegt `meal-card__open--with-thumb`, sobald das
   // Rezept ein Bild hat; wer beim Bearbeiten eines hinzufuegt, aendert damit die
@@ -265,6 +270,9 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Darstellung - jeder besteht auf Eindeutigkeit, es wird also nichts geraten.
   const runden = [
     { keys: alle, mitKlasse: true },
+    ...(eintrag.length < alle.length
+      ? [{ keys: eintrag, mitKlasse: true }]
+      : []),
     ...(engerAlsAlle ? [{ keys: identitaet, mitKlasse: true }] : []),
     // Der klassenlose Anlauf nur bei STARKER Identitaet: eine Aktion UND ein
     // Schluesselfeld. Ein Schluessel allein reicht nicht - dieselbe Nummer steht
@@ -306,7 +314,7 @@ function _kandidaten(memo: FocusMemo, keys: string[], mitKlasse: boolean): HTMLE
  * zurueckgibt, ist ein Knopf oder eine Zeile und damit von Natur aus
  * fokussierbar.
  *
- * `renderAppShell()` in router.js setzt `tabIndex = -1` - aber nur fuer die
+ * `renderAppShell()` in shell/router/app-shell.ts setzt `tabIndex = -1` - aber nur fuer die
  * Routen mit App-Shell. Die fuenf Auth-Seiten (login, setup, join,
  * forgot-password, reset-password) rendern ihr eigenes
  * `<main id="main-content">` ohne das Attribut, und dort ist `.focus()` ein
@@ -400,7 +408,7 @@ function _tryRefocus(memo: FocusMemo, ziel: HTMLElement): void {
   // NICHT `isConnected` FRAGEN, SONDERN OB DAS ZIEL DEN FOKUS NOCH HAELT. Ein
   // Knoten kann im Dokument haengen und trotzdem unbedienbar sein: der
   // Loesch-Weg der Aufgaben setzt die Zeile auf `display: none`, statt sie zu
-  // entfernen (`deleteTaskWithUndo` in components/task-detail.ts), und der Fokus
+  // entfernen (`deleteTaskWithUndo` in components/task-detail/writes.ts), und der Fokus
   // faellt dabei auf `body`, waehrend der Knoten verbunden bleibt. Dieselbe
   // Familie wie ein `disabled` gewordener Ersatz - beide melden Anwesenheit und
   // nehmen keinen Fokus (Review zu #1070).
@@ -473,7 +481,7 @@ export function refocusAfterRender(): void {
  * `refocusAfterRender()` gehoert zu einem Schliessvorgang: sein Merker ist der
  * Ausloeser des letzten Dialogs. Das Loeschen im Kalender rendert aber ein
  * zweites Mal, wenn das Undo-Fenster ablaeuft - Sekunden spaeter und ausserhalb
- * jedes Handlers (`scheduleCalendarDeleteWithUndo` in utils/calendar-delete.js).
+ * jedes Handlers (`scheduleCalendarDeleteWithUndo` in utils/calendar-delete.ts).
  * Bis dahin hat der Nutzer weitergearbeitet: gemessen in der Agenda stand der
  * Fokus auf der naechsten Zeile, `renderView()` tauschte `#cal-body` aus, und er
  * fiel auf BODY. Der Merker des Dialogs zeigte auf die geloeschte Zeile und

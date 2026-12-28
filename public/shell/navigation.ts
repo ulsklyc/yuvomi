@@ -8,7 +8,7 @@
  */
 import { shellSlot } from './slot.ts';
 
-/** `navigate(path)`; the second argument is the user or the pushState flag (utils/router-navigate.js). */
+/** `navigate(path)`; the second argument is the user or the pushState flag (utils/router-navigate.ts). */
 export type Navigate = (path: string, userOrPushState?: object | boolean, pushState?: boolean) => Promise<void>;
 
 interface NavigationShell {
@@ -19,13 +19,15 @@ interface NavigationShell {
   replacePageFab: () => Element | null;
   /** Client session state after a deliberate logout (#478); the server logout runs apart. */
   clearSession: () => void;
-  /** The router's `/preferences` of the start, once (utils/start-handoff.js); null after that. */
+  /** The router's `/preferences` of the start, once (utils/start-handoff.ts); null after that. */
   takeStartPreferences: () => Promise<unknown> | null;
 }
 
 const slot = shellSlot<NavigationShell>('navigation');
 
 export const registerNavigation = slot.register;
+/** For shared parts that also run without a router: null there (./slot.ts, peek). */
+export const peekNavigation = slot.peek;
 
 export const navigate: Navigate = (path, userOrPushState, pushState) => slot.get().navigate(path, userOrPushState, pushState);
 export const openSearch = (): void => slot.get().openSearch();

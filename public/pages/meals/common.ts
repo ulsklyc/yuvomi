@@ -13,7 +13,7 @@ import { state } from './state.ts';
 // Konstanten
 // --------------------------------------------------------
 
-// Slots, Symbole und Namen kommen aus utils/meal-types.js - der Haushalt darf
+// Slots, Symbole und Namen kommen aus utils/meal-types.ts - der Haushalt darf
 // sie umbenennen (#1058), und ein zweiter Ort haette dabei den alten Namen
 // behalten.
 export const MEAL_TYPES = () => mealTypeList();

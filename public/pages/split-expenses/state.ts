@@ -42,6 +42,7 @@ export const state: SplitPageState = {
   // Die Ausgaben-Kategorien des Budgets ({ key, name }), aus /budget/meta.
   // Die Aufteilung fuehrt seit R24 dieselben (Migration 271).
   budgetCategories: [],
+  budgetSubcategories: {},
   // Statusfilter der Gruppenliste (#574): 'archived' zeigt das Archiv
   // schreibgeschützt, inklusive Weg zurück über restoreGroup().
   groupStatus: 'active',
@@ -76,6 +77,10 @@ export const splitState: SplitModuleState = {
   // Eingebettet meldet die Seite dem Budget-Kopf, wenn sich aendert, ob eine neue
   // Ausgabe gerade moeglich ist (Archiv an/aus) - der Kopfknopf gehoert budget.js.
   _onAddableChange: null,
+
+  // Ebenso, wenn ein Schritt hier Buchungen im Budget angelegt oder entfernt hat
+  // (Einnahme aus einer Zahlung, #3997): Monat und Salden gehoeren dem Budget.
+  _onBudgetEntriesChange: null,
 
   // Die Gruppenwahl ist schmal EINE Zeile (R16): die aktive Gruppe als Kopf,
   // die Liste samt Suche, „+" und Aktiv/Archiviert klappt darunter auf. Der

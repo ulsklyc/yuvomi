@@ -929,6 +929,44 @@ main#component-root
                       span
                         display: block
                         box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      position: relative
+                      z-index: 1
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
                     div.popover-menu__separator
                       box-sizing: border-box
                       margin-top: 4px
@@ -2739,14 +2777,12 @@ main#component-root
                         box-sizing: border-box
                         min-width: auto
                         min-height: auto
-                        flex-wrap: wrap
                         align-items: baseline
                         row-gap: 8px
                         column-gap: 8px
                         a.contact-detail__link
                           display: flex
                           box-sizing: border-box
-                          min-width: auto
                           min-height: 44px
                           margin-top: -9.505px
                           align-items: center
@@ -2759,6 +2795,40 @@ main#component-root
                           color: rgb(107, 103, 95)
                           font-size: 13px
                           line-height: 19.11px
+                        button.row-action
+                          display: flex
+                          min-width: 48px
+                          min-height: 48px
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          flex-shrink: 0
+                          justify-content: center
+                          align-items: center
+                          color: rgb(107, 103, 95)
+                          text-align: center
+                          cursor: pointer
+                          i
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            pointer-events: none
+                            font-style: italic
                 div.detail-row.detail-row--text
                   display: flex
                   box-sizing: border-box

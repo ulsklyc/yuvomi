@@ -664,7 +664,7 @@ test('Nur-lesen: Konten - Bearbeiten weg und gesperrt, Kontoauszug und Archiv-Fi
 
 test('Nur-lesen: jeder schreibende Bedienhaken ohne data-action (WRITE_HOOKS) steht wirklich auf der Seite - und nur mit Schreibrecht', async () => {
   const hooks = String(/** @type {any} */ ((await import('../public/pages/budget/read-only.ts'))).WRITE_HOOKS).split(',').map((s) => s.trim()).sort();
-  assert.deepEqual(hooks, ['#budget-add-account-empty', '#budget-empty-loan', '#budget-manage-categories', '#empty-cta-budget', '[data-edit]'],
+  assert.deepEqual(hooks, ['#budget-add-account-empty', '#budget-empty-loan', '#budget-import-csv', '#budget-manage-categories', '#empty-cta-budget', '[data-edit]'],
     'die Liste selbst: ein Haken, der wegfaellt, waere sonst nur auf der Seite unbewacht');
   /** @type {Set<string>} */
   const seen = new Set();
@@ -1140,6 +1140,16 @@ test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der
   });
 });
 
+test('#1000: eine importierte Buchung ohne Kategorie heisst "Ohne Kategorie", und ihr Balken filtert die Liste auf sie', async () => {
+  const ohne = entryRow({ id: 401, title: 'Kartenzahlung', amount: -12, category: '', date: '2026-10-03' });
+  await withBudget({ entries: [MIETE, ohne] }, async (page) => {
+    const bar = q(page, '[data-category-filter=""]');
+    assert.equal(String(bar.textContent).includes('budget.uncategorized'), true);
+    await page.tap('[data-category-filter=""]');
+    assert.deepEqual([...page.container.querySelectorAll('#budget-list .budget-entry')].map((row) => row.getAttribute('data-id')), ['401']);
+  });
+});
+
 test('Das Werkzeug-Menue der Liste geht ueber die Haken der Seite auf: Eintraege eingehaengt, Ausloeser gemeldet, Pfeiltasten, nach der Wahl zu', async () => {
   // page.menu() haengt die Eintraege selbst ein; hier muss es die Seite tun (installPopoverMenus).
   await withBudget({ entries: [MIETE], globals: { HTMLElement: FakeElement } }, async (page) => {
@@ -1286,5 +1296,196 @@ test('Raten: die letzten sechs stehen da, der Rest hinter einem Knopf; der Trenn
   });
   await withBudget({ tab: 'loans', answers: { '/budget/loans': LOANS({ ...HAUS, payments: HAUS.payments.slice(0, 6) }) } }, async (page) => {
     assert.ok(!page.container.querySelector('[data-action="toggle-loan-payments"]'), 'bis sechs kein Knopf');
+  });
+});
+
+// --------------------------------------------------------
+// Die Liste nach Tagen (#1889)
+// --------------------------------------------------------
+
+const GROUP_DAY_KEY = 'yuvomi:budget:group-day';
+const GROUP_PERSON_KEY = 'yuvomi:budget:group-responsible';
+const BY_DAY = /** @type {[string, string][]} */ ([[GROUP_DAY_KEY, '1']]);
+
+// Drei gebuchte Tage bis heute (2026-10-14), dazu eine Umbuchung und eine Kreditrate.
+const TAGE = [
+  entryRow({ id: 201, title: 'Gehalt', amount: 2400, category: 'Erwerbseinkommen', date: '2026-10-01' }),
+  entryRow({ id: 202, title: 'Miete', amount: -950.1, category: 'housing', date: '2026-10-01' }),
+  entryRow({ id: 203, title: 'Markt', amount: -20.2, category: 'food', date: '2026-10-05' }),
+  entryRow({ id: 204, title: 'Sparen raus', amount: -300, date: '2026-10-05', transfer_entry_id: 205, transfer_account_id: 2 }),
+  entryRow({ id: 205, title: 'Sparen rein', amount: 300, date: '2026-10-05', transfer_entry_id: 204, transfer_account_id: 1 }),
+  entryRow({ id: 206, title: 'Kreditrate', amount: -150, category: 'financial', date: '2026-10-14', loan_payment_id: 4, loan_id: 2 }),
+  entryRow({ id: 207, title: 'Erstattung', amount: 0.3, category: 'Erwerbseinkommen', date: '2026-10-14' }),
+];
+const SPAETER = entryRow({ id: 208, title: 'Strom', amount: -80, category: 'housing', date: '2026-10-20' });
+const OFFEN = entryRow({ id: 209, title: 'Bonus', amount: 500, category: 'Erwerbseinkommen', date: '2026-10-05', is_pending: 1 });
+
+/** Die Tageskoepfe, wie sie stehen: Tag, Ueberschrift-Ebene, Summen, Zeilen. */
+const dayGroups = (/** @type {any} */ page) => [...page.container.querySelectorAll('#budget-list .budget-day-group')].map((g) => ({
+  day: g.getAttribute('data-day'),
+  level: g.querySelector('.budget-day-group__title')?.tagName,
+  title: String(g.querySelector('.budget-day-group__title')?.textContent).trim(),
+  sums: Object.fromEntries([...g.querySelectorAll('.budget-day-group__sum')].map((s) => [
+    String(s.querySelector('dt')?.textContent).trim(), String(s.querySelector('dd')?.textContent).replace(/\s+/g, ' ').trim(),
+  ])),
+  rows: [...g.querySelectorAll('.budget-entry')].map((r) => Number(r.getAttribute('data-id'))),
+}));
+const sums = (/** @type {string} */ income, /** @type {string} */ expenses) => ({ 'budget.income': income, 'budget.expenses': expenses });
+
+test('Nach Tagen (#1889): je Tag ein Kopf mit Einnahmen und Ausgaben, neuester zuerst; Umbuchungen zaehlen nicht', async () => {
+  await withBudget({ entries: TAGE, local: BY_DAY }, async (page) => {
+    const groups = dayGroups(page);
+    assert.deepEqual(groups.map((g) => [g.day, g.sums]), [
+      ['2026-10-14', sums('0,30 €', '150,00 €')],
+      ['2026-10-05', sums('0,00 €', '20,20 €')],
+      ['2026-10-01', sums('2.400,00 €', '950,10 €')],
+    ]);
+    assert.deepEqual(groups.map((g) => g.level), ['H3', 'H3', 'H3'], 'ohne "Gebucht" direkt unter "Transaktionen"');
+    assert.deepEqual(groups.map((g) => g.rows.length), [2, 3, 2], 'die Umbuchung steht in der Liste ihres Tages');
+    assert.equal(groups[0].title, 'common.today', 'der heutige Tag heisst Heute');
+    assert.match(groups[1].title, /5/, 'ein aelterer Tag nennt sein Datum');
+    assert.match(groups[2].title, /1/);
+    // Ueber alle Tage dieselben Zahlen wie die Karten des Monats.
+    const card = (/** @type {string} */ kind) => String(q(page, `.metric-card--${kind} .metric-card__value`).textContent).replace(/\s+/g, ' ').trim();
+    assert.deepEqual([card('income'), card('expenses')], ['2.400,30 €', '1.120,30 €']);
+  });
+});
+
+test('Nach Tagen (#1889): Geplantes und Erwartetes aendern keine Tagessumme und bleiben ueber den Tagen', async () => {
+  /** @type {unknown} */
+  let ohne;
+  await withBudget({ entries: TAGE, local: BY_DAY }, async (page) => { ohne = dayGroups(page).map((g) => [g.day, g.sums]); });
+  await withBudget({ entries: [...TAGE, SPAETER, OFFEN], local: BY_DAY }, async (page) => {
+    assert.deepEqual(dayGroups(page).map((g) => [g.day, g.sums]), ohne);
+    assert.deepEqual(dayGroups(page).map((g) => g.level), ['H4', 'H4', 'H4'], 'unter "Gebucht" (h3)');
+    const planned = q(page, '.budget-ledger-section--planned');
+    assert.equal(planned.querySelectorAll('.budget-entry').length, 2);
+    assert.ok(!planned.querySelector('.budget-day-group'));
+    assert.equal(q(page, '.budget-ledger-section--booked').querySelectorAll('.budget-day-group').length, 3);
+  });
+});
+
+test('Nach Tagen (#1889): ausgeschaltet bleibt die Liste, wie sie war; der Schalter wird gemerkt und behaelt den Fokus', async () => {
+  await withBudget({ entries: [...TAGE, SPAETER] }, async (page) => {
+    const list = () => mountedMarkup(q(page, '#budget-list'));
+    const before = list();
+    assert.deepEqual(dayGroups(page), []);
+    const item = () => page.menu('budget-list-tools-menu').querySelector('#budget-group-day');
+    assert.deepEqual([item()?.getAttribute('role'), item()?.getAttribute('aria-checked')], ['menuitemcheckbox', 'false']);
+    await page.tap('#budget-group-day');
+    assert.equal(item()?.getAttribute('aria-checked'), 'true');
+    assert.equal(dayGroups(page).length, 3);
+    assert.equal(localStorage.getItem(GROUP_DAY_KEY), '1');
+    assert.ok(/** @type {any} */ (page.doc).activeElement === q(page, '.budget-list-tools'), 'der Fokus bleibt am Menueknopf');
+    await page.tap('#budget-group-day');
+    assert.equal(localStorage.getItem(GROUP_DAY_KEY), '0');
+    assert.equal(list(), before);
+  });
+});
+
+test('Nach Tagen und nach Zustaendigen (#1889): immer nur eine der beiden', async () => {
+  const MIT = entryRow({ id: 210, title: 'Kino', amount: -20, category: 'leisure', date: '2026-10-03', responsible_users: [{ id: 3, display_name: 'Clara' }] });
+  // Der alte gespeicherte Wert gilt weiter.
+  await withBudget({ entries: [MIT], local: [[GROUP_PERSON_KEY, '1']] }, async (page) => {
+    const checked = () => ['#budget-group-responsible', '#budget-group-day']
+      .map((s) => page.menu('budget-list-tools-menu').querySelector(s)?.getAttribute('aria-checked'));
+    const shown = () => [page.container.querySelectorAll('.budget-responsible-group').length, dayGroups(page).length];
+    assert.deepEqual([checked(), shown()], [['true', 'false'], [1, 0]]);
+    await page.tap('#budget-group-day');
+    assert.deepEqual([checked(), shown()], [['false', 'true'], [0, 1]]);
+    assert.deepEqual([localStorage.getItem(GROUP_PERSON_KEY), localStorage.getItem(GROUP_DAY_KEY)], ['0', '1']);
+    await page.tap('#budget-group-responsible');
+    assert.deepEqual([checked(), shown()], [['true', 'false'], [1, 0]]);
+    assert.deepEqual([localStorage.getItem(GROUP_PERSON_KEY), localStorage.getItem(GROUP_DAY_KEY)], ['1', '0']);
+  });
+  // Stehen beide gespeichert, gilt eine.
+  await withBudget({ entries: [MIT], local: [[GROUP_PERSON_KEY, '1'], [GROUP_DAY_KEY, '1']] }, async (page) => {
+    assert.deepEqual([page.container.querySelectorAll('.budget-responsible-group').length, dayGroups(page).length], [1, 0]);
+  });
+});
+
+test('Nach Tagen (#1889): die Summen folgen den sichtbaren Zeilen, "Nur Ausgaben" laesst die Einnahmen weg', async () => {
+  await withBudget({ entries: TAGE, local: BY_DAY }, async (page) => {
+    page.state.categoryFilter = 'food';
+    page.door.renderBodyForTest(page.container);
+    assert.deepEqual(dayGroups(page).map((g) => [g.day, g.sums]), [['2026-10-05', sums('0,00 €', '20,20 €')]]);
+  });
+  await withBudget({ entries: TAGE, local: [...BY_DAY, [EXPENSES_ONLY_KEY, '1']] }, async (page) => {
+    assert.deepEqual(dayGroups(page)[0].sums, { 'budget.expenses': '150,00 €' });
+  });
+});
+
+test('Nach Tagen (#1889): weder in den Suchtreffern noch in einem Prognose-Monat', async () => {
+  const NOV = entryRow({ id: 211, title: 'Miete', amount: -950, category: 'housing', date: '2026-11-01' });
+  await withBudget({ entries: [...TAGE, NOV], local: BY_DAY }, async (page) => {
+    await typeSearch(q(page, '#budget-ledger-search'), 'Miete');
+    await page.quiet();
+    assert.equal(page.container.querySelectorAll('#budget-list .budget-entry').length, 2);
+    assert.deepEqual(dayGroups(page), []);
+  });
+  await withBudget({ entries: [...TAGE, NOV], local: BY_DAY }, async (page) => {
+    await page.tap('#budget-next');
+    assert.deepEqual(dayGroups(page), []);
+    assert.equal(page.container.querySelectorAll('#budget-list .budget-entry').length, 1);
+    assert.ok(!page.menu('budget-list-tools-menu').querySelector('#budget-group-day'), 'nichts Gebuchtes: kein Schalter');
+  });
+});
+
+test('Nach Tagen (#1889): beim Loeschen kennt die Zeile ihren Tag - mit der letzten Buchung klappt auch sein Kopf aus', async () => {
+  const { deleteEntry } = await import('../public/pages/budget/entry-actions.ts');
+  const g = /** @type {any} */ (globalThis);
+  await withBudget({ entries: TAGE, local: BY_DAY }, async (page) => {
+    /** @type {any[]} */
+    const rows = [];
+    g.__motionStub = (/** @type {string} */ name, /** @type {any} */ row, /** @type {any} */ opts) => {
+      // Gezaehlt wird jetzt: das Neuzeichnen danach leert die Gruppe.
+      if (name === 'collapseRow') rows.push([row?.getAttribute('data-id'), opts.group?.getAttribute('data-day'), opts.group?.querySelectorAll(opts.selector).length]);
+    };
+    try {
+      await deleteEntry(202);
+      await page.quiet();
+      await deleteEntry(201);
+      await page.quiet();
+    } finally { delete g.__motionStub; }
+    assert.deepEqual(rows, [['202', '2026-10-01', 2], ['201', '2026-10-01', 1]], 'bei 1 klappt collapseRow() die Gruppe aus');
+    assert.deepEqual(dayGroups(page).map((d) => d.day), ['2026-10-14', '2026-10-05'], 'der leere Tag ist weg');
+  });
+});
+
+// --------------------------------------------------------
+// Totals over accounts in several currencies (#3785)
+// --------------------------------------------------------
+
+const JPY_MISSING = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+const noteOf = (/** @type {any} */ page) => [...page.container.querySelectorAll('.budget-conversion-note')].map((n) => String(n.textContent).trim());
+
+test('Fremdwaehrung (#3785): Uebersicht, Statistik und Plan sagen, was in ihren Summen fehlt', async () => {
+  const entries = [entryRow({ id: 301, title: 'Miete', amount: -500, category: 'housing', date: '2026-10-05' })];
+  await withBudget({ entries }, async (page) => assert.deepEqual(noteOf(page), [], 'ohne Fremdwaehrung kein Hinweis'));
+  const summary = { month: '2026-10', income: 0, expenses: -500, balance: -500, transfers: 0, pending: { count: 0, income: 0, expenses: 0 },
+    byCategory: [{ category: 'housing', income: 0, expenses: -500, total: -500 }], conversion: JPY_MISSING };
+  await withBudget({ entries, answers: { '/budget/summary': { data: summary } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+  });
+  // Expected payments have their own total and their own gap: the note follows that line.
+  const { conversion, ...booked } = summary;
+  const expected = { ...booked, pending: { count: 1, income: 0, expenses: 0, conversion } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: expected } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
+    const line = page.container.querySelector('.budget-pending-note');
+    assert.ok(line?.nextElementSibling?.classList.contains('budget-conversion-note'), 'right below the expected payments');
+  });
+  const APPROX = { approx: true, rates_at: '2026-10-09T08:00:00.000Z', unconverted: [] };
+  const both = { ...summary, conversion: APPROX, pending: { ...expected.pending, conversion: APPROX } };
+  await withBudget({ entries, answers: { '/budget/summary': { data: both } } }, async (page) => {
+    assert.equal(noteOf(page).length, 1, 'the same sentence stands once');
+  });
+  // The month before: its gap is named with the month, or the trend reads as a change that never was.
+  const before = { ...booked, month: '2026-09', pending: summary.pending, conversion };
+  await withBudget({ entries, answers: { '/budget/summary': (/** @type {string} */ path) => ({ data: path.includes('2026-09') ? before : { ...booked, pending: summary.pending } }) } }, async (page) => {
+    assert.match(noteOf(page).join('|'), /^Sep: budget\.missingRateNote[^|]*$/);
+  });
+  await withBudget({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [], savings: null, isCurrentMonth: true, conversion: JPY_MISSING } } } }, async (page) => {
+    assert.match(noteOf(page).join(), /^budget\.missingRateNote/);
   });
 });

@@ -74,7 +74,7 @@ export async function render(container: HTMLElement, { user }: { user?: RewardsU
 
 /**
  * Soft-Navigation zwischen `/rewards` und `/rewards/history` (Router,
- * utils/router-navigate.js). Hinein und hinaus ist der Ebenenwechsel von E8
+ * utils/router-navigate.ts). Hinein und hinaus ist der Ebenenwechsel von E8
  * (swapRegion); ein Neuaufbau entfaellt.
  * @returns {Promise<boolean>} false, wenn die Seite nicht steht - dann rendert der Router neu
  */

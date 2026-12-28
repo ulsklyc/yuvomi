@@ -1,5 +1,7 @@
 import { t } from '/i18n.js';
 import { api } from '/api.js';
+import { peekModules } from '/shell/modules.ts';
+import { peekNavigation } from '/shell/navigation.ts';
 import { renderSubTabs, selectSubTab, setSubTabBadge, scrollActiveSubTabIntoView } from '/utils/sub-tabs.ts';
 import { navigationFrom } from '/utils/view-transition.ts';
 import { MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
@@ -42,16 +44,16 @@ const TABS = () => [
   { route: '/recipes',  labelKey: 'nav.recipes'  },
   { route: '/shopping', labelKey: 'nav.shopping' },
   { route: '/pantry',   labelKey: 'nav.pantry'   },
-].filter(({ route }) => !window.yuvomi?.isModuleDisabled(route.slice(1)));
+].filter(({ route }) => !peekModules()?.isModuleDisabled(route.slice(1)));
 
 export function getLastKitchenRoute(): string {
   try {
     const stored = sessionStorage.getItem(KITCHEN_STORAGE_KEY) as string;
-    if (KITCHEN_ROUTES.includes(stored) && !window.yuvomi?.isModuleDisabled(stored.slice(1))) {
+    if (KITCHEN_ROUTES.includes(stored) && !peekModules()?.isModuleDisabled(stored.slice(1))) {
       return stored;
     }
   } catch { /* ignore */ }
-  const first = ['meals', 'recipes', 'shopping', 'pantry'].find((m) => !window.yuvomi?.isModuleDisabled(m));
+  const first = ['meals', 'recipes', 'shopping', 'pantry'].find((m) => !peekModules()?.isModuleDisabled(m));
   return first ? `/${first}` : '/meals';
 }
 
@@ -214,11 +216,11 @@ export function refreshKitchenBadges(): void {
  * wechselte. Jetzt bleibt die Auswahl beim Tipp stehen (`markOnNavigate:
  * false`), und die naechste Seite zieht sie beim Wiedereinhaengen nach - im
  * Update-Callback des Seitenwechsels, ohne Gleiten. Wie die Pille der unteren
- * Kapsel (updateNav in router.js). Quittiert ist der Tipp durch den
+ * Kapsel (updateNav in shell/router/nav-update.ts). Quittiert ist der Tipp durch den
  * Druckzustand des Reiters.
  *
  * Die Kapsel selbst ist seit der Re-Critique 2026-09-27 der geteilte Baustein
- * aller Segment-Leisten (utils/segment-indicator.js): Messen, Gleiten,
+ * aller Segment-Leisten (utils/segment-indicator.ts): Messen, Gleiten,
  * Nachziehen bei Groessenwechseln (auch dem Ein-/Ausklappen der Seitenleiste,
  * A1 P2-1) stehen dort. Hier bleibt, WANN sie gleitet.
  */
@@ -261,7 +263,7 @@ function syncToLocation(): void {
 function onTabChosen(route: string): void {
   // Abgelehnt loest das Promise sofort auf, angenommen nach dem Render - beide
   // Male steht danach fest, wo die App ist.
-  Promise.resolve(window.yuvomi?.navigate(route)).finally(syncToLocation);
+  Promise.resolve(peekNavigation()?.navigate(route)).finally(syncToLocation);
 }
 
 export function renderKitchenTabsBar(container: HTMLElement, activeRoute: string): HTMLElement {
@@ -295,7 +297,7 @@ export function renderKitchenTabsBar(container: HTMLElement, activeRoute: string
   _indicator = null;
   _bar = renderSubTabs(container, {
     // Zielorte, keine Sichten: die vier Küchen-Routen sind vier eigenständige
-    // Module (eigener `module:`-Wert in router.js, eigene Seitendatei, einzeln
+    // Module (eigener `module:`-Wert in shell/router/routes.ts, eigene Seitendatei, einzeln
     // abschaltbar). Die Leiste wird damit zur Navigation aus echten Links -
     // cmd-Klick öffnet den Vorrat im neuen Tab, wie überall sonst in der Shell.
     semantics: 'nav',
@@ -310,7 +312,7 @@ export function renderKitchenTabsBar(container: HTMLElement, activeRoute: string
     // Siegel wiederholten denselben Absender bei jedem Tabwechsel, und zwei der
     // vier Köpfe (Rezepte, Vorrat) tragen gar keinen Seitentitel, hätten also
     // einen Absender ohne Brief. Das Besteck ist dasselbe Zeichen, das die
-    // Bottom-Nav für „Küche" führt (kitchenNavButtonEl in router.js).
+    // Bottom-Nav für „Küche" führt (kitchenNavButtonEl in shell/router/nav-elements.ts).
     sealIcon: () => moduleIconEl(MODULE_ICON.kitchen),
     insertPosition: 'afterbegin',
     markOnNavigate: false,

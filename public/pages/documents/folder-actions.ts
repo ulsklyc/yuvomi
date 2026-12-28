@@ -10,14 +10,13 @@ import {
   selectModal,
   promptModal,
   confirmModal,
-  refocusAfterRender,
-  renderKeepingFocus,
   beginModalOpen,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
+import { refocusAfterRender, renderKeepingFocus } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, state, persistExpandedFolders } from './state.ts';

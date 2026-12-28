@@ -14,13 +14,15 @@ function withLitDocument(fn) {
 }
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
-import { pageSource } from './page-files.js';
+import { settle, withStage } from './overview-harness/stage.js';
 import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
+import { readFileSync } from './read-source.js';
 
+const { draw } = await import('../public/utils/lit-draw.ts');
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
@@ -123,7 +125,7 @@ test('person list renders the name-day countdown, date and label after the birth
   }));
 
   assert.match(html, /birthday-item__meta--with-name-day/);
-  // Seit R23 (D11) der Abstand aus utils/date-format.js: Intl.RelativeTimeFormat
+  // Seit R23 (D11) der Abstand aus utils/date-format.ts: Intl.RelativeTimeFormat
   // kennt die Pluralformen jeder Sprache, und jenseits eines Monats zaehlt es
   // grob wie die Uebersicht (235 Tage = "in 8 Monaten").
   assert.match(html, /in 8 Monaten/);
@@ -316,7 +318,7 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
 const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.ts');
 
 test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
-  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.js dateText) -
+  // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.ts dateText) -
   // seit S12 nur in den naechsten zwei Wochen: weiter weg kappte er bei 390 px
   // das Alter ("Mo, 08.02.2027 · wird" ohne Zahl).
   const wd = new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2027-03-15T12:00:00Z'));
@@ -375,11 +377,11 @@ test('der Kalendertermin eines Geburtstags ohne Jahr bekommt die Beschreibung oh
 // Mitgliederliste kein Platzhalterjahr, und Profil und Mitglieds-Editor bieten
 // dieselbe Wahl wie der Geburtstags-Editor.
 test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"', async () => {
-  const { __test: family } = await import('../public/settings/pages/admin-family.ts');
+  const { memberRow } = await import('../public/settings/pages/admin-family/members.ts');
   globalThis.__locale = 'de';
   try {
-    const row = family.memberHtml({ id: 5, username: 'gast', display_name: 'Gast', role: 'member', family_role: 'other',
-      birth_date: '2000-03-15', birth_year_unknown: true }, 1);
+    const row = markupOf(memberRow({ id: 5, username: 'gast', display_name: 'Gast', role: 'member', family_role: 'other',
+      birth_date: '2000-03-15', birth_year_unknown: true }, 1));
     // Seit R22 (D13) steht der Geburtstag gar nicht mehr in der Mitgliederzeile -
     // erst recht kein Platzhalterjahr; Tag und Monat zeigt der Editor.
     assert.doesNotMatch(row, /2000|15\. März/);
@@ -390,16 +392,32 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
-  const { readFileSync } = await import('node:fs');
-  const hk = pageSource('housekeeping');
-  assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
-  assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
-  assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
-  for (const page of ['personal-account.ts', 'admin-family.ts']) {
-    const src = readFileSync(new URL(`../public/settings/pages/${page}`, import.meta.url), 'utf8');
-    assert.match(src, /birthDateControlHtml\(\{[\s\S]{0,200}yearUnknown: (user\?|member)\.birth_year_unknown/, `${page} reicht die Marke an den Editor`);
-    assert.match(src, /birth_year_unknown: birth\.yearUnknown/, `${page} schickt die Marke mit`);
-  }
+  // Das Hausprofil: test:housekeeping-page. Der Bearbeiten-Dialog eines Mitglieds: test:settings-admin-family-browser.
+});
+
+test('eigenes Konto ohne Geburtsjahr: das Formular waehlt "Jahr unbekannt" vor und schickt es mit', async () => {
+  const { profileCard, bindProfile } = await import('../public/settings/pages/personal-account/profile.ts');
+  // Die Attrappe des Loaders; der Wurzelpfad steht nur dort.
+  const { auth } = await import(/** @type {string} */ ('/api.js'));
+  const own = auth.updateProfile;
+  /** @type {any[]} */
+  const sent = [];
+  auth.updateProfile = async (/** @type {any} */ body) => { sent.push(body); return { user: null }; };
+  try {
+    for (const unknown of [true, false]) {
+      await withStage({}, async ({ doc }) => {
+        const container = doc.createElement('div');
+        doc.body.append(container);
+        const user = /** @type {any} */ ({ id: 1, username: 'kim', display_name: 'Kim', avatar_color: '#123456', birth_date: '2000-03-15', birth_year_unknown: unknown });
+        draw(/** @type {any} */ (container), profileCard(user, false));
+        bindProfile(/** @type {any} */ (container), user);
+        assert.equal(/** @type {any} */ (container.querySelector('#profile-birth-date-year-unknown')).checked, unknown);
+        /** @type {any} */ (container.querySelector('#profile-form')).requestSubmit();
+        await settle();
+      });
+    }
+  } finally { auth.updateProfile = own; }
+  assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });
 
 /* D7 (Critique R21): DER GEBURTSTAG FUEHRT ZU SEINEM KONTAKT. Ein importierter

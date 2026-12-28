@@ -204,7 +204,7 @@ test(`TZ=${ZONE}: Zeitpunkt mit Tag und Uhrzeit, Jahr nur ausserhalb des laufend
 });
 
 // R23 S11/S11b (D11): JEDES Anzeige-Datum der App laeuft ueber
-// utils/date-format.js - Jahr nur ausserhalb des laufenden, der Tag der
+// utils/date-format.ts - Jahr nur ausserhalb des laufenden, der Tag der
 // Haushaltszone. Ein roher `formatDate(` aus i18n.js schrieb das Jahr immer
 // hin ("24.10.2026" neben "24.10."), ein `toLocaleDateString` folgte weder der
 // Datumsformat-Einstellung noch der Haushaltszone. Vor S11b standen ~100 rohe
@@ -213,6 +213,8 @@ test(`TZ=${ZONE}: Zeitpunkt mit Tag und Uhrzeit, Jahr nur ausserhalb des laufend
 test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bausteine', async () => {
   const ALLOWED = {
     // Definition und interne Nutzer.
+    'public/i18n.ts': Infinity,
+    // Die Fassade fuer Drittmodule reicht die Namen nur weiter.
     'public/i18n.js': Infinity,
     'public/utils/date-format.ts': Infinity,
     // Tagesbezeichnung mit eigenem Proxy ("Heute", "Morgen", sonst Datum).

@@ -33,6 +33,8 @@ export interface ContactAddress {
 export interface Contact {
   id: number;
   name: string;
+  /** The name as the household wants it shown (#3791); read it through shownName() (common.ts). */
+  display_name?: string;
   category: string;
   phone?: string | null;
   email?: string | null;
@@ -66,7 +68,7 @@ export interface Contact {
   suggested_birthday_name?: string | null;
 }
 
-/** A contact as the vCard parser hands it over (utils/vcard.js): camelCase, no id yet. */
+/** A contact as the vCard parser hands it over (utils/vcard.ts): camelCase, no id yet. */
 export interface ParsedContact {
   name: string;
   firstName?: string;
@@ -74,6 +76,8 @@ export interface ParsedContact {
   category?: string;
   phone?: string | null;
   email?: string | null;
+  phones?: ContactValue[];
+  emails?: ContactValue[];
   birthday?: string | null;
   birthdayYearUnknown?: boolean;
   [field: string]: unknown;

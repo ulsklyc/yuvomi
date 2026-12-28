@@ -32,7 +32,10 @@ export async function loadPantry(): Promise<number | null> {
     const bestaetigt = settledAt.get(item.id);
     if (bestaetigt != null && bestaetigt >= startedAt) {
       const alt = vorherige.get(item.id);
-      if (alt) item.quantity = alt.quantity;
+      if (alt) {
+        item.quantity = alt.quantity;
+        if (alt.version != null) item.version = alt.version;
+      }
     }
   }
   state.items = frisch;

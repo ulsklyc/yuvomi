@@ -30,15 +30,15 @@
  * /pantry/import-shopping/undo.
  */
 
-import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.ts';
+import { toAsciiDigits } from '../../public/shared/digits.ts';
 import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.ts';
-import { parseQuantity } from './shopping-import.js';
+import { isAmbiguouslyGrouped, parseQuantity } from './shopping-import.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from './pantry-reminders.js';
 import { todayKey as householdToday } from '../utils/timezone.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { MAX_PANTRY_TAKE_CHANGES } from '../openapi/array-limits.js';
 
-// Dieselben 18 Zeichen wie utils/scale-quantity.js (#3310) - beide Tabellen
+// Dieselben 18 Zeichen wie utils/scale-quantity.ts (#3310) - beide Tabellen
 // muessen zusammen wachsen, sonst liest „Aus Vorrat nehmen" bei den
 // Portionen der Zutat (Faktor 1, takeRecipeFromPantry() schickt {}) eine
 // Menge, die der Skalierer schon konnte, wieder als no_amount.
@@ -64,23 +64,15 @@ export function parseIngredientAmount(text) {
   if (!raw) return null;
   const ascii = toAsciiDigits(raw);
 
-  // GRUPPIERT IST MEHRDEUTIG: „1,000 g" ist im Englischen ein Kilo, im
-  // Deutschen ein Gramm, „1.000 g" umgekehrt. parseQuantity() liest beides
-  // als Dezimalzahl (1), und der Text der Zutat sagt nicht, in welcher Region
-  // er geschrieben wurde. Abgezogen wird dann nichts statt das Falsche - wie
-  // der Portionen-Skalierer, der eine gruppierte Menge stehen laesst
-  // (utils/scale-quantity.js). „0,250 kg" ist keine Gruppierung. Gemessen
-  // wird mit umgeschriebenen Ziffern, aber den ORIGINALEN Trennern: die
-  // arabischen sind eindeutig („١٫٢٥٠" ist 1,25, „١٬٢٥٠" ist 1250) und
-  // parseQuantity() liest sie richtig - nach toAsciiDigits() saehen sie aus
-  // wie die mehrdeutigen ASCII-Zeichen.
-  const digitsOnly = [...raw].map((char) => asciiDigit(char) ?? char).join('');
+  // GRUPPIERT IST MEHRDEUTIG (isAmbiguouslyGrouped): abgezogen wird dann nichts
+  // statt das Falsche - wie der Portionen-Skalierer, der eine gruppierte Menge
+  // stehen laesst (utils/scale-quantity.ts).
   // EIN VORZEICHEN IST KEINE MENGE: „-200 g" laesst sich nicht abziehen, und
   // ein „+" vorne fiele an der verankerten Pruefung unten vorbei („+1,000 g"
   // waere wieder ein Gramm). Beides wird nicht gedeutet, die Zutat zaehlt als
   // `no_amount`.
-  if (/^[+\-\u2212]/.test(digitsOnly)) return null;
-  if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(digitsOnly)) return null;
+  if (/^[+\-\u2212]/.test(raw)) return null;
+  if (isAmbiguouslyGrouped(raw)) return null;
 
   const vulgar = ascii.match(/^(\d+)?\s*([¼-¾⅐-⅞])\s*(.*)$/);
   if (vulgar) {
@@ -182,7 +174,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
     SELECT * FROM pantry_items WHERE product_id = ? AND unit = ?
     ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END, expires_on ASC, id ASC
   `);
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   // Rechte und „heute" EINMAL fuer den ganzen Lauf (wie /pantry/import-shopping).
   /** @type {any} */
   const access = resolvePantryAccess(database);
@@ -256,7 +248,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
  */
 export function restoreTakenFromPantry(database, changes) {
   const read = database.prepare('SELECT * FROM pantry_items WHERE id = ?');
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   /** @type {any} */
   const access = resolvePantryAccess(database);
   /** @type {any} */

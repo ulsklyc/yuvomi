@@ -4,7 +4,7 @@
  *        ohne DOM, damit Seite und Test dieselbe Regel lesen.
  * Abhaengigkeiten: keine
  *
- * Muster: utils/loan-order.js (Darlehen, #1706). Die Wahl ordnet nur und
+ * Muster: utils/loan-order.ts (Darlehen, #1706). Die Wahl ordnet nur und
  * schreibt nichts; sie wird je Geraet gemerkt (`yuvomi:budget:ledger-sort`).
  *
  *   - `date`   (Voreinstellung): die Reihenfolge des Servers - neueste zuerst,

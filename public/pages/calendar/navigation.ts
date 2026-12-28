@@ -6,14 +6,13 @@
 import { swapPeriod } from '/utils/period-stepper.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
-import { VIEWS } from './constants.ts';
-import { currentPeriodStep, neighborCursor } from './dates.ts';
+import { currentPeriodStep, neighborCursor, offeredViews } from './dates.ts';
 import { reloadForView } from './data.ts';
 import { updateLabel } from './period-title.ts';
 import { announceMonthDay, focusMonthCell } from './views/month-keys.ts';
 import { closeCalendarSearch } from './search.ts';
 
-/** The detail of the shell's keyboard command event (router.js SHORTCUTS). */
+/** The detail of the shell's keyboard command event (shell/router/shortcuts.ts SHORTCUTS). */
 interface CalendarCommandDetail {
   command?: string;
   view?: string;
@@ -21,7 +20,7 @@ interface CalendarCommandDetail {
 
 /* PFEILE UND KUERZEL BLAETTERN WIE DER WISCH (R16, Bewegung): der neue
  * Zeitraum kommt von der Seite, zu der man blaettert (swapPeriod,
- * utils/period-stepper.js). Bisher glitt nur der Touch-Pfad; Maus und Tastatur
+ * utils/period-stepper.ts). Bisher glitt nur der Touch-Pfad; Maus und Tastatur
  * schnitten hart. `swap: false` setzt der Wisch, der sein eigenes Hereingleiten
  * mitbringt. */
 export async function navigate(dir: number, { swap = true }: { swap?: boolean } = {}): Promise<void> {
@@ -67,7 +66,7 @@ function monthGridHasFocus(): boolean {
 
 /**
  * Die Kuerzel des Kalenders kommen aus dem Tastatur-Dispatcher der Shell
- * (router.js, SHORTCUTS mit `route: '/calendar'`) als Ereignis - die Seite
+ * (shell/router/shortcuts.ts, SHORTCUTS mit `route: '/calendar'`) als Ereignis - die Seite
  * entscheidet, was „heute" oder „vor" in ihrer Ansicht heisst. Angehaengt
  * in bindPageListeners(), einmal pro Sitzung.
  */
@@ -77,5 +76,5 @@ export function onCalendarCommand(e: CustomEvent<CalendarCommandDetail>): void {
   if (command === 'today') goToday();
   else if (command === 'prev') navigate(-1);
   else if (command === 'next') navigate(1);
-  else if (command === 'view' && VIEWS.includes(view as CalendarView) && view !== state.view) calState.viewTabs?.setActive(view);
+  else if (command === 'view' && offeredViews().includes(view as CalendarView) && view !== state.view) calState.viewTabs?.setActive(view);
 }

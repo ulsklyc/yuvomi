@@ -11,6 +11,7 @@ import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
+import { closeOnBackdrop } from '/components/modal/backdrop.ts';
 
 function renderIconPickerResults(selectedIcon: string | null | undefined, query = ''): string {
   const q = query.trim().toLowerCase();
@@ -92,7 +93,7 @@ export function openIconPickerDialog(selectedIcon: string | null | undefined, on
   }
 
   panel.querySelector('.modal-panel__close')?.addEventListener('click', close);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  closeOnBackdrop(overlay, close);
   wirePageSearch(panel, {
     id: 'event-icon-dialog-search',
     delay: 0,
@@ -112,10 +113,10 @@ export function openIconPickerDialog(selectedIcon: string | null | undefined, on
 
   overlay.appendChild(panel);
   // In den Termin-Dialog, aus dem die Wahl aufgeht: ausserhalb des modalen
-  // <dialog> waere sie inert und laege darunter (D7, utils/overlay-host.js).
+  // <dialog> waere sie inert und laege darunter (D7, utils/overlay-host.ts).
   overlayHost().appendChild(overlay);
   // Das Termin-Formular darunter ist gesperrt, solange die Wahl offen ist
-  // (utils/background-inert.js); freigegeben, bevor onClose() den Fokus zurueckgibt.
+  // (utils/background-inert.ts); freigegeben, bevor onClose() den Fokus zurueckgibt.
   releaseBackground = inertOutside(overlay);
   document.addEventListener('keydown', onKeydown);
   panel.querySelector<HTMLElement>('#event-icon-dialog-search')?.focus();

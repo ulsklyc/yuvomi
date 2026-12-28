@@ -4,14 +4,15 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, refocusAfterRender, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { readOnly, categoryLabel } from '../common.ts';
 import { loadLocations, loadItems, loadCategories } from '../data.ts';
 import { renderList, updateAttentionBadge } from '../views/list.ts';
 
-/** The `<yuvomi-category-manager>` element as these dialogs use it (components/category-manager.ts). */
+/** The `<yuvomi-category-manager>` element as these dialogs use it (components/category-manager/index.ts). */
 interface CategoryManagerElement extends HTMLElement {
   configure(options: Record<string, unknown>): void;
 }
@@ -24,12 +25,12 @@ export async function openLocationManager() {
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
   const wish = beginModalOpen();
-  await import('/components/category-manager.ts');
+  await import('/components/category-manager/index.ts');
   if (wish.aborted) return;
 
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
-  // (siehe `_notifyChanged` in components/category-manager.ts). Ein in onClose
+  // (siehe `_notifyChanged` in components/category-manager/index.ts). Ein in onClose
   // ausgewerteter Merker stuende hier auf false - und genau das Loeschen ist
   // der Fall, der die Liste veralten laesst.
   const onChanged = async () => {
@@ -94,11 +95,11 @@ export async function openCategoryManager() {
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
   const wish = beginModalOpen();
-  await import('/components/category-manager.ts');
+  await import('/components/category-manager/index.ts');
   if (wish.aborted) return;
 
   // Wie bei den Orten: das Ereignis traegt die Auffrischung, nicht das
-  // Schliessen (siehe `_notifyChanged` in components/category-manager.ts).
+  // Schliessen (siehe `_notifyChanged` in components/category-manager/index.ts).
   const onChanged = async () => {
     try {
       await loadCategories();

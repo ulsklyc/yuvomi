@@ -77,7 +77,7 @@ test('die Signatur bleibt: fuenf Positionsargumente plus optionaler Siegel-Slug'
 // und jede Fehlerkachel traegt ein Siegel, und sein Ton ist ein Token, das
 // tokens.css kennt.
 test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', async () => {
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync } = await import('./read-source.js');
   const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const known = new Set([...read('../public/styles/tokens.css').matchAll(/--module-([a-z-]+)\s*:/g)].map((m) => m[1]));
   assert.ok(known.has('budget') && known.has('health'), 'Reichweite: die Modulliste wurde gelesen');
@@ -177,7 +177,7 @@ const { toLocalDateKey } = await import('../public/shared/date.ts');
 
 test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer es oeffnen darf, sieht ihn (H1)', async () => {
   ensureWindow();
-  // Ohne bekannte Haushaltsgroesse ist niemand solo (utils/household.js).
+  // Ohne bekannte Haushaltsgroesse ist niemand solo (utils/household.ts).
   {
     const users = [
       { id: 1, display_name: 'Alex', role: 'admin' },
@@ -610,7 +610,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
   });
 });
 
-// navigate() steht seit #1657 in utils/router-navigate.js; der Router reicht
+// navigate() steht seit #1657 in utils/router-navigate.ts; der Router reicht
 // ihm den Verlassen-Schutz als Abhaengigkeit (NAVIGATE_DEPS). Die Faelle unten
 // fahren die echte Funktion ueber test/router-navigate-harness.js: Zustand des
 // Routers als Felder, Browser und Seite als Attrappen, die mitschreiben.
@@ -1111,7 +1111,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
     globalThis.__apiStub = {
       get: async (path) => { calls.push(`GET ${path}`); return { data: [] }; },
       post: async (path, body) => { calls.push(`POST ${path}`); return { data: { id: 9, ...body } }; },
-      put: async (path) => { calls.push(`PUT ${path}`); return { data: null }; },
+      put: async (path) => { calls.push(`PUT ${path}`); return { data: {} }; },
       delete: async (path) => { calls.push(`DELETE ${path}`); return { data: null }; },
     };
     globalThis.__rruleValues = { recurrence_rule: 'FREQ=WEEKLY', valid_until: true };
@@ -1443,7 +1443,7 @@ test('Review p11 (B7): openNewTask uebernimmt tasks_default_target, ohne dass di
 // DW-P2-11: EINE LEERZEILE. Naehrwerte, Entsorgung und Schnellzugriffe sagten
 // "noch nichts" in drei Formen (Glyphe + Caption + Akzent-Textknopf, der je
 // nach Breite rechts stand oder unter den Satz brach). Jetzt die ruhige Zeile
-// der App (`cardEmptyRowHtml`, utils/empty-state.js): Satz, dann EIN
+// der App (`cardEmptyRowHtml`, utils/empty-state.ts): Satz, dann EIN
 // sekundaerer Knopf am Ende, der auf den Satz verweist.
 // --------------------------------------------------------------------------
 test('DW-P2-11: die leeren Kacheln sprechen die eine ruhige Zeile - Satz, Aktion am Ende, kein Glyphen-Dialekt', () => {

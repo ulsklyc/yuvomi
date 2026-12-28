@@ -1,0 +1,349 @@
+/* Part of budget.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Budget-Modal Content-Styles (Overlay/Panel via shared modal.js)
+ * -------------------------------------------------------- */
+
+/* Buchungstyp (Ausgabe/Einnahme/Darlehen) - das Kanon-`.segmented` aus
+ * panel.css (Well + erhabene Pille, Zustand in aria-checked), hier nur ueber
+ * die volle Dialogbreite gleich verteilt: zwei Segmente beim Bearbeiten, drei
+ * beim Anlegen. Bis R8 eine eigene Bauart mit roter/gruener Vollflaeche - der
+ * Zustand stand nur in der Farbe (Re-Critique 2026-09-27, A5 P1-1). */
+.budget-type-toggle {
+  display: grid;
+  grid-auto-flow: column;
+  /* NIE SCHMALER ALS SEIN WORT (Sammel-Ticket R22-F, F4.4). Gleich breite
+   * Spalten (`minmax(0, 1fr)`) gaben "Umbuchung" am Telefon 78,5px fuer 80,5px
+   * Text: das Wort lief ueber sein Segment und stand 2px an der Leistenkante,
+   * auf Italienisch, Spanisch, Portugiesisch und Vietnamesisch 3-5px darueber
+   * hinaus. Jetzt mindestens die eigene Breite, der Rest gleich verteilt - wo
+   * Platz ist, bleiben die Segmente gleich breit. */
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+
+/* Im schmalen Dialog reicht die Innenpolsterung des Kanons (--space-3) fuer
+ * vier Woerter nicht: 4 x 24px Polster + Text > 316px Leiste. Der Text haelt
+ * seine 14px (D8), Polster und Fuge geben nach; die Zeile bleibt 48px hoch.
+ * Gemessen 390px: Portugiesisch 5,8px ueber der Kante -> 2,7px davor. */
+@container modal-body (max-width: 480px) {
+  .budget-type-toggle {
+    gap: var(--space-0h);
+  }
+
+  .budget-type-toggle .segmented__item {
+    padding-inline: var(--space-1h);
+  }
+}
+
+/* Rate eines Darlehens (#859): Der Umschalter zeigt die Zuordnung, nimmt sie aber
+   nicht entgegen - die Richtung gehört dem Darlehen. Das aktive Segment behält
+   seine Pille, nur die Bedienbarkeit fällt weg; das andere tritt zurück. */
+.budget-type-toggle .segmented__item:disabled {
+  cursor: default;
+}
+
+.budget-type-toggle .segmented__item:disabled:not(.is-active) {
+  opacity: 0.5;
+}
+
+.budget-type-locked-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+/* `.js-entry-field`, `#bm-loan-fields`, `#am-credit-fields` werden je
+ * Buchungstyp per `hidden` geschaltet - das haelt seit D13 die globale Regel
+ * in reset.css. */
+
+/* Zins-Darlehen (#569): Live-Vorschau + Variabel-Hinweis unter den Zinsfeldern.
+ * Groesse und Farbe bringt `.form-hint` (layout.css, global); hier steht nur
+ * der Abstand, den diese Zeilen zusaetzlich brauchen. Bis 2026-09-24 trug die
+ * Klasse auch Groesse und Farbe - `.form-hint` lebte in settings.css und war
+ * auf /budget nicht geladen. */
+.budget-loan-hint {
+  margin-top: var(--space-1);
+}
+
+/* DIE KOPFZEILE IST SO HOCH WIE EIN LABEL (R21 S9b, Critique a4). Sie war
+ * so hoch wie ein volles Ziel (--target-base), damit „+ Kategorie" seine
+ * Treffflaeche fasste (Critique 2026-09-25: es traf nur 25px) - und stand
+ * damit 11px tiefer als jedes andere Label: vor „Kategorie" 43px Luft statt
+ * 32. Jetzt traegt sie den Abstand eines Labels, und die Treffflaeche waechst
+ * vom Knopf aus NACH OBEN in die Fuge zur Gruppe darueber (`::before`), nie
+ * ins Auswahlfeld darunter. */
+.budget-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.budget-field-header .form-label {
+  margin-bottom: 0;
+}
+
+.budget-inline-add {
+  position: relative;
+  min-height: auto;
+  padding: 2px var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.budget-inline-add::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--target-base);
+}
+
+/* Der Betrag ist die Buchung (Critique 2026-09-25): gross, Ziffern gleicher
+ * Breite, erstes Feld und Erstfokus des Dialogs. */
+.budget-amount-input {
+  min-height: var(--target-lg);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Die Waehrung als Suffix IM Feld (R22, D9): sie steht am Zeilenende des
+ * Felds, in Sekundaerfarbe und Textgroesse des Werts, und nimmt keine Zeiger -
+ * der Tipp darauf trifft das Feld. Das Feld haelt ihr den Platz frei. */
+.budget-amount-field {
+  position: relative;
+}
+
+.budget-amount-field > .budget-amount-input {
+  inline-size: 100%;
+  padding-inline-end: calc(var(--space-3) + 3ch);
+}
+
+.budget-amount-field__unit {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-3);
+  display: flex;
+  align-items: center;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+/* DIE WAEHRUNG ALS WAHL IM SUFFIX (Critique R24 G4-Budget-P1-1,
+ * amountFieldHtml): wo eine Ausgabe oder ein Abo die Waehrung waehlt, steht
+ * die Wahl am selben Ort wie das Zeichen der Buchung - als ruhiger Code mit
+ * eigenem Pfeil, nimmt Zeiger und Fokus, Hoehe des Felds. Das Feld haelt ihr
+ * den Platz frei (Code + Pfeil). */
+.budget-amount-field--choice > .budget-amount-input {
+  padding-inline-end: calc(var(--space-3) + 7ch);
+}
+
+.budget-amount-field__unit--choice {
+  inset-block: var(--space-1);
+  inset-inline-end: var(--space-1);
+  min-height: 0;
+  padding-inline: var(--space-2) var(--space-6);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  background-image: var(--field-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-2) center;
+  background-size: var(--icon-sm) var(--icon-sm);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  cursor: pointer;
+  appearance: none;
+}
+
+[dir="rtl"] .budget-amount-field__unit--choice {
+  background-position: left var(--space-2) center;
+}
+
+.budget-amount-field__unit--choice:hover {
+  background-color: var(--color-fill-well);
+}
+
+.budget-amount-field__unit--choice:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* VON -> AUF IN EINER ZEILE (Critique R24 G4-Budget-P2-1): die zwei Konten
+ * einer Umbuchung nebeneinander, der Pfeil auf der Hoehe der Felder. Unter
+ * 20rem Dialogbreite stehen sie untereinander, der Pfeil dreht nach unten. */
+.budget-transfer-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* Label und Feld jeder Seite liegen im Raster der Zeile (subgrid): der Pfeil
+ * steht in der Feldzeile mittig, wie hoch das Feld je Zeiger auch ist. */
+.budget-transfer-route > .form-group {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1);
+  margin-bottom: 0;
+  min-inline-size: 0;
+}
+
+.budget-transfer-route__arrow {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: center;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  color: var(--color-text-secondary);
+}
+
+[dir="rtl"] .budget-transfer-route__arrow {
+  transform: scaleX(-1);
+}
+
+@container modal-body (max-width: 20rem) {
+  .budget-transfer-route {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .budget-transfer-route > .form-group {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .budget-transfer-route__arrow {
+    grid-row: auto;
+    grid-column: auto;
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
+/* Datum und Konto in einer Zeile (budget.js openBudgetModal). Zwei Spalten,
+ * solange jede ihre ~150px hat; die Gruppen tragen ihren Abstand nicht selbst
+ * (der Zeilenabstand gehoert dem Dialog). */
+.budget-entry-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+}
+
+.budget-entry-pair > .form-group {
+  margin-bottom: 0;
+  min-inline-size: 0;
+}
+
+.budget-inline-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-overlay-glass);
+}
+
+.budget-inline-modal__panel {
+  width: min(100%, 380px);
+  padding: var(--space-4);
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: var(--radius-glass-card);
+  background-color: var(--glass-bg-card);
+  box-shadow: var(--glass-shadow-lg);
+}
+
+.budget-inline-modal__header,
+.budget-inline-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.budget-inline-modal__header {
+  margin-bottom: var(--space-3);
+}
+
+.budget-inline-modal__footer {
+  justify-content: flex-end;
+  /* Umbruch statt Ueberlauf - Begruendung an `.modal-panel__footer`
+   * (layout.css, #872). */
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------
+ * Bank file import (#1000)
+ * -------------------------------------------------------- */
+.budget-import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  column-gap: var(--space-3);
+}
+.budget-import__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+.budget-import__identity label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+}
+.budget-import__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.budget-import__scroll { overflow-x: auto; }
+.budget-import__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.budget-import__table th,
+.budget-import__table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  border-bottom: 1px solid var(--color-border);
+}
+.budget-import__table .budget-import__amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.budget-import__counts,
+.budget-import__summary {
+  font-weight: var(--font-weight-semibold);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.budget-import__log {
+  max-height: 12rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  margin: var(--space-2) 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+} /* @layer pages */

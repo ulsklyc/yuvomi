@@ -47,15 +47,15 @@ export function mountAreaLoadError(area: AreaState, name: string, onRetry: () =>
  *
  *   BEREICH (nichts im ganzen Bereich): `areaEmptyHtml` - Glyphe des
  *     Bereichs, Titel, Satz und die Anlege-Aktion, die geteilte
- *     `.empty-state`-Komposition (utils/empty-state.js).
+ *     `.empty-state`-Komposition (utils/empty-state.ts).
  *   KARTE (ein Abschnitt in einem Bereich mit Inhalt): `cardEmptyRowHtml` -
  *     die ruhige Zeile mit dem Satz und, wo es etwas zu erfassen gibt, der
  *     Erfassen-Aktion (seit R21 D6 der Vitalwerte-Karte der Uebersicht; seit
- *     DW p7 geteilt in utils/empty-state.js, `.card-empty-row` - die Kacheln
+ *     DW p7 geteilt in utils/empty-state.ts, `.card-empty-row` - die Kacheln
  *     der Uebersicht sprechen dieselbe Zeile).
  *
  * Die Aktion ist ein Knopf mit `data-action`; der Bereich verdrahtet ihn nach
- * dem Einhaengen. emptyStateHTML (utils/empty-state.js) ist eine Zeichenkette,
+ * dem Einhaengen. emptyStateHTML (utils/empty-state.ts) ist eine Zeichenkette,
  * die auch andere Seiten nutzen: hier einmal per foreign() eingebunden, nicht
  * an jedem Aufrufer.
  */
@@ -79,7 +79,7 @@ export function areaEmptyHtml(route: string, { action = null, className = '' }: 
  * Silhouette (cycleSkeletonMarkup). Die Form folgt dem, was kommt: `chart`
  * fuer Bereiche, die mit Kennzahlen und Kurven oeffnen, `list` fuer
  * Zeilenlisten. Der Text bleibt fuer Screenreader (`role="status"`), das
- * Skelett selbst ist `aria-hidden` (utils/skeleton.js).
+ * Skelett selbst ist `aria-hidden` (utils/skeleton.ts).
  *
  * @param {string} area - Bereichsname der Klasse (`health-<area>__loading`)
  * @param {'list'|'chart'} shape

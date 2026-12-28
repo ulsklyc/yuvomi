@@ -8,7 +8,7 @@
  *        (POST /cycle/import - Alles-oder-nichts, siehe dortiger Kommentar).
  *        Die
  *        Vorhersage-Logik (nächste Periode, Eisprung, fruchtbares Fenster) liegt
- *        bewusst in EINER Datei, public/shared/health-cycle.js, absichtlich
+ *        bewusst in EINER Datei, public/shared/health-cycle/, absichtlich
  *        DOM-frei geschrieben, damit sie auch außerhalb des Browsers läuft.
  *        Dieser Router speichert nur - aber server/services/cycle-reminders.js
  *        importiert dieselbe Datei für die Erinnerungs-Zeitpunkte, statt eine
@@ -31,12 +31,12 @@ import * as v from '../../api/formats.ts';
 import { cycleToCsv } from '../../services/health-export.js';
 import { syncCycleRemindersForUser, isEligibleCyclePartner, eligibleCyclePartners } from '../../services/cycle-reminders.js';
 // Die vier geschlossenen Wertelisten (CERVIX_MUCUS_VALUES/TEST_RESULT_VALUES/
-// INTIMACY_VALUES, CONTRACEPTION_VALUES) haben EIN Zuhause in health-cycle.js;
+// INTIMACY_VALUES, CONTRACEPTION_VALUES) haben EIN Zuhause in health-cycle/;
 // geprueft werden sie seit #2810 nur noch vom Schema vor der Route
 // (server/openapi/paths/health.js), das genau diese Listen importiert -
 // test/test-health-cycle.js haelt das am gebauten Dokument fest. Die Werte
 // fliessen hier in keinen Nachschlag, nur in die Spalte.
-import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/shared/health-cycle.js';
+import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { MAX_SYMPTOMS_COUNT } from '../../services/health-fields.js';
 import {
   log,
@@ -61,7 +61,7 @@ const router = express.Router();
 // waere dafuer die falsche Grundlage. Plausibilitaets-Grenzen sind grosszuegige
 // Koerpertemperatur-Baender, keine medizinische Norm.
 //
-// Die Einheiten selbst stehen in BASAL_TEMP_UNITS (health-cycle.js), derselben
+// Die Einheiten selbst stehen in BASAL_TEMP_UNITS (health-cycle/), derselben
 // Liste wie das Select des Tages-Logs und das OpenAPI-Dokument (#2810); jede
 // muss hier ihren Bereich haben.
 const BASAL_TEMP_RANGE = Object.freeze({ c: [34, 42], f: [93, 108] });
@@ -124,7 +124,7 @@ function replaceSymptoms(database, dayLogId, entries) {
 
 // Geschlossene Werte-Listen fuer die seit Migration 210 nullbaren Spalten
 // (kein CHECK auf der Spalte selbst, siehe dortiger Kommentar) - stehen in
-// health-cycle.js (EIN Zuhause statt dreier Kopien) und werden vom Schema vor
+// health-cycle/ (EIN Zuhause statt dreier Kopien) und werden vom Schema vor
 // der Route geprueft (#2810), nicht mehr hier.
 // intimacy, cervix_mucus, lh_test und pregnancy_test sind hart privat (siehe
 // GET /cycle/logs unten und docs/SPEC.md): INTIMACY_VALUES/CERVIX_MUCUS_VALUES/
@@ -133,7 +133,7 @@ function replaceSymptoms(database, dayLogId, entries) {
 /**
  * Gefuehle eines Tages (Mehrfachauswahl, seit Migration 211) normalisieren.
  * Anders als normalizeSymptomEntries() (offenes Schema, nur eine Format-Regex)
- * ist dies ein GESCHLOSSENES Set - MOOD_VALUES aus health-cycle.js, dieselbe
+ * ist dies ein GESCHLOSSENES Set - MOOD_VALUES aus health-cycle/, dieselbe
  * Quelle wie das Frontend-Preset - und ein unbekannter Wert ist ein Fehler
  * (400), kein still verworfener Eintrag: Gefuehle sind keine erweiterbare
  * Presets-Liste wie Symptome, sondern eine feste kleine Auswahl. Das Set und
@@ -421,7 +421,7 @@ router.delete('/cycle/logs/:id', validateRequest(), (req, res) => {
 // ueberall sonst in diesem Modul. Die *hormonelle* Teilmenge (pill,
 // hormonal_iud, implant, injection, patch, ring) schaltet clientseitig die
 // Eisprung-/Fruchtbarkeitsvorhersage ab; Kupferspirale/Kondom/keine aendern
-// daran nichts - das entscheidet public/shared/health-cycle.js, nicht diese
+// daran nichts - das entscheidet public/shared/health-cycle/, nicht diese
 // Route. CONTRACEPTION_VALUES (aus CONTRACEPTION_TYPES abgeleitet) prueft das
 // Schema vor der Route (#2810).
 

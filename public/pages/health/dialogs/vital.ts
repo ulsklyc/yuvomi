@@ -10,7 +10,9 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
-import { openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.ts';
 import { healthHooks } from '../state.ts';
@@ -41,7 +43,7 @@ export interface VitalBody {
   unit: string | null | undefined;
 }
 
-/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.js) liest. */
+/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.ts) liest. */
 type VitalPlausibilityValues = {
   type: string;
   unit: string | null | undefined;
@@ -213,7 +215,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
     mount(body) {
       draw(body, html`
       <form id="vital-form" class="form-stack" novalidate>
-        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.js): Etikett
+        ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.ts): Etikett
              links, Wert rechts. Reihenfolge, ids und Verhalten der Felder
              sind die alten - Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz. Die
              Notiz bleibt ein freies Feld ohne Zeilenraster. */ nothing}

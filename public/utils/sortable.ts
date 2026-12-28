@@ -1,14 +1,15 @@
 /**
  * Modul: Sortable-Wrapper (Drag-and-Drop-Reihenfolge)
- * Zweck: Projektweit einheitliche Kapselung von SortableJS (vendored unter
- *        /vendor/sortablejs/) für Drag-Handle-basiertes, touch-sicheres Umsortieren.
- * Abhängigkeiten: /vendor/sortablejs/sortable.esm.min.js (lazy), /utils/ux.js
+ * Zweck: Projektweit einheitliche Kapselung von SortableJS (npm `sortablejs`, #3605)
+ *        für Drag-Handle-basiertes, touch-sicheres Umsortieren.
+ * Abhängigkeiten: sortablejs (lazy, eigener Chunk), /utils/tactile.ts, /utils/motion-tokens.ts
  *
  * Drag ist NIE der einzige Weg: jede Liste, die diesen Wrapper nutzt, muss
  * daneben einen tastaturbedienbaren Reorder-Pfad (z. B. Auf/Ab-Buttons)
  * behalten, der denselben Persistenz-Handler aufruft.
  */
-import { vibrate, durationToken, easingToken } from './ux.js';
+import { vibrate } from './tactile.ts';
+import { durationToken, easingToken } from './motion-tokens.ts';
 
 type SortableInstance = { destroy: () => void };
 type SortableGroup = string | { name?: string; pull?: boolean | string | string[]; put?: boolean | string | string[] };
@@ -65,12 +66,12 @@ let sortablePromise: Promise<SortableConstructor> | null = null;
 let SortableCtor: SortableConstructor | null = null;
 function loadSortable(): Promise<SortableConstructor> {
   if (!sortablePromise) {
-    sortablePromise = import('/vendor/sortablejs/sortable.esm.min.js')
+    sortablePromise = import('sortablejs')
       .then((mod) => { SortableCtor = mod.default; return mod.default; })
       .catch((err) => {
         // Fehlgeschlagenen Import nicht dauerhaft cachen: sonst liefert jeder
         // spätere Aufruf dieselbe abgelehnte Promise und der globale
-        // unhandledrejection-Handler (router.js) zeigt bei jedem Render einen
+        // unhandledrejection-Handler (shell/router/global-events.ts) zeigt bei jedem Render einen
         // Fehler-Toast. Zurücksetzen erlaubt einen erneuten Versuch.
         sortablePromise = null;
         throw err;
