@@ -175,6 +175,7 @@ jobs:
   # job reports under both names and is green only when every part is green. `needs` gives
   # one result for all parts, so a red part turns both names red; the part itself says
   # where. `always()` as in the job "CI gate" below: a skipped check counts as passed.
+  # It can go once branch protection requires only "CI gate".
   test:
     name: Tests (Node.js ${{ matrix.node-version }})
     if: ${{ always() }}
