@@ -66,7 +66,9 @@ async function turnTo(doc, render, { from = '/tasks', to = '/notes', scroll = 0,
     return { updateCallbackDone: done, ready: done, finished: finished ?? done, skipTransition() {} };
   };
   doc.visibilityState = 'visible';
-  await withGlobals({ __casePage: render, matchMedia: media(/^$/), location: { pathname: to, search: '', hash: '', href: `http://localhost${to}` } }, () => renderPage(/** @type {any} */ ({ path: to, page: PAGE, module: null, requiresAuth: true }), from, scroll));
+  // Der Browser kennt Uebergangstypen: sonst reicht swapPage keinen durch, und ein eigener Typ fiele hier nie auf.
+  const css = { escape: G.CSS?.escape ?? String, supports: () => true };
+  await withGlobals({ __casePage: render, CSS: css, matchMedia: media(/^$/), location: { pathname: to, search: '', hash: '', href: `http://localhost${to}` } }, () => renderPage(/** @type {any} */ ({ path: to, page: PAGE, module: null, requiresAuth: true }), from, scroll));
   await settle();
   return picture;
 }
@@ -112,7 +114,8 @@ test('D1: das neue Bild wartet auf den Render der Seite - samt gemerktem Scrolls
 test('D1: zwischen zwei Kuechen-Reitern schneidet der Wechsel wie ueberall - kein eigener Typ', async () => {
   await withShell({}, async ({ doc }) => {
     const picture = await turnTo(doc, () => {}, { from: '/shopping', to: '/pantry' });
-    assert.deepEqual(picture?.types, []);
+    assert.ok(picture, 'Reichweite: der Wechsel lief als View Transition');
+    assert.deepEqual(picture.types, []);
   });
 });
 
@@ -321,8 +324,8 @@ test('Leerzustand: unter der Seitenblende spielt seine Einfahrt nicht noch einma
 // Kacheln der Uebersicht
 // ------------------------------------------------------------------
 
-test('DW-P2-2: die Kacheln gleiten auf --ease-out und den Dauer-Tokens - nie auf der Glasfeder', async () => {
-  const { startTileFlip } = await import('../public/pages/dashboard/rebuild.ts');
+test('DW-P2-2: Kacheln und Raster gleiten auf --ease-out und den Dauer-Tokens - nie auf der Glasfeder', async () => {
+  const { playGridShift, startTileFlip } = await import('../public/pages/dashboard/rebuild.ts');
   /** @type {Record<string, string>} */
   const tokens = { '--duration-lg': '251ms', '--duration-sm': '151ms', '--ease-out': 'cubic-bezier(0, 0, 0.1, 1)', '--ease-glass': 'cubic-bezier(9, 9, 9, 9)' };
   await withShell({}, ({ doc }) => withGlobals({ getComputedStyle: () => ({ getPropertyValue: (/** @type {string} */ name) => tokens[name] ?? '', borderTopLeftRadius: '0px' }) }, () => {
@@ -333,5 +336,12 @@ test('DW-P2-2: die Kacheln gleiten auf --ease-out und den Dauer-Tokens - nie auf
       const [played] = /** @type {any[]} */ (doc.animations.slice(from));
       assert.deepEqual(played?.timing, { duration, easing: tokens['--ease-out'] }, reduced ? 'reduziert' : 'gleitend');
     }
+    // Das Raster (Anpassen betreten und verlassen) laeuft im selben Takt.
+    const root = doc.createElement('div');
+    root.insertAdjacentHTML('beforeend', '<div id="dashboard-widget-grid"></div>');
+    const from = doc.animations.length;
+    playGridShift(/** @type {any} */ (root), one(root, '#dashboard-widget-grid').getBoundingClientRect().top + 40, { reduced: false });
+    const [shift] = /** @type {any[]} */ (doc.animations.slice(from));
+    assert.deepEqual(shift?.timing, { duration: 251, easing: tokens['--ease-out'] }, 'Raster');
   }));
 });
