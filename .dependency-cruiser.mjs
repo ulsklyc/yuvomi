@@ -169,6 +169,10 @@ export default {
     //   whether they can see the task and whether Tasks is denied to them
     //   (resolvePermissions, own spelling; moves to authorize() in phase 2).
     //   Held by test:tasks-routes.
+    // - server/routes/calendar/crud/comments.ts: the @-mention push of an event comment
+    //   goes only to a member who reads the thread of the row the comment is stored on
+    //   (eventThread) and whom authorize() lets receive Calendar. Held by
+    //   test:event-comments.
     // - server/routes/push.js: the test push goes to the requester themself, with the
     //   text they sent. Held by test:push.
     // - server/services/admin-notices.js: a failed scheduled backup notifies only
@@ -194,6 +198,7 @@ export default {
       severity: 'error',
       from: {
         pathNot: [
+          '^server/routes/calendar/crud/comments\\.[jt]s$',
           '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
           '^server/services/admin-notices\\.[jt]s$',

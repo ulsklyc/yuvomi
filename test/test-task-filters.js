@@ -990,6 +990,7 @@ test('E13: die Aufgaben reichen ihren Filterknopf als Anker herein', async () =>
     try { panel = tasks.openTaskFilters(/** @type {any} */ (container)); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
     assert.equal(panel, env.pop, 'openTaskFilters oeffnet am Desktop das Popover');
     assert.equal(btn.attrs['aria-expanded'], 'true', 'am Knopf #tasks-filter-btn');
+    assert.match(env.pop.html, /data-filter-sheet-reset>common\.filtersResetDefault</, 'der eine Reset-Text aller Blaetter (D2)');
     assert.deepEqual(env.modals, []);
   });
 });

@@ -30,6 +30,8 @@ export interface OverviewEvent {
   end_datetime?: string | null;
   all_day?: boolean | number | null;
   assigned_users?: OverviewMember[] | null;
+  /** On an imported occurrence of a birthday (#4030): whom it names, without assigning them. */
+  birthday_person_ids?: number[];
   source_calendar_name?: string | null;
   cal_name?: string | null;
   icon?: string | null;

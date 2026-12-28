@@ -215,7 +215,6 @@ export function setRotation(d, taskId, { mode = null, pool = null, lastUser = nu
       : { user_id: entry.user_id, position: entry.position }));
     // Derselbe Pool wird nicht neu geschrieben (#3944): jede Schreibung meldet den
     // offenen Seiten eine Aenderung, und der Dialog sendet ihn bei jedem Speichern mit.
-    // Zustaendige und Tags schreibt dieselbe Route weiter bei jedem Speichern neu.
     const stored = /** @type {{ user_id: number, position: number }[]} */ (
       d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId));
     const positions = new Map(stored.map((r) => [r.user_id, r.position]));

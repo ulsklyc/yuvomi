@@ -97,9 +97,16 @@ test('the URL gate of the templates is not widened for geo:', () => {
  * @param {(seen: any) => unknown} run
  */
 function withBrowser({ device = {}, clipboard, execCommand = () => false }, run) {
-  const saved = ['window', 'document', 'navigator', '__promptModal', '__askOverModal']
+  const saved = ['window', 'document', 'navigator', '__promptModal', '__askOverModal', '__openModal']
     .map((name) => /** @type {const} */ ([name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  const seen = { opened: /** @type {unknown[]} */ ([]), toasts: /** @type {unknown[]} */ ([]), prompts: /** @type {unknown[]} */ ([]), location: { href: '' } };
+  const seen = {
+    opened: /** @type {unknown[]} */ ([]),
+    toasts: /** @type {unknown[]} */ ([]),
+    prompts: /** @type {unknown[]} */ ([]),
+    modals: /** @type {any[]} */ ([]),
+    askedOverModal: 0,
+    location: { href: '' },
+  };
   const field = { style: {}, focus() {}, select() {}, remove() {} };
   const set = (/** @type {string} */ name, /** @type {unknown} */ value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   set('window', {
@@ -110,7 +117,14 @@ function withBrowser({ device = {}, clipboard, execCommand = () => false }, run)
   set('document', { createElement: () => field, body: { appendChild() {} }, activeElement: null, execCommand });
   set('navigator', { ...device, clipboard });
   set('__promptModal', (/** @type {unknown[]} */ ...args) => seen.prompts.push(args));
-  set('__askOverModal', (/** @type {() => unknown} */ ask) => ask());
+  set('__openModal', (/** @type {any} */ opts) => {
+    seen.modals.push(opts);
+    opts.onClose?.();
+  });
+  set('__askOverModal', (/** @type {() => unknown} */ ask) => {
+    seen.askedOverModal += 1;
+    return ask();
+  });
   return Promise.resolve(run(seen)).finally(() => {
     for (const [name, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -150,6 +164,53 @@ test('copying confirms, and a refused or missing clipboard still hands out the a
     await copyAddress('Hauptstr. 1');
     assert.deepEqual(seen.toasts, []);
     assert.deepEqual(seen.prompts, [['common.copyAddress', 'Hauptstr. 1']]);
+  });
+});
+
+test('manual copy fallback keeps line breaks in a read-only multi-line textarea (#3934)', async () => {
+  await withBrowser({}, async (seen) => {
+    const address = '12 Main St\r\n75001 Paris\nFrance';
+    await copyAddress(address);
+    assert.deepEqual(seen.toasts, []);
+    assert.deepEqual(seen.prompts, [], 'multi-line address must not use single-line promptModal');
+    assert.equal(seen.askedOverModal, 1, 'opens over any existing modal');
+    assert.equal(seen.modals.length, 1);
+
+    const modal = seen.modals[0];
+    assert.equal(modal.title, 'common.copyAddress');
+    assert.equal(modal.dirtyGuard, false);
+    assert.equal(modal.pointerDeadTime, true);
+    assert.equal(modal.size, 'sm');
+    assert.equal(modal.initialFocus, '#manual-copy-input');
+
+    const body = litDocument.createElement('div');
+    modal.mount(body);
+    const textarea = body.querySelector('textarea');
+    assert.ok(textarea, 'renders a multi-line textarea');
+    assert.equal(textarea.value, '12 Main St\n75001 Paris\nFrance');
+    assert.ok(textarea.hasAttribute('readonly'), 'textarea must be read-only');
+    assert.equal(textarea.getAttribute('rows'), '3');
+    assert.equal(textarea.getAttribute('spellcheck'), 'false');
+    const label = body.querySelector('label');
+    assert.equal(label?.getAttribute('for'), textarea.getAttribute('id'));
+    assert.equal(label?.textContent, 'common.copyAddress');
+    const closeBtn = body.querySelector('[data-action="close-modal"]');
+    assert.ok(closeBtn, 'offers a close button');
+    assert.equal(closeBtn.textContent, 'common.close');
+  });
+});
+
+test('manual copy fallback clamps row count and normalizes lone CR (#3934)', async () => {
+  await withBrowser({}, async (seen) => {
+    const manyLines = Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`).join('\r');
+    await copyAddress(manyLines);
+    const modal = seen.modals[0];
+    assert.ok(modal, 'opens read-only modal for CR-separated text');
+    const body = litDocument.createElement('div');
+    modal.mount(body);
+    const textarea = body.querySelector('textarea');
+    assert.equal(textarea?.value, Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`).join('\n'));
+    assert.equal(textarea?.getAttribute('rows'), '8');
   });
 });
 

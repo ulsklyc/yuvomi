@@ -338,7 +338,7 @@
  * none }` je Stelle geflickt), in R18 an jeder erledigten Zeile gemessen. Seit
  * die Klasse keine Animation mehr traegt, braucht es die Gegenregeln nicht:
  * ein `span`, den niemand antippen kann, hat keinen Handler. Guard: test:motion
- * ("keine Animation an einer Zustandsklasse"). */
+ * ("Animation an einer Zustandsklasse"). */
 
 .task-status-btn--done::after {
   border-color: var(--color-success);

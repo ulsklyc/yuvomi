@@ -1,19 +1,14 @@
 export default {
-    version: 313,
-    description: 'meals: own start time and duration of a planned meal (#2676)',
-    // NULL (every existing row) means the default of the meal type
-    // (public/shared/meal-time.ts). The series template carries both as well.
-    // Guarded like 308: a second run on a drifted database must not fail.
-    up(database: import('../authorize/index.ts').Database) {
-      const COLUMNS = {
-        start_time: "TEXT CHECK (start_time IS NULL OR (start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time < '24:00'))",
-        duration_minutes: 'INTEGER CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440)',
-      };
-      for (const table of ['meals', 'meal_recurrence_templates']) {
-        const have = (database.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
-        for (const [name, type] of Object.entries(COLUMNS)) {
-          if (!have.includes(name)) database.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
-        }
-      }
-    },
-  };
+  version: 313,
+  description: 'birthdays: name the people a birthday matters to (#2233)',
+  // Filter, NOT visibility: every birthday stays visible to the whole household.
+  // A birthday with no rows here belongs to everyone, so existing entries do not change.
+  up: `
+    CREATE TABLE birthday_people (
+      birthday_id INTEGER NOT NULL REFERENCES birthdays(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (birthday_id, user_id)
+    );
+    CREATE INDEX idx_birthday_people_user ON birthday_people(user_id);
+  `,
+};

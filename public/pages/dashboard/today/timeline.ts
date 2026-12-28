@@ -167,7 +167,7 @@ function todayEventsForTimeline(data: OverviewData | null | undefined, now: Date
       seen.add(id);
       const span = overviewEventSpan(event, todayKey);
       if (span.day !== todayKey) continue;
-      const peopleIds = (event.assigned_users ?? []).map((user) => user.id);
+      const peopleIds = [...new Set([...(event.assigned_users ?? []).map((user) => user.id), ...(event.birthday_person_ids ?? [])])];
       const base = {
         id: event.id,
         peopleIds,

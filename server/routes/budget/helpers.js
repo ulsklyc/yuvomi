@@ -45,7 +45,7 @@ export function getBudgetMode() {
 }
 
 /** Betrachtende User-ID (Session oder Token-Auth). requireAuth setzt authUserId immer. */
-function viewerId(req) {
+export function viewerId(req) {
   return req.authUserId || req.session.userId;
 }
 
