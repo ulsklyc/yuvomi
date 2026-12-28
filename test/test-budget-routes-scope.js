@@ -577,6 +577,9 @@ test('#3924 personal: der Starttag folgt der ersten Buchung - fremd privat oder 
       const seen = await row(app, b, next, occurrence);
       assert.equal(seen.series_start_date ?? null, visibility === 'shared' ? `${month}-05` : null, visibility);
       assert.equal((await row(app, a, next, occurrence)).series_start_date, `${month}-05`, `owner, ${visibility}`);
+      // The occurrence itself masked: it says nothing of its series, whatever the first entry shows.
+      db.prepare(`UPDATE budget_entries SET visibility = 'shared_amount' WHERE id = ?`).run(occurrence);
+      assert.equal((await row(app, b, next, occurrence)).series_start_date ?? null, null, `masked, ${visibility}`);
     }
   } finally { await app.close(); }
 });
