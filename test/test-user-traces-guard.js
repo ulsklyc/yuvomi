@@ -245,6 +245,7 @@ const SHARED_USER_COLUMNS = new Set([
   'settlements.payer_id',
   'shopping_lists.created_by',
   'shopping_stores.created_by',
+  'shopping_usual_ingredients.created_by',
   'split_expense_guest_users.created_by',
   'task_assignments.user_id',
   'task_comments.user_id',

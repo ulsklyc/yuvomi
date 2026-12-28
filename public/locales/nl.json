@@ -134,6 +134,9 @@
         "transferSkipped": "{{count}} stonden er al op.",
         "transferSkipped_one": "{{count}} stond er al op.",
         "transferAllPresent": "Alle ingrediënten staan al op de lijst.",
+        "transferUsualSkipped": "{{count}} overgeslagen (meestal in huis).",
+        "transferUsualSkipped_one": "{{count}} overgeslagen (meestal in huis).",
+        "transferAllUsual": "Niets toe te voegen: wat nog openstaat, is meestal in huis.",
         "errorTransferTooLarge": "Dat zijn te veel ingrediënten tegelijk. Er kunnen er hoogstens {{limit}} samen worden overgezet en ongedaan gemaakt."
     },
     "nav": {
@@ -857,6 +860,13 @@
         "importMealsEmpty": "Er zijn geen maaltijdingrediënten gevonden in de geselecteerde periode.",
         "importMealsChoose": "Vink uit wat je niet nodig hebt.",
         "importMealsNoneChosen": "Geen ingrediënt geselecteerd.",
+        "manageUsualIngredients": "Meestal in huis",
+        "usualIngredientsTitle": "Meestal in huis",
+        "usualIngredientsHint": "Ingrediënten die je meestal in huis hebt blijven standaard van de lijst. Je kunt ze voor één keer altijd weer aanvinken.",
+        "usualIngredientsPlaceholder": "bijv. Zout",
+        "usualIngredientsEmpty": "Nog geen ingrediënten gemarkeerd.",
+        "usualIngredientsRemoveNamed": "{{name}} verwijderen",
+        "usuallyAtHome": "In huis",
         "manageCategories": "Categorieën beheren",
         "categoryDeleteConfirmDetail": "Artikelen in deze categorie gaan niet verloren, ze verhuizen naar de eerste overgebleven categorie. De toewijzing is weg en de laatste categorie kan niet weg.",
         "toPantry": "Naar voorraad",

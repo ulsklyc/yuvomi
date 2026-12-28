@@ -134,6 +134,9 @@
         "transferSkipped": "{{count}} já lá estavam.",
         "transferSkipped_one": "{{count}} já lá estava.",
         "transferAllPresent": "Todos os ingredientes já estão na lista.",
+        "transferUsualSkipped": "{{count}} ignorados (normalmente em casa).",
+        "transferUsualSkipped_one": "{{count}} ignorado (normalmente em casa).",
+        "transferAllUsual": "Nada a adicionar: o que resta costuma haver em casa.",
         "errorTransferTooLarge": "São ingredientes a mais de uma só vez. No máximo {{limit}} podem ser transferidos, e anulados, em conjunto."
     },
     "nav": {
@@ -857,6 +860,13 @@
         "importMealsEmpty": "Não foram encontrados ingredientes de refeições no intervalo selecionado.",
         "importMealsChoose": "Desmarque o que não precisa.",
         "importMealsNoneChosen": "Nenhum ingrediente selecionado.",
+        "manageUsualIngredients": "Normalmente em casa",
+        "usualIngredientsTitle": "Normalmente em casa",
+        "usualIngredientsHint": "Os ingredientes que normalmente tem em casa ficam fora da lista por omissão. Pode sempre marcar um para uma compra.",
+        "usualIngredientsPlaceholder": "ex.: Sal",
+        "usualIngredientsEmpty": "Ainda não há ingredientes marcados.",
+        "usualIngredientsRemoveNamed": "Remover {{name}}",
+        "usuallyAtHome": "Em casa",
         "manageCategories": "Gerir categorias",
         "categoryDeleteConfirmDetail": "Os artigos desta categoria não se perdem, passam para a primeira categoria que restar. A associação desaparece e a última categoria não pode ser apagada.",
         "toPantry": "Para a despensa",

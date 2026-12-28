@@ -134,6 +134,9 @@
         "transferSkipped": "N'hi havia {{count}} que ja hi eren.",
         "transferSkipped_one": "N'hi havia {{count}} que ja hi era.",
         "transferAllPresent": "Tots els ingredients ja són a la llista.",
+        "transferUsualSkipped": "{{count}} omesos (normalment a casa).",
+        "transferUsualSkipped_one": "{{count}} omès (normalment a casa).",
+        "transferAllUsual": "Res per afegir: el que queda sol ser a casa.",
         "errorTransferTooLarge": "Són massa ingredients alhora. Com a màxim se'n poden transferir {{limit}} de cop, i desfer-ho."
     },
     "nav": {
@@ -857,6 +860,13 @@
         "importMealsEmpty": "No s'ha trobat cap ingredient d'àpat en l'interval seleccionat.",
         "importMealsChoose": "Desselecciona el que no necessitis.",
         "importMealsNoneChosen": "No s'ha seleccionat cap ingredient.",
+        "manageUsualIngredients": "Normalment a casa",
+        "usualIngredientsTitle": "Normalment a casa",
+        "usualIngredientsHint": "Els ingredients que normalment tens a casa no van a la llista per defecte. Tot i així, en pots marcar un per a una sola compra.",
+        "usualIngredientsPlaceholder": "p. ex. Sal",
+        "usualIngredientsEmpty": "Encara no hi ha cap ingredient marcat.",
+        "usualIngredientsRemoveNamed": "Elimina {{name}}",
+        "usuallyAtHome": "A casa",
         "manageCategories": "Gestiona les categories",
         "categoryDeleteConfirmDetail": "Els articles d'aquesta categoria no es perden: passen a la primera categoria que quedi. Després l'assignació desapareix, i l'última categoria no es pot suprimir.",
         "toPantry": "Al rebost",

@@ -134,6 +134,9 @@
         "transferSkipped": "{{count}} از قبل در آن بود.",
         "transferSkipped_one": "{{count}} از قبل در آن بود.",
         "transferAllPresent": "همه مواد از قبل در فهرست هستند.",
+        "transferUsualSkipped": "{{count}} مورد کنار گذاشته شد (معمولا در خانه).",
+        "transferUsualSkipped_one": "{{count}} مورد کنار گذاشته شد (معمولا در خانه).",
+        "transferAllUsual": "چیزی برای افزودن نیست: آنچه مانده معمولا در خانه هست.",
         "errorTransferTooLarge": "این تعداد مواد اولیه برای یک بار زیاد است. حداکثر {{limit}} مورد را می‌توان با هم منتقل و دوباره لغو کرد."
     },
     "nav": {
@@ -876,6 +879,13 @@
         "importMealsEmpty": "هیچ ماده غذایی از برنامه غذایی در بازه انتخاب‌شده پیدا نشد.",
         "importMealsChoose": "انتخاب آنچه را نیاز ندارید بردارید.",
         "importMealsNoneChosen": "هیچ ماده‌ای انتخاب نشده است.",
+        "manageUsualIngredients": "معمولا در خانه",
+        "usualIngredientsTitle": "معمولا در خانه",
+        "usualIngredientsHint": "موادی که معمولا در خانه دارید به طور پیش‌فرض به لیست اضافه نمی‌شوند. می‌توانید در صورت نیاز یکی را برای همان بار انتخاب کنید.",
+        "usualIngredientsPlaceholder": "مثلا نمک",
+        "usualIngredientsEmpty": "هنوز ماده‌ای علامت‌گذاری نشده است.",
+        "usualIngredientsRemoveNamed": "حذف {{name}}",
+        "usuallyAtHome": "در خانه",
         "manageCategories": "مدیریت دسته‌ها",
         "categoryDeleteConfirmDetail": "اقلام این دسته از بین نمی‌روند و به نخستین دسته باقی‌مانده منتقل می‌شوند. اختصاص از بین می‌رود و آخرین دسته را نمی‌توان حذف کرد.",
         "toPantry": "به انبار",
