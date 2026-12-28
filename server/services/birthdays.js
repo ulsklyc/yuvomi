@@ -397,7 +397,17 @@ function syncBirthdayEventAssignments(database, birthdayId, eventId, /** @type {
   if (!wanted.length) return;
   const have = run.assignees(eventId) ?? userIds(database, 'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id', eventId);
   if (wanted.length === have.length && wanted.every((/** @type {number} */ id, /** @type {number} */ i) => id === have[i])) return;
-  database.prepare('DELETE FROM event_assignments WHERE event_id = ?').run(eventId);
+  assignBirthdayEvent(database, eventId, wanted);
+}
+
+/**
+ * Replaces who is assigned to a birthday's event. `assigned_to` goes with it: a PUT in the calendar
+ * copies the first assignee there, and it would keep the right to the event for somebody taken off.
+ * @param {any} database @param {any} eventId @param {number[]} wanted
+ */
+export function assignBirthdayEvent(database, eventId, wanted) {
+  const have = userIds(database, 'DELETE FROM event_assignments WHERE event_id = ? RETURNING user_id', eventId);
+  database.prepare('UPDATE calendar_events SET assigned_to = NULL WHERE id = ? AND assigned_to IS NOT NULL').run(eventId);
   const ins = database.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)');
   for (const userId of wanted) ins.run(eventId, userId);
   dropInheritedEventReminders(database, eventId, have.filter((/** @type {number} */ id) => !wanted.includes(id)));

@@ -4,6 +4,7 @@
  *          plans, assignment checks and the visibility load of one event.
  */
 
+import { namedInForeignBirthday } from '../../../services/birthday-people.ts';
 import { createLogger } from '../../../logger.js';
 import { sqlInList } from '../../../utils/sql-in-list.ts';
 import * as db from '../../../db.js';
@@ -437,15 +438,11 @@ export function loadVisibleEvent(id: number, req: any): any {
 function ownsEvent(event: any, req: any) {
   const me = getUserId(req);
   if (me == null || !event) return false;
-  if (Number(event.created_by) === Number(me) || Number(event.assigned_to) === Number(me)) return true;
-  // Being named in a birthday is mirrored here so the person filter finds it (#2233). It is no
-  // right to change it: the rule is that of the birthday (refuseForeignBirthday, birthdays.js).
-  return !!db.get().prepare(`
-    SELECT 1 FROM event_assignments ea WHERE ea.event_id = ? AND ea.user_id = ? AND NOT EXISTS (
-      SELECT 1 FROM birthdays b JOIN birthday_people p ON p.birthday_id = b.id AND p.user_id = ea.user_id
-      WHERE ea.event_id IN (b.calendar_event_id, b.name_day_calendar_event_id) AND b.family_user_id IS NOT ea.user_id
-    )
-  `).get(event.id, me);
+  if (Number(event.created_by) === Number(me)) return true;
+  // Before both kinds of assignment: any PUT copies the first assignee into `assigned_to`.
+  if (namedInForeignBirthday(db.get(), event.id, me)) return false;
+  if (Number(event.assigned_to) === Number(me)) return true;
+  return !!db.get().prepare('SELECT 1 FROM event_assignments WHERE event_id = ? AND user_id = ?').get(event.id, me);
 }
 
 export function refuseForeignEvent(req: any, res: any, event: any) {

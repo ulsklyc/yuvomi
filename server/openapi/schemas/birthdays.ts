@@ -56,7 +56,7 @@ const birthdayInputProperties = {
       { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1 } },
       { type: 'null' },
     ],
-    description: 'Household member user IDs this birthday matters to (#2233). Filter, not visibility: every birthday stays visible to everyone, and an empty list means everyone. Also mirrored to the synced calendar event assignees (reminders stay with the creator). Omitted on update, the stored selection stays; null or [] clears it. Already stored non-members stay valid.',
+    description: 'Household member user IDs this birthday matters to (#2233). Filter, not visibility: every birthday stays visible to everyone, and an empty list means everyone. Also mirrored to the synced calendar event assignees (being named gives no right to change that event; saving it in the calendar passes its creator\'s reminder on to its assignees). Omitted on update, the stored selection stays; null or [] clears it. Already stored non-members stay valid.',
   },
 };
 

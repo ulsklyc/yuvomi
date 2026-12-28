@@ -10,11 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Birthdays can name the people they matter to, and filter to your own** (#2233). Every birthday
   stays visible to the whole household, and entries without named people stay everyone's. Named
-  people appear on each row and in the details, can be picked when adding or editing a birthday,
-  and sync onto the birthday's calendar event so the calendar's person filter and "Assigned to me"
+  people appear on each row (on a phone in the details), can be picked when adding or editing a
+  birthday, and sync onto the birthday's calendar event so the calendar's person filter and "Assigned to me"
   narrow them too, also where somebody was already set on the event by hand. An "Only mine" chip
   narrows the Birthdays list to entries that name you. Being named gives no right to change the
-  birthday or its calendar event. New: `people` and `person_ids` on the birthdays API.
+  birthday or its calendar event, and takes the place of an assignment made there by hand. New: `people` and `person_ids` on the birthdays API.
 - **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
   primary region, each with its own color. Each entry carries its region's short code; the same holiday

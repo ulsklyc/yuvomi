@@ -10,7 +10,6 @@ import { todayKey } from '../utils/timezone.js';
 import { mayChangeRecord, mayReadModule, sendNotOwner } from '../authorize/index.ts';
 import { memberOrderSql, newNonMembers, nonMemberMessage } from '../services/household-members.js';
 import { personAvatarUrlSql } from '../services/person-avatar.js';
-import { dropInheritedEventReminders } from '../services/event-reminder-fanout.js';
 import {
   deleteBirthdayArtifacts,
   hydrateBirthday,
@@ -24,6 +23,7 @@ import {
   sameNameKey,
   contactBirthdayMatch,
   withoutFollowMarker,
+  assignBirthdayEvent,
 } from '../services/birthdays.js';
 
 const router = express.Router();
@@ -195,19 +195,12 @@ function storedPersonIds(database, birthdayId) {
 /**
  * `{ value }`, or `{ refusal }`: the body of the 400. The reasons stay literals,
  * so the reason registry (test-api.js) reads them where they are written.
- * @param {any} database @param {unknown} raw @param {number[]} [stored]
+ * @param {any} database @param {number[] | null | undefined} raw the schema checked its shape @param {number[]} [stored]
  */
 function checkPersonIds(database, raw, stored = []) {
   if (raw === undefined) return { value: undefined };
   if (raw === null) return { value: [] };
-  if (!Array.isArray(raw)) return { refusal: { error: 'person_ids must be an array of user ids or null.', code: 400 } };
-  const ids = [];
-  const seen = new Set();
-  for (const item of raw) {
-    const id = typeof item === 'number' && Number.isSafeInteger(item) && item > 0 ? item : null;
-    if (id === null) return { refusal: { error: 'person_ids must contain positive integer user ids.', code: 400 } };
-    if (!seen.has(id)) { seen.add(id); ids.push(id); }
-  }
+  const ids = [...new Set(raw)];
   const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
   const unknown = ids.filter((id) => !exists.get(id));
   if (unknown.length) {
@@ -227,10 +220,7 @@ function replaceBirthdayPeople(database, birthdayId, ids) {
   // The sync mirrors named people only, so taking the last one away empties the events here.
   if (removed && !ids.length) {
     const events = database.prepare('SELECT calendar_event_id, name_day_calendar_event_id FROM birthdays WHERE id = ?').get(birthdayId);
-    for (const eventId of Object.values(events ?? {}).filter(Boolean)) {
-      const gone = database.prepare('DELETE FROM event_assignments WHERE event_id = ? RETURNING user_id').all(eventId);
-      dropInheritedEventReminders(database, eventId, gone.map((/** @type {{ user_id: number }} */ row) => row.user_id));
-    }
+    for (const eventId of Object.values(events ?? {}).filter(Boolean)) assignBirthdayEvent(database, eventId, []);
   }
   const ins = database.prepare('INSERT OR IGNORE INTO birthday_people (birthday_id, user_id) VALUES (?, ?)');
   for (const userId of ids) ins.run(birthdayId, userId);

@@ -38,7 +38,7 @@
 }
 
 .birthday-item__people {
-  display: inline-flex;
+  display: none; /* wie die Notiz erst ab 560px, darunter schnitte die Metazeile die Kreise an */
   align-items: center;
   flex-shrink: 0;
 }
@@ -213,6 +213,10 @@
 @container birthdays-list (min-width: 560px) {
   .birthday-item__notes {
     display: block;
+  }
+
+  .birthday-item__people {
+    display: inline-flex;
   }
 }
 
