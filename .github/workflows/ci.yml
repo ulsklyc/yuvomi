@@ -19,12 +19,23 @@ permissions:
   contents: read
 
 # Ein neuer Push auf einen PR bricht dessen ueberholten Lauf ab: niemand liest
-# das Ergebnis eines Stands, der schon ersetzt ist, und er belegt Runner. Pushes
-# auf main und Laeufe von Hand bekommen je Lauf eine eigene Gruppe (run_id) und
-# werden nie abgebrochen oder in eine Warteschlange gestellt - jeder main-Stand
-# braucht sein eigenes Ergebnis (#1814).
+# das Ergebnis eines Stands, der schon ersetzt ist, und er belegt Runner.
+#
+# Pushes auf main teilen EINE Gruppe. Der laufende Lauf endet mit seinem Ergebnis,
+# von den wartenden bleibt nur der neueste: GitHub haelt je Gruppe einen wartenden
+# Lauf und ersetzt ihn durch den naechsten. Bis zum 28.12.2026 bekam jeder main-Stand
+# seinen eigenen Lauf (#1814); an dem Tag standen acht main-Laeufe mit je rund zwoelf
+# Jobs vor den PRs. Jeder PR hat vor dem Merge seine eigene gruene CI, und der neueste
+# main-Stand wird immer ganz geprueft. Der Preis: ist main rot, kommen alle Merges
+# seit dem letzten gruenen Lauf in Frage, und ein direkter Push, dessen Lauf ersetzt
+# wird, ist nie mit seinem eigenen Vorstand verglichen worden (test:changelog,
+# test:migrations-append-only). Ein ersetzter Lauf steht als "cancelled" da, nicht rot.
+#
+# Ein Lauf von Hand bekommt seine eigene Gruppe (run_id): er wartet auf niemanden und
+# wird nie ersetzt - auch der Weg, einen uebersprungenen Stand nachzumessen, solange er
+# die Spitze eines Zweigs ist.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
