@@ -11,7 +11,7 @@ import { t } from '/i18n.js';
 import { getPreferences } from '/settings/preferences-cache.ts';
 import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { draw } from '/utils/lit-draw.ts';
-import { applyFetchedLargeText, isLargeTextOn, largeTextMark } from '/utils/large-text.ts';
+import { applyFetchedLargeText, displayedLargeText, largeTextMark } from '/utils/large-text.ts';
 import type { RegionPrefs } from '/utils/region-presets.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 import { safeStorageSet, type AppearancePreferences } from './personal-appearance/common.ts';
@@ -58,8 +58,8 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
       timezone: loaded.timezone || null,
       timezone_effective: loaded.timezone_effective || null,
       module_colors: loaded.module_colors || {},
-      // The offline snapshot has no field: the switch then shows what applies here.
-      large_text: loaded.large_text ?? isLargeTextOn(),
+      // A save still on its way wins over the cached answer; the offline snapshot has no field.
+      large_text: displayedLargeText(loaded.large_text, mark),
       // Haushaltweit; die Modulfarben zeigen nur Module, die an sind (#2406).
       // Nur gelesen (geschaltet wird allein in Aktive Module), daher der eigene Name.
       offModules: Array.isArray(loaded.disabled_modules) ? loaded.disabled_modules : [],
