@@ -15,25 +15,49 @@ import { parseAmountInput } from '/utils/money.ts';
 import { mayLogRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { recipesMod } from '../state.ts';
-import { reportError } from '../errors.ts';
+import { reportError, stillShown } from '../errors.ts';
 import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
+type PersonChoice = { id: number; display_name: string };
+
 /**
  * Die Personen, fuer die diese Sitzung eintragen darf: ich selbst und wen ich
- * betreue. Ohne Auskunft bleibt nur "ich" - der Server urteilt ohnehin.
+ * betreue. Fehlt die eigene Person in /family/members, wird sie ergaenzt.
+ * Fehlt eine Auskunft, die jemanden nennen koennte, wird das gemeldet und nur "ich" bleibt
+ * (keine fremden Personen raten, keine IDs ohne Namen).
  */
-async function loadPeople(meId: number | null): Promise<Array<{ id: number; display_name: string }>> {
-  try {
-    const [members, care] = await Promise.all([api.get('/family/members'), api.get('/health/caregivers/me')]);
-    const mine = new Set<number>([...(care?.data ?? []), ...(meId == null ? [] : [meId])]);
-    const people = (members?.data ?? []).filter((m: { id: number }) => mine.has(m.id));
-    // Ich stehe vorn: die Vorauswahl ist immer die eigene Person.
-    return people.sort((a: { id: number }, b: { id: number }) => Number(b.id === meId) - Number(a.id === meId));
-  } catch {
-    return [];
+async function loadPeople(meId: number | null, meName: string | null): Promise<{ people: PersonChoice[]; loadFailed: boolean }> {
+  const [membersRes, careRes] = await Promise.allSettled([
+    api.get('/family/members'),
+    api.get('/health/caregivers/me'),
+  ]);
+  const members = membersRes.status === 'fulfilled' && Array.isArray(membersRes.value?.data)
+    ? membersRes.value.data as PersonChoice[]
+    : null;
+  const care = careRes.status === 'fulfilled' && Array.isArray(careRes.value?.data)
+    ? careRes.value.data as number[]
+    : null;
+  // Ohne Betreute fehlt niemand: dann ist auch ohne die Mitgliederliste nichts zu melden.
+  const loadFailed = care === null || (members === null && care.length > 0);
+  const mine = new Set<number>([...(care ?? []), ...(meId == null ? [] : [meId])]);
+  const seen = new Set<number>();
+  const people: PersonChoice[] = [];
+  if (members) {
+    for (const m of members) {
+      if (!mine.has(m.id) || seen.has(m.id)) continue;
+      if (loadFailed && m.id !== meId) continue;
+      seen.add(m.id);
+      people.push(m);
+    }
   }
+  if (meId != null && !seen.has(meId)) {
+    people.push({ id: meId, display_name: meName || t('recipes.logPersonSelf') });
+  }
+  // Ich stehe vorn: die Vorauswahl ist immer die eigene Person.
+  people.sort((a, b) => Number(b.id === meId) - Number(a.id === meId));
+  return { people, loadFailed };
 }
 
 /**
@@ -53,15 +77,17 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
     return;
   }
   const owner = recipesMod._container;
+  const meId = recipesMod._userId;
+  const meName = recipesMod._userName;
   // VOR der Anfrage: wer inzwischen etwas anderes oeffnet, bekommt das (#1997).
   const wish = beginModalOpen();
   if (btn) btn.disabled = true;
-  const people = await loadPeople(recipesMod._userId);
+  const { people, loadFailed } = await loadPeople(meId, meName);
   if (btn) {
     btn.disabled = false;
-    btn.blur();
+    if (btn.isConnected !== false) btn.blur();
   }
-  if (wish.aborted) return;
+  if (wish.aborted || !stillShown(owner)) return;
 
   const declared = normalizeRecipeMealTypes(recipe.meal_types as string | string[] | null | undefined);
   // Dieselbe Vorauswahl wie beim Einplanen (planRecipe): ein erklaerter Typ
@@ -77,7 +103,10 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
         <label class="form-label" for="log-portions">${t('recipes.logPortionsLabel')}</label>
         <input class="form-input" id="log-portions" type="text" inputmode="decimal" autocomplete="off" value="1">
       </div>
-      ${people.length > 1 ? html`<div class="form-group">
+      ${loadFailed ? html`<div class="form-group">
+        <span class="form-label">${t('recipes.logPersonLabel')}</span>
+        <p class="form-hint form-hint--warning" id="log-person-error" role="alert">${t('recipes.logPeopleLoadError')}</p>
+      </div>` : people.length > 1 ? html`<div class="form-group">
         <label class="form-label" for="log-person">${t('recipes.logPersonLabel')}</label>
         <select class="form-input" id="log-person">${people.map((p) => html`<option value="${p.id}">${p.display_name}</option>`)}</select>
       </div>` : nothing}
@@ -91,7 +120,7 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
       </div>
       <div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
-        <button type="button" class="btn btn--primary" id="log-confirm">${t('common.apply')}</button>
+        <button type="button" class="btn btn--primary" id="log-confirm" aria-describedby=${loadFailed ? 'log-person-error' : nothing}>${t('common.apply')}</button>
       </div>`),
     onSave(panel) {
       panel.querySelector('#log-confirm').addEventListener('click', async (e: Event) => {
@@ -125,7 +154,7 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
             portions,
             consumed_at,
             meal_type: panel.querySelector('#log-type').value,
-            ...(person && person !== recipesMod._userId ? { user_id: person } : {}),
+            ...(person && person !== meId ? { user_id: person } : {}),
           });
           dialog.close({ force: true });
           showToast(t('recipes.logSuccess', { name: recipe.title }), 'success');

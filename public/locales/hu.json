@@ -4256,6 +4256,8 @@
         "logTitle": "{{name}} rögzítése elfogyasztottként",
         "logPortionsLabel": "Elfogyasztott adagok",
         "logPersonLabel": "Kinek",
+        "logPersonSelf": "Én",
+        "logPeopleLoadError": "Nem sikerült betölteni, kiknek rögzíthetsz. Ez a bejegyzés neked lesz rögzítve.",
         "logPortionsInvalid": "0,01 és 99 adag között adj meg értéket.",
         "logSuccess": "{{name}} elfogyasztottként rögzítve",
         "logNeedsServings": "Előbb szerkeszd a receptet, és add meg, hány adag lesz belőle.",

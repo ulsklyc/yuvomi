@@ -151,8 +151,9 @@ signal is ignored). The steps come
 from the `test` script itself, so a new suite is still registered there
 and nowhere else. Because suites run side by side, a suite takes a free port
 (`listen(0, '127.0.0.1')`) and a temp path of its own (`freshTestDbPath()`, `mkdtemp`), never a
-fixed one. CI runs the same runner with `--jobs 4` in the `Tests` job and uploads the step logs
-as an artifact when a step is red; next to it run `test:fasting-browser` and the renderer browser suites, each as a job of its own,
+fixed one. CI runs the same runner with `--jobs 4`, split into parts with
+`--shard 1/2` and `--shard 2/2` (the steps are dealt out in turn; one job per part), and uploads the step logs
+as an artifact when a step is red; the `Tests` job is green only when every part is; next to it run `test:fasting-browser` and the renderer browser suites, each as a job of its own,
 and the page golden master (`test:page-golden`) as another, split into parts that run in parallel.
 
 On Windows, check the repository out with LF line endings: Git for Windows turns them

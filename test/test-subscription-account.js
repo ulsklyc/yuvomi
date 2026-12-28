@@ -215,6 +215,20 @@ test('Server: privat und geteilt - die Buchung folgt der Sichtbarkeit, das Konto
   assert.equal(entry(shared.body.data.budget_entry_id).visibility, 'shared');
 });
 
+test('#3858 personal: the paid days go only to whoever may save the subscription', async () => {
+  const { id, budget_entry_id: paid } = await sub({}, BEN);
+  assert.equal((await call('POST', `/subscriptions/${id}/renew`, {}, BEN)).status, 200);
+  setMode('personal');
+  const seenBy = async (/** @type {number} */ who) => (await call('GET', '/subscriptions', undefined, who))
+    .body.data.subscriptions.find((/** @type {{ id: number }} */ s) => s.id === id);
+  for (const visibility of ['private', 'shared_amount', 'shared']) {
+    db.prepare('UPDATE budget_entries SET visibility = ? WHERE id = ?').run(visibility, paid);
+    assert.deepEqual((await seenBy(BEN)).paid_days, ['2030-01-15'], visibility);
+    assert.equal('paid_days' in await seenBy(ADA), false, visibility);
+  }
+  db.prepare('DELETE FROM subscription_payments').run();
+});
+
 test('Server: /meta nennt den Budget-Modus und die Konten - archivierte mit Kennzeichen, geloeschte nicht', async () => {
   const giro = await account('Giro');
   const alt = await account('Alt');

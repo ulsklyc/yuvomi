@@ -4133,6 +4133,8 @@
         "logTitle": "Registrar {{name}} como comido",
         "logPortionsLabel": "Raciones comidas",
         "logPersonLabel": "Para quién",
+        "logPersonSelf": "Yo",
+        "logPeopleLoadError": "No se pudo cargar para quién puedes registrar. Esta entrada se registrará para ti.",
         "logPortionsInvalid": "Introduce de 0,01 a 99 raciones.",
         "logSuccess": "{{name}} registrado como comido",
         "logNeedsServings": "Primero edita la receta e indica cuántas raciones salen.",
