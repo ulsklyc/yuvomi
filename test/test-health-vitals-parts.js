@@ -207,3 +207,14 @@ test('latest: from and to add their period, type narrows, without it the answer 
   assert.deepEqual(typed.unit_counts, [{ type: 'weight', unit: 'kg', count: 4 }]);
   assert.deepEqual(Object.keys(await get(PARENT, '/health/vitals?from=2026-01-03')), ['data']);
 });
+
+// The unit counts walk every reading of the person: from the index alone, not the table.
+test('latest: the unit counts are answered by the index', async () => {
+  const sql = /** @type {string[]} */ ([]);
+  const prepare = db.prepare;
+  db.prepare = (/** @type {string} */ text) => { sql.push(text); return prepare.call(db, text); };
+  try { await get(PARENT, `/health/vitals?user_id=${PARENT}&latest=16`); } finally { db.prepare = prepare; }
+  const counts = sql.find((text) => text.includes('GROUP BY v.type, v.unit'));
+  const [step] = db.prepare(`EXPLAIN QUERY PLAN ${counts}`).all(PARENT);
+  assert.match(String(/** @type {any} */ (step).detail), /USING COVERING INDEX idx_health_vitals_user_type/);
+});
