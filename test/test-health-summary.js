@@ -366,6 +366,9 @@ test('areas parameter narrows the summary, dedupes, treats empty as all, and rej
   assert.deepEqual(Object.keys(duped.body.data), ['vitals']);
   assert.deepEqual(duped.body.data.vitals, all.vitals);
 
+  const repeated = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=vitals&areas=labs`);
+  assert.deepEqual([repeated.status, Object.keys(repeated.body.data)], [200, ['vitals', 'labs']]);
+
   const empty = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&areas=`);
   assert.equal(empty.status, 200);
   assert.deepEqual(Object.keys(empty.body.data).sort(), Object.keys(all).sort());
@@ -388,7 +391,7 @@ test('areas parameter narrows the summary, dedupes, treats empty as all, and rej
     setRight.run(String(ids.member), 'capability', 'health_use_fasting', 'allow');
   }
 
-  for (const bad of ['areas=bogus', 'areas=vitals,bogus', 'areas=vitals,', 'areas=,vitals', 'areas=vitals&areas=labs']) {
+  for (const bad of ['areas=bogus', 'areas=vitals,bogus', 'areas=vitals,', 'areas=,vitals', 'areas=vitals&areas=bogus']) {
     const res = await call(sessions.member, 'GET', `${summaryPath(ids.member)}&${bad}`);
     assert.equal(res.status, 400, bad);
   }

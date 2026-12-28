@@ -12,7 +12,6 @@
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import { SUMMARY_AREAS } from '../../services/health-fields.js';
-import { HttpError } from '../../utils/http-error.js';
 import { log, viewerId } from './helpers.js';
 import { listVitals } from './vitals.js';
 import { listMedications } from './medications.js';
@@ -56,10 +55,10 @@ const DEFAULT_READERS: SummaryReaders = {
   nutrition: ({ viewer, person }) => readNutritionToday(viewer, person),
 };
 
-function parseAreas(raw: unknown): SummaryArea[] | null {
-  if (raw === undefined || raw === '') return [...SUMMARY_AREAS];
-  if (typeof raw !== 'string') return null;
-  return [...new Set(raw.split(',').filter(Boolean))] as SummaryArea[];
+/** The schema has checked every key; a repeated parameter arrives as an array and reads as one list. */
+function parseAreas(raw: unknown): SummaryArea[] {
+  const keys = String(raw ?? '').split(',').filter(Boolean) as SummaryArea[];
+  return keys.length ? [...new Set(keys)] : [...SUMMARY_AREAS];
 }
 
 export function createSummaryRouter(readers: SummaryReaders = DEFAULT_READERS) {
@@ -71,13 +70,6 @@ export function createSummaryRouter(readers: SummaryReaders = DEFAULT_READERS) {
     // Only the named parameters reach a reader: `from`, `type` and the like filter
     // an area route, not the summary.
     const { user_id, areas: rawAreas, include, logs_from, logs_to, vitals_latest, vitals_from, vitals_to } = req.query;
-    const requestedAreas = parseAreas(rawAreas);
-    if (!requestedAreas) {
-      return next(new HttpError(400, 'The request does not match the documented schema.', {
-        reason: 'validation',
-        fields: [{ path: 'query/areas', rule: 'type' }],
-      }));
-    }
     const ctx: SummaryContext = {
       req,
       viewer,
@@ -92,7 +84,7 @@ export function createSummaryRouter(readers: SummaryReaders = DEFAULT_READERS) {
     let attempted = 0;
     let lastError: unknown;
 
-    for (const area of requestedAreas) {
+    for (const area of parseAreas(rawAreas)) {
       if (area === 'cycle_settings' && !ctx.ownView) continue;
       attempted += 1;
       try {
