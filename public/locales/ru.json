@@ -4338,6 +4338,7 @@
         "logPortionsInvalid": "Введите от 0,01 до 99 порций.",
         "logSuccess": "{{name}}: записано как съеденное",
         "logNeedsServings": "Сначала отредактируйте рецепт и укажите, на сколько порций он рассчитан.",
+        "logNeedsServingsSource": "Сначала укажите в {{provider}}, на сколько порций рассчитан рецепт.",
         "servingsInvalid": "Целое число от 1 до 99.",
         "moreDetailsHint": "Пищевая ценность, заметки, фото, ссылка",
         "servingsTimes": "× {{value}}",

@@ -4235,6 +4235,7 @@
         "logPortionsInvalid": "Gib 0,01 bis 99 Portionen ein.",
         "logSuccess": "{{name}} als gegessen erfasst",
         "logNeedsServings": "Bearbeite zuerst das Rezept und trage ein, wie viele Portionen es ergibt.",
+        "logNeedsServingsSource": "Trage zuerst in {{provider}} ein, wie viele Portionen das Rezept ergibt.",
         "servingsInvalid": "Eine ganze Zahl von 1 bis 99.",
         "moreDetailsHint": "Nährwerte, Notizen, Bild, Link",
         "servingsTimes": "× {{value}}",

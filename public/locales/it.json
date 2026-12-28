@@ -4098,6 +4098,7 @@
         "logPortionsInvalid": "Inserisci da 0,01 a 99 porzioni.",
         "logSuccess": "{{name}} registrato come mangiato",
         "logNeedsServings": "Prima modifica la ricetta e indica quante porzioni se ne ottengono.",
+        "logNeedsServingsSource": "Prima indica in {{provider}} quante porzioni si ottengono dalla ricetta.",
         "servingsInvalid": "Un numero intero da 1 a 99.",
         "moreDetailsHint": "Valori nutrizionali, note, immagine, link",
         "servingsTimes": "× {{value}}",
