@@ -254,6 +254,42 @@ test('Abo: ohne Kurs laesst ein Kontowechsel die gebuchte Umrechnung stehen', as
   assert.equal(entry(created.budget_entry_id).amount, -33, 'kein Kurs EUR->SEK: der Betrag wird nicht still zu 30');
 });
 
+// #3867 (decision 28 Dec 2026): changing the currency of an account relabels it. The description of
+// PUT /budget/accounts/{id} says exactly this; each line here is one sentence there.
+test('a new account currency keeps every number but the expected payment of a subscription (#3867)', async () => {
+  const usd = await account('Chase', 'USD');
+  await call('PUT', `/accounts/${usd}`, { starting_balance: 250 });
+  const rent = await call('POST', '/', { title: 'Rent', amount: -100, category: 'housing', date: '2026-05-01', account_id: usd });
+  assert.equal(rent.status, 201, JSON.stringify(rent.body));
+  const other = await account('Savings', 'USD');
+  const moved = await call('POST', '/transfers', { title: 'Save', from_account_id: usd, to_account_id: other, amount: 20, date: '2026-05-02' });
+  assert.equal(moved.status, 201, JSON.stringify(moved.body));
+  const legs = () => db.prepare('SELECT amount FROM budget_entries WHERE date = ? ORDER BY amount').all('2026-05-02').map((/** @type {any} */ r) => r.amount);
+  const inEuro = await sub({ account_id: usd });
+  const inFranc = await sub({ account_id: usd, currency: 'CHF' });
+  const amounts = () => [entry(rent.body.data.id).amount, entry(inEuro.budget_entry_id).amount, entry(inFranc.budget_entry_id).amount];
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+
+  // To the budget currency: the subscription in it books its own amount; without a rate so does the other.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: null })).status, 200);
+  assert.deepEqual(amounts(), [-100, -30, -30], 'the ordinary entry keeps its number');
+  assert.equal(db.prepare('SELECT starting_balance FROM budget_accounts WHERE id = ?').get(usd).starting_balance, 250);
+  assert.deepEqual(legs(), [-20, 20], 'both sides of a transfer, each in the currency of its account');
+
+  // Back to USD, where both rates are known.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: 'USD' })).status, 200);
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+
+  // No rate to SEK: the numbers stay. A later save of the subscription, once there is a rate, converts them.
+  assert.equal((await call('PUT', `/accounts/${usd}`, { currency: 'SEK' })).status, 200);
+  assert.deepEqual(amounts(), [-100, -33, -37.5]);
+  /** @type {any} */ (RATES).SEK = { EUR: 11, CHF: 12, SEK: 1 };
+  try {
+    assert.equal((await call('PUT', `/subscriptions/${inEuro.id}`, { name: 'Gym 2' })).status, 200);
+    assert.deepEqual(amounts(), [-100, -330, -37.5], 'only the saved one');
+  } finally { delete /** @type {any} */ (RATES).SEK; }
+});
+
 test('Verlaengern: eine auf ein anderes Konto gestellte Zahlung behaelt dessen Waehrung', async () => {
   const usd = await account('Chase', 'USD');
   const giro = await account('Giro', null);
