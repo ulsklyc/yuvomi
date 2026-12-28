@@ -11,7 +11,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
-import { openModal, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
+import { openModal, dialogInitialFocus, type DialogHandle } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { ACTIVITY_TYPES } from '/utils/health-activity.ts';

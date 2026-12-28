@@ -6,7 +6,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { promptModal } from '/components/modal.js';
+import { promptModal } from '/components/modal/index.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 
