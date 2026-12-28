@@ -131,13 +131,31 @@ export async function schemaOfTree(read) {
 }
 
 /**
+ * `fetch`, but a 5xx or 429 (raw.githubusercontent.com's own file server, not
+ * this script's logic - #3877) is tried again a few times with a growing
+ * pause before it fails the job: about seven seconds in all. Any other
+ * answer comes back on the first try; a connection error still throws.
+ * @param {string} url
+ * @param {{ attempts?: number, pauseMs?: number }} [config]
+ * @returns {Promise<Response>}
+ */
+export async function fetchRetryingServerErrors(url, { attempts = 4, pauseMs = 1000 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    const res = await fetch(url);
+    if (res.status < 500 && res.status !== 429) return res;
+    if (attempt >= attempts) return res;
+    await new Promise((r) => setTimeout(r, pauseMs * 2 ** (attempt - 1)));
+  }
+}
+
+/**
  * @param {string} repo owner/name
  * @returns {(tag: string) => Promise<number>}
  */
-function schemaFromGitHub(repo) {
+export function schemaFromGitHub(repo) {
   return (tag) => schemaOfTree(async (path) => {
     const url = `https://raw.githubusercontent.com/${repo}/${tag}/${path}`;
-    const res = await fetch(url);
+    const res = await fetchRetryingServerErrors(url);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     return res.text();

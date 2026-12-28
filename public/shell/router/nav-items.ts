@@ -114,7 +114,10 @@ export function navItems({ catalog = false }: { catalog?: boolean } = {}): NavIt
       && !routerState._disabledModules.has(item.module)
       && !shellState._hiddenModules.has(item.module)
       && canAccessNavModule(item.module)),
-    ...thirdPartyItems,
+    // A custom module is access-gated the same way as a built-in one (#3860):
+    // left out here, not merely unclickable, the way a budget-gated member
+    // never sees /budget above.
+    ...thirdPartyItems.filter((item) => canAccessNavModule(item.module)),
   ];
   const ordered = sortNavigationItems(sortable, shellState._moduleOrder);
   return settings ? [...ordered, settings] : ordered;
