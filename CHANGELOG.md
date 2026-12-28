@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
-  large page titles keep their size), on every device where you are signed in, without changing
+  large page titles and the tab bar keep their size), on every device where you are signed in, without changing
   anything for other household members. The device remembers the choice so the first paint already
   has the chosen size, also offline, and clears it on sign-out. A device that is already open picks
   up a change made elsewhere when the app is next loaded. `GET` and `PUT /api/v1/preferences`
