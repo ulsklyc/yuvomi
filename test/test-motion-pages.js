@@ -394,8 +394,10 @@ test('Entsorgung: Abholungen, Arten und Quellen zeichnen ueber list-motion und e
 test('Vorrat: der geloeschte Artikel klappt aus; die Liste bewegt ihre Zeilen nur auf Ansage', async () => {
   const items = [batchRow(), batchRow({ id: 2, name: 'Mehl', product_id: 2 })];
   const products = [productRow(), productRow({ id: 2, name: 'Mehl' })];
+  /** @type {PromiseWithResolvers<void>} */
+  const collapse = Promise.withResolvers();
   await recorded(async (moves) => {
-    await withPantry({ items, products }, async (page) => {
+    await withPantry({ items, products, collapse: collapse.promise }, async (page) => {
       const { renderList } = await import('../public/pages/pantry/views/list.ts');
       const { removeItem } = await import('../public/pages/pantry/delete.ts');
       moves.length = 0;
@@ -405,11 +407,19 @@ test('Vorrat: der geloeschte Artikel klappt aus; die Liste bewegt ihre Zeilen nu
       const keys = [...page.container.querySelectorAll('#pantry-list .swipe-row[data-swipe-id]')].map((r) => String(r.getAttribute('data-swipe-id')));
       assert.ok(keys.length >= 2, 'Reichweite: beide Artikel');
       knowsRows(moves.at(-1), '#pantry-list', keys, 'nach einer Datenaenderung');
-      await removeItem(page.state.items.find((/** @type {any} */ i) => i.id === 2));
       const row = page.at('.pantry-row[data-id="2"]').closest('.swipe-row');
-      assert.deepEqual(page.collapsed.map((el) => el === row), [true], 'die ganze Zeile samt Trennlinie klappt aus');
-      await settle(10);
-      assert.equal(row?.style.display, 'none', 'weg ist sie erst danach');
+      assert.ok(row);
+      moves.length = 0;
+      await removeItem(page.state.items.find((/** @type {any} */ i) => i.id === 2));
+      assert.deepEqual(page.collapsed, [row], 'die ganze Zeile samt Trennlinie klappt aus');
+      assert.ok(row.isConnected, 'die Zeile bleibt bis zum Ende der Animation im Baum');
+      assert.notEqual(row.style.display, 'none');
+
+      collapse.resolve();
+      await collapse.promise;
+      assert.equal(row.style.display, 'none', 'ausgeblendet wird die Zeile erst danach');
+      assert.equal(page.container.querySelector('.pantry-row[data-id="2"]'), null, 'die Liste zeichnet danach ohne die Charge');
+      assert.deepEqual(lines(moves, isRowMove), [], 'nach dem Ausklappen bewegt sich die Liste kein zweites Mal');
     });
   });
 });
