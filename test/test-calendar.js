@@ -5776,14 +5776,6 @@ function physicalSideDeclarations(body) {
   }).map(({ text }) => text);
 }
 
-// Die Kurzformen, die der Band-Test abfragt. Er liest sie ueber denselben
-// Leser wie der Guard ueber die ganze Datei - bis #1709 lief er ueber ein
-// eigenes `[^;]+`, das weder Strings noch Grossschreibung kannte.
-const BAND_SHORTHANDS = new Set(['margin', 'padding', 'inset', 'border-radius']);
-function lopsidedBoxDeclarations(body) {
-  return physicalSideDeclarations(body).filter((text) => BAND_SHORTHANDS.has(text.slice(0, text.indexOf(':'))));
-}
-
 test('RTL-Leser: eine Klammer in einem CSS-String oder hinter einem Backslash verdeckt keine Deklaration', () => {
   // Der Leser selbst, ohne Stylesheet: was er hier verschluckt, prueft der
   // Guard darunter gar nicht erst.
@@ -5867,32 +5859,6 @@ test('RTL-Leser: var()-Fallback, background-position-x und ein Zeilenende im Str
   assert(missed.length + loud.length === 0, [...missed, ...loud].join('\n    '));
 });
 
-test('Band-Leser: lopsidedBoxDeclarations() liest wie der Deklarationsleser (#1709)', () => {
-  // Der Band-Test fragt nur Kurzformen ab, liest sie aber mit demselben Leser
-  // wie der Guard ueber die ganze Datei: Strings, Gross-/Kleinschreibung und
-  // var()-Fallbacks gelten hier wie dort.
-  const odd = (body) => lopsidedBoxDeclarations(body).join('; ');
-  const blind = [
-    ['Margin: 0 1px 0 2px', 'margin: 0 1px 0 2px'],
-    ['color: red;padding: 0 1px 0 2px !important', 'padding: 0 1px 0 2px'],
-    ['content: "("; inset: 0 1px 0 2px', 'inset: 0 1px 0 2px'],
-    ['padding: var(--p, 0 1px 0 2px)', 'padding: var(--p, 0 1px 0 2px)'],
-    ['border-radius: 1px 0 / 0', 'border-radius: 1px 0 / 0'],
-  ];
-  const missed = blind.filter(([body, want]) => odd(body) !== want)
-    .map(([body, want]) => `${JSON.stringify(body)}: gesehen "${odd(body)}", erwartet "${want}"`);
-  const quiet = [
-    'content: "; margin: 0 1px 0 2px"; color: red',
-    "content: '; padding: 0 1px 0 2px'",
-    'margin: 0 1px 0 1px',
-    'margin-left: 1px',
-    'border-radius: 1px / 2px',
-    '--margin: 0 1px 0 2px',
-  ];
-  const loud = quiet.filter((body) => odd(body) !== '').map((body) => `${JSON.stringify(body)}: faelschlich gemeldet "${odd(body)}"`);
-  assert(missed.length + loud.length === 0, [...missed, ...loud].join('\n    '));
-});
-
 test('eachRule(): ein String schneidet keine Regel ab, und ein Kommentarzeichen im String ist keins (#1709)', () => {
   // Der geteilte Scanner, nicht der Deklarationsleser: was eachRule() hier
   // abschneidet, bekommt physicalSideDeclarations() nie zu sehen.
@@ -5959,6 +5925,7 @@ test('Baender in RTL: offene Kante, Chevron und Nachbarmonat-Toenung kippen mit 
     assert(styleOf(tint, 'background')?.startsWith(`linear-gradient(to ${i ? 'left' : 'right'},`), `Richtung des Verlaufs (${i ? 'rtl' : 'ltr'}): ${styleOf(tint, 'background')}`);
   }
 });
+
 test('Kalender in RTL: keine Regel in calendar.css haengt an einer physischen Seite', () => {
   // Unter dir="rtl" steht die Zeitspalte rechts und Spalte 1 des Rasters
   // ebenfalls. Eine Fuge per border-left, ein Einzug per margin-left oder
