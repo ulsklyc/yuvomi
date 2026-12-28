@@ -432,6 +432,13 @@ test('a sign assumed before the date could be read is read again with it (#3989)
   const { table } = asDebit(cardFile('-1,00', '-2,00', '-3,00'));
   const undated = assignColumn(table, assignColumn(table, guessMapping(table), 'date', null), 'debit', 2);
   assert.deepEqual(amounts(table, assignColumn(table, undated, 'date', 0)), [-1, -2, -3]);
+  // Or another one, where the file had shown a sign with the first; what a person chose stays.
+  const two = readTable(`Date;Booked;Text;Out\n2026-01-01;2026-01-02;Shop;5,00\n${['-1', '-2', '-3'].map((v) => `2026-01-03;;Shop;${v},00\n`).join('')}`);
+  const shown = assignColumn(two, guessMapping(two), 'debit', 3);
+  assert.deepEqual([shown.date, shown.debitSign, shown.assumed], [0, -1, []]);
+  assert.deepEqual(amounts(two, assignColumn(two, shown, 'date', 1)), [-5]);
+  assert.equal(assignColumn(two, chooseNotation(two, shown, 'debitSign', '-1'), 'date', 1).debitSign, -1);
+  assert.equal(assignColumn(two, later({ table: two, mapping: shown }, 'Date;Booked;Text;Out\n').mapping, 'date', 1).debitSign, -1);
   // A row with too few columns is not imported and has no say either.
   const short = readTable('Date;Text;Out;Note\n2026-01-01;a;5,00;x\n2026-01-02;b;-1,00\n2026-01-03;c;-1,00\n2026-01-04;d;-1,00\n2026-01-05;e;6,00;x\n2026-01-06;f;7,00;x\n2026-01-07;g;7,00;x\n', ';');
   assert.equal(assignColumn(short, guessMapping(short), 'debit', 2).debitSign, 1);

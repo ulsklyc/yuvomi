@@ -41,6 +41,8 @@ export interface Mapping {
   creditSign: Sign | null;
   /** Filled in without the file showing it (whole amounts, a column with hardly a booking): not known to the next file. */
   assumed: NotationField[];
+  /** Read from the open file, assumed or shown: read again after every choice. What a person chose or saved is not listed. */
+  fromFile: NotationField[];
   /** The columns whose values make an entry the same entry on the next import. */
   identity: number[];
 }
@@ -344,7 +346,7 @@ function emptyMapping(delimiter: Delimiter): Mapping {
   return {
     delimiter, date: null, amount: null, debit: null, credit: null, title: null,
     category: null, subcategory: null, status: null, currency: null, dateFormat: '', decimal: '',
-    debitSign: null, creditSign: null, assumed: [], identity: [],
+    debitSign: null, creditSign: null, assumed: [], fromFile: [], identity: [],
   };
 }
 
@@ -436,15 +438,18 @@ function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | n
 
 /** Fills date format, decimal separator, signs and identity where they are still open. */
 function withGuessedNotation(table: CsvTable, mapping: Mapping): Mapping {
-  const next = { ...mapping, assumed: [...mapping.assumed] };
-  const assume = (field: NotationField) => { if (!next.assumed.includes(field)) next.assumed.push(field); };
+  const next = { ...mapping, assumed: [...mapping.assumed], fromFile: [...mapping.fromFile] };
+  const read = (field: NotationField, shown: boolean) => {
+    next.fromFile.push(field);
+    if (!shown) next.assumed.push(field);
+  };
   if (!next.dateFormat && next.date !== null) next.dateFormat = guessDateFormat(column(table, next.date)) ?? '';
   if (!next.decimal) {
     const money = [next.amount, next.debit, next.credit].filter((c): c is number => c !== null);
     const values = money.flatMap((c) => column(table, c));
     if (money.length) next.decimal = guessDecimal(values) ?? '';
     // "-3" and "-5" read the same either way, "-1.500" in the next file does not.
-    if (next.decimal && !values.some((v) => /[.,]/.test(bareNumber(v)?.digits ?? ''))) assume('decimal');
+    if (next.decimal) read('decimal', values.some((v) => /[.,]/.test(bareNumber(v)?.digits ?? '')));
   }
   for (const role of ['debit', 'credit'] as const) {
     const index = next[role];
@@ -452,7 +457,7 @@ function withGuessedNotation(table: CsvTable, mapping: Mapping): Mapping {
     const { sign, shown } = guessSign(table, next, index);
     next[`${role}Sign`] = sign;
     // Which rows can be read is open as long as one of these is.
-    if (!shown || !next.decimal || !next.dateFormat) assume(`${role}Sign`);
+    read(`${role}Sign`, shown && next.decimal !== '' && next.dateFormat !== '');
   }
   if (!next.identity.length) next.identity = defaultIdentity(next);
   return next;
@@ -577,7 +582,7 @@ function cleanMapping(value: unknown, width: number): Mapping | null {
     category: at(v.category), subcategory: at(v.subcategory), status: at(v.status), currency: at(v.currency),
     dateFormat: v.dateFormat === 'iso' || v.dateFormat === 'dmy' || v.dateFormat === 'mdy' ? v.dateFormat : '',
     decimal: decimal === '.' || decimal === ',' ? decimal : '',
-    debitSign: sign(known('debitSign')), creditSign: sign(known('creditSign')), assumed: [],
+    debitSign: sign(known('debitSign')), creditSign: sign(known('creditSign')), assumed: [], fromFile: [],
     identity: Array.isArray(v.identity) ? v.identity.filter((i) => at(i) !== null) as number[] : [],
   };
 }
@@ -590,17 +595,17 @@ export function readMappingFile(text: string, header: string[]): Mapping | 'othe
   return cleanMapping(data.mapping, header.length) ?? 'invalid';
 }
 
-/** What was only assumed is open again. */
-function withoutAssumed(mapping: Mapping): Mapping {
-  const next: Mapping = { ...mapping, assumed: [] };
-  for (const field of mapping.assumed) Object.assign(next, { [field]: field === 'decimal' ? '' : null });
+/** What the file told is open again: another column or notation can make it tell something else. */
+function withoutGuesses(mapping: Mapping): Mapping {
+  const next: Mapping = { ...mapping, assumed: [], fromFile: [] };
+  for (const field of mapping.fromFile) Object.assign(next, { [field]: field === 'decimal' ? '' : null });
   return next;
 }
 
 /** A column picked for a role, and what follows from it. */
 export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole, index: number | null): Mapping {
   const ownIdentity = mapping.identity.join() !== defaultIdentity(mapping).join();
-  const next: Mapping = { ...withoutAssumed(mapping), [role]: index };
+  const next: Mapping = { ...withoutGuesses(mapping), [role]: index };
   if (role === 'debit' || role === 'credit') next[`${role}Sign`] = null;
   // One sum column or a pair, never both.
   if (index !== null && role === 'amount') { next.debit = null; next.credit = null; }
@@ -611,11 +616,10 @@ export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole
   return withGuessedNotation(table, next);
 }
 
-/** A notation the person picked: from now on it is known, and what was assumed without it is read again. */
+/** A notation the person picked: from now on it is known, and what the file told without it is read again. */
 export function chooseNotation(table: CsvTable, mapping: Mapping, field: 'dateFormat' | NotationField, value: string): Mapping {
   const chosen = field === 'decimal' || field === 'dateFormat' ? value : Number(value) || null;
-  const picked = { ...mapping, [field]: chosen, assumed: mapping.assumed.filter((f) => f !== field) };
-  return withGuessedNotation(table, withoutAssumed(picked));
+  return withGuessedNotation(table, { ...withoutGuesses(mapping), [field]: chosen });
 }
 
 /** A saved mapping first: a person made it for exactly this header. Otherwise what the file tells. */
