@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Entering Health takes 11 requests instead of 20** (#2360). The new
+  `GET /api/v1/health/summary` answers in one request what the page asked area by area, under each
+  area's own visibility and permission rules, so a household behind one address reaches the request
+  limit later and the area list no longer waits for the slowest of several answers. Like
+  `/health/vitals` it takes the readings of a period and the newest per type (`vitals_from`,
+  `vitals_to`, `vitals_latest`) instead of the whole history.
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,

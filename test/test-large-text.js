@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
 import { createPreferencesApp, PREFERENCES_PREFIX } from './preferences-app.js';
+import { DESKTOP, PHONE, elementOf, sheet } from './css-cascade.js';
 import { readFileSync } from './read-source.js';
 
 const actor = { userId: 1, role: 'member' };
@@ -174,4 +175,15 @@ test('an answer that arrives late does not bring a size back', async () => {
   // A refused save changes nothing.
   await assert.rejects(saveLargeText(true, async () => { throw new Error('no'); }));
   assert.ok(!big());
+});
+
+test('event dialog on a phone: an error does not pull the "To" label beside the start time (#4013)', () => {
+  const flow = (/** @type {string} */ attr, /** @type {any} */ env, more = '') => sheet('calendar.css').value(
+    elementOf(`<html${attr}><body><div class="cal-when form-field--error${more}"></div></body></html>`, '.cal-when'), 'grid-auto-flow', { env });
+  // Date and time stand below each other there, and the cell beside the time stays empty: `dense` fills it.
+  assert.equal(flow(' data-large-text', PHONE), 'row');
+  // Everywhere else the time still fills its place beside the date.
+  assert.equal(flow('', PHONE), 'row dense');
+  assert.equal(flow(' data-large-text', DESKTOP), 'row dense');
+  assert.equal(flow(' data-large-text', PHONE, ' cal-when--dates'), 'row dense');
 });
