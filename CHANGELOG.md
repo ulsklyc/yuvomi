@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are. A label
+  you change in Mealie counts once Mealie reports the recipe as changed.
 - **Import a bank export file into the budget** (#1000). "Import CSV" in the menu of the transaction
   list reads the file your bank exports, shows it before anything is saved, and lets you say which
   column is the date, the amount (or debit and credit) and the description. The mapping is remembered
