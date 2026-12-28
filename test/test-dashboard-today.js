@@ -2558,6 +2558,28 @@ for (const [clock, title] of [
   }));
 }
 
+/* Eigene Zeit neben Vorgabezeiten: die laufende geht vor, und eine, die schon
+ * vorbei ist, bleibt die letzte Auskunft, solange ihr Slot dauert. */
+for (const [day, clock, expected] of /** @type {[string, string, string | null][]} */ ([
+  ['early dinner', '16:50', 'Lunch'],
+  ['early dinner', '17:10', 'Dinner'],
+  ['early dinner', '17:40', 'Dinner'],
+  ['early dinner', '19:00', 'Dinner'],
+  ['early lunch', '11:20', 'Breakfast'],
+  ['early lunch', '11:45', 'Lunch'],
+  ['early lunch', '12:10', 'Dinner'],
+  ['late lunch', '20:00', null],
+])) {
+  test(`#2676: eigene Zeit neben Vorgabezeiten (${day}, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', () => {
+    const todayMeals = {
+      'early dinner': [{ id: 1, meal_type: 'lunch', title: 'Lunch' }, { id: 2, meal_type: 'dinner', title: 'Dinner', start_time: '17:00' }],
+      'early lunch': [{ id: 1, meal_type: 'breakfast', title: 'Breakfast' }, { id: 2, meal_type: 'lunch', title: 'Lunch', start_time: '11:30' }, { id: 3, meal_type: 'dinner', title: 'Dinner' }],
+      'late lunch': [{ id: 1, meal_type: 'lunch', title: 'Lunch', start_time: '14:00' }],
+    }[day];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title ?? null, expected);
+  }));
+}
+
 test('#2676: die Zeile an der Wand bleibt bis zum Ende der Mahlzeit und bis zur naechsten in echter Zeit', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   // Mittagessen 14:00-15:45, Snack 15:00: die Suppe bleibt bis 15:45.
   const meals = [

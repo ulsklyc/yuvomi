@@ -112,8 +112,9 @@ const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 
 // Pick the meal relevant to the current time of day (matches greeting thresholds:
 // morning → from the first, afternoon → from noon, evening → from 18:00), by the
-// real start of each meal (#2676). A meal with its own time counts as long as it
-// is not over. Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
+// real start of each meal (#2676). A meal without an own time counts for its period,
+// but no longer than until one with an own time starts; one with an own time counts
+// until its end, and as the last one of the day as long as its slot lasts. Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit
 // an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
@@ -125,12 +126,18 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
 
   const { hour: h, minute } = nowFields();
   const targetType: MealType = h < 12 ? 'breakfast' : h < 18 ? 'lunch' : 'dinner';
-  const from = h < 12 ? 0 : h < 18 ? 12 * 60 : 18 * 60;
+  const now = h * 60 + minute;
+  const periodEnd = (start: number) => (start < 12 * 60 ? 12 : start < 18 * 60 ? 18 : 24) * 60;
 
   const day = list.filter((m) => m.meal_type in MEAL_DEFAULT_TIMES).sort(compareMealsByTime);
-  const inPeriod = (m: OverviewMeal) => mealTime(m).startMinute >= from;
-  const found = day.find((m) => (mealTime(m).own ? mealTime(m).endMinute > h * 60 + minute : inPeriod(m)))
-    ?? day.find(inPeriod);
+  const ownStarts = day.filter((m) => mealTime(m).own).map((m) => mealTime(m).startMinute);
+  const until = (m: OverviewMeal) => {
+    const { own, startMinute, endMinute } = mealTime(m);
+    return own ? endMinute : Math.min(periodEnd(startMinute), ...ownStarts.filter((start) => start > startMinute));
+  };
+  const slotLasts = (m: OverviewMeal) =>
+    now < periodEnd(Math.max(mealTime(m).startMinute, mealTime({ meal_type: m.meal_type }).startMinute));
+  const found = day.find((m) => until(m) > now) ?? day.findLast(slotLasts);
   return found ? { meal: found, mealType: found.meal_type } : { meal: null, mealType: targetType };
 }
 

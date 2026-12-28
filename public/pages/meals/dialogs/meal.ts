@@ -88,7 +88,7 @@ export function openMealModal(opts: MealModalOptions) {
     initialFocus: isEdit ? 'edit' : 'first-field',
     onSave(panel) {
       wireMealTypeChips(panel);
-      wireMealTimeFields(panel, meal);
+      const showTimeForScope = wireMealTimeFields(panel, meal);
       // Zutaten
       const ingList   = panel.querySelector('#ingredient-list');
       const addIngBtn = panel.querySelector('#add-ingredient-btn');
@@ -291,6 +291,7 @@ export function openMealModal(opts: MealModalOptions) {
       editScopeSelect?.addEventListener('change', () => {
         repeatUntilGroup.hidden = editScopeSelect.value !== 'series';
         showCookForScope(panel, meal);
+        showTimeForScope();
       });
 
       wireCookPicker(panel);

@@ -14,7 +14,7 @@ const MONDAY = '2026-10-05';
 /** @typedef {{ field: (selector: string) => any, type: (key: string) => void }} Dialog */
 const plain = mealRow({ id: 1, date: MONDAY, start_time: null, duration_minutes: null });
 const own = mealRow({ id: 2, date: MONDAY, start_time: '14:00', duration_minutes: 45 });
-const series = mealRow({ ...own, recurrence_template_id: 4 });
+const series = mealRow({ ...own, recurrence_template_id: 4, recurrence_start_time: '14:00', recurrence_duration_minutes: 45 });
 
 /** Opens the dialog, runs `act`, saves and returns the body of the meal request. */
 async function saved(/** @type {any} */ meal, /** @type {(dialog: Dialog) => void} */ act = () => {}) {
@@ -87,8 +87,39 @@ test('an invalid time or duration is not sent', async () => {
   }
 });
 
+const wholeSeries = (/** @type {Dialog['field']} */ field) => {
+  field('#modal-edit-scope').value = 'series';
+  field('#modal-edit-scope').dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+test('"whole series" shows and compares the time of the series, not the one of this meal', async () => {
+  // This week has its own time, the series has none.
+  const week = mealRow({ ...series, recurrence_start_time: null, recurrence_duration_minutes: null });
+  /** @type {string[]} */
+  let shown = [];
+  const untouched = await saved(week, (dialog) => { wholeSeries(dialog.field); shown = fields(dialog); });
+  assert.match(shown[0], /12:30/);
+  assert.equal(shown[1], '30');
+  assert.ok(!('start_time' in untouched) && !('duration_minutes' in untouched), JSON.stringify(untouched));
+  const set = await saved(week, (dialog) => { wholeSeries(dialog.field); dialog.field('#modal-start-time').value = '14:00'; });
+  assert.equal(set.start_time, '14:00', 'the time of this week, chosen for the series');
+  const before = await saved(week, (dialog) => { dialog.field('#modal-start-time').value = '15:00'; wholeSeries(dialog.field); });
+  assert.equal(before.start_time, '15:00', 'an entered time survives the change of scope');
+
+  // The series has a time, this week was cleared.
+  const cleared = mealRow({ ...plain, recurrence_template_id: 4, recurrence_start_time: '19:00', recurrence_duration_minutes: 60 });
+  const reset = await saved(cleared, (dialog) => {
+    wholeSeries(dialog.field);
+    shown = fields(dialog);
+    dialog.field('#modal-start-time').value = '';
+  });
+  assert.deepEqual(shown, ['19:00', '60']);
+  assert.equal(reset.start_time, null);
+  assert.ok(!('duration_minutes' in reset));
+});
+
 test('a series edit carries the time only when it was changed', async () => {
-  const series_ = (/** @type {Dialog} */ { field }) => { field('#modal-edit-scope').value = 'series'; };
+  const series_ = (/** @type {Dialog} */ { field }) => wholeSeries(field);
   const untouched = await saved(series, series_);
   assert.ok(untouched && !('start_time' in untouched) && !('duration_minutes' in untouched), JSON.stringify(untouched));
   const changed = await saved(series, (dialog) => { series_(dialog); dialog.field('#modal-start-time').value = '15:00'; });

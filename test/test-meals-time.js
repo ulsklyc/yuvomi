@@ -106,6 +106,15 @@ test('a weekly series hands its time to every meal it creates', async () => {
   assert.deepEqual(times(next), ['14:00', 45]);
 });
 
+test('an answer names the time of the series next to the one of the meal', async () => {
+  const meal = await create({ date: '2026-08-03', repeat_weekly: true, start_time: '19:00', duration_minutes: 60 });
+  const single = (await call('PUT', `/${meal.id}`, { start_time: null })).body.data;
+  const listed = (await call('GET', '/?week=2026-08-03')).body.data.find((/** @type {any} */ m) => m.id === meal.id);
+  for (const row of [single, listed]) {
+    assert.deepEqual([...times(row), row.recurrence_start_time, row.recurrence_duration_minutes], [null, 60, '19:00', 60]);
+  }
+});
+
 test('a series edit without the fields keeps each meal its time; with them all meals and later ones get it', async () => {
   const first = await create({ date: '2026-08-03', repeat_weekly: true });
   const secondWeek = async (/** @type {string} */ day) => (await call('GET', `/?week=${day}`)).body.data

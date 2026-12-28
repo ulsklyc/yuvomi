@@ -15,7 +15,7 @@ import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
 import { selectedCookId } from './meal-cook.ts';
-import { readMealTime } from './meal-time.ts';
+import { readMealTime, storedMealTime } from './meal-time.ts';
 import type { ModalContext } from '../types.ts';
 
 /**
@@ -65,7 +65,8 @@ export async function saveModal(overlay: HTMLElement) {
   const dateValid = Boolean(date) && isDateInputValid(dateRaw);
   const untilInvalid = Boolean(repeatUntilRaw) && (!repeat_until || !isDateInputValid(repeatUntilRaw));
   const editedMeal = state.modal?.mode === 'edit' ? state.modal.meal : null;
-  const { invalid: timeInvalid, ...time } = readMealTime(overlay, editedMeal, meal_type);
+  const storedTime = storedMealTime(overlay, editedMeal);
+  const { invalid: timeInvalid, ...time } = readMealTime(overlay, storedTime, meal_type);
   if (reportFieldErrors([
     !title && [overlay.querySelector('#modal-title'), t('common.nameRequired')],
     !dateValid && [overlay.querySelector('#modal-date'), t('calendar.invalidDate')],
@@ -100,7 +101,7 @@ export async function saveModal(overlay: HTMLElement) {
         if (state.modal!.cookTouched) seriesBody.cook_user_id = cook_user_id;
         // Like the cook: only a time changed in this dialog reaches the series (#2676).
         for (const key of ['start_time', 'duration_minutes'] as const) {
-          if (time[key] !== (meal[key] ?? null)) seriesBody[key] = time[key];
+          if (time[key] !== storedTime[key]) seriesBody[key] = time[key];
         }
         await api.put(`/meals/${meal.id}?scope=series`, seriesBody);
       } else {

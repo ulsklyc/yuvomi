@@ -161,7 +161,8 @@ function loadMealWithIngredients(id) {
   const meal = db.get().prepare(`
     SELECT m.*, u.display_name AS creator_name, u.avatar_color AS creator_color,
            mrt.end_date AS recurrence_end_date,
-           mrt.cook_user_id AS recurrence_cook_user_id,${MEAL_COOK_COLUMNS_SQL}
+           mrt.cook_user_id AS recurrence_cook_user_id,
+           mrt.start_time AS recurrence_start_time, mrt.duration_minutes AS recurrence_duration_minutes,${MEAL_COOK_COLUMNS_SQL}
     FROM meals m
     LEFT JOIN users u ON u.id = m.created_by
     ${MEAL_COOK_JOIN_SQL}
@@ -368,7 +369,8 @@ router.get('/', validateRequest(), (req, res) => {
   const meals = db.get().prepare(`
     SELECT m.*, u.display_name AS creator_name, u.avatar_color AS creator_color,
            mrt.end_date AS recurrence_end_date,
-         mrt.cook_user_id AS recurrence_cook_user_id,${MEAL_COOK_COLUMNS_SQL},
+         mrt.cook_user_id AS recurrence_cook_user_id,
+           mrt.start_time AS recurrence_start_time, mrt.duration_minutes AS recurrence_duration_minutes,${MEAL_COOK_COLUMNS_SQL},
            -- Hat das verknuepfte Rezept ein Bild (#1059)? Der Planer stellt
            -- damit den Platzhalter ODER das Vorschaubild, ohne je Karte
            -- nachzufragen - und ohne einen Request, der fuer ein bildloses
