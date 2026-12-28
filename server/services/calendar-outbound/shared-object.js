@@ -17,7 +17,7 @@ import { sameObjectAddress } from '../../utils/caldav-client.js';
  * @typedef {{ id?: number, external_source?: string|null, external_calendar_id?: string|null, external_object_url?: string|null, caldav_account_id?: number|null, calendar_ref_id?: number|null }} ObjectMember
  */
 
-export const OBJECT_SOURCES = ['caldav', 'apple'];
+const OBJECT_SOURCES = ['caldav', 'apple'];
 
 /** The UID of the series an occurrence row was split off from, or null. */
 function seriesUidOf(/** @type {string|null|undefined} */ uid) {
@@ -26,18 +26,6 @@ function seriesUidOf(/** @type {string|null|undefined} */ uid) {
 }
 
 const isOccurrenceOf = (/** @type {string} */ uid, /** @type {string} */ seriesUid) => uid.startsWith(`${seriesUid}::`);
-
-/**
- * Do two rows with related UIDs live in one object? The addresses decide; where
- * one of them has none yet, the calendar stands in.
- * @param {ObjectMember} a
- * @param {ObjectMember} b
- */
-export function sameObject(a, b) {
-  const [left, right] = [a.external_object_url, b.external_object_url];
-  if (left && right) return left === right || sameObjectAddress(left, right);
-  return a.calendar_ref_id == null || b.calendar_ref_id == null || a.calendar_ref_id === b.calendar_ref_id;
-}
 
 /**
  * The other rows of the object this row lives in.
@@ -52,6 +40,7 @@ export function sameObject(a, b) {
 export function rowsOfSameObject(conn, event) {
   const uid = event.external_calendar_id;
   if (!uid || !OBJECT_SOURCES.includes(event.external_source ?? '')) return [];
+  const url = event.external_object_url || null;
   const candidates = /** @type {ObjectRow[]} */ (conn.prepare(`
     SELECT *, external_calendar_id AS uid, external_object_url AS url
     FROM calendar_events
@@ -64,7 +53,10 @@ export function rowsOfSameObject(conn, event) {
     source: event.external_source, accountId: event.caldav_account_id ?? null, id: event.id ?? 0,
     uid, series: seriesUidOf(uid),
   }));
-  return candidates.filter((row) => sameObject(event, row));
+  return candidates.filter((row) => {
+    if (url && row.url) return row.url === url || sameObjectAddress(row.url, url);
+    return event.calendar_ref_id == null || row.calendar_ref_id == null || row.calendar_ref_id === event.calendar_ref_id;
+  });
 }
 
 /**

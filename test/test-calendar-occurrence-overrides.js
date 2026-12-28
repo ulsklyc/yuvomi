@@ -778,6 +778,18 @@ test('occurrence mutation rejects a merged interval whose end precedes its start
   `).get(seriesId).count, 0);
 });
 
+test('an occurrence takes the ends POST /calendar takes: a day without a time, compared on the household clock (#4051)', () => {
+  const database = createDatabase();
+  const seriesId = Number(insertSeries(database, {
+    start_datetime: '2026-10-31T12:00', end_datetime: '2026-10-31T13:00', recurrence_rule: 'FREQ=DAILY',
+  }));
+  const write = (/** @type {Record<string, unknown>} */ changes) => upsertOccurrenceOverride(database, /** @type {any} */ ({
+    seriesId, recurrenceId: '2026-11-02T12:00:00', actorId: 1, changes,
+  }));
+  assert.doesNotThrow(() => write({ end_datetime: '2026-11-02' }));
+  assert.throws(() => write({ end_datetime: '2026-11-01' }), { code: 'invalid_occurrence_interval' });
+});
+
 test('resolved occurrence fields inherit unless their closed marker overrides them', () => {
   const database = createDatabase();
   const master = series({
