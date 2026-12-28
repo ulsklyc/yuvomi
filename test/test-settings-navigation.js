@@ -4812,3 +4812,171 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+test('#2359: loadSettingsSection deduplicates imports and retries after rejection', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.loadSettingsSection, 'function', 'registry must export loadSettingsSection');
+  let calls = 0;
+  let shouldFail = true;
+  const fakeModule = { render: () => {} };
+  /** @type {any} */
+  const section = {
+    id: 'test-warm-section',
+    sheetId: 'test-warm-sheet',
+    scope: 'mine',
+    adminOnly: false,
+    loader: () => {
+      calls += 1;
+      if (shouldFail) return Promise.reject(new Error('transient network error'));
+      return Promise.resolve(fakeModule);
+    },
+  };
+  await assert.rejects(() => registry.loadSettingsSection(section), /transient network error/);
+  assert.equal(calls, 1);
+
+  shouldFail = false;
+  const [first, second] = await Promise.all([
+    registry.loadSettingsSection(section),
+    registry.loadSettingsSection(section),
+  ]);
+  assert.equal(first, fakeModule);
+  assert.equal(second, fakeModule);
+  assert.equal(calls, 2, 'concurrent calls share one import after retry');
+
+  const third = await registry.loadSettingsSection(section);
+  assert.equal(third, fakeModule);
+  assert.equal(calls, 2, 'resolved import stays cached');
+});
+
+test('#2359: warmSettingsLeaf only warms visible sections for the user and swallows failures', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.warmSettingsLeaf, 'function', 'registry must export warmSettingsLeaf');
+  const mineEntry = '/api/v1/modules/assets/warm-test/mine.js';
+  registry.setExtensionSettingsModules([{
+    id: 'warm-test',
+    name: 'Warm test',
+    enabled: true,
+    status: 'enabled',
+    settings: { entry: mineEntry, sections: ['mine', 'household'] },
+  }]);
+  try {
+    const memberLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', member);
+    const adminLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', admin);
+    assert.equal(registry.settingsSheetSections(memberLeaf, member).length, 1);
+    assert.equal(registry.settingsSheetSections(adminLeaf, admin).length, 2);
+
+    // Speculative warm-up must never reject or throw for missing leaves or unreachable dynamic imports.
+    await assert.doesNotReject(async () => {
+      registry.warmSettingsLeaf('extension-warm-test', member);
+      registry.warmSettingsLeaf('does-not-exist', member);
+      registry.warmSettingsLeaf(null, member);
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  } finally {
+    registry.setExtensionSettingsModules([]);
+  }
+});
+
+test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
+  const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
+  let unrelatedStyleReads = 0;
+  let printRulesWalked = 0;
+  /**
+   * @param {Array<[string, string]>} entries
+   * @param {(() => void)} [onRead]
+   */
+  const makeStyle = (entries, onRead) => {
+    const map = new Map(entries);
+    /** @type {Record<string | number | symbol, any>} */
+    const obj = {
+      get length() { onRead?.(); return entries.length; },
+      /** @param {string} k */
+      getPropertyValue: (k) => map.get(k) ?? '',
+    };
+    entries.forEach(([k], i) => { obj[i] = k; });
+    obj[Symbol.iterator] = function* () { onRead?.(); for (const [k] of entries) yield k; };
+    return obj;
+  };
+  const fakeDoc = {
+    styleSheets: [{
+      ownerNode: null,
+      cssRules: [
+        { selectorText: '.unrelated-card', style: makeStyle([['--card-pad', '1rem']], () => { unrelatedStyleReads += 1; }) },
+        { selectorText: ':root', style: makeStyle([['--module-tasks', '#123456']]) },
+        {
+          conditionText: 'print',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#999999']]) }]; },
+        },
+        {
+          conditionText: 'screen',
+          cssRules: [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#654321']]) }],
+        },
+        {
+          conditionText: '(max-width: 639px)',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: ':root', style: makeStyle([['--module-tasks', '#000000']]) }]; },
+        },
+      ],
+    }],
+  };
+  const maps = readThemeDeclarations(/** @type {any} */ (fakeDoc));
+  assert.equal(maps.light.get('--module-tasks'), '#123456');
+  assert.equal(maps.dark.get('--module-tasks'), '#654321');
+  assert.equal(unrelatedStyleReads, 0, 'unrelated rules must not enumerate style declarations');
+  assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
+});
+
+test('#2359: the color pickers of a module are built when it opens, and only once', async () => {
+  const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
+  await withStage({}, async ({ doc }) => {
+    const root = /** @type {any} */ (doc.createElement('main'));
+    doc.body.append(root);
+    draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
+    bindModuleColors(root);
+    const toggle = root.querySelector('#module-color-tasks-toggle');
+    const panel = root.querySelector('#module-color-tasks-panel');
+    assert.ok(!panel.querySelector('#module-color-tasks-light'), 'closed: nothing is built');
+    toggle.click();
+    const light = panel.querySelector('#module-color-tasks-light');
+    assert.equal(light.value ?? light.getAttribute('value'), '#B91C1C', 'the saved tone');
+    toggle.click();
+    toggle.click();
+    assert.ok(panel.querySelector('#module-color-tasks-light') === light, 'opened again: the same picker');
+  });
+});
+
+test('#2359: later sections wait a frame only in a drill-down that is on screen', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  const { renderLeafContent } = await import('../public/settings/shell/leaf.ts');
+  // The entry cannot be imported here: every section that starts ends in its own error state.
+  registry.setExtensionSettingsModules([{ id: 'late-test', name: 'Late', enabled: true, status: 'enabled', settings: { entry: '/api/v1/modules/assets/late-test/s.js', sections: ['mine', 'household'] } }]);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, drill, visibility, search, expected] of /** @type {Array<[string, boolean, string, string, number]>} */ ([
+      ['drill-down', true, 'visible', '', 1],
+      ['any other way in', false, 'visible', '', 2],
+      ['a tab in the background', true, 'hidden', '', 2],
+      ['a deep link', true, 'visible', 'section=x', 2],
+    ])) {
+      /** @type {Function[]} */
+      const frames = [];
+      await withStage({ globals: { requestAnimationFrame: (/** @type {Function} */ fn) => frames.push(fn) } }, async ({ doc }) => {
+        Object.defineProperty(doc, 'visibilityState', { value: visibility, configurable: true });
+        const content = /** @type {any} */ (doc.createElement('main'));
+        doc.body.append(content);
+        const leaf = registry.findSettingsLeaf('/settings/modules/ext/late-test', admin);
+        const domain = registry.SETTINGS_DOMAINS.find((entry) => entry.id === leaf?.domainId);
+        const done = renderLeafContent(content, /** @type {any} */ (leaf), /** @type {any} */ (domain), admin, new URLSearchParams(search), drill ? { onFirstSection() {} } : {});
+        await settle(30);
+        const started = () => [...content.querySelectorAll('.settings-sheet-section')].filter((/** @type {any} */ host) => host.querySelector('button')).length;
+        assert.equal(started(), expected, name);
+        for (const frame of frames) frame();
+        await done;
+        assert.equal(started(), 2, `${name}: all sections in the end`);
+      });
+    }
+  } finally {
+    console.error = quiet;
+    registry.setExtensionSettingsModules([]);
+  }
+});
