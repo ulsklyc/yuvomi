@@ -157,11 +157,9 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const holdsDate = (cells: string[]) => cells.some((c) => isDate(c.trim()));
   const endsEmpty = (cells: string[]) => !cells[cells.length - 1].trim();
   const rowsEndEmpty = records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells));
-  // The same rows with or without that last separator: bookings above the first usual one count too.
-  const isBooking = (cells: string[]) => holdsDate(cells)
-    && ((cells.length === width - 1 && rowsEndEmpty) || (cells.length === width + 1 && endsEmpty(cells)));
-  if (holdsDate(records[at].cells)) while (at > 0 && isBooking(records[at - 1].cells)) at -= 1;
-  let header = records[at].cells.slice(0, width);
+  let header = records[at].cells;
+  // Bookings above the first usual row stay in, whatever their width: mapRows() reads or reports them.
+  if (holdsDate(header)) while (at > 0 && records[at - 1].cells.length > 1 && holdsDate(records[at - 1].cells)) at -= 1;
   // Only a transaction can have its header above it; anything else there is preamble.
   const above = holdsDate(header) ? records[at - 1]?.cells : undefined;
   if (above?.length === width - 1 && rowsEndEmpty) {
@@ -172,9 +170,11 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
     at -= 1;
   }
   const headerless = holdsDate(header);
+  // The empty field after a last separator is no column when other bookings end without it.
+  const someEndShort = rowsEndEmpty && records.some((r) => r.cells.length === width - 1 && holdsDate(r.cells));
   return {
     delimiter,
-    header: header.map((c) => (headerless ? '' : c.trim())),
+    header: headerless ? Array(someEndShort ? width - 1 : width).fill('') : header.map((c) => c.trim()),
     rowWidth: width,
     records: records.slice(headerless ? at : at + 1),
   };

@@ -265,6 +265,19 @@ test('a table whose rows end in a separator only sometimes keeps the bookings ab
   assert.deepEqual([rows.length + failed.length, failed.map((f) => f.title)], [6, ['Shop 1', 'Shop 2']]);
 });
 
+test('no booking above the first usual row goes missing, whatever its width', () => {
+  for (const [name, lines] of /** @type {[string, string[]][]} */ ([
+    ['a filled extra column', ['Date;Text;Amount;Note', '2026-01-01;Shop 1;-1.00;', '2026-01-02;Shop 2;-2.00;gift', '2026-01-03;Shop 3;-3.00', '2026-01-04;Shop 4;-4.00', '2026-01-05;Shop 5;-5.00', '2026-01-06;Shop 6;-6.00']],
+    ['a separator too many in the text', ['Date;Text;Amount', '2026-01-01;Shop; 1;-1.00;', '2026-01-02;Shop 2;-2.00;', '2026-01-03;Shop 3;-3.00;', '2026-01-04;Shop 4;-4.00;', '2026-01-05;Shop 5;-5.00;']],
+    ['a short first row, no header', ['2026-01-01;Shop 1', '2026-01-02;Shop 2;-2.00', '2026-01-03;Shop 3;-3.00', '2026-01-04;Shop 4;-4.00', '2026-01-05;Shop 5;-5.00']],
+  ])) {
+    const table = readTable(lines.join('\n'), ';');
+    const { rows, failed } = mapRows(table, { ...picked(table), date: 0, title: 1, amount: 2, decimal: '.' }, none, 'EUR');
+    assert.equal(rows.length + failed.length, lines.filter((l) => l.startsWith('2026')).length, name);
+    assert.ok(rows.length >= 3 && failed.every((f) => f.problem === 'columns'), name);
+  }
+});
+
 test('a stray comma is not hidden by the empty field it pushes past the last column', () => {
   const table = readTable('Date,Text,Amount,Note\n2026-01-01,a,1.00,\n2026-01-02,b, 5,2.00,\n2026-01-03,c,3.00,\n');
   const { rows, failed } = mapRows(table, { ...guessMapping(table), title: 1, amount: 2, decimal: '.', identity: [1] }, none, 'EUR');
