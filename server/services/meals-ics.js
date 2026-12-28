@@ -69,8 +69,9 @@ function plannedMeals(conn, from, to) {
 
   const stored = rows.map((/** @type {any} */ meal) => ({
     ...meal,
-    uid: meal.recurrence_template_id
-      ? uidOfSeries(meal.recurrence_template_id, meal.date)
+    // By the day the series planned, so a moved week stays the same entry (#4101).
+    uid: meal.recurrence_template_id && meal.recurrence_date
+      ? uidOfSeries(meal.recurrence_template_id, meal.recurrence_date)
       : `meal-${meal.id}@yuvomi`,
     ingredients: ownIngredients.all(meal.id),
   }));

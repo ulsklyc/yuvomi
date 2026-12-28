@@ -940,6 +940,7 @@ misc category") — the route had drifted to defaulting to the *first* category 
 | recipe_url | TEXT | nullable, URL to recipe |
 | recipe_id | INTEGER | FK → Recipes (ON DELETE SET NULL), nullable |
 | recurrence_template_id | INTEGER | FK → Meal Recurrence Templates (ON DELETE SET NULL), nullable |
+| recurrence_date | TEXT | nullable - the day the series planned this meal for (migration 328, #4101); a move changes `date` only. Partial UNIQUE index (recurrence_template_id, recurrence_date). It carries the UID of the feed entry; rows from before start with the day they were on |
 | cook_user_id | INTEGER | FK → Users (ON DELETE SET NULL), nullable - the member who cooks this meal; NULL means nobody is set (migration 235, #1679) |
 | start_time | TEXT | nullable - own start time `HH:MM` in household time (migration 319, #2676); NULL means the default of the meal type (`public/shared/meal-time.ts`) |
 | duration_minutes | INTEGER | nullable, 1-1440 - own duration (migration 319, #2676); NULL means 30 |
@@ -1012,8 +1013,8 @@ the module off for the household leaves it open (DECISIONS.md entry 11). As with
   (`visible_meal_types`) are left out.
 - **Weekly meals** are included before anybody opens their week, without writing rows.
 - **UID:** `meal-<id>`, and for an occurrence of a weekly series `meal-series-<series>-<date>`, the
-  same before and after its row exists. Moving such an occurrence to another day therefore replaces
-  its entry.
+  same before and after its row exists. `<date>` is the day the series planned it for
+  (`meals.recurrence_date`, #4101), so an occurrence moved to another day keeps its entry.
 
 ### Recipes
 Reusable recipe cards that can be pre-filled into meal slots.

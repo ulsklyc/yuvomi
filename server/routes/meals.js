@@ -182,10 +182,13 @@ function loadMealWithIngredients(id) {
 function deleteMealOccurrence(meal, actorId) {
   if (!meal) return;
   if (meal.recurrence_template_id) {
-    db.get().prepare(`
+    const skipDay = db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, actorId);
+    `);
+    skipDay.run(meal.recurrence_template_id, meal.date, actorId);
+    // The day the series had for it as well, or a moved meal comes back there (#4101).
+    if (meal.recurrence_date) skipDay.run(meal.recurrence_template_id, meal.recurrence_date, actorId);
   }
   db.get().prepare('DELETE FROM meals WHERE id = ?').run(meal.id);
 }
@@ -251,8 +254,8 @@ function materializeRecurringMeals(from, to) {
     // `cookForNewOccurrence()` fragt dasselbe Praedikat wie die Schreibrouten;
     // die Vorlage selbst und die schon bestehenden Mahlzeiten bleiben unberuehrt.
     const insertMeal = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const ingredientsByTemplate = new Map();
@@ -270,6 +273,7 @@ function materializeRecurringMeals(from, to) {
         template.recipe_url,
         template.recipe_id,
         template.id,
+        date,
         cookByTemplate.get(template.id),
         template.start_time,
         template.duration_minutes,
@@ -502,9 +506,9 @@ router.post('/', validateRequest(), (req, res) => {
     }
 
     const result = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, vCook.value, startTime, duration, req.authUserId || req.session.userId);
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, recurrenceTemplateId ? vDate.value : null, vCook.value, startTime, duration, req.authUserId || req.session.userId);
 
     const mealId = result.lastInsertRowid;
 

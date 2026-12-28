@@ -52,16 +52,18 @@ function pendingOccurrences(conn, from, to) {
     FROM meal_recurrence_exceptions
     WHERE template_id = ? AND date = ?
   `);
+  // The second half: the meal of this day may stand on another one. The exception
+  // of a move goes when the end of the series is drawn in front of it (#4101).
   const hasMeal = conn.prepare(`
     SELECT 1
     FROM meals
-    WHERE recurrence_template_id = ? AND date = ?
+    WHERE recurrence_template_id = ? AND (date = ? OR recurrence_date = ?)
   `);
   const pending = [];
   for (const template of templates) {
     if (!VALID_WEEKDAYS.includes(template.weekday)) continue;
     for (const date of datesForTemplateInRange(template, from, to)) {
-      if (hasException.get(template.id, date) || hasMeal.get(template.id, date)) continue;
+      if (hasException.get(template.id, date) || hasMeal.get(template.id, date, date)) continue;
       pending.push({ template, date });
     }
   }
