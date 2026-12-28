@@ -4133,6 +4133,8 @@
         "logTitle": "Noter {{name}} comme consommé",
         "logPortionsLabel": "Portions consommées",
         "logPersonLabel": "Pour qui",
+        "logPersonSelf": "Moi",
+        "logPeopleLoadError": "Impossible de charger les personnes pour lesquelles vous pouvez noter. Cette entrée sera enregistrée pour vous.",
         "logPortionsInvalid": "Saisissez de 0,01 à 99 portions.",
         "logSuccess": "{{name}} noté comme consommé",
         "logNeedsServings": "Modifiez d’abord la recette et indiquez le nombre de portions.",

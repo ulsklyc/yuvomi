@@ -4133,6 +4133,8 @@
         "logTitle": "Logga {{name}} som ätet",
         "logPortionsLabel": "Ätna portioner",
         "logPersonLabel": "För vem",
+        "logPersonSelf": "Jag",
+        "logPeopleLoadError": "Det gick inte att läsa in vilka du kan logga åt. Den här posten loggas åt dig.",
         "logPortionsInvalid": "Ange 0,01 till 99 portioner.",
         "logSuccess": "{{name}} loggat som ätet",
         "logNeedsServings": "Redigera receptet först och ange hur många portioner det ger.",
