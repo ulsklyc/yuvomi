@@ -171,6 +171,10 @@ test('Rechte: folgt dem Schreibrecht am Kalender, nicht dem Recht am Original', 
   const foreign = { ...OCCURRENCE, assigned_users: [] };
   const writer = await detailOf(foreign, { modules: { calendar: 'write' }, capabilities });
   assert.equal(mayChangeEvent(/** @type {any} */ (foreign)), false, 'das Original ist gesperrt');
+  // Zugewiesen gibt das Recht, nur im fremden Geburtstag genannt nicht (#2233) - wie am Server.
+  const named = { ...foreign, assigned_to: ME, assigned_users: [{ id: ME }] };
+  assert.equal(mayChangeEvent(/** @type {any} */ (named)), true);
+  assert.equal(mayChangeEvent(/** @type {any} */ ({ ...named, named_in_birthday: true })), false);
   assert.ok(writer.action, 'wer schreiben darf, darf duplizieren');
   assert.equal(writer.action.more, true, 'seltene Handlung: wie bei Rezepten im Mehr-Menue');
   // Nur-lesen-Mitglied und Wandtablett (dessen Rechte stehen auf read).
