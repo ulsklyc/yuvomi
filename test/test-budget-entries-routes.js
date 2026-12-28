@@ -609,6 +609,31 @@ test('PUT /:id: bei einer verteilten Serie zaehlt der volle Betrag, nicht der Mo
   assert.equal(paid(changed.pid), 100, 'aus 1200 wurden 100, auch wenn das der Monatsanteil war');
 });
 
+test('PUT /:id: nach dem Ende der Verteilung zaehlt der Betrag der Buchung, nicht der alte volle (#4045)', async () => {
+  // 1200 EUR Rate, gebucht als 1320 auf einem Dollar-Konto. Erst verteilt, dann ueber
+  // "alle kuenftigen" nicht mehr: die vergangene Buchung behaelt den Monatsanteil 110.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'USD', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 1200, total: 5000, date: '2020-05-20', currency: 'EUR' });
+  db.prepare('UPDATE budget_entries SET amount = -1320, account_id = ? WHERE id = ?').run(account, eid);
+  const paid = () => db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount;
+  const row = () => db.prepare('SELECT amount, recurrence_virtual AS spread FROM budget_entries WHERE id = ?').get(eid);
+  const yearly = { is_recurring: true, recurrence_interval: 'yearly' };
+
+  assert.equal((await call('PUT', `/${eid}`, { body: { ...yearly, recurrence_virtual: true } })).status, 200);
+  assert.deepEqual({ ...row() }, { amount: -110, spread: 1 });
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1320, title: 'nur der Titel' } })).status, 200);
+  assert.equal(paid(), 1200, 'verteilt: der volle Betrag blieb gleich');
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1430 } })).status, 200);
+  assert.equal(paid(), 1300, 'verteilt und geaendert: 1430 zum gebuchten Kurs 1,1');
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1320 } })).status, 200);
+
+  assert.equal((await call('PUT', `/${eid}/series`, { body: { recurrence_interval: 'yearly', recurrence_virtual: false } })).status, 200);
+  assert.deepEqual({ ...row() }, { amount: -110, spread: 0 });
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -110, title: 'wieder nur der Titel' } })).status, 200);
+  assert.equal(paid(), 1200, 'die Rate bleibt stehen');
+});
+
 test('PUT /:id: Rate eines aufgenommenen Kredits bleibt korrigierbar (#859)', async () => {
   // Der gemeldete Bug: Seit die Richtung existiert (#638), bucht eine Rate auf einen
   // aufgenommenen Kredit als Ausgabe - also negativ. Die alte Prüfung "muss Einkommen
