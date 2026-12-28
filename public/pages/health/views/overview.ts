@@ -62,10 +62,10 @@ async function mountOverview() {
         : overview.meId);
     if (person) {
       overview.personId = person;
-      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead())]);
+      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead)]);
     } else {
       await loadHealthMembers(overview, healthState.healthUser);
-      await loadOverview(entryRead());
+      await loadOverview(entryRead);
     }
     overview.error = false;
   } catch (err) {
@@ -81,9 +81,11 @@ function entryRead(): AreaRead {
   return readSummary(loadHealthSummary(overview.personId, { fresh: true }));
 }
 
-async function loadOverview(read: AreaRead = readRoute) {
+async function loadOverview(source: () => AreaRead = () => readRoute) {
   const startedAt = Date.now();
   const scheduleLoad = beginLoad('medSchedules');
+  // After the two lines above: the summary request leaves here.
+  const read = source();
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
   // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
