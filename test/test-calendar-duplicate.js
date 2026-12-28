@@ -135,6 +135,18 @@ test('das Formular ist ein neuer Termin mit den Werten des Vorkommens', async ()
   assert.match(html, /<option value="assignees" selected/);
 });
 
+test('a yearly day: the form starts from the title without the years of this one day (#3789)', async () => {
+  const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
+  const shown = localizeBirthdayEvent({ ...OCCURRENCE, all_day: 1, start_datetime: '2026-10-09', end_datetime: null, birthday_name: 'Wedding', birthday_date: '2016-10-09', birthday_event_kind: 'anniversary' });
+  assert.match(shown.title, /TitleYears/, 'on the day itself the count is shown');
+  const edit = String(calendar.buildEventModalContent(/** @type {any} */ ({ mode: 'edit', event: shown })));
+  for (const html of [edit, (await duplicate(shown)).content]) {
+    const title = String(fieldValue(html, 'modal-title'));
+    assert.match(title, /anniversaryCalendarEventTitle/);
+    assert.doesNotMatch(title, /Years/, 'saving stores this title for every year');
+  }
+});
+
 test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   /** @type {string | null} */
   let rule = 'unset';

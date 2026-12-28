@@ -25,6 +25,7 @@ import {
   withoutFollowMarker,
   assignBirthdayEvent,
 } from '../services/birthdays.js';
+import { isBirthdayKind, normalizeYearlyDayKind } from '../../public/shared/yearly-day-kinds.ts';
 
 const router = express.Router();
 router.use('/feed', birthdayFeedRouter);
@@ -283,12 +284,25 @@ function sortHydrated(rows) {
  * Linking by hand never copies or follows a date: only the import sets
  * `date_follows_contact` (#2124).
  */
-function checkContactLink(req, raw, existing = null) {
+/**
+ * @param {any} req
+ * @param {any} raw
+ * @param {any} [existing]
+ * @param {any} [kind]
+ */
+function checkContactLink(req, raw, existing = null, kind = existing?.kind ?? 'birthday') {
   if (raw === undefined) return { value: undefined };
   if (raw === null || raw === '') return { value: null };
   const id = wholeNumber(raw);
   if (id === null || id < 1) return { refused: 'invalid' };
-  if (existing && Number(existing.contact_id) === id) return { value: id };
+  if (existing && Number(existing.contact_id) === id) {
+    if (!isBirthdayKind(kind) || isBirthdayKind(existing.kind)) return { value: id };
+    const taken = db.get().prepare(`
+      SELECT b.id FROM contacts c JOIN birthdays b ON ${contactBirthdayMatch('c')}
+       WHERE c.id = ? AND b.id IS NOT ?
+    `).get(id, existing.id);
+    return taken ? { refused: 'taken' } : { value: id };
+  }
   if (existing?.family_user_id) return { refused: 'member' };
   if (contactsHidden(req)) return { refused: 'hidden' };
   const contact = db.get().prepare(`
@@ -297,12 +311,15 @@ function checkContactLink(req, raw, existing = null) {
        AND NOT EXISTS (SELECT 1 FROM housekeeping_workers hw WHERE hw.user_id = c.family_user_id)
   `).get(id);
   if (!contact) return { refused: 'unknown' };
-  // Auch der Profil-Geburtstag eines Mitglieds belegt dessen Kontakt (#2214).
-  const taken = db.get().prepare(`
-    SELECT b.id FROM contacts c JOIN birthdays b ON ${contactBirthdayMatch('c')}
-     WHERE c.id = ? AND b.id IS NOT ?
-  `).get(id, existing?.id ?? null);
-  if (taken) return { refused: 'taken' };
+  // Only birthdays are unique per contact; other yearly days may share a contact (#3789).
+  if (isBirthdayKind(kind)) {
+    // Auch der Profil-Geburtstag eines Mitglieds belegt dessen Kontakt (#2214).
+    const taken = db.get().prepare(`
+      SELECT b.id FROM contacts c JOIN birthdays b ON ${contactBirthdayMatch('c')}
+       WHERE c.id = ? AND b.id IS NOT ?
+    `).get(id, existing?.id ?? null);
+    if (taken) return { refused: 'taken' };
+  }
   return { value: id };
 }
 
@@ -357,7 +374,7 @@ function withContactLinks(req, birthdays) {
   }
   return birthdays.map((b) => {
     if (b.contact_id) return names.has(b.contact_id) ? { ...b, contact_name: names.get(b.contact_id) } : b;
-    if (b.family_user_id) return b;
+    if (b.family_user_id || !isBirthdayKind(b.kind)) return b;
     const id = byName.get(sameNameKey(b.name));
     return id ? { ...b, suggested_contact_id: id } : b;
   });
@@ -397,28 +414,33 @@ router.get('/upcoming', validateRequest(), (req, res) => {
 router.post('/', validateRequest(), (req, res) => {
   try {
     const vName = str(req.body.name, 'Name', { max: MAX_TITLE });
+    const kind = normalizeYearlyDayKind(req.body.kind);
     const vYearUnknown = validateYearUnknown(req.body.year_unknown, 'year_unknown');
     const vBirthDate = validateDate(birthDateInput(req.body.birth_date, vYearUnknown.value === true), 'Birth date', true);
     const vNotes = str(req.body.notes, 'Notes', { max: MAX_TEXT, required: false });
     const vPhoto = validatePhotoData(req.body.photo_data);
     const vNameDay = validateNameDay(req.body.name_day);
     const vReminder = validateReminder(req.body);
-    const errors = collectErrors([vName, vYearUnknown, vBirthDate, vNotes, vPhoto, vNameDay, ...Object.values(vReminder)]);
+    const nameDayKindCheck = !isBirthdayKind(kind) && vNameDay.value
+      ? { value: null, error: 'Name day is only supported for birthdays.' }
+      : { value: null, error: null };
+    const errors = collectErrors([vName, vYearUnknown, vBirthDate, vNotes, vPhoto, vNameDay, nameDayKindCheck, ...Object.values(vReminder)]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-    const link = checkContactLink(req, req.body.contact_id);
+    const link = checkContactLink(req, req.body.contact_id, null, kind);
     if (link.refused) return refuseContactLink(res, link.refused);
     const people = checkPersonIds(db.get(), req.body.person_ids);
     if (people.refusal) return res.status(400).json(people.refusal);
 
     const synced = withTx(db.get(), () => {
       const result = db.get().prepare(`
-        INSERT INTO birthdays (name, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO birthdays (name, kind, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         vName.value,
+        kind,
         vBirthDate.value,
         vYearUnknown.value ? 1 : 0,
-        vNameDay.value ?? null,
+        isBirthdayKind(kind) ? (vNameDay.value ?? null) : null,
         vNotes.value,
         vPhoto.value ?? null,
         req.authUserId || req.session.userId,
@@ -491,6 +513,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (!existing) return res.status(404).json({ error: 'Birthday not found.', code: 404, reason: 'birthdays_birthday_not_found' });
     if (refuseForeignBirthday(req, res, existing)) return;
 
+    const nextKind = normalizeYearlyDayKind(req.body.kind ?? existing.kind);
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
     // echten Geburtsjahr.
@@ -502,6 +525,9 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? birthDateInput(sentDate, yearUnknown)
       : (yearUnknown && existing.year_unknown !== 1 ? placeholderBirthDate(existing.birth_date) : undefined);
     const checks = [vYearUnknown];
+    if (existing.family_user_id && !isBirthdayKind(nextKind)) {
+      checks.push({ value: null, error: 'The birthday of a household member cannot change kind.' });
+    }
     if (vYearUnknown.value === false && existing.year_unknown === 1 && sentDate === undefined) {
       checks.push({ value: null, error: 'Birth date with its year is required when year_unknown is turned off.' });
     }
@@ -509,30 +535,40 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (birthDate !== undefined) checks.push(validateDate(birthDate, 'Birth date'));
     if (req.body.notes !== undefined) checks.push(str(req.body.notes, 'Notes', { max: MAX_TEXT, required: false }));
     if (req.body.photo_data !== undefined) checks.push(validatePhotoData(req.body.photo_data));
-    if (req.body.name_day !== undefined) checks.push(validateNameDay(req.body.name_day));
+    const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined, error: null };
+    if (req.body.name_day !== undefined) checks.push(vNameDay);
+    if (!isBirthdayKind(nextKind) && vNameDay.value) {
+      checks.push({ value: null, error: 'Name day is only supported for birthdays.' });
+    }
     const vReminder = validateReminder(req.body, existing);
     checks.push(...Object.values(vReminder));
     const errors = collectErrors(checks);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-    const link = checkContactLink(req, req.body.contact_id, existing);
+    const linkTarget = req.body.contact_id !== undefined
+      ? req.body.contact_id
+      : (nextKind !== normalizeYearlyDayKind(existing.kind) ? existing.contact_id : undefined);
+    const link = checkContactLink(req, linkTarget, existing, nextKind);
     if (link.refused) return refuseContactLink(res, link.refused);
     const people = checkPersonIds(db.get(), req.body.person_ids, storedPersonIds(db.get(), id));
     if (people.refusal) return res.status(400).json(people.refusal);
 
     const vPhoto = req.body.photo_data !== undefined ? validatePhotoData(req.body.photo_data) : { value: undefined };
-    const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined };
 
-    // The date stops following the contact once it, or the link itself, is
-    // changed here (#2124). The same value sent back is not a change.
+    // The date stops following the contact once it, the link, or the kind is
+    // changed away from birthday here (#2124, #3789).
     const dateChanged = (birthDate !== undefined && birthDate !== existing.birth_date)
       || yearUnknown !== (existing.year_unknown === 1);
     const linkChanged = link.value !== undefined && link.value !== existing.contact_id;
-    const follows = dateChanged || linkChanged ? 0 : existing.date_follows_contact;
+    const follows = dateChanged || linkChanged || !isBirthdayKind(nextKind) ? 0 : existing.date_follows_contact;
+    const nextNameDay = !isBirthdayKind(nextKind)
+      ? null
+      : (req.body.name_day !== undefined ? vNameDay.value : existing.name_day);
 
     withTx(db.get(), () => {
       db.get().prepare(`
         UPDATE birthdays
         SET name = COALESCE(?, name),
+            kind = ?,
             birth_date = COALESCE(?, birth_date),
             year_unknown = ?,
             name_day = ?,
@@ -547,9 +583,10 @@ router.put('/:id', validateRequest(), (req, res) => {
         WHERE id = ?
       `).run(
         req.body.name?.trim() ?? null,
+        nextKind,
         birthDate ?? null,
         yearUnknown ? 1 : 0,
-        req.body.name_day !== undefined ? vNameDay.value : existing.name_day,
+        nextNameDay,
         req.body.notes !== undefined ? (req.body.notes?.trim() || null) : existing.notes,
         req.body.photo_data !== undefined ? (vPhoto.value ?? null) : existing.photo_data,
         vReminder.offset.value !== undefined ? vReminder.offset.value : existing.reminder_offset,

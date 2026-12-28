@@ -1635,13 +1635,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-03-11",
         "next_age": 76,
         "days_until": 0,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-03-11"
       },
       {
@@ -1662,13 +1662,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-03-12",
         "next_age": 56,
         "days_until": 1,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-03-12"
       },
       {
@@ -1689,13 +1689,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-03-12",
         "next_age": 56,
         "days_until": 1,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-03-12"
       },
       {
@@ -1716,13 +1716,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-03-20",
         "next_age": 76,
         "days_until": 9,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-03-20"
       },
       {
@@ -1743,13 +1743,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-03-29",
         "next_age": 76,
         "days_until": 18,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-03-29"
       },
       {
@@ -1770,13 +1770,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-04-07",
         "next_age": 76,
         "days_until": 27,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-04-07"
       },
       {
@@ -1797,13 +1797,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-04-16",
         "next_age": 76,
         "days_until": 36,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-04-16"
       },
       {
@@ -1824,13 +1824,13 @@
         "name_day": null,
         "name_day_calendar_event_id": null,
         "year_unknown": 0,
+        "kind": "birthday",
         "family_user_color": null,
         "next_birthday": "2026-04-25",
         "next_age": 76,
         "days_until": 45,
         "next_name_day": null,
         "name_day_days_until": null,
-        "kind": "birthday",
         "next_date": "2026-04-25"
       }
     ],

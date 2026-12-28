@@ -194,7 +194,7 @@ function registerEventReadRoute(router: any) {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL},
            (SELECT hws.id FROM housekeeping_work_sessions hws WHERE hws.calendar_event_id = e.id LIMIT 1) AS housekeeping_visit_id
     FROM calendar_events e
