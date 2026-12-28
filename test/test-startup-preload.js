@@ -273,7 +273,11 @@ test('jede dieser Komponenten stellt ihr Blatt selbst sicher und zeigt sich nich
  * Grenze: gefragt werden die drei Dialoge und jeder Abzug des Seiten-Golden-Masters. Ein neuer Dialog
  * ohne Abzug, der sich Klassen leiht, gehoert in BORROWERS.
  */
-/** Wer eine Klasse eines nachgeladenen Blatts ausserhalb der Komponente zeichnet, und wie sein Dialog aufgeht. */
+/**
+ * Wer eine Klasse eines nachgeladenen Blatts ausserhalb der Komponente zeichnet, und wie sein Dialog aufgeht.
+ * VON HAND: ein neuer Dialog, der sich solche Klassen leiht, gehoert in diese Liste. Der Fall darunter
+ * findet ihn nur, wenn ein Abzug des Seiten-Golden-Masters ihn zeigt.
+ */
 const BORROWERS = /** @type {Record<string, () => Promise<any>>} */ ({
   '#modal-attachment-dropzone': async () => {
     const { openEventModal } = await import('../public/pages/calendar/event-form.ts');

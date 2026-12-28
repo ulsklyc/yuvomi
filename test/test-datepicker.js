@@ -187,6 +187,8 @@ test('without the Popover API _openPopover() builds no panel and reports nothing
 // test:settings-module-sheets-browser.
 test('start, calendar, meals and schedule hand a fresh week_start on to the picker', async () => {
   const g = /** @type {any} */ (globalThis);
+  // BY HAND: a new place that reads `week_start` from /preferences belongs in this list. Nothing scans
+  // the source for it, so a fifth reader that forgets setWeekStart() goes unnoticed until it stands here.
   /** @type {Record<string, () => Promise<unknown>>} */
   const readers = {
     'the start of a session': () => withStage({ globals: { setInterval: () => 0 } }, async () => {
