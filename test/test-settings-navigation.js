@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
@@ -1708,6 +1709,25 @@ test('a primary country without school holidays leaves the switch to a further r
     assert.equal(form.node('#holiday-school-unavailable-hint').hidden, false, 'the line still speaks of the primary country');
     assert.equal((await form.save()).holiday_show_school, true, 'saving must not turn off the school holidays of the further region');
   });
+});
+
+test('in every language the school holiday line names the country chosen above, not "this country" (#3993)', () => {
+  // With further regions the switch next to the line can be on, so the line must say which country it means.
+  /** @type {Record<string, string>} */
+  const above = {
+    ar: 'أعلاه', cs: 'výše', de: 'oben', el: 'παραπάνω', en: 'above', es: 'arriba', fa: 'بالا', fil: 'itaas', fr: 'ci-dessus',
+    hi: 'ऊपर', hu: 'fent', id: 'di atas', it: 'sopra', ja: '上で', ko: '위에서', nb: 'over', nl: 'hierboven', pl: 'powyżej',
+    'pt-BR': 'acima', pt: 'acima', ru: 'выше', sv: 'ovan', tr: 'yukarıda', uk: 'вище', vi: 'ở trên', 'zh-Hant': '上方', zh: '上方',
+  };
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  const silent = files.filter((name) => {
+    const { settings } = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
+    const locale = name.slice(0, -5);
+    // A language added later has no word here yet and is not judged.
+    return above[locale] && !settings.holidaySchoolUnavailable.toLocaleLowerCase(locale).includes(above[locale]);
+  });
+  assert.deepEqual(silent, []);
 });
 
 test('changing the primary country to one without school holidays keeps the setting of a further region (#3786)', async () => {
