@@ -19,12 +19,27 @@ permissions:
   contents: read
 
 # Ein neuer Push auf einen PR bricht dessen ueberholten Lauf ab: niemand liest
-# das Ergebnis eines Stands, der schon ersetzt ist, und er belegt Runner. Pushes
-# auf main und Laeufe von Hand bekommen je Lauf eine eigene Gruppe (run_id) und
-# werden nie abgebrochen oder in eine Warteschlange gestellt - jeder main-Stand
-# braucht sein eigenes Ergebnis (#1814).
+# das Ergebnis eines Stands, der schon ersetzt ist, und er belegt Runner.
+#
+# Pushes auf main teilen EINE Gruppe. Der laufende Lauf endet mit seinem Ergebnis,
+# von den wartenden bleibt nur der neueste: GitHub haelt je Gruppe einen wartenden
+# Lauf und ersetzt ihn durch den naechsten. Bis zum 28.12.2026 bekam jeder main-Stand
+# seinen eigenen Lauf (#1814); an dem Tag standen acht main-Laeufe mit je rund zwoelf
+# Jobs vor den PRs. Jeder PR hat vor dem Merge seine eigene gruene CI, und der neueste
+# main-Stand wird ganz geprueft, sobald der laufende Lauf fertig ist.
+#
+# Der Preis: Ist main rot, kommen alle Merges seit dem letzten gruenen Lauf in Frage,
+# auch zwei, die erst zusammen brechen (ein PR muss vor dem Merge nicht auf dem
+# neuesten main stehen). Und die Migrationen eines direkten Pushs, dessen Lauf ersetzt
+# wird, vergleicht niemand mit dem Stand davor (test:migrations-append-only).
+# Einen alten main-Lauf nicht neu starten, solange ein neuerer wartet: er zaehlt
+# weiter als Push und nimmt ihm den Platz.
+#
+# Ein Lauf von Hand bekommt seine eigene Gruppe (run_id): er wartet auf niemanden und
+# wird nie ersetzt. Fuer einen uebersprungenen Stand einen Zweig auf den Commit setzen
+# und den Lauf dort starten.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
