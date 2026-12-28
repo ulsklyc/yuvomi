@@ -450,3 +450,84 @@ export function parseMobileNavOrder(raw: string | null): string[] {
   }
 }
 
+// Further holiday regions beside the primary one (#3786). Stored as a JSON
+// array in sync_config so no migration is needed. Nine extras plus the primary
+// region cap a household at ten regions total.
+const MAX_HOLIDAY_EXTRA_REGIONS = 9;
+
+type HolidayExtraRegion = {
+  country: string;
+  subdivision: string | null;
+  group: string | null;
+  color: string;
+};
+
+/** Validates and normalises a holiday_extra_regions input array. */
+export function validateHolidayExtraRegions(input: unknown): { regions: HolidayExtraRegion[] } | { error: string } {
+  if (!Array.isArray(input)) {
+    return { error: 'holiday_extra_regions must be an array.' };
+  }
+  if (input.length > MAX_HOLIDAY_EXTRA_REGIONS) {
+    return { error: `holiday_extra_regions may hold at most ${MAX_HOLIDAY_EXTRA_REGIONS} regions.` };
+  }
+  const seen = new Set<string>();
+  const regions: HolidayExtraRegion[] = [];
+  for (const item of input) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { error: 'Each entry in holiday_extra_regions must be an object.' };
+    }
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.country !== 'string' || !COUNTRY_ISO_RE.test(entry.country)) {
+      return { error: 'Invalid country code in holiday_extra_regions (2 capital letters, e.g. DE).' };
+    }
+    let subdivision: string | null = null;
+    if (entry.subdivision !== undefined && entry.subdivision !== null && entry.subdivision !== '') {
+      if (typeof entry.subdivision !== 'string' || !SUBDIVISION_RE.test(entry.subdivision) || !entry.subdivision.startsWith(`${entry.country}-`)) {
+        return { error: 'Invalid region code in holiday_extra_regions (e.g. DE-BY).' };
+      }
+      subdivision = entry.subdivision;
+    }
+    let group: string | null = null;
+    if (entry.group !== undefined && entry.group !== null && entry.group !== '') {
+      if (typeof entry.group !== 'string' || !SUBDIVISION_RE.test(entry.group) || !entry.group.startsWith(`${entry.country}-`)) {
+        return { error: 'Invalid group code in holiday_extra_regions (e.g. CH-BE-VS).' };
+      }
+      group = entry.group;
+    }
+    if (typeof entry.color !== 'string' || !HEX_COLOR_RE.test(entry.color)) {
+      return { error: 'Each entry in holiday_extra_regions needs a valid hex color (e.g. #0066CC).' };
+    }
+    const key = `${entry.country}|${subdivision ?? ''}|${group ?? ''}`;
+    if (seen.has(key)) {
+      return { error: 'Duplicate region in holiday_extra_regions.' };
+    }
+    seen.add(key);
+    regions.push({ country: entry.country, subdivision, group, color: entry.color });
+  }
+  return { regions };
+}
+
+/** Reads stored holiday_extra_regions safely; invalid rows are skipped. */
+export function parseHolidayExtraRegions(raw: string | null): HolidayExtraRegion[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: HolidayExtraRegion[] = [];
+    for (const item of parsed) {
+      if (out.length >= MAX_HOLIDAY_EXTRA_REGIONS) break;
+      const checked = validateHolidayExtraRegions([item]);
+      if ('error' in checked) continue;
+      const region = checked.regions[0];
+      const key = `${region.country}|${region.subdivision ?? ''}|${region.group ?? ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(region);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+

@@ -180,7 +180,7 @@ export function applyDefaultSyncTarget(selectElement: HTMLSelectElement) {
   if (available) selectElement.value = target;
 }
 
-function defaultLocalCalendar() {
+export function defaultLocalCalendar() {
   return state.localCalendars.find((calendar) => calendar.is_default)
     ?? state.localCalendars[0]
     ?? null;

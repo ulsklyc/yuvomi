@@ -2,11 +2,11 @@
  * Module: the read view as a popover (phase 4, R3, lit-html)
  * Purpose: a small card at its trigger: placed inside the window, keeps the focus, closes on Escape, on
  *          a click beside it and on the back gesture.
- * Dependencies: /components/modal.js (rememberFocus), /utils/overlay-history.ts, ./rows.ts, ./footer.ts, ./close.ts, ./state.ts
+ * Dependencies: /components/dialog-focus.ts (rememberFocus), /utils/overlay-history.ts, ./rows.ts, ./footer.ts, ./close.ts, ./state.ts
  */
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { rememberFocus } from '/components/modal.js';
+import { rememberFocus } from '/components/dialog-focus.ts';
 import { elementsOf } from '/utils/lit-draw.ts';
 import { pushOverlay } from '/utils/overlay-history.ts';
 import { closeDetailView } from './close.ts';

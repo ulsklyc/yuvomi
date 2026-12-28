@@ -126,7 +126,7 @@ before(async () => {
   // sein Zustand auch, genau wie beim Wechsel zu einer anderen Seite und zurueck.
   window.__enter = () => render(document.getElementById('c'), { user: { id: ${A}, role: 'admin' } });
   window.__toasts = [];
-  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => { window.__toasts.push({ message, kind }); } };
   await window.__enter();
   window.__ready = true;
 </script></body></html>`));
@@ -558,7 +558,7 @@ const pageGroup = (/** @type {any} */ page) => page.evaluate(async () => {
 const dialogClosed = (/** @type {any} */ page) => page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
 /** Closes the dialog without saving, past the question about the filled fields. */
 const discard = (/** @type {any} */ page) => page.evaluate(async () => {
-  const { closeModal } = await import(/** @type {any} */ ('/components/modal.js'));
+  const { closeModal } = await import(/** @type {any} */ ('/components/modal/index.ts'));
   await closeModal({ force: true });
 });
 /** The next expense of the page opens and lands in `groupId`. */

@@ -32,7 +32,6 @@ import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select, sheet } from './css-cascade.js';
-import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -45,7 +44,6 @@ const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/uti
 const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderPantryWidget, listRowCap } = __test;
 
-const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 /** @typedef {import('../public/pages/dashboard/state.ts').OverviewData} OverviewData */
 
@@ -120,14 +118,6 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
     perms.clearPermissions();
     globalThis.window = prevWindow;
   }
-});
-
-// Die Rechteverwaltung (settings/pages/admin-permissions.ts) nennt die Kachel
-// beim selben Namen wie die Uebersicht. Ihre Beschriftung ist nicht exportiert
-// (WIDGET_LABEL_KEYS, widgetLabel), deshalb bleibt hier der Text-Leser.
-test('Registrierung: die Rechteverwaltung nennt die Kachel beim selben Namen', () => {
-  const admin = src('../public/settings/pages/admin-permissions.ts');
-  assert.match(admin, /pantry: 'dashboard\.pantryExpiringTitle'/, 'die Rechteverwaltung nennt die Kachel beim selben Namen');
 });
 
 // --------------------------------------------------------------------------

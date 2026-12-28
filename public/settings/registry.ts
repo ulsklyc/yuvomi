@@ -4,9 +4,11 @@
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
  *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
- * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
+ * Dependencies: ../shell/module-order.ts, ../shell/modules.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
+import { peekModules } from '../shell/modules.ts';
+import type { ModuleApp } from '../shell/module-app.ts';
 // Relative and not '/permissions.js': this file is also loaded by Node suites without the browser
 // loader (test:frontend-audit, test:settings-copy, test:typography), and there an absolute path
 // pointed at the file system root. In the browser both resolve to the same address, so there is
@@ -41,6 +43,8 @@ export interface SettingsRenderParams {
   query?: URLSearchParams;
   section?: string;
   signal?: AbortSignal;
+  /** Extension modules only: navigation and toasts (shell/module-app.ts). */
+  app?: ModuleApp;
 }
 
 interface SettingsSheetModule {
@@ -58,6 +62,8 @@ export interface SettingsSection {
   adminOnly: boolean;
   loader: () => Promise<SettingsSheetModule>;
   props?: { part: string };
+  /** The section of an extension module: its render() gets `app`. */
+  extension?: boolean;
 }
 
 /** A third-party module as the settings read it (the fields used here, of the module list). */
@@ -195,6 +201,7 @@ export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModu
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
+    extension: true,
     // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
     loader: () => import(/* @vite-ignore */ module.settings.entry),
   })));
@@ -281,6 +288,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.pageAppearanceDescription',
     options: [
       { key: 'settings.sectionDesign', also: ['settings.themeSystem', 'settings.themeLight', 'settings.themeDark'], synonyms: 'settingsSynonyms.theme' },
+      'settings.largeTextLabel',
       'settings.localeLabel',
       'settings.dataLanguageLabel',
       'settings.regionLabel',
@@ -718,6 +726,20 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
+    // Any member may change it, like the date format (server/settings/registry.ts, #3791).
+    id: 'options-contacts',
+    sheetId: 'module-contacts',
+    scope: 'household',
+    labelKey: 'settings.contactsFamilyNameFirstLabel',
+    descriptionKey: 'settings.contactsFamilyNameFirstHint',
+    options: [
+      'settings.contactsFamilyNameFirstLabel',
+    ],
+    adminOnly: false,
+    loader: () => import('/settings/pages/modules-options.ts'),
+    props: { part: 'contacts' },
+  },
+  {
     id: 'sync-contacts',
     sheetId: 'module-contacts',
     scope: 'household',
@@ -947,7 +969,7 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'module-waste', domainId: 'modules', path: '/settings/modules/waste', labelKey: 'nav.waste', descriptionKey: 'settings.sheetWasteDescription', icon: 'trash-2', module: 'waste' },
   { id: 'module-documents', domainId: 'modules', path: '/settings/modules/documents', labelKey: 'nav.documents', descriptionKey: 'settings.sheetDocumentsDescription', icon: 'folder-lock', module: 'documents' },
   { id: 'module-inventory', domainId: 'modules', path: '/settings/modules/inventory', labelKey: 'nav.inventory', descriptionKey: 'settings.sheetInventoryDescription', icon: 'package', module: 'inventory' },
-  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.pageSyncContactsDescription', icon: 'book-user', module: 'contacts' },
+  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.sheetContactsDescription', icon: 'book-user', module: 'contacts' },
   { id: 'module-health', domainId: 'modules', path: '/settings/modules/health', labelKey: 'nav.health', descriptionKey: 'settings.sheetHealthDescription', icon: 'heart-pulse', module: 'health' },
   { id: 'module-budget', domainId: 'modules', path: '/settings/modules/budget', labelKey: 'nav.budget', descriptionKey: 'settings.sheetBudgetDescription', icon: 'wallet', module: 'budget' },
   // `placement: 'end'` keeps the sheet behind the sorted module sheets (settingsSheetsForDomain):
@@ -1056,14 +1078,10 @@ function sheetVisible(sheet: SettingsLeaf, user: SettingsUser | null | undefined
 /* THE MODULE SHEETS FOLLOW THE SIDEBAR (R14, A7 P3). They stood in the order of this file - budget
  * before health, contacts before documents -, while the sidebar next to them shows groups and the
  * household's arrangement. The same sorting as there (sortNavigationItems: group, then the chosen
- * order), the same source (the router holds it, `window.yuvomi.moduleOrder`). Without a router
+ * order), the same source (the router holds it, shell/modules.ts). Without a router
  * (tests) the order of this file applies within the groups. */
 function currentModuleOrder(): string[] {
-  try {
-    return globalThis.window?.yuvomi?.moduleOrder?.() ?? [];
-  } catch {
-    return [];
-  }
+  return peekModules()?.moduleOrder() ?? [];
 }
 
 /**

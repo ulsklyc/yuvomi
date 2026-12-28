@@ -504,6 +504,27 @@
   font-weight: var(--font-weight-medium);
 }
 
+.holiday-extra-empty {
+  margin-bottom: 0;
+}
+
+.holiday-extra-list {
+  margin-bottom: var(--space-3);
+}
+
+.holiday-extra-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.holiday-extra-row__head .settings-setting-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 1023px) {
   .settings-setting-row {
     grid-template-columns: minmax(0, 1fr);

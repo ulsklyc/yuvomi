@@ -141,7 +141,7 @@ function drawTaskIcons(listEl: HTMLElement) {
   drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW } as Parameters<typeof drawIconsInSightOrder>[1]);
 }
 
-export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {}) {
+export function renderTaskList(container: HTMLElement, { paneQuiet = false, quietDraw = null }: { paneQuiet?: boolean; quietDraw?: ((draw: () => void) => void) | null } = {}) {
   // Der Modus steht an der Seitenwurzel (`.is-selecting`, wie in den
   // Kontakten): die Shell nimmt daran Kapsel und FAB weg (layout.css,
   // "Auswahlmodus"), die Zeilen ihren Wisch-Pfeil.
@@ -160,7 +160,7 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
     // Erledigung stehen, bis jemand die Ansicht verliess.
     // Das Versprechen geht zurueck: render() wartet beim Einstieg darauf, bevor
     // es Liste + Detail einhaengt (der Deep-Link braucht die Zeilen).
-    return loadHistory(container, { afterWrite: true, quiet: paneQuiet });
+    return loadHistory(container, { afterWrite: true, quiet: paneQuiet, quietDraw });
   }
   // VOR der Kanban-Weiche: nach einem Ladefehler ist `state.tasks` ebenfalls
   // leer, und beide Ansichten haengen an demselben `#task-list`. Nur die

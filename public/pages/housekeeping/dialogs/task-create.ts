@@ -7,7 +7,8 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { state } from '../state.ts';
 import { templateLabel, AREA_LIST_ID, areaDatalist, dialogBody } from '../common.ts';
 import { intervalSentenceFrame } from '../frames.ts';
@@ -102,7 +103,7 @@ export function openTaskCreateModal(content: HTMLElement | null) {
       panel.querySelector<HTMLFormElement>('#housekeeping-task-form')?.addEventListener('submit', (event) => {
         event.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const fields = (event.currentTarget as HTMLFormElement).elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         const frequencyDays = Number(fields.frequency_days.value);
