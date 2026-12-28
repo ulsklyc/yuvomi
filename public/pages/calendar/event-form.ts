@@ -4,7 +4,7 @@
  */
 
 import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.ts';
-import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { wireBlurValidation } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { advancedSection } from '/components/modal/advanced-section.ts';
