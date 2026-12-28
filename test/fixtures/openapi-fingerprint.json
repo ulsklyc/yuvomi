@@ -67,7 +67,7 @@
 ["paths /api/v1/auth/api-tokens/{id}","6c30b5914e3475f8f5152159af63dde3e76fd5689eaa2f5c6e0b6a13f8a89b6f"],
 ["paths /api/v1/auth/api-tokens/{id}/remove","5a5fc27d934fb68abbd05616659a159f6acc075a0fc9077e847d18b9c9597454"],
 ["paths /api/v1/email/config","0c735ece8f34874aa1aaf5567d402d2f399f6592f95026baef95aed4de2e1d01"],
-["paths /api/v1/email/test","3aaa7ba75eea292db2172fc7e61ea75191c4cc9ffcbe72bd1cd477037f934a23"],
+["paths /api/v1/email/test","8e9eb7eb157083be6ccc230db9ecbd6a023ff8c6aeae62d44464baf18e29f075"],
 ["paths /api/v1/people/{id}/avatar","504458ab088f2ffb3e9527c03659705831df9e52bfbf0acd164e8b66fea5d279"],
 ["paths /api/v1/family/members","f2f76f75cfd55963ac595ff08550698dcb5868eb33cd37412959b20c9799b677"],
 ["paths /api/v1/family/members/reorder","8f7ea43edc885b4fcee51f2b73b518189fd373647091ccd38d1971da10870761"],
