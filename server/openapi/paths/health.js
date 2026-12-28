@@ -471,7 +471,7 @@ function healthRecordPaths() {
                 { type: 'array', minItems: 1, maxItems: 1, items: { type: 'string', enum: [''] } },
               ],
             },
-            description: `Comma-separated summary keys to read (\`${SUMMARY_AREAS.join('`, `')}\`). Duplicates are ignored. Omitted or empty reads all areas; an unknown key is 400. ${QUERY_NOTE}`,
+            description: `Comma-separated summary keys to read (\`${SUMMARY_AREAS.join('`, `')}\`). Duplicates are ignored. Omitted or empty reads all areas; an unknown key is 400. A repeated parameter reads as one list.`,
           },
           { name: 'include', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`: \`schedules\`, \`logs\`. ${QUERY_NOTE}` },
           { name: 'logs_from', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },

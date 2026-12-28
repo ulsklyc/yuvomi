@@ -460,7 +460,7 @@
 ["paths /api/v1/notifications/channels","38f3240376b45bbaf4cca27967e475f8ebab3370ab426fd978bfecfa58479ac5"],
 ["paths /api/v1/notifications/channels/{id}","356ceea7bdd6acb29df5b00e881b0c3298f43c18cd19c9ef06690cb5e3c77bb6"],
 ["paths /api/v1/notifications/channels/{id}/test","0efa61c29822c0211575e879929fe1ca78d7fdfadfe620081123be8e3c4a1c9e"],
-["paths /api/v1/health/summary","7367f6002baf365e0903bf14265384e1ad7a1b2f8768e216bdd042098d541542"],
+["paths /api/v1/health/summary","c0f99034bd801f90254463c8a4cd44823e7d3f61f9ddcd6dd3120e3ede3580fb"],
 ["paths /api/v1/health/vitals","49d828a1063659661f92cb28e09f6354b1b785e431de045e09fcb6e0a4722f52"],
 ["paths /api/v1/health/vitals/{id}","8035f250c6aa8d72371808cb24ef2fed7fcfd220a95e9b889b2bfebcfc4780f7"],
 ["paths /api/v1/health/medications","1c9cde2366ec7d4d6be7ea7501de02c61bff40aa2d2d0bdef4f1dfd03622f6d0"],
