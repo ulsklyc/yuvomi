@@ -16,6 +16,8 @@
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { DESKTOP, elementOf, sheet } from './css-cascade.js';
+import { inMs, motionCss } from './css-motion.js';
 import { readFileSync } from './read-source.js';
 
 // The real Date, taken before anything else runs: page() mocks it, and the
@@ -25,7 +27,6 @@ import { readFileSync } from './read-source.js';
 const RealDate = Date;
 
 const prefs = await import('../public/utils/screensaver-idle.ts');
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {
   const map = new Map(Object.entries(entries));
@@ -196,6 +197,26 @@ async function openScreensaver() {
   return node;
 }
 
+const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const CSS = sheet('screensaver.css');
+/**
+ * The open screensaver as a tree the cascade can measure: the same tags, classes and data-*.
+ * @param {any} node
+ */
+function drawn(node) {
+  /** @param {any} el @returns {string} */
+  const markup = (el) => {
+    const classes = [el.className, ...['photo-screensaver--cover', 'photo-screensaver__visible'].filter((name) => el.classList.contains(name))].filter(Boolean);
+    const data = Object.entries(el.dataset).map(([key, value]) => ` data-${key}="${value}"`).join('');
+    return `<${el.tag} class="${classes.join(' ')}"${data}>${el.tag === 'img' ? '' : `${el.children.map(markup).join('')}</${el.tag}>`}`;
+  };
+  const root = elementOf(markup(node), '.photo-screensaver');
+  const clock = elementOf(root, '.photo-screensaver__clock');
+  return { root, image: elementOf(root, 'img'), caption: root.querySelectorAll('p').filter((/** @type {any} */ p) => p !== clock)[0], clock };
+}
+/** The corner an element is pinned to: its offsets, `null` where it has none. @param {any} el */
+const corner = (el) => Object.fromEntries(['left', 'right', 'top', 'bottom'].map((side) => [side, CSS.value(el, side, { env: DESKTOP })]));
+
 test('the clock shows formatTime of now, diagonally opposite the caption', async () => {
   const calls = [];
   globalThis.__formatTime = (date) => { calls.push(date); return `formatted-${calls.length}`; };
@@ -288,47 +309,39 @@ test('both choices are read at every start, so a change needs no reload', async 
   gesture();
 });
 
-test('positions two apart are opposite corners in the stylesheet', () => {
+test('caption and clock sit in opposite corners, whatever photo is shown', async () => {
   // The component puts the clock at (caption + 2) % 4. Whether that is really
-  // the opposite corner is decided here, in the four caption rules.
-  const css = read('../public/styles/screensaver.css');
-  const corners = {};
-  for (const [, position, body] of css.matchAll(/\.photo-screensaver p\[data-position="(\d)"\] \{([^}]*)\}/g)) {
-    corners[position] = {
-      horizontal: /\bleft:/.test(body) ? 'left' : /\bright:/.test(body) ? 'right' : null,
-      vertical: /\btop:/.test(body) ? 'top' : /\bbottom:/.test(body) ? 'bottom' : null,
-    };
+  // the opposite corner is decided by the four corner rules.
+  const node = await openScreensaver();
+  const seen = new Set();
+  for (let photo = 0; photo < 8; photo++) {
+    const { caption: text, clock } = drawn(node);
+    const [here, there] = [corner(text), corner(clock)];
+    const sides = (/** @type {Record<string, string | null>} */ at) => Object.keys(at).filter((side) => at[side] !== null);
+    assert.equal(sides(here).length, 2, `position ${text.dataset.position} is a corner: ${sides(here)}`);
+    assert.deepEqual([...sides(here), ...sides(there)].sort(), ['bottom', 'left', 'right', 'top'], `positions ${text.dataset.position} and ${clock.dataset.position}`);
+    // The clock adds size, never a place of its own: pinned to one corner it would be a fixed
+    // bright area again, the burn-in the moving caption exists to avoid.
+    clock.className = '';
+    assert.deepEqual(corner(clock), there, 'the clock takes its corner from the caption rules');
+    assert.equal(CSS.value(text, 'position', { env: DESKTOP }), 'absolute');
+    seen.add(sides(here).join());
+    mock.timers.tick(20_000);
   }
-  assert.deepEqual(Object.keys(corners).sort(), ['0', '1', '2', '3'], 'one rule per position');
-  for (let position = 0; position < 4; position++) {
-    const here = corners[position];
-    const there = corners[(position + 2) % 4];
-    assert.ok(here.horizontal && here.vertical, `position ${position} is a corner`);
-    assert.notEqual(there.horizontal, here.horizontal, `${position} and ${(position + 2) % 4} sit on different sides`);
-    assert.notEqual(there.vertical, here.vertical, `${position} and ${(position + 2) % 4} sit on different edges`);
-  }
+  gesture();
+  assert.equal(seen.size, 4, 'the caption moves through all four corners');
 });
 
-test('the clock rule adds size, never a place of its own', () => {
-  // A clock pinned to one corner would be a fixed bright area again - the
-  // burn-in the moving caption exists to avoid. Its corner must come only
-  // from the shared `p[data-position]` rules.
-  const css = read('../public/styles/screensaver.css');
-  const rules = [...css.matchAll(/([^{}]*\.photo-screensaver__clock[^{}]*)\{([^}]*)\}/g)];
-  assert.ok(rules.length >= 1, 'the clock has a rule');
-  for (const [, selector, body] of rules) {
-    for (const property of ['top', 'right', 'bottom', 'left', 'inset', 'inset-block', 'inset-inline', 'position']) {
-      assert.doesNotMatch(body, new RegExp(`(^|[;\\s])${property}(-[a-z-]+)?\\s*:`),
-        `${selector.trim()} must not set ${property}`);
-    }
+test('photos are shown whole by default and cropped only with the choice; the clock digits keep their width', async () => {
+  await page();
+  for (const cover of [false, true]) {
+    prefs.setScreensaverCoverOn(cover);
+    const { image, clock } = drawn(await openScreensaver());
+    gesture();
+    assert.equal(CSS.value(image, 'object-fit', { env: DESKTOP }), cover ? 'cover' : 'contain');
+    assert.equal(CSS.value(clock, 'font-variant-numeric', { env: DESKTOP }), 'tabular-nums');
   }
-});
-
-test('the stylesheet keeps contain as the default and crops only with the cover class', () => {
-  const css = read('../public/styles/screensaver.css');
-  assert.match(css, /\.photo-screensaver img \{[^}]*object-fit: contain;/);
-  assert.match(css, /\.photo-screensaver--cover img \{ object-fit: cover; \}/);
-  assert.match(css, /\.photo-screensaver p\.photo-screensaver__clock \{[^}]*font-variant-numeric: tabular-nums;/);
+  prefs.setScreensaverCoverOn(false);
 });
 
 // ---------------------------------------------------------------------------
@@ -720,13 +733,31 @@ test('only during the night hours: a start by hand works by day and stays, and e
   }
 });
 
-test('the night rule dims photo, clock and caption alike, and glides only with motion allowed', () => {
-  const css = read('../public/styles/screensaver.css');
-  const rule = css.match(/\.photo-screensaver\[data-night\] img,\s*\.photo-screensaver\[data-night\] p \{([^}]*)\}/);
-  assert.ok(rule, 'one rule for the photo and both texts (the clock is a p)');
-  assert.match(rule[1], /filter: brightness\(var\(--screensaver-night-brightness\)\)/);
-  const level = Number(css.match(/--screensaver-night-brightness: ([\d.]+)/)?.[1]);
-  assert.ok(level > 0 && level < 1, `darker, not black: ${level}`);
-  assert.match(css, /\.photo-screensaver img,\s*\.photo-screensaver p \{\s*transition: opacity 1\.2s ease, filter 2s ease;/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.photo-screensaver img,\s*\.photo-screensaver p \{ transition: none; \}/);
+test('at night photo, clock and caption dim alike, and glide only with motion allowed', async () => {
+  await page();
+  setZone('UTC');
+  const css = motionCss('screensaver.css');
+  /** @param {any} el @param {string} prop @param {string} [motion] */
+  const value = (el, prop, motion = 'no-preference') => css.value(el, prop, { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': motion } } });
+  try {
+    for (const dark of [false, true]) {
+      nightNow(dark);
+      const { image, caption: text, clock } = drawn(await openScreensaver());
+      gesture();
+      const filters = [image, text, clock].map((el) => value(el, 'filter'));
+      assert.equal(new Set(filters).size, 1, `night ${dark}: ${filters.join(' | ')}`);
+      const level = Number(/^brightness\(([\d.]+)\)$/.exec(String(filters[0]))?.[1] ?? 1);
+      assert.ok(dark ? level > 0 && level < 1 : level === 1, `night ${dark}: darker, not black: ${level}`);
+      for (const el of [image, text, clock]) {
+        const names = String(value(el, 'transition-property')).split(', ');
+        const times = String(value(el, 'transition-duration')).split(', ').map(inMs);
+        assert.ok(times[names.indexOf('filter')] >= 1000, `the change glides: ${names} ${times}`);
+        assert.equal(value(el, 'transition-property', 'reduce'), 'none');
+      }
+    }
+  } finally {
+    gesture();
+    night.setNightHours(22, 6);
+    setZone(null);
+  }
 });
