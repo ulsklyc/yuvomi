@@ -17,7 +17,6 @@ const THUMBNAIL_HOST = /^(?:lh\d+\.(?:googleusercontent|google)\.com|(?:docs|dri
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-const TIMEOUT_MS = 8000;
 // The link asks for 220 px; a grid card is up to 360 px wide on a 2x display.
 const SIZE_SUFFIX = /=s\d+$/;
 const WANTED_SIZE = '=s640';
@@ -64,13 +63,12 @@ async function readLimited(body) {
 /**
  * @param {string} link  `thumbnailLink` as Drive answered it
  * @param {string} token access token of the connected account
- * @param {{ request: typeof import('../utils/http.js').safeRequest }} options
+ * @param {{ request: typeof import('../utils/http.js').safeRequest, signal: AbortSignal }} options `signal` ends the download with the call it belongs to
  * @returns {Promise<{ buffer: Buffer, mime: string } | null>} null when the
  *   link or its answer is not one that may be passed on
  * @throws {Error} when Google could not be reached or refused (quota, expired)
  */
-export async function downloadDriveThumbnail(link, token, { request }) {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+export async function downloadDriveThumbnail(link, token, { request, signal }) {
   const lookup = createGuardedLookup();
   let url = allowedUrl(link.replace(SIZE_SUFFIX, WANTED_SIZE));
   for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
