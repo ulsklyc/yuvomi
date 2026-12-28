@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { lastInputWasKeyboard } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';

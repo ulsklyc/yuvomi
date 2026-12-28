@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
@@ -254,7 +254,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         if (reportSplitProblem(panel)) return;
         const form = panel.querySelector<HTMLFormElement>('#split-expense-form')!;

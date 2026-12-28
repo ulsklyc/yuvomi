@@ -830,6 +830,25 @@ test('wireCollapsingHeader: der Nutzer-Scroll klappt weiter ein und aus', () => 
   } finally { s.restore(); }
 });
 
+// Die Blende des Titels haengt an `was-collapsed` (test:motion-computed): an `--capped` allein blendete ihn jeder
+// Seitenaufbau ein.
+test('wireCollapsingHeader: der Merker fuer den Rueckweg faellt mit dem ersten Einklappen, bleibt und geht mit dem Abbau', () => {
+  const s = collapsingStub();
+  Object.assign(s.toolbar, { querySelectorAll: () => [] });
+  try {
+    const wired = wireCollapsingHeader(/** @type {Parameters<typeof wireCollapsingHeader>[0]} */ (/** @type {unknown} */ (s.toolbar)));
+    const was = () => s.toolbar.classList.contains('was-collapsed');
+    assert.equal(was(), false, 'der Aufbau traegt den Merker schon');
+    s.fire('touchstart', s.cell);
+    s.scrollTo(s.port, 120);
+    assert.deepEqual([s.toolbar.classList.contains('is-collapsed'), was()], [true, true]);
+    s.scrollTo(s.port, 0);
+    assert.deepEqual([s.toolbar.classList.contains('is-collapsed'), was()], [false, true], 'ohne Merker schlaegt der Rueckweg hart um');
+    wired.destroy();
+    assert.equal(was(), false, 'der Merker ueberlebt den Abbau');
+  } finally { s.restore(); }
+});
+
 // R20 (Re-Critique 2026-10-17 a6 P2): der Kopf klappte in EINEM Frame um, der
 // Inhalt darunter sprang (CLS 0,06 in Kalender und Budget). Jetzt haelt ein
 // Inline-transform den Port im Umschalt-Frame an seiner alten Lage, und zwei

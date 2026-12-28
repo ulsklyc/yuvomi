@@ -26,7 +26,8 @@
  * Yield-Punkt: was danach laeuft, laeuft nach dem Commit und ausserhalb der
  * Transaktion. Ein Thenable als Rueckgabe ist deshalb ein Fehler, und die Ebene
  * wird zurueckgerollt (TX-ASYNC-FN und TX-AWAIT-INSIDE finden die Schreibweise
- * schon im Lint; eine per Namen uebergebene Funktion sieht nur dieser Riegel).
+ * schon im Lint, auch per Namen aus derselben Datei; eine Funktion aus einer
+ * anderen Datei sehen nur der Typ von `fn` und dieser Riegel).
  *
  * Hier stehen die Transaktionsanweisungen, damit sie sonst nirgends stehen:
  * TX-MANUAL meldet jedes von Hand geschriebene BEGIN/COMMIT/ROLLBACK/SAVEPOINT.

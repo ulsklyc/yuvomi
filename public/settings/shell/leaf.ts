@@ -2,6 +2,7 @@
  * The content of a settings leaf: its sections, the skeleton while they load, and their reveal in order.
  */
 import { t } from '/i18n.js';
+import { moduleApp } from '/shell/module-app.ts';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -46,11 +47,13 @@ export function awaitSections(pending: Promise<unknown>[], onSettled: () => void
  */
 async function renderSheetSection(host: HTMLElement, section: SettingsSection, user: SettingsUser | null | undefined, query: URLSearchParams | undefined): Promise<void> {
   const loadAndRender = async ({ focusRetry = false }: { focusRetry?: boolean } = {}): Promise<void> => {
+    // Before the load: the toast belongs to the settings, whatever is open once the module is here.
+    const own = section.extension ? { app: moduleApp() } : {};
     try {
       const module = await section.loader();
       if (typeof module.render !== 'function') throw new TypeError('Settings leaf must export render()');
       host.replaceChildren();
-      await module.render(host, { user, query, section: section.scope });
+      await module.render(host, { user, query, section: section.scope, ...own });
       hydrateIcons(host);
       // Every finished section pulls its jump mark along - also one that only
       // arrives after the leaf's wait has run out.

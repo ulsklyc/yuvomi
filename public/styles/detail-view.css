@@ -274,12 +274,34 @@
   margin-inline-start: auto;
 }
 
+/* Mehrere Aktionen stehen als eine Gruppe zusammen: passt sie nicht neben den
+ * Wert, ruecken alle gemeinsam darunter und bleiben am Zeilenende ausgerichtet,
+ * auch wenn sie untereinander umbrechen (#3947). */
+.detail-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  margin-block-start: calc(-1 * var(--space-1));
+  margin-inline-start: auto;
+}
+
+.detail-row__actions > .detail-row__action {
+  margin-block-start: 0;
+  margin-inline-start: 0;
+}
+
 /* DER WERT WIRD NICHT ZERHACKT (R19, Critique 2026-10-16). Im 320px-Popover
  * liess "In Maps oeffnen" dem Ort 130px, und `overflow-wrap: anywhere` brach
  * "Zahnarztpraxi|s Mueller" mitten im Wort. Der Text beansprucht jetzt
  * mindestens 10rem; passt die Aktion daneben nicht mehr, rueckt sie in eine
  * eigene Zeile darunter (am Ende, wie zuvor). */
-.detail-row:has(> .detail-row__action) {
+.detail-row:has(> .detail-row__action),
+.detail-row:has(> .detail-row__actions) {
   flex-wrap: wrap;
 }
 
@@ -290,7 +312,8 @@
  * etwa 14 Zeichen ("Zahnarztpraxis") ungeteilt; laengere Namen brechen an
  * ihrer Leerstelle, und erst wenn auch das nicht reicht, rueckt die Aktion
  * weiter in die eigene Zeile. */
-.detail-row:has(> .detail-row__action) > .detail-row__text {
+.detail-row:has(> .detail-row__action) > .detail-row__text,
+.detail-row:has(> .detail-row__actions) > .detail-row__text {
   flex: 1 1 8rem;
 }
 
@@ -538,7 +561,7 @@
  * wäre die einzige echte Alternative, und er lässt den Moduswechsel wie einen
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
- * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
+ * Wer diesen Übergang trotzdem streichen will, streicht auch die Regel unten im
  * prefers-reduced-motion-Block und `withHeightTransition` in detail-view/form-switch.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {

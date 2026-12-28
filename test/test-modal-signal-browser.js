@@ -1,5 +1,5 @@
 /**
- * Module: the dialog signal of components/modal.js in a real browser (Phase 3, P1)
+ * Module: the dialog signal of components/modal/ in a real browser (Phase 3, P1)
  * Purpose: hold the lifecycle contract of the shared dialog: a late answer
  *          after the dialog closed renders nothing, the newer open wish wins
  *          in either answer order, a navigation ends what the old screen
@@ -28,7 +28,7 @@ import { openComponentPage } from './component-harness.js';
 // cannot tell them from a Node import that might reach server/db.js.
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.js';
 /** The part the router imports: page signal and route change. */
 const LIFECYCLE = '/components/modal/lifecycle.js';
 
