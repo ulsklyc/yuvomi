@@ -349,7 +349,7 @@ export function openAccountDialog(container: HTMLElement, user: User, account: A
     onSave: (panel) => {
       const form = panel.querySelector('#caldav-add-form');
       const errorEl = panel.querySelector('#caldav-add-error');
-      panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal());
 
       form.addEventListener('submit', async (e: Event) => {
         e.preventDefault();

@@ -440,7 +440,7 @@ function calendarCaldavPaths() {
         params: [idParam()],
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/CaldavAccountUpdateInput'),
-        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED }),
+        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 409: apiError('Another account already has this URL and username (reason `caldav_account_exists`), or the account changed while its connection was tested (reason `caldav_account_changed`).'), 502: REMOTE_REFUSED }),
       }),
       delete: op({ summary: 'Delete CalDAV account', tag: 'Calendar', admin: true, params: [idParam(), DELETE_EVENTS_PARAM], stateChanging: true, responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }) }),
     },

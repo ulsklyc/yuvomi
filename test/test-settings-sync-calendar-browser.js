@@ -367,15 +367,15 @@ test('caldav: the sign-in of an account is changed in the same dialog; an empty 
   sheet.takeWrites();
 
   await sheet.fill('#caldav-username', 'anna');
-  await sheet.fill('#caldav-name', ' Familie ');
+  await sheet.fill('#caldav-name', ' Umbenannt ');
   sheet.answer('PUT /calendar/caldav/accounts/3', { data: {} });
-  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, name: 'Familie', username: 'anna' }] });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, name: 'Umbenannt', username: 'anna' }] });
   await sheet.submit('#caldav-add-form');
   await savedToast('settings.caldavAccountUpdated');
   assert.deepEqual(sheet.takeWrites().map(({ method, path, body }) => [method, path, body]), [
-    ['PUT', '/calendar/caldav/accounts/3', { name: 'Familie', caldavUrl: DAV.caldavUrl, username: 'anna', password: '' }],
+    ['PUT', '/calendar/caldav/accounts/3', { name: 'Umbenannt', caldavUrl: DAV.caldavUrl, username: 'anna', password: '' }],
   ]);
-  await contains(CARD, 'Familie');
+  await contains(CARD, 'Umbenannt');
   await sheet.until('the dialog is gone', () => !document.querySelector('#caldav-add-form'));
 });
 
