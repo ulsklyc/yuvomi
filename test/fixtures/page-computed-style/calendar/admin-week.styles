@@ -1771,8 +1771,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 3.1875px
-                margin-bottom: 3.1875px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -1785,9 +1785,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2795,8 +2793,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 3.1875px
-                margin-bottom: 3.1875px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2809,9 +2807,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2880,8 +2876,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2894,9 +2890,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3034,8 +3028,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 3.1875px
-                margin-bottom: 3.1875px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3048,9 +3042,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.843137 0.934118 0.905882)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3146,8 +3138,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3160,9 +3152,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.929098 0.929098 0.932235)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3207,8 +3197,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3221,9 +3211,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.843137 0.934118 0.905882)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3319,8 +3307,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3333,9 +3321,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.976157 0.914667 0.843765)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3431,8 +3417,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3445,9 +3431,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.917804 0.876392 0.988706)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3539,8 +3523,8 @@ main#component-root
                 display: flex
                 position: relative
                 box-sizing: border-box
-                margin-top: 6.375px
-                margin-bottom: 3.1875px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3553,9 +3537,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.902118 0.904 0.991216)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
