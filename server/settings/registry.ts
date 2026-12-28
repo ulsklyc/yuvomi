@@ -79,7 +79,9 @@ import {
   parseDefaultReminders,
   parseDisabledModules,
   parseHiddenModules,
+  parseHolidayExtraRegions,
   parseMealTypeNames,
+  validateHolidayExtraRegions,
   parseMobileNavOrder,
   parseModuleColors,
   parseModuleOrder,
@@ -1257,6 +1259,27 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Additional holiday regions beside the primary one (#3786). Same admin gate
+  // as the primary holiday settings; null or [] clears them.
+  {
+    field: 'holiday_extra_regions',
+    storage: ['holiday_extra_regions'],
+    scope: 'household',
+    write: 'admin',
+    gate: 'holidays',
+    read: (ctx) => parseHolidayExtraRegions(ctx.get('holiday_extra_regions')),
+    apply(input, ctx) {
+      if (input === null) {
+        ctx.delete('holiday_extra_regions');
+        return null;
+      }
+      const checked = validateHolidayExtraRegions(input);
+      if ('error' in checked) return invalid(checked.error);
+      if (checked.regions.length === 0) ctx.delete('holiday_extra_regions');
+      else ctx.set('holiday_extra_regions', JSON.stringify(checked.regions));
+      return null;
+    },
+  },
   {
     // Written by services/holidays.js after a sync, read here only.
     field: 'holiday_last_sync',
@@ -1284,7 +1307,7 @@ const ANSWER_ORDER = [
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
-  'holiday_public_color', 'holiday_school_color', 'holiday_last_sync',
+  'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
   'contact_name_order',
 ];
 

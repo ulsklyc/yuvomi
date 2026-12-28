@@ -202,8 +202,9 @@ deletions cannot be learned at all. Tracked as #1002.
   about its own recipe - this pot serves four, one portion is roughly this much - is a
   statement about their own thing and not a fact about a product, and so are a daily target
   per person and a meal somebody logs. Those are agreed and ticketed (#1326 to #1329): the
-  daily target and the logged intake shipped in v2.69.0 (#1326), the other three are not yet
-  built. They carry a fixed set of eight values: the seven the EU requires on a
+  daily target and the logged intake shipped in v2.69.0 (#1326), the values per portion on a
+  recipe are built (#1327) and a recipe mirrored from Mealie brings its own (#1329), #1328 is
+  not yet built. They carry a fixed set of eight values: the seven the EU requires on a
   package, plus fibre. What stays declined is the step
   between them, deriving a total from what the ingredients *are*, which is the catalogue
   again and nothing else. The line and its reasons are entry 8 in
@@ -396,14 +397,14 @@ argument.
   releases a week a date written down is wrong the next morning, and a plan with dates would
   claim that somebody is planning. *Opens with:* a second maintainer, which is the same
   condition as the first two points, because a date is a promise about somebody's time.
-- **No fuzzing.** Input reaches the server as JSON through a schema check on every route
-  (`validateRequest()`), and the two
-  parsers for formats written by other machines - ICS and vCard - have their own test suites
-  with the malformed cases that were reported. A fuzzing harness earns its place when a parser
-  is fed files from arbitrary sources; today those two are fed by calendar and contact servers
-  the household chose. *Opens with:* a third parser for a foreign format. The CSV bank import
-  tracked as #1000 is the likely first candidate, and that is where a fuzzing setup would be
-  added.
+- **No fuzzing harness.** Input reaches the server as JSON through a schema check on every route
+  (`validateRequest()`), and the parsers for formats written by other machines have their own
+  test suites with the malformed cases that were reported: ICS and vCard, from the servers,
+  feeds and files a household picks, and the CSV bank import (#1000), which reads its file in
+  the browser. The bank import is also checked against generated files, with a seeded generator
+  and no further dependency (`test:bank-csv`). The cycle import takes two date columns in
+  the order of this app's own export and is not one of them. *Opens with:* a malformed file
+  that gets past those suites and does damage, or a parser for another foreign format.
 
 ---
 

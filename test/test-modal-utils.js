@@ -2669,8 +2669,6 @@ test('modal/index.ts: at most 14 names, all from the parts beside it (ratchet, K
   assert.ok(names.includes('openModal') && names.includes('closeModal'), 'the reader finds the door');
   assert.deepEqual(unread, [], 'the door names what it hands out');
   assert.deepEqual(foreign, [], 'the door hands on nothing from outside its folder');
-  const forward = withoutCommentsKeepingLines(readFileSync(fileURLToPath(new URL('modal.js', components)), 'utf8')).trim();
-  assert.equal(forward, "export * from './modal/index.ts';", 'the old path hands on the door and nothing else');
   assert.equal(new Set(names).size, names.length, 'each name once');
   assert.equal(names.length, DOOR_CEILING, names.length > DOOR_CEILING
     ? 'put the new name in its part and import it there'

@@ -558,7 +558,7 @@ const pageGroup = (/** @type {any} */ page) => page.evaluate(async () => {
 const dialogClosed = (/** @type {any} */ page) => page.waitForFunction(() => !document.querySelector('#split-expense-form'), { timeout: 5000 });
 /** Closes the dialog without saving, past the question about the filled fields. */
 const discard = (/** @type {any} */ page) => page.evaluate(async () => {
-  const { closeModal } = await import(/** @type {any} */ ('/components/modal.js'));
+  const { closeModal } = await import(/** @type {any} */ ('/components/modal/index.ts'));
   await closeModal({ force: true });
 });
 /** The next expense of the page opens and lands in `groupId`. */

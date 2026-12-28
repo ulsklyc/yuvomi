@@ -23,6 +23,7 @@ const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
 const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
+const { fmtLocation: realFmtLocation } = await import('../public/utils/html.ts');
 
 // Der Kalender-Chip der Leseansicht wird als Knoten gebaut.
 globalThis.document = globalThis.document ?? /** @type {any} */ ({
@@ -242,4 +243,42 @@ test('ein Termin aus einem nicht geteilten Abo wird als "Nur ich" kopiert, sonst
   assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 0 })).content), 'private', 'nur das Abo verbarg den Termin, und die Kopie hat keines');
   assert.equal(chosen((await duplicate(abo)).content), 'private', 'ohne Angabe die engere');
   assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 1 })).content), 'all');
+});
+
+/** @param {() => Promise<unknown>} run */
+async function withRealFormat(run) {
+  const prev = hooks.__fmtLocation;
+  assert.equal(realFmtLocation('a;b'), 'a, b', 'the real fmtLocation, not the stub');
+  hooks.__fmtLocation = realFmtLocation;
+  try { await run(); } finally { hooks.__fmtLocation = prev; }
+}
+
+test('#3935: duplicating an event keeps a meeting link location intact and folds lines for the single-line input', async () => {
+  await withRealFormat(async () => {
+    for (const [stored, expected] of [
+      // Pure URL with ; and , stays byte-for-byte identical; ICS escapes are decoded.
+      ['https://video.example/join?room=alpha;token=a,b', 'https://video.example/join?room=alpha;token=a,b'],
+      ['https://video.example/join?room=alpha\\;token=a\\,b', 'https://video.example/join?room=alpha;token=a,b'],
+      // Mixed text + URL keeps the URL verbatim and collapses line breaks to a space.
+      ['Room A\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A\r\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A\\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A \n\n  https://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room 3\\nwww.meet.example/x?a=1;b=2,3', 'Room 3 www.meet.example/x?a=1;b=2,3'],
+      ['Room 3,www.meet.example/x;y=1', 'Room 3,www.meet.example/x;y=1'],
+      ['https://video.example/join?a=1;b=2,3\nRoom A', 'https://video.example/join?a=1;b=2,3 Room A'],
+      // Plain multiline addresses keep their single-line comma formatting.
+      ['12 Main St\nParis', '12 Main St, Paris'],
+      ['Rathaus\\nMarktplatz 1\\, 12345 Musterstadt', 'Rathaus, Marktplatz 1, 12345 Musterstadt'],
+      // Empty and missing locations stay empty.
+      [null, ''],
+      [undefined, ''],
+      ['', ''],
+      ['   ', ''],
+      ['\n\r  ', ''],
+    ]) {
+      const modal = await duplicate({ ...OCCURRENCE, location: stored });
+      assert.equal(fieldValue(modal.content, 'modal-location'), expected, `location: ${String(stored)}`);
+    }
+  });
 });

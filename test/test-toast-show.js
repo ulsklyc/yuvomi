@@ -153,7 +153,8 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
  * seiner eigenen Uhr: blieb das Blatt laenger offen als die Frist, war der
  * Eintrag schon weg, und nach dem Schliessen stand ein "Rueckgaengig" da, das
  * stillschweigend nichts tat. Geprueft wird die echte Kette:
- * scheduleUndoableDelete -> window.yuvomi.showToast -> Toast.
+ * scheduleUndoableDelete -> showToast -> Toast (der Loader reicht den Import an
+ * window.yuvomi.showToast weiter, und dort steht hier die echte Funktion).
  */
 async function undoableDelete(polite, duration = 5000) {
   const { showToast } = await import('../public/utils/toast-show.ts');

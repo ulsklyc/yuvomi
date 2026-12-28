@@ -237,8 +237,8 @@ function clearClientSession() {
 // Die Shell als Import (Phase 4, B2, Entscheidung E2): Seiten importieren
 // public/shell/navigation.ts, modules.ts und theme.ts statt window.yuvomi zu lesen.
 // Der Router haelt den Zustand und registriert seine Funktionen dort, bevor die
-// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen aus (Drittmodule
-// und noch nicht umgezogene Aufrufer, Ratsche SHELL-GLOBAL).
+// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen fuer Drittmodule
+// aus. Eigener Code liest es nicht mehr (Lint SHELL-GLOBAL).
 shellNavigation.registerNavigation({
   navigate,
   // Die globale Suche fuer Seiten, die einen eigenen Einstieg anbieten (die

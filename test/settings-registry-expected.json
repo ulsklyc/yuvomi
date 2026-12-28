@@ -90,6 +90,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
+      "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -185,6 +186,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
+      "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -388,6 +390,14 @@
       "holiday_show_school": true,
       "holiday_public_color": "#112233",
       "holiday_school_color": "#445566",
+      "holiday_extra_regions": [
+       {
+        "country": "DE",
+        "subdivision": "DE-NW",
+        "group": null,
+        "color": "#0066CC"
+       }
+      ],
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "screensaver_enabled": true
@@ -552,6 +562,14 @@
       "holiday_show_school": true,
       "holiday_public_color": "#112233",
       "holiday_school_color": "#445566",
+      "holiday_extra_regions": [
+       {
+        "country": "DE",
+        "subdivision": "DE-NW",
+        "group": null,
+        "color": "#0066CC"
+       }
+      ],
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "screensaver_enabled": true
@@ -719,6 +737,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "red",
       "holiday_school_color": "",
+      "holiday_extra_regions": [],
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -814,6 +833,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "red",
       "holiday_school_color": "",
+      "holiday_extra_regions": [],
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -961,6 +981,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
+      "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -1072,6 +1093,7 @@
       "holiday_show_school": false,
       "holiday_public_color": "#FF3B30",
       "holiday_school_color": "#34C759",
+      "holiday_extra_regions": [],
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "screensaver_enabled": false
@@ -1211,6 +1233,7 @@
    "holiday_show_school": false,
    "holiday_public_color": "#FF3B30",
    "holiday_school_color": "#34C759",
+   "holiday_extra_regions": [],
    "holiday_last_sync": null,
    "contact_name_order": "given_first"
   },
@@ -1292,6 +1315,7 @@
    "holiday_show_school": false,
    "holiday_public_color": "#FF3B30",
    "holiday_school_color": "#34C759",
+   "holiday_extra_regions": [],
    "holiday_last_sync": null,
    "contact_name_order": "given_first"
   }
@@ -5384,6 +5408,52 @@
      "app_name": "X",
      "housekeeping_payment_tasks": true,
      "calendar_default_duration": 30
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
+    }
+   }
+  },
+  "holiday_extra_regions valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "holiday_extra_regions": "[{\"country\":\"DE\",\"subdivision\":\"DE-NW\",\"group\":null,\"color\":\"#0066CC\"}]"
+    },
+    "changed": {
+     "holiday_extra_regions": [
+      {
+       "country": "DE",
+       "subdivision": "DE-NW",
+       "group": null,
+       "color": "#0066CC"
+      }
+     ]
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
+    }
+   }
+  },
+  "holiday_extra_regions invalid": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "holiday_extra_regions must be an array.",
+     "code": 400
     }
    },
    "member": {

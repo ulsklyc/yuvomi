@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.ts';
-import { closeModal, whenModalClosed, promptModal, captureModalContext } from '/components/modal.js';
+import { closeModal, whenModalClosed, promptModal, captureModalContext } from '/components/modal/index.ts';
 import { validateAll, btnError, reportFieldError } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';

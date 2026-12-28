@@ -17,7 +17,7 @@ import { addDays, dayHeadingText, eventGlyphsHtml, startOfWeekOf, timeToMinutes 
 import { agendaSegmentKind, showsPerson } from '../filters-model.ts';
 import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift, scheduleOwnerName } from '../overlays.ts';
-import { dayGroup, eventForChip, occurrenceAttr, renderTaskChip } from '../day-items.ts';
+import { dayGroup, eventForChip, holidayLabelHtml, holidayTitleText, occurrenceAttr, renderTaskChip } from '../day-items.ts';
 import type { DayGroup } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventModal } from '../event-form.ts';
@@ -74,7 +74,8 @@ function columnsFor(days: DayGroup[]): Column[] {
   return showsPerson(UNASSIGNED) || !members.length ? [family, ...members] : members;
 }
 
-function eventLine(ev: CalendarEvent, date: string): Line {
+// A shared event is drawn once per person: column and day name the copy, so focus can return to it (#3875).
+function eventLine(ev: CalendarEvent, date: string, column: number | string | null = null): Line {
   const kind = agendaSegmentKind(ev, date);
   // The last day of a timed span says "until", every other timed day its start.
   let time = '';
@@ -84,7 +85,7 @@ function eventLine(ev: CalendarEvent, date: string): Line {
   return {
     ...(untimed ? { start: -1, end: -1 } : timeRangeForEvent(ev, date)),
     html: () => `
-      <div class="cal-people__event" data-id="${ev.id}" style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
+      <div class="cal-people__event" data-id="${ev.id}"${column === null ? '' : ` data-copy-column="${column}" data-copy-date="${date}"`} style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, untimed ? t('calendar.allDay') : eventTimeText(ev, date), date)}${occurrenceAttr(ev)} title="${esc([time, ev.title].filter(Boolean).join(' '))}">
         ${eventGlyphsHtml(ev)}<span class="cal-people__text">${time ? `<span class="cal-people__time">${esc(time)}</span> ` : ''}<span class="cal-people__title">${esc(ev.title)}</span></span>
       </div>`,
   };
@@ -101,7 +102,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
       html: () => renderScheduleChip(entry, 'allday-holiday', { clickable: true }),
     })),
     // Birthdays go across the row, see acrossHtml().
-    ...events.filter((ev) => !ev.birthday_name && mine(ev)).map((ev) => eventLine(ev, date)),
+    ...events.filter((ev) => !ev.birthday_name && mine(ev)).map((ev) => eventLine(ev, date, column.id)),
     ...tasks.filter(mine).map((task) => {
       const at = task.due_time ? timeToMinutes(task.due_time) : -1;
       return { start: at, end: at, html: () => renderTaskChip(task) };
@@ -113,7 +114,7 @@ function linesFor(column: Column, { date, events, tasks, schedule }: DayGroup): 
 /** What belongs to the household and not to a person: holidays, birthdays, waste collections. */
 function acrossHtml({ date, holidays, waste, events }: DayGroup): string {
   return [
-    ...holidays.map((h) => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}"><span>${esc(h.name)}</span></div>`),
+    ...holidays.map((h) => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">${holidayLabelHtml(h)}</div>`),
     ...events.filter((ev) => ev.birthday_name).map((ev) => eventLine(ev, date).html()),
     ...waste.map((occ) => renderWasteChip(occ, { interactive: true })),
   ].join('');
