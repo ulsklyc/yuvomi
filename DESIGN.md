@@ -2473,7 +2473,7 @@ und wird keine Allowlist.
   `--icon-xl`; angedockt ist er ein Textknopf mit `--icon-md`. Zeilenaktionen (`.row-action`,
   Notiz-Nadel, Ordner-Kebab) zeichnen mit dem Token `--icon-row` (18px, die Rolle eines Bauteils,
   keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:control-cascade`
-  ("D8: .btn > svg misst --icon-md ...").
+  ("D8: die Glyphe im Knopf hat eine Grundgroesse ...").
 - **Klein (`.btn--sm`):** fuer dichte Aktionsreihen - Polsterung 4px 12px, Luecke 4px, die
   Hoehe bleibt die Zielgroesse der Geraetewelt (`--target-md` am Zeiger, `--target-base` am
   Finger). Klein heisst schmaler, nicht unter die Zielgroesse. Steht seit 2026-09-24 in

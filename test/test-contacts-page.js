@@ -484,7 +484,7 @@ test('die Trefferzahl einer Suche wird angesagt', async () => {
   });
 });
 
-test('Auswahlmodus: er ist aus, bis ihn jemand waehlt; Loeschen steht erst mit einer Auswahl da und hat einen Rueckweg', async () => {
+test('Auswahlmodus: er ist aus, bis ihn jemand waehlt, und Loeschen hat einen Rueckweg', async () => {
   const contacts = [contactRow({ id: 42 }), contactRow({ id: 7, name: 'Mitglied', family_user_id: 3, family_active: 1 })];
   await withContacts({ contacts }, async ({ container, tap, state, asked }) => {
     const cancel = at(container, '#contacts-select-cancel');

@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { appCss, candidates, nameOf, one, snapshot, withShell } from './drawn-app.js';
 import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from './drawn-masters.js';
 import { readFileSync } from './read-source.js';
+import { markupOf } from './lit-markup.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml } from './css-cascade.js';
 
 /** @typedef {import('./drawn-masters.js').Master} Master */
@@ -101,6 +102,8 @@ test('D8: eine Hoehe je Kopfzeile am Zeiger - 40px fuer Reiter, Listen-Kapseln, 
       return (mouse !== 40 || finger < 44) && `Zeiger ${mouse}, Finger ${finger}`;
     }), [], selector);
   }
+  // Das Segment bleibt mit seinem Kasten (je 2px) auf der Hoehe seiner Zeile: im Kopf und neben den Filterchips der Dokumente.
+  assert.deepEqual(offenders('.page-toolbar .segmented__item, .documents-status .segmented__item', 100, (el, read) => side(read, el, 'height', DESKTOP) !== 36 && `${side(read, el, 'height', DESKTOP)}`), []);
 });
 
 test('D8: die Glyphe im Knopf hat eine Grundgroesse - 16px, in der Zeile 18px, am angedockten Plus 16px', () => {
@@ -123,7 +126,7 @@ test('die Icon-Skala hat vier Stufen, jede mit eigener Groesse, und kein Zeichen
   assert.deepEqual(offenders('i[data-lucide], svg[data-lucide]', 20000, (el) => (/(?:^|[;\s])(?:width|height)\s*:/.test(el.getAttribute('style') ?? '') || (el.tag === 'i' && el.hasAttribute('width'))) && 'Groesse im Markup', { each: true }), []);
 });
 
-test('Balken wachsen per transform aus ihrem Anteil, nie ueber die Breite', () => {
+test('Balken wachsen per transform aus ihrem Anteil, nie ueber die Breite', async () => {
   // Eine Breite im Markup oder in der Transition rechnet bei jedem Bild das Layout neu.
   const bars = '.budget-bar-row__fill, .budget-loan-card__progress span';
   assert.deepEqual(offenders(bars, 150, (el, read) => {
@@ -133,7 +136,9 @@ test('Balken wachsen per transform aus ihrem Anteil, nie ueber die Breite', () =
     return (/(?:^|;)\s*width/.test(el.getAttribute('style') ?? '') || /width/.test(read(el, 'transition', DESKTOP) ?? '')) && 'Breite';
   }), []);
   const css = appCss('dashboard.css');
-  const bar = elementOf('<div class="shopping-widget-list__bar" style="--progress-scale: 0.5"></div>', 'div');
+  const { renderShoppingLists } = await import('../public/pages/dashboard/tiles/shopping.ts');
+  const list = /** @type {any} */ ({ id: 1, name: 'Woche', total_count: 4, open_count: 2, items: [] });
+  const bar = elementOf(markupOf(renderShoppingLists([list])), '.shopping-widget-list__bar');
   assert.equal(val(css, bar, 'transform', DESKTOP), 'scaleX(0.5)');
   assert.doesNotMatch(val(css, bar, 'transition', DESKTOP) ?? '', /width/);
 });
@@ -202,7 +207,7 @@ test('Filterzeile der Dokumente: nur die Chip-Spur scrollt, das Status-Segment b
   assert.ok(row.querySelector('.documents-status') && !chips.querySelector('.documents-status'));
 });
 
-test('Ueberschriften steigen Stufe um Stufe ab', () => {
+test('Ueberschriften beginnen mit einer h1 und steigen Stufe um Stufe ab', () => {
   /** @type {Set<string>} */
   const jumps = new Set();
   let seen = 0;
@@ -216,6 +221,10 @@ test('Ueberschriften steigen Stufe um Stufe ab', () => {
     }
   }
   assert.ok(seen >= 1000, `Reichweite: ${seen}`);
+  // Aufteilung und Abos stehen im Budget, das seine h1 selbst traegt; die drei Fehlerbilder zeichnen keinen Kopf.
+  const headless = MASTERS.filter((m) => m.root.querySelector('h2, h3') && m.root.querySelectorAll('h1').length !== 1);
+  assert.deepEqual(headless.filter((m) => !['split-expenses', 'subscriptions'].includes(m.page)).map((m) => `${m.page}/${m.state}`).sort(),
+    ['housekeeping/admin-error', 'shell/admin-page-crash', 'shell/admin-session-unreachable']);
   // Bestand, den der alte Fall nicht sah (er las Geburtstage und Navigation): faellt ein Eintrag weg, geht er hier heraus.
   assert.deepEqual([...jumps].sort(), [
     'components-budget: h2 -> h4 <h4 class="cat-group__title">', 'notes: h2 -> h4 <h4 class="cat-group__title">',
@@ -248,7 +257,7 @@ test('#577: Kopf und Reiterleiste ruecken in jeder Breite um denselben Rand ein,
     }
     return null;
   }), []);
-  assert.deepEqual(offenders('.app-page', 200, (el, read) => {
+  assert.deepEqual(offenders('.app-page, .meals-page, .shopping-page', 200, (el, read) => {
     // Die Uebersicht hat keinen Modulkopf und behaelt ihren mittigen Block; Plan und Berichte im Budget sind Koerper unter dem Kopf.
     if (el.matches('.dashboard, .budget-plan, .budget-stats')) return null;
     const caps = ['max-width', 'max-inline-size', 'width', 'inline-size'].map((p) => read(el, p, WIDE)).filter((v) => v != null && !['100%', 'none', 'auto'].includes(v));
@@ -257,13 +266,33 @@ test('#577: Kopf und Reiterleiste ruecken in jeder Breite um denselben Rand ein,
   assert.deepEqual([PHONE, DESKTOP].map((env) => len(atRoot('--page-gutter', env))), [16, 32], 'eine Quelle fuer Kopf und Koerper');
 });
 
-test('#577: jede Seite mit Kopf hat eine Inhaltsspalte auf demselben Rand', () => {
-  const without = drawing('.page-toolbar', (m) => m.state === 'admin' && !m.page.startsWith('components-')).filter(({ m, css }) => {
+test('#577: jede Seite mit Kopf hat eine Inhaltsspalte, jeder Traeger steht in jeder Breite auf demselben Rand und keiner in einem zweiten', () => {
+  // Eine mobile Sonderregel in health.css zog die Spalte aus der Flucht. Kalender und Gesundheit geben den Rand je Breite ab.
+  const handsOver = '.cal-frame, #cal-body, .health-panel';
+  const pads = WIDTHS.map((env) => atRoot('--page-inline-pad', env));
+  const sides = ['padding-inline-start', 'margin-inline-start'];
+  /** @type {string[]} */
+  const without = [];
+  /** @type {Set<string>} */
+  const wrong = new Set();
+  const pages = drawing('.page-toolbar, #list-content', (m) => m.state === 'admin' && !m.page.startsWith('components-'));
+  assert.ok(pagesOf(pages).includes('shopping'), 'Reichweite: der Einkauf hat keinen Modulkopf, aber die Spalte');
+  for (const { m, css } of pages) {
     const state = snapshot();
-    return !['padding-inline', 'margin-inline'].some((side) => candidates(css, /** @type {any} */ (m.root), `${side}-start`, /--page-inline-pad/)
-      .some((el) => !el.closest(RAILS) && val(css, el, `${side}-start`, WIDE, { state }) === atRoot('--page-inline-pad', WIDE)));
-  });
-  assert.deepEqual(pagesOf(without), []);
+    let columns = 0;
+    for (const side of sides) for (const el of /** @type {El[]} */ (candidates(css, /** @type {any} */ (m.root), side, /--page-inline-pad/))) {
+      if (el.closest(RAILS)) continue;
+      columns += 1;
+      const values = WIDTHS.map((env) => val(css, el, side, env, { state }));
+      if (values.some((v, i) => v !== pads[i] && !(v === '0' && el.matches(handsOver)))) wrong.add(`${m.page}: ${nameOf(el)} ${values.join(' | ')}`);
+      WIDTHS.forEach((env, i) => {
+        if (values[i] === pads[i] && ancestors(el).some((up) => sides.some((s) => val(css, up, s, env, { state }) === pads[i]))) wrong.add(`${m.page}: ${nameOf(el)} doppelt bei ${env.viewport}px`);
+      });
+    }
+    if (!columns) without.push(m.page);
+  }
+  assert.deepEqual(without, []);
+  assert.deepEqual([...wrong], []);
 });
 
 test('#882: ein Kopf auf dem Lesemass endet ueber einen schrumpfenden Slot, nie ueber eine Marge; ein Kuechenkopf endet an seiner Leiste', () => {
