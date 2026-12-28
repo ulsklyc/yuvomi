@@ -1121,7 +1121,12 @@
         "viewRecipeNamed": "Zobrazit recept: {{title}}",
         "recipeIngredientsLabel": "Suroviny z receptu",
         "recipeIngredientsEdit": "Upravit",
-        "moreDetailsHint": "Recept, poznámky, odkaz"
+        "moreDetailsHint": "Recept, poznámky, odkaz",
+        "startTimeLabel": "Čas začátku",
+        "durationLabel": "Doba trvání (minuty)",
+        "durationReadLabel": "Doba trvání",
+        "startTimeInvalid": "Zadejte platný čas.",
+        "durationInvalid": "Zadejte dobu trvání od 1 do 1440 minut."
     },
     "calendar": {
         "searchOpen": "Hledat události",

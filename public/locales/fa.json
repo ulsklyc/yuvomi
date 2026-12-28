@@ -1058,7 +1058,12 @@
         "viewRecipeNamed": "مشاهده دستور غذای {{title}}",
         "recipeIngredientsLabel": "مواد از دستور پخت",
         "recipeIngredientsEdit": "تنظیم",
-        "moreDetailsHint": "دستور پخت، یادداشت، پیوند"
+        "moreDetailsHint": "دستور پخت، یادداشت، پیوند",
+        "startTimeLabel": "زمان شروع",
+        "durationLabel": "مدت (دقیقه)",
+        "durationReadLabel": "مدت",
+        "startTimeInvalid": "زمان معتبری وارد کنید.",
+        "durationInvalid": "مدتی از 1 تا 1440 دقیقه وارد کنید."
     },
     "calendar": {
         "searchOpen": "جستجوی رویدادها",

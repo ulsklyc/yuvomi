@@ -1039,7 +1039,12 @@
         "viewRecipeNamed": "Visa receptet för {{title}}",
         "recipeIngredientsLabel": "Ingredienser från receptet",
         "recipeIngredientsEdit": "Anpassa",
-        "moreDetailsHint": "Recept, anteckningar, länk"
+        "moreDetailsHint": "Recept, anteckningar, länk",
+        "startTimeLabel": "Starttid",
+        "durationLabel": "Längd (minuter)",
+        "durationReadLabel": "Längd",
+        "startTimeInvalid": "Ange en giltig tid.",
+        "durationInvalid": "Ange en längd från 1 till 1440 minuter."
     },
     "calendar": {
         "searchOpen": "Sök händelser",

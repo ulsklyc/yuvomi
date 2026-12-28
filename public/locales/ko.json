@@ -1058,7 +1058,12 @@
         "viewRecipeNamed": "{{title}} 레시피 보기",
         "recipeIngredientsLabel": "레시피 재료",
         "recipeIngredientsEdit": "조정",
-        "moreDetailsHint": "레시피, 메모, 링크"
+        "moreDetailsHint": "레시피, 메모, 링크",
+        "startTimeLabel": "시작 시간",
+        "durationLabel": "소요 시간(분)",
+        "durationReadLabel": "소요 시간",
+        "startTimeInvalid": "올바른 시간을 입력하세요.",
+        "durationInvalid": "1~1440분 사이의 시간을 입력하세요."
     },
     "calendar": {
         "searchOpen": "일정 검색",

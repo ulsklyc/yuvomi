@@ -1058,7 +1058,12 @@
         "viewRecipeNamed": "Tingnan ang resipe ng {{title}}",
         "recipeIngredientsLabel": "Mga sangkap mula sa recipe",
         "recipeIngredientsEdit": "I-adjust",
-        "moreDetailsHint": "Recipe, mga tala, link"
+        "moreDetailsHint": "Recipe, mga tala, link",
+        "startTimeLabel": "Oras ng simula",
+        "durationLabel": "Tagal (minuto)",
+        "durationReadLabel": "Tagal",
+        "startTimeInvalid": "Maglagay ng wastong oras.",
+        "durationInvalid": "Maglagay ng tagal mula 1 hanggang 1440 minuto."
     },
     "calendar": {
         "searchOpen": "Maghanap ng kaganapan",

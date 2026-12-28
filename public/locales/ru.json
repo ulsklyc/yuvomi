@@ -1197,7 +1197,12 @@
         "viewRecipeNamed": "Посмотреть рецепт {{title}}",
         "recipeIngredientsLabel": "Ингредиенты из рецепта",
         "recipeIngredientsEdit": "Изменить",
-        "moreDetailsHint": "Рецепт, заметки, ссылка"
+        "moreDetailsHint": "Рецепт, заметки, ссылка",
+        "startTimeLabel": "Время начала",
+        "durationLabel": "Длительность (минуты)",
+        "durationReadLabel": "Длительность",
+        "startTimeInvalid": "Введите правильное время.",
+        "durationInvalid": "Введите длительность от 1 до 1440 минут."
     },
     "calendar": {
         "searchOpen": "Поиск событий",
