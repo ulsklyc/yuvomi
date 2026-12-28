@@ -2471,7 +2471,7 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
   assert.equal(input.checked, true);
 });
 
-test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', async () => {
+test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', async (context) => {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
   /** @type {string[]} */
@@ -2480,6 +2480,7 @@ test('module switches are saved one after another, each with its own change; a r
   const puts = [];
   const lamp = { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' };
   let listFails = false;
+  let patchFails = false;
   const api = apiStub({
     get: (path) => {
       if (path === '/preferences') return { data: { disabled_modules: [...server] } };
@@ -2487,7 +2488,7 @@ test('module switches are saved one after another, each with its own change; a r
       if (listFails) throw new Error('no list');
       return { data: [{ ...lamp }] };
     },
-    patch: (_path, body) => { Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
+    patch: (_path, body) => { if (patchFails) throw new Error('busy'); Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
     put: (_path, body) => new Promise((resolve, reject) => {
       const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
       puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
@@ -2500,13 +2501,18 @@ test('module switches are saved one after another, each with its own change; a r
   try {
     await withStage({}, async () => {
       const IDS = ['tasks', 'notes', 'contacts', 'meals'];
-      const open = async () => {
+      const open = async ({ again = false } = {}) => {
         resetPreferencesCache();
-        server = [];
-        puts.length = 0;
+        if (!again) { server = []; puts.length = 0; }
         const container = document.createElement('div');
         document.body.append(container);
-        await render(container);
+        const drawn = render(container);
+        if (again) {
+          await settle();
+          assert.equal(container.querySelector('input'), null, 'the sheet waits for what is still being saved');
+          for (let i = 0; i < puts.length; i += 1) await puts[i].answer(true);
+        }
+        await drawn;
         const box = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (container.querySelector(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"], [data-third-party-module-toggle="${id}"])`));
         const flip = async (/** @type {string[]} */ ...ids) => {
           for (const id of ids) {
@@ -2533,6 +2539,7 @@ test('module switches are saved one after another, each with its own change; a r
       await puts[0].answer(false);
       assert.deepEqual(puts[1].sent, ['notes'], 'the refused one is not carried along');
       await puts[1].answer(true);
+      assert.deepEqual(['contacts', 'meals'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[false, true], [false, true]], 'a waiting switch keeps what was set on it');
       await puts[2].answer(false);
       assert.deepEqual(puts[3].sent, ['meals', 'notes']);
       await puts[3].answer(true);
@@ -2559,6 +2566,43 @@ test('module switches are saved one after another, each with its own change; a r
       sheet.agrees('after loading again');
       await sheet.flip('notes');
       assert.deepEqual(puts[2].sent, ['notes', 'tasks']);
+      await puts[2].answer(true);
+
+      // The module is switched, only the list is refused: the switch shows what the module is. Refused itself, it goes back.
+      sheet = await open();
+      assert.equal(sheet.box('lamp').checked, true);
+      await sheet.flip('lamp');
+      await puts[0].answer(false);
+      assert.deepEqual([lamp.enabled, sheet.box('lamp').checked, sheet.box('lamp').disabled], [false, false, false]);
+      patchFails = true;
+      await sheet.flip('lamp');
+      assert.deepEqual([puts.length, sheet.box('lamp').checked, sheet.box('lamp').disabled], [1, false, false]);
+
+      // Left and opened again while two are being saved: the new sheet knows both.
+      await sheet.flip('tasks', 'notes');
+      puts.shift();
+      sheet = await open({ again: true });
+      sheet.agrees('opened again');
+      await sheet.flip('contacts');
+      assert.deepEqual(puts.at(-1)?.sent, ['contacts', 'notes', 'tasks']);
+      await puts.at(-1)?.answer(true);
+
+      // A save without an answer holds up neither the next one nor a sheet that is opened, not for good.
+      context.mock.timers.enable({ apis: ['setTimeout'] });
+      await sheet.flip('tasks', 'meals');
+      const sent = puts.length;
+      const container = document.createElement('div');
+      const drawn = render(container);
+      await settle();
+      context.mock.timers.tick(8000);
+      await settle();
+      assert.equal(puts.length, sent + 1, 'the next one goes ahead');
+      assert.equal(container.querySelector('input'), null);
+      await puts[sent].answer(true);
+      await drawn;
+      assert.ok(container.querySelector('input'));
+      await puts[sent - 1].answer(false);
+      context.mock.timers.reset();
     });
   } finally {
     restore();

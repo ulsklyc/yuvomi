@@ -398,16 +398,23 @@ const refusalText = (error: unknown, sentence: (error: unknown) => string) => (
 
 /**
  * What the sheet knows of the built-in modules. `disabled` is what it shows, `confirmed` what the
- * server said last. Every save sends the whole list for the household, so the saves go one after
- * another and each changes only its own module on `confirmed`: a refused switch is never carried by
- * another save, and no save undoes another.
+ * server said last, `touched` the switch that was used last with the focus on it.
  */
-type SwitchState = { disabled: Set<string>; confirmed: string[]; saving: Promise<unknown> };
+type SwitchState = { disabled: Set<string>; confirmed: string[]; touched: HTMLInputElement | null };
+
+/**
+ * Every save sends the whole list for the household, so the saves go one after another and each
+ * changes only its own module on `confirmed`: a refused switch is never carried by another save, and
+ * no save undoes another. Beyond the sheet, because it can be left and opened again meanwhile.
+ */
+let saving: Promise<unknown> = Promise.resolve();
+/** After this long without an answer the next one goes ahead. */
+const SAVE_WAIT_MS = 8000;
 
 /** Waits until nothing is being saved any more, not even what was switched meanwhile. */
-async function allSaved(state: SwitchState) {
-  for (let last: unknown = null; last !== state.saving;) {
-    last = state.saving;
+async function allSaved() {
+  for (let last: unknown = null; last !== saving;) {
+    last = saving;
     await last;
   }
 }
@@ -428,8 +435,9 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   note(enabled);
   // Disabling the switch takes the focus from it; it goes back unless it moved on meanwhile.
   const focused = document.activeElement === input;
+  if (focused) state.touched = input;
   input.disabled = true;
-  const turn = state.saving.then(() => persistHouseholdToggle(input, enabled, async () => {
+  const turn = saving.then(() => persistHouseholdToggle(input, enabled, async () => {
     if (thirdPartyModuleToggle) {
       await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
       await refreshThirdPartyModules();
@@ -441,7 +449,11 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     setDisabledModules(state.confirmed);
     showToast(t('settings.thirdPartyModulesSaved'), 'success');
   }, rerender));
-  state.saving = turn.catch(() => {});
+  saving = saving.then(() => new Promise<void>((resolve) => {
+    const limit = setTimeout(resolve, SAVE_WAIT_MS);
+    const done = () => { clearTimeout(limit); resolve(); };
+    turn.then(done, done);
+  }));
   try {
     await turn;
   } catch (error) {
@@ -451,8 +463,10 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
       note(input.checked);
     }
     showToast(refusalText(error, installErrorText), 'danger');
+    // The module may be switched already, only the list not saved: show what the server says.
+    if (!own && input.checked !== enabled) await rerender();
   }
-  if (focused && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
+  if (focused && state.touched === input && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
 }
 
 /**
@@ -500,7 +514,7 @@ function deleteNeighbours(rows: ModuleRow[], id: string) {
  * Modul, das es nicht mehr gibt. Kein `disabled`: ein deaktivierter Knopf nimmt
  * den Fokus nicht an, den die Rueckfrage beim Abbrechen zurueckgibt.
  */
-async function deleteThirdPartyModule(container: HTMLElement, rows: ModuleRow[], button: HTMLButtonElement, state: SwitchState) {
+async function deleteThirdPartyModule(container: HTMLElement, rows: ModuleRow[], button: HTMLButtonElement) {
   if (button.dataset.busy === 'true') return;
   button.dataset.busy = 'true';
   button.setAttribute('aria-disabled', 'true');
@@ -535,9 +549,7 @@ async function deleteThirdPartyModule(container: HTMLElement, rows: ModuleRow[],
   } catch (error) {
     console.warn('[Settings] Module catalog refresh failed:', error);
   }
-  // Der Neuaufbau ersetzt den Knopf; seine Sperre geht mit ihm. Er liest den Stand des Servers,
-  // also erst, wenn kein Schalter mehr speichert.
-  await allSaved(state);
+  // Der Neuaufbau ersetzt den Knopf; seine Sperre geht mit ihm.
   await render(container);
   // Erst das eigene Ziel: der Nachbar ist naeher als alles, was der allgemeine
   // Rueckfall kennt. Danach refocusAfterRender() als Netz - es tut nichts,
@@ -552,7 +564,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   const rows = buildRows(preferences, thirdPartyModules, installInfo);
   const disabled = new Set(switches(rows).filter((entry) => !entry.enabled).map((entry) => entry.id));
   let modules = thirdPartyModules;
-  const state: SwitchState = { disabled, confirmed: [...disabled], saving: Promise.resolve() };
+  const state: SwitchState = { disabled, confirmed: [...disabled], touched: null };
   const switchFor = (id: string) => container.querySelector<HTMLInputElement>(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"])`);
 
   // After a save the sheet stays as it stands; only what the switch changed is drawn again.
@@ -563,7 +575,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
       // Without the list the row cannot say what the module is now: load the sheet again, once
       // nothing is being saved.
       if (!list) {
-        void allSaved(state).then(() => { if (input.isConnected) return render(container); });
+        void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
       modules = list;
@@ -598,7 +610,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   };
   const onClick = (event: Event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-module-delete]');
-    if (button) void deleteThirdPartyModule(container, rows, button, state);
+    if (button) void deleteThirdPartyModule(container, rows, button);
   };
   const groups = NAV_SECTIONS.map((section) => {
     const inSection = rows.filter((row) => row.section === section);
@@ -626,6 +638,8 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
 }
 
 export async function render(container: HTMLElement, _params?: SettingsRenderParams) {
+  // What is still being saved would be missing from what is loaded here.
+  await allSaved();
   container.replaceChildren();
 
   let preferences: Preferences = {};
