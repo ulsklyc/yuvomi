@@ -465,24 +465,25 @@ test('Ein langsamer Sofortversuch des vorigen Falls nimmt der Attrappe nicht ihr
   const a = list('Alt');
   const c = list('Nur hier');
   mirror(acc, URL_A, a);
-  const item = mirroredItem(a, acc, { name: 'Milch' });
+  const item = mirroredItem(a, acc);
 
   // Der Sofortversuch des vorigen Falls haelt die Sperre noch. Drei Aufrufe
   // derselben Art: die ersten beiden laufen, der dritte reiht sich ein und
   // laeuft nie. Genau das sah `calls.deleted` leer, obwohl die Route das
   // Loeschen vorgemerkt hatte.
-  let release = () => {};
-  const holding = runSerialized('caldav-todo', 'flush', () => new Promise((resolve) => { release = resolve; }));
+  /** @type {PromiseWithResolvers<void>} */
+  const gate = Promise.withResolvers();
+  const holding = runSerialized('caldav-todo', 'flush', () => gate.promise);
   await call('PATCH', `/items/${item.id}`, { list_id: c });
   const waiting = settled();
-  release();
+  gate.resolve();
   await holding;
   await waiting;
 
   const client = fakeClient();
   await flushOutbound({ createClient: async () => client });
 
-  assert.deepEqual(client.calls.deleted.map((o) => o.url), [`${URL_A}todo-1.ics`]);
+  assert.deepEqual(/** @type {Array<{ url: string }>} */ (client.calls.deleted).map((o) => o.url), [`${URL_A}todo-1.ics`]);
   assert.equal(client.calls.created.length, 0);
 });
 
