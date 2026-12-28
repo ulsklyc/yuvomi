@@ -660,5 +660,5 @@ test('#3867 a payment made while the rate is fetched is not set back by the date
   const saved = await call('PUT', `/subscriptions/${created.id}`, { ...ABO, ...TEN, account_id: usd });
   assert.equal(saved.status, 200);
   assert.equal(saved.body.data.next_payment_date, '2030-02-15');
-  assert.deepEqual(entriesOfSubs().map((e) => [e.date, e.amount, e.account_id]), [['2030-01-15', -10, null], ['2030-02-15', -20, usd]]);
+  assert.deepEqual(entriesOfSubs().map((/** @type {any} */ e) => [e.date, e.amount, e.account_id]), [['2030-01-15', -10, null], ['2030-02-15', -20, usd]]);
 }));
