@@ -1239,9 +1239,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       : entry.is_pending;
     if (finalRecurring || linkedPayment) finalPending = 0;
     // Konfigurierter Periodenbetrag (vorzeichenbehaftet): neue Eingabe, sonst bisheriger Vollbetrag.
-    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859):
-    // Ein Client, der den Typ-Umschalter umgeht, darf eine Ausgabe nicht zur Einnahme
-    // machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
+    // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859): wer den Typ-Umschalter
+    // umgeht, darf keine Ausgabe zur Einnahme machen - daran hängen Monatsbilanz, Statistik und der Kontosaldo.
     const configuredFull = amount !== undefined
       ? (linkedPayment ? linkedSign * Math.abs(Number(amount)) : Number(amount))
       : (entry.recurrence_full_amount != null ? entry.recurrence_full_amount : entry.amount);
