@@ -7657,6 +7657,7 @@
         "active": "Aktywny",
         "cycleDays": "Dni cyklu",
         "removeCycleDayShift": "Usuń zmianę z dnia cyklu {{day}}",
+        "addCycleDayShift": "Dodaj zmianę do dnia cyklu {{day}}",
         "cycleDaysHint": "Cykl powtarza się co {{count}} dni od początku cyklu - dni wcześniejsze podążają za tym samym rytmem wstecz.",
         "cycleDaysHint_one": "Cykl powtarza się codziennie od początku cyklu - dni wcześniejsze podążają za tym samym rytmem wstecz.",
         "cycleDaysHint_few": "Cykl powtarza się co {{count}} dni od początku cyklu - dni wcześniejsze podążają za tym samym rytmem wstecz.",

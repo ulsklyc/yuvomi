@@ -7295,6 +7295,7 @@
         "active": "Aktibo",
         "cycleDays": "Mga araw ng cycle",
         "removeCycleDayShift": "Alisin ang shift sa araw {{day}} ng cycle",
+        "addCycleDayShift": "Magdagdag ng shift sa araw {{day}} ng cycle",
         "cycleDaysHint": "Umuulit ang cycle bawat {{count}} araw mula sa simula ng cycle - ang mga araw bago nito ay sumusunod sa parehong ritmo pabalik.",
         "cycleDaysHint_one": "Umuulit ang cycle bawat {{count}} araw mula sa simula ng cycle - ang mga araw bago nito ay sumusunod sa parehong ritmo pabalik.",
         "freeDay": "Bakanteng araw",

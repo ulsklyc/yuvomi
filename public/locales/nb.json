@@ -7295,6 +7295,7 @@
         "active": "Aktiv",
         "cycleDays": "Syklusdager",
         "removeCycleDayShift": "Fjern vakten på syklusdag {{day}}",
+        "addCycleDayShift": "Legg til vakt på syklusdag {{day}}",
         "cycleDaysHint": "Syklusen gjentar seg hver {{count}} dag fra starten - dager før følger den samme rytmen bakover.",
         "cycleDaysHint_one": "Syklusen gjentar seg hver dag fra starten - dager før følger den samme rytmen bakover.",
         "freeDay": "Fridag",

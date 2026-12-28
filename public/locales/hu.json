@@ -7295,6 +7295,7 @@
         "active": "Aktív",
         "cycleDays": "Ciklusnapok",
         "removeCycleDayShift": "Műszak eltávolítása a ciklus {{day}}. napjáról",
+        "addCycleDayShift": "Műszak hozzáadása a ciklus {{day}}. napjához",
         "cycleDaysHint": "A ciklus minden {{count}} napban megismétlődik a ciklus kezdetétől - az azt megelőző napok visszafelé követik ugyanezt a ritmust.",
         "cycleDaysHint_one": "A ciklus minden nap megismétlődik a ciklus kezdetétől - az azt megelőző napok visszafelé követik ugyanezt a ritmust.",
         "freeDay": "Szabadnap",

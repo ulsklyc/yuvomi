@@ -7295,6 +7295,7 @@
         "active": "Aktiv",
         "cycleDays": "Zyklustage",
         "removeCycleDayShift": "Schicht an Zyklustag {{day}} entfernen",
+        "addCycleDayShift": "Schicht an Zyklustag {{day}} hinzufügen",
         "cycleDaysHint": "Der Zyklus wiederholt sich alle {{count}} Tage ab seinem Beginn - Tage davor folgen rückwärts demselben Rhythmus.",
         "cycleDaysHint_one": "Der Zyklus wiederholt sich täglich ab seinem Beginn - Tage davor folgen rückwärts demselben Rhythmus.",
         "freeDay": "Freier Tag",

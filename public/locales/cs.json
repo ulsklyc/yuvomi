@@ -7491,6 +7491,7 @@
         "active": "Aktivní",
         "cycleDays": "Dny cyklu",
         "removeCycleDayShift": "Odebrat směnu ze dne cyklu {{day}}",
+        "addCycleDayShift": "Přidat směnu ke dni cyklu {{day}}",
         "cycleDaysHint": "Cyklus se opakuje každých {{count}} dní od začátku cyklu - dny před ním následují stejný rytmus pozpátku.",
         "cycleDaysHint_one": "Cyklus se opakuje každý den od začátku cyklu - dny před ním následují stejný rytmus pozpátku.",
         "cycleDaysHint_few": "Cyklus se opakuje každé {{count}} dny od začátku cyklu - dny před ním následují stejný rytmus pozpátku.",

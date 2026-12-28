@@ -7295,6 +7295,7 @@
         "active": "Aktif",
         "cycleDays": "Hari siklus",
         "removeCycleDayShift": "Lepaskan shift pada hari siklus {{day}}",
+        "addCycleDayShift": "Tambah shift pada hari siklus {{day}}",
         "cycleDaysHint": "Siklus berulang setiap {{count}} hari sejak awal siklus - hari-hari sebelumnya mengikuti ritme yang sama secara mundur.",
         "cycleDaysHint_one": "Siklus berulang setiap hari sejak awal siklus - hari-hari sebelumnya mengikuti ritme yang sama secara mundur.",
         "freeDay": "Hari libur",

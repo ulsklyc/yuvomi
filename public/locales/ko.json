@@ -7295,6 +7295,7 @@
         "active": "활성",
         "cycleDays": "주기 일수",
         "removeCycleDayShift": "주기 {{day}}일차 근무 제거",
+        "addCycleDayShift": "주기 {{day}}일차에 근무 추가",
         "cycleDaysHint": "이 주기는 주기 시작일부터 {{count}}일마다 반복됩니다 - 그 이전 날들도 같은 리듬을 거꾸로 따릅니다.",
         "cycleDaysHint_one": "이 주기는 주기 시작일부터 매일 반복됩니다 - 그 이전 날들도 같은 리듬을 거꾸로 따릅니다.",
         "freeDay": "휴무",

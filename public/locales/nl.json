@@ -7295,6 +7295,7 @@
         "active": "Actief",
         "cycleDays": "Cyclusdagen",
         "removeCycleDayShift": "Dienst op cyclusdag {{day}} weghalen",
+        "addCycleDayShift": "Dienst op cyclusdag {{day}} toevoegen",
         "cycleDaysHint": "De cyclus herhaalt zich elke {{count}} dagen vanaf het begin van de cyclus - dagen ervoor volgen hetzelfde ritme achterwaarts.",
         "cycleDaysHint_one": "De cyclus herhaalt zich elke dag vanaf het begin van de cyclus - dagen ervoor volgen hetzelfde ritme achterwaarts.",
         "freeDay": "Vrije dag",

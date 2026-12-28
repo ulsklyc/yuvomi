@@ -7295,6 +7295,7 @@
         "active": "Etkin",
         "cycleDays": "Döngü günleri",
         "removeCycleDayShift": "{{day}}. döngü günündeki vardiyayı kaldır",
+        "addCycleDayShift": "{{day}}. döngü gününe vardiya ekle",
         "cycleDaysHint": "Döngü, döngünün başlangıcından itibaren her {{count}} günde bir tekrarlanır - öncesindeki günler aynı ritmi tersten izler.",
         "cycleDaysHint_one": "Döngü, döngünün başlangıcından itibaren her gün tekrarlanır - öncesindeki günler aynı ritmi tersten izler.",
         "freeDay": "Boş gün",

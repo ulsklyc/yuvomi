@@ -7295,6 +7295,7 @@
         "active": "啟用",
         "cycleDays": "週期天數",
         "removeCycleDayShift": "移除週期第 {{day}} 天的排班",
+        "addCycleDayShift": "在週期第 {{day}} 天新增排班",
         "cycleDaysHint": "此週期從開始日起每 {{count}} 天重複一次 - 開始日之前的日期依相同節奏往回推算。",
         "cycleDaysHint_one": "此週期從開始日起每天重複 - 開始日之前的日期依相同節奏往回推算。",
         "freeDay": "休息日",

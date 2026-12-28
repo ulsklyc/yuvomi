@@ -7295,6 +7295,7 @@
         "active": "Đang dùng",
         "cycleDays": "Các ngày trong chu kỳ",
         "removeCycleDayShift": "Gỡ ca của ngày {{day}} trong chu kỳ",
+        "addCycleDayShift": "Thêm ca vào ngày {{day}} trong chu kỳ",
         "cycleDaysHint": "Chu kỳ lặp lại mỗi {{count}} ngày kể từ đầu chu kỳ - các ngày trước đó theo cùng nhịp điệu ngược lại.",
         "cycleDaysHint_one": "Chu kỳ lặp lại mỗi ngày kể từ đầu chu kỳ - các ngày trước đó theo cùng nhịp điệu ngược lại.",
         "freeDay": "Ngày nghỉ",

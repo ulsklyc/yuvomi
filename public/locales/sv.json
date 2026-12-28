@@ -7295,6 +7295,7 @@
         "active": "Aktiv",
         "cycleDays": "Cykeldagar",
         "removeCycleDayShift": "Ta bort skift på cykeldag {{day}}",
+        "addCycleDayShift": "Lägg till skift på cykeldag {{day}}",
         "cycleDaysHint": "Cykeln upprepas var {{count}}:e dag från cykelns start - dagar innan följer samma rytm baklänges.",
         "cycleDaysHint_one": "Cykeln upprepas varje dag från cykelns start - dagar innan följer samma rytm baklänges.",
         "freeDay": "Ledig dag",

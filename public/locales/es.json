@@ -7295,6 +7295,7 @@
         "active": "Activo",
         "cycleDays": "Días del ciclo",
         "removeCycleDayShift": "Quitar turno del día {{day}} del ciclo",
+        "addCycleDayShift": "Añadir turno al día {{day}} del ciclo",
         "cycleDaysHint": "El ciclo se repite cada {{count}} días desde el inicio del ciclo - los días anteriores siguen el mismo ritmo hacia atrás.",
         "cycleDaysHint_one": "El ciclo se repite cada día desde el inicio del ciclo - los días anteriores siguen el mismo ritmo hacia atrás.",
         "freeDay": "Día libre",
