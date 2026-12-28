@@ -2,9 +2,10 @@
  * Module: closing a read view (phase 4, R3)
  * Purpose: closes the popover or the sheet, takes a closed popover out after its exit, and leaves for
  *          another module.
- * Dependencies: /components/modal.js, /utils/overlay-history.ts, /shell/navigation.ts, ./state.ts
+ * Dependencies: /components/modal/index.ts, /utils/overlay-history.ts, /shell/navigation.ts, ./state.ts
  */
-import { closeModal, forgetRestore, restoreFocusAfterClose } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
+import { forgetRestore, restoreFocusAfterClose } from '/components/dialog-focus.ts';
 import { navigate } from '/shell/navigation.ts';
 import { durationToken } from '/utils/motion-tokens.ts';
 import { dropOverlay } from '/utils/overlay-history.ts';

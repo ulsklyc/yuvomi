@@ -94,7 +94,6 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     if (perms) (await import(paths.permissions)).setPermissions(perms);
     const row = document.createElement('div');
     row.dataset.taskId = String(data.id);
@@ -105,7 +104,7 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
     root.insertAdjacentHTML('beforeend', `<div class="cockpit" data-object-kind="task" data-object-id="${data.id}">row</div><div class="other" data-object-kind="event" data-object-id="${data.id}">row</div>`);
     w.__task = data;
     mod.openTaskDetail({ task: data, currentUserId: 2, categories: [{ key: 'household' }], container: root, onChanged: () => { w.__changed += 1; }, ...opts });
-  }, { toasts: '/utils/toast-show.js', permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
+  }, { permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
   // The view before it stays for its exit, and the conversation arrives after the sheet.
   await until((loading) => !document.querySelector('.modal-overlay--closing') && document.querySelector('.task-comments__list')?.textContent !== loading, await said('common.loading'));
 }
@@ -505,8 +504,8 @@ test('footer: one menu carries the rare actions, by name, and each entry presses
   assert.deepEqual(await components.page.$eval(MORE, (el) => [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded'), el.getAttribute('popovertarget'), el.nextElementSibling?.id]),
     [await said('common.moreActionsNamed', { name: MARKUP }), await said('common.moreActionsNamed', { name: MARKUP }), 'menu', 'false', 'task-detail-more-7', 'task-detail-more-7']);
   const words = [];
-  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
-  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 4, true]));
+  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.saveAsTemplate', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
+  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 5, true]));
   assert.deepEqual(await components.page.$$eval('.modal-panel__footer .btn', (els) => els.filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null).map((el) => el.id)), ['task-detail-finish', 'task-detail-more'], 'what the menu carries stands nowhere else');
   await components.page.focus(MORE);
   await components.page.keyboard.press('Enter');

@@ -146,6 +146,9 @@
    * endet bei 34px; die Display-Stufen sind exklusiv fuer Anzeigewerte auf dem
    * Wandtablet (DESIGN.md). */
 
+  /* The root size under larger text (#2886, reset.css): every rem step grows by it. */
+  --root-size-large: 125%;
+
   /* Line-Heights */
   --line-height-tight:   1.21;   /* Large Title 34/41 */
   --line-height-snug:    1.3;

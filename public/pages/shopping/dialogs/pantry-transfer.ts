@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.ts';
 import { PANTRY_UNITS } from '/shared/pantry-units.ts';

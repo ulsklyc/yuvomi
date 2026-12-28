@@ -45,14 +45,13 @@ after(async () => { await harness?.close(); }, HOOK);
 
 // ------------------------------------------------------------------ the lists of modules: what the shell is told
 
-/** Records what a sheet hands the shell, over `window.yuvomi` and over the shell module alike. */
+/** Records what a sheet hands the shell module (/shell/modules.ts). */
 async function listenToShell() {
   await sheet.page.evaluate(`(async () => {
     window.__shell = [];
     const heard = {};
     for (const name of ['setDisabledModules', 'setHiddenModules', 'setModuleOrder', 'setMobileNavOrder']) heard[name] = (value) => { window.__shell.push([name, value]); };
     heard.refreshThirdPartyModules = async () => { window.__shell.push(['refreshThirdPartyModules']); };
-    Object.assign(window.yuvomi, heard);
     const { registerModules } = await import('/shell/modules.js');
     registerModules(new Proxy({ isModuleDisabled: () => false, ...heard }, { get: (impl, key) => impl[key] ?? (() => undefined) }));
   })()`);

@@ -16,7 +16,7 @@ import { agendaSegmentKind, eventEndDate } from '../filters-model.ts';
 import { chronological, eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
 import { bandClasses, bandContinuationHtml, bandSpokenWhen, isBandEvent, multiDayPositionText } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderWasteChip, scheduleBlockTimeRange, scheduleHasTimes, scheduleIsFullDayShift } from '../overlays.ts';
-import { dayGroup, dayGroupIsEmpty, eventForChip, occurrenceAttr, renderTaskChip } from '../day-items.ts';
+import { dayGroup, dayGroupIsEmpty, eventForChip, holidayLabelHtml, holidayTitleText, occurrenceAttr, renderTaskChip } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventModal } from '../event-form.ts';
 import { eventBlockAttrs, openEventDetail } from '../detail.ts';
@@ -54,7 +54,7 @@ function entriesHtml(date: string): string {
   if (dayGroupIsEmpty(group)) return `<span class="sr-only">${esc(t('calendar.agendaDayEmpty'))}</span>`;
   const { holidays, schedule, waste, events, tasks } = group;
   return chronological([
-    ...holidays.map((h) => ({ range: UNTIMED, html: () => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}"><span>${esc(h.name)}</span></div>` })),
+    ...holidays.map((h) => ({ range: UNTIMED, html: () => `<div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">${holidayLabelHtml(h)}</div>` })),
     ...schedule.map((entry) => ({
       range: scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry) ? scheduleBlockTimeRange(entry, date) : UNTIMED,
       html: () => renderScheduleChip(entry, 'allday-holiday', { clickable: true }),

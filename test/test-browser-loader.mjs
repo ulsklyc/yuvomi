@@ -111,6 +111,7 @@ const STUBS = {
     export const initI18n = async () => {};
     export const whenI18nReady = async () => {};
     export const setLocale = async () => {};
+    export const pickLocale = () => globalThis.__locale ?? 'de';
     // Wie __formatLocale: Tests, die lokalisierte Monatsnamen pruefen, setzen
     // globalThis.__locale; ohne das bleibt es bei 'de'.
     export const getLocale = () => globalThis.__locale ?? 'de';
@@ -211,7 +212,7 @@ const STUBS = {
     // Wer sehen will, DASS ein Dialog das Einheitenwort hier holt, setzt globalThis.__intervalUnitLabel.
     export const intervalUnitLabel = (...args) => globalThis.__intervalUnitLabel?.(...args) ?? '';
   `,
-  '/components/modal.js': `
+  '/components/modal/index.ts': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
     export const dialogInitialFocus = (isEdit, required = 'first-field') => (isEdit ? 'edit' : required);
     // Like the original, openModal() returns the handle of THIS dialog (phase 4,
@@ -221,23 +222,24 @@ const STUBS = {
     export const openModal = (...args) => {
       const own = globalThis.__openModal?.(...args);
       if (own && typeof own === 'object' && typeof own.close === 'function') return own;
-      const context = captureModalContext();
+      const context = contextId();
       return {
         signal: new AbortController().signal,
         close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
-        isOpen: () => isOwnModalOpen(context),
+        isOpen: () => isOwnContext(context),
       };
     };
-    // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
-    // globalThis.__lastInputKeyboard = true.
-    export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
     // Whether a form waits under a question; a suite sets globalThis.__modalParked = true.
     export const isModalParked = () => globalThis.__modalParked === true;
     // Suiten, die pruefen wollen, OB und WANN ein Handler schliesst (das
     // Formular bleibt nach einem Abbrechen offen), setzen globalThis.__closeModal.
     // Liefert, was der Haken liefert: das Original sagt mit false, dass das
     // Verwerfen abgelehnt wurde und der Dialog stehen bleibt.
-    export const closeModal = async (...args) => globalThis.__closeModal?.(...args);
+    // Der Kontext kommt als seine Kennung an (__modalContextId), nicht als das
+    // Objekt von captureModalContext(): die Suiten vergleichen die Kennung.
+    export const closeModal = async (...args) => globalThis.__closeModal?.(...args.map((arg) => (
+      arg?.context?.contextId === undefined ? arg : { ...arg, context: arg.context.contextId }
+    )));
     // Wer die Rueckfrage selbst sehen will (Titel, Optionen, Antwort), setzt
     // globalThis.__confirmModal - dasselbe Muster wie __apiStub in /api.js.
     export const confirmModal = async (...args) => (
@@ -261,49 +263,21 @@ const STUBS = {
     export const selectModal = async (...args) => (
       typeof globalThis.__selectModal === 'function' ? globalThis.__selectModal(...args) : null
     );
-    export const wireBlurValidation = () => {};
-    // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
-    // speichern), setzen globalThis.__reportFieldError - dasselbe Muster wie
-    // __apiStub in /api.js. Ohne das bleibt es beim stummen false.
-    export const reportFieldError = (...args) => {
-      globalThis.__reportFieldError?.(...args);
-      return false;
-    };
-    // Das Gegenstueck: wer sehen will, dass ein Handler einen alten
-    // Feldfehler raeumt, setzt globalThis.__clearFieldError.
-    export const clearFieldError = (...args) => {
-      globalThis.__clearFieldError?.(...args);
-    };
-    // Wie das Original (components/modal.js): alle Eintraege mit Feld, je Feld
-    // der erste - ueber __reportFieldError gemeldet, in der Reihenfolge der
-    // Liste (eine Dokumentreihenfolge kennt der Stub nicht).
-    export const reportFieldErrors = (errors) => {
-      const seen = new Set();
-      let any = false;
-      for (const entry of errors ?? []) {
-        if (!Array.isArray(entry) || !entry[0] || seen.has(entry[0])) continue;
-        seen.add(entry[0]);
-        any = true;
-        globalThis.__reportFieldError?.(entry[0], entry[1]);
-      }
-      return any;
-    };
-    // Die Regeln des Markups (components/modal.js, Critique R21): das Original
-    // liest den ValidityState der Felder - die Attrappen-Panels der Suiten
-    // haben keinen, also meldet der Stub nichts. Wer den Weg messen will,
-    // setzt globalThis.__constraintErrors.
-    export const constraintErrors = (...args) => (
-      typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
-    );
     // Der Tausch selbst muss laufen, genau einmal und synchron. Wer die
     // Dirty-Basis dahinter messen will, haengt die ECHTE Funktion aus
-    // components/modal.js an globalThis.__swapFieldsKeepingDirtyBase.
+    // components/modal/dirty.ts an globalThis.__swapFieldsKeepingDirtyBase.
     export const swapFieldsKeepingDirtyBase = (panel, swap) => (
       typeof globalThis.__swapFieldsKeepingDirtyBase === 'function'
         ? globalThis.__swapFieldsKeepingDirtyBase(panel, swap)
         : swap()
     );
-    export const captureModalContext = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
+    const contextId = () => globalThis.__modalContextId?.() ?? 'test-modal-context';
+    // Wie das Original mit isOpen(), hier an der Kennung (isOwnContext).
+    export const captureModalContext = () => {
+      const id = contextId();
+      // signal faellt wie im Original, sobald ein anderer Dialog den Platz hat.
+      return { contextId: id, isOpen: () => isOwnContext(id), signal: { get aborted() { return !isOwnContext(id); } } };
+    };
     // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
     // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
     // neueren Wunsch und wenn __modalContextId wechselt (ein anderer Dialog, eine
@@ -312,7 +286,7 @@ const STUBS = {
     let openIntent = 0;
     export const beginModalOpen = () => {
       const intent = ++openIntent;
-      const openContext = captureModalContext();
+      const openContext = contextId();
       const controller = new AbortController();
       globalThis.__modalWish?.(controller);
       const stale = () => intent !== openIntent
@@ -328,22 +302,20 @@ const STUBS = {
     // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
     // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
     // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
-    export const isOwnModalOpen = (context) => {
+    const isOwnContext = (context) => {
       if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
       const current = globalThis.__modalContextId?.();
       return current === undefined || typeof context !== 'string' || current === context;
     };
-    export const focusFirstField = () => null;
-    export const validateAll = () => true;
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
-    // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
-    // stop() fest und ruft sie im Fehlerpfad. Ein leeres Objekt hier liess jeden
-    // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
-    // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
-    // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
-    export const btnLoading = () => () => {};
-    export const btnSuccess = () => {};
-    export const btnError = () => {};
+  `,
+  // Focus and field errors live beside the dialog (phase 4, M5). Its own parts import them
+  // relatively and keep the originals.
+  '/components/dialog-focus.ts': `
+    // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
+    // globalThis.__lastInputKeyboard = true.
+    export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
+    export const focusFirstField = () => null;
     // Wer sehen will, OB eine Seite den Fokus nach dem Neuzeichnen
     // zuruecktraegt, setzt globalThis.__refocusAfterRender.
     export const refocusAfterRender = () => { globalThis.__refocusAfterRender?.(); };
@@ -354,6 +326,51 @@ const STUBS = {
     // Die Fokus-Merker der Detailansicht (Popover): ohne Browser nichts zu merken.
     export const rememberFocus = () => null;
     export const restoreFocusAfterClose = () => {};
+  `,
+  '/components/form-feedback.ts': `
+    export const wireBlurValidation = () => {};
+    // Suiten, die pruefen wollen, WO ein Handler einen Fehler meldet (statt zu
+    // speichern), setzen globalThis.__reportFieldError - dasselbe Muster wie
+    // __apiStub in /api.js. Ohne das bleibt es beim stummen false.
+    export const reportFieldError = (...args) => {
+      globalThis.__reportFieldError?.(...args);
+      return false;
+    };
+    // Das Gegenstueck: wer sehen will, dass ein Handler einen alten
+    // Feldfehler raeumt, setzt globalThis.__clearFieldError.
+    export const clearFieldError = (...args) => {
+      globalThis.__clearFieldError?.(...args);
+    };
+    // Wie das Original (components/form-feedback.ts): alle Eintraege mit Feld, je Feld
+    // der erste - ueber __reportFieldError gemeldet, in der Reihenfolge der
+    // Liste (eine Dokumentreihenfolge kennt der Stub nicht).
+    export const reportFieldErrors = (errors) => {
+      const seen = new Set();
+      let any = false;
+      for (const entry of errors ?? []) {
+        if (!Array.isArray(entry) || !entry[0] || seen.has(entry[0])) continue;
+        seen.add(entry[0]);
+        any = true;
+        globalThis.__reportFieldError?.(entry[0], entry[1]);
+      }
+      return any;
+    };
+    // Die Regeln des Markups (components/form-feedback.ts, Critique R21): das Original
+    // liest den ValidityState der Felder - die Attrappen-Panels der Suiten
+    // haben keinen, also meldet der Stub nichts. Wer den Weg messen will,
+    // setzt globalThis.__constraintErrors.
+    export const constraintErrors = (...args) => (
+      typeof globalThis.__constraintErrors === 'function' ? globalThis.__constraintErrors(...args) : []
+    );
+    export const validateAll = () => true;
+    // Gibt eine FUNKTION zurueck wie das Original - der Aufrufer haelt sie als
+    // stop() fest und ruft sie im Fehlerpfad. Ein leeres Objekt hier liess jeden
+    // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
+    // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
+    // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
+    export const btnLoading = () => () => {};
+    export const btnSuccess = () => {};
+    export const btnError = () => {};
   `,
   // The parts of the dialog that single callers import (phase 4, M3); the folder itself imports
   // them relatively and keeps the originals.
@@ -378,7 +395,7 @@ const STUBS = {
     export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
   `,
   '/components/modal/dirty.ts': `
-    export const refreshDirtySnapshot = () => {};
+    export const refreshDirtySnapshot = () => { globalThis.__refreshDirtySnapshot?.(); };
   `,
   '/components/modal/lifecycle.ts': `
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
@@ -664,6 +681,7 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  '/shell/theme.ts': shellStub('theme', 'registerTheme'),
   // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
