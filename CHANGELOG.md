@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

@@ -55,8 +55,9 @@ export function openRecipeFromQuery() {
   }
 }
 
-export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal | null } = {}) {
+export async function render(container: HTMLElement, { user, signal }: { user?: { id: number } | null; signal?: AbortSignal | null } = {}) {
   recipesMod._container = container;
+  recipesMod._userId = user?.id ?? null;
   recipesMod._md = null;
   recipesMod._paneId = null;
 
