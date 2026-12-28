@@ -8,10 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Calendar events have comments** (#3799). Open an event to write, mention members with `@Name`,
-  edit your comment or remove it with undo, as on tasks. Who may see the event may read its
-  comments; a recurring event has one thread for the series. Comments stay in Yuvomi and are not
-  written to a synced calendar. They go when the event is deleted.
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,
