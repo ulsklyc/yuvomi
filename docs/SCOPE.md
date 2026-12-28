@@ -432,7 +432,7 @@ to each is *not this way*: the thread gave the reason or the route named here.
   that way (#2607), and a counting unit that is missing in practice is worth an issue that names it.
 - **HTML, SVG, audio and video files in Documents** ([D#3080](https://github.com/ulsklyc/yuvomi/discussions/3080)). HTML and SVG can carry
   scripts; an upload is held in memory as a whole, and media files would fill every backup. ODT, ODS
-  and ODP can go in and are open as #3797. ZIP archives are not decided.
+  and ODP can go in (#3797). ZIP archives are not decided.
 - **An endpoint that sends a notification with free text** ([D#3461](https://github.com/ulsklyc/yuvomi/discussions/3461)). It would let whoever
   holds the token write to everybody's phone, while a summary only repeats what the person can see
   anyway. That summary, personal and at a time each member chooses, is open as #3798.
