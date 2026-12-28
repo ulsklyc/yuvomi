@@ -411,11 +411,13 @@ let saving: Promise<unknown> = Promise.resolve();
 /**
  * After this long without an answer the next one goes ahead. Whether the server took the late one is
  * open then, so the next one asks for the list first (`unanswered`), and only the save that began
- * last (`newest`) says what is confirmed.
+ * last (`newest`) says what is confirmed. A failed one is asked about as well (`unsure`): the server
+ * may have taken it and only the answer was lost.
  */
 const SAVE_WAIT_MS = 8000;
 let unanswered = 0;
 let newest = 0;
+let unsure = false;
 
 /** Waits until nothing is being saved any more, not even what was switched meanwhile. */
 async function allSaved() {
@@ -446,7 +448,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   let switched = false;
   const save = async () => {
     const mine = ++newest;
-    if (unanswered > 1) state.confirmed = (await api.get('/preferences'))?.data?.disabled_modules ?? state.confirmed;
+    if (unanswered > 1 || unsure) state.confirmed = (await api.get('/preferences'))?.data?.disabled_modules ?? state.confirmed;
     if (thirdPartyModuleToggle) {
       await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
       switched = true;
@@ -456,6 +458,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);
     const response = await savePreferences(payload);
     if (mine === newest) {
+      unsure = false;
       state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
       setDisabledModules(state.confirmed);
     }
@@ -463,7 +466,9 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   };
   const turn = saving.then(() => {
     unanswered += 1;
-    return persistHouseholdToggle(input, enabled, () => save().finally(() => { unanswered -= 1; }), () => rerender());
+    return persistHouseholdToggle(input, enabled, () => save()
+      .catch((error) => { unsure = true; throw error; })
+      .finally(() => { unanswered -= 1; }), () => rerender());
   });
   saving = saving.then(() => new Promise<void>((resolve) => {
     const limit = setTimeout(resolve, SAVE_WAIT_MS);

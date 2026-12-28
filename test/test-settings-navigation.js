@@ -2544,7 +2544,7 @@ test('module switches are saved one after another, each with its own change; a r
       assert.deepEqual(puts[3].sent, ['meals', 'notes']);
       await puts[3].answer(true);
       sheet.agrees('refused, saved, refused, saved');
-      assert.equal(api.asked.filter((path) => path === '/preferences').length, 1, 'nothing is loaded again');
+      assert.equal(api.asked.filter((path) => path === '/preferences').length, 3, 'loaded once, and asked for after each refusal');
       await sheet.flip('health');
       assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
       // Another device switched the contacts off: also the refused one after it shows that.
@@ -2632,9 +2632,29 @@ test('module switches are saved one after another, each with its own change; a r
       await sheet.flip('meals');
       await puts[4].answer(true);
       assert.deepEqual(api.asked.slice(asked), ['PUT /preferences'], 'every save was answered: nothing to ask first');
-      context.mock.timers.reset();
+
+      // The next one is refused while the first is still open; the first is answered after it.
+      sheet = await open();
+      await sheet.flip('tasks', 'notes');
+      context.mock.timers.tick(8000);
+      await settle();
+      await puts[1].answer(false);
+      await puts[0].answer(true);
+      await sheet.flip('contacts');
+      assert.deepEqual(puts[2].sent, ['contacts', 'tasks'], 'the late one is not taken back');
+      await puts[2].answer(true);
+      sheet.agrees('refused, then answered late');
+      // The server took it, only the answer was lost.
+      await sheet.flip('meals');
+      server = ['contacts', 'meals', 'tasks'];
+      await puts[3].answer(false);
+      await sheet.flip('notes');
+      assert.deepEqual(puts[4].sent, ['contacts', 'meals', 'notes', 'tasks'], 'nor one whose answer was lost');
+      await puts[4].answer(true);
+      sheet.agrees('answer lost');
     });
   } finally {
+    context.mock.timers.reset();
     restore();
     resetPreferencesCache();
   }
