@@ -8,11 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Calendar marker events for longer periods** (#2501). Any event now has a "Show as marker" switch
-  under More settings (`is_marker` on the calendar API). The desktop month draws a marker as a thin
-  band above the regular ones and leaves it out of "+N"; on a phone it is one slim line per day, and
-  week and day show it as a thinner row without avatars. The switch stays in Yuvomi: it is not sent
-  to a calendar provider, and a sync keeps it.
 - **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
   primary region, each with its own color. Each entry carries its region's short code; the same holiday
