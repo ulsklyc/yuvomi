@@ -1,13 +1,14 @@
 export default {
   version: 313,
-  description: 'Meal plan: revocable read-only ICS feed (#1759)',
-  // The personal-token pattern of the other feeds (migrations 61, 144, 176, 205):
-  // the meal plan belongs to the household, so the feed content is household-wide,
-  // but the token is per user - a revoke costs exactly one subscription.
+  description: 'birthdays: name the people a birthday matters to (#2233)',
+  // Filter, NOT visibility: every birthday stays visible to the whole household.
+  // A birthday with no rows here belongs to everyone, so existing entries do not change.
   up: `
-    ALTER TABLE users ADD COLUMN meal_feed_token TEXT;
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_meal_feed_token
-      ON users(meal_feed_token)
-      WHERE meal_feed_token IS NOT NULL;
+    CREATE TABLE birthday_people (
+      birthday_id INTEGER NOT NULL REFERENCES birthdays(id) ON DELETE CASCADE,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (birthday_id, user_id)
+    );
+    CREATE INDEX idx_birthday_people_user ON birthday_people(user_id);
   `,
 };

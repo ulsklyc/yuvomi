@@ -1252,6 +1252,178 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
   );
 });
 
+// #3860: what is stored after a choice shows the bar the person asked for, and a favourite that is
+// unavailable right now keeps its place as long as there is room for it.
+test('a chosen place lands where it was chosen and unavailable favourites stay where there is room (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+    .map((orderId) => ({ orderId, enabled: true, sortable: true })));
+  const [LAMP, FAN] = ['third-party-lamp', 'third-party-fan'];
+  /** @type {[string[], number, string[]][]} */
+  const cases = [
+    [[LAMP, 'tasks', 'kitchen'], 0, [LAMP, 'birthdays', 'kitchen']],
+    [[LAMP, 'tasks', 'kitchen'], 1, [LAMP, 'tasks', 'birthdays']],
+    [['tasks', LAMP, 'kitchen'], 1, ['tasks', LAMP, 'birthdays']],
+    [[LAMP, 'tasks', 'kitchen'], 2, ['tasks', 'kitchen', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 1, [FAN, 'tasks', 'birthdays']],
+    [[LAMP, FAN, 'tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+    [['tasks', 'calendar', 'kitchen'], 1, ['tasks', 'birthdays', 'kitchen']],
+    [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
+  ];
+  for (const [stored, index, expected] of cases) {
+    const shown = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    const after = placesAfterChoice(stored, rows, shown, 'birthdays');
+    assert.deepEqual(after, expected, `${stored} / ${index}`);
+    assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
+  }
+});
+
+// #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
+test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, placesAfterChoice, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  /** @type {[string[], number, string, string[]][]} */
+  const cases = [
+    [['calendar', 'tasks', 'kitchen'], 1, 'calendar', ['birthdays', 'kitchen', 'tasks']],
+    [['calendar', 'tasks', 'kitchen'], 0, 'calendar', ['birthdays', 'tasks', 'kitchen']],
+    [['tasks', 'calendar', 'kitchen'], 1, 'birthdays', ['tasks', 'kitchen', 'calendar']],
+    [[LAMP, 'tasks', 'kitchen'], 1, 'budget', [LAMP, 'tasks', 'birthdays']],
+  ];
+  for (const [stored, index, hide, expected] of cases) {
+    const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
+      .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
+    const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    setHidden(rows, hide, true);
+    const shown = mobilePlaces(chosen, rows);
+    assert.deepEqual(placesAfterChoice(stored, rows, shown, 'birthdays'), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
+  }
+});
+
+// #3860: the bar keeps its places while the rows below are sorted, also those a default filled.
+test('sorting before a choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, moveRow, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  const rows = /** @type {any[]} */ (['kitchen', 'rewards', 'notes', 'schedule']
+    .map((orderId) => ({ type: 'built-in', id: orderId, orderId, section: 1, enabled: true, sortable: true })));
+  for (const [stored, index, expected] of /** @type {[string[], number, string[]][]} */ ([
+    [[], 2, ['kitchen', 'rewards', 'schedule']],
+    [[LAMP], 1, [LAMP, 'kitchen', 'schedule']],
+  ])) {
+    const bar = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'schedule' : id));
+    const sorted = moveRow(rows, 1, 3, 1);
+    const after = placesAfterChoice(stored, sorted, bar, 'schedule');
+    assert.deepEqual(after, expected);
+    assert.equal(mobilePlaces(after, sorted)[index], 'schedule', 'the bar shows the choice on its place');
+  }
+});
+
+// #4032: a hiding is being saved, a place is chosen meanwhile, the hiding fails.
+for (const { name, preferences, toggle, choose, sort, bar, stored } of [
+  {
+    name: 'the choice keeps its place, also after sorting filled the bar differently',
+    preferences: { hidden_modules: ['calendar', 'tasks'] },
+    sort: ['schedule', 'rewards'], toggle: ['contacts', false], choose: [2, 'schedule'],
+    bar: ['kitchen', 'rewards', 'schedule'], stored: ['kitchen', 'rewards', 'schedule'],
+  },
+  {
+    name: 'a module that is hidden again is not stored as a favourite',
+    preferences: { hidden_modules: ['notes'], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['notes', true], choose: [1, 'notes'],
+    bar: ['calendar', 'tasks', 'kitchen'], stored: null,
+  },
+  {
+    name: 'a choice of another module is still stored',
+    preferences: { hidden_modules: [], mobile_nav_order: ['calendar', 'tasks', 'kitchen'] },
+    toggle: ['calendar', false], choose: [0, 'health'],
+    bar: ['health', 'tasks', 'kitchen'], stored: ['health', 'tasks', 'kitchen'],
+  },
+]) {
+  test(`a hiding that fails while a place waits: ${name} (#4032)`, async () => {
+    const { render } = await import('../public/settings/pages/modules-navigation.ts');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+    const g = /** @type {any} */ (globalThis);
+    const prev = { window: g.window, document: g.document, api: g.__apiStub };
+    /** @type {any[]} */
+    const puts = [];
+    /** @type {(error: Error) => void} */
+    let refuse = () => {};
+    let refusing = false;
+    g.window = { yuvomi: { showToast() {} } };
+    g.document = litDocument;
+    g.__apiStub = {
+      get: async (/** @type {string} */ url) => ({ data: url === '/preferences' ? preferences : [] }),
+      put: async (/** @type {string} */ _url, /** @type {any} */ body) => {
+        puts.push(body);
+        if (refusing) { refusing = false; return new Promise((_resolve, reject) => { refuse = reject; }); }
+        return { data: { ...preferences, ...body } };
+      },
+    };
+    resetPreferencesCache();
+    const host = /** @type {any} */ (litDocument.createElement('div'));
+    const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0)); };
+    const slot = (/** @type {number} */ index) => host.querySelector(`#mobile-nav-slot-${index + 1}`);
+    const shown = () => [0, 1, 2].map((index) => [...slot(index).querySelectorAll('option')].find((o) => o.selected || o.hasAttribute('selected'))?.getAttribute('value'));
+    try {
+      await render(host, { user: { role: 'member' } });
+      const order = () => host.querySelectorAll('[data-module-order-id]').map((/** @type {any} */ row) => row.getAttribute('data-module-order-id'));
+      for (let steps = 0; sort && order().indexOf(sort[0]) > order().indexOf(sort[1]); steps += 1) {
+        assert.ok(steps < 20, 'the row moves up');
+        host.querySelector(`[data-module-order-id="${sort[0]}"] [data-module-handle]`).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+        await settle();
+      }
+      puts.length = 0;
+      refusing = true;
+      const box = host.querySelector(`[data-module-hide="${toggle[0]}"]`);
+      box.checked = toggle[1];
+      box.dispatchEvent({ type: 'change', bubbles: true });
+      await settle();
+      assert.equal(puts.length, 1, 'the hiding is on its way');
+      slot(/** @type {number} */ (choose[0])).value = choose[1];
+      slot(/** @type {number} */ (choose[0])).dispatchEvent({ type: 'change', bubbles: true });
+      refuse(new Error('offline'));
+      await settle();
+      assert.deepEqual(puts.slice(1).map((body) => body.mobile_nav_order), stored ? [stored] : []);
+      assert.deepEqual(shown(), bar);
+      assert.equal(slot(0).disabled, false, 'the places can be chosen again');
+    } finally {
+      g.window = prev.window;
+      g.document = prev.document;
+      g.__apiStub = prev.api;
+      resetPreferencesCache();
+    }
+  });
+}
+
+// #3860: a custom module without its own access gate could be listed here, and put on a place, even
+// though the person who opens this sheet may not open it at all.
+test('a custom module I may not open gets no row here (#3860)', async () => {
+  const { buildRows } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { setPermissions, setExtensionNavMap, clearPermissions } = await import('../public/permissions.ts');
+  const LAMP = { id: 'lamp', name: 'Lampen', enabled: true, status: 'enabled' };
+  try {
+    assert.ok(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), 'ohne Sperre steht die Zeile da');
+    setExtensionNavMap([{ id: 'lamp', capabilities: { permissionModuleKey: 'ext:lamp' } }]);
+    setPermissions({ modules: { 'ext:lamp': 'none' } });
+    assert.equal(buildRows({}, [LAMP]).some((row) => row.id === 'lamp'), false);
+  } finally {
+    clearPermissions();
+    setExtensionNavMap([]);
+  }
+});
+
+// navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
+// stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
+// run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
+// already uses for this file).
+test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
+  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const sortable = [');
+  assert.notEqual(start, -1, 'sortable nicht gefunden');
+  const sortableBlock = source.slice(start, source.indexOf('];', start));
+  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+});
+
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
@@ -4261,7 +4433,7 @@ test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile pas
 test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und keine zwei gleich', async () => {
   const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/utils/region-presets.ts');
   const keeps = REGION_CODES.filter(regionKeepsLanguage).sort();
-  assert.deepEqual(keeps, ['de-CH', 'en-CA', 'en-PH', 'fil-PH', 'fr-CA'],
+  assert.deepEqual(keeps, ['ca-ES', 'de-CH', 'en-CA', 'en-PH', 'es-ES', 'fil-PH', 'fr-CA'],
     'Laender mit mehreren Voreinstellungen und die Schweiz behalten ihre Sprache');
   const dir = new URL('../public/locales/', import.meta.url);
   const locales = (await readdir(dir)).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
@@ -4645,3 +4817,171 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+test('#2359: loadSettingsSection deduplicates imports and retries after rejection', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.loadSettingsSection, 'function', 'registry must export loadSettingsSection');
+  let calls = 0;
+  let shouldFail = true;
+  const fakeModule = { render: () => {} };
+  /** @type {any} */
+  const section = {
+    id: 'test-warm-section',
+    sheetId: 'test-warm-sheet',
+    scope: 'mine',
+    adminOnly: false,
+    loader: () => {
+      calls += 1;
+      if (shouldFail) return Promise.reject(new Error('transient network error'));
+      return Promise.resolve(fakeModule);
+    },
+  };
+  await assert.rejects(() => registry.loadSettingsSection(section), /transient network error/);
+  assert.equal(calls, 1);
+
+  shouldFail = false;
+  const [first, second] = await Promise.all([
+    registry.loadSettingsSection(section),
+    registry.loadSettingsSection(section),
+  ]);
+  assert.equal(first, fakeModule);
+  assert.equal(second, fakeModule);
+  assert.equal(calls, 2, 'concurrent calls share one import after retry');
+
+  const third = await registry.loadSettingsSection(section);
+  assert.equal(third, fakeModule);
+  assert.equal(calls, 2, 'resolved import stays cached');
+});
+
+test('#2359: warmSettingsLeaf only warms visible sections for the user and swallows failures', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.warmSettingsLeaf, 'function', 'registry must export warmSettingsLeaf');
+  const mineEntry = '/api/v1/modules/assets/warm-test/mine.js';
+  registry.setExtensionSettingsModules([{
+    id: 'warm-test',
+    name: 'Warm test',
+    enabled: true,
+    status: 'enabled',
+    settings: { entry: mineEntry, sections: ['mine', 'household'] },
+  }]);
+  try {
+    const memberLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', member);
+    const adminLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', admin);
+    assert.equal(registry.settingsSheetSections(memberLeaf, member).length, 1);
+    assert.equal(registry.settingsSheetSections(adminLeaf, admin).length, 2);
+
+    // Speculative warm-up must never reject or throw for missing leaves or unreachable dynamic imports.
+    await assert.doesNotReject(async () => {
+      registry.warmSettingsLeaf('extension-warm-test', member);
+      registry.warmSettingsLeaf('does-not-exist', member);
+      registry.warmSettingsLeaf(null, member);
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  } finally {
+    registry.setExtensionSettingsModules([]);
+  }
+});
+
+test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
+  const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
+  let unrelatedStyleReads = 0;
+  let printRulesWalked = 0;
+  /**
+   * @param {Array<[string, string]>} entries
+   * @param {(() => void)} [onRead]
+   */
+  const makeStyle = (entries, onRead) => {
+    const map = new Map(entries);
+    /** @type {Record<string | number | symbol, any>} */
+    const obj = {
+      get length() { onRead?.(); return entries.length; },
+      /** @param {string} k */
+      getPropertyValue: (k) => map.get(k) ?? '',
+    };
+    entries.forEach(([k], i) => { obj[i] = k; });
+    obj[Symbol.iterator] = function* () { onRead?.(); for (const [k] of entries) yield k; };
+    return obj;
+  };
+  const fakeDoc = {
+    styleSheets: [{
+      ownerNode: null,
+      cssRules: [
+        { selectorText: '.unrelated-card', style: makeStyle([['--card-pad', '1rem']], () => { unrelatedStyleReads += 1; }) },
+        { selectorText: ':root', style: makeStyle([['--module-tasks', '#123456']]) },
+        {
+          conditionText: 'print',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#999999']]) }]; },
+        },
+        {
+          conditionText: 'screen',
+          cssRules: [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#654321']]) }],
+        },
+        {
+          conditionText: '(max-width: 639px)',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: ':root', style: makeStyle([['--module-tasks', '#000000']]) }]; },
+        },
+      ],
+    }],
+  };
+  const maps = readThemeDeclarations(/** @type {any} */ (fakeDoc));
+  assert.equal(maps.light.get('--module-tasks'), '#123456');
+  assert.equal(maps.dark.get('--module-tasks'), '#654321');
+  assert.equal(unrelatedStyleReads, 0, 'unrelated rules must not enumerate style declarations');
+  assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
+});
+
+test('#2359: the color pickers of a module are built when it opens, and only once', async () => {
+  const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
+  await withStage({}, async ({ doc }) => {
+    const root = /** @type {any} */ (doc.createElement('main'));
+    doc.body.append(root);
+    draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
+    bindModuleColors(root);
+    const toggle = root.querySelector('#module-color-tasks-toggle');
+    const panel = root.querySelector('#module-color-tasks-panel');
+    assert.ok(!panel.querySelector('#module-color-tasks-light'), 'closed: nothing is built');
+    toggle.click();
+    const light = panel.querySelector('#module-color-tasks-light');
+    assert.equal(light.value ?? light.getAttribute('value'), '#B91C1C', 'the saved tone');
+    toggle.click();
+    toggle.click();
+    assert.ok(panel.querySelector('#module-color-tasks-light') === light, 'opened again: the same picker');
+  });
+});
+
+test('#2359: later sections wait a frame only in a drill-down that is on screen', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  const { renderLeafContent } = await import('../public/settings/shell/leaf.ts');
+  // The entry cannot be imported here: every section that starts ends in its own error state.
+  registry.setExtensionSettingsModules([{ id: 'late-test', name: 'Late', enabled: true, status: 'enabled', settings: { entry: '/api/v1/modules/assets/late-test/s.js', sections: ['mine', 'household'] } }]);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, drill, visibility, search, expected] of /** @type {Array<[string, boolean, string, string, number]>} */ ([
+      ['drill-down', true, 'visible', '', 1],
+      ['any other way in', false, 'visible', '', 2],
+      ['a tab in the background', true, 'hidden', '', 2],
+      ['a deep link', true, 'visible', 'section=x', 2],
+    ])) {
+      /** @type {Function[]} */
+      const frames = [];
+      await withStage({ globals: { requestAnimationFrame: (/** @type {Function} */ fn) => frames.push(fn) } }, async ({ doc }) => {
+        Object.defineProperty(doc, 'visibilityState', { value: visibility, configurable: true });
+        const content = /** @type {any} */ (doc.createElement('main'));
+        doc.body.append(content);
+        const leaf = registry.findSettingsLeaf('/settings/modules/ext/late-test', admin);
+        const domain = registry.SETTINGS_DOMAINS.find((entry) => entry.id === leaf?.domainId);
+        const done = renderLeafContent(content, /** @type {any} */ (leaf), /** @type {any} */ (domain), admin, new URLSearchParams(search), drill ? { onFirstSection() {} } : {});
+        await settle(30);
+        const started = () => [...content.querySelectorAll('.settings-sheet-section')].filter((/** @type {any} */ host) => host.querySelector('button')).length;
+        assert.equal(started(), expected, name);
+        for (const frame of frames) frame();
+        await done;
+        assert.equal(started(), 2, `${name}: all sections in the end`);
+      });
+    }
+  } finally {
+    console.error = quiet;
+    registry.setExtensionSettingsModules([]);
+  }
+});

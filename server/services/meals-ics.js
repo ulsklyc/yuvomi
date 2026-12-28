@@ -2,8 +2,8 @@
  * Module: meal plan ICS export (#1759)
  * Purpose: the planned meals as a read-only iCalendar feed, generated from the
  *          plan on every fetch - nothing is stored, so a change to the plan is
- *          the next state of the feed. One all-day VEVENT per meal (a meal has
- *          no time), the recipe in DESCRIPTION.
+ *          the next state of the feed. One all-day VEVENT per meal, also for one
+ *          with an own start time (#2676), the recipe in DESCRIPTION.
  *
  * WHAT A SUBSCRIBER SEES is what a member with `meals: read` sees on the meal
  * plan: the plan has no row visibility, and the meal types the household hides

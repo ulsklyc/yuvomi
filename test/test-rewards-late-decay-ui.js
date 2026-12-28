@@ -43,9 +43,9 @@ test('der Spaetabzug ist als Option seines Blatts auffindbar', () => {
 
 /* ------------------------------------------------------------------- Locales */
 
-test('alle 27 Locales tragen Label, Hinweis und den Plural-Vermerk', () => {
+test('alle 28 Locales tragen Label, Hinweis und den Plural-Vermerk', () => {
   const files = readdirSync(LOCALE_DIR).filter((f) => f.endsWith('.json'));
-  assert.equal(files.length, 27, 'erwartet 27 Locale-Dateien');
+  assert.equal(files.length, 28, 'erwartet 28 Locale-Dateien');
   for (const file of files) {
     const data = localeFile(file.replace(/\.json$/, ''));
     for (const key of ['rewardsLateDecayLabel', 'rewardsLateDecayHint']) {

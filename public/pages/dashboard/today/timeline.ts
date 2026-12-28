@@ -16,7 +16,8 @@ import type { EventSpan } from '../events.ts';
 import { MEAL_ICONS, MEAL_LABELS } from '../format.ts';
 import { overviewState } from '../state.ts';
 import type { OverviewData, OverviewEvent, OverviewMember, OverviewShift, OverviewShiftType } from '../state.ts';
-import { MEAL_SORT_TIME, renderTodayRow, todayEventRow } from './program.ts';
+import { renderTodayRow, todayEventRow } from './program.ts';
+import { mealTime, MEAL_DEFAULT_TIMES } from '/shared/meal-time.ts';
 import type { TodayRow } from './program.ts';
 import { mealCookPerson } from '../tiles/meals.ts';
 import { foreign } from '../markup.ts';
@@ -117,7 +118,7 @@ function householdMinuteOf(value: Date | string) {
   return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : null;
 }
 
-/** Minute des Tages aus einer Wanduhrzeit 'HH:MM' (Schicht, Nennzeit einer Mahlzeit). */
+/** Minute des Tages aus einer Wanduhrzeit 'HH:MM' (Schicht, Zeit einer Mahlzeit). */
 export function clockMinute(time: string | null | undefined) {
   const match = /^(\d{2}):(\d{2})/.exec(String(time ?? ''));
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
@@ -166,7 +167,7 @@ function todayEventsForTimeline(data: OverviewData | null | undefined, now: Date
       seen.add(id);
       const span = overviewEventSpan(event, todayKey);
       if (span.day !== todayKey) continue;
-      const peopleIds = (event.assigned_users ?? []).map((user) => user.id);
+      const peopleIds = [...new Set([...(event.assigned_users ?? []).map((user) => user.id), ...(event.birthday_person_ids ?? [])])];
       const base = {
         id: event.id,
         peopleIds,
@@ -234,40 +235,43 @@ function timelineEventRow(event: OverviewEvent, span: EventSpan, memberIds: numb
 }
 
 /**
- * DIE MAHLZEITEN ALS PUNKT, NICHT ALS BLOCK (Critique 2026-10-26, Befund 3,
- * Ulas: „nur Echtes"). Ihr Platz ist die Nennzeit des Typs (MEAL_SORT_TIME),
- * nach der das Blatt sie ohnehin sortiert - eine Uhrzeit, die niemand
- * eingetragen hat. Eine erfundene Stunde Dauer und ein „laeuft gerade"
- * behaupteten mehr; der Punkt sagt nur „um diese Zeit, ungefaehr". Er klappt
- * die Zeile der Mahlzeit auf; in der Liste steht sie dann nicht noch einmal.
+ * DIE MAHLZEITEN: EIN PUNKT, ODER IHRE SPANNE (Critique 2026-10-26, Befund 3,
+ * Ulas: „nur Echtes"; #2676). Ohne eigene Zeit ist ihr Platz die Vorgabezeit
+ * ihrer Art (shared/meal-time.ts), nach der das Blatt sie ohnehin sortiert -
+ * eine Uhrzeit, die niemand eingetragen hat. Eine erfundene Dauer und ein
+ * „laeuft gerade" behaupteten mehr; der Punkt sagt nur „um diese Zeit,
+ * ungefaehr". Mit eigener Zeit oder Dauer ist sie ein Block wie ein Termin und
+ * endet auf der Achse spaetestens am Tagesende. Er klappt die Zeile der
+ * Mahlzeit auf; in der Liste steht sie dann nicht noch einmal.
  *
  * DIE ZEILE LEBT LAENGER ALS DER PUNKT (#2393): um 08:00 faengt das Fruehstueck
- * an, vorbei ist es nicht. `sheetRowEnd` ist der Slot der naechsten GEPLANTEN
- * Mahlzeit, ohne eine das Ende des Tages - ein leerer Slot loest nichts ab. Das
- * haelt auch den Neuaufbau: wo eine Zeile geht, beginnt eine andere Mahlzeit,
- * und das merkt der Fingerabdruck des Tages (todayFingerprint, `passed`).
+ * an, vorbei ist es nicht. `sheetRowEnd` ist der Beginn der naechsten GEPLANTEN
+ * Mahlzeit, ohne eine das Ende des Tages - ein leerer Slot loest nichts ab -,
+ * und nie vor dem eingetragenen Ende. Das haelt auch den Neuaufbau: wo eine
+ * Zeile geht, beginnt oder endet eine Mahlzeit, und das merkt der
+ * Fingerabdruck des Tages (todayFingerprint, `passed`).
  */
 function todayMealsForTimeline(data: OverviewData | null | undefined): TimelineTimed[] {
   const labels = MEAL_LABELS();
   const meals = (Array.isArray(data?.todayMeals) ? data.todayMeals : [])
-    .filter((meal) => MEAL_SORT_TIME[meal?.meal_type]);
-  const slots = meals.map((meal) => clockMinute(MEAL_SORT_TIME[meal.meal_type]) as number);
+    .filter((meal) => MEAL_DEFAULT_TIMES[meal?.meal_type]);
+  const slots = meals.map((meal) => mealTime(meal).startMinute);
   return meals
     .map((meal) => {
-      const time = MEAL_SORT_TIME[meal.meal_type];
-      const start = clockMinute(time) as number;
-      const sheetRowEnd = Math.min(24 * 60, ...slots.filter((slot) => slot > start));
+      const { start: time, startMinute: start, endMinute, end: endTime, own } = mealTime(meal);
+      const sheetRowEnd = Math.min(24 * 60, Math.max(Math.min(24 * 60, ...slots.filter((slot) => slot > start)), own ? endMinute : 0));
       const label = labels[meal.meal_type] ?? t('dashboard.todayDinner');
       return {
         id: meal.id,
         start,
-        end: start,
-        point: true,
+        end: own ? Math.min(24 * 60, endMinute) : start,
+        point: !own,
         sheetRowEnd,
         peopleIds: [],
         title: label,
         timeLabel: formatTime(time),
-        endLabel: '',
+        endLabel: own && endMinute < 24 * 60 ? formatTime(endTime) : '',
+        rangeLabel: own ? `${formatTime(time)} - ${formatTime(endTime)}` : '',
         kind: 'meal',
         tone: 'meals',
         key: `meal-${meal.id}`,
@@ -276,6 +280,7 @@ function todayMealsForTimeline(data: OverviewData | null | undefined): TimelineT
           objectId: meal.id ?? null,
           sortKey: time,
           timeLabel: '',
+          ...(own ? { wallTimeEnd: formatTime(endTime) } : {}),
           title: meal.title,
           sub: `${label} · ${formatTime(time)}`,
           icon: MEAL_ICONS[meal.meal_type] ?? 'utensils',
@@ -441,11 +446,15 @@ const timelineMealRow = (item: TimelineEntry | TimelinePlaced): TodayRow => ({ .
  * DIE AUFGEKLAPPTE ZEILE NENNT DIE SPANNE (Critique 2026-10-26, Lauf 2). Der
  * Block zeigt seine Dauer nur als Breite, die Zeile darunter jetzt in Worten:
  * „15:00 - 16:00" und den vollen Titel, den ein schmaler Block abschneidet.
- * Die Liste bleibt beim Beginn allein (#1698); ein Punkt (Mahlzeit) hat keine
- * Dauer und nennt seinen Beginn, die Schicht traegt ihre Spanne schon.
+ * Die Liste bleibt beim Beginn allein (#1698); ein Punkt (Mahlzeit ohne eigene
+ * Zeit) hat keine Dauer und nennt seinen Beginn, die Schicht traegt ihre Spanne
+ * schon.
  */
 function timelineDetailRow(item: TimelineEntry | TimelinePlaced): TodayRow {
-  if (item.kind === 'meal') return timelineMealRow(item);
+  if (item.kind === 'meal') {
+    const row = timelineMealRow(item);
+    return item.rangeLabel ? { ...row, timeLabel: item.rangeLabel } : row;
+  }
   return item.rangeLabel ? { ...item.sheetRow, timeLabel: item.rangeLabel } : item.sheetRow;
 }
 

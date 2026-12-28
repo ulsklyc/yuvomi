@@ -137,7 +137,7 @@
 /* EINE LOESCHEN-FORM (R24, G0-Shell-P3-1): Loeschen ist ueberall
  * `.btn--danger-outline`, der umrandete Knopf mit Wort am Anfangsrand; er tritt
  * hinter den gefuellten Primaerknopf am Ende zurueck (Guard
- * test:control-dialect "R24 Loeschen"). */
+ * test:control-dialect, Regel danger-ghost). */
 
 /* Eingerasteter Zustand eines Umschalt-Buttons (z. B. Mehrfachauswahl in
    Aufgaben). Trägt `aria-pressed="true"`; ohne diese Regel war der aktive

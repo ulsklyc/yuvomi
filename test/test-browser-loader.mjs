@@ -385,7 +385,7 @@ const STUBS = {
     );
   `,
   '/components/modal/footer.ts': `
-    export const mountFooter = () => null;
+    export const mountFooter = (...args) => globalThis.__mountFooter?.(...args) ?? null;
     export const decorateFooterDelete = () => [];
     export const updateHeaderAction = () => null;
   `,
@@ -446,7 +446,7 @@ const STUBS = {
       return footer;
     };
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
-    export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
+    export const assignedRow = (...args) => globalThis.__assignedRow?.(...args) ?? { icon: 'user', label: '', value: '' };
   `,
   '/utils/stagger.ts': `
     export const stagger = () => {};
@@ -659,6 +659,7 @@ const STUBS = {
   // und __mountKitchenSearchTrailing (der Vorrats-Harness).
   '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
+    export const getLastKitchenRoute = () => '/meals';
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);

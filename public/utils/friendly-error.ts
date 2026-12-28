@@ -346,6 +346,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['pantry_location_not_found', 'pantry.errorLocationGone'],
   ['pantry_location_exists', 'pantry.errorLocationExists'],
   ['pantry_location_last', 'pantry.errorLocationLast'],
+  // Schritt-Uebernahme Einkauf -> Vorrat (#1630): die gewaehlte Zeile ist weg.
+  ['pantry_target_not_found', 'recipes.errorSelectedPantryItemGone'],
   // Formular "DMS verbinden" (#1909): es prueft selbst nichts.
   ['dms_field_required', 'common.requiredFields'],
   ['dms_url_invalid', 'settings.dmsErrorUrlInvalid'],
@@ -468,6 +470,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Einzelausnahme ohne Praefix (invalid_recurrence_id ...) liest die Seite
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
+  ['calendar_comment_not_found', 'tasks.errorCommentGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
   // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
   // dort in einem Objekt, einzeln loescht der Server es nicht.
@@ -477,6 +480,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // dieser Satz ist derselbe wie dort.
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
+  // The event itself ends before it starts (#4021): the form checks it too, with this sentence.
+  ['calendar_end_before_start', 'calendar.endBeforeStart'],
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
@@ -704,6 +709,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipes_recipe_not_found',
   'recipes_ingredient_not_found',
   'recipes_selected_pantry_item_not_found',
+  'pantry_target_not_found',
   'meals_selected_recipe_not_found',
   'subscriptions_subscription_not_found',
   'subscriptions_category_not_found',
@@ -754,6 +760,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipe_providers_account_not_found',
   'calendar_calendar_not_found',
   'calendar_event_not_found',
+  'calendar_comment_not_found',
   'calendar_selected_calendar_not_found',
   'calendar_subscription_not_found',
   'caldav_account_not_found',

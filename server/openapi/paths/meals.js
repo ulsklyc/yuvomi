@@ -1,5 +1,5 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
+import { OPTIONAL_DATE_PATTERN, OPTIONAL_TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import { MEAL_DELETE_SCOPES, MEAL_TYPES, MEAL_UPDATE_SCOPES } from '../../services/meals-fields.js';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_MEAL_ASSIGNMENTS } from '../array-limits.js';
 
@@ -44,9 +44,19 @@ const COOK_PROPERTY = {
   description: `The household member who cooks this meal, or \`null\` for nobody. The id is a positive integer; ${LEGACY_NOTE} An empty string, a fraction or any other form is refused with 400. Only a household member can be chosen: housekeeping staff, split-expense guests, wall tablets and deactivated accounts are refused with 400, and an id that belongs to no account gets the same answer. A cook that is already stored on the meal stays valid; for \`scope=series\` that is the cook stored on the series.`,
 };
 
-const COOK_READ_NOTE = 'A meal carries its cook next to `created_by`: `cook_user_id` (or `null`), `cook_name` and `cook_color`. The picture of the cook is not repeated on every meal; it is on the member (`GET /api/v1/family/members`; a scoped token needs `family:read` for it, `meals:read` alone is refused there with 403). A meal of a weekly series also names the cook stored on the series as `recurrence_cook_user_id`, which can differ from its own.';
+const COOK_READ_NOTE = 'A meal carries its cook next to `created_by`: `cook_user_id` (or `null`), `cook_name` and `cook_color`. The picture of the cook is not repeated on every meal; it is on the member (`GET /api/v1/family/members`; a scoped token needs `family:read` for it, `meals:read` alone is refused there with 403). A meal of a weekly series also names the cook stored on the series as `recurrence_cook_user_id`, and the time of the series as `recurrence_start_time` and `recurrence_duration_minutes`; each can differ from its own.';
 
 const MEAL_TYPE = { type: 'string', enum: [...MEAL_TYPES] };
+
+// Own time and duration of a meal (#2676, public/shared/meal-time.ts).
+const START_TIME = {
+  type: ['string', 'null'], pattern: OPTIONAL_TIME_PATTERN,
+  description: 'Own start time of the meal, `HH:MM` in the household time zone; `null` or `""` means none, then the meal counts at the default of its type (breakfast 08:00, lunch 12:30, snack 15:30, dinner 18:30). On an update a missing field keeps the stored time.',
+};
+const DURATION_MINUTES = {
+  type: ['integer', 'null'], minimum: 1, maximum: 1440,
+  description: 'Own duration in minutes; `null` means none, then the meal takes 30 minutes. It may run past midnight. On an update a missing field keeps the stored duration.',
+};
 const TITLE = { type: 'string', description: 'Checked by the route after trimming.' };
 const NOTES = { type: ['string', 'null'], description: '`null` or `""` means none.' };
 const RECIPE_URL = { type: ['string', 'null'], description: '`null` or `""` means none.' };
@@ -86,6 +96,8 @@ function mealBody({ required = [], create = false } = {}) {
       recipe_url: RECIPE_URL,
       recipe_id: RECIPE_ID,
       cook_user_id: COOK_PROPERTY,
+      start_time: START_TIME,
+      duration_minutes: DURATION_MINUTES,
       ...(create ? {
         repeat_weekly: { type: 'boolean', default: false, description: 'Create a weekly series from this meal. The series stores the cook as well, and every meal created from it starts with that cook.' },
         repeat_until: { ...REPEAT_UNTIL, description: 'Last date of the series as `YYYY-MM-DD`; empty, `null` or missing means it never ends. Read only with `repeat_weekly: true`.' },
@@ -168,7 +180,7 @@ export function mealsPaths() {
       put: withValidationRefusal(op({
         summary: 'Update meal plan entry',
         tag: 'Meals',
-        description: 'Every field is optional: a field left out stays as it is. Changes this meal alone. With `?scope=series` on a meal of a weekly series, the content fields are written to the series and to every meal created from it. `cook_user_id` follows the same choice: without `scope` it changes the cook of this meal and leaves the series untouched; with `scope=series` it reaches the series and all its meals. A missing `cook_user_id` leaves every cook as it is - in a series edit as well, so a meal whose cook was changed on its own keeps it. `repeat_until` and `ingredients` are read with `scope=series` only; there `ingredients`, when sent, replaces the whole list. A request outside the schema is a 400 before the meal is looked up, so it comes before a 404.',
+        description: 'Every field is optional: a field left out stays as it is. Changes this meal alone. With `?scope=series` on a meal of a weekly series, the content fields are written to the series and to every meal created from it. `start_time` and `duration_minutes`, when sent with `scope=series`, reach the series and all its meals; left out, every meal keeps its own. `cook_user_id` follows the same choice: without `scope` it changes the cook of this meal and leaves the series untouched; with `scope=series` it reaches the series and all its meals. A missing `cook_user_id` leaves every cook as it is - in a series edit as well, so a meal whose cook was changed on its own keeps it. `repeat_until` and `ingredients` are read with `scope=series` only; there `ingredients`, when sent, replaces the whole list. A request outside the schema is a 400 before the meal is looked up, so it comes before a 404.',
         params: [mealId(), scopeQuery(MEAL_UPDATE_SCOPES, '`single` (this meal; the same as leaving it out) or `series` (the whole weekly series; on a meal outside a series it changes this meal alone).')],
         stateChanging: true,
         requestBody: mealBody(),
@@ -241,7 +253,7 @@ export function mealsPaths() {
       post: op({
         summary: 'Apply a set of planned meals at once',
         tag: 'Meals',
-        description: 'Body: { assignments, replace_existing?, skip_occupied? }. Creates one meal per assignment (`date`, `meal_type`, `title`, optional `notes`, `recipe_url`, `recipe_id`, `cook_user_id`, `ingredients`) in a single transaction and returns them. Without `replace_existing` or `skip_occupied`, nothing is skipped or overwritten: the new meals are added next to any meal already planned for the same date and meal type. With `replace_existing: true`, every meal already planned for a date and meal type pair named in `assignments` is deleted first (an occurrence of a weekly series is excepted from the series, so it does not come back); other slots stay untouched. With `skip_occupied: true`, an assignment whose date and meal type pair already holds a meal before the call is not created and is listed in `skipped` instead, with its position in `assignments` as `index`; an occurrence of a weekly series counts as a meal even if its week was never opened, a deleted occurrence does not. Several assignments for the same pair that was empty before the call are all created. `skip_occupied` and `replace_existing` together are refused with 400. If any assignment is invalid or names an unknown recipe, the request is refused with 400 and nothing is written.',
+        description: 'Body: { assignments, replace_existing?, skip_occupied? }. Creates one meal per assignment (`date`, `meal_type`, `title`, optional `notes`, `recipe_url`, `recipe_id`, `cook_user_id`, `start_time`, `duration_minutes`, `ingredients`) in a single transaction and returns them. Without `replace_existing` or `skip_occupied`, nothing is skipped or overwritten: the new meals are added next to any meal already planned for the same date and meal type. With `replace_existing: true`, every meal already planned for a date and meal type pair named in `assignments` is deleted first (an occurrence of a weekly series is excepted from the series, so it does not come back); other slots stay untouched. With `skip_occupied: true`, an assignment whose date and meal type pair already holds a meal before the call is not created and is listed in `skipped` instead, with its position in `assignments` as `index`; an occurrence of a weekly series counts as a meal even if its week was never opened, a deleted occurrence does not. Several assignments for the same pair that was empty before the call are all created. `skip_occupied` and `replace_existing` together are refused with 400. If any assignment is invalid or names an unknown recipe, the request is refused with 400 and nothing is written.',
         stateChanging: true,
         requestBody: body({
           required: ['assignments'],
@@ -262,6 +274,8 @@ export function mealsPaths() {
                   recipe_url: RECIPE_URL,
                   recipe_id: RECIPE_ID,
                   cook_user_id: COOK_PROPERTY,
+                  start_time: START_TIME,
+                  duration_minutes: DURATION_MINUTES,
                   ingredients: INGREDIENTS,
                 },
               },

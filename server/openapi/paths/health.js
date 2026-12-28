@@ -4,7 +4,7 @@ import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIM
 import {
   CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
-  SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
+  SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, SUMMARY_AREAS, VISIBILITIES,
 } from '../../services/health-fields.js';
 import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
@@ -452,6 +452,37 @@ const CYCLE_IMPORT_RESPONSES = {
 /** `/api/v1/health/vitals` to `/api/v1/health/export/meds-logs`. */
 function healthRecordPaths() {
   return {
+    '/api/v1/health/summary': {
+      get: checked({
+        summary: 'Read all health areas in one request',
+        tag: 'Health',
+        params: [
+          PERSON_QUERY,
+          {
+            name: 'areas',
+            in: 'query',
+            required: false,
+            style: 'form',
+            explode: false,
+            schema: { type: 'array', minItems: 1, items: { type: 'string', enum: [...SUMMARY_AREAS] } },
+            'x-accepts': {
+              anyOf: [
+                { type: 'array', minItems: 1, items: { type: 'string', enum: [...SUMMARY_AREAS] } },
+                { type: 'array', minItems: 1, maxItems: 1, items: { type: 'string', enum: [''] } },
+              ],
+            },
+            description: `Comma-separated summary keys to read (\`${SUMMARY_AREAS.join('`, `')}\`). Duplicates are ignored. Omitted or empty reads all areas; an unknown key is 400. A repeated parameter reads as one list.`,
+          },
+          { name: 'include', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`: \`schedules\`, \`logs\`. ${QUERY_NOTE}` },
+          { name: 'logs_from', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'logs_to', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'vitals_latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `\`latest\` of \`GET /health/vitals\`: without it \`vitals\` holds every reading of the period, or the whole history when no period is given. ${QUERY_NOTE}` },
+          { name: 'vitals_from', in: 'query', required: false, schema: { type: 'string' }, description: `\`from\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+          { name: 'vitals_to', in: 'query', required: false, schema: { type: 'string' }, description: `\`to\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+        ],
+        description: 'Each key of `data` is the `data` of one area route for the same caller and the same `user_id`, under that route\'s own visibility and permission rules: `vitals`, `medications`, `cycle_periods`, `cycle_logs`, `cycle_settings`, `fasting` (`/fasting/state`), `prevention_due`, `labs`, `activities`, `nutrition` (`/nutrition/summary` for today). With `vitals_latest` it also holds `vital_unit_counts`, the `unit_counts` of `/vitals`. When `areas` is given, only those readers run; duplicates are ignored and empty reads all areas. If one area reader throws, the healthy areas are still answered with 200 and the optional top-level `failed` array names the failed keys (never in `data`); if every attempted reader throws, the request answers 500. Two keys can be missing without failing: `fasting` where its route refuses, without the fasting right of the caller or the person, and `cycle_settings` for another person (they are always the caller\'s own). Without the Health module the whole request is 403. A preference that hides the cycle area in the app does not change the answer, as it does not on the cycle routes.',
+      }),
+    },
     '/api/v1/health/vitals': {
       get: checked({
         summary: 'List vital measurements',

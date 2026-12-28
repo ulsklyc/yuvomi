@@ -267,6 +267,7 @@ test('keine der unterstuetzten Sprachen loest anders auf als bisher', () => {
   assert.equal(pickLocale(['en-US'], alle), 'en');
   assert.equal(pickLocale(['fil-PH'], alle), 'fil');
   assert.equal(pickLocale(['nb-NO'], alle), 'nb');
+  assert.equal(pickLocale(['ca-ES'], alle), 'ca');
   // zh-Hant ist seit #1320 eine eigene Locale: TW, HK und MO fallen darauf,
   // jede andere chinesische Region bleibt beim vereinfachten `zh`.
   assert.equal(pickLocale(['zh-TW'], alle), 'zh-Hant');
@@ -281,7 +282,7 @@ test('keine der unterstuetzten Sprachen loest anders auf als bisher', () => {
 test('lang-init.js loest dieselben Tags auf wie i18n.js', () => {
   const alle = getSupportedLocales();
   for (const tag of ['zh-TW', 'zh-CN', 'de-AT', 'pt-BR', 'pt-PT', 'pt', 'th-TH', 'en-US', 'fil-PH',
-    'fil', 'nb-NO', 'ZH-hant-TW', 'ar-EG', 'fa-IR', 'id-ID', 'xx-YY', '']) {
+    'fil', 'nb-NO', 'ca-ES', 'ZH-hant-TW', 'ar-EG', 'fa-IR', 'id-ID', 'xx-YY', '']) {
     assert.equal(runLangInit({ languages: [tag] }), pickLocale([tag], alle),
       `Die beiden Fassungen der Resolve-Logik beantworten ${tag || '(leer)'} verschieden. `
       + 'Der Body rendert dann in der einen Sprache und das lang-Attribut nennt die andere.');
