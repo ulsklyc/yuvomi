@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, beginModalOpen, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';

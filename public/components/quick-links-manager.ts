@@ -2,7 +2,7 @@
  * Modul: Schnellzugriffe verwalten (#469)
  * Zweck: Der Dialog hinter der Kachelreihe auf der Übersicht - anlegen, ändern,
  *        sortieren, löschen.
- * Abhängigkeiten: /api.js, /components/modal.js, /utils/quick-link-url.js, lit-html
+ * Abhängigkeiten: /api.js, /components/modal/index.ts, /utils/quick-link-url.js, lit-html
  *
  * WARUM DIE VERWALTUNG IM DIALOG WOHNT UND NICHT AUF EINER SEITE. Die Reihe ist
  * ausdrücklich kein Modul (#469): sie bekommt keinen Navigationseintrag, weil
@@ -53,7 +53,7 @@
  *   parts are disconnected (`setConnected(false)`); the DOM goes with the
  *   overlay, so the closing dialog keeps its content through its exit.
  *
- * LIFECYCLE: the dialog signal of components/modal.js (E4). The first list is
+ * LIFECYCLE: the dialog signal of components/modal/ (E4). The first list is
  * an open wish (`beginModalOpen()`, also the request's signal); a form hands
  * back only while its own dialog signal stands; the return to the manager is a
  * new open wish that a route change or any other dialog ends.
@@ -69,7 +69,7 @@ import { t } from '/i18n.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { prefersInkText } from '/utils/contrast.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldError, btnError } from '/components/form-feedback.ts';
 import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
 import { iconElement } from '/utils/lucide-icons.ts';

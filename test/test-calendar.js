@@ -6285,7 +6285,7 @@ test('Zeitraum-Kopf (R17 Z1): der Filterknopf traegt den geteilten Zaehler und n
 // nach Apple-Muster. Gemessen am AUFRUFER - renderWeekView()/renderDayView()
 // verdrahten die Geste, und der Test feuert Ereignisse auf genau die Knoten,
 // an die sie ihre Listener haengen. Ob angelegt wird, sagt das Formular, das
-// geoeffnet wird (globalThis.__openModal, Loader-Stub von components/modal.js).
+// geoeffnet wird (globalThis.__openModal, Loader-Stub von components/modal/).
 // --------------------------------------------------------
 
 const HOUR_PX = 60; // Raster 1440px hoch -> 60px je Stunde

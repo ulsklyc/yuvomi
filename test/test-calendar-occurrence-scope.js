@@ -39,7 +39,7 @@ import assert from 'node:assert/strict';
  * @property {(...args: Parameters<typeof import('../public/rrule-ui.ts').bindRRuleEvents>) => unknown} [__bindRRuleEvents]
  * @property {(...args: Parameters<typeof import('../public/rrule-ui.ts').renderRRuleFields>) => string} [__renderRRuleFields]
  * @property {(options?: unknown) => unknown} [__closeModal]
- * @property {(message: string, options?: Parameters<typeof import('../public/components/modal.js').confirmModal>[1]) => Promise<boolean>} [__confirmModal]
+ * @property {(message: string, options?: Parameters<typeof import('../public/components/modal/index.ts').confirmModal>[1]) => Promise<boolean>} [__confirmModal]
  * @property {(message: string, options?: unknown) => Promise<boolean>} [__confirmOverModal]
  * @property {(root: FakeEl, name: string) => number[]} [__getSelectedUserIds]
  * @property {(...args: Parameters<typeof import('../public/components/form-feedback.ts').reportFieldError>) => unknown} [__reportFieldError]
