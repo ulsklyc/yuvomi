@@ -579,6 +579,44 @@ test('Besuch: ohne Tag geht nichts raus, und ein zweiter Versuch laedt den Beleg
   }
 });
 
+test('Besuch: nur ein Beleg, der gerade geloescht wird, geht beim naechsten Versuch neu hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  try {
+    for (const [status, reason, linked] of /** @type {Array<[number, string, number[]]>} */ ([
+      [429, 'rate_limited', [90, 90]],
+      [409, 'DOCUMENT_DELETE_IN_PROGRESS', [90, 91]],
+    ])) {
+      /** @type {any[]} */
+      const sent = [];
+      let uploads = 0;
+      await withHousekeeping({
+        tab: 'reports',
+        write: (method, path, body) => {
+          if (path === '/documents') { uploads += 1; return { data: { id: 89 + uploads } }; }
+          if (method === 'PUT') {
+            sent.push(/** @type {any} */ (body).receipt_document_id);
+            if (sent.length === 1) throw Object.assign(new Error('x'), { status, data: { reason } });
+          }
+          return { data: {} };
+        },
+      }, async (page) => {
+        const { setPermissions } = await import('../public/permissions.ts');
+        setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+        await page.tap('[data-edit-visit="31"]');
+        const { panel } = page.openDialog();
+        one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+        for (let i = 0; i < 2; i += 1) await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+        assert.deepEqual(sent, linked, reason);
+        assert.equal(uploads, new Set(linked).size, `${reason}: Uploads`);
+      });
+    }
+  } finally {
+    delete g.FileReader;
+  }
+});
+
 test('Haushaltshilfe anlegen: Speichern sperrt seinen Knopf fuer die Dauer der Anfrage', async () => {
   /** @type {any} */
   const g = globalThis;
