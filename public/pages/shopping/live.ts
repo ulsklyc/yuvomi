@@ -10,7 +10,8 @@ import { clearItems } from './sync.ts';
 import { renderTabs } from './views/tabs.ts';
 import { updateCheckedActions } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
-import { placeOrHold, updateItemRow, updateItemsList } from './views/placement.ts';
+import { placeOrHold, refreshItemMeta, updateItemRow, updateItemsList } from './views/placement.ts';
+import { renderShoppingSummary } from './views/summary.ts';
 import { loadLists, loadItems, switchList } from './data.ts';
 import type { ShoppingItem } from './types.ts';
 
@@ -35,9 +36,16 @@ const LIVE_POLL_MS = 10_000;
  * `after` das eigene Werk, und die naechste Abfrage laedt die Liste nicht
  * umsonst nach - das waeren sonst zwei Anfragen je Tab und Haken, auch fuer
  * den Tab, der den Haken gesetzt hat.
+ *
+ * Not for a write that moved the estimate of another row (`estimates_moved`,
+ * #3280): the page does not have that value, so it polls and reloads.
  */
 export function acknowledgeOwnChange(response: any) {
-  shopState._liveFeed?.acknowledge(response?.list_change);
+  const change = response?.list_change;
+  const feed = shopState._liveFeed;
+  // Twice: a poll already under way may have been answered before the write.
+  if (change?.estimates_moved) feed?.poll().then(() => feed.poll());
+  else feed?.acknowledge(change);
 }
 
 /**
@@ -60,6 +68,9 @@ export function acknowledgeOwnChange(response: any) {
  * Verglichen wird der SERVERSTAND vor und nach dem Laden, nicht das DOM: die
  * Seite haelt beides ohnehin deckungsgleich, und `updateItemRow` zeichnet die
  * Ueberlagerung mit der eigenen Absicht selbst (`checkedOf`).
+ *
+ * `repriced` (#3280): rows without a price of their own whose estimate moved.
+ * Only their second line is redrawn.
  */
 export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[]) {
   const shape = (i: ShoppingItem) => JSON.stringify([
@@ -69,12 +80,14 @@ export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[])
   const before = previous.map(shape).sort();
   const after  = fresh.map(shape).sort();
   if (before.length !== after.length || before.some((s, idx) => s !== after[idx])) {
-    return { rebuild: true, changed: [] };
+    return { rebuild: true, changed: [], repriced: [] };
   }
-  const checkedBefore = new Map(previous.map((i) => [i.id, i.is_checked]));
+  const old = new Map(previous.map((i) => [i.id, i]));
   return {
     rebuild: false,
-    changed: fresh.filter((i) => checkedBefore.get(i.id) !== i.is_checked),
+    changed: fresh.filter((i) => old.get(i.id)?.is_checked !== i.is_checked),
+    repriced: fresh.filter((i) => i.price_cents == null
+      && (old.get(i.id)?.estimated_price_cents ?? null) !== (i.estimated_price_cents ?? null)),
   };
 }
 
@@ -164,6 +177,8 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     placeOrHold(container, item.id);
   }
   if (plan.changed.length) updateCheckedActions(container);
+  for (const item of plan.repriced) refreshItemMeta(container, item);
+  if (plan.repriced.length) renderShoppingSummary(container);
 }
 
 /**

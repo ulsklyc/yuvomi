@@ -313,6 +313,111 @@ test('DELETE /shopping/items/:id: unbekannter Artikel bleibt 404', async () => {
 });
 
 // --------------------------------------------------------------------------
+// The price estimate is read from the purchase history (#3280)
+// --------------------------------------------------------------------------
+const patch = async (/** @type {number} */ id, /** @type {object} */ body) => {
+  const r = await call('PATCH', `/shopping/items/${id}`, body);
+  assert.equal(r.status, 200);
+  return r.body;
+};
+const estimateOf = async (/** @type {number} */ listId, /** @type {number} */ itemId) => (await call('GET', `/shopping/${listId}/items`))
+  .body.data.find((/** @type {{ id: number }} */ i) => i.id === itemId).estimated_price_cents;
+/** Purchases of one second order by id; an older timestamp is not needed. */
+async function buy(/** @type {number} */ listId, /** @type {string} */ name, /** @type {number} */ cents) {
+  const { data } = await addItem(listId, name);
+  const answer = await patch(data.id, { is_checked: true, price_cents: cents });
+  return { id: data.id, answer };
+}
+
+test('a recorded, corrected, reopened or deleted purchase moves every list with an unpriced item of that name (#3280)', async () => {
+  const shop = await newList('Buy');
+  const other = await newList('Other');
+  const priced = await newList('Own price');
+  const unrelated = await newList('Unrelated');
+  const waiting = (await addItem(other, 'quark')).data;
+  const own = (await addItem(priced, 'Quark')).data;
+  await patch(own.id, { price_cents: 500 });
+  await addItem(unrelated, 'Quarkspeise');
+  const still = () => [versionOf(priced), versionOf(unrelated)];
+  const untouched = still();
+  const moves = async (/** @type {string} */ why, /** @type {number | null} */ expected, /** @type {() => Promise<unknown>} */ write) => {
+    const before = versionOf(other);
+    await write();
+    assert.ok(versionOf(other) > before, why);
+    assert.equal(await estimateOf(other, waiting.id), expected, why);
+  };
+
+  /** @type {any} */
+  let first;
+  /** @type {any} */
+  let second;
+  await moves('recorded', 199, async () => { first = await buy(shop, 'QUARK', 199); });
+  await moves('a later one', 249, async () => { second = await buy(shop, 'Quark', 249); });
+  await moves('corrected', 299, () => patch(second.id, { price_cents: 299 }));
+  await moves('reopened: the one before', 199, () => patch(second.id, { is_checked: false }));
+  await moves('ticked again', 299, () => patch(second.id, { is_checked: true }));
+  await moves('item deleted: the one before', 199, () => call('DELETE', `/shopping/items/${second.id}`));
+  await moves('price removed: none left', null, () => patch(first.id, { price_cents: null }));
+
+  assert.deepEqual(still(), untouched, 'an item with its own price or another name is not concerned');
+});
+
+test('a write that leaves the history as it was moves no other list (#3280)', async () => {
+  const shop = await newList('Same');
+  const other = await newList('Waits');
+  await addItem(other, 'Reis');
+  const { id } = await buy(shop, 'Reis', 120);
+  const before = versionOf(other);
+  await patch(id, { notes: 'only a note' });
+  assert.equal((await call('DELETE', `/shopping/${shop}/items/checked`)).body.deleted, 1);
+  await call('GET', `/shopping/${other}/items`);
+  await call('GET', '/shopping/versions');
+  assert.equal(versionOf(other), before, 'no reload for an unchanged history, none for reading');
+});
+
+test('every purchase trigger finds its items through the index, not by reading all lists (#3280)', () => {
+  const triggers = /** @type {{ name: string, sql: string }[]} */ (db.prepare(
+    "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'shopping_purchases'").all());
+  assert.equal(triggers.length, 3);
+  for (const { name, sql } of triggers) {
+    const select = String(/SELECT DISTINCT[\s\S]*?(?=\s+ON CONFLICT)/.exec(sql)?.[0]).replace(/\b(NEW|OLD)\.item_name/g, "'Milch'");
+    const plan = /** @type {{ detail: string }[]} */ (db.prepare(`EXPLAIN QUERY PLAN ${select}`).all()).map((step) => step.detail).join('; ');
+    assert.match(plan, /SEARCH shopping_items USING (COVERING )?INDEX idx_shopping_items_unpriced_name/, `${name}: ${plan}`);
+  }
+});
+
+test('the name is compared as the estimate compares it: ASCII case only (#3280)', async () => {
+  const shop = await newList('Umlaut');
+  const other = await newList('Umlaut 2');
+  const lower = (await addItem(other, 'öl')).data;
+  const before = versionOf(other);
+  await buy(shop, 'Öl', 300);
+  assert.equal(await estimateOf(other, lower.id), null);
+  assert.equal(versionOf(other), before);
+});
+
+test('list_change says when the write moved the estimate of another row of the same list (#3280)', async () => {
+  const list = await newList('Twice');
+  const waiting = (await addItem(list, 'Tofu')).data;
+  const { id, answer } = await buy(list, 'Tofu', 199);
+  assert.equal(answer.list_change.estimates_moved, true, 'the first purchase');
+  assert.equal((await patch(id, { price_cents: 299 })).list_change.estimates_moved, true, 'repriced');
+  assert.equal((await patch(id, { notes: 'x' })).list_change.estimates_moved, undefined, 'nothing moved');
+  assert.equal((await patch(waiting.id, { quantity: '2' })).list_change.estimates_moved, undefined);
+  assert.equal((await call('DELETE', `/shopping/items/${id}`)).body.list_change.estimates_moved, true, 'deleted');
+});
+
+test('clearing checked items says so when it records a purchase another row waits for (#3280)', async () => {
+  const list = await newList('Clear');
+  await addItem(list, 'Senf');
+  const { data } = await addItem(list, 'Senf');
+  // Priced and ticked past the route, so the clear is what records it (import, sync).
+  db.prepare('UPDATE shopping_items SET is_checked = 1, price_cents = 89 WHERE id = ?').run(data.id);
+  const r = await call('DELETE', `/shopping/${list}/items/checked`);
+  assert.equal(r.body.list_change.estimates_moved, true);
+});
+
+// --------------------------------------------------------------------------
 // 4. Der Backfill der Migration
 // --------------------------------------------------------------------------
 test('v196: bestehende Listen bekommen beim Update ihre Zeile mit 0', () => {

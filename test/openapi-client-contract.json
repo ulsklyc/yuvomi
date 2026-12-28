@@ -1675,7 +1675,8 @@
       "response 201.data.outbound_move_attempts",
       "response 201.data.outbound_move_by",
       "response 201.data.outbound_move_since",
-      "response 201.data.seen_on_server"
+      "response 201.data.seen_on_server",
+      "response 201.list_change.estimates_moved"
     ],
     "enums": [
       "response 201.data.is_checked = 0",
@@ -1716,7 +1717,8 @@
       "response 200.data.outbound_move_attempts",
       "response 200.data.outbound_move_by",
       "response 200.data.outbound_move_since",
-      "response 200.data.seen_on_server"
+      "response 200.data.seen_on_server",
+      "response 200.list_change.estimates_moved"
     ],
     "enums": [
       "response 200.data.is_checked = 0",
@@ -1731,7 +1733,9 @@
       "response 200.list_change.list_id",
       "response 200.ok"
     ],
-    "optional": [],
+    "optional": [
+      "response 200.list_change.estimates_moved"
+    ],
     "enums": [
       "response 200.ok = true"
     ]
@@ -1744,7 +1748,9 @@
       "response 200.list_change.before",
       "response 200.list_change.list_id"
     ],
-    "optional": [],
+    "optional": [
+      "response 200.list_change.estimates_moved"
+    ],
     "enums": []
   },
   "GET /api/v1/calendar": {
