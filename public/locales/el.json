@@ -134,6 +134,9 @@
         "transferSkipped": "{{count}} υπήρχαν ήδη.",
         "transferSkipped_one": "{{count}} υπήρχε ήδη.",
         "transferAllPresent": "Όλα τα υλικά είναι ήδη στη λίστα.",
+        "transferUsualSkipped": "{{count}} παραλείφθηκαν (συνήθως στο σπίτι).",
+        "transferUsualSkipped_one": "{{count}} παραλείφθηκε (συνήθως στο σπίτι).",
+        "transferAllUsual": "Τίποτα για μεταφορά: ό,τι απομένει υπάρχει συνήθως στο σπίτι.",
         "errorTransferTooLarge": "Αυτά είναι πάρα πολλά υλικά μαζί. Το πολύ {{limit}} μπορούν να μεταφερθούν και να αναιρεθούν μαζί."
     },
     "nav": {
@@ -857,6 +860,13 @@
         "importMealsEmpty": "Δεν βρέθηκαν υλικά γευμάτων στο επιλεγμένο εύρος.",
         "importMealsChoose": "Αποεπιλέξτε ό,τι δεν χρειάζεστε.",
         "importMealsNoneChosen": "Δεν έχει επιλεγεί κανένα υλικό.",
+        "manageUsualIngredients": "Συνήθως στο σπίτι",
+        "usualIngredientsTitle": "Συνήθως στο σπίτι",
+        "usualIngredientsHint": "Τα υλικά που έχετε συνήθως στο σπίτι μένουν εκτός λίστας από προεπιλογή. Μπορείτε να επιλέξετε κάποιο για μία αγορά.",
+        "usualIngredientsPlaceholder": "π.χ. Αλάτι",
+        "usualIngredientsEmpty": "Δεν έχουν επισημανθεί υλικά ακόμα.",
+        "usualIngredientsRemoveNamed": "Αφαίρεση {{name}}",
+        "usuallyAtHome": "Στο σπίτι",
         "manageCategories": "Διαχείριση κατηγοριών",
         "categoryDeleteConfirmDetail": "Τα είδη αυτής της κατηγορίας δεν χάνονται, μεταφέρονται στην πρώτη κατηγορία που απομένει. Η αντιστοίχιση φεύγει και η τελευταία κατηγορία δεν διαγράφεται.",
         "toPantry": "Στο απόθεμα",

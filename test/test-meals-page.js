@@ -322,3 +322,25 @@ test('Board am Desktop: Woche oben, Kopf beieinander, leere Slots ohne Kante bis
     assert.ok(style && style !== 'none', `die Ablage-Markierung bleibt: ${style}`);
   });
 });
+
+test('#3792: a transfer from the week says what was left out as usually at home', async () => {
+  const lists = { '/shopping': { data: [{ id: 4, name: 'Woche' }] } };
+  for (const [answer, expected] of /** @type {[Record<string, unknown>, string][]} */ ([
+    [{ transferred: 0, updated: 0, skipped: 0, usual_skipped: 2 }, pageT('kitchen.transferAllUsual')],
+    [{ transferred: 0, updated: 0, skipped: 3 }, pageT('kitchen.transferAllPresent')],
+    [{ transferred: 0, updated: 0, skipped: 3, usual_skipped: 2 },
+      `${pageT('kitchen.transferSkipped', { count: 3 })} ${pageT('kitchen.transferUsualSkipped', { count: 2 })}`],
+    [{ transferred: 1, updated: 0, skipped: 0, usual_skipped: 2 },
+      `${pageT('meals.transferSuccess', { count: 1, list: 'Woche' })} ${pageT('kitchen.transferUsualSkipped', { count: 2 })}`],
+  ])) {
+    await withMeals({ meals: WEEK, answers: lists }, async (page) => {
+      /** @type {string[]} */
+      const toasts = [];
+      const g = /** @type {any} */ (globalThis);
+      g.window.yuvomi = { ...g.window.yuvomi, showToast: (/** @type {string} */ message) => { toasts.push(message); } };
+      g.__apiStub.post = async () => ({ data: answer });
+      await page.tap('[data-action="transfer-meal"]');
+      assert.deepEqual(toasts, [expected]);
+    });
+  }
+});

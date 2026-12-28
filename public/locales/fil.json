@@ -134,6 +134,9 @@
         "transferSkipped": "{{count}} ang nandoon na.",
         "transferSkipped_one": "{{count}} ang nandoon na.",
         "transferAllPresent": "Nasa listahan na ang lahat ng sangkap.",
+        "transferUsualSkipped": "{{count}} ang hindi isinama (karaniwang nasa bahay).",
+        "transferUsualSkipped_one": "{{count}} ang hindi isinama (karaniwang nasa bahay).",
+        "transferAllUsual": "Walang idadagdag: ang natitira ay karaniwang nasa bahay.",
         "errorTransferTooLarge": "Masyadong maraming sangkap nang sabay-sabay. Hanggang {{limit}} lang ang maililipat, at maa-undo, nang magkakasama."
     },
     "nav": {
@@ -876,6 +879,13 @@
         "importMealsEmpty": "Walang natagpuang sangkap ng pagkain sa napiling saklaw.",
         "importMealsChoose": "Alisin ang tsek sa hindi ninyo kailangan.",
         "importMealsNoneChosen": "Walang napiling sangkap.",
+        "manageUsualIngredients": "Karaniwang nasa bahay",
+        "usualIngredientsTitle": "Karaniwang nasa bahay",
+        "usualIngredientsHint": "Ang mga sangkap na karaniwang nasa bahay ay hindi awtomatikong idinaragdag sa listahan. Maaari mo pa ring lagyan ng tsek para sa isang pamimili.",
+        "usualIngredientsPlaceholder": "hal. Asin",
+        "usualIngredientsEmpty": "Wala pang namarkahang sangkap.",
+        "usualIngredientsRemoveNamed": "Alisin ang {{name}}",
+        "usuallyAtHome": "Nasa bahay",
         "manageCategories": "Pamahalaan ang mga kategorya",
         "categoryDeleteConfirmDetail": "Hindi nawawala ang mga item sa kategoryang ito, lilipat sila sa unang natitirang kategorya. Wala na ang talaga pagkatapos, at hindi maaaring tanggalin ang huling kategorya.",
         "toPantry": "Sa paminggalan",
