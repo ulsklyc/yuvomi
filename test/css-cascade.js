@@ -555,9 +555,10 @@ export function stylesheet(rel, cssText) {
    * @param {CssEnv} env
    * @param {CssState | undefined} state
    * @param {number} [depth]
+   * @param {string} [pseudo] das Pseudo-Element, dessen Wert gefragt ist: seine eigenen Custom Properties gehen vor
    * @returns {string}
    */
-  function resolveVars(value, el, env, state, depth = 0) {
+  function resolveVars(value, el, env, state, depth = 0, pseudo = '') {
     if (depth > 20) return value;
     let out = '';
     let i = 0;
@@ -575,11 +576,11 @@ export function stylesheet(rel, cssText) {
       const [name, ...rest] = splitTop(inner);
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
-      const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
+      const found = el ? customProperty(el, name, env, state, pseudo) : (token == null ? null : { value: token, from: null });
       // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
       const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
       if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
-      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
+      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1, pseudo);
       else out += `var(${name})`;
       i = end + 1;
     }
@@ -605,7 +606,7 @@ export function stylesheet(rel, cssText) {
       }
       const decl = winner(cascaded(el, env, state, pseudo), prop);
       if (!decl) return null;
-      const value = resolveVars(decl.value, el, env, state);
+      const value = resolveVars(decl.value, el, env, state, 0, pseudo);
       return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;
     },
     /**

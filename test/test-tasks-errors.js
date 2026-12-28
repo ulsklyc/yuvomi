@@ -298,7 +298,8 @@ test('Mehrere loeschen: eine schon geloeschte Aufgabe zaehlt als geloescht; alle
 
 const feld = (value = '') => ({ value: String(value) });
 
-async function saveInEditForm(err, taskId = '7') {
+/** @param {any} err Antwort auf das Speichern; null: gelungen @param {string} [taskId] @param {any} [reloadErr] Fehler beim Neuladen der Liste danach */
+async function saveInEditForm(err, taskId = '7', reloadErr = null) {
   let changed = 0;
   const nodes = {
     'task-form-error': { hidden: true, textContent: '' },
@@ -313,18 +314,19 @@ async function saveInEditForm(err, taskId = '7') {
   })) form[name] = feld(value);
   globalThis.__rruleValues = { is_recurring: 0, valid_until: true };
   const result = await mit({
-    put: async () => { throw err; },
-    post: async () => { throw err; },
+    put: async () => { if (err) throw err; return { data: { id: 7 } }; },
+    post: async () => { if (err) throw err; return { data: { id: 7 } }; },
+    delete: async () => null,
   }, async () => {
     globalThis.document = /** @type {any} */ ({ getElementById: (/** @type {any} */ id) => nodes[id] ?? null, documentElement: realDocument.documentElement, addEventListener() {} });
     try {
-      await tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }), { container: null, onChanged: async () => { changed += 1; } });
+      await tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }), { container: null, onChanged: async () => { changed += 1; if (reloadErr) throw reloadErr; } });
     } finally {
       globalThis.document = realDocument;
       delete globalThis.__rruleValues;
     }
   });
-  return { ...result, changed, errorLine: nodes['task-form-error'].hidden ? null : nodes['task-form-error'].textContent };
+  return { ...result, changed, button: nodes['task-submit-btn'], errorLine: nodes['task-form-error'].hidden ? null : nodes['task-form-error'].textContent };
 }
 
 test('Formular: eine verschwundene Aufgabe schliesst das Formular und laedt die Liste; alles andere bleibt offen mit dem Satz der App', async () => {
@@ -345,6 +347,18 @@ test('Formular: eine verschwundene Aufgabe schliesst das Formular und laedt die 
   const created = await saveInEditForm(GONE_ERR(), '');
   assert.equal(created.closed.length, 0);
   assert.equal(created.errorLine, 'tasks.errorTaskGone');
+});
+
+// Das Formular schliesst sofort, die Liste laedt danach: scheitert das, gibt es Knopf und Fehlerzeile nicht mehr.
+// Gespeichert IST die Aufgabe - also eine Meldung auf der Seite, kein zweiter Versuch am Formular (Codex zu #1794).
+test('Formular: scheitert das Neuladen NACH dem Schliessen, steht das auf der Seite, nicht am geschlossenen Formular', async () => {
+  for (const taskId of ['7', '']) {
+    const r = await saveInEditForm(null, taskId, fehler(500));
+    assert.deepEqual([r.closed.length, r.closed[0]?.force, r.changed], [1, true, 1], 'erst zu, dann neu geladen');
+    assert.deepEqual(messages().map(([, kind]) => kind), ['success', 'danger'], 'der gruene Toast allein verschweigt die alte Liste');
+    assertNoServerText();
+    assert.deepEqual([r.errorLine, r.button.disabled], [null, true], 'die Meldung haengt am geschlossenen Formular');
+  }
 });
 
 // --- #1997: eine spaete Erfolgsantwort schliesst nur ihren EIGENEN Dialog -----
