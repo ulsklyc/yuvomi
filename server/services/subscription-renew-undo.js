@@ -37,6 +37,12 @@ export function noteRenewalNextEntry(/** @type {number} */ id, /** @type {string
   if (saved?.token === token) saved.next_entry_id = entryId;
 }
 
+/** The next entry had waited for its rate and is written now: the undo still finds the state it knows (#3867). */
+export function noteWaitedEntry(/** @type {number} */ id, /** @type {number | null} */ entryId) {
+  const saved = renewalUndo.get(id);
+  if (saved && saved.next_entry_id === null) saved.next_entry_id = entryId;
+}
+
 /** Der gemerkte Stand, wenn Marke, Person und Frist passen - und dann verbraucht. */
 export function takeRenewal(/** @type {number} */ id, /** @type {unknown} */ token, /** @type {unknown} */ userId) {
   const saved = renewalUndo.get(id);
