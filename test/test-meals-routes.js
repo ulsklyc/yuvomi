@@ -1187,11 +1187,14 @@ test('#3856 reorder, rename and remove in one save; an added one stays last', as
   assert.deepEqual(await save([{ name: 'Zucker' }, { name: 'Knoblauch' }, { name: 'Hafermilch' }]),
     [[sugar, 'Zucker'], [garlic, 'Knoblauch'], [milk, 'Hafermilch']]);
   assert.deepEqual(await save([{ name: 'Zucker' }, { name: 'Hafermilch' }]), [[sugar, 'Zucker'], [milk, 'Hafermilch']]);
-  // Renamed and moved to the place of one that stays: it takes the free row.
-  assert.deepEqual(await save([{ name: 'Soja' }, { name: 'Zucker' }]), [[milk, 'Soja'], [sugar, 'Zucker']]);
+  // New at the place of one that stays: a row of its own. The id of the removed one
+  // is not given away, or an open dialog or undo would hit the new one.
+  const [[soy, first], ...rest] = await save([{ name: 'Soja' }, { name: 'Zucker' }]);
+  assert.deepEqual([first, rest], ['Soja', [[sugar, 'Zucker']]]);
+  assert.ok(![flour, milk, sugar, garlic].includes(soy));
   // Both renamed after that swap: each row stays at its place, not in the order of the ids.
   await save([{ name: 'Zucker' }, { name: 'Soja' }]);
-  assert.deepEqual(await save([{ name: 'Reis' }, { name: 'Salz' }]), [[sugar, 'Reis'], [milk, 'Salz']]);
+  assert.deepEqual(await save([{ name: 'Reis' }, { name: 'Salz' }]), [[sugar, 'Reis'], [soy, 'Salz']]);
   await save([{ name: 'Soja' }, { name: 'Zucker' }]);
   assert.ok(!(await save([{ name: 'Zucker' }])).some((/** @type {any[]} */ i) => i[0] === flour));
   await call('POST', `/${meal.id}/ingredients`, { name: 'Zimt' });

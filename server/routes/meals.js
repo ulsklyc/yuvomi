@@ -106,7 +106,7 @@ function insertMealIngredients(mealId, ingredients) {
  * sends every ingredient again, and an unmarked one would raise the list twice
  * (#2877). Of two with one name, the one with the same amount goes first.
  *
- * A renamed one takes a free row, the one at its place if it can, unmarked.
+ * A renamed one takes the row at its place, unmarked, if that is free; else it gets a new one.
  * @param {number} mealId
  * @param {{ name: string, quantity: string | null, category: string }[]} ingredients  of sanitizedIngredients()
  */
@@ -131,7 +131,7 @@ function replaceMealIngredients(mealId, ingredients) {
     }
   }
   rows.forEach((/** @type {typeof rows[number]} */ row, /** @type {number} */ i) => {
-    if (row.id === null) take(row, old[i]?.free ? old[i] : old.find((o) => o.free));
+    if (row.id === null && old[i]?.free) take(row, old[i]);
   });
 
   const remove = db.get().prepare('DELETE FROM meal_ingredients WHERE id = ?');
