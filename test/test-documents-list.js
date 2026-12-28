@@ -522,8 +522,12 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
       ['4 / 3', token('--space-3'), token('--color-fill-well'), token('--radius-sm')], 'feste Form: ein spaet ankommendes Bild schiebt nichts');
     // Der Paperless-Pfad: das Vorschaubild kommt vom Server und oeffnet die Vorschau.
     const img = /** @type {FakeEl} */ (media.querySelector('img.document-thumb__img'));
-    assert.deepEqual([img.getAttribute('src'), img.dataset.thumb, img.hasAttribute('hidden')], ['/api/v1/documents/7/thumbnail', 'clickable', true]);
-    assert.deepEqual(['object-fit', 'width', 'max-width', 'max-height', 'box-shadow', 'opacity'].map((prop) => css.value(img, prop, at)),
+    assert.deepEqual([img.getAttribute('src'), img.dataset.thumb, img.hasAttribute('hidden')], ['/api/v1/documents/7/thumbnail', 'clickable', false]);
+    // Wartend: unsichtbar, aber mit der Flaeche des Rahmens - sonst laedt ein lazy-Bild nie (#4089).
+    assert.deepEqual(['visibility', 'position', 'width', 'height'].map((prop) => css.value(img, prop, at)), ['hidden', 'absolute', '100%', '100%']);
+    const loaded = /** @type {FakeEl} */ (parseHtml('<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img" data-thumb="clickable"></div></div>').querySelector('img'));
+    assert.equal(css.value(loaded, 'visibility', at), null, 'geladen steht es sichtbar da');
+    assert.deepEqual(['object-fit', 'width', 'max-width', 'max-height', 'box-shadow', 'opacity'].map((prop) => css.value(loaded, prop, at)),
       ['contain', 'auto', '100%', '100%', token('--shadow-sm'), token('--media-sheet-opacity')], 'das ganze Blatt mit Schatten am Blattrand');
     assert.equal(css.value(img, 'filter', at), null, 'kein filter: .app-content * setzt ihn per !important zurueck');
     // Einblenden nur frisch angekommen und ohne abbestellte Bewegung. Die

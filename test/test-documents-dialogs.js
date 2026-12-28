@@ -257,7 +257,9 @@ test('DMS: die Vorschau ist gross genug zum Erkennen und oeffnet ueber der Auswa
     assert.equal(media.getAttribute('aria-label'), 'documents.dmsPreviewOpen');
     assert.ok(media.querySelector('.dms-result__glyph[data-thumb-icon] [data-lucide="file-text"]'), 'das Typzeichen steht, bis das Vorschaubild da ist');
     assert.ok(media.querySelector('.dms-result__open [data-lucide="zoom-in"]'), 'die Lupe sagt, dass die Vorschau groesser wird');
-    thumb.hidden = false;
+    assert.equal(css.value(thumb, 'visibility'), 'hidden', 'bis es geladen ist, bleibt das Bild unsichtbar');
+    assert.equal(thumb.hidden, false, 'aber nie display: none, sonst laedt es nie (#4089)');
+    thumb.removeAttribute('data-thumb-pending');
     const dialogs = page.opened.length;
     media.click();
     await settle();
