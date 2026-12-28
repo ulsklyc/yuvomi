@@ -65,7 +65,7 @@ async function savedToast(key, params) {
 async function lateAnswerSpares() {
   assert.equal(await sheet.heldCount(), 1);
   await sheet.page.evaluate(`(async () => {
-    const { openModal } = await import('/components/modal.js');
+    const { openModal } = await import('/components/modal/index.js');
     openModal({ title: 'x', content: '<p id="another-dialog">x</p>' });
   })()`);
   await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #another-dialog'));
@@ -73,7 +73,7 @@ async function lateAnswerSpares() {
   assert.equal((await sheet.toast())[0], 'success');
   await sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 400); }));
   assert.ok(await sheet.see('dialog[open] #another-dialog'), 'a late answer closed a dialog that is not its own');
-  await sheet.page.evaluate(`import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))`);
+  await sheet.page.evaluate(`import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))`);
   await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
 }
 
@@ -152,6 +152,7 @@ test('caldav: a card says how the account stands and lists its calendars by name
   assert.equal((await sheet.see(`${CARD} .caldav-calendars-list`)).shown, true, 'with none on, choosing is the next step');
   assert.ok((await sheet.see(CARD)).text.includes(await sheet.t('settings.calendarsNoneEnabledHint')));
   assert.ok(!(await offers(CARD)).includes(await sheet.t('common.delete')));
+  assert.ok(!(await offers(CARD)).includes(await sheet.t('common.edit')), 'a member does not change the sign-in');
   assert.equal(await sheet.see('#caldav-add-account-btn'), null);
   assert.equal(await sheet.see('#sync-default-assignee-backfill-btn'), null);
 });
@@ -307,6 +308,10 @@ test('caldav: an account is added in a dialog that stays while something is miss
   await sheet.click('#caldav-add-cancel');
   await sheet.until('it closes', () => !document.querySelector('#caldav-add-form'));
   await open();
+  await sheet.fill('#caldav-password', ' geheim ');
+  await sheet.click('#caldav-add-cancel');
+  assert.ok((await sheet.answerQuestion(false)).length, 'a typed password is not thrown away unasked');
+  assert.equal((await sheet.see('#caldav-password')).value, ' geheim ');
   assert.deepEqual(await sheet.described('#caldav-url'), [await sheet.t('settings.caldavUrlHint')]);
   assert.deepEqual(await sheet.described('#caldav-password'), [await sheet.t('settings.caldavPasswordHint')]);
   await sheet.fill('#caldav-name', ' Familie ');
@@ -335,6 +340,47 @@ test('caldav: an account is added in a dialog that stays while something is miss
   await sheet.submit('#caldav-add-form');
   await sheet.until('the account is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
   await lateAnswerSpares();
+});
+
+test('caldav: the sign-in of an account is changed in the same dialog; an empty password keeps the saved one (#3531)', async () => {
+  await openSync({ accounts: [{ ...DAV, username: 'anna' }], calendars: [HOME] });
+  const open = async () => {
+    await press(CARD, 'common.edit');
+    await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #caldav-add-form'));
+  };
+  await open();
+  assert.ok((await sheet.see('dialog[open]')).text.includes(await sheet.t('settings.caldavEditAccount')));
+  for (const [field, value] of [['name', DAV.name], ['url', DAV.caldavUrl], ['username', 'anna'], ['password', '']]) {
+    assert.equal((await sheet.see(`#caldav-${field}`)).value, value, field);
+  }
+  assert.equal('required' in (await sheet.see('#caldav-password')).attrs, false);
+  assert.ok((await sheet.described('#caldav-password')).includes(await sheet.t('settings.caldavPasswordKeepHint')));
+
+  await sheet.fill('#caldav-username', '');
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('common.requiredFields'));
+  assert.deepEqual(calls(), []);
+
+  await sheet.fill('#caldav-username', 'ben');
+  sheet.answer('PUT /calendar/caldav/accounts/3', { ...refusal(undefined, 400), errorCode: 'password_required' }, 400);
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('settings.caldavErrorPasswordRequired'));
+  sheet.answer('PUT /calendar/caldav/accounts/3', remote('HTTP 401'), 502);
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('settings.connectionFailedDetail', { error: 'HTTP 401' }));
+  sheet.takeWrites();
+
+  await sheet.fill('#caldav-username', 'anna');
+  await sheet.fill('#caldav-name', ' Umbenannt ');
+  sheet.answer('PUT /calendar/caldav/accounts/3', { data: {} });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, name: 'Umbenannt', username: 'anna' }] });
+  await sheet.submit('#caldav-add-form');
+  await savedToast('settings.caldavAccountUpdated');
+  assert.deepEqual(sheet.takeWrites().map(({ method, path, body }) => [method, path, body]), [
+    ['PUT', '/calendar/caldav/accounts/3', { name: 'Umbenannt', caldavUrl: DAV.caldavUrl, username: 'anna', password: '' }],
+  ]);
+  await contains(CARD, 'Umbenannt');
+  await sheet.until('the dialog is gone', () => !document.querySelector('#caldav-add-form'));
 });
 
 // ------------------------------------------------------------------------- Google
@@ -741,6 +787,40 @@ test('apple: a connected calendar syncs and says what failed last; credentials f
 
 // ------------------------------------------------------------------------- the way back
 
+test('google, outlook and apple: an answer that comes after the sheet was left says so and draws nothing (#3626)', async () => {
+  const yes = () => sheet.answerQuestion(true);
+  /** @type {Array<[string, string, () => Promise<unknown>]>} */
+  const actions = [
+    ['POST /calendar/apple/connect', 'success', async () => {
+      await sheet.fill('#apple-caldav-url', 'https://caldav.icloud.test');
+      await sheet.fill('#apple-username', 'anna@icloud.test');
+      await sheet.fill('#apple-password', 'abcd');
+      await sheet.submit(`${APPLE} form`);
+    }],
+    ['DELETE /calendar/apple/disconnect', 'default', async () => { await press(APPLE, 'settings.disconnect'); await yes(); }],
+    ['DELETE /calendar/google/disconnect', 'default', async () => { await press(GOOGLE, 'settings.disconnect'); await yes(); }],
+    ['POST /calendar/outlook/sync', 'success', () => press(O_CARD, 'settings.syncNow')],
+    ['GET /calendar/outlook/accounts/5/calendars', 'success', () => press(O_CARD, 'settings.caldavRefreshCalendars')],
+    ['DELETE /calendar/outlook/accounts/5', 'default', async () => { await press(O_CARD, 'common.delete'); await yes(); }],
+  ];
+  for (const [call, tone, act] of actions) {
+    const linked = call !== 'POST /calendar/apple/connect';
+    sheet.answer('GET /calendar/google/calendars', { data: [] });
+    sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
+    await openSync({ google: LINKED, outlook: { configured: true, accounts: [OUT] }, apple: { configured: linked, connected: linked }, more: true });
+    await sheet.until('the Outlook card stands', (sel) => document.querySelector(sel), O_CARD);
+    sheet.answer(call, { ok: true, data: [] });
+    await sheet.hold(call.split(' ')[1]);
+    await act();
+    await sheet.until(`${call} waits`, () => /** @type {any} */ (window).__settingsHeld() === 1);
+    await sheet.page.evaluate(() => { history.pushState(null, '', '/notes'); });
+    await sheet.release();
+    assert.equal((await sheet.toast())[0], tone, call);
+    await pause();
+    assert.deepEqual(await sheet.navigated(), [], call);
+  }
+});
+
 test('the way back from OAuth: the banner says how it went, the providers open, the address is cleared', async () => {
   for (const [query, key, role, card] of [
     ['sync_ok=google', 'settings.syncSuccessGoogle', 'status', GOOGLE], ['sync_ok=outlook', 'settings.syncSuccessOutlook', 'status', OUTLOOK],
@@ -796,8 +876,8 @@ test('default people: the count comes before the question, and what was counted 
 test('default people: a count that arrives after the page is left, or behind another dialog, asks nothing', async () => {
   sheet.answer(`GET ${ENDPOINT}`, { data: { count: 3, token: 'abc', moved: [] } });
   for (const leave of [
-    "import('/components/modal.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
-    "import('/components/modal.js').then((m) => m.leaveModalRoute())",
+    "import('/components/modal/index.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
+    "import('/components/modal/lifecycle.js').then((m) => m.leaveModalRoute())",
   ]) {
     await openSync();
     await sheet.hold(ENDPOINT);
@@ -807,7 +887,7 @@ test('default people: a count that arrives after the page is left, or behind ano
     await sheet.release();
     await pause();
     assert.equal(await sheet.see('#confirm-modal-ok'), null, leave);
-    await sheet.page.evaluate("import('/components/modal.js').then((m) => m.closeModal({ force: true })).then(() => {})");
+    await sheet.page.evaluate("import('/components/modal/index.js').then((m) => m.closeModal({ force: true })).then(() => {})");
     await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
   }
 });

@@ -13,7 +13,9 @@ import {
 import {
   applyDocumentAccess, attachmentAccessMode, eventAudienceChanged,
 } from '../../authorize/index.ts';
+import { comparableEventTime, eventEndsBeforeStart } from '../event-interval.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
+import { forgetReminderDeliveries } from '../reminder-delivery-log.js';
 import {
   OVERRIDE_FIELDS, DATE_ONLY_RE, CalendarOccurrenceError, parseOverrideFields, baseOccurrenceFor,
   slotKeyForms, findSlotChild, assertOccurrenceSlotCanBeMutated, resolveOccurrence, hasColumn,
@@ -22,11 +24,18 @@ import {
 } from './core.js';
 import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
-export function assertValidEffectiveInterval(values) {
+/** The end rule of POST and PUT /calendar (event-interval.ts), for one occurrence or the rest of a series (#4051).
+ * As in PUT it is checked only when the times change: what was stored with its end before its start can still be renamed.
+ * @param {any} values @param {any} previous the times before this write @param {string} zone */
+export function assertValidEffectiveInterval(values, previous, zone) {
   if (!values.end_datetime) return;
+  const times = (/** @type {any} */ row) => [Boolean(row.all_day), ...[row.start_datetime, row.end_datetime]
+    .map((value) => comparableEventTime(value, Boolean(row.all_day), zone))].join();
+  if (times(values) === times(previous)) return;
   const start = wallTimeMs(values.start_datetime);
   const end = wallTimeMs(values.end_datetime);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+  if (!Number.isFinite(start) || !Number.isFinite(end)
+    || eventEndsBeforeStart(values.start_datetime, values.end_datetime, Boolean(values.all_day), zone)) {
     throw new CalendarOccurrenceError(
       'end_datetime must not precede the effective start_datetime.',
       { status: 400, code: 'invalid_occurrence_interval' },
@@ -393,7 +402,7 @@ export function upsertOccurrenceOverride(database, {
     const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
     const { master, base, forms, existing } = slot;
     const materialized = materializeScalarChanges(slot.current, changes);
-    assertValidEffectiveInterval(materialized);
+    assertValidEffectiveInterval(materialized, slot.current, householdTimeZone(database));
     const people = effectiveAssignmentState(database, slot, assignments);
     const files = effectiveAttachmentState(slot, attachment, createAttachment);
     const remindersWereOwned = slot.existingFields.includes('reminders');
@@ -946,8 +955,11 @@ export function materializeDetachedChild(database, child, master, {
  * wuchs still um eine Stunde. Bleibt `shift` heute 0, obwohl der Anker sich
  * geaendert hat, schreibt die Schleife dieselben Zeitpunkte zurueck; das kostet
  * eine Abfrage und behauptet nichts Falsches.
+ *
+ * Wer in die Zukunft wandert, verliert sein Zustellprotokoll: sonst gaelte ein
+ * schon bedientes Ziel auch fuer die neue Zeit als bedient.
  */
-export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz) {
+export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz, nowMs = Date.now()) {
   if (String(oldAnchor ?? '') === String(newAnchor ?? '')) return;
   const shift = reminderShiftMs(oldAnchor, newAnchor, tz);
   if (!Number.isFinite(shift)) return;
@@ -957,7 +969,12 @@ export function shiftOwnedReminders(database, eventId, oldAnchor, newAnchor, tz)
   `).all(eventId);
   const update = database.prepare('UPDATE reminders SET remind_at = ? WHERE id = ?');
   for (const row of rows) {
-    update.run(shiftedRemindAt(row.remind_at, shift), row.id);
+    const next = shiftedRemindAt(row.remind_at, shift);
+    update.run(next, row.id);
+    const instant = remindAtInstantMs(next);
+    if (instant !== remindAtInstantMs(row.remind_at) && instant > nowMs) {
+      forgetReminderDeliveries(database, row.id);
+    }
   }
 }
 
@@ -1012,7 +1029,7 @@ export function followInboundStartChange(database, eventId, oldStart, newStart, 
   `);
   const before = new Map(settledRows.all(eventId)
     .map((row) => [row.id, remindAtInstantMs(row.remind_at)]));
-  shiftOwnedReminders(database, eventId, oldStart, newStart, tz ?? householdTimeZone(database));
+  shiftOwnedReminders(database, eventId, oldStart, newStart, tz ?? householdTimeZone(database), nowMs);
   const rearm = database.prepare(
     'UPDATE reminders SET pushed_at = NULL, dismissed = 0 WHERE id = ?'
   );

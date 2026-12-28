@@ -1,12 +1,13 @@
 import { t } from '/i18n.js';
 import { shellState } from './state.ts';
+import { REPLAY_TOUR_MARK } from '/utils/account-storage.ts';
 import { triggerPageFab } from '/utils/fab.ts';
 import { navigate } from '/shell/navigation.ts';
 import { getLastHealthRoute } from '/utils/health-tabs.ts';
 import { getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
 import { buildHelpRows } from '/utils/help.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 
 /** Apple-Tastatur? Entscheidet nur, welches Kuerzel die Suche NENNT. */
 export function isApplePlatform() {
@@ -93,6 +94,8 @@ const SHORTCUTS: Shortcut[] = [
     description: () => t('shortcuts.calNext'), action: () => calendarCommand('next') },
   { key: 'm', route: '/calendar', description: () => t('calendar.viewMonth'),  action: () => calendarCommand('view', 'month') },
   { key: 'w', route: '/calendar', description: () => t('calendar.viewWeek'),   action: () => calendarCommand('view', 'week') },
+  { key: 'b', route: '/calendar', description: () => t('calendar.viewBlocks'), action: () => calendarCommand('view', 'blocks') },
+  { key: 'p', route: '/calendar', description: () => t('calendar.viewPeople'), action: () => calendarCommand('view', 'people') },
   { key: 'd', route: '/calendar', description: () => t('calendar.viewDay'),    action: () => calendarCommand('view', 'day') },
   { key: 'a', route: '/calendar', description: () => t('calendar.viewAgenda'), action: () => calendarCommand('view', 'agenda') },
 ];
@@ -262,7 +265,7 @@ export function showHelpModal() {
       </p>`,
     onSave(panel: HTMLElement) {
       panel.querySelector('[data-help-tour]')?.addEventListener('click', () => {
-        try { sessionStorage.setItem('yuvomi-replay-tour', '1'); } catch { /* ohne Speicher kein Rundgang */ }
+        try { sessionStorage.setItem(REPLAY_TOUR_MARK, '1'); } catch { /* ohne Speicher kein Rundgang */ }
         closeModal({ force: true });
         navigate('/');
       });

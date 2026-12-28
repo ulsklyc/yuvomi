@@ -197,10 +197,11 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
 // index.html: the first `@layer a, b;` a browser meets fixes the order for the document.
 // Every app rule stands in a layer. A rule outside any layer beats every layered rule
 // whatever its specificity, so one unwrapped sheet - or one injected <style> - turns the
-// cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
-// `legacy` into their layer page by page, until `legacy` is empty and goes.
+// cascade round for all the others. The sheets of a page stand in `pages`, the shared parts in
+// `components`. `legacy`, where phase 4 kept every sheet on its way there, is gone: a sheet that
+// names it again would create a layer after `extensions`, above the whole app.
 
-const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'components', 'pages', 'utilities', 'extensions'];
 const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
 const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
 
@@ -257,7 +258,7 @@ test('every rule of every app stylesheet stands in a layer of the order', () => 
       else if (!LAYER_ORDER.includes(rule.layer.split('.')[0])) unknown.add(`${file}: @layer ${rule.layer}`);
     }
   }
-  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer legacy { ... } after its @import lines`);
+  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer components { ... } (shared) or @layer pages { ... } (one page) after its @import lines`);
   assert.deepEqual([...unknown], [], 'a layer outside the order is appended after extensions and beats all of them');
 });
 
@@ -271,7 +272,8 @@ test('a <style> the app injects puts its rules in a layer too', () => {
     if (!/createElement\(\s*['"]style['"]\s*\)/.test(code) || /attachShadow\(/.test(code)) continue;
     for (const m of code.matchAll(/\.textContent\s*=\s*`\s*([^`]{0,120})/g)) {
       seen += 1;
-      if (!/^@layer\s+[\w-]+\s*\{|^@import\s+url\([^)]*\)\s+layer\([\w-]+\)/.test(m[1])) {
+      const layer = /^(?:@layer\s+([\w-]+)\s*\{|@import\s+url\([^)]*\)\s+layer\(([\w-]+)\))/.exec(m[1]);
+      if (!layer || !LAYER_ORDER.includes(layer[1] ?? layer[2])) {
         offenders.push(`${path.relative(ROOT, file)}: ${m[1].slice(0, 40).replace(/\s+/g, ' ')}`);
       }
     }

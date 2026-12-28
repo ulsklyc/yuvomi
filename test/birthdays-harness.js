@@ -49,9 +49,12 @@ export const BIRTHDAYS = [
 /**
  * @typedef {{
  *   birthdays?: Record<string, unknown>[],
+ *   members?: Record<string, unknown>[],
  *   search?: string,
  *   split?: boolean,
  *   modules?: Record<string, string>,
+ *   capabilities?: Record<string, string>,
+ *   userId?: number,
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
  * } & StageOptions} BirthdaysRenderOptions
  */
@@ -69,7 +72,7 @@ let pageStart = null;
  * @param {BirthdaysRenderOptions} [options]
  */
 export async function renderBirthdays({
-  birthdays = BIRTHDAYS, search = '', split = true, modules = { calendar: 'write', contacts: 'write' }, answers = {}, ...stageOptions
+  birthdays = BIRTHDAYS, members = [], search = '', split = true, modules = { calendar: 'write', contacts: 'write' }, capabilities = {}, userId = 1, answers = {}, ...stageOptions
 } = {}) {
   const mode = { split };
   /** @type {Array<() => void>} */
@@ -98,6 +101,7 @@ export async function renderBirthdays({
   /** @type {Record<string, unknown | ((path: string) => unknown)>} */
   const all = {
     '/birthdays': () => ({ data: structuredClone(birthdays) }),
+    '/family/members': () => ({ data: structuredClone(members) }),
     ...answers,
   };
   /** @param {string} path */
@@ -139,12 +143,12 @@ export async function renderBirthdays({
     s.restore();
   };
   const { page, rendering } = await orCleanUp(restore, async () => {
-    setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+    setPermissions({ admin: false, modules, widgets: {}, capabilities });
     const page = await import('../public/pages/birthdays/index.ts');
     pageState = page.__test.state;
     pageStart ??= structuredClone({ ...pageState, _container: null, _md: null, _search: null });
     Object.assign(pageState, structuredClone(pageStart));
-    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal });
+    const rendering = page.render(/** @type {any} */ (container), { signal: controller.signal, user: { id: userId } });
     await settle(40);
     return { page, rendering };
   });
@@ -186,17 +190,20 @@ export async function withBirthdays(options, fn) {
  * (test/fake-dom.js `parseHtml`). Ohne Seite: nur der Dialog, mit den Rechten
  * aus `modules` (Vorgabe: Kalender und Kontakte schreibend). `null`, wenn
  * kein Dialog aufgeht.
- * @param {{ mode?: 'create' | 'edit', birthday?: Record<string, unknown> | null, modules?: Record<string, string> }} [options]
+ * @param {{ mode?: 'create' | 'edit', birthday?: Record<string, unknown> | null, members?: Record<string, unknown>[], modules?: Record<string, string> }} [options]
  */
-export async function birthdayEditor({ mode = 'create', birthday = null, modules = { calendar: 'write', contacts: 'write' } } = {}) {
+export async function birthdayEditor({ mode = 'create', birthday = null, members = [], modules = { calendar: 'write', contacts: 'write' } } = {}) {
   const page = await import('../public/pages/birthdays/index.ts');
   /** @type {any} */
   let opts = null;
   const restoreHooks = installGlobals({ __openModal: (/** @type {unknown} */ o) => { opts = o; } });
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+  const prevMembers = page.__test.state.members;
+  page.__test.state.members = /** @type {any} */ (members);
   try {
     page.__test.openBirthdayModal(/** @type {any} */ ({ mode, birthday }));
   } finally {
+    page.__test.state.members = prevMembers;
     clearPermissions();
     restoreHooks();
   }

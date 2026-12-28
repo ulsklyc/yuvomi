@@ -4,11 +4,12 @@
  *          question is a dialog and opens, opening closes the one before; Escape, the back gesture, the
  *          swipe and a parked dialog that comes back close as well. They stay in one file, so there is
  *          neither an import cycle nor a pointer set at run time. What does not call back lives beside it.
- * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts and test-hooks.ts).
+ * Dependencies: the other parts of components/modal/ (none of them imports this file but questions.ts).
  */
-import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '/components/dialog-focus.ts';
+import { focusRestoreTarget, focusWithFallback, forgetRestore, holdRestore, rememberFocus, type FocusMemo } from '../dialog-focus.ts';
 import { _wireAdvancedReveal } from './advanced-section.ts';
 import { wireConfirmation } from './confirm-answer.ts';
+import { closeOnBackdrop } from './backdrop.ts';
 import { armPointerDeadTime } from './dead-time.ts';
 import { _snapshotNow, isFormDirty } from './dirty.ts';
 import { _dockOverlay, _takeDockIntent } from './dock.ts';
@@ -17,11 +18,12 @@ import { mountFooter, type HeaderActionButton } from './footer.ts';
 import { _abortDialog, _follow, DIALOG_CLOSED, isOwnModalOpen, NEWER_DIALOG, pageSignals, takeSlot, type OwnDialog } from './lifecycle.ts';
 import { _afterNextPaint, _canStage } from './stage.ts';
 import { modal, type ModalOverlay, type ModalPanel } from './state.ts';
-import { _closeOnResume, _discardSuspendedModal, _isParked, _suspendActiveModal, type SuspendedModal } from './suspend.ts';
+import { _closeOnResume, _discardSuspendedModal, _isParked, _parked, _suspendActiveModal, type SuspendedModal } from './suspend.ts';
 import { _enterTopLayer, _fade, _leaveTopLayer, _reducedMotion, _removeOverlay, _syncTopLayerGuests, OVERLAY_THEME_COLOR } from './top-layer.ts';
 import type { ConfirmOptions, DialogHandle, ModalOptions } from './types.ts';
 import { _awaitOverlayRemoval, _releaseCloseWaiters } from './waiters.ts';
 import { t } from '/i18n.js';
+import { peekTheme } from '/shell/theme.ts';
 import { esc } from '/utils/html.ts';
 import { dropOverlay, isOverlayOpen, pushOverlay } from '/utils/overlay-history.ts';
 import { wireSheetDrag } from '/utils/sheet-drag.ts';
@@ -53,7 +55,7 @@ interface CloseOptions { force?: boolean; context?: OwnDialog | null }
  *   selbst aufgemacht hat, bekommt das NICHT: dort ist der erste Klick Absicht.
  */
 export function openModal({
-  title, content = '', mount, onSave, onDelete, onClose, size = 'md',
+  title, content = '', mount, onSave, onDelete, onClose, beforeClose, size = 'md',
   initialFocus = 'first-field', headerAction = null, dirtyGuard = true,
   pointerDeadTime = false, staged = false,
 }: ModalOptions = {}): DialogHandle {
@@ -153,6 +155,7 @@ export function openModal({
   const ownOverlay = modal.overlay;
   modal.overlay._dialogController = dialogController;
   modal.overlay._onCloseCallback = onClose;
+  modal.overlay._beforeCloseCallback = beforeClose;
   modal.overlay.addEventListener('cancel', _onCancel);
   modal.overlay.addEventListener('close', _onNativeClose);
 
@@ -236,22 +239,24 @@ export function openModal({
   // darunter zu wechseln (#871).
   _syncOverlayRegistration();
 
-  // Overlay-Click schließt Modal
-  modal.overlay.addEventListener('click', (e) => {
-    if (e.target === modal.overlay) closeModal();
-  });
+  // Overlay-Click schließt Modal - wenn auch der Druck dort begann (#3636).
+  closeOnBackdrop(modal.overlay, () => closeModal());
 
-  // iOS PWA: touchend als Fallback
+  // iOS PWA: touchend als Fallback. Der Klick desselben Tipps kommt erst danach,
+  // wenn der Dialog schon offen fuer Zeiger ist - er traefe die Seite dahinter
+  // (im Kalender: einen anderen Tag, #3574). preventDefault nimmt ihn weg.
   modal.overlay.addEventListener('touchend', (e) => {
-    if (e.target === modal.overlay) closeModal();
-  }, { passive: true });
+    if (e.target !== modal.overlay) return;
+    if (e.cancelable) e.preventDefault();
+    closeModal();
+  }, { passive: false });
 
   // Close-Buttons: Header-X und jedes Footer-„Abbrechen" mit data-action="close-modal"
   // (kanonische Abbrechen-API der Modal-Fußzeilen, laeuft durch den Dirty-Guard).
   //
   // DELEGIERT, NICHT JE KNOTEN GEBUNDEN: Ein querySelectorAll erreicht nur, was
   // beim Öffnen schon im DOM steht. Der Bearbeiten-Pfad der Detailansicht baut
-  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view.ts,
+  // sein Formular aber erst beim Klick auf „Bearbeiten" (detail-view/form-switch.ts,
   // switchToForm → edit.mount), und dessen „Abbrechen" bekam deshalb nie einen
   // Listener - der Klick tat sichtbar nichts (#738). Betroffen war jedes Modul
   // mit Leseansicht: Aufgaben, Einkauf, Vorrat, Haushalt, Rezepte.
@@ -313,9 +318,7 @@ export function openModal({
   }, { capture: true });
 
   // Standalone: Statusbar abdunkeln
-  if (window.yuvomi?.setThemeColor) {
-    window.yuvomi.setThemeColor(OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR);
-  }
+  peekTheme()?.setThemeColor(OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR);
 
   modal.phase = 'open';
   return _handleOf(ownOverlay, dialogController.signal);
@@ -422,7 +425,13 @@ export async function closeModal({ force = false, context = null }: CloseOptions
   if (!modal.overlay || modal.phase === 'closing') return true;
 
   if (!force) {
-    const panel = modal.overlay.querySelector('.modal-panel');
+    const asked = modal.overlay;
+    if (asked._beforeCloseCallback) {
+      if (!await asked._beforeCloseCallback()) return false;
+      // Closed or replaced while the answer was open: nothing left to do here.
+      if (modal.overlay !== asked || (modal.phase as string) === 'closing') return true;
+    }
+    const panel = asked.querySelector('.modal-panel');
     if (panel && isFormDirty(panel)) {
       // Dirty Modal in den Confirm-Slot parken (modal.phase → 'confirming').
       const suspended = _suspendActiveModal();
@@ -485,7 +494,7 @@ export async function closeModal({ force = false, context = null }: CloseOptions
   // Bis dahin gab es ihn nur mobil, und auch dort lief er nie - glass.css
   // schlug die Schliess-Regel, `animationend` kam nicht, und dieser Timer
   // raeumte nach 400ms eine Tafel ab, die die ganze Zeit reglos stand. Die
-  // Kaskade haelt jetzt test-motion.js; der Timer bleibt als Sicherheitsnetz
+  // Kaskade haelt test:motion-computed; der Timer bleibt als Sicherheitsnetz
   // fuer den Fall, dass das Ende doch ausbleibt (verdeckter Tab, abgehaengter
   // Knoten).
   //
@@ -571,7 +580,7 @@ function _doClose(overlayEl: ModalOverlay | null): void {
     // Aufrufer gesetzt - er zaehlt nicht als dessen Wahl (siehe _leaveTopLayer).
     const vomBrowser = Boolean(aktiv) && aktiv === target._nativeRestored;
     if (aktiv && !vomBrowser && aktiv !== document.body && aktiv !== document.documentElement && !target.contains?.(aktiv)) {
-      if (window.yuvomi?.restoreThemeColor) window.yuvomi.restoreThemeColor();
+      peekTheme()?.restoreThemeColor();
       _releaseCloseWaiters(target);
       return;
     }
@@ -586,9 +595,7 @@ function _doClose(overlayEl: ModalOverlay | null): void {
     }
 
     // Standalone: Statusbar-Farbe zur aktuellen Route wiederherstellen
-    if (window.yuvomi?.restoreThemeColor) {
-      window.yuvomi.restoreThemeColor();
-    }
+    peekTheme()?.restoreThemeColor();
   }
 
   // Erst NACH dem Focus-Restore: wer auf das Schliessen gewartet hat, setzt
@@ -607,6 +614,7 @@ export function _resumeSuspendedModal({ overlay, id, title, titleId, snapshot, d
    * die Scroll-Sperre auf die naechste Seite: die Anmeldeseite blieb
    * unscrollbar, mit einem Escape-Handler auf einem Phantom, und heilte erst,
    * wenn irgendwo das naechste Modal aufging. */
+  _parked.delete(overlay);
   if (!overlay.isConnected) {
     _syncOverlayRegistration();
     return;
@@ -633,9 +641,7 @@ export function _resumeSuspendedModal({ overlay, id, title, titleId, snapshot, d
   // Zurueck-Geste (#871). Hat der Bestaetigungsdialog den Eintrag beim
   // Schliessen mitgenommen, kommt er hier zurueck.
   _syncOverlayRegistration();
-  if (window.yuvomi?.setThemeColor) {
-    window.yuvomi.setThemeColor(OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR);
-  }
+  peekTheme()?.setThemeColor(OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR);
   // Fokus zurück auf den auslösenden Knopf - nur wenn er noch zu diesem Modal
   // gehört, sonst zöge ein Element von außerhalb den Fokus aus dem Dialog heraus.
   if (trigger?.isConnected && overlay.contains(trigger) && typeof (trigger as HTMLElement).focus === 'function') {
@@ -910,9 +916,11 @@ export function _wireSheetSwipe(panel: HTMLElement): ReturnType<typeof wireSheet
     scroller: () => panel.querySelector('.modal-panel__body') ?? panel,
     dim: () => panel.parentElement?.querySelector<HTMLElement>(':scope > .modal-overlay__scrim') ?? null,
     onDismiss: () => {
-      const dirty = isFormDirty(panel);
+      // beforeClose (#1630) may refuse, and it answers too late for this return
+      // value: spring back, closeModal() runs the exit if it is allowed.
+      const held = isFormDirty(panel) || Boolean((panel.parentElement as ModalOverlay | null)?._beforeCloseCallback);
       closeModal();
-      return !dirty;
+      return !held;
     },
   });
 }

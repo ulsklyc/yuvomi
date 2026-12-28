@@ -67,6 +67,9 @@ export interface Task {
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
+  is_routine?: number | boolean | null;
+  /** Routines only: the newest completion of the series, or null. */
+  last_completion?: { completed_at: string; person_name: string | null; source: string | null } | null;
   locked?: number | boolean | null;
   sort_order?: number | null;
   archived_at?: string | null;
@@ -85,6 +88,7 @@ export interface Task {
   subtask_done?: number;
   subtasks?: Subtask[];
   document_count?: number | null;
+  synced_list?: SyncedList | null;
   has_reminder?: boolean | number | null;
   [key: string]: any;
 }
@@ -104,6 +108,13 @@ interface TagCount {
   count: number;
 }
 
+/** A CalDAV reminder list (GET /tasks/synced-lists); the account only where the name alone is not enough. */
+interface SyncedList {
+  id: number;
+  name: string;
+  account_name: string | null;
+}
+
 /** A household member or an account the page offers as a person. */
 export interface TaskUser {
   id: number;
@@ -120,6 +131,8 @@ export interface TaskFilters {
   assigned_to: Array<number | string>;
   category: string[];
   tags: string[];
+  /** Reminder lists a synced task comes from (#3800), by id. Absent in sets saved before it. */
+  synced_list?: string[];
   /** Who created the task (#2451): one person or none, not a list. */
   creator?: number | null;
   [key: string]: Array<number | string> | number | null | undefined;
@@ -133,6 +146,16 @@ interface TaskHistoryState {
   userId: number | string | null;
   loading: Promise<unknown> | null;
   error: unknown;
+  /** Length of the statistics range in days (#1753). */
+  days?: number;
+  stats?: TaskStats | null;
+  statsError?: unknown;
+}
+
+/** GET /tasks/stats. */
+interface TaskStats {
+  counts: { open: number; in_progress: number; done: number };
+  days: Array<{ date: string; count: number }>;
 }
 
 /** The data state of the tasks page (`state`, the name the tests reach). */
@@ -143,7 +166,9 @@ export interface TaskPageState {
   users: TaskUser[];
   categories: TaskCategory[];
   allTags: TagCount[];
-  metaStale: { users: boolean; categories: boolean; tags: boolean };
+  /** Lists the reader sees a task from; empty in a household without a sync (#3800). */
+  syncedLists: SyncedList[];
+  metaStale: { users: boolean; categories: boolean; tags: boolean; syncedLists?: boolean };
   defaultPoints: number;
   currentUserId: number | null;
   isAdmin: boolean;
@@ -169,6 +194,16 @@ export interface TaskPageState {
   dueTodayWidened: boolean;
 }
 
+/** A group whose order is being saved, and the group and page the next save reads. */
+export interface TaskOrderRun {
+  again: boolean;
+  groupEl: HTMLElement;
+  container: HTMLElement;
+  /** The ranks the server knows: before the first move, then from each of its answers. */
+  saved: Map<number, number | null>;
+  done: Promise<unknown> | null;
+}
+
 /** The module state that more than one part reads or writes (the lets of tasks.js). */
 export interface TaskModuleState {
   taskDocuments: any;
@@ -177,6 +212,8 @@ export interface TaskModuleState {
   kanbanPagerObserver: IntersectionObserver | null;
   kanbanSortables: any[];
   taskSortables: any[];
+  orderEpoch: number;
+  orderRuns: Map<string, TaskOrderRun>;
   viewSwitchSeq: number;
   composeSubtaskFor: number | null;
   taskMd: ReturnType<typeof mountMasterDetail> | null;
@@ -193,6 +230,6 @@ export interface TaskHooks {
   openTaskView: ((task: Task, reminder: object | object[] | null, container: HTMLElement, options?: { pane?: HTMLElement | null }) => unknown) | null;
   render: ((container: HTMLElement, context?: { user?: any; signal?: AbortSignal | null }) => Promise<void>) | null;
   renderFilters: ((container: HTMLElement) => void) | null;
-  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean }) => void) | null;
+  renderTaskList: ((container: HTMLElement, options?: { paneQuiet?: boolean; quietDraw?: ((draw: () => void) => void) | null }) => unknown) | null;
   updateBulkActionsBar: ((container: HTMLElement) => void) | null;
 }

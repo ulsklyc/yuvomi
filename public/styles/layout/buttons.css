@@ -1,15 +1,12 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Buttons
  * -------------------------------------------------------- */
 /* BUTTONFORM, app-weit EINE (HIG-Rollout Runde 3): die Kapsel. Der Direction
- * Contract nennt „Kapsel-Controls" ausdrücklich, und die Liquid-Glass-Ära hat
- * Apples Buttons durchgehend auf capsule gestellt. Bis Runde 3 stand hier
- * --radius-md, während glass.css .btn--primary/.btn--secondary auf
- * --radius-full zog (gleiche Spezifität, spätere Datei) - Modul-Aktionen
- * rendern deshalb als Vollkapsel, Ghost- und Danger-Buttons als 12px-Ecke.
- * Zwei Sprachen aus einer Ladereihenfolge; jetzt eine aus einer Regel. */
+ * Contract nennt „Kapsel-Controls" ausdrücklich, und die Liquid-Glass-Ära
+ * stellt Apples Buttons durchgehend auf capsule. Sie steht hier an der Basis,
+ * damit Primär-, Ghost- und Danger-Knöpfe dieselbe Form haben. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -70,13 +67,7 @@
 /* EINE STIMME: der Primärknopf trägt app-weit Violett, nicht den Modulton.
  * `--color-accent` IST die Stimme; der Modulton läuft über
  * `--active-module-accent`, das der Router aufs Dokument setzt, und erreicht
- * diese Regel nicht.
- *
- * Hier stand bis v2.2.0 die umgekehrte Ansage („Modul-Akzent führt, wie FAB und
- * Fokusringe; Violett bleibt Shell-Flächen vorbehalten"). Die Eine-Stimme-Regel
- * hat sie abgelöst - der Kommentar hat sie überlebt, die Deklaration darunter
- * nicht. Die 88%/76%-Abdunklung bleibt: sie reproduziert die
- * „Action"-Abstufung des bisherigen --color-btn-primary. */
+ * diese Regel nicht. */
 .btn--primary {
   /* Abdunklung im Token, Vollton ohne color-mix() (tokens.css, #2184). */
   background-color: var(--btn-primary-fill);
@@ -137,22 +128,16 @@
   color: var(--color-text-secondary);
 }
 
-/* EINE Hover-Deklaration. Bis zur Aufräumrunde standen hier --color-surface-2
- * und in glass.css derselbe Selektor mit dieser Tönung plus backdrop-filter -
- * zwei Farbwerte für denselben Zustand, von denen faktisch immer der zweite
- * gewann. Der Blur ist entfallen (Glas gehört dem Chrome), der Farbwert ist
- * geblieben. */
+/* EINE Hover-Deklaration, ohne Blur: Glas gehört dem Chrome. */
 .btn--ghost:hover {
   background-color: color-mix(in srgb, var(--color-text-tertiary) 10%, transparent);
   color: var(--color-text-primary);
 }
 
-/* EINE LOESCHEN-FORM (R24, G0-Shell-P3-1). Hier stand `.btn--danger-ghost`,
- * roter Text ohne Kante, fuer Loeschen in Leseblatt, Detailspalte und
- * Termin-Popover - neben `.btn--danger-outline` in jedem Dialogfuss. Dieselbe
- * Handlung sah je nach Ort zwei Gewichte; Loeschen ist jetzt ueberall der
- * umrandete Knopf mit Wort am Anfangsrand, er tritt hinter den gefuellten
- * Primaerknopf am Ende zurueck (Guard test:control-dialect "R24 Loeschen"). */
+/* EINE LOESCHEN-FORM (R24, G0-Shell-P3-1): Loeschen ist ueberall
+ * `.btn--danger-outline`, der umrandete Knopf mit Wort am Anfangsrand; er tritt
+ * hinter den gefuellten Primaerknopf am Ende zurueck (Guard
+ * test:control-dialect, Regel danger-ghost). */
 
 /* Eingerasteter Zustand eines Umschalt-Buttons (z. B. Mehrfachauswahl in
    Aufgaben). Trägt `aria-pressed="true"`; ohne diese Regel war der aktive
@@ -312,15 +297,10 @@
  * Icon-Buttons sind rund. Die frühere --radius-sm-Ecke war der letzte Rest der
  * zwei Buttonformen: sie überschrieb die Basisregel und stand damit neben der
  * Kapsel, die dieselbe Datei zwei Bildschirme weiter oben setzt. */
-/* EINE Größe, und sie schaltet nach der ZEIGERFÄHIGKEIT: --target-base ist am
- * Zeiger 44px und am Finger 48px (tokens.css). Vorher stand hier --target-lg
- * mit einem Wechsel auf --target-md ab 1024px — also nach der Breite, während
- * tokens.css als Kanon führt „das Kriterium ist die Zeigerfähigkeit, nicht die
- * Breite". Ein Tablet ab 1024px bekam damit 40px, und die Aufgaben- und die
- * Abo-Leiste hatten den Shell-Fehler je für sich lokal repariert: derselbe
- * Kopf-Icon-Knopf mass 40px in Kalender und Kontakten und 44px in Aufgaben und
- * Dokumenten. Zwei Antworten auf eine Frage, entstanden aus einem Kriterium,
- * das keines war. */
+/* EINE Größe, und sie schaltet nach der ZEIGERFÄHIGKEIT, nicht nach der Breite:
+ * --target-base ist am Zeiger 44px und am Finger 48px (tokens.css). Ein Tablet
+ * ab 1024px bekommt damit das Fingermaß, und derselbe Kopf-Icon-Knopf misst in
+ * jedem Modul gleich viel. */
 .btn--icon {
   padding: var(--space-2);
   min-height: var(--target-base);

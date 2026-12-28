@@ -40,7 +40,7 @@
  * eine eigene Spalte mit `min-width: 0`, die Bedienung eine unschrumpfbare.
  */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------
  * Container
@@ -350,7 +350,7 @@
  *
  * `:is()`/`:where()` kennt jeder Browser ab der Untergrenze; beide Regeln
  * stehen und fallen trotzdem zusammen - nie eine Strecke ueber Knoepfen, die
- * nicht gehoben sind. Guard: test:control-dialect "D10".
+ * nicht gehoben sind. Guard: test:control-cascade "D10".
  * -------------------------------------------------------- */
 .list-row {
   position: relative;
@@ -422,6 +422,10 @@
  *   Der Baustein hat (0,4,1) und schluege jede Zustandsregel.
  * Ohne `:has()` (untere Browser-Stufe) faellt die ganze Regel weg: kein
  * Druckbild, sonst nichts.
+ *
+ * ZWEI BLOECKE, EINE REGEL: Zeilen, deren Ruheflaeche in `@layer pages` steht
+ * (Uebersicht), stehen in einem zweiten Block am Ende dieses Blatts. Wer hier
+ * etwas aendert, aendert es dort mit (test:layer-pairs haelt beide gleich).
  * -------------------------------------------------------- */
 :is(
   a.list-row,
@@ -431,11 +435,6 @@
   .list-row__main--interactive,
   .shopping-item:not(.shopping-item--static),
   .task-card,
-  .today-cockpit-card[data-route],
-  .today-cockpit-card--group,
-  .today-cockpit__more--link,
-  .quick-link-tile,
-  .widget__link,
   .settings-shell__navigation-link,
   .settings-overview__row
 ):active:not(:has(:is(a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="switch"]):not(.u-row-title):active)):not(.swipe-row--swiping *):not([class*="--done"], [class*="--checked"], [class*="--archived"], [class*="--paused"], [class*="--inactive"], [class*="--completed"]) {
@@ -620,15 +619,13 @@
  * DAS ETIKETT: EIN Baustein fuer eine neutrale Zuordnung (R24, G0-Shell-P3-3)
  *
  * Tags der Aufgaben, gespiegelte Etiketten des Einkaufs, Notiz-Kategorien
- * (Seite und Uebersicht) und die Abzeichen der Medikamentenkarte waren
- * fuenf Fassungen derselben Kapsel: mal mit Haarlinie auf `--color-surface-2`,
- * mal auf der Mulde, in 11 oder 12px, 12rem oder 14rem breit. Die Skalen-Regel
- * (DESIGN.md) sagt fuer eine Zuordnung im eigenen Raum: neutral, Mulde plus
- * Sekundaertinte - das ist diese Regel, einmal. Module setzen nur, was die
- * Stelle betrifft (Klick filtert, Klick entfernt, Platz in der Zeile).
- * NICHT hierher gehoeren: Meldungen (Ton in der Schrift, ohne Flaeche), die
- * Rangmarke (Punkt) und die Aufgabe im Kalender (`.cal-task-chip` ist ein
- * Eintrag wie ein Termin, kein Etikett).
+ * (Seite und Uebersicht) und die Abzeichen der Medikamentenkarte. Die
+ * Skalen-Regel (DESIGN.md) sagt fuer eine Zuordnung im eigenen Raum: neutral,
+ * Mulde plus Sekundaertinte - das ist diese Regel, einmal. Module setzen nur,
+ * was die Stelle betrifft (was ein Klick tut, Platz in der Zeile). NICHT
+ * hierher gehoeren: Meldungen (Ton in der Schrift, ohne Flaeche), die Rangmarke
+ * (Punkt) und die Aufgabe im Kalender (`.cal-task-chip` ist ein Eintrag wie ein
+ * Termin, kein Etikett).
  * -------------------------------------------------------- */
 .tag {
   display: inline-flex;
@@ -658,13 +655,13 @@
 
 /* Abgehakte Posten treten insgesamt zurück - die Etiketten mit.
  *
- * ÜBER DIE FARBE, NICHT ÜBER DIE DECKUNG. Hier stand `opacity: 0.6`, und das
- * multiplizierte den Kontrast mit herunter: gerendert 2,58:1 (light) und
- * 3,71:1 (dark) auf der eigenen Pille. Abgehakt ist ein Zustand, kein
- * deaktiviertes Bedienelement - die Zeile lässt sich wieder aufmachen, also
- * gilt 4.5:1. Dieselbe Antwort wie `.shopping-item--checked .item-meta`
- * (shopping.css): tertiary trägt 5,39 (light) und 7,71 (dark) auf
- * --color-surface-2 und bleibt sichtbar leiser als der Name. */
+ * ÜBER DIE FARBE, NICHT ÜBER DIE DECKUNG: `opacity: 0.6` multiplizierte den
+ * Kontrast mit herunter, auf 2,58:1 (light) und 3,71:1 (dark) auf der eigenen
+ * Pille. Abgehakt ist ein Zustand, kein deaktiviertes Bedienelement - die Zeile
+ * lässt sich wieder aufmachen, also gilt 4.5:1. Dieselbe Antwort wie
+ * `.shopping-item--checked .item-meta` (shopping.css): tertiary trägt 5,39
+ * (light) und 7,71 (dark) auf --color-surface-2 und bleibt sichtbar leiser als
+ * der Name. */
 .shopping-item--checked .tag {
   color: var(--color-text-tertiary);
 }
@@ -692,28 +689,16 @@
   flex-shrink: 0;
 }
 
-/* KEINE an der Zeilenkante verankerte Abschluss-Aktion mehr.
+/* KEINE an der Zeilenkante verankerte Abschluss-Aktion: die rechte Zeilenkante
+ * ist die Ecke, die der fixierte FAB besetzt (Critique 2026-07-30). Solche
+ * Aktionen sitzen in einem festen Slot am ANFANG der Bedienzone (siehe
+ * .pantry-row__cart-slot).
  *
- * Hier standen `.list-row--reserve-end` und `.list-row__end-action`: eine
- * reservierte Endspalte für einen absolut positionierten Knopf. Sie sind
- * entfallen, weil die rechte Zeilenkante die Ecke ist, die der fixierte FAB
- * besetzt - der Vorrats-Warenkorb war dort im Ruhezustand zu 87% verdeckt
- * (Critique 2026-07-30). Solche Aktionen sitzen jetzt in einem festen Slot am
- * ANFANG der Bedienzone (siehe .pantry-row__cart-slot).
- *
- * Zwei Lehren, die bleiben, falls jemand die Verankerung wieder braucht:
- *
- * 1. DIE RESERVE MUSS MIT --target-lg RECHNEN. `.row-action` ist über
- *    `min-width` 48px breit, nicht --target-md (40px). Die alte Formel
- *    `--target-md + --space-3` = 52px reservierte für einen Knopf, der bei 8px
- *    Kantenabstand bis 56px reicht: die fehlenden 4px waren messbar als
- *    überlappende Hitboxen, und weil der Knopf später im DOM stand, gewann er
- *    den Treffer - ein Tap auf die rechte Kante von „+" schickte den Artikel auf
- *    die Einkaufsliste statt die Menge zu erhöhen.
- * 2. EIN FESTER SLOT SCHLÄGT EINE BEDINGTE BREITE. Der Knopf erscheint nur bei
- *    knappen Artikeln; läge er ohne Platzhalter in der Bedienzone, wäre diese je
- *    Zeile anders breit und die Stepper stünden pro Zeile woanders.
- */
+ * EIN FESTER SLOT SCHLÄGT EINE BEDINGTE BREITE: der Knopf erscheint nur bei
+ * knappen Artikeln; ohne Platzhalter wäre die Bedienzone je Zeile anders breit
+ * und die Stepper stünden pro Zeile woanders. Eine Reserve muss mit --target-lg
+ * rechnen, denn `.row-action` ist über `min-width` 48px breit, nicht
+ * --target-md (40px). */
 
 /* SCHMAL, ABER HOCH: der Mehr-Knopf, wo die Textspalte knapp ist (R21, D10
  * Zeilen-Endzone). Dasselbe Mass wie der Griff darunter und der Mehr-Knopf der
@@ -1071,4 +1056,24 @@
   background: var(--color-warning-light);
   color: var(--color-warning-ink);
 }
-} /* @layer legacy */
+} /* @layer components */
+
+/* THE SAME PRESS RULE FOR ROWS WHOSE RESTING SURFACE STANDS IN `@layer pages`.
+ * A page rule wins over every rule of `components`, whatever the specificity:
+ * `.today-cockpit-card { background: transparent }` would hide the press. Here
+ * the rule stands in the layer of its rivals and wins by specificity again.
+ * The tail behind `:is()` and the declarations are those of the shared rule above,
+ * word for word (test:layer-pairs): change both. */
+@layer pages {
+:is(
+  .today-cockpit-card[data-route],
+  .today-cockpit-card--group,
+  .today-cockpit__more--link,
+  .quick-link-tile,
+  .widget__link,
+  .birthday-item--today
+):active:not(:has(:is(a, button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="switch"]):not(.u-row-title):active)):not(.swipe-row--swiping *):not([class*="--done"], [class*="--checked"], [class*="--archived"], [class*="--paused"], [class*="--inactive"], [class*="--completed"]) {
+  background-color: var(--color-surface-hover);
+  transition-duration: var(--duration-2xs);
+}
+} /* @layer pages */

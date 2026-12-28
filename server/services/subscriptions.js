@@ -1,24 +1,18 @@
 import { reminderDateBefore } from '../utils/reminder-schedule.js';
-import { dateKey, parseDateKey, addMonthsClamped, addYearsClamped } from '../utils/interval-date.js';
+import { parseDateKey, addCycle } from '../utils/interval-date.js';
 
 // One source with the schema (#2810): server/services/budget-fields.js.
 import { BILLING_CYCLES, END_TYPES } from './budget-fields.js';
 const CURRENCY_RE = /^[A-Z]{3}$/;
 
-// monthly/yearly sind duenne Fassaden ueber server/utils/interval-date.js -
-// dort steht, warum die Rechnung geteilt ist.
+// Duenne Fassade ueber server/utils/interval-date.js - dort steht, warum die
+// Rechnung geteilt ist.
 function addBillingCycle(value, cycle, interval = 1) {
   if (!BILLING_CYCLES.includes(cycle)) throw new Error('Unsupported billing cycle.');
   const count = Number(interval);
   if (!Number.isInteger(count) || count < 1 || count > 365) throw new Error('Cycle interval is invalid.');
 
-  if (cycle === 'monthly') return addMonthsClamped(value, count);
-  if (cycle === 'yearly') return addYearsClamped(value, count);
-
-  const date = parseDateKey(value);
-  if (cycle === 'daily') date.setUTCDate(date.getUTCDate() + count);
-  if (cycle === 'weekly') date.setUTCDate(date.getUTCDate() + (count * 7));
-  return dateKey(date);
+  return addCycle(value, cycle, count);
 }
 
 function nextRenewalOnOrAfter(startDate, cycle, interval, minimumDate) {

@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
@@ -12,14 +13,17 @@ import { emptyHintHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateShort } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, dialogBody } from '../common.ts';
+import { mayChangeBirthday, readOnly, dialogBody } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { ImportCandidate, ImportCandidates } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 export function importCandidateRowHtml(c: ImportCandidate) {
-  if (c.already_imported) {
+  // Ein fremder Geburtstag, den ich nicht verknuepfen darf, steht wie ein
+  // uebernommener da: die Person ist schon in der Liste.
+  const suggested = c.suggested_birthday_id ? state.birthdays.find((b) => b.id === c.suggested_birthday_id) : null;
+  if (c.already_imported || (suggested && !mayChangeBirthday(suggested))) {
     return html`
       <div class="bd-import-row bd-import-row--done">
         <span class="bd-import-row__check" aria-hidden="true"><i data-lucide="check"></i></span>
@@ -212,7 +216,7 @@ export async function openImportModal() {
           // focus. Hand it back for the retry while this dialog is still open,
           // unless the user has moved focus elsewhere in the meantime.
           const active = document.activeElement;
-          if (isOwnModalOpen(dialog) && (!active || active === document.body || active === submitBtn)) {
+          if (dialog.isOpen() && (!active || active === document.body || active === submitBtn)) {
             submitBtn.focus();
           }
         }

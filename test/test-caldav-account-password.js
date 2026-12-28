@@ -74,6 +74,11 @@ function seedAccount(tag) {
 }
 const accountRow = (id) => db.prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(id);
 
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const { startFakeDavServer } = await import('./caldav-fake-server.js');
+const dav = /** @type {any} */ (await startFakeDavServer());
+after(() => dav.close());
+
 test('Neuer Server ohne neues Passwort: 400 password_required, nichts gesendet, nichts geschrieben', async () => {
   const id = seedAccount('host');
   seen.length = 0;
@@ -145,10 +150,6 @@ test('Nur ein neuer Name: kein Passwort noetig, kein Verbindungstest', async () 
 // der Dienst mit 500.
 // --------------------------------------------------------
 
-const { startFakeDavServer } = await import('./caldav-fake-server.js');
-const dav = /** @type {any} */ (await startFakeDavServer());
-after(() => dav.close());
-
 test('Konto anlegen, Kalender einschalten, Konto loeschen: jede Route erreicht die Datenbank', async () => {
   const calendarUrl = dav.addCollection('routes', { name: 'Routen' });
 
@@ -168,6 +169,23 @@ test('Konto anlegen, Kalender einschalten, Konto loeschen: jede Route erreicht d
   const del = await admin('DELETE', `/calendar/caldav/accounts/${accountId}`);
   assert.equal(del.status, 200, JSON.stringify(del.body));
   assert.equal(accountRow(accountId), undefined, 'das Konto ist fort');
+});
+
+// The page can change an account since #3531: the address and username of another
+// one are a conflict with its own sentence, as on adding.
+test('ein Konto auf Adresse und Benutzer eines anderen zu aendern ist 409, und nichts ist gespeichert', async () => {
+  const add = async (/** @type {string} */ name) => {
+    const caldavUrl = dav.addCollection(name, { name });
+    const { body } = await admin('POST', '/calendar/caldav/accounts', { name, caldavUrl, username: 'u', password: 'p' });
+    return { id: body.data.accountId, caldavUrl };
+  };
+  const [first, second] = [await add('dup-a'), await add('dup-b')];
+  const before = accountRow(first.id);
+  const put = await admin('PUT', `/calendar/caldav/accounts/${first.id}`, { name: 'x', caldavUrl: second.caldavUrl, username: 'u', password: 'p' });
+  assert.deepEqual([put.status, put.body.reason], [409, 'caldav_account_exists'], JSON.stringify(put.body));
+  assert.deepEqual(accountRow(first.id), before);
+  const same = await admin('PUT', `/calendar/caldav/accounts/${first.id}`, { name: 'x', caldavUrl: first.caldavUrl, username: 'u', password: '' });
+  assert.equal(same.status, 200, 'its own address is no conflict');
 });
 
 // --------------------------------------------------------

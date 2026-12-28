@@ -32,12 +32,6 @@ export interface EmptyAction {
  * und „Link kopieren". `wireLinks` (unten) kennt `<a>` bereits, der Router
  * faengt den Klick ueber `data-route` ab - der `href` ist der ehrliche
  * Zweitkanal, kein toter Zierat.
- *
- * DER KOMMENTAR STEHT HIER UND NICHT AM `return`, und das ist kein Geschmack:
- * der Siegel-Guard (test-frontend-audit.js) sucht die Herkunft in einem Fenster
- * von acht Zeilen um die Bau-Stelle. Ein Erklaerblock dazwischen schiebt
- * `--seal-accent` aus dem Fenster, und der Guard meldet ein Siegel ohne
- * Herkunft - gemessen, nicht vermutet.
  */
 /* DIE ID, NICHT DAS ZEICHEN (2026-08-17). Hier stand ein Icon-NAME je
  * Aufrufstelle - die dritte Abschrift der Zuordnung Modul → Zeichen, und die
@@ -91,11 +85,7 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
   // Karte gehoert aber den Menschen; der Countdown hat gar keinen Link mehr),
   // benennt sealSlug die Herkunft explizit - sonst spraeche eine Karte zwei
   // Modultoene (Critique P2).
-  //
-  // Diese beiden Zeilen bleiben in Sichtweite ihrer Bau-Stelle unten: der
-  // Guard „wer ein Markensiegel baut, benennt eine Herkunft" liest ein Fenster
-  // von acht Zeilen um das `module-seal` herum, und der Link-Block dazwischen
-  // hat sie beim ersten Anlauf genau daraus herausgeschoben.
+  // Guard: test-control-cascade.js ("ein Siegel nennt seine Herkunft").
   // Query und Hash gehoeren nicht zum Slug: `/budget?tab=budget` ergab
   // `var(--module-budget?tab=budget, ...)`, eine ungueltige Deklaration - das
   // Budget-Siegel stand im geerbten Violett der Uebersicht (R18).

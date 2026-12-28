@@ -4,6 +4,7 @@
  *        genutzt werden. Aufgeteilt aus server/routes/calendar.js (God-File-Split).
  */
 
+import { namedInBirthdayMark, peopleOfImportedBirthdays } from '../../services/birthday-people.ts';
 import {
   STORAGE_CONFIG_CHANGED_MESSAGE,
   StorageError,
@@ -24,6 +25,7 @@ import {
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import { seriesReadingZone } from '../../services/calendar-events.js';
 import { ownEventReminderMarks } from '../../services/reminder-flags.js';
+import { icloudRemovalState } from '../../services/icloud-removal.js';
 
 // The event assignment write path lives in a service so the calendar syncs reach
 // it without importing a route; re-exported here for the calendar routes.
@@ -200,7 +202,7 @@ export function caldavTargetOffered(database, target, event = null) {
 
 // Outlook-Push-Ziel eines Events validieren (Muster caldavTarget). Leere/fehlende
 // account_id bedeutet "Lokal" (kein Push zu Outlook).
-export function outlookTarget(body) {
+function outlookTarget(body) {
   const rawId  = body.target_outlook_account_id;
   const rawCal = body.target_outlook_calendar_id;
   if (rawId === null || rawId === undefined || rawId === '') {
@@ -233,6 +235,35 @@ export function googleTarget(body) {
     return { value: null, error: 'target_google_calendar_id is too long.' };
   }
   return { value: id, error: null };
+}
+
+/**
+ * Is a new Google target offered (GET /calendar/sync-targets)? An enabled calendar
+ * of the selection; whether Google lets the account write there only Google knows.
+ * The stored target of the event passes unchecked, as for CalDAV
+ * (caldavTargetOffered).
+ * @param {any} database @param {any} body @param {any} [event]
+ */
+export function googleTargetOffered(database, body, event = null) {
+  const target = googleTarget(body);
+  if (target.error || target.value === null || target.value === event?.target_google_calendar_id) return target;
+  const offered = database.prepare('SELECT 1 FROM google_calendar_selection WHERE calendar_id = ? AND enabled = 1').get(target.value);
+  return offered ? target : { value: null, error: 'target_google_calendar_id is not an enabled calendar.' };
+}
+
+/**
+ * The same for Outlook, where the selection also says whether the calendar can be edited.
+ * @param {any} database @param {any} body @param {any} [event]
+ */
+export function outlookTargetOffered(database, body, event = null) {
+  const target = /** @type {any} */ (outlookTarget(body));
+  if (target.error || target.value.accountId === null) return target;
+  const { accountId, calendarId } = target.value;
+  if (accountId === event?.target_outlook_account_id && calendarId === event?.target_outlook_calendar_id) return target;
+  const offered = database.prepare(`
+    SELECT 1 FROM outlook_calendar_selection WHERE account_id = ? AND calendar_id = ? AND enabled = 1 AND can_edit = 1
+  `).get(accountId, calendarId);
+  return offered ? target : { value: null, error: 'target_outlook_calendar_id is not an enabled calendar of this account.' };
 }
 
 /**
@@ -358,6 +389,13 @@ export function refuseUploadWithoutDocumentsWrite(req, res, next) {
   if (attachmentUploadRefused(req)) return sendAttachmentUploadRefused(res);
   return next();
 }
+
+/** @param {any} context @param {any} event */
+const icloudRemovalOf = (context, event) => {
+  const removal = context?.database && event.external_source === 'apple' ? icloudRemovalState(context.database, event) : null;
+  if (!removal) return {};
+  return removal === 'refused' ? { icloud_removal_refused: true } : { icloud_removal_pending: true };
+};
 
 /**
  * Die Absage von `refuseUploadWithoutDocumentsWrite`, auch fuer den Fall, dass
@@ -523,6 +561,11 @@ export function serializeEvent(event, context = null) {
   // Feld.
   const reminderOwner = Number(metadata?.reminder_owner_id ?? event.id);
   const reminderMarks = eventReminderMarks(context, reminderOwner);
+  // Whom the birthday names, on an occurrence of it that a sync imported (#4030).
+  const { database, birthdayPeople: loadedPeople } = /** @type {any} */ (context ?? {});
+  const birthdayPeople = database && event.external_calendar_id
+    ? (loadedPeople ?? peopleOfImportedBirthdays(database, event.id)).get(Number(event.id))
+    : undefined;
   return {
     ...rest,
     ...(birthday_name ? {
@@ -530,7 +573,10 @@ export function serializeEvent(event, context = null) {
       birthday_date: birthday_date ?? null,
       birthday_event_kind: birthday_event_kind ?? 'birthday',
       name_day: name_day ?? null,
+      // Assigned by name only: the client offers no change the server would refuse (ownsEvent).
+      ...namedInBirthdayMark(context, event.id, assigned_users),
     } : {}),
+    ...(birthdayPeople ? { birthday_person_ids: birthdayPeople } : {}),
     assigned_users,
     ...(documentHidden ? { attachment_name: null, attachment_mime: null, attachment_size: null } : {}),
     attachment_document_id: documentId,
@@ -543,6 +589,8 @@ export function serializeEvent(event, context = null) {
       ? `/api/v1/documents/${documentId}/download`
       : null,
     housekeeping_visit_id: event.housekeeping_visit_id ?? null,
+    // Nur, wenn jemand den Termin aus iCloud nehmen will: es wartet, oder iCloud lehnte ab.
+    ...icloudRemovalOf(context, event),
     ...(metadata ?? {}),
     ...(reminderMarks ? { has_reminder: reminderMarks.has(reminderOwner, metadata?.recurrence_id ?? null) } : {}),
   };
@@ -587,6 +635,8 @@ export function serializeEvents(events, context) {
   const bulkContext = {
     ...context,
     capabilitiesBySeriesId,
+    // Asked only when a synced event is in the list: a local one is never imported.
+    birthdayPeople: events.some((event) => event?.external_calendar_id) ? peopleOfImportedBirthdays(context.database) : new Map(),
     visibleAttachmentDocumentIds: visibleAttachmentDocumentIds(events, context),
     // Eine Abfrage fuer die ganze Liste. Gefragt wird nach beiden moeglichen
     // Eignern (Termin und Serie); serializeEvent waehlt den richtigen.

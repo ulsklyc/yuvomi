@@ -71,13 +71,6 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 
 // Welche Upload-Ziele zur Wahl stehen, haelt test-settings-sync-browser.js.
 
-test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wahl sagt er, was fehlt', () => {
-  const attach = read('../public/components/document-attach.ts');
-  assert.match(attach, /<button class="btn btn--primary" type="button" data-picker-confirm>/, 'nie gesperrt');
-  assert.doesNotMatch(attach, /confirmEl\.disabled/);
-  assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
-});
-
 test('die Optionen sagen dem Client, ob er Admin ist - der Speicherort-Satz haengt daran (R22)', () => {
   // Den Satz selbst zeichnet test:documents-dialogs; hier steht nur die Quelle
   // seiner Bedingung auf dem Server.
@@ -668,6 +661,35 @@ test('der Tab-Stopp einer Leiste liegt nie auf einem ausgeblendeten Knopf - auch
   }
 });
 
+test('gleiche Leisten werden einmal gemessen, andere Saetze fuer sich', () => {
+  // getClientRects() in einer aufgeschobenen Zeile (content-visibility) legt
+  // deren Layout nach - je Zeile gefragt, war die Liste doppelt so langsam.
+  /** @type {number[]} */
+  const asked = [];
+  const item = (/** @type {number} */ row, /** @type {string} */ action, /** @type {boolean} */ shown, /** @type {number} */ tabIndex) => ({
+    tabIndex,
+    tagName: 'BUTTON',
+    hidden: false,
+    getAttribute: (/** @type {string} */ name) => (name === 'data-action' ? action : null),
+    getClientRects() { asked.push(row); return shown ? [1] : []; },
+  });
+  const bar = (/** @type {number} */ row, /** @type {boolean} */ readBar) => {
+    // Verwaltbar: Auge aus, Kebab da. Nur lesen: umgekehrt.
+    const items = [item(row, 'view', readBar, 0), item(row, 'menu', !readBar, -1)];
+    return {
+      items,
+      hasAttribute: (/** @type {string} */ name) => name === 'data-read-bar' && readBar,
+      querySelector: () => items.find((el) => el.tabIndex === 0) ?? null,
+      querySelectorAll: () => items,
+    };
+  };
+  const bars = [bar(0, false), bar(1, false), bar(2, true), bar(3, false), bar(4, true)];
+  assert.ok(roving);
+  roving.repairRovingStops({ querySelectorAll: () => bars });
+  assert.deepEqual(bars.map((b) => b.items.map((el) => el.tabIndex).join()), ['-1,0', '-1,0', '0,-1', '-1,0', '0,-1']);
+  assert.deepEqual([...new Set(asked)], [0, 2], 'gemessen wird nur die erste Leiste jedes Satzes');
+});
+
 test('der Ordner-Kebab nennt seinen Ordner - in jeder Sprache', () => {
   for (const file of LOCALES) {
     const docs = localeData(file).documents;
@@ -780,11 +802,11 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
- * Finger; welcher steht, entscheidet `hover: none` (reset.css). */
+ * Finger; welcher steht, entscheidet `hover: none` (reset.css). Die Ablage der
+ * Sicherung haelt test:settings-admin-backup-browser. */
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {

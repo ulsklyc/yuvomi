@@ -193,6 +193,12 @@ export function catLabel(key: string, categories: CategoryLike[] | null = []): s
   return c.label_key ? t(c.label_key) : (c.name || c.key);
 }
 
+// The reminder list a synced task comes from (#3800). The server names the account only
+// where two lists the reader sees share a name, so it is there exactly when it is needed.
+export function syncedListLabel(list: { name: string; account_name?: string | null }): string {
+  return list.account_name ? `${list.name} · ${list.account_name}` : list.name;
+}
+
 // DIE REIHENFOLGE DER KATEGORIEN STEHT IN DEN DATEN, NICHT IM ALPHABET (#845).
 //
 // Hier sortierte die Gruppierung `a.localeCompare(b, 'de')` - über den KEY, und
@@ -321,6 +327,25 @@ export function formatDueDate(dateStr: string | null | undefined, timeStr: strin
     return { label: `${t('tasks.dueTomorrow')}${timeLabel}`, cls: '' };
   }
   return { label: fullLabel, cls: '' };
+}
+
+/**
+ * When a routine's turn is (#1713), in place of `formatDueDate`: a routine is
+ * never overdue, it is due, coming up, or has been waiting. `days` is the
+ * distance from today, negative once the day has passed.
+ */
+export function routineDueText(dateStr: string | null | undefined): (DueText & { days: number }) | null {
+  const dayKey = String(dateStr ?? '').slice(0, 10);
+  const now = nowFields();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || !now) return null;
+  const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+  const days = Math.round(
+    ((parseLocalDateKey(dayKey) as unknown as number) - (parseLocalDateKey(today) as unknown as number)) / 86_400_000,
+  );
+  if (days < 0) return { days, label: t('tasks.routineWaiting', { count: -days }), cls: 'due-date--today' };
+  if (days === 0) return { days, label: t('tasks.dueToday'), cls: 'due-date--today' };
+  if (days === 1) return { days, label: t('tasks.dueTomorrow'), cls: '' };
+  return { days, label: t('tasks.routineInDays', { count: days }), cls: '' };
 }
 
 // --------------------------------------------------------

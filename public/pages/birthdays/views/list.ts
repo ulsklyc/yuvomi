@@ -14,8 +14,9 @@ import { readRowHintHtml } from '/utils/read-row.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { state, birthdaysHooks } from '../state.ts';
-import { readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
 import { filteredBirthdays } from '../data.ts';
 
 export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
@@ -52,7 +53,7 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   // die Kontaktzeile (`.contact-item__open`): `.list-row__main--interactive`
   // bringt Knopf-Reset und Zielgroesse mit. Deshalb ist die Metazeile ein
   // `span` - in einem `button` steht nur Phrasing-Inhalt.
-  const ro = readOnly();
+  const ro = !mayChangeBirthday(birthday);
   // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.ts): der
   // Tipp auf die Zeile oeffnet den Editor schon, Stift und Papierkorb
   // standen trotzdem in jeder Zeile. Beide sind jetzt Eintraege mit
@@ -87,6 +88,7 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
           <span class="birthday-item__when">${ageMeta(birthday)}</span>
           ${nameDayMeta}
           ${birthday.notes ? html`<span class="birthday-item__notes">${birthday.notes}</span>` : nothing}
+          ${birthday.people?.length ? html`<span class="birthday-item__people">${foreign(renderAvatarStack(birthday.people, { size: 20, maxVisible: 3 }))}</span>` : nothing}
         </span>${ro ? foreign(readRowHintHtml()) : nothing}</button>
       ${ro ? nothing : html`
       <div class="row-actions birthday-item__actions">
@@ -134,6 +136,13 @@ export function emptyStateHtml() {
   // „Keine Ergebnisse gefunden." ohne Begriff und ohne Ausweg.
   if (state.query.trim()) {
     return html`${foreign(searchEmptyHTML({ query: state.query, resetAttrs: { id: 'birthdays-reset-search' } }))}`;
+  }
+  if (state.onlyMine && state._userId != null) {
+    return html`${foreign(sharedEmptyStateHTML({
+      icon: 'cake',
+      title: t('birthdays.onlyMineEmptyTitle'),
+      action: { label: t('birthdays.onlyMineReset'), attrs: { id: 'birthdays-reset-only-mine' } },
+    }))}`;
   }
   // Bei `calendar: read` gehen mit dem CTA auch Beschreibung und Hinweis
   // (#1348): „Füge einen Geburtstag hinzu" und „Trage Geburtstage ein" laden
@@ -186,6 +195,16 @@ function drawList(host: Element, { repaint = false } = {}) {
       renderList();
       state._search?.input?.focus();
     });
+    host.querySelector('#birthdays-reset-only-mine')?.addEventListener('click', () => {
+      state.onlyMine = false;
+      const chip = state._container?.querySelector<HTMLElement>('#birthdays-only-mine');
+      if (chip) {
+        chip.classList.remove('filter-chip--active');
+        chip.setAttribute('aria-pressed', 'false');
+        chip.focus();
+      }
+      renderList();
+    });
     if (window.lucide) window.lucide.createIcons({ el: host });
     state._md?.refresh();
     return;
@@ -225,7 +244,8 @@ export function wireBirthdaySwipe(host: Element) {
   // sichtbar (dieselbe Bauart wie `wireSwipeGestures` in tasks.js).
   const ro = readOnly();
   const optionen = {
-    card: '.birthday-item',
+    // Eine Zeile ohne Recht (`mayChangeBirthday`) traegt keine Geste.
+    card: '.swipe-row:not(.swipe-row--static) .birthday-item',
     trailing: ro ? null : {
       reveal: '.swipe-reveal--delete',
       flyOut: true,

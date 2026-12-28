@@ -4,16 +4,20 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, beginModalOpen, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
+import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
+import { othersCanRead } from '/utils/household.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
-import { overlayHost } from '/utils/overlay-host.ts';
+import { copyText as copyWithFallback } from '/utils/clipboard.ts';
 import { isPermAdmin, moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, state } from './state.ts';
@@ -24,11 +28,48 @@ import type { ApiErrorLike } from './series-scope.ts';
 import { navigate } from '/shell/navigation.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { localCalendarDisplayName } from './filters-model.ts';
+import type { EventVisibility } from './calendar-presets.ts';
 
-/** The answer of the calendar sheet: the name and the colour the user chose. */
+/**
+ * The answer of the calendar sheet: the name, the colour, and what new events start with
+ * (#3793) - the latter only where the sheet offers it.
+ */
 interface LocalCalendarAnswer {
   name: string;
   color: string;
+  default_assignee_user_ids?: number[];
+  default_visibility?: EventVisibility;
+}
+
+const VISIBILITIES: EventVisibility[] = ['all', 'assignees', 'private'];
+
+/** The people of a calendar the sheet can show: a former member has no chip there. */
+function shownPresetPeople(calendar: CalendarLocalCalendar | null) {
+  const members = new Set(state.users.map((user) => Number(user.id)));
+  return (calendar?.default_assignee_user_ids ?? []).map(Number).filter((id) => members.has(id));
+}
+
+/**
+ * What new events in this calendar start with (#3793): the same person row and the same
+ * visibility choice as in the event form, offered under the same conditions. A household
+ * without anybody else has nothing to preset.
+ */
+function newEventPresetsHtml(calendar: CalendarLocalCalendar | null) {
+  const people = state.users.length > 1;
+  const visibility = people || othersCanRead('calendar');
+  if (!visibility) return '';
+  const stored = calendar?.default_visibility ?? 'all';
+  return `
+          ${people ? `<div class="form-field">
+            ${renderUserMultiSelect(state.users, shownPresetPeople(calendar), 'calendar_people', 'calendar.localCalendarNewEventsPeople')}
+          </div>` : ''}
+          <div class="form-field">
+            <label class="form-label" for="local-calendar-visibility">${esc(t('calendar.localCalendarNewEventsVisibility'))}</label>
+            <select class="form-input" id="local-calendar-visibility" aria-describedby="local-calendar-new-events-hint">
+              ${VISIBILITIES.map((value) => `<option value="${value}"${value === stored ? ' selected' : ''}>${esc(t(`common.visibility.${value}`))}</option>`).join('')}
+            </select>
+            <p class="form-hint" id="local-calendar-new-events-hint">${esc(t('calendar.localCalendarNewEventsHint'))}</p>
+          </div>`;
 }
 
 export function renderLocalCalendarRow(calendar: CalendarLocalCalendar) {
@@ -113,7 +154,7 @@ function renderLocalCalendarsContent() {
 /**
  * DAS BEARBEITEN-BLATT EINES KALENDERS (E6): Name und Farbe - die Farbe aus
  * dem EINEN Farbwaehler (utils/color-picker.ts), die Familientoene und
- * „Eigene". Dasselbe Blatt legt an (ohne `calendar`). Es liegt UEBER der
+ * „Eigene" -, dazu die Vorgaben fuer neue Termine (#3793). Dasselbe Blatt legt an (ohne `calendar`). Es liegt UEBER der
  * Verwaltung (askOverModal parkt sie) und loest mit `{ name, color }` oder
  * `null` (abgebrochen) auf.
  */
@@ -142,6 +183,7 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
             <span class="form-label" id="local-calendar-color-label">${esc(t('calendar.localCalendarColor'))}</span>
             ${colorPickerHtml({ id: 'local-calendar-color', value: calendar?.color ?? USER_COLOR_DEFAULT, labelledBy: 'local-calendar-color-label' })}
           </div>
+          ${newEventPresetsHtml(calendar)}
           <div class="modal-panel__footer">
             <button type="button" class="btn btn--secondary" id="local-calendar-cancel">${t('common.cancel')}</button>
             <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
@@ -150,6 +192,7 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
       onClose: () => finish(null),
       onSave(panel: HTMLElement) {
         wireColorPicker(panel);
+        bindUserMultiSelect(panel, 'calendar_people');
         const form = panel.querySelector<HTMLFormElement>('#local-calendar-form');
         const input = panel.querySelector<HTMLInputElement>('#local-calendar-name');
         panel.querySelector<HTMLButtonElement>('#local-calendar-cancel')?.addEventListener('click', () => finish(null));
@@ -160,7 +203,11 @@ function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
             reportFieldError(input, t('common.required'));
             return;
           }
-          finish({ name, color: panel.querySelector<HTMLInputElement>('#local-calendar-color')?.value || USER_COLOR_DEFAULT });
+          const answer: LocalCalendarAnswer = { name, color: panel.querySelector<HTMLInputElement>('#local-calendar-color')?.value || USER_COLOR_DEFAULT };
+          if (panel.querySelector('.user-ms')) answer.default_assignee_user_ids = getSelectedUserIds(panel, 'calendar_people');
+          const visibility = panel.querySelector<HTMLSelectElement>('#local-calendar-visibility')?.value;
+          if (visibility) answer.default_visibility = visibility as EventVisibility;
+          finish(answer);
         });
       },
     });
@@ -254,36 +301,8 @@ function localCalendarDeleteChoice(calendar: CalendarLocalCalendar) {
   });
 }
 
-export async function copyText(value: string, toastKey: string) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(value);
-      showToast(t(toastKey), 'success');
-      return;
-    } catch { /* Try selection-based copying below. */ }
-  }
-  const input = document.createElement('textarea');
-  input.value = value;
-  input.readOnly = true;
-  input.style.position = 'fixed';
-  input.style.opacity = '0';
-  // Im offenen Dialog, sonst nimmt das Feld keinen Fokus (D7).
-  overlayHost().appendChild(input);
-  const previousFocus = document.activeElement as HTMLElement | null;
-  let copied = false;
-  try {
-    input.focus();
-    input.select();
-    try { copied = Boolean(document.execCommand?.('copy')); } catch { /* Expose the link below. */ }
-  } finally {
-    input.remove();
-    previousFocus?.focus();
-  }
-  if (copied) {
-    showToast(t(toastKey), 'success');
-  } else {
-    await askOverModal(() => promptModal(t('calendar.localCalendarCopyExport'), value));
-  }
+export function copyText(value: string, toastKey: string) {
+  return copyWithFallback(value, toastKey, 'calendar.localCalendarCopyExport');
 }
 
 async function refreshLocalCalendarsPanel(panel: HTMLElement) {
@@ -294,7 +313,7 @@ async function refreshLocalCalendarsPanel(panel: HTMLElement) {
     body.insertAdjacentHTML('beforeend', renderLocalCalendarsContent());
     window.lucide?.createIcons({ el: body });
   }
-  calHooks.renderView!();
+  calHooks.renderView!({ endSearch: true });
 }
 
 // Lädt der Standardkalender zu iCloud hoch (alte Apple-Verbindung, vom Server
@@ -395,9 +414,17 @@ export async function openLocalCalendarsModal() {
       } else if ((e.target as Element).closest('.js-calendar-edit')) {
         const answer = await askOverModal(() => localCalendarSheet(calendar));
         if (!answer) return;
-        const changes: { color?: string; name?: string } = {};
+        const changes: Partial<LocalCalendarAnswer> = {};
         if (!sameColor(answer.color, calendar.color)) changes.color = answer.color;
         if (answer.name !== calendar.name) changes.name = answer.name;
+        // Verglichen wird mit dem, was das Blatt gezeigt hat: eine Person, die nicht
+        // mehr zum Haushalt gehoert, faellt nicht durch ein Umbenennen heraus.
+        const people = answer.default_assignee_user_ids;
+        const shown = shownPresetPeople(calendar);
+        if (people && (people.length !== shown.length || people.some((id) => !shown.includes(id)))) changes.default_assignee_user_ids = people;
+        if (answer.default_visibility && answer.default_visibility !== (calendar.default_visibility ?? 'all')) {
+          changes.default_visibility = answer.default_visibility;
+        }
         if (!Object.keys(changes).length) return;
         await api.put(`/calendar/calendars/${id}`, changes);
         showToast(t('calendar.localCalendarSaved'), 'success');

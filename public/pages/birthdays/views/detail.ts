@@ -4,11 +4,12 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
+import { openDetailView, leaveDetailTo, assignedRow } from '/components/detail-view/index.ts';
 import { pathAccess } from '/utils/module-access.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { readOnly, countdownLabel, photoAvatar } from '../common.ts';
+import { mayChangeBirthday, countdownLabel, photoAvatar } from '../common.ts';
 import { reminderReadText } from '../reminders.ts';
 import { nameDayReadText } from '../name-day.ts';
 import { deleteBirthday } from '../delete.ts';
@@ -32,14 +33,14 @@ export function contactHref(id: number) {
  * zurueck auf die Uebersicht (Critique R21, D7).
  */
 function mayOpenContacts() {
-  return !globalThis.window?.yuvomi?.isModuleDisabled?.('contacts') && pathAccess('/contacts') !== 'none';
+  return !isModuleDisabled('contacts') && pathAccess('/contacts') !== 'none';
 }
 
 /**
  * Der Geburtstag in der Detailspalte: dieselben Angaben wie die Leseansicht
  * (birthdayReadHtml), dazu die Auskunft, die die Zeile nur knapp traegt - wann
  * und wie alt. Gebaut aus den Zeilen der geteilten Leseansicht
- * (components/detail-view.ts), damit die Spalte aussieht wie in Kontakten.
+ * (components/detail-view/index.ts), damit die Spalte aussieht wie in Kontakten.
  */
 export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { onLinked?: ((fresh: Birthday) => void) | null } = {}) {
   const nameDay = nameDayReadText(birthday.name_day);
@@ -67,6 +68,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
       } : null,
     },
     contactSuggestionRow(birthday, onLinked),
+    assignedRow(birthday.people, t('birthdays.peopleForLabel')),
     { icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayNext },
     { icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true },
     { icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) },
@@ -74,8 +76,8 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
 }
 
 /**
- * Der Kopf der Geburtstags-Leseansicht (components/detail-view.ts
- * `detailHeadEl`, Critique R18): das Bild gross, darunter die zwei Angaben,
+ * Der Kopf der Geburtstags-Leseansicht (components/detail-view/index.ts
+ * `headMarkup`, Critique R18): das Bild gross, darunter die zwei Angaben,
  * derentwegen man nachsieht - wie alt und wann. Dieselben Worte wie die
  * Kachel der Uebersicht ("wird 41", "in 26 Tagen": `birthdays.turnsAge`,
  * `countdownLabel`), keine neuen Texte.
@@ -103,7 +105,7 @@ export function birthdayDetailHead(birthday: Birthday) {
 export function renderBirthdayPane(id: string, body: HTMLElement) {
   const birthday = state.birthdays.find((item) => String(item.id) === String(id));
   if (!birthday) return false;
-  const ro = readOnly();
+  const ro = !mayChangeBirthday(birthday);
   openDetailView({
     title: birthday.name,
     key: `birthday:${birthday.id}`,
@@ -146,11 +148,11 @@ export function renderBirthdayPane(id: string, body: HTMLElement) {
  * zu, der Fokus kehrt auf die Zeile zurueck, und von dort oeffnet der Editor -
  * sein Schliessen landet deshalb wieder auf der Zeile.
  *
- * Nur mit Schreibrecht: bei `calendar: read` bleibt die Leseansicht
+ * Nur mit dem Recht an diesem Eintrag: sonst bleibt die Leseansicht
  * `openBirthdayReadModal` der Weg (openBirthdayModal entscheidet).
  */
 export function openBirthdaySheet(birthday: Birthday) {
-  if (readOnly()) { openBirthdayModal({ mode: 'edit', birthday }); return; }
+  if (!mayChangeBirthday(birthday)) { openBirthdayModal({ mode: 'edit', birthday }); return; }
   // Nach dem Verknuepfen (D7) steht das Blatt mit dem frischen Eintrag neu:
   // der Hinweis geht, "Kontakt anzeigen" kommt, und Bearbeiten oeffnet den
   // Editor mit der Verknuepfung statt mit dem Stand beim Oeffnen.

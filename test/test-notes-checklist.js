@@ -70,6 +70,14 @@ test('toggleChecklistLine laesst Zeilenenden und Einzug unangetastet', () => {
   assert.equal(before.length, r.content.length, 'nur ein Zeichen tauscht');
 });
 
+test('a nested item is an item: the rule knows no deepest indent, and a tick keeps the indent (#3794)', () => {
+  const before = '- [ ] a\r\n    - [ ] a\r\n\t\t- [x] a\r\n                - [ ] a';
+  assert.equal(matchChecklistLine('\t\t- [x] a')?.checked, true);
+  assert.deepEqual(toggleChecklistLine(before, 1, true, '    - [ ] a'), { ok: true, changed: true, content: '- [ ] a\r\n    - [x] a\r\n\t\t- [x] a\r\n                - [ ] a' });
+  assert.deepEqual(toggleChecklistLine(before, 2, false), { ok: true, changed: true, content: '- [ ] a\r\n    - [ ] a\r\n\t\t- [ ] a\r\n                - [ ] a' });
+  assert.deepEqual(toggleChecklistLine(before, 3, true), { ok: true, changed: true, content: '- [ ] a\r\n    - [ ] a\r\n\t\t- [x] a\r\n                - [x] a' });
+});
+
 test('toggleChecklistLine: derselbe Zustand ist kein Fehler, aber auch kein Schreibvorgang', () => {
   const r = toggleChecklistLine('- [x] Milch', 0, true);
   assert.equal(r.ok, true);
@@ -142,6 +150,20 @@ test('CRLF verschiebt die Zeilennummer nicht', () => {
   assert.equal(toggleChecklistLine(text, 1, true).content, '- [ ] eins\r\n- [x] zwei');
 });
 
+test('every nested box carries the line it ticks, also below the fourth level (#3794)', () => {
+  // The same text six times: only the line number can tell the items apart.
+  const lines = [0, 1, 2, 3, 4, 5].map((depth) => `${'  '.repeat(depth)}- [ ] Milch`);
+  const text = ['Einkauf', ...lines].join('\n');
+  const html = renderMarkdownLight(text, { checklist: { interactive: true } });
+  const drawn = [...html.matchAll(/data-md-line="(\d+)"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(drawn, [1, 2, 3, 4, 5, 6]);
+  for (const line of drawn) {
+    const after = toggleChecklistLine(text, line, true, text.split('\n')[line]);
+    const want = text.split('\n').map((l, i) => (i === line ? l.replace('[ ]', '[x]') : l)).join('\n');
+    assert.deepEqual(after, { ok: true, changed: true, content: want }, `line ${line} and no other`);
+  }
+});
+
 test('das Kaestchen traegt den Eintragstext als Namen, ohne Markdown-Marker', () => {
   const html = renderMarkdownLight('- [ ] **Milch** und [Brot](https://example.com)', {
     checklist: { interactive: true },
@@ -183,45 +205,8 @@ test('das Dashboard rendert Notizen NICHT interaktiv', async () => {
   }
 });
 
-/* DIESER GUARD STAND FRUEHER ANDERSHERUM.
- *
- * Er hielt fest, dass die Aufgaben ihre Beschreibung NICHT interaktiv rendern -
- * und die Begruendung war "sie haben keinen zeilengenauen Rueckschreibweg".
- * Das war eine Aussage ueber den STAND, nicht ueber die Absicht: mit #917 haben
- * sie einen (PATCH /tasks/:id/check, dieselbe Regel aus markdown-checklist.js).
- * Die Bedingung, die wirklich gilt, ist eine andere und steht unveraendert im
- * Renderer: interaktiv darf nur, wer den VOLLSTAENDIGEN Text zeigt. Genau die
- * prueft der Guard jetzt - das Dashboard darueber faellt weiterhin darunter.
- *
- * Die eigenen Faelle der Aufgaben liegen in test-tasks-checklist.js. */
-test('die Aufgaben rendern ihre Notiz interaktiv - sie zeigen den ganzen Text', async () => {
-  // Die Leseansicht wohnt seit #918 in der geteilten Komponente. Die Bedingung
-  // bleibt dieselbe - sie zeigt den vollstaendigen Text und kennt die Id -,
-  // und sie gilt jetzt auch dort, wo die Uebersicht die Aufgabe oeffnet.
-  const src = await readFile(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  // DER GANZE RUMPF, NICHT DER AUFRUF-AUSSCHNITT. Hier stand
-  // `/renderMarkdownLight\([^)]*\)/`, und `[^)]*` bricht an der ersten
-  // schliessenden Klammer ab: seit die Optionen ein `t('...')` enthalten
-  // (#467), endete der Ausschnitt vor `interactive` und der Guard meldete eine
-  // richtige Aenderung als Fehler (PR #1252). Ein Ausdruck, der an der
-  // Formatierung seines Prueflings haengt, misst frueher oder spaeter etwas
-  // anderes als gemeint.
-  const fn = src.slice(src.indexOf('function descriptionNode('));
-  const body = fn.slice(0, fn.indexOf('\n}\n'));
-  assert.match(body, /renderMarkdownLight\(/, 'die Aufgaben rendern ihre Beschreibung');
-  assert.match(body, /interactive:\s*true/,
-    'die Detailansicht kennt die Aufgaben-Id und zeigt den vollen Text - sie darf');
-  // SIE DARF, WENN SIE AUCH ZURUECKSCHREIBEN DARF. Bei `tasks: read` wird aus
-  // dem Kaestchen ein Zustandszeichen: `PATCH /tasks/:id/check` verlangt
-  // Schreibrecht, und ein Haken, der optimistisch umspringt und nach dem 403
-  // zurueckfaellt, ist die schlechtere Auskunft als gar kein Bedienelement.
-  assert.match(body, /isNavModuleReadOnly\('tasks'\)/,
-    'die Freischaltung haengt am Modulrecht');
-  assert.match(body, /stateLabels/,
-    'und ohne das Recht traegt das Kaestchen den Zustand, statt zu verschwinden');
-});
-
-
+// Die Aufgaben rendern ihre Notiz interaktiv, weil sie den ganzen Text zeigen (#917), und ohne
+// Schreibrecht als Zeichen: test:task-detail-browser und test:module-readonly-ui.
 
 test('typography.css macht das Bedienelement bedienbar', async () => {
   const css = await readFile(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
@@ -271,6 +256,13 @@ test('PATCH /:id/check setzt genau einen Haken', async () => {
   const r = await call('PATCH', `/${note.id}/check`, { line: 0, checked: true });
   assert.equal(r.status, 200);
   assert.equal(r.body.data.content, '- [x] Milch\n- [ ] Brot');
+});
+
+test('PATCH /:id/check ticks a nested item and leaves its indent alone (#3794)', async () => {
+  const note = await newNote('- [ ] Milch\n  - [ ] Milch\n        - [ ] Milch');
+  const r = await call('PATCH', `/${note.id}/check`, { line: 2, checked: true, expect: '        - [ ] Milch' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.content, '- [ ] Milch\n  - [ ] Milch\n        - [x] Milch');
 });
 
 test('PATCH /:id/check nimmt ihn wieder zurueck', async () => {

@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Monatsansicht
  * -------------------------------------------------------- */
@@ -90,6 +90,47 @@
 }
 
 .month-day:nth-child(7n) {
+  border-inline-end: none;
+}
+
+/* KW-SPALTE (#2878): ein schmaler Zeilenkopf vor den sieben Tagen. Die Klasse
+ * steht nur im ungeteilten Monat (renderMonthView) - am Telefon gibt es die
+ * Spalte nicht, die Tage behalten ihre Breite. Mit ihr ist der siebte Tag das
+ * achte Kind der Zeile, und die Baender beginnen hinter der Spalte. */
+.month-view--weeknums {
+  --month-weeknum-w: var(--space-6);
+}
+
+.month-view--weeknums .month-weekdays {
+  grid-template-columns: var(--month-weeknum-w) repeat(7, 1fr);
+  column-gap: var(--space-px);
+}
+
+.month-view--weeknums .month-grid__row {
+  grid-template-columns: var(--month-weeknum-w) repeat(7, minmax(0, 1fr));
+}
+
+/* Die Ziffer steht auf der Hoehe der Tageszahlen (Zellpolster plus deren
+ * 24px-Zeile). */
+.month-weeknum {
+  min-width: 0;
+  padding-top: var(--space-1);
+  border-inline-end: var(--space-px) solid var(--color-border-subtle);
+  border-bottom: var(--space-px) solid var(--color-border-subtle);
+  background-color: var(--color-surface-work);
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: var(--space-6);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+}
+
+.month-view--weeknums .month-day:nth-child(7) {
+  border-inline-end: var(--space-px) solid var(--color-border-subtle);
+}
+
+.month-view--weeknums .month-day:nth-child(8) {
   border-inline-end: none;
 }
 
@@ -203,6 +244,7 @@
  * AA deutlich, der Ink-Mix bleibt deshalb bei 35 %. */
 .month-day__event {
   --ev-color: var(--color-accent);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -234,6 +276,24 @@
 }
 
 
+.cal-person-marks {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  gap: var(--space-px);
+  height: var(--space-0h);
+  background: var(--color-surface-work);
+  box-shadow: 0 calc(-1 * var(--space-px)) 0 0 var(--color-surface-work);
+  pointer-events: none;
+}
+
+.cal-person-marks__seg {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--mark-color);
+}
+
 .month-day__event:hover {
   background: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
 }
@@ -256,10 +316,9 @@
   flex-shrink: 0;
 }
 
-/* Im kompakten Gitter-Kontext (Woche/Tag) ein duennerer Ring. Die
- * Ueberlappung, die er hier trug, ist entfallen (R19): auch im Gitter stehen
- * die Scheiben mit 2px Luft nebeneinander wie ueberall (user-multi-select.css).
- * Die Monats-Bars rendern keinen Avatar-Stack mehr (Kanon). */
+/* Im kompakten Gitter-Kontext (Woche/Tag) ein duennerer Ring. Auch im Gitter
+ * stehen die Scheiben mit 2px Luft nebeneinander wie ueberall (R19,
+ * user-multi-select.css). Die Monats-Bars rendern keinen Avatar-Stack (Kanon). */
 .allday-event .avatar-stack__item,
 .week-event__time .avatar-stack__item {
   border-width: 1.5px;
@@ -289,6 +348,11 @@
   flex: 0 0 auto;
   align-items: center;
   margin-inline-end: var(--space-0h);
+}
+
+/* In the title of the agenda the title rule sets the box (typography.css, `.agenda-event__title > span`). */
+.agenda-event__title > :is(.calendar-repeat-icon, .calendar-reminder-icon) {
+  display: revert-layer;
 }
 
 /* VOM ANBIETER ABGESAGT (#2499). Der Termin bleibt im Kalender, damit niemand
@@ -493,11 +557,9 @@
   font-size: var(--text-xs);
   font-weight: var(--font-weight-medium);
   background: color-mix(in srgb, var(--ev-color) var(--tint-surface), var(--color-surface-work));
-  /* 35 % wie Monat, Ganztag und Tag: EIN Ink-Rezept fuer jeden Block. Die 38 %
-   * der Woche waren das zweite, und naeher an der Nutzerfarbe - also nie der
-   * bessere Kontrast. Der 1px-Rahmen in `--tint-hint`, den nur Woche und Ganztag
-   * trugen, ist entfallen: Monat und Tag kamen immer ohne ihn aus, die Lanes
-   * trennt ihr 2px-Abstand. */
+  /* 35 % wie Monat, Ganztag und Tag: EIN Ink-Rezept fuer jeden Block. Ein
+   * hoeherer Anteil rueckt die Tinte naeher an die Nutzerfarbe und verbessert den
+   * Kontrast nicht. Kein 1px-Rahmen: die Lanes trennt ihr 2px-Abstand. */
   color: color-mix(in srgb, var(--ev-color) 35%, var(--color-text-primary));
   /* DIE VOLLTON-KANTE IST DAS FARBSIGNAL DES BLOCKS (Etappe 3, 2026-08-17).
    * Im Dark war der Block eine entsaettigte Nebelflaeche: 16-%-Fuellung plus
@@ -564,16 +626,14 @@
   background: inherit;
 }
 
-/* DER TITEL BRICHT UM, SOLANGE DER BLOCK HOEHE HAT (R9 M5, A2 P2).
- *
- * Hier stand `white-space: nowrap`: ein 151x362px-Block zeigte
- * „Ausflug ins Naturkun…", mobil (110x82px) „Zahnarzt - …". Apple Kalender und
- * Fantastical brechen um. Wie viele Zeilen es sind, fragt dieselbe
- * Container-Abfrage wie die Zeitzeile - die HOEHE des Blocks, nicht die Dauer
- * des Termins: die Stunde ist in der Woche 56px, im Tag 40px hoch. Unter 30
- * Minuten (Block unter 2.125rem, die Zeitzeile ist dort schon weg) bleibt eine
- * Zeile mit Ellipse; darueber zwei bis vier, je nachdem, was neben der
- * Zeitzeile Platz hat (je Zeile 1lh, Zeitzeile 1lh, Polster). */
+/* DER TITEL BRICHT UM, SOLANGE DER BLOCK HOEHE HAT (R9 M5, A2 P2), wie in Apple
+ * Kalender und Fantastical: einzeilig zeigte ein 151x362px-Block „Ausflug ins
+ * Naturkun…". Wie viele Zeilen es sind, fragt dieselbe Container-Abfrage wie die
+ * Zeitzeile - die HOEHE des Blocks, nicht die Dauer des Termins: die Stunde ist
+ * in der Woche 56px, im Tag 40px hoch. Unter 30 Minuten (Block unter 2.125rem,
+ * die Zeitzeile ist dort schon weg) bleibt eine Zeile mit Ellipse; darueber zwei
+ * bis vier, je nachdem, was neben der Zeitzeile Platz hat (je Zeile 1lh,
+ * Zeitzeile 1lh, Polster). */
 .week-event__title > span:last-child {
   display: -webkit-box;
   -webkit-box-orient: vertical;

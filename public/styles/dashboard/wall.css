@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Wand-Modus (Block D)
  *
@@ -70,16 +70,15 @@
   padding: 0;
   margin: 0;
   max-width: none;
-  /* DIE HOEHE KOMMT VON DER SHELL, NICHT VOM VIEWPORT (#2183). Hier stand an
-   * `.wall` `min-height: 100dvh`. Chrome < 108 verwirft die Zeile, ein
-   * vh-Zwilling ist auf der Wand verboten (auf dem Telefon ist 100vh die GROSSE
-   * Hoehe, test:frontend-audit) - auf einem Wandrahmen mit WebView 106 war die
-   * Wand deshalb so hoch wie ihr Inhalt, und der Fuss stand mitten im Bild.
-   * `.app-shell` traegt die Hoehe mit Rueckfallkette, `.page-transition`
-   * reicht sie als `height: 100%` durch; die Seite fuellt sie, Shell und
-   * Flaeche wachsen per Flex hinein. Nebenbei zieht das das Offline-Banner ab
-   * (Polster an `.app-content`), das 100dvh ueberragte. Guard:
-   * test:old-browser-fallbacks. */
+  /* DIE HOEHE KOMMT VON DER SHELL, NICHT VOM VIEWPORT (#2183). `100dvh`
+   * verwirft Chrome < 108, und ein vh-Zwilling ist auf der Wand verboten (auf
+   * dem Telefon ist 100vh die GROSSE Hoehe, test:control-cascade) - auf einem
+   * Wandrahmen mit WebView 106 waere die Wand so hoch wie ihr Inhalt, und der
+   * Fuss stuende mitten im Bild. `.app-shell` traegt die Hoehe mit
+   * Rueckfallkette, `.page-transition` reicht sie als `height: 100%` durch; die
+   * Seite fuellt sie, Shell und Flaeche wachsen per Flex hinein. Das zieht auch
+   * das Offline-Banner ab (Polster an `.app-content`), das 100dvh ueberragen
+   * wuerde. Guard: test:old-browser-fallbacks. */
   min-height: 100%;
 }
 
@@ -588,6 +587,79 @@
   color: var(--color-text-tertiary);
 }
 
+/* ABHAKEN AM GEKOPPELTEN DISPLAY (#3475). Der Titel ist der Knopf, getroffen
+ * wird die ganze Zeile: ihr Knopf spannt sich ueber sie. */
+.wall-row--tick,
+.wall-who__task--tick {
+  position: relative;
+}
+
+.wall-tick {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wall-tick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+
+.wall-tick:focus-visible {
+  outline: none;
+}
+
+.wall-tick:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.wall-row--tick:active,
+.wall-who__task--tick:active {
+  background-color: var(--color-surface-hover);
+}
+
+/* Die Frage nach der Person steht in der Groesse der Wand, nicht der eines
+ * Zeilenmenues: getippt wird im Stehen, mit einer Hand. */
+.wall-tick-menu .popover-menu__label {
+  font-size: var(--text-base);
+}
+
+.wall-tick-menu .popover-menu__item {
+  min-height: var(--target-lg);
+  font-size: var(--text-lg);
+}
+
+/* Der leere Kreis ist das Gegenstueck zum Haken des Erledigten darunter; er
+ * traegt die Farbe seiner Zeile und senkt sich nachts mit ihr. */
+.wall-who__task--tick {
+  min-height: var(--target-md);
+}
+
+.wall-who__task-open {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.wall-who__task--tick .wall-tick {
+  overflow: hidden;
+}
+
+.wall-who__task--tick .wall-who__task-title {
+  display: block;
+}
+
 /* Alles erledigt: die Marke am Gesicht traegt den Haken statt einer Zahl. */
 .wall-who__count--done {
   min-height: var(--space-8);
@@ -756,13 +828,13 @@
 }
 
 /* ── Fuß: Datenstand und der leise Ausstieg ── */
-/* DREI SPALTEN, DIE MITTE STEHT FEST. Hier stand `flex` mit `space-between`:
- * die Mitte lag damit zwischen Stand und Ausstieg, nicht in der Mitte - und der
- * Ausstieg waechst beim Wecken um seine Beschriftung. Die Startknoepfe rutschten
- * dabei um 91px (gemessen 1440): wer die schlafende Wand auf „5 Min" antippte
- * (das weckt nur, wall-timer.ts) und an derselben Stelle nachtippte, startete
- * „10 Min". Zwei gleich breite Aussenspalten halten die Mitte unbewegt, egal was
- * rechts oder links waechst. */
+/* DREI SPALTEN, DIE MITTE STEHT FEST. Stand und Ausstieg sind verschieden breit,
+ * und der Schoner-Knopf daneben kommt und geht: mit `space-between` laege die
+ * Mitte zwischen den beiden statt in der Mitte der Flaeche und wanderte mit
+ * ihnen. Ein wandernder Startknopf ist ein Fehlgriff - der erste Tipp auf die
+ * schlafende Wand weckt nur (wall-timer.ts), der Nachtipp an derselben Stelle
+ * muss denselben Knopf treffen. Zwei gleich breite Aussenspalten halten die
+ * Mitte unbewegt. */
 .wall__foot {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
@@ -1053,7 +1125,8 @@
   50%      { opacity: 0.45; }
 }
 
-.wall__timer-presets {
+.wall__timer-presets,
+.wall__timer-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1095,21 +1168,17 @@
 /* Leise da, hell auf Berührung - dieselbe Grammatik wie der Fuß-Knopf daneben,
  * nur schmaler: fünf davon stehen nebeneinander.
  *
- * LEISE HEISST SICHTBAR (Critique 2026-09-23). Hier stand `color: transparent`:
- * fünf klickbare Flächen, von denen im Ruhezustand nichts zu sehen war - und ein
- * Tipp auf die schlafende Wand startete einen Timer, den niemand gewählt hatte.
- * Das ist die Defektklasse, die `.impeccable/critique/ignore.md` als
- * „unsichtbare, klickbare Bänder" führt; Ruhe entsteht durch Kontrast, nicht
- * durch Unsichtbarkeit. Die Beschriftung steht deshalb in Tertiärfarbe da, eine
- * Stufe unter dem Zeichen des Ausstiegs (Sekundär), ohne Kapsel. Dass der erste
- * Tipp auf eine schlafende Wand nur weckt, regelt wall-timer.ts.
+ * LEISE HEISST SICHTBAR (Critique 2026-09-23). Eine transparente Beschriftung
+ * wäre eine unsichtbare, klickbare Fläche - die Defektklasse, die
+ * `.impeccable/critique/ignore.md` als „unsichtbare, klickbare Bänder" führt;
+ * Ruhe entsteht durch Kontrast, nicht durch Unsichtbarkeit. Dass der erste Tipp
+ * auf eine schlafende Wand nur weckt, regelt wall-timer.ts.
  *
- * SEIT R24 EINE KAPSEL IN BODY-GROESSE (Critique G1-Wand-P3-1). Als 15px-Text
- * ohne Rand waren „3 Min" ... „30 Min" aus zwei Metern kaum zu lesen und kaum
- * als Ziel zu erkennen. Jetzt ruht jeder Startknopf als Kapsel mit Haarlinie
- * (`--color-border`, kein gefuellter Grund - die Wand hat genau einen gefuellten
- * Traeger), Body 17, Sekundaertinte; wach steht er auf der Flaeche in der
- * Primaertinte wie bisher. */
+ * EINE KAPSEL IN BODY-GROESSE (R24, Critique G1-Wand-P3-1): als 15px-Text ohne
+ * Rand sind „3 Min" ... „30 Min" aus zwei Metern kaum zu lesen und kaum als Ziel
+ * zu erkennen. Jeder Startknopf ruht als Kapsel mit Haarlinie (`--color-border`,
+ * kein gefuellter Grund - die Wand hat genau einen gefuellten Traeger), Body 17,
+ * Sekundaertinte; wach steht er auf der Flaeche in der Primaertinte. */
 .wall__timer-preset {
   min-height: var(--target-lg);
   min-width: var(--target-lg);

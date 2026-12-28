@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { CLASSIC_SCRIPTS, COPY_LIST, FACADES, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
 import { isStylePart } from '../scripts/build/css-parts.ts';
 import { copiedFiles, sourceFiles } from '../scripts/build/vite-plugins.ts';
-import { withoutHtmlComments } from './source-text.js';
+import { parseHtml, select } from './css-cascade.js';
 import { DIST, distModules } from './dist-build.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -46,20 +46,21 @@ test('kein Eintrag der Kopierliste ist leer, jede Ausnahme gibt es', () => {
 });
 
 /**
- * Gebuendelt UND kopiert mit Grund. Beide Enden geprueft: die Kante gibt es
- * noch (sonst ist die Ausnahme ueberfluessig) und die Datei steht noch im Kopf.
+ * Gebuendelt UND kopiert mit Grund. Beide Enden geprueft: das Modul bringt die
+ * Datei mit (sonst ist die Ausnahme ueberfluessig) und sie steht noch im Kopf.
  */
 const BOTH = [
   {
     file: 'night-hours.js',
-    edge: { from: 'utils/night-hours.ts', spec: "import '../night-hours.js';" },
+    from: 'utils/night-hours.ts',
+    sets: 'yuvomiNightHours',
     why: 'theme-init.js im <head> fragt die Nachtstunden vor dem ersten Bild (klassisch, also kopiert); '
       + 'utils/night-hours.ts importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
       + 'globalThis.yuvomiNightHours auf dasselbe - vor dem Build lief die Datei ebenfalls zweimal, als Skript und als Modul.',
   },
 ];
 
-test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund', () => {
+test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund', async () => {
   // Kopiert und zugleich gebuendelt hiesse sonst: zwei Fassungen desselben
   // Codes unter zwei Adressen, und wer die kopierte laedt, bekommt eine zweite Instanz.
   const bundled = new Set(distModules().filter((m) => m.startsWith('public/')).map((m) => m.slice('public/'.length)));
@@ -68,7 +69,9 @@ test('ein JS-Modul wird gebuendelt, nicht kopiert - ausser mit benanntem Grund',
   assert.deepEqual(both.filter((rel) => !allowed.has(rel)), [], 'diese Dateien liegen gebuendelt UND kopiert in dist/');
   for (const b of BOTH) {
     assert.ok(both.includes(b.file), `${b.file}: nicht mehr beides - Ausnahme streichen`);
-    assert.ok(readFileSync(PUBLIC + b.edge.from, 'utf8').includes(b.edge.spec), `${b.edge.from} importiert ${b.file} nicht mehr so`);
+    assert.equal(Reflect.get(globalThis, b.sets), undefined, `${b.sets} steht schon vor dem Import`);
+    await import(`../public/${b.from}`);
+    assert.ok(Reflect.get(globalThis, b.sets), `${b.from} laedt ${b.file} nicht mehr`);
   }
 });
 
@@ -83,10 +86,10 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   const SERVER_ROUTES = new Set(['/manifest.webmanifest']);
   const copied = new Set(copiedFiles(PUBLIC).map((rel) => `/${rel}`));
   /** @param {string} html */
-  const refsOf = (html) => [...withoutHtmlComments(html).matchAll(/<(link|script)\b([^>]*)>/gi)]
-    .filter((m) => !/type="module"/i.test(m[2]) && !/rel="modulepreload"/i.test(m[2]))
-    .map((m) => m[2].match(/\b(?:href|src)="(\/[^"]*)"/i)?.[1])
-    .filter((url) => url !== undefined);
+  const refsOf = (html) => select(parseHtml(html), 'link, script')
+    .filter((el) => el.getAttribute('type') !== 'module' && el.getAttribute('rel') !== 'modulepreload')
+    .map((el) => String(el.getAttribute('href') ?? el.getAttribute('src') ?? ''))
+    .filter((url) => url.startsWith('/'));
   const refs = [];
   for (const page of ['index.html', 'offline.html']) {
     for (const url of refsOf(readFileSync(PUBLIC + page, 'utf8'))) refs.push({ page, url });
@@ -97,7 +100,8 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   // Gebaut: dieselben Adressen in derselben Reihenfolge - Vite hat keines davon
   // gebuendelt oder gehasht (sonst kaeme die Kaskade aus einer anderen Datei).
   const source = refsOf(readFileSync(PUBLIC + 'index.html', 'utf8'));
-  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/'));
+  // The build adds `?v=<content hash>` (scripts/build/file-versions.ts); the file is the same.
+  const built = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => !url.startsWith('/assets/')).map((url) => url.split('?')[0]);
   assert.deepEqual(built, source, 'dist/index.html laedt andere Blaetter, Icons oder Skripte als die Quelle');
   const hashed = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => url.startsWith('/assets/'));
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
@@ -119,7 +123,7 @@ test('sw.js: genau ein Projekt prueft den Service Worker, mit checkJs und strict
   assert.deepEqual(compilerOptions.lib, ['esnext', 'webworker'], 'tsconfig.sw.json: ein Worker hat kein DOM');
 });
 
-test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
+test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten und Kopierliste', () => {
   /** @param {string} rel */
   const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
   // Das eigene Projekt prueft genau diese Dateien mit checkJs, gegen lib es2015 (die
@@ -139,24 +143,34 @@ test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierl
   const appExclude = json('../public/tsconfig.json').exclude;
   for (const file of CLASSIC_SCRIPTS) {
     assert.ok(appExclude.includes(`./${file}`), `${file}: public/tsconfig.json prueft es ein zweites Mal, gegen esnext`);
-    assert.match(readFileSync(PUBLIC + file, 'utf8'), /^\/\/ @ts-check\n/, `${file}: ohne // @ts-check in der ersten Zeile`);
     assert.ok(COPY_LIST.some((entry) => entry.path === file), `${file}: nicht auf der Kopierliste`);
   }
   // Was die HTML-Seiten klassisch laden, steht auf der Liste - und umgekehrt.
   const loaded = new Set();
   for (const page of ['index.html', 'offline.html', 'browser-too-old.html']) {
-    for (const m of withoutHtmlComments(readFileSync(PUBLIC + page, 'utf8')).matchAll(/<script\b([^>]*)>/gi)) {
-      if (/type="module"/i.test(m[1])) continue;
-      const src = m[1].match(/\bsrc="\/([^"]+)"/i)?.[1];
-      assert.ok(src, `${page}: ein klassisches Skript ohne src: ${m[0]}`);
-      loaded.add(src);
+    for (const el of select(parseHtml(readFileSync(PUBLIC + page, 'utf8')), 'script')) {
+      if (el.getAttribute('type') === 'module') continue;
+      const src = String(el.getAttribute('src') ?? '');
+      assert.ok(src.startsWith('/'), `${page}: ein klassisches Skript ohne src: ${el.textContent.slice(0, 60)}`);
+      loaded.add(src.slice(1));
     }
   }
   assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
     'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
-  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage. Ein
-  // App-Modul in JavaScript liegt hier nicht mehr (Phase 4, R4).
-  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js'];
-  assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
-    'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
+});
+
+// Phase 4, R7 (criterion K12). With allowJs off tsc never opens a .js file. A .ts that takes a name
+// from one gets TS7016, but `import './x.js'` for its side effect stays silent.
+test('public/ is TypeScript: allowJs is off, and exactly eleven .js files stay', () => {
+  const { compilerOptions } = JSON.parse(readFileSync(PUBLIC + 'tsconfig.json', 'utf8'));
+  assert.equal(compilerOptions.allowJs, false, 'public/tsconfig.json: allowJs');
+  assert.equal(compilerOptions.checkJs, undefined, 'public/tsconfig.json: checkJs has nothing to check without allowJs');
+  assert.deepEqual(compilerOptions.lib, ['esnext', 'dom', 'dom.iterable'],
+    'public/tsconfig.json: the page has no worker globals, sw.js has its own project');
+  // Classic scripts and the worker have projects of their own; the facades are the fixed paths of
+  // the third-party contract, test:module-facades holds what they export.
+  const allowed = [...CLASSIC_SCRIPTS, ...FACADES, 'sw.js'];
+  assert.equal(allowed.length, 11, 'the list of .js files under public/ only changes with a reason');
+  assert.deepEqual(files.filter((rel) => /\.(?:js|mjs|cjs|jsx)$/.test(rel)).sort(), allowed.sort(),
+    'a .js file under public/ is not type-checked: write a module as .ts; a classic script belongs in CLASSIC_SCRIPTS');
 });

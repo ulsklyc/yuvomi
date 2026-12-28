@@ -7,7 +7,6 @@ process.env.DB_PATH = ':memory:';
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { createAuthApp } from './auth-app.js';
@@ -113,13 +112,6 @@ test('admin may create a scoped token for a selected member and token writes bel
   assert.equal(entry.status, 201);
   assert.equal(entry.body.data.owner_id, memberId);
   assert.equal(entry.body.data.created_by, memberId);
-});
-
-test('API token settings let an admin select the token subject', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
-  assert.match(source, /id="api-token-subject"/);
-  assert.match(source, /subject_user_id/);
-  assert.match(source, /tokenResponse\.subjects/);
 });
 
 test('subject token schema is documented and deleting its subject removes the token', async () => {

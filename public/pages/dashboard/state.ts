@@ -30,6 +30,8 @@ export interface OverviewEvent {
   end_datetime?: string | null;
   all_day?: boolean | number | null;
   assigned_users?: OverviewMember[] | null;
+  /** On an imported occurrence of a birthday (#4030): whom it names, without assigning them. */
+  birthday_person_ids?: number[];
   source_calendar_name?: string | null;
   cal_name?: string | null;
   icon?: string | null;
@@ -46,6 +48,7 @@ export interface OverviewTask {
   status?: string | null;
   due_date?: string | null;
   due_time?: string | null;
+  is_routine?: number | boolean | null;
   assigned_users?: OverviewMember[] | null;
 }
 
@@ -53,6 +56,9 @@ export interface OverviewTask {
 export interface OverviewMeal {
   id?: number | string | null;
   meal_type: MealType;
+  /** Own start time `HH:MM` and duration (#2676); `null`: the default of the meal type. */
+  start_time?: string | null;
+  duration_minutes?: number | null;
   title: string;
   cook_user_id?: number | null;
   cook_name?: string | null;

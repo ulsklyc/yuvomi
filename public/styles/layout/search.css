@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ── Such-Overlay ── */
 /* Mobile: bildschirmfüllendes Sheet, das von unten einfährt (nativer Pattern
  * für Touch). Am Desktop (≥768px, weiter unten) wird daraus eine zentrierte
@@ -288,9 +288,9 @@
   }
 }
 
-/* Die „Direkt öffnen"-Kacheln des Leerzustands (Critique P1) sind seit R22
- * (D16) entfallen: die leere Palette zeigt „Zuletzt besucht" und „Neu
- * anlegen" als Zeilen in der Bauart der Treffer (shell/router/search-palette.ts, renderSearchHint). */
+/* Die leere Palette zeigt „Zuletzt besucht" und „Neu anlegen" als Zeilen in der
+ * Bauart der Treffer (shell/router/search-palette.ts, renderSearchHint), ohne
+ * eigene Regel hier. */
 
 /* ── Such-Overlay: Desktop-Command-Palette (≥768px) ──
  * Aus dem Mobile-Vollbild-Sheet wird eine zentrierte, oben verankerte Glas-
@@ -347,8 +347,8 @@
     transform: none;
   }
 
-  /* Am Desktop sitzt das Panel frei im Raum — Notch-/Safe-Area-Reserven aus
-   * Kopf, Schließen-Button und Treffer-Boden entfallen. */
+  /* Am Desktop sitzt das Panel frei im Raum: Kopf, Schließen-Button und
+   * Treffer-Boden brauchen keine Notch-/Safe-Area-Reserven. */
   .search-overlay__header {
     padding-top: var(--space-3);
   }

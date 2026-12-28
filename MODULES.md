@@ -52,7 +52,7 @@ Required fields:
 Optional fields:
 
 - `style`: a relative `.css` file loaded only for this module page.
-- `settings.entry`: optional relative `.js` file exporting `render(container, { section, user, query })`.
+- `settings.entry`: optional relative `.js` file exporting `render(container, { section, user, query, app })`.
   It adds a sheet at Settings -> Modules -> your module, even when `menu.show` is false.
   The sheet uses the same icon as the navigation entry, and the module accent. Disabled or errored modules have no sheet.
 - `settings.sections`: required when `settings` is present. A non-empty array containing `mine`,
@@ -106,8 +106,8 @@ sheet's look stays with the app.
 
 The shell calls `render` once per visible declared section, each time with its own container
 inside the matching "For me" or "For the household" block. Personal sections come first.
-`section` is `mine` or `household`; `user` is the current user and `query` contains the URL
-parameters. Render only the content for the supplied section. The block already has an
+`section` is `mine` or `household`; `user` is the current user, `query` contains the URL
+parameters and `app` is described in [Talking To The App](#talking-to-the-app). Render only the content for the supplied section. The block already has an
 `<h2>` title, so headings inside a section start at `<h3>`.
 
 ```js
@@ -150,7 +150,7 @@ export async function render(container, context) {
 }
 ```
 
-`context` carries `user`, `page` and `signal`. `page` is the normalized declaration from your manifest (`composition`, `width`, `navigation`, `responsive`), so a module can branch on it without reading `module.json` a second time. `signal` is an `AbortSignal` the router aborts as soon as the user leaves your page: pass it to every `addEventListener` (`{ signal }`) and clear timers on its `abort` event, and check `signal.aborted` after each `await` before touching the DOM. Without that, a page keeps polling and re-rendering into a container that is no longer on screen.
+`context` carries `user`, `page`, `signal` and `app`. `app` is the way to the app's navigation and its toasts, see [Talking To The App](#talking-to-the-app). `page` is the normalized declaration from your manifest (`composition`, `width`, `navigation`, `responsive`), so a module can branch on it without reading `module.json` a second time. `signal` is an `AbortSignal` the router aborts as soon as the user leaves your page: pass it to every `addEventListener` (`{ signal }`) and clear timers on its `abort` event, and check `signal.aborted` after each `await` before touching the DOM. Without that, a page keeps polling and re-rendering into a container that is no longer on screen.
 
 Modules may import exactly these Yuvomi browser modules, the stable facades: `/api.js`, `/i18n.js`, `/utils/html.js`. The web app ships built (bundled by Vite), and only these paths are stable across releases; every other file under `/utils/` lives inside the bundle under a hashed name and has no address a module can import. For calls to Yuvomi's built-in REST API, prefer `import { api } from '/api.js'`: it prefixes requests with `/api/v1`, sends the current session credentials, handles CSRF tokens, and uses non-cached fetches for user data.
 
@@ -163,6 +163,31 @@ Modules must follow the same frontend security rules as core Yuvomi:
 - Do not use external CDNs.
 - Do not use `innerHTML`.
 - Do not bypass authentication, authorization, CSRF, or CSP.
+
+## Talking To The App
+
+A module moves between pages and shows messages through `app`, which the app hands to each of its entries: the page (`context.app`), a dashboard widget and a settings sheet (`app` in the second argument of `renderWidget()` and `render()`). `app` is frozen and has exactly two functions:
+
+| Function | What it does |
+|----------|--------------|
+| `navigate(path)` | Opens a page of the app without loading the app again, for example `app.navigate('/tasks')` or your own `/m/<module-id>`. Returns a promise. |
+| `showToast(message, type, duration, action)` | Shows a message in the app's one message area, announced to screen readers. `type` is `default`, `success`, `info`, `warning` or `danger`; `duration` is in milliseconds (default 3000); `action` is optional: `{ label, onClick }`, or a function for an "Undo" button. |
+
+```js
+export async function render(container, context) {
+  const app = context.app ?? window.yuvomi;
+  // ...
+  app.showToast(t('extensions.example-module.saved'), 'success');
+}
+```
+
+`context.app` is new in the release that lists it in the CHANGELOG. Before that, the same two functions were only reachable on the global `window.yuvomi`, with the same arguments. The line above works on both, so use it if your module also runs on older versions.
+
+`context.app` belongs to the visit it was handed out for. If a save finishes after the person has moved on, its message does not appear in the module they are in now, and not in yours either if they have come back since: that visit has its own `app`. This holds for `default`, `info` and `success`, with or without an `action`. A `warning` or `danger` message still appears, because it says that something did not happen. `window.yuvomi.showToast` cannot tell and shows every message.
+
+`navigate` and `showToast` stay on `window.yuvomi`, and on its old name `window.oikos`, without an end date. Everything else there is internal to the app, was never documented and is deprecated: `applyTheme`, `clearSession`, `feedbackScope`, `invalidateModuleCounts`, `isModuleDisabled`, `moduleOrder`, `openSearch`, `primeModuleCountsFrom`, `refreshThirdPartyModules`, `replacePageFab`, `restoreThemeColor`, `setDisabledModules`, `setHiddenModules`, `setMobileNavOrder`, `setModuleOrder`, `setThemeColor` and `takeStartPreferences`. Each of them keeps working and logs one warning to the browser console per page load until it is removed in the first minor release on or after 2027-03-30. Two of the needs behind them are already covered: a write through `/api.js` updates the counts in the navigation by itself, and `accent` in `module.json` colors the status bar.
+
+If your module needs something else from the app, [open an issue](https://github.com/ulsklyc/yuvomi/issues) that says what the module does and where it gets stuck. `app` grows by such a need, not in advance.
 
 ## Modules With A Backend Service
 
@@ -223,7 +248,7 @@ Optional `capabilities` block in `module.json` registers your module with the sa
 
 Third-party modules integrate with the same `t('key')` helper as core UI (`import { t } from '/i18n.js'`).
 
-**Supported languages:** the same 27 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). You may ship all of them, a subset, or only your default - the runtime never shows raw i18n keys in shell UI.
+**Supported languages:** the same 28 locales as Yuvomi core (`getSupportedLocales()` / files under `public/locales/`). The file is named after the locale, with its region or script where it has one: `de.json`, `pt.json`, `pt-BR.json`, `zh-Hant.json`. You may ship all of them, some, or only your default - the runtime never shows raw i18n keys in shell UI.
 
 **Ship translation files** under `locales/{locale}.json` in your module folder (for example `locales/de.json`, `locales/en.json`, `locales/ru.json`). Yuvomi scans that folder at module load and exposes metadata on `GET /api/v1/modules`:
 
@@ -272,10 +297,10 @@ Rules:
 - **What a version bump means for you:** new optional fields never require one - an older manifest simply omits them and behaves as before. The number only moves when a field is removed or renamed, and when it does, this Yuvomi keeps reading the older format as well. A guard in `test/test-modules.js` enforces that: it drives a manifest carrying every promised field through the real normaliser, so dropping one turns the suite red rather than turning somebody's widget blank.
 - Permission module key: `ext:<module-id>` (appears in Settings -> Household -> Roles & permissions).
 - Widget id in the dashboard: `<module-id>:<widget-id>` (namespace avoids collisions with core widgets).
-- `capabilities.permissions.module` is required when you declare widgets and/or `api.prefix`.
+- `capabilities.permissions.module` describes the permission row. If you declare widgets and/or `api.prefix` without it, Yuvomi creates the row from the module's `name` and `icon`.
 - `capabilities.api.prefix`, when declared, must be exactly `/api/extensions/<module-id>` (trailing slash optional). Any other prefix - including a core path such as `/api/tasks` - is rejected and the module loads as errored.
 - Widget `id`: starts with a lowercase letter, then lowercase letters, numbers and hyphens, 32 characters at most. `defaultSize` is one of `1x1` to `4x4` (default `1x2`).
-- Widget `entry` must export `renderWidget(container, { size, options, user })`.
+- Widget `entry` must export `renderWidget(container, { size, options, user, app })`.
 - Widgets fetch their own data (typically from your sidecar API). They are not injected into `GET /api/v1/dashboard`.
 - `optionsSchema` supports up to 8 keys (lowercase letters, numbers and underscores). A field's `type` is `boolean`, `number`, `string` or `array` (default `string`); an `enum` array on the field (up to 20 values) turns it into a fixed choice.
 - Widget chrome (header, module seal, empty states) should follow the dashboard widget patterns in `DESIGN.md` ("Der Widget-Kopf") - core renders error/retry chrome for failed loads; your `renderWidget` owns the happy path inside the mount.
@@ -341,7 +366,7 @@ Only the chosen module folder and its subfolders, never the rest of the reposito
 .js .mjs .css .json .svg .png .jpg .jpeg .webp .gif .ico .woff .woff2 .ttf .md .txt .map
 ```
 
-plus files named `LICENSE`, `LICENCE`, `NOTICE` or `README` (any letter case, with no extension or one of those above). Everything else, and every file or folder whose name starts with `.`, is skipped and listed after the install; that is not an error, since a module folder often carries a build script or a CI file. A file the manifest refers to (`entry`, `style`, a widget `entry`) must of course survive that filter. Before the folder is moved into place it passes the same validation the loader runs at startup; a module that would load as errored is not installed, and the page shows the loader's message.
+plus files named `LICENSE`, `LICENCE`, `NOTICE` or `README` (any letter case, with no extension or one of those above). Everything else, and every file or folder whose name starts with `.`, is skipped and listed after the install; that is not an error, since a module folder often carries a build script or a CI file. A file the manifest refers to (`entry`, `style`, `settings.entry`, a widget `entry`) must of course survive that filter. Before the folder is moved into place it passes the same validation the loader runs at startup; a module that would load as errored is not installed, and the page shows the loader's message.
 
 ### Archive limits
 
@@ -397,7 +422,7 @@ Umbrel's package mounts no modules folder at all. The folder inside the containe
 
 ### Who can install
 
-Only an admin, only from a signed-in browser session, and only where the operator has switched the feature on. API tokens (an admin's included) and the MCP endpoint are refused with `403` and `reason: "module_session_required"`, so a leaked token cannot place code in front of the household; with `MODULES_ALLOW_WEB_INSTALL` unset the same routes answer `403 module_web_install_disabled`, in both cases before the body is read. Enabling an installed module needs the browser session as well (see above). Install and delete are CSRF-protected like every other state-changing request, and the two install routes allow 10 requests per 10 minutes per user. The answers that ask back (`409` already installed, `422` several modules) do not count; failed attempts do.
+Only an admin, only from a signed-in browser session, and only where the operator has switched the feature on. API tokens (an admin's included) and the MCP endpoint are refused with `403` and `reason: "module_session_required"`, so a leaked token cannot place code in front of the household; with `MODULES_ALLOW_WEB_INSTALL` unset the same routes answer `403 module_web_install_disabled`, in both cases before the body is read. Enabling an installed module needs the browser session as well (see above). Install and delete are CSRF-protected like every other state-changing request, and the two install routes allow 10 requests per 10 minutes per user. The answers that ask back (`409` already installed, `422` several modules) do not count; failed attempts do. A second limit of 30 requests per 10 minutes counts every answer, those included.
 
 API, for completeness (session only, as above):
 
@@ -437,9 +462,9 @@ Two endpoints help, though they answer at different times:
 
 Compare the operations the module requires - method, path, and the response fields it reads - against that document while building, and again when a Yuvomi release moves. At runtime, where the document is usually out of reach, watch the version instead and read the failure: a `404` or `405` on an endpoint that worked before means the operation moved, and that is the point to degrade rather than retry. Three outcomes cover the realistic cases: run normally; keep stored data, review and export readable while blocking writes; or show a dependency error with a retry control. Refusing a write is better than issuing it against an endpoint whose meaning has changed.
 
-Third-party modules should build on `/api/v1` and the public browser libraries described above; breaking changes to those are called out in the CHANGELOG. Direct database access, private helpers under `server/`, and undocumented response fields sit outside that line and may change in any release without notice.
+Third-party modules should build on `/api/v1` and the public browser libraries described above; breaking changes to those are called out in the CHANGELOG. Direct database access, private helpers under `server/`, undocumented response fields and undocumented globals sit outside that line and may change in any release without notice.
 
-How long that line holds: before an operation under `/api/v1` changes or goes away, it is named as deprecated in the CHANGELOG and keeps working unchanged for at least 90 days after the release that says so - a span of time rather than a number of releases, because releases here are frequent and a module author reads the CHANGELOG on their own schedule. A fix that makes an operation do what its documentation says - storing correctly a value it used to store wrong without an error - is not a change in this sense: the CHANGELOG names it explicitly, but it is not listed as deprecated first. If an `/api/v2` ever ships, `/api/v1` keeps being served for twelve months after it.
+How long that line holds: before an operation under `/api/v1` changes or goes away, it is named as deprecated in the CHANGELOG and keeps working unchanged for at least 90 days after the release that says so - a span of time rather than a number of releases, because releases here are frequent and a module author reads the CHANGELOG on their own schedule. A fix that makes an operation do what its documentation says - storing correctly a value it used to store wrong without an error - is not a change in this sense: the CHANGELOG names it explicitly, but it is not listed as deprecated first. If an `/api/v2` ever ships, `/api/v1` keeps being served for twelve months after it. The same 90 days hold for the two functions of `app`.
 
 ## Docker / Podman
 

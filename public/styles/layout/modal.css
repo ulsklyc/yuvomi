@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Modal-Basis
  *
@@ -108,11 +108,10 @@ dialog.modal-overlay::backdrop {
   overscroll-behavior: contain;
 }
 
-/* Der Grund: ueber die ganze Flaeche des Dialogs (auch sein Polster), unter
- * der Tafel (frueher im Baum, beide positioniert). Er nimmt keinen Zeiger - ein
- * Tipp daneben trifft weiter den Dialog und schliesst ihn wie bisher.
- * Die Einblendung fuellt NICHT: eine gehaltene Animation schluege die
- * Deckkraft aus dem Zug. */
+/* Der Grund: ueber die ganze Flaeche des Dialogs (auch sein Polster), unter der
+ * Tafel (er steht im Baum vor ihr, beide positioniert). Er nimmt keinen Zeiger
+ * - ein Tipp daneben trifft den Dialog und schliesst ihn. Die Einblendung
+ * fuellt NICHT: eine gehaltene Animation schluege die Deckkraft aus dem Zug. */
 .modal-overlay__scrim {
   position: absolute;
   inset: 0;
@@ -136,7 +135,7 @@ dialog.modal-overlay::backdrop {
 
 /* DAS FORMULAR IN DER DETAILSPALTE (Critique R19). Ab der Split-Schwelle legt
  * sich der Bearbeiten-Dialog deckungsgleich auf die Detailspalte
- * (components/modal.js, dockNextModal): dieselbe Flaeche, derselbe Radius,
+ * (components/modal/, dockNextModal): dieselbe Flaeche, derselbe Radius,
  * derselbe leise Schatten wie `.split-view__detail`, und als Grund nur ein
  * Hauch (siehe unten) - man bearbeitet, wo man liest. Es bleibt der Dialog (Fokus, Escape,
  * Ungespeichert-Frage, History-Marker); ein Klick daneben schliesst ihn wie
@@ -282,10 +281,9 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   border-radius: var(--radius-xl);
   border: 1px solid var(--color-border-subtle);
   box-shadow: var(--shadow-lg);
-  /* DIE EINFAHRT STEHT IN glass.css (Abschnitt 18), NICHT HIER. Hier stand
-   * `modal-sheet-in 280ms` und ab 768px `modal-scale-in`: beide verloren immer
-   * gegen `.modal-panel:not(.modal-panel--closing)` dort (hoehere
-   * Spezifitaet, spaetere Datei) - eine zweite Einfahrt, die nie lief. */
+  /* DIE EINFAHRT STEHT IN glass.css (Abschnitt 18), NICHT HIER:
+   * `.modal-panel:not(.modal-panel--closing)` dort gewinnt gegen jede Animation
+   * an dieser Stelle. */
   /* Cursor vom Overlay zurücksetzen */
   cursor: default;
 }
@@ -393,8 +391,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   padding: 0 var(--space-3);
   border-radius: var(--radius-full);
   /* Die Stimme fuehrt (Eine-Stimme-Regel): „Bearbeiten" tut in jedem Modul
-   * dasselbe. Bis 2026-08-10 stand hier der Modulton mit der Begruendung, die
-   * Kopf-Aktion gehoere zum Modul - sie gehoert zur Bedienung. */
+   * dasselbe, die Kopf-Aktion gehoert zur Bedienung, nicht zum Modul. */
   color: var(--color-accent);
   font-size: var(--type-body);
   font-weight: var(--font-weight-medium);
@@ -607,22 +604,17 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
 }
 
 /* EIN FARBWAEHLER (Critique R24, E6; utils/color-picker.ts). Eine Reihe
- * benannter Toene als radiogroup, dahinter "Eigene" fuer den Systemwaehler.
- * Stand bis R24 als `.color-swatch` in calendar.css und in vier Abschriften
- * (waste, notes, budget, Schnellzugriffe) - eine geteilte Form, deren CSS in
- * einem Modul wohnt, ist nur dort eine Form.
- * Die Trefferflaeche ist die Zielgroesse (`--target-base`: 44 am Zeiger,
- * 48 am Finger); `::before` holt sie um den kleineren Swatch herum, ohne die
- * Palette aufzublasen. Kein `overflow` am Swatch: er schnitte das `::before` ab.
+ * benannter Toene als radiogroup, dahinter "Eigene" fuer den Systemwaehler. Die
+ * Trefferflaeche ist die Zielgroesse (`--target-base`: 44 am Zeiger, 48 am
+ * Finger); `::before` holt sie um den kleineren Swatch herum, ohne die Palette
+ * aufzublasen. Kein `overflow` am Swatch: er schnitte das `::before` ab.
  *
- * SWATCH + ABSTAND = TREFFERFLAECHE (R24 S15). Hier stand ein fester
- * Ueberstand von 10px bei 12px/8px Abstand: je zwei Nachbarflaechen
- * ueberlappten, und weil die spaetere oben liegt, traf ein Tipp knapp neben
- * einem Swatch den naechsten. Wirklich treffbar blieben 40x36 (gemessen,
- * elementFromPoint). Jetzt ist der Abstand fest (16px) und der Swatch die
- * Zielgroesse minus Abstand: 28px am Zeiger (wie bisher), 32px am Finger.
- * Die Flaechen stossen aneinander, Zentrumsabstand = Zielgroesse in beiden
- * Achsen, keine Ueberlappung - fuer Reihe, Umbruch und "Eigene". */
+ * SWATCH + ABSTAND = TREFFERFLAECHE (R24 S15). Der Abstand ist fest (16px) und
+ * der Swatch die Zielgroesse minus Abstand: 28px am Zeiger, 32px am Finger. Die
+ * Flaechen stossen aneinander, Zentrumsabstand = Zielgroesse in beiden Achsen,
+ * keine Ueberlappung - fuer Reihe, Umbruch und "Eigene". Ueberlappten sie,
+ * traefe ein Tipp knapp neben einem Swatch den naechsten, weil die spaetere
+ * Flaeche oben liegt. */
 .color-picker {
   --swatch-hit: var(--target-base);
   --swatch-gap: var(--space-4);
@@ -856,8 +848,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-full);
   /* Eine Versionsnummer nennt weder eine Identitaet noch eine Stufe - sie ist
-   * ein Datum in Ziffernform. Hier stand die Stimme zweimal: als 16-%-Flaeche
-   * und als Schrift darauf. Neutral, wie jedes Etikett ohne Aussage. */
+   * ein Datum in Ziffernform. Neutral, wie jedes Etikett ohne Aussage. */
   background: var(--color-fill-well);
   color: var(--color-text-primary);
   font-size: var(--text-xs);
@@ -1347,18 +1338,14 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
     align-items: flex-end;
   }
 
-  /* DER GRIFF SITZT IN DER KOPFZONE, NICHT DARUEBER (Re-Critique 2026-09-27,
-   * P1 #1). Hier stand ein 36px-Polster (`--space-4 + 20px`) fuer einen 44px
-   * hohen Griff-Streifen, und der Griff darin war im hellen Theme Glas-Weiss
-   * auf weisser Tafel: uebrig blieb ein leerer Streifen ueber jedem Dialog,
-   * der wie ein Renderfehler wirkte. Jetzt liegt der Griff (36x5, Apples
-   * Grabber) im oberen Polster des Kopfes: Griff-Oberkante bis Titel-
-   * Oberkante 16px (8px Luft, 5px Griff, der Rest ist die Zentrierung des
-   * Titels neben dem 48px-Schliessen-X). Ein Blatt ohne Kopf behaelt ein
-   * kleines Polster, damit der Griff nicht auf dem Inhalt liegt.
-   * Die Farbe ist ein Token (`--sheet-grabber`): hell die kraeftigere Kante,
-   * dunkel das Glas-Weiss. Die Zugflaeche ist keine Frage der Zeichnung - sie
-   * steht als Griffzone (48px) in utils/sheet-drag.ts. */
+  /* DER GRIFF SITZT IN DER KOPFZONE, NICHT DARUEBER (Re-Critique 2026-09-27, P1
+   * #1). Er liegt (36x5, Apples Grabber) im oberen Polster des Kopfes:
+   * Griff-Oberkante bis Titel-Oberkante 16px (8px Luft, 5px Griff, der Rest ist
+   * die Zentrierung des Titels neben dem 48px-Schliessen-X). Ein Blatt ohne
+   * Kopf behaelt ein kleines Polster, damit der Griff nicht auf dem Inhalt
+   * liegt. Die Farbe ist ein Token (`--sheet-grabber`): hell die kraeftigere
+   * Kante, dunkel das Glas-Weiss. Die Zugflaeche ist keine Frage der Zeichnung
+   * - sie steht als Griffzone (48px) in utils/sheet-drag.ts. */
   .modal-panel {
     padding-top: 0;
     /* Rueckfedern nach einem Zug (utils/sheet-drag.ts schreibt `translate`,
@@ -1406,7 +1393,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
  * und verschwand dann hart. glass.css nimmt seine Einfahrt inzwischen selbst
  * zurueck (`:not(.modal-panel--closing)`), und diese Regel gewinnt zusaetzlich
  * aus eigener Kraft - ein Ausgang, der an der Ladereihenfolge haengt, ist
- * keiner. Guard: test-motion.js rechnet die Kaskade fuer beide Breiten nach.
+ * keiner. Guard: test:motion-computed rechnet die Kaskade fuer beide Breiten nach.
  *
  * Mobil faellt das Blatt 24px (derselbe Hub wie die Einfahrt) und blendet aus.
  * Nach einer Wischgeste startet es dort, wohin der Finger es gezogen hat: der

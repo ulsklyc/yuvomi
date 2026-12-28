@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * FAB Speed-Dial
  *
@@ -16,10 +16,9 @@
  * um beim Scrollen nicht die halbe rechte Seite abzufangen. */
 .fab-actions {
   position: absolute;
-  /* LOGISCHE Kanten, nicht `right`. Hier stand `right: 0`, waehrend der Knopf
-   * selbst seit PR #719 auf der logischen Achse sitzt: in `ar` und `fa` steht er
-   * am linken Kapselende, seine Aktionsliste haette sich aber weiter rechts
-   * ausgerichtet. Dieselbe Falle, nur eine Ebene tiefer. */
+  /* LOGISCHE Kanten, nicht `right`: der Knopf selbst sitzt auf der logischen
+   * Achse, in `ar` und `fa` steht er am linken Kapselende, und seine
+   * Aktionsliste richtet sich an derselben Kante aus. */
   inset-block-end: calc(100% + var(--space-3));
   inset-inline-end: 0;
   display: flex;
@@ -47,7 +46,7 @@
  * 45 Grad (gemessen `matrix(0.707, 0.707, ...)`, Bounding-Box 92x92 statt
  * 92x40). Am runden FAB sieht die Icon-Drehung aus wie die alte - ein Kreis
  * in einer Farbe hat keine Lage -, nur der Schatten wandert nicht mehr mit.
- * Guard in test-motion.js: keine Drehung auf einem Knoten, der Text trägt. */
+ * Guard in test:motion-computed: keine Drehung auf einem Knoten, der Text trägt. */
 .page-fab[aria-expanded="true"] > svg,
 .page-fab[aria-expanded="true"] > i {
   transform: rotate(45deg);
@@ -491,11 +490,10 @@
   box-shadow: var(--glass-shadow-lg), var(--glass-inset-elevated);
 }
 
-/* Der Schritt in der stehenden Karte (dashboard.js, showOnboarding): er traegt
- * die Spalte, die frueher die Karte selbst trug, und wechselt ueber
- * swapContent(). Seine Mindesthoehe ist die des hoechsten Schritts (gemessen);
- * der Text nimmt den Rest, damit Punkte und Knoepfe ueber alle Schritte an
- * derselben Stelle stehen. */
+/* Der Schritt in der stehenden Karte (showOnboarding): er traegt die Spalte und
+ * wechselt ueber swapContent(). Seine Mindesthoehe ist die des hoechsten
+ * Schritts (gemessen); der Text nimmt den Rest, damit Punkte und Knoepfe ueber
+ * alle Schritte an derselben Stelle stehen. */
 .onboarding-step {
   display: flex;
   flex-direction: column;

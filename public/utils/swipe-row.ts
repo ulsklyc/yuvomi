@@ -19,6 +19,7 @@ import { vibrate } from '/utils/tactile.ts';
 import { durationToken } from '/utils/motion-tokens.ts';
 import { releaseVelocity, SHEET_FLICK_PX_PER_MS } from '/utils/sheet-drag.ts';
 import { t } from '/i18n.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type SwipeSide = {
   reveal: string;
@@ -113,7 +114,7 @@ function noticeSwappedSides(): void {
     if (localStorage.getItem(SWIPE_SWAP_KEY)) return;
     localStorage.setItem(SWIPE_SWAP_KEY, '1');
   } catch { return; }
-  window.yuvomi?.showToast(t('common.swipeSidesSwapped'), 'default', 6000);
+  showToast(t('common.swipeSidesSwapped'), 'default', 6000);
 }
 
 /**

@@ -666,6 +666,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -728,6 +729,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -778,6 +780,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -828,6 +831,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -878,6 +882,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -1013,6 +1018,8 @@
         "cook_user_id": null,
         "cook_name": null,
         "cook_color": null,
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": null,
         "recipe_has_own_image": 0
       },
@@ -1025,6 +1032,8 @@
         "cook_user_id": 2,
         "cook_name": "member",
         "cook_color": "#059669",
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": 0,
         "recipe_has_own_image": 0
       }
@@ -1042,6 +1051,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null

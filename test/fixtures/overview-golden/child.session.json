@@ -8,6 +8,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null
@@ -582,6 +583,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -644,6 +646,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -694,6 +697,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -744,6 +748,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -794,6 +799,7 @@
         "rotation_last_user": null,
         "rotation_last_position": null,
         "external_rrule": null,
+        "is_routine": 0,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -824,6 +830,8 @@
         "recipe_id": null,
         "recurrence_template_id": null,
         "cook_user_id": null,
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": null,
         "recipe_image_version": null,
         "recipe_has_own_image": 0,
@@ -843,6 +851,8 @@
         "recipe_id": 1,
         "recurrence_template_id": null,
         "cook_user_id": 2,
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": 0,
         "recipe_image_version": null,
         "recipe_has_own_image": 0,

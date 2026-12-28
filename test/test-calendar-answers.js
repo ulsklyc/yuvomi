@@ -86,6 +86,7 @@ setConfig('household_timezone', 'Europe/Berlin');
 setConfig('holiday_country', 'DE');
 setConfig('holiday_subdivision', 'DE-BY');
 setConfig('holiday_show_public', '1');
+database().prepare("INSERT INTO google_calendar_selection (calendar_id, name, enabled) VALUES ('fam@group.calendar.google.com', 'Fam', 1)").run();
 database().prepare("INSERT INTO holiday_cache (country, subdivision, year, type, start_date, end_date, name) VALUES ('DE', NULL, 2026, 'public', '2026-12-25', '2026-12-25', 'Weihnachten')").run();
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-18T12:00:00Z') });
 
@@ -800,7 +801,7 @@ const STEPS = [
   ['upcoming fraction', 'GET', `${C}/upcoming?limit=1.5`, NO_BODY],
   ['upcoming empty', 'GET', `${C}/upcoming?limit=`, NO_BODY],
   ['search', 'GET', `${C}/search?q=Training`, NO_BODY],
-  ['search part', 'GET', `${C}/search?q=zahn`, NO_BODY],
+  ['search part', 'GET', `${C}/search?q=train`, NO_BODY],
   ['search mem private', 'GET', `${C}/search?q=Geheim`, NO_BODY, { actor: 'mem' }],
   ['search other private', 'GET', `${C}/search?q=Geheim`, NO_BODY, { actor: 'other' }],
   ['search display', 'GET', `${C}/search?q=Training`, NO_BODY, { actor: 'display' }],

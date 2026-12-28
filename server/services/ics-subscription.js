@@ -7,6 +7,7 @@
  *                  server/utils/http.js (node-nativer Safe-HTTP-Client)
  */
 
+import { parseRRule } from './recurrence.js';
 import { localCalendarIdSql, defaultCalendarId, validateCalendarId, importedEventColor } from './local-calendars.js';
 
 import { runDbJob } from '../utils/db-job.ts';
@@ -14,6 +15,7 @@ import dns from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createLogger } from '../logger.js';
 import { withTx } from '../db/tx.ts';
+import { carrySeriesComments } from './event-comments.ts';
 import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assignment.js';
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
@@ -277,12 +279,13 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
             )
     `);
 
-    const deleteStale = database.prepare(`
-      DELETE FROM calendar_events
+    const staleWhere = `
       WHERE subscription_id = ?
         AND external_calendar_id NOT IN (SELECT value FROM json_each(?))
         AND user_modified = 0
-    `);
+    `;
+    const selectStale = database.prepare(`SELECT id FROM calendar_events ${staleWhere}`);
+    const deleteStale = database.prepare(`DELETE FROM calendar_events ${staleWhere}`);
 
     // Zählt, was den lokalen Stand wirklich verändert hat. Gesehen ist nicht
     // geändert: ein Abo mit 200 Terminen liefert bei jedem Lauf 200 Events,
@@ -331,7 +334,11 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
           }
         } catch (err) { log.error(`Upsert UID ${ev.uid}: ${err.message}`); }
       }
-      changedEvents += deleteStale.run(sub.id, JSON.stringify([...seenUids])).changes;
+      const staleArgs = [sub.id, JSON.stringify([...seenUids])];
+      // Comments belong to the series, and the window drops single occurrences of it.
+      const stale = /** @type {{ id: number }[]} */ (selectStale.all(...staleArgs));
+      carrySeriesComments(database, stale.map((row) => row.id));
+      changedEvents += deleteStale.run(...staleArgs).changes;
 
       // #459, #1897: neu importierte Termine den Standard-Personen zuweisen.
       const defaultAssignees = readDefaultAssignees(database, 'subscription', sub.id);
@@ -405,6 +412,14 @@ function getOne(database, subId) {
   return sub ? withAssignees(database, sub) : undefined;
 }
 
+/**
+ * Who has this subscription in the list (getAll): its owner, and everybody when it is shared.
+ * @param {any} sub @param {any} userId
+ */
+function isKnownTo(sub, userId) {
+  return Boolean(sub.shared) || Number(sub.created_by) === Number(userId);
+}
+
 /** @param {Connection} database */
 function getAll(database, userId) {
   const sets = readAllDefaultAssignees(database, 'subscription');
@@ -415,9 +430,9 @@ function getAll(database, userId) {
 
 /**
  * Reduziert eine ICS-RRULE auf das lokal unterstützte Subset
- * (FREQ / INTERVAL / BYDAY / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
+ * (FREQ / INTERVAL / BYDAY, monatlich auch mit Ordnungszahl / UNTIL / COUNT) und gibt sie ohne "RRULE:"-Präfix
  * zurück – passend zum rrule()-Validator und zur Recurrence-Engine. Nicht
- * abbildbare Regeln (BYMONTHDAY, Ordinal-BYDAY …) ergeben null → Einzeltermin.
+ * abbildbare Angaben (BYMONTHDAY ausser -1, andere Ordinalzahlen …) fallen weg.
  * COUNT begrenzt endliche Serien; ohne Erhalt würde aus einer 10-fachen
  * Wiederholung eine unendliche Serie (#513). COUNT und UNTIL schließen sich
  * laut RFC 5545 aus – bei beidem gewinnt COUNT (die konkrete Anzahl).
@@ -436,7 +451,12 @@ function toLocalRRule(raw) {
   let rule = `FREQ=${freq}`;
   const interval = parseInt(parts.INTERVAL ?? '1', 10);
   if (Number.isInteger(interval) && interval > 1 && interval < 100) rule += `;INTERVAL=${interval}`;
-  if (parts.BYDAY) {
+  // Monatlich am n-ten Wochentag (#2876), auch als BYDAY + BYSETPOS geschrieben:
+  // gelesen wird mit derselben Funktion, die spaeter rechnet.
+  const nth = parseRRule(body.toUpperCase())?.bydayOrdinal;
+  if (nth) {
+    rule += `;BYDAY=${nth.ordinal}${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][nth.weekday]}`;
+  } else if (parts.BYDAY) {
     const days = parts.BYDAY.split(',')
       .map((d) => d.trim())
       .filter((d) => /^(MO|TU|WE|TH|FR|SA|SU)$/.test(d));
@@ -447,10 +467,13 @@ function toLocalRRule(raw) {
   // seit "am letzten Tag des Monats" darstellbar ist, gehoert es dazu. Ohne
   // diese Zeile kaeme eine importierte Monatsletzten-Serie als blosses
   // `FREQ=MONTHLY` an und liefe danach auf dem Tag ihres Startdatums.
+  // Beside a weekday the two limit each other (RFC 5545), and that is how the engine computes them:
+  // "the last Friday, where it is the last day of the month". Dropping one would add dates (#3921).
   if (freq === 'MONTHLY' && String(parts.BYMONTHDAY ?? '').trim() === '-1') rule += ';BYMONTHDAY=-1';
   const count = parts.COUNT ? parseInt(parts.COUNT, 10) : null;
   if (Number.isInteger(count) && count > 0) {
-    rule += `;COUNT=${count}`;
+    // The validator takes four digits; a longer count would leave a rule that cannot be cut (#3921).
+    rule += `;COUNT=${Math.min(Number(count), 9999)}`;
   } else if (parts.UNTIL) {
     const m = /^(\d{8})(T\d{6}Z)?/.exec(parts.UNTIL);
     if (m) rule += `;UNTIL=${m[1]}${m[2] || ''}`;
@@ -676,8 +699,10 @@ async function create(database, userId, { name, url, color, shared, default_assi
 /** @param {Connection} database */
 function update(database, userId, subId, fields, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return null;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return null;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
+  // Only the owner shares a private one: shared, its address is shown to the administrators.
+  if (fields.shared && !isKnownTo(sub, userId)) throw new Error('Not authorized.');
   const name   = fields.name   !== undefined ? fields.name   : sub.name;
   const color  = fields.color  !== undefined ? fields.color  : sub.color;
   const shared = fields.shared !== undefined ? (fields.shared ? 1 : 0) : sub.shared;
@@ -694,10 +719,10 @@ function update(database, userId, subId, fields, isAdmin) {
 /** @param {Connection} database */
 function remove(database, userId, subId, isAdmin) {
   const sub = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-  if (!sub) return false;
+  if (!sub || (!isAdmin && !isKnownTo(sub, userId))) return false;
   if (!isAdmin && sub.created_by !== userId) throw new Error('Not authorized.');
   database.prepare('DELETE FROM ics_subscriptions WHERE id = ?').run(subId);
   return true;
 }
 
-export { sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };
+export { isKnownTo, sync, getAll, getOne, create, update, remove, importToLocal, ImportRefusedAfterFeed, toLocalRRule, fetchAndParse, normalizeUrl, checkSSRF, isPrivateNetworkAllowed };

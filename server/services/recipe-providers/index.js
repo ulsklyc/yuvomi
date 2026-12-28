@@ -13,19 +13,26 @@
  *                                                     id  = stabiler Provider-Schlüssel (Upsert-Key,
  *                                                           überlebt Umbenennungen)
  *                                                     ref = Schlüssel für den Detail-Abruf via getRecipe()
- *          async getRecipe(ref)                   -> { id, updatedAt, slug, title, notes, preparation, hasImage, servings,
- *                                                       ingredients: [{ name, quantity, category }] }
+ *          async getRecipe(ref)                   -> { id, updatedAt, slug, title, notes, preparation, hasImage, servings, nutrition?,
+ *                                                       ingredients: [{ name, quantity, category, label?, groupTitle? }] }
  *                                                     slug: opak, adapterdefiniert, wird in
  *                                                     recipes.provider_slug persistiert, damit
  *                                                     recipeUrl()/fetchThumbnail() ohne erneuten
  *                                                     Detail-Abruf rekonstruieren können
  *                                                     notes, preparation: Klartext (./markup-text.js), servings:
  *                                                     ganze Zahl 1-99 oder null
+ *                                                     nutrition: alle NUTRIENT_KEYS je Portion, Zahl oder
+ *                                                     null (leert); fehlt das Ganze oder ist es null,
+ *                                                     bleibt der letzte bekannte Stand (#1329)
+ *                                                     groupTitle: die Gruppe, die mit dieser Zutat
+ *                                                     beginnt (#2822)
  *          recipeUrl(linkContext, { id, slug })   -> string | null   (Deep-Link zum Quell-Rezept)
  *          async fetchThumbnail({ id, slug })     -> { buffer: Buffer, mime: string }
  *          mirrorFormat (optional, Zahl)          Stand der getRecipe()-Abbildung; hochzaehlen
  *                                                     holt Bestandsrezepte einmal neu (#2363,
  *                                                     recipe-provider-sync.js#syncStamp)
+ *          matchesLabels (optional, boolean)      getRecipe() liefert je Zutat `label`; der Sync
+ *                                                     gleicht es mit den Einkaufskategorien ab (#3790)
  *
  *        `recipeUrl`/`fetchThumbnail` nehmen ein { id, slug }-Objekt statt zweier
  *        positionaler Argumente an, weil jeder Adapter sich das Feld greift, das
