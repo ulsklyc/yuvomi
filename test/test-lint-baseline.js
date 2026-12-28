@@ -541,7 +541,8 @@ test('every tag is a rule of its own; server/ switches on the sender, rights, li
     const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k] ?? []).slice(1);
     return list.map((s) => s.message.split(':')[0]);
   }));
-  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  assert.deepEqual(top.filter((k) => CONFIG.rules[k].length === 1).sort(), ['yv/tx-async-fn', 'yv/tx-await-inside'], 'the rules written as code (#2686)');
   const server = overrideFor('server/**');
   assert.ok(server);
   const serverKeys = Object.keys(server.rules);

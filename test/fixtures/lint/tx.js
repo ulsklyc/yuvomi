@@ -27,7 +27,7 @@ const nested = () => { const g = async () => { await 5; }; return g(); };
 const plain = () => db.prepare('x').run();
 db.transaction(declared);                                                          // tx-async, a declaration
 withTx(db, stored);                                                                // tx-async, a constant
-withTx(db, alias, { immediate: true });                                            // tx-async, over an alias
+withTx(db, alias);                                                                 // tx-async, over an alias
 db.transaction(nested);                                                            // tx-await, by name
 withTx(db, plain);                                                                 // allowed
 (function (/** @type {Function} */ stored) { withTx(db, stored); })(plain);        // allowed: a parameter of the same name
