@@ -17,8 +17,10 @@
  *        stehen: die naechste Abfrage sieht die Bewegung und laedt.
  *
  *        Eine Antwort, die eine KLEINERE Nummer traegt als die Marke, ist eine
- *        ueberholte - sie war unterwegs, als die Quittung die Marke vorrueckte.
- *        Sie bewegt nichts. Nummern steigen nur.
+ *        ueberholte, WENN eine Quittung oder ein geladener Stand die Marke
+ *        rueckte, waehrend sie unterwegs war. Sie bewegt dann nichts. Sonst
+ *        steht auf dem Server ein aelterer Stand (eine eingespielte Sicherung,
+ *        #3945): das ist eine Bewegung, und die Marke folgt ihr nach unten.
  *
  *        `hold()` sagt dem Feed, welchen Stand die Seite fuer eine Liste
  *        GELADEN hat (die Artikel-Antwort traegt ihre Laufnummer). Die Marke
@@ -87,6 +89,8 @@ export function startLiveFeed<K extends LiveFeedKey = number>({
   /** Quittungen und Staende, die vor der ersten Antwort kamen - in Reihenfolge. */
   let pending: Array<() => void> = [];
   let inFlight: Promise<void> | null = null;
+  /** Marken, die seit dem Start der laufenden Abfrage gesetzt wurden. */
+  const setMeanwhile = new Set<LiveFeedKey>();
   let stopped = signal?.aborted ?? false;
 
   const apply = (rows: object[]) => {
@@ -114,7 +118,10 @@ export function startLiveFeed<K extends LiveFeedKey = number>({
       const before = seen.get(listId);
       if (before === undefined) moved.add(listId);            // neue Liste
       else if (version > before) moved.add(listId);           // bewegt
-      else if (version < before) fresh.set(listId, before);   // ueberholte Antwort: die Marke bleibt
+      else if (version < before) {
+        if (setMeanwhile.has(listId)) fresh.set(listId, before); // ueberholte Antwort: die Marke bleibt
+        else moved.add(listId);                                  // aelterer Stand auf dem Server (#3945)
+      }
     }
     for (const listId of seen.keys()) {
       if (!fresh.has(listId)) moved.add(listId);              // Liste weg
@@ -126,6 +133,7 @@ export function startLiveFeed<K extends LiveFeedKey = number>({
   const poll = () => {
     if (stopped) return Promise.resolve();
     if (inFlight) return inFlight;
+    setMeanwhile.clear();
     inFlight = Promise.resolve()
       .then(fetchVersions)
       .then((rows) => { if (!stopped) apply(rows); })
@@ -139,13 +147,14 @@ export function startLiveFeed<K extends LiveFeedKey = number>({
     const { [keyField]: key, before, after } = change;
     if (!isKey(key) || !Number.isInteger(after)) return;
     if (!seen) { pending.push(() => acknowledge(change)); return; }
-    if (seen.get(key) === before) seen.set(key, after as number);
+    if (seen.get(key) === before) { seen.set(key, after as number); setMeanwhile.add(key); }
   };
 
   const hold = (listId: unknown, version: unknown) => {
     if (!isKey(listId) || !Number.isInteger(version)) return;
     if (!seen) { pending.push(() => hold(listId, version)); return; }
     seen.set(listId, version as number);
+    setMeanwhile.add(listId);
   };
 
   const timer = stopped ? null : schedule(() => { if (!isHidden()) poll(); }, intervalMs);

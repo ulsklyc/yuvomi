@@ -31,9 +31,14 @@ let pending = false;
 
 /**
  * Only the latest request writes, on success and on failure (#3841): a range
- * or a filter chosen meanwhile wins over a slower answer. True for that one.
+ * or a filter chosen meanwhile wins over a slower answer. `current` for that one.
+ *
+ * `keepOnFailure`: nobody asked for this load (#2994). A failure or a copy out of the
+ * offline cache leaves the numbers as they are, and a request still out is not
+ * overtaken. `ok` is false then: ask again later.
  */
-export async function loadStats(): Promise<boolean> {
+export async function loadStats({ keepOnFailure = false } = {}): Promise<{ current: boolean; ok: boolean }> {
+  if (keepOnFailure && pending) return { current: false, ok: false };
   const seq = ++latest;
   pending = true;
   const params = statsQuery();
@@ -41,17 +46,19 @@ export async function loadStats(): Promise<boolean> {
   let stats: typeof state.history.stats = null;
   let error: unknown = null;
   try {
-    const res = await api.get(`/tasks/stats?${params}`);
+    const { data: res, fromCache } = await api.getWithSource(`/tasks/stats?${params}`);
+    if (keepOnFailure && fromCache) throw new Error('offline copy');
     if (res.data?.counts) stats = res.data;
   } catch (err) {
     console.error('[Tasks] statistics failed to load:', err);
     error = err;
   }
-  if (seq !== latest) return false;
+  if (seq !== latest) return { current: false, ok: true };
   pending = false;
+  if (error && keepOnFailure) return { current: false, ok: false };
   state.history.stats = stats;
   state.history.statsError = error;
-  return true;
+  return { current: true, ok: !error };
 }
 
 function renderChart(days: Array<{ date: string; count: number }>): Markup {
@@ -140,7 +147,7 @@ export function redrawStats(root: HTMLElement): void {
 export function wireStats(root: HTMLElement): void {
   const reload = async () => {
     // Another view may have taken the list element while the answer was on its way.
-    if (await loadStats() && state.viewMode === 'history') redrawStats(root);
+    if ((await loadStats()).current && state.viewMode === 'history') redrawStats(root);
   };
   root.querySelectorAll<HTMLElement>('[data-stats-days]').forEach((btn) => {
     btn.addEventListener('click', () => {
