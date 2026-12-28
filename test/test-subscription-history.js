@@ -65,7 +65,7 @@ async function create(/** @type {Record<string, unknown>} */ fields = {}) {
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return res.body.data;
 }
-const RANGE = { from: '2025-01-01', to: '2025-04-30', amount: 23.99 };
+const RANGE = { from: '2025-01-01', to: '2025-04-30', amount: 23.99, currency: 'EUR' };
 const preview = (/** @type {number} */ id, /** @type {object} */ range = {}) => call('POST', `/${id}/history/preview`, { ...RANGE, ...range });
 /** What the dialog sends: the preview, every row paid unless `choose` says otherwise. */
 async function payload(/** @type {number} */ id, /** @type {object} */ range = {}, /** @type {Record<string, string>} */ choose = {}) {
@@ -214,6 +214,18 @@ test('the request only chooses per row: another date, a missing one or another c
   assert.equal(past().length, 0);
 });
 
+test('a price entered in a currency the subscription no longer has is refused before anything is converted', async () => {
+  const { id } = await create();
+  let asked = 0;
+  _setRatesForTest(async () => { asked += 1; return { rates: { USD: 0.5, EUR: 1 }, source: 'test', fetchedAt: null }; });
+  db.prepare("UPDATE budget_subscriptions SET currency = 'USD' WHERE id = ?").run(id);
+  const res = await preview(id, { amount: 10 });
+  assert.deepEqual([res.status, res.body.reason, asked], [409, 'subscriptions_history_changed', 0], '10 EUR are not 10 USD');
+  assert.equal((await preview(id, { amount: 10, currency: 'USD' })).status, 200);
+  const { currency: _left, ...bare } = RANGE;
+  assert.equal((await call('POST', `/${id}/history/preview`, bare)).status, 400, 'a price without its currency says nothing');
+});
+
 test('only the past of the household, and a range it can hold', async () => {
   const { id } = await create({ billing_cycle: 'daily', next_payment_date: '2030-01-01' });
   const today = todayKey(db);
@@ -293,14 +305,15 @@ test('a private subscription gives private entries of its owner; a second member
 
 test('another currency: converted with the current rate, and never without one', async () => {
   const { id } = await create({ currency: 'USD' });
+  const usd = { currency: 'USD' };
   _setRatesForTest(async () => ({ rates: {}, source: 'none', fetchedAt: null }));
-  const none = await preview(id);
+  const none = await preview(id, usd);
   assert.equal(none.status, 409);
   assert.equal(none.body.reason, 'subscriptions_no_exchange_rate');
   _setRatesForTest(async () => ({ rates: { USD: 0.5, EUR: 1 }, source: 'test', fetchedAt: null }));
-  const res = await preview(id, { amount: 10 });
+  const res = await preview(id, { ...usd, amount: 10 });
   assert.deepEqual([res.body.data.amount, res.body.data.currency, res.body.data.booking_currency], [5, 'USD', 'EUR']);
-  assert.equal((await add(id, { amount: 10 })).body.data.created, 4);
+  assert.equal((await add(id, { ...usd, amount: 10 })).body.data.created, 4);
   assert.ok(entries().filter((e) => e.date < '2029-01-01').every((e) => e.amount === -5 && e.title === 'Radio (USD)'));
 });
 

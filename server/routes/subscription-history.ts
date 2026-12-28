@@ -32,7 +32,7 @@ type Request = ActingRequest & {
   params: { id: string };
   body: {
     from: string; to: string; amount: number;
-    currency?: string; booking_currency?: string; account_id?: number | null;
+    currency: string; booking_currency?: string; account_id?: number | null;
     rows?: { date: string; status: 'paid' | 'pending' | 'skip' }[];
   };
 };
@@ -57,6 +57,8 @@ function historyContext(req: Request, res: Response, rates: Rates | null): Conte
     res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
     return null;
   }
+  // The price was typed in this currency; read in another one it would be another price.
+  if (req.body.currency !== row.currency) { changed(res); return null; }
   const { from, to } = req.body;
   const price = Number(req.body.amount);
   try { parseDateKey(from); parseDateKey(to); } catch { res.status(400).json({ error: 'Date is invalid.', code: 400 }); return null; }
@@ -120,8 +122,7 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   if (!context) return;
   // Bis hierher nach dem letzten await nichts: pruefen und schreiben in einem Schritt.
   const { row, currency, amount, list } = context;
-  if (req.body.currency !== row.currency || req.body.booking_currency !== currency
-    || req.body.account_id !== bookingAccountId(row)) return changed(res);
+  if (req.body.booking_currency !== currency || req.body.account_id !== bookingAccountId(row)) return changed(res);
   const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice.status]));
   const dates = new Set(list.map((item) => item.date));
   if (choices.size !== (req.body.rows ?? []).length || [...choices.keys()].some((date) => !dates.has(date))

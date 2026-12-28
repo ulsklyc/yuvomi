@@ -206,3 +206,88 @@ test('Earlier payments: the dialog follows a save, but not one whose form is no 
   assert.deepEqual(await save(), ['subscriptions.historyTitle']);
   assert.deepEqual(await save(true), [], 'the other dialog keeps what was typed into it');
 });
+
+/** The dialog of the earlier payments on a page of its own; `answer` is the server. */
+async function historyDialog(/** @type {any} */ entry, /** @type {(path: string, body?: any) => any} */ answer, /** @type {(dialog: any) => Promise<void>} */ fn) {
+  const { stage, settle } = await import('./overview-harness/stage.js');
+  const { openEarlierPaymentsDialog } = await import('../public/pages/subscriptions/dialogs/earlier-payments.ts');
+  const before = { api: g.__apiStub, close: g.__closeModal, locale: g.__formatLocale };
+  const s = stage({ yuvomi: { showToast: (/** @type {string} */ text) => { toasts.push(text); return true; } } });
+  /** @type {any[]} */
+  const panels = [];
+  /** @type {any[]} */
+  const sent = [];
+  toasts.length = 0;
+  g.__formatLocale = 'de-DE';
+  g.__modalContextId = () => `dialog-${panels.length}`;
+  g.__closeModal = () => true;
+  g.__openModal = (/** @type {any} */ opts) => {
+    const panel = s.doc.createElement('div');
+    s.doc.body.append(panel);
+    panels.push(panel);
+    opts.mount(panel);
+    opts.onSave(panel);
+  };
+  g.__apiStub = {
+    get: async (/** @type {string} */ path) => answer(path),
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { sent.push([path.split('/').at(-1), body]); return answer(path, body); },
+  };
+  try {
+    openEarlierPaymentsDialog(entry);
+    await fn({
+      panels, sent,
+      at: (/** @type {string} */ name) => panels.at(-1).querySelector(`#subscription-history-${name}`),
+      /** @param {string} name @param {string} type */
+      async fire(name, type) { panels.at(-1).querySelector(`#subscription-history-${name}`).dispatchEvent({ type, bubbles: true, preventDefault() {} }); await settle(20); },
+    });
+  } finally {
+    g.__apiStub = before.api;
+    g.__closeModal = before.close;
+    g.__formatLocale = before.locale;
+    delete g.__openModal;
+    delete g.__modalContextId;
+    s.restore();
+  }
+}
+const previewOf = (/** @type {any} */ extra = {}) => ({ data: {
+  account_id: null, rows: [{ date: '2025-01-15', status: 'new' }], amount: 1.234, currency: 'KWD', booking_currency: 'KWD',
+  account_archived: false, remaining: null, completed: false, next_payment_date: '2030-01-15', ...extra,
+} });
+
+test('Earlier payments: the next period starts with a price the field accepts, in the notation of the region', async () => {
+  const entry = subscription({ amount: 1.234, currency: 'KWD', next_payment_date: '2030-01-15' });
+  const answer = (/** @type {string} */ path) => (path.endsWith('/preview') ? previewOf()
+    : path.endsWith('/history') ? { data: { created: 1, subscription: entry } } : { data: { subscriptions: [entry] } });
+  await historyDialog(entry, answer, async ({ at, fire, sent }) => {
+    assert.equal(at('price').value, '1,234');
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-01-31';
+    await fire('form', 'submit');
+    await fire('add', 'click');
+    assert.equal(at('from').value, '2025-02-01', 'the next period is open');
+    assert.equal(at('price').value, '1,234');
+    await fire('form', 'submit');
+    assert.deepEqual(sent.map((/** @type {any[]} */ entry) => entry[0]), ['preview', 'history', 'preview'], 'and it can be previewed as it stands');
+  });
+});
+
+test('Earlier payments: a price of another currency is sent with it, and a changed one starts the dialog again', async () => {
+  const old = subscription({ amount: 10, next_payment_date: '2030-01-15' });
+  const now = { ...old, amount: 12, currency: 'USD' };
+  const answer = (/** @type {string} */ path, /** @type {any} */ body) => {
+    if (!path.endsWith('/preview')) return { data: { subscriptions: [now] } };
+    if (body.currency !== 'USD') throw Object.assign(new Error('changed'), { status: 409, data: { reason: 'subscriptions_history_changed' } });
+    return previewOf({ amount: 12, currency: 'USD', booking_currency: 'USD' });
+  };
+  await historyDialog(old, answer, async ({ at, fire, sent, panels }) => {
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-01-31';
+    await fire('form', 'submit');
+    assert.equal(sent[0][1].currency, 'EUR', 'the currency the price was entered in');
+    assert.deepEqual([panels.length, toasts], [2, ['subscriptions.errorHistoryChanged']], 'a new form, and why');
+    assert.deepEqual([at('from').value, at('to').value, at('price').value], ['2025-01-01', '2025-01-31', '12,00'], 'the range stays, the price is the one of the new currency');
+    assert.match(String(panels[1].innerHTML), /historyPrice\{[^}]*USD/);
+    await fire('form', 'submit');
+    assert.equal(sent.at(-1)[1].currency, 'USD');
+  });
+});
