@@ -432,7 +432,7 @@ keep their own tables.
 
 API: `GET/POST /api/v1/calendar/{id}/comments`, `PATCH/DELETE /api/v1/calendar/{id}/comments/{commentId}`.
 Rights, mentions and undo as for task comments; who may see the event may read them. A recurring event
-has one thread for the series. Nothing is written to a synced calendar. A synced event that is deleted
+has one thread for the series; at CalDAV and iCloud the rows of one object share it. Nothing is written to a synced calendar. A synced event that is deleted
 loses its comments. A Google event that moves to another calendar keeps them if the whole household
 could see it.
 
