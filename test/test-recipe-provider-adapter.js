@@ -368,6 +368,23 @@ test('MealieAdapter: mirrorFormat >= 7, damit Bestandsspiegel die Naehrwerte ein
   assert.ok(new MealieAdapter(account).mirrorFormat >= 7);
 });
 
+// #2822: Mealie nennt die Gruppe nur an ihrer ersten Zutat (`title`).
+test('getRecipe: die Gruppenueberschrift steht an der ersten Zutat ihrer Gruppe, ohne Ueberschrift fehlt sie (#2822)', async () => {
+  const line = (/** @type {string} */ name, /** @type {object} */ extra) => ({ food: { name }, quantity: 1, ...extra });
+  mockHandler((_req, res) => sendJson(res, mealieDetail({ recipeIngredient: [
+    line('flour', { title: ' Dough ' }), line('water', { title: null }), line('apples', { title: 'Filling' }),
+    line('sugar', { title: '  ' }), line('salt', {}), line('oil', { title: 5 }), { display: '1 pinch', title: 'Rest' },
+  ] })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.deepEqual(recipe.ingredients.map((/** @type {any} */ i) => [i.name, i.groupTitle ?? null]), [
+    ['flour', 'Dough'], ['water', null], ['apples', 'Filling'], ['sugar', null], ['salt', null], ['oil', null], ['1 pinch', 'Rest'],
+  ]);
+});
+
+test('MealieAdapter: mirrorFormat >= 8, damit Bestandsspiegel die Gruppen einmal nachholen (#2822)', () => {
+  assert.ok(new MealieAdapter(account).mirrorFormat >= 8);
+});
+
 test('getRecipe: HTTP-Fehler wirft mit Statuscode', async () => {
   mockHandler((req, res) => sendJson(res, {}, 404));
   const adapter = new MealieAdapter(account);

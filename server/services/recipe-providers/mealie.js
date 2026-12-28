@@ -102,8 +102,10 @@ function flattenIngredient(ing) {
   const quantity = linkedName ? formatQuantity(ing.quantity, ing.unit) : null;
   const label = ing.food?.label?.name?.trim();
   const category = categorizeIngredient({ labelName: label, foodName: linkedName });
+  // Die Gruppe nennt Mealie nur an ihrer ersten Zutat (#2822); so bleibt es auch hier.
+  const groupTitle = typeof ing.title === 'string' ? ing.title.trim() : '';
   // `label` geht mit: ob es eine Kategorie des Haushalts nennt, entscheidet der Sync.
-  return { name, quantity, category, ...(label && { label }) };
+  return { name, quantity, category, ...(label && { label }), ...(groupTitle && { groupTitle }) };
 }
 
 /**
@@ -153,8 +155,9 @@ export class MealieAdapter {
     // 4 = Abschnitt und Schrittueberschrift in notes, Name eines verknuepften
     // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875), 5 = Schritte
     // in preparation statt in notes (#1751), 6 = Label gegen die
-    // Einkaufskategorien des Haushalts (#3790), 7 = Naehrwerte je Portion (#1329).
-    this.mirrorFormat = 7;
+    // Einkaufskategorien des Haushalts (#3790), 7 = Naehrwerte je Portion (#1329),
+    // 8 = Gruppenueberschriften der Zutaten (#2822).
+    this.mirrorFormat = 8;
     // getRecipe() liefert je Zutat `label`; der Sync holt ein Rezept dann auch
     // neu, wenn sich die Einkaufskategorien aendern.
     this.matchesLabels = true;

@@ -226,6 +226,23 @@ test('sync(): ein vor #1329 gespiegeltes, bei Mealie unveraendertes Rezept bekom
   assert.equal(recipe.fetched, 2, 'unveraendert, also kein Abruf');
 });
 
+test('sync(): Gruppen der Zutaten landen an ihrer ersten Zutat; ein aelterer Spiegel holt sie im naechsten Lauf nach (#2822)', async (t) => {
+  const recipe = await labelledMealie(t, [null, null, null]);
+  await sync.sync();
+  const { id, stamp } = /** @type {{ id: number, stamp: string }} */ (conn.prepare("SELECT id, provider_updated_at AS stamp FROM recipes WHERE provider_recipe_id = 'uuid-l' ORDER BY id DESC").get());
+  const groups = () => conn.prepare('SELECT name, group_title AS title FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id').all(id).map((/** @type {any} */ r) => [r.name, r.title]);
+  assert.deepEqual(groups(), [['item-0', null], ['item-1', null], ['item-2', null]]);
+  conn.prepare('UPDATE recipes SET provider_updated_at = ? WHERE id = ?').run(stamp.replace(/#f\d+/, '#f7'), id);
+  recipe.titles = ['Dough', null, 'Filling'];
+  await sync.sync();
+  assert.deepEqual(groups(), [['item-0', 'Dough'], ['item-1', null], ['item-2', 'Filling']]);
+  recipe.titles = [];
+  recipe.updatedAt = '2026-01-02T00:00:00Z';
+  await sync.sync();
+  assert.deepEqual(groups(), [['item-0', null], ['item-1', null], ['item-2', null]], 'bei der Quelle entfernt');
+  assert.equal(recipe.fetched, 3);
+});
+
 test('sync(): unveränderte updatedAt, aber geänderte external_url → recipe_url wird trotzdem neu gebaut, ohne getRecipe erneut aufzurufen', async () => {
   const accountId = newAccount('LinkWechsel');
   const summaries = [{ id: 'uuid-tarte', ref: 'tarte', updatedAt: '2026-01-01T00:00:00Z' }];
@@ -1089,6 +1106,7 @@ test('Konto waehrend der Detailabrufe geloescht: "Jetzt synchronisieren" meldet 
 async function labelledMealie(t, labels) {
   const recipe = {
     labels, updatedAt: '2026-01-01T00:00:00Z', fetched: 0, nutrition: /** @type {object|undefined} */ (undefined),
+    titles: /** @type {(string|null)[]} */ ([]),
     ingredients: () => /** @type {{ name: string, quantity: string|null, category: string }[]} */ ([]),
     categories: () => recipe.ingredients().map((i) => i.category),
   };
@@ -1102,7 +1120,7 @@ async function labelledMealie(t, labels) {
       recipe.fetched++;
       body = {
         id: 'uuid-l', slug: 'l', name: 'Labels', updatedAt: recipe.updatedAt, nutrition: recipe.nutrition,
-        recipeIngredient: recipe.labels.map((name, i) => ({ food: { name: `item-${i}`, label: name && { name } } })),
+        recipeIngredient: recipe.labels.map((name, i) => ({ title: recipe.titles[i], food: { name: `item-${i}`, label: name && { name } } })),
       };
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
