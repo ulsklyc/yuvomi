@@ -3721,12 +3721,16 @@ visibility-enforced) and the link picker previews DMS hits before linking
 (`GET /documents/dms/thumbnail`, admin-only, keyed by account + DMS document id). Both proxy the
 adapter's thumbnail (Paperless `/thumb/`; providers without one degrade to the category glyph),
 serve only a raster-image allowlist (`png/jpeg/webp/gif`, no SVG) with `nosniff` and a strict CSP,
-and the client falls back to the icon when no thumbnail can be generated. (v1.32.0)
+and the client falls back to the icon when no thumbnail can be generated. (v1.32.0) A grid card keeps
+the picture in the memory of the page like a local preview, so it stays when the list is drawn again
+(#4091); one that failed is asked for again only on the next visit to the page.
 
 **Google Drive thumbnails in the grid (#2061).** A grid card of an image or PDF stored in Google
 Drive shows Drive's own thumbnail through the same `GET /documents/:id/thumbnail`; the file is not
-read. The card loads it like a local preview (only near the viewport, two at a time, one try per
-page). The server asks Drive for `thumbnailLink` on every call and never stores or logs it. It
+read. The card loads it like a local preview (only near the viewport, two at a time per storage
+place, one try per page), so a Google that does not answer holds back no local preview. One call
+takes at most ten seconds, the renewal of the token included, and a file that is gone from Drive
+counts as one without a thumbnail (#4088). The server asks Drive for `thumbnailLink` on every call and never stores or logs it. It
 requests the link (at 640 px) only over https from `lh<n>.googleusercontent.com`,
 `lh<n>.google.com`, `drive.google.com` or `docs.google.com`, checks every redirect the same way
 before following it, sends the access token to nothing else, and passes on only a PNG, JPEG, WebP

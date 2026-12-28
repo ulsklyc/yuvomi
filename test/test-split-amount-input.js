@@ -61,6 +61,7 @@ function formular({ amount = '', currency = 'EUR', method = 'equal', teilnehmer 
     '#split-method-hint': knoten(),
     '#split-amount-reason': knoten({ hidden: true }),
     '#split-save-expense': knoten(),
+    '#split-save-settlement': knoten(),
     '#split-settlement-same': knoten({ hidden: true }),
   };
   const haken = Object.keys(teilnehmer).map((id) => knoten({ value: id, closest: () => null }));

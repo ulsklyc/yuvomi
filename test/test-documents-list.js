@@ -520,21 +520,15 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     const at = { env: { ...DESKTOP, containers: { 'document-card': 362 } } };
     assert.deepEqual(['aspect-ratio', 'padding-top', 'background-color', 'border-radius'].map((prop) => css.value(media, prop, at)),
       ['4 / 3', token('--space-3'), token('--color-fill-well'), token('--radius-sm')], 'feste Form: ein spaet ankommendes Bild schiebt nichts');
-    // Der Paperless-Pfad: das Vorschaubild kommt vom Server und oeffnet die Vorschau.
-    const img = /** @type {FakeEl} */ (media.querySelector('img.document-thumb__img'));
-    assert.deepEqual([img.getAttribute('src'), img.dataset.thumb, img.hasAttribute('hidden')], ['/api/v1/documents/7/thumbnail', 'clickable', false]);
-    // Wartend: unsichtbar, aber mit der Flaeche des Rahmens - sonst laedt ein lazy-Bild nie (#4089).
-    assert.deepEqual(['visibility', 'position', 'width', 'height'].map((prop) => css.value(img, prop, at)), ['hidden', 'absolute', '100%', '100%']);
-    const loaded = /** @type {FakeEl} */ (parseHtml('<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img" data-thumb="clickable"></div></div>').querySelector('img'));
-    assert.equal(css.value(loaded, 'visibility', at), null, 'geladen steht es sichtbar da');
+    const loaded = /** @type {FakeEl} */ (parseHtml('<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img"></div></div>').querySelector('img'));
     assert.deepEqual(['object-fit', 'width', 'max-width', 'max-height', 'box-shadow', 'opacity'].map((prop) => css.value(loaded, prop, at)),
       ['contain', 'auto', '100%', '100%', token('--shadow-sm'), token('--media-sheet-opacity')], 'das ganze Blatt mit Schatten am Blattrand');
-    assert.equal(css.value(img, 'filter', at), null, 'kein filter: .app-content * setzt ihn per !important zurueck');
+    assert.equal(css.value(loaded, 'filter', at), null, 'kein filter: .app-content * setzt ihn per !important zurueck');
     // Einblenden nur frisch angekommen und ohne abbestellte Bewegung. Die
     // Kaskade merkt sich ihr Ergebnis je Element: das alte Bild ist ein
     // eigener Knoten mit demselben Markup ohne die Markierung.
     const motion = (/** @type {string} */ pref) => ({ env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': pref } } });
-    const sheetOf = (/** @type {boolean} */ fresh) => /** @type {FakeEl} */ (parseHtml(`<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img" data-thumb="clickable"${fresh ? ' data-thumb-fresh' : ''}></div></div>`).querySelector('img'));
+    const sheetOf = (/** @type {boolean} */ fresh) => /** @type {FakeEl} */ (parseHtml(`<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img"${fresh ? ' data-thumb-fresh' : ''}></div></div>`).querySelector('img'));
     assert.equal(css.value(sheetOf(false), 'animation', motion('no-preference')), null, 'ein Bild aus dem Seitenspeicher blendet nicht ein');
     assert.match(String(css.value(sheetOf(true), 'animation', motion('no-preference'))), /^document-thumb-in /);
     assert.equal(css.value(sheetOf(true), 'animation', motion('reduce')), null, 'nicht bei reduzierter Bewegung');
@@ -546,7 +540,7 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     assert.equal(card.querySelector('.document-card__description')?.textContent, 'Maerz');
     const plain = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"]'));
     assert.equal(plain.querySelector('.document-card__description'), null, 'ohne Beschreibung kein Absatz - der Dateiname wiederholte nur den Titel');
-    assert.equal(plain.querySelector('img[data-thumb]') === null, true, 'kein Serverbild ohne Paperless');
+    assert.equal(plain.querySelector('img') === null, true, 'das Bild bringt erst wireLocalThumbs()');
   });
 });
 
@@ -1188,10 +1182,10 @@ test('in der Karte steht die Glyphe als Platzhalter vor dem Vorschaubild - lokal
     const media = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media'));
     const glyph = /** @type {FakeEl} */ (media.querySelector('.document-thumb__glyph[data-thumb-icon]'));
     assert.ok(glyph?.querySelector('i[data-lucide]'), 'die Glyphe im Platzhalter');
-    assert.equal(media.querySelector('img.document-thumb__img')?.getAttribute('src'), '/api/v1/documents/7/thumbnail');
+    assert.equal(media.hasAttribute('data-local-thumb'), true);
     const local = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"] .document-card__media'));
     assert.ok(local.querySelector('.document-thumb__glyph[data-thumb-icon] i[data-lucide]'), 'die lokale PDF: die Glyphe, die ihr Bild spaeter verdeckt');
-    assert.equal(local.querySelector('img'), null, 'ihr Bild bringt erst wireLocalThumbs()');
+    assert.equal(page.container.querySelector('.document-card__media img') === null, true, 'das Bild bringt erst wireLocalThumbs(), kein <img> fragt selbst eine Route an');
     await page.tap('.documents-view-toggle__btn[data-view="list"]');
   });
 });
