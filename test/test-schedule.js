@@ -1347,7 +1347,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
     const priorWindow = globalThis.window;
     globalThis.window ??= {};
     try { __test.renderOverviewNav(); } finally { __test.setRootForTest(null); globalThis.window = priorWindow; }
-    assert.equal((nav.match(/class="schedule-overview__stepper"/g) || []).length, 1, 'EIN Zeitraum im Kopf');
+    assert.equal((nav.match(/class="schedule-overview__stepper[ "]/g) || []).length, 1, 'EIN Zeitraum im Kopf');
     assert.equal((nav.match(/data-action="overview-view-mode"/g) || []).length, 2, 'Woche/Tag im Kopf');
     assert.match(nav, /data-action="overview-people"[^>]*aria-label="schedule\.overviewPeopleCount/, 'die Personenwahl ist ein Knopf, ihre Zahl im Namen');
     assert.doesNotMatch(nav, /user-ms|data-ms-input/, 'keine Chipreihe mehr ueber der Woche');
@@ -1915,7 +1915,7 @@ test('R17/E1: without anything to compare the start tab leads to the first actio
       assert.equal(nav, '', 'no stepper in the head while there is nothing to compare');
       st.patterns = [{ id: 2, user_id: 1, name: 'Plan', anchor_date: '2026-10-05', cycle_length: 7, is_active: 1, days: [] }];
       __test.renderOverviewNav();
-      assert.match(nav, /class="schedule-overview__stepper"/, 'with a plan the comparison tools stand in the head');
+      assert.match(nav, /class="schedule-overview__stepper[ "]/, 'with a plan the comparison tools stand in the head');
     } finally {
       __test.setRootForTest(null);
     }

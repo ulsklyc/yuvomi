@@ -114,6 +114,16 @@ test('the device copy decides the size before the first paint, offline too', asy
   firstPaint(login, '/login');
   assert.ok(!login.attributes.has('data-large-text'), '/login opens at the default size despite a stale device copy (#4013)');
 
+  // Every page before signing in, taken from the routes themselves.
+  const { ROUTES } = await import('../public/shell/router/routes.ts');
+  const open = ROUTES.filter((/** @type {any} */ route) => !route.requiresAuth).map((/** @type {any} */ route) => route.path);
+  assert.ok(open.length >= 5, String(open));
+  for (const path of open) {
+    const page = device(Object.fromEntries(dev.values));
+    firstPaint(page, path);
+    assert.ok(!page.attributes.has('data-large-text'), `${path} opens at the default size (#4013)`);
+  }
+
   // The offline snapshot of /preferences does not carry the field: the device copy stands.
   applyStoredLargeText({ offlineSnapshot: true, data: {} });
   assert.ok(dev.attributes.has('data-large-text'));
@@ -246,6 +256,31 @@ test('a save in flight wins over a cached preferences answer and notifies on set
   assert.ok(!big());
 
   stop();
+});
+
+test('opening the sheet again lets go of the switch of the one before (#4013)', async () => {
+  const dev = device();
+  Object.assign(globalThis, { document: dev, localStorage: dev.localStorage });
+  const { bindTheme } = await import('../public/settings/pages/personal-appearance/theme.ts');
+  const { forgetLargeText } = await import('../public/utils/large-text.ts');
+  const open = () => {
+    let drawn = 0;
+    const toggle = Object.assign(new EventTarget(), { isConnected: true, disabled: false });
+    Object.defineProperty(toggle, 'checked', { get: () => false, set: () => { drawn += 1; } });
+    bindTheme(/** @type {any} */ ({ querySelector: (/** @type {string} */ sel) => (sel === '#large-text-toggle' ? toggle : null) }));
+    return () => drawn;
+  };
+  const first = open();
+  const second = open();
+  const before = [first(), second()];
+  forgetLargeText();
+  assert.deepEqual([first(), second()], [before[0], before[1] + 1], 'only the sheet that stands is told');
+});
+
+test('overview on a narrow phone: a long word in the today card gets a second line (#4013)', () => {
+  const lines = (/** @type {string} */ attr, /** @type {number} */ width) => sheet('dashboard.css').value(
+    elementOf(`<html${attr}><body><span class="today-cockpit-card__value"></span></body></html>`, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: { ...PHONE, viewport: width, containers: { 'today-cockpit': width - 32 } } });
+  assert.deepEqual([lines('', 320), lines('', 390), lines(' data-large-text', 375), lines(' data-large-text', 430)], ['2', '1', '2', '1']);
 });
 
 test('event dialog on a phone: an error does not pull the "To" label beside the start time (#4013)', () => {

@@ -20,12 +20,12 @@ import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assig
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
 import { remindAtCompareKey } from '../utils/reminder-schedule.js';
-import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
+import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf, rulePicksWeekday } from './ics-parser.js';
 import { isBlockedAddress, readPrivateNetworkOptIn, createGuardedLookup, BlockedAddressError } from '../utils/ssrf.js';
 import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
-import { isValidTimeZone } from '../utils/timezone.js';
+import { isValidTimeZone, utcToWall } from '../utils/timezone.js';
 
 const log = createLogger('ICS');
 
@@ -165,6 +165,93 @@ function syncWindow() {
   return { windowStart: past.toISOString().slice(0, 10), windowEnd: future.toISOString().slice(0, 10) };
 }
 
+// So weit stellt eine Zone hoechstens um: Troll zwei Stunden, Lord Howe eine halbe.
+const DST_SHIFT_MS = 2 * 3600000;
+const SERIES_ROW_KEY = /^(.*__)(\d{4}-\d{2}-\d{2})$/;
+
+/**
+ * ERST DER GLEICHE START, DANN DER SCHLUESSEL (#3145). Die alte Rechnung auf
+ * UTC-Tagen schrieb bei mehreren Wochentagen die Zeile `uid__Dienstag` mit dem
+ * Start von Montagabend. Allein nach dem Schluessel wanderte sie auf Dienstag
+ * und naehme Personen und Erinnerungen mit. Ein Vorkommen uebernimmt deshalb
+ * die Zeile seiner Serie mit demselben Feed-Start und gibt ihr seinen
+ * Schluessel. Die Weite einer Zeitumstellung ist Luft: die alten Zeilen
+ * behielten ueber sie hinweg die UTC-Uhrzeit des DTSTART. Gemessen wird am Feed-Stand,
+ * nicht an dem, was jemand von Hand verschoben hat.
+ *
+ * NUR SOLANGE EINE ZEILE DER ALTEN RECHNUNG IM FENSTER STEHT, also hoechstens
+ * beim ersten Abgleich: ihr Schluessel nennt einen anderen Tag als der Ortstag
+ * ihres Starts. Danach zaehlt allein der Schluessel. Verschiebt der Anbieter die
+ * Uhrzeit, naehme sonst jedes Vorkommen die Zeile seines Nachbarn. Regeln ohne
+ * eigenen Wochentag kommen nie her, ihr Schluessel hat sich nicht geaendert.
+ *
+ * Wer seinen Schluessel an eine andere Zeile abgibt und selbst kein Vorkommen
+ * hat, geht wie jede Zeile, die der Feed nicht mehr kennt; von Hand geaenderte
+ * bleiben unter einem eigenen Schluessel stehen.
+ *
+ * @param {Connection} database
+ * @param {number} subId
+ * @param {Map<string, {tzid: string, occurrences: {uid: string, dtstart: string}[]}>} series  je `uid__`
+ * @param {string} windowStart
+ * @returns {number}  entfernte und umbenannte Zeilen
+ */
+function followSeriesStarts(database, subId, series, windowStart) {
+  if (!series.size) return 0;
+  const rowsBySeries = new Map();
+  for (const row of database.prepare(`
+    SELECT id, external_calendar_id AS uid, start_datetime, feed_original, user_modified
+    FROM calendar_events WHERE subscription_id = ?
+  `).all(subId)) {
+    const [, prefix, day] = SERIES_ROW_KEY.exec(row.uid ?? '') ?? [];
+    if (!prefix || !series.has(prefix)) continue;
+    const feedStart = row.feed_original ? JSON.parse(row.feed_original).start_datetime : row.start_datetime;
+    if (!rowsBySeries.has(prefix)) rowsBySeries.set(prefix, []);
+    rowsBySeries.get(prefix).push({ ...row, day, feedStart, at: Date.parse(feedStart) });
+  }
+
+  const moves = [], drops = [];
+  for (const [prefix, { tzid, occurrences }] of series) {
+    const rows = rowsBySeries.get(prefix) ?? [];
+    const legacy = (/** @type {any} */ row) => row.day >= windowStart && row.feedStart?.includes('T')
+      && (utcToWall(row.feedStart, tzid)?.date ?? row.day) !== row.day;
+    if (!rows.some(legacy)) continue;
+    const byUid = new Map(rows.map((/** @type {any} */ row) => [row.uid, row]));
+    const uids = new Set(occurrences.map((/** @type {any} */ ev) => ev.uid));
+    const claimed = new Set(), taken = new Set();
+    for (const ev of occurrences) {
+      const at = Date.parse(ev.dtstart);
+      const off = (/** @type {any} */ row) => Math.abs(row.at - at);
+      const near = (/** @type {any} */ row) => row && !claimed.has(row) && off(row) <= DST_SHIFT_MS;
+      const own = byUid.get(ev.uid);
+      const row = near(own) ? own : rows.filter(near).sort((/** @type {any} */ a, /** @type {any} */ b) => off(a) - off(b))[0];
+      if (!row) continue;
+      claimed.add(row);
+      if (row.uid === ev.uid) continue;
+      moves.push({ row, uid: ev.uid });
+      taken.add(ev.uid);
+    }
+    for (const row of rows) {
+      if (claimed.has(row)) continue;
+      // Eine geaenderte Zeile ohne Vorkommen gibt auch einen freien alten
+      // Schluessel ab, sonst gaelte die Serie weiter als nicht umgeschrieben.
+      if (!taken.has(row.uid) && !(row.user_modified && legacy(row) && !uids.has(row.uid))) continue;
+      if (row.user_modified) moves.push({ row, uid: `${row.uid}~${row.id}` });
+      else drops.push(row);
+    }
+  }
+
+  const drop = database.prepare('DELETE FROM calendar_events WHERE id = ?');
+  const rename = database.prepare('UPDATE calendar_events SET external_calendar_id = ? WHERE id = ?');
+  // Vor dem Loeschen und vor dem Umbenennen: der Faden findet sich ueber die Schluessel (#3799).
+  carrySeriesComments(database, drops.map((row) => row.id));
+  for (const row of drops) drop.run(row.id);
+  // In zwei Zuegen: (subscription_id, external_calendar_id) ist eindeutig, und
+  // die Zeilen ruecken in einer Kette auf die Schluessel der anderen.
+  for (const { row } of moves) rename.run(`~${row.id}`, row.id);
+  for (const { row, uid } of moves) rename.run(uid, row.id);
+  return drops.length + moves.length;
+}
+
 /**
  * @param {Connection} database
  * @param {object} sub - Zeile aus ics_subscriptions
@@ -202,27 +289,22 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     // RECURRENCE-ID-Overrides zusammenführen: der Master behält die RRULE (sonst
     // überschreibt ein geändertes Einzel-Vorkommen die Serie), verschobene
     // Instanzen bleiben als eigenständige Termine erhalten (#549).
-    const normalized = normalizeRecurrenceOverrides(events);
+    const normalized = /** @type {any[]} */ (normalizeRecurrenceOverrides(events));
     const flatEvents = [];
+    const series = new Map();
     // Vor dem ersten Schreiben: ueber der Grenze bleibt der bisherige Stand stehen.
     const budget = createExpansionBudget();
     for (const ev of normalized) {
       if (ev.rrule) {
-        flatEvents.push(...withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget)));
+        const occurrences = withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget));
+        if (ev.tzid && rulePicksWeekday(ev.rrule)) series.set(`${ev.uid}__`, { tzid: ev.tzid, occurrences });
+        flatEvents.push(...occurrences);
       } else if (ev.dtstart >= windowStart && ev.dtstart <= windowEnd) {
         flatEvents.push(ev);
       }
     }
 
     const seenUids = new Set(flatEvents.map((e) => e.uid));
-
-    // #459: Vor dem Upsert die bereits vorhandenen UIDs merken, damit die
-    // Standard-Zuweisung nur NEUE Termine trifft (nicht rückwirkend, kein
-    // Wiederkehren nach manuellem Entfernen).
-    const existingUids = new Set(
-      database.prepare('SELECT external_calendar_id FROM calendar_events WHERE subscription_id = ?')
-        .all(sub.id).map((r) => r.external_calendar_id)
-    );
 
     // Bekannte UIDs werden nachgeschlagen statt blind eingefügt: ein INSERT mit
     // ON CONFLICT reserviert bei AUTOINCREMENT auch dann eine neue Rowid und
@@ -293,6 +375,11 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     let changedEvents = 0;
 
     withTx(database, () => {
+      changedEvents += followSeriesStarts(database, sub.id, series, windowStart);
+      // #459: die Standard-Zuweisung trifft nur NEUE Zeilen (nicht
+      // rueckwirkend, kein Wiederkehren nach manuellem Entfernen). Gemerkt wird
+      // die Zeile, nicht die UID: eine Serie kann eine UID weiterreichen.
+      const insertedIds = [];
       for (const ev of flatEvents) {
         try {
           // NUR die Eigenfarbe des Termins (RFC 7986 COLOR); die Abo-Farbe ist
@@ -327,9 +414,9 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
             // behaelt ihren Start und damit auch ihre Erinnerungen.
             if (updated) followInboundStartChange(database, existing.id, existing.start_datetime, ev.dtstart);
           } else {
-            insertEvent.run(ev.summary, ev.description, ev.dtstart, ev.dtend,
+            insertedIds.push(insertEvent.run(ev.summary, ev.description, ev.dtstart, ev.dtend,
               ev.allDay ? 1 : 0, ev.location, color, ev.uid, sub.id, ev.rrule, createdBy, feedOriginal,
-              providerStatusOf(ev));
+              providerStatusOf(ev)).lastInsertRowid);
             changedEvents++;
           }
         } catch (err) { log.error(`Upsert UID ${ev.uid}: ${err.message}`); }
@@ -343,13 +430,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
       // #459, #1897: neu importierte Termine den Standard-Personen zuweisen.
       const defaultAssignees = readDefaultAssignees(database, 'subscription', sub.id);
       if (defaultAssignees.length) {
-        for (const ev of flatEvents) {
-          if (existingUids.has(ev.uid)) continue;
-          const row = database.prepare(
-            'SELECT id FROM calendar_events WHERE subscription_id = ? AND external_calendar_id = ?'
-          ).get(sub.id, ev.uid);
-          if (row) assignDefaultToEvent(database, row.id, defaultAssignees);
-        }
+        for (const id of insertedIds) assignDefaultToEvent(database, id, defaultAssignees);
       }
 
       database.prepare(`UPDATE ics_subscriptions SET last_sync = ?, etag = ?, last_modified = ? WHERE id = ?`)
