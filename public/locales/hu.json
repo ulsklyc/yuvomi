@@ -2102,6 +2102,7 @@
         "importReasonAmount": "az összeg nem olvasható",
         "importReasonTitle": "a leírás üres",
         "importReasonCategory": "ismeretlen kategória",
+        "importReasonCurrency": "a választott számlától vagy a költségvetéstől eltérő pénznem",
         "importReasonDuplicate": "már importálva",
         "importTooLarge": "A fájl túl nagy. Egy importálás legfeljebb {{max}} sort és 1 MB-ot fogad.",
         "importNoRows": "Ebben a fájlban nem találhatók sorok.",

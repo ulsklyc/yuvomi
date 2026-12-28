@@ -2102,6 +2102,7 @@
         "importReasonAmount": "het bedrag is niet leesbaar",
         "importReasonTitle": "de omschrijving is leeg",
         "importReasonCategory": "onbekende categorie",
+        "importReasonCurrency": "andere valuta dan de gekozen rekening of het budget",
         "importReasonDuplicate": "al geïmporteerd",
         "importTooLarge": "Het bestand is te groot. Eén import neemt hoogstens {{max}} rijen en 1 MB.",
         "importNoRows": "Geen rijen gevonden in dit bestand.",

@@ -49,7 +49,7 @@ const entries = () => db.prepare('SELECT * FROM budget_entries ORDER BY id').all
 function fileRows(/** @type {string} */ text) {
   const table = readTable(text);
   const keys = new Set(db.prepare('SELECT key FROM budget_categories').all().map((/** @type {any} */ c) => c.key));
-  return { table, ...mapRows(table, guessMapping(table), (v) => (keys.has(v) ? v : null)) };
+  return { table, ...mapRows(table, guessMapping(table), (v) => (keys.has(v) ? v : null), 'EUR') };
 }
 
 test('round trip: what the export writes is read back with no mapping, and twice adds nothing', async () => {

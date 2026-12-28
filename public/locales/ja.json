@@ -2102,6 +2102,7 @@
         "importReasonAmount": "金額を読み取れません",
         "importReasonTitle": "摘要が空です",
         "importReasonCategory": "不明なカテゴリです",
+        "importReasonCurrency": "選択した口座または予算と通貨が異なります",
         "importReasonDuplicate": "取り込み済み",
         "importTooLarge": "ファイルが大きすぎます。1回の取り込みは最大{{max}}行、1MBまでです。",
         "importNoRows": "このファイルに行が見つかりません。",

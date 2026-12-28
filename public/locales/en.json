@@ -2102,6 +2102,7 @@
         "importReasonAmount": "the amount cannot be read",
         "importReasonTitle": "the description is empty",
         "importReasonCategory": "unknown category",
+        "importReasonCurrency": "different currency than the chosen account or the budget",
         "importReasonDuplicate": "already imported",
         "importTooLarge": "The file is too large. One import takes at most {{max}} rows and 1 MB.",
         "importNoRows": "No rows were found in this file.",

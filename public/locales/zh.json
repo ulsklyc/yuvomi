@@ -2102,6 +2102,7 @@
         "importReasonAmount": "无法读取金额",
         "importReasonTitle": "说明为空",
         "importReasonCategory": "未知类别",
+        "importReasonCurrency": "币种与所选账户或预算不同",
         "importReasonDuplicate": "已导入过",
         "importTooLarge": "文件过大。每次导入最多 {{max}} 行和 1 MB。",
         "importNoRows": "此文件中未找到任何行。",

@@ -35,7 +35,7 @@ export interface Mapping {
   identity: number[];
 }
 
-type RowProblem = 'columns' | 'date' | 'amount' | 'title' | 'category';
+type RowProblem = 'columns' | 'date' | 'amount' | 'title' | 'category' | 'currency';
 
 interface ImportRow {
   line: number;
@@ -274,10 +274,12 @@ export function guessDecimal(values: string[]): Decimal | null {
   return separators ? null : '.';
 }
 
-export const EXPORT_HEADER = ['Date', 'Title', 'Amount', 'Category', 'Subcategory', 'Recurring', 'Status', 'Created by'];
+export const EXPORT_HEADER = ['Date', 'Title', 'Amount', 'Category', 'Subcategory', 'Recurring', 'Status', 'Created by', 'Currency'];
+const EXPORT_CURRENCY = EXPORT_HEADER.indexOf('Currency');
 
+/** Exports made before the currency column (#3785) lack only that last one. */
 function isOwnExport(header: string[]): boolean {
-  return headerKey(header) === headerKey(EXPORT_HEADER);
+  return [EXPORT_HEADER, EXPORT_HEADER.slice(0, EXPORT_CURRENCY)].some((own) => headerKey(header) === headerKey(own));
 }
 
 function emptyMapping(delimiter: Delimiter): Mapping {
@@ -381,11 +383,14 @@ function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, i
 /**
  * @param categoryKey  Resolves a value of the mapped category column to a
  *                     category key; null when there is no such category.
+ * @param currency     The one the entries will be in. The own export names one per
+ *                     row, and an amount in another one is not converted but reported.
  */
 export function mapRows(
   table: CsvTable,
   m: Mapping,
   categoryKey: (value: string) => string | null,
+  currency: string,
 ): { rows: ImportRow[]; failed: FailedRow[] } {
   const rows: ImportRow[] = [];
   const failed: FailedRow[] = [];
@@ -407,6 +412,8 @@ export function mapRows(
     if (!date) { fail('date'); continue; }
     const cents = rowCents(cells, m, out, into);
     if (cents === null) { fail('amount'); continue; }
+    const named = own ? text(EXPORT_CURRENCY) : '';
+    if (named && named !== currency) { fail('currency'); continue; }
     if (!title) { fail('title'); continue; }
     const rawCategory = text(m.category);
     const category = rawCategory ? categoryKey(rawCategory) : '';

@@ -2121,6 +2121,7 @@
         "importReasonAmount": "der Betrag ist nicht lesbar",
         "importReasonTitle": "die Beschreibung ist leer",
         "importReasonCategory": "unbekannte Kategorie",
+        "importReasonCurrency": "andere Währung als das gewählte Konto oder das Budget",
         "importReasonDuplicate": "bereits importiert",
         "importTooLarge": "Die Datei ist zu groß. Ein Import fasst höchstens {{max}} Zeilen und 1 MB.",
         "importNoRows": "In dieser Datei wurden keine Zeilen gefunden.",

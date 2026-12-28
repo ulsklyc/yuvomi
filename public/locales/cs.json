@@ -2197,6 +2197,7 @@
         "importReasonAmount": "částku nelze přečíst",
         "importReasonTitle": "popis je prázdný",
         "importReasonCategory": "neznámá kategorie",
+        "importReasonCurrency": "jiná měna než u zvoleného účtu nebo rozpočtu",
         "importReasonDuplicate": "již importováno",
         "importTooLarge": "Soubor je příliš velký. Jeden import pojme nejvýše {{max}} řádků a 1 MB.",
         "importNoRows": "V tomto souboru nebyly nalezeny žádné řádky.",

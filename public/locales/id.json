@@ -2121,6 +2121,7 @@
         "importReasonAmount": "jumlah uang tidak terbaca",
         "importReasonTitle": "deskripsi kosong",
         "importReasonCategory": "kategori tidak dikenal",
+        "importReasonCurrency": "mata uang berbeda dari rekening yang dipilih atau anggaran",
         "importReasonDuplicate": "sudah diimpor",
         "importTooLarge": "File terlalu besar. Satu impor maksimal {{max}} baris dan 1 MB.",
         "importNoRows": "Tidak ada baris di file ini.",

@@ -2102,6 +2102,7 @@
         "importReasonAmount": "το ποσό δεν διαβάζεται",
         "importReasonTitle": "η περιγραφή είναι κενή",
         "importReasonCategory": "άγνωστη κατηγορία",
+        "importReasonCurrency": "διαφορετικό νόμισμα από τον επιλεγμένο λογαριασμό ή τον προϋπολογισμό",
         "importReasonDuplicate": "έχει ήδη εισαχθεί",
         "importTooLarge": "Το αρχείο είναι πολύ μεγάλο. Μία εισαγωγή δέχεται έως {{max}} γραμμές και 1 MB.",
         "importNoRows": "Δεν βρέθηκαν γραμμές σε αυτό το αρχείο.",

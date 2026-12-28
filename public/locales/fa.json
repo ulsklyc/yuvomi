@@ -2121,6 +2121,7 @@
         "importReasonAmount": "مبلغ خوانده نمی‌شود",
         "importReasonTitle": "شرح خالی است",
         "importReasonCategory": "دسته ناشناخته",
+        "importReasonCurrency": "ارز متفاوت با حساب انتخاب‌شده یا بودجه",
         "importReasonDuplicate": "قبلاً درون‌ریزی شده",
         "importTooLarge": "فایل خیلی بزرگ است. هر درون‌ریزی حداکثر {{max}} سطر و ۱ مگابایت می‌پذیرد.",
         "importNoRows": "سطری در این فایل پیدا نشد.",

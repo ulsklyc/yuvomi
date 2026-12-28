@@ -2102,6 +2102,7 @@
         "importReasonAmount": "tutar okunamıyor",
         "importReasonTitle": "açıklama boş",
         "importReasonCategory": "bilinmeyen kategori",
+        "importReasonCurrency": "seçilen hesaptan veya bütçeden farklı para birimi",
         "importReasonDuplicate": "zaten içe aktarılmış",
         "importTooLarge": "Dosya çok büyük. Bir içe aktarma en fazla {{max}} satır ve 1 MB alır.",
         "importNoRows": "Bu dosyada satır bulunamadı.",

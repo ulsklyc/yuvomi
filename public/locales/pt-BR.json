@@ -2102,6 +2102,7 @@
         "importReasonAmount": "não é possível ler o valor",
         "importReasonTitle": "a descrição está vazia",
         "importReasonCategory": "categoria desconhecida",
+        "importReasonCurrency": "moeda diferente da conta escolhida ou do orçamento",
         "importReasonDuplicate": "já importado",
         "importTooLarge": "O arquivo é grande demais. Cada importação aceita no máximo {{max}} linhas e 1 MB.",
         "importNoRows": "Nenhuma linha encontrada neste arquivo.",

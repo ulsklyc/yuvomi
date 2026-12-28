@@ -2102,6 +2102,7 @@
         "importReasonAmount": "không đọc được số tiền",
         "importReasonTitle": "mô tả trống",
         "importReasonCategory": "danh mục không xác định",
+        "importReasonCurrency": "loại tiền tệ khác với tài khoản đã chọn hoặc ngân sách",
         "importReasonDuplicate": "đã được nhập",
         "importTooLarge": "Tệp quá lớn. Mỗi lần nhập tối đa {{max}} dòng và 1 MB.",
         "importNoRows": "Không tìm thấy dòng nào trong tệp này.",

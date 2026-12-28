@@ -2305,6 +2305,7 @@
         "importReasonAmount": "nie można odczytać kwoty",
         "importReasonTitle": "opis jest pusty",
         "importReasonCategory": "nieznana kategoria",
+        "importReasonCurrency": "inna waluta niż wybranego konta lub budżetu",
         "importReasonDuplicate": "już zaimportowano",
         "importTooLarge": "Plik jest za duży. Jeden import przyjmuje najwyżej {{max}} wierszy i 1 MB.",
         "importNoRows": "W tym pliku nie znaleziono wierszy.",

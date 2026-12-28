@@ -2102,6 +2102,7 @@
         "importReasonAmount": "beløpet kan ikke leses",
         "importReasonTitle": "beskrivelsen er tom",
         "importReasonCategory": "ukjent kategori",
+        "importReasonCurrency": "annen valuta enn den valgte kontoen eller budsjettet",
         "importReasonDuplicate": "allerede importert",
         "importTooLarge": "Filen er for stor. En import tar høyst {{max}} rader og 1 MB.",
         "importNoRows": "Fant ingen rader i denne filen.",

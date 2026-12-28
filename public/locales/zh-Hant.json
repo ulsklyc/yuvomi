@@ -2102,6 +2102,7 @@
         "importReasonAmount": "無法讀取金額",
         "importReasonTitle": "說明為空白",
         "importReasonCategory": "未知的類別",
+        "importReasonCurrency": "幣別與所選帳戶或預算不同",
         "importReasonDuplicate": "已匯入過",
         "importTooLarge": "檔案過大。每次匯入最多 {{max}} 列與 1 MB。",
         "importNoRows": "此檔案中找不到任何列。",

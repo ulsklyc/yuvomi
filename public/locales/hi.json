@@ -2102,6 +2102,7 @@
         "importReasonAmount": "राशि पढ़ी नहीं जा सकती",
         "importReasonTitle": "विवरण खाली है",
         "importReasonCategory": "अज्ञात श्रेणी",
+        "importReasonCurrency": "चुने गए खाते या बजट से अलग मुद्रा",
         "importReasonDuplicate": "पहले ही आयात हो चुका",
         "importTooLarge": "फ़ाइल बहुत बड़ी है। एक आयात में अधिकतम {{max}} पंक्तियाँ और 1 MB हो सकते हैं।",
         "importNoRows": "इस फ़ाइल में कोई पंक्ति नहीं मिली।",

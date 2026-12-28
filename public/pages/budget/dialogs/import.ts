@@ -10,7 +10,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { openModal as openSharedModal, closeModal, refreshDirtySnapshot, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal } from '/components/modal/index.ts';
+import { refreshDirtySnapshot } from '/components/modal/dirty.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -48,6 +50,7 @@ const REASONS: Record<string, string> = {
   amount: 'budget.importReasonAmount',
   title: 'budget.importReasonTitle',
   category: 'budget.importReasonCategory',
+  currency: 'budget.importReasonCurrency',
 };
 
 const LOAD_PROBLEMS = {
@@ -130,7 +133,7 @@ function mappingFields(table: CsvTable, mapping: Mapping): Markup {
 function preview(table: CsvTable, mapping: Mapping, currency: string): Markup {
   const missing = missingChoices(mapping);
   if (missing.length) return html`<p class="form-hint" role="status">${missingText(missing)}</p>`;
-  const { rows, failed } = mapRows(table, mapping, importCategoryKey);
+  const { rows, failed } = mapRows(table, mapping, importCategoryKey, currency);
   return html`
     <p class="budget-import__counts" role="status">${t('budget.importPreviewCount', { ready: rows.length, failed: failed.length })}</p>
     ${rows.length ? html`
@@ -234,6 +237,8 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
   const reason = panel.querySelector<HTMLElement>('.budget-import__reason')!;
   const submit = panel.querySelector<HTMLButtonElement>('#bi-submit')!;
   const account = () => panel.querySelector<HTMLSelectElement>('#bi-account')?.value ?? '';
+  /** What the entries will be in: the chosen account's, else the budget's. */
+  const currency = () => accounts.find((a) => String(a.id) === account())?.currency || state.currency;
   const say = (message: string) => {
     reason.textContent = message;
     reason.hidden = !message;
@@ -244,7 +249,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     return html`
       ${recognised ? html`<p class="form-hint">${t('budget.importRecognised')}</p>` : nothing}
       ${mappingFields(table, mapping)}
-      ${preview(table, mapping, accounts.find((a) => String(a.id) === account())?.currency || state.currency)}`;
+      ${preview(table, mapping, currency())}`;
   };
   const redraw = () => {
     const focused = body.contains(document.activeElement) ? (document.activeElement as HTMLElement).id : '';
@@ -302,7 +307,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     if (!table || !mapping) { say(problem || t('budget.importChooseFile')); return; }
     const missing = missingChoices(mapping);
     if (missing.length) { say(missingText(missing)); return; }
-    const { rows, failed } = mapRows(table, mapping, importCategoryKey);
+    const { rows, failed } = mapRows(table, mapping, importCategoryKey, currency());
     if (!rows.length) { say(t('budget.importNothing')); return; }
     const request = { account_id: account() ? Number(account()) : null, header_key: headerKey(table.header), mapping, rows };
     if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_REQUEST_BYTES) {

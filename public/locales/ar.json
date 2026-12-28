@@ -2379,6 +2379,7 @@
         "importReasonAmount": "تعذّرت قراءة المبلغ",
         "importReasonTitle": "الوصف فارغ",
         "importReasonCategory": "فئة غير معروفة",
+        "importReasonCurrency": "عملة مختلفة عن عملة الحساب المختار أو الميزانية",
         "importReasonDuplicate": "مستورد من قبل",
         "importTooLarge": "الملف كبير جداً. الحد الأقصى لكل استيراد {{max}} سطر و1 ميغابايت.",
         "importNoRows": "لم يُعثر على أسطر في هذا الملف.",

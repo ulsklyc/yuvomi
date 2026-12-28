@@ -2286,6 +2286,7 @@
         "importReasonAmount": "суму не вдалося прочитати",
         "importReasonTitle": "опис порожній",
         "importReasonCategory": "невідома категорія",
+        "importReasonCurrency": "валюта відрізняється від валюти вибраного рахунку або бюджету",
         "importReasonDuplicate": "уже імпортовано",
         "importTooLarge": "Файл завеликий. За один імпорт приймається не більше {{max}} рядків і 1 МБ.",
         "importNoRows": "У цьому файлі не знайдено рядків.",
