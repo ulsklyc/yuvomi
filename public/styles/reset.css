@@ -66,8 +66,9 @@ html[data-large-text] {
   --cal-gutter-width-compact: 52px;
 }
 
-/* The names in the tab bar keep their size too (11px and 12px, in rem of a 20px
- * root), as in iOS: scaled, "Übersicht" was split into two lines at 375px. */
+/* The names and the count badge in the tab bar keep their size too (11px and
+ * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
+ * two lines at 375px, and the badge is a fixed 18px circle. */
 html[data-large-text] .nav-bottom {
   --type-micro: 0.55rem;
   --text-xs: 0.6rem;
