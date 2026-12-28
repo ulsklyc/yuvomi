@@ -1241,4 +1241,43 @@
 .subscriptions-logo-option {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
+
+/* The earlier payments (#1056): one row per due date, the choice at its end. */
+.subscription-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.subscription-history__intro {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.subscription-history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subscription-history__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 11rem);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: var(--space-px) solid var(--color-border-subtle);
+}
+
+.subscription-history__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.subscription-history__row > .form-hint {
+  margin: 0;
+}
+
+.subscription-history__row > .subscription-history__similar {
+  grid-column: 1 / -1;
+}
 } /* @layer pages */
