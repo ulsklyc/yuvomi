@@ -52,6 +52,7 @@ const settlementReversalResponse = {
         updated_at: { type: 'string', format: 'date-time' },
         budget_entry_id: { type: ['integer', 'null'], description: 'ID of the linked Budget income entry, omitted when none is linked or the caller may not see it.' },
         budget_income_removed: { type: 'boolean', description: 'True only when this reversal also removed the linked Budget income entry.' },
+        budget_income_kept: { type: 'boolean', description: 'True only when removing the linked Budget income was asked for, but it belongs to someone else (personal budget mode) and the caller did not book it, or it was changed or added to since: it stays, the payment is reversed.' },
         reversed_at: { type: 'string', format: 'date-time' },
         reversed_by: { type: ['integer', 'null'], description: 'Who reversed the payment, from the `payment_reversed` activity; `null` when that account no longer exists. The counter-entries themselves keep the `created_by` of the rows they reverse.' },
       },
@@ -692,7 +693,7 @@ function settlementIncomePaths() {
       post: op({
         summary: 'Add a recorded settlement to the Budget as a confirmed income entry',
         tag: 'SplitExpenses',
-        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Allowed for the receiver, the payer, group owners/admins and whoever recorded the payment, with write access to the `budget` module; other members (`budget_income_forbidden`) and split-expense guests are refused with `403`. Whoever books it for the receiver is the creator of the entry and may edit or delete it, as with every Budget entry.',
+        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Allowed for the receiver, the payer, group owners/admins and whoever recorded the payment, with write access to the `budget` module; other members (`budget_income_forbidden`) and split-expense guests are refused with `403`. The receiver is owner and creator of the entry; booking it for them gives no right to it.',
         params: [GROUP_ID, SETTLEMENT_ID],
         stateChanging: true,
         requestBody: body({
@@ -724,7 +725,7 @@ function movementPaths() {
       post: op({
         summary: 'Reverse a recorded settlement',
         tag: 'SplitExpenses',
-        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. A linked Budget income is never removed silently: send `remove_budget_income: true` to remove it in the same transaction, and `confirm_edited_budget_income: true` as well if the entry was edited after creation (otherwise `409` with `reason: "budget_income_edited"` rolls back the reversal). Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
+        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. A linked Budget income is never removed silently: send `remove_budget_income: true` to remove it in the same transaction, and `confirm_edited_budget_income: true` as well if the entry was edited after creation (otherwise `409` with `reason: "budget_income_edited"` rolls back the reversal). In personal budget mode the income of someone else goes only if the caller booked it and it is as it was booked; otherwise it stays, confirmed or not, and the answer says `budget_income_kept: true`. Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
         params: [GROUP_ID, SETTLEMENT_ID],
         stateChanging: true,
         requestBody: {
@@ -749,7 +750,7 @@ function movementPaths() {
           },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
-          403: apiError('Neither a group owner/admin nor the person who recorded the payment, no write access to the `budget` module, split-expense guest trying to remove a Budget entry, or not allowed to delete the linked private Budget entry (`budget_entry_forbidden`)'),
+          403: apiError('Neither a group owner/admin nor the person who recorded the payment, no write access to the `budget` module, or split-expense guest trying to remove a Budget entry'),
           404: apiError('Group or settlement not found in this group'),
           409: apiError('Settlement is already reversed, has no ledger entries to reverse, or the linked Budget income was edited (`budget_income_edited`) / is a transfer or loan payment'),
           500: { $ref: '#/components/responses/InternalServerError' },
