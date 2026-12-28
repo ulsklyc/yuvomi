@@ -598,14 +598,6 @@ test('Glocke: in Agenda und Tagesansicht vor dem Titel, nicht in Monat, Woche un
   for (const view of ['Monat', 'Woche', 'Ganztag']) {
     assert(!glyphsBeforeTitle(views[view], 'Zahnarzt').bell, `${view}: die Glocke gehoert nicht ins Raster`);
   }
-  // Der Ganztags-Balken ist EIN Baustein fuer Woche und Tag; die Tagesansicht
-  // bittet um die Glocke, die Woche nicht.
-  const dayAllDay = calendarHelpers.renderAllDayEvent(glyphEvent({ has_reminder: true }), '2026-09-24', { reminder: true });
-  assert(glyphsBeforeTitle(dayAllDay, 'Zahnarzt').bell, 'Ganztag in der Tagesansicht: die Glocke fehlt');
-  const src = calendarSource();
-  assert(/allday\.map\(\(ev\) => renderAllDayEvent\(ev, state\.cursor!?, \{ reminder: true \}\)\)/.test(src),
-    'die Tagesansicht muss ihre Ganztags-Balken mit Glocke zeichnen');
-  assert(!/renderAllDayEvent\(ev, d, \{ reminder/.test(src), 'die Woche zeichnet ihre Ganztags-Balken ohne Glocke');
 });
 
 test('Glocke: ohne has_reminder in keiner Ansicht', () => {
@@ -2908,6 +2900,28 @@ test('renderDayView: zwei ueberlappende Schichten am selben Tag bekommen untersc
       `renderDayView() muss das berechnete Layout an renderScheduleTimeBlock() weiterreichen, sonst liegen `
       + `beide Bloecke deckungsgleich uebereinander (#1043): ${lefts}`);
   });
+});
+
+// Der Ganztags-Balken ist EIN Baustein fuer Woche und Tag; nur die
+// Tagesansicht bittet um die Glocke. Gemessen an beiden echten Aufrufern.
+test('Glocke: am Ganztags-Balken in der Tagesansicht, nicht in der Wochenansicht (#3131)', () => {
+  const ganztags = {
+    id: 5102, title: 'Zahnarzt', all_day: 1, assigned_users: [], has_reminder: true,
+    start_datetime: '2026-09-07', end_datetime: '2026-09-07',
+  };
+  for (const { view, render, bell } of [
+    { view: 'Tag', render: calendarHelpers.renderDayView, bell: true },
+    { view: 'Woche', render: calendarHelpers.renderWeekView, bell: false },
+  ]) {
+    withOverlappingScheduleState({ scheduleEntries: [], events: [ganztags] }, () => {
+      const container = fakeContainer();
+      render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+      // Ohne die Seitenspalte: deren Agenda-Zeilen haben ihre eigene Regel.
+      const grid = container.html.split('<aside class="day-rail"')[0];
+      assert(glyphsBeforeTitle(grid, 'Zahnarzt').bell === bell,
+        `${view}: ${bell ? 'die Glocke fehlt am Ganztags-Balken' : 'der Ganztags-Balken darf keine Glocke tragen'}`);
+    });
+  }
 });
 
 // --------------------------------------------------------
@@ -6271,7 +6285,7 @@ test('Zeitraum-Kopf (R17 Z1): der Filterknopf traegt den geteilten Zaehler und n
 // nach Apple-Muster. Gemessen am AUFRUFER - renderWeekView()/renderDayView()
 // verdrahten die Geste, und der Test feuert Ereignisse auf genau die Knoten,
 // an die sie ihre Listener haengen. Ob angelegt wird, sagt das Formular, das
-// geoeffnet wird (globalThis.__openModal, Loader-Stub von components/modal.js).
+// geoeffnet wird (globalThis.__openModal, Loader-Stub von components/modal/).
 // --------------------------------------------------------
 
 const HOUR_PX = 60; // Raster 1440px hoch -> 60px je Stunde
@@ -7029,11 +7043,16 @@ test('R19 Popover und Tageskopf: Spanne bricht nicht, Ort nicht im Wort, ein Kop
   const rules = [...eachRule(detailCss)].filter((r) => !r.at.length);
   const pop = rules.find((r) => r.selector.trim() === '.detail-popover');
   assert(/font-variant-numeric:\s*tabular-nums/.test(pop?.body ?? ''), 'das Popover am <body> hat gleich breite Ziffern');
-  const wrap = rules.find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action)');
+  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
+  const wrap = bySelector('.detail-row:has(> .detail-row__action)');
   assert(/flex-wrap:\s*wrap/.test(wrap?.body ?? ''), 'die Aktion einer Zeile rueckt bei Platzmangel darunter');
-  const text = rules.find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text');
+  const wrapGroup = bySelector('.detail-row:has(> .detail-row__actions)');
+  assert(/flex-wrap:\s*wrap/.test(wrapGroup?.body ?? ''), 'auch eine Aktionsgruppe rueckt bei Platzmangel darunter');
+  const text = bySelector('.detail-row:has(> .detail-row__action) > .detail-row__text');
   // R23: 8rem statt 10rem - mit 10rem passte die Aktion am Telefon nie daneben.
   assert(/flex:\s*1 1 8rem/.test(text?.body ?? ''), 'der Wert beansprucht seine Mindestbreite');
+  const textGroup = bySelector('.detail-row:has(> .detail-row__actions) > .detail-row__text');
+  assert(/flex:\s*1 1 8rem/.test(textGroup?.body ?? ''), 'auch neben einer Aktionsgruppe beansprucht der Wert seine Mindestbreite');
 });
 
 // R20 (E1-Befund, Kalender 1920 CLS 0,136): die Spalte der Seitenleiste steht
@@ -7609,8 +7628,10 @@ test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige
 // oeffnen" auf dem Telefon nie neben dem Ort.
 test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert', () => {
   const css = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text');
+  const rule = [...eachRule(css)].find((r) => r.selector.split(',').some((s) => s.trim() === '.detail-row:has(> .detail-row__action) > .detail-row__text'));
   assert(/flex:\s*1 1 8rem/.test(rule?.body ?? ''), `Basis 8rem, nicht 10rem (${rule?.body})`);
+  const groupRule = [...eachRule(css)].find((r) => r.selector.split(',').some((s) => s.trim() === '.detail-row:has(> .detail-row__actions) > .detail-row__text'));
+  assert(/flex:\s*1 1 8rem/.test(groupRule?.body ?? ''), `Basis 8rem auch mit Aktionsgruppe (${groupRule?.body})`);
 });
 
 // R23 S11 (optimize): der Wechsel in die Agenda hielt das alte Bild 205 ms

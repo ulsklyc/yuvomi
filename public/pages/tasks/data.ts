@@ -3,6 +3,7 @@
  */
 
 import { api } from '/api.js';
+import { keepPlace } from '/utils/keep-place.ts';
 import { taskHooks, taskState, state } from './state.ts';
 import { reminderAccess } from './access.ts';
 import { isDueByToday, activeCreatorFilter, persistAssignedToMe } from './filters-store.ts';
@@ -86,6 +87,27 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
   if (!container) return;
   await fetchTasks();
   taskHooks.renderTaskList!(container, renderOpts);
+}
+
+/**
+ * The list again because another device changed it (#2994): same filters, the
+ * place kept. False: nothing was drawn, ask again. An answer out of the offline
+ * cache is older than the change, and one that arrives while a new order is being
+ * saved, or after one was, is older than that order: the next move would send the old one back.
+ */
+export async function refreshTaskList(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
+  const query = taskQuery();
+  const { orderEpoch } = taskState;
+  const { data, fromCache } = await api.getWithSource(`/tasks${query}`);
+  if (fromCache || interrupted() || taskState.orderRuns.size
+    || taskState.orderEpoch !== orderEpoch || query !== taskQuery()) return false;
+  state.tasks = data.data ?? [];
+  state.loadError = null;
+  // The history loads its first 50 again on every redraw: one grown with "load
+  // more" would shrink under the reader. It waits for their next step.
+  if (state.viewMode === 'history' && state.history.entries.length > 50) return true;
+  await keepPlace(container, () => taskHooks.renderTaskList!(container));
+  return true;
 }
 
 /** Wartet, bis keine Gruppe mehr ihre Reihenfolge sichert. */

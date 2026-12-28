@@ -808,3 +808,37 @@ test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wi
   assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
   assert.match(quiet.body, /outline:\s*none/);
 });
+
+test('detail-row__actions keeps multiple actions grouped and end-aligned whether they share a line or wrap (#3947)', async () => {
+  const { eachRule } = await import('./css-rules.js');
+  const rules = [...eachRule(await detailCss())].filter((r) => !r.at.length);
+  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
+
+  const group = bySelector('.detail-row__actions');
+  assert.ok(group, '.detail-row__actions rule is missing');
+  assert.match(group.body, /display:\s*flex/);
+  assert.match(group.body, /flex-wrap:\s*wrap/);
+  assert.match(group.body, /justify-content:\s*flex-end/);
+  assert.match(group.body, /margin-inline-start:\s*auto/);
+  assert.match(group.body, /max-width:\s*100%/);
+  assert.match(group.body, /min-width:\s*0/);
+  assert.match(group.body, /flex-shrink:\s*0/);
+  assert.match(group.body, /margin-block-start:\s*calc\(-1 \* var\(--space-1\)\)/);
+  assert.match(group.body, /gap:\s*var\(--space-\w+\)/);
+
+  const groupedButton = bySelector('.detail-row__actions > .detail-row__action');
+  assert.ok(groupedButton, '.detail-row__actions > .detail-row__action reset is missing');
+  assert.match(groupedButton.body, /margin-inline-start:\s*0/);
+  assert.match(groupedButton.body, /margin-block-start:\s*0/);
+
+  assert.equal(bySelector('.detail-row__action + .detail-row__action'), undefined, 'old sibling margin reset should be removed');
+
+  for (const sel of ['.detail-row:has(> .detail-row__action)', '.detail-row:has(> .detail-row__actions)']) {
+    const wrap = bySelector(sel);
+    assert.ok(wrap, `${sel} wrap rule is missing`);
+    assert.match(wrap.body, /flex-wrap:\s*wrap/);
+    const text = bySelector(`${sel} > .detail-row__text`);
+    assert.ok(text, `${sel} > .detail-row__text rule is missing`);
+    assert.match(text.body, /flex:\s*1 1 8rem/);
+  }
+});

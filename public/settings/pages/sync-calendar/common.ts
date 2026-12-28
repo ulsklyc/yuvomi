@@ -12,7 +12,7 @@ import { navigate } from '/shell/navigation.ts';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { dateTimeText } from '/utils/date-format.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { createInlineError } from '/settings/components.ts';

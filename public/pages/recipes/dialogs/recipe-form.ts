@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
@@ -20,7 +20,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
