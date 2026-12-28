@@ -9,20 +9,22 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { dateText } from '/utils/date-format.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
-import { state, splitHooks } from './state.ts';
+import { state, splitHooks, splitState } from './state.ts';
 import { dialogBody, money, paymentParams, readOnly } from './common.ts';
 import { loadGroupData, loadGroups, refreshDashboard } from './data.ts';
 import type { Settlement } from './types.ts';
 
+function linkedIncomeParams(settlement: Settlement) {
+  const income = settlement.budget_income!;
+  return { title: income.title, amount: money(income.amount, income.currency), date: dateText(income.date) };
+}
+
 function confirmReverseWithLinkedIncome(settlement: Settlement): Promise<{ confirmed: boolean; removeIncome: boolean; confirmEdited: boolean }> {
   const income = settlement.budget_income!;
-  const incomeParams = {
-    title: income.title,
-    amount: money(income.amount, income.currency),
-    date: dateText(income.date),
-  };
+  const incomeParams = linkedIncomeParams(settlement);
   return new Promise((resolve) => {
     let settled = false;
     const finish = (result: { confirmed: boolean; removeIncome: boolean; confirmEdited: boolean }) => {
@@ -107,7 +109,12 @@ export async function reverseSettlement(settlementId: number) {
     if (!confirmed) return;
   }
   try {
-    await api.post(`/split-expenses/groups/${groupId}/settlements/${settlementId}/reverse`, body);
+    const res = await api.post(`/split-expenses/groups/${groupId}/settlements/${settlementId}/reverse`, body);
+    if (res?.data?.budget_income_removed) splitState._onBudgetEntriesChange?.();
+    // Its owner changed it while the question was open: the payment is reversed, the income stays.
+    if (res?.data?.budget_income_kept && settlement.budget_income) {
+      showToast(t('splitExpenses.reverseLinkedIncomeReadOnly', linkedIncomeParams(settlement)), 'warning');
+    }
   } finally {
     await refreshDashboard();
     await loadGroupData();

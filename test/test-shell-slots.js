@@ -5,13 +5,21 @@
  * export passes its arguments through and returns what the router returns. A second registration
  * replaces the first (a harness that stubs the shell per case). peek*() is the way in for shared
  * parts that also run without a router: null there instead of the throw.
+ *
+ * And what the shell gives a third-party module (public/shell/module-app.ts): `context.app` with
+ * two frozen functions, and `window.yuvomi` with the same two plus the retired ones until their
+ * day. That day is compared with the release dates in CHANGELOG.md, not with the clock: it stops
+ * the release that must not carry them any more, not every pull request of that morning.
  */
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const navigation = await import('../public/shell/navigation.ts');
 const modules = await import('../public/shell/modules.ts');
 const theme = await import('../public/shell/theme.ts');
+const { moduleApp, moduleGlobal, __test: { RETIRED_GLOBALS_END } } = await import('../public/shell/module-app.ts');
+const { endModuleFeedback } = await import('../public/utils/toast-show.ts');
 
 test('a shell call before the router registered it throws with the slot name', () => {
   assert.throws(() => navigation.navigate('/tasks'), /shell\/navigation: called before the router registered it/);
@@ -117,4 +125,135 @@ test('the API client asks for new counts after a write on a counted path, and a 
     modules.registerModules(/** @type {any} */ (null));
     Object.assign(globals, before);
   }
+});
+
+// What a third-party module gets --------------------------------------------------
+
+const PROMISED = ['navigate', 'showToast'];
+const RETIRED = ['applyTheme', 'clearSession', 'feedbackScope', 'invalidateModuleCounts', 'isModuleDisabled', 'moduleOrder',
+  'openSearch', 'primeModuleCountsFrom', 'refreshThirdPartyModules', 'replacePageFab', 'restoreThemeColor', 'setDisabledModules',
+  'setHiddenModules', 'setMobileNavOrder', 'setModuleOrder', 'setThemeColor', 'takeStartPreferences'];
+
+/**
+ * Runs `body` with a document that only notes which toast surface was asked for: a toast that
+ * would be shown asks for one, a suppressed toast never gets that far.
+ * @param {(asked: string[]) => void} body
+ */
+function withToastSurface(body) {
+  const globals = /** @type {any} */ (globalThis);
+  const before = globals.document;
+  /** @type {string[]} */
+  const asked = [];
+  globals.document = { getElementById: (/** @type {string} */ id) => { asked.push(id); return null; }, querySelectorAll: () => [] };
+  try { body(asked); } finally { globals.document = before; }
+}
+
+test('context.app: two frozen functions, and navigate hands on the path alone', () => {
+  const { impl, calls } = recorder(['navigate']);
+  navigation.registerNavigation(/** @type {any} */ (impl));
+  const app = moduleApp();
+  assert.deepEqual(Object.keys(app).sort(), PROMISED);
+  assert.ok(Object.isFrozen(app));
+  assert.throws(() => { /** @type {any} */ (app).navigate = () => {}; }, TypeError);
+  /** @type {any} */ (app).navigate('/tasks', { id: 1 }, false);
+  assert.deepEqual(calls, [['navigate', ['/tasks', undefined, undefined]]], 'the user and the history flag of the router are not part of the promise');
+});
+
+test('context.app: a success that arrives after the person moved on stays away, an error does not', () => {
+  withToastSurface((asked) => {
+    const app = moduleApp();
+    app.showToast('Saved', 'success');
+    assert.deepEqual(asked, ['toast-container-polite'], 'in its own module it is shown');
+    endModuleFeedback();
+    app.showToast('Saved late', 'success');
+    assert.equal(asked.length, 1, 'no toast in the next module');
+    app.showToast('Not saved', 'danger');
+    assert.equal(asked[1], 'toast-container-assertive');
+    moduleApp().showToast('Saved', 'success');
+    assert.equal(asked.length, 3, 'the next module has its own mark');
+  });
+});
+
+test('window.yuvomi: frozen, the promised two and the retired ones, no register function', () => {
+  const global = moduleGlobal();
+  assert.deepEqual(Object.keys(global).sort(), [...PROMISED, ...RETIRED].sort());
+  assert.ok(Object.isFrozen(global));
+});
+
+test('window.yuvomi: a retired function still works and warns once with the day and what to do instead, a promised one never', () => {
+  const { impl, calls } = recorder(['navigate', 'openSearch', 'replacePageFab', 'clearSession', 'takeStartPreferences', 'isModuleDisabled',
+    'moduleOrder', 'setDisabledModules', 'setHiddenModules', 'setModuleOrder', 'setMobileNavOrder', 'refreshThirdPartyModules',
+    'invalidateModuleCounts', 'primeModuleCountsFrom', 'applyTheme', 'setThemeColor', 'restoreThemeColor']);
+  for (const register of [navigation.registerNavigation, modules.registerModules, theme.registerTheme]) /** @type {any} */ (register)(impl);
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    const global = /** @type {any} */ (moduleGlobal());
+    assert.equal(warn.mock.callCount(), 0, 'handing it out is no use of it');
+    assert.equal(global.navigate('/tasks'), 'navigate-result');
+    withToastSurface(() => { global.showToast('Saved'); });
+    assert.equal(warn.mock.callCount(), 0);
+    for (const name of RETIRED) {
+      const before = warn.mock.callCount();
+      const answer = global[name]('a', 'b');
+      global[name]('a', 'b');
+      assert.equal(warn.mock.callCount() - before, 1, `${name} warns once`);
+      const said = String(warn.mock.calls[before].arguments[0]);
+      assert.ok(said.includes(`window.yuvomi.${name}()`) && said.includes(RETIRED_GLOBALS_END), said);
+      assert.match(said, /no replacement|context\.app\.showToast|\/api\.js|module\.json/, `${name} says what to do instead`);
+      if (name === 'feedbackScope') { assert.equal(typeof answer, 'number'); continue; }
+      const taken = calls.filter(([called]) => called === name).map(([, args]) => args);
+      assert.equal(taken.length, 2, `${name} reaches the router`);
+      if (['setThemeColor', 'primeModuleCountsFrom'].includes(name)) assert.deepEqual(taken[0], ['a', 'b'], `${name} hands on both arguments`);
+    }
+    assert.equal(global.isModuleDisabled('tasks'), 'isModuleDisabled-result');
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+/** @param {string} from @param {string} to */
+const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/**
+ * What is wrong with the removal day, measured against the releases of a changelog.
+ * @param {string} changelog @param {string} end @param {string[]} names the functions the global still has
+ * @returns {string[]}
+ */
+function retirementFaults(changelog, end, names) {
+  const faults = [];
+  const sections = changelog.split(/^## (?=\[)/m).slice(1).map((text) => {
+    const [, version = '', day = null] = /^\[([^\]]+)\] - (\d{4}-\d\d-\d\d)/.exec(text) ?? [];
+    return { version, day, text };
+  });
+  const announced = sections.findLast(({ text }) => text.includes('window.yuvomi') && text.includes('context.app'));
+  if (!announced) faults.push('no entry announces the retirement');
+  else if (!announced.text.includes(end)) faults.push(`the entry does not name ${end}`);
+  else if (announced.day && daysBetween(announced.day, end) < 90) faults.push(`${end} is less than 90 days after the release of ${announced.day}`);
+  // The promise is a minor release: a patch from that day on may still carry them.
+  const due = sections.findLast(({ version, day }) => day && day >= end && version.endsWith('.0'));
+  const left = names.filter((name) => !PROMISED.includes(name));
+  if (due && left.length) faults.push(`${due.version} of ${due.day} still carries ${left.join(', ')}`);
+  return faults;
+}
+
+test('the retired functions leave window.yuvomi on the day that MODULES.md, the CHANGELOG and the warning name', () => {
+  const entry = '### Deprecated\n- `window.yuvomi` ... `context.app` ... 2027-03-30\n';
+  const names = [...PROMISED, 'openSearch'];
+  const faults = (/** @type {string} */ log, own = names) => retirementFaults(log, '2027-03-30', own);
+  assert.deepEqual(faults(`## [Unreleased]\n${entry}`), [], 'before the release');
+  assert.deepEqual(faults(`## [Unreleased]\n\n## [3.0.0] - 2026-12-30\n${entry}`), [], 'released with 90 days to go');
+  assert.match(faults(`## [3.0.0] - 2026-12-31\n${entry}`)[0], /less than 90 days/, 'the release slipped and the day did not');
+  assert.deepEqual(faults(`## [3.9.0] - 2027-03-29\n\n## [3.0.0] - 2026-12-30\n${entry}`), [], 'the day before');
+  assert.match(faults(`## [4.0.0] - 2027-03-30\n\n## [3.0.0] - 2026-12-30\n${entry}`)[0], /still carries openSearch/);
+  assert.deepEqual(faults(`## [4.0.0] - 2027-03-30\n\n## [3.0.0] - 2026-12-30\n${entry}`, PROMISED), [], 'gone in time');
+  assert.deepEqual(faults(`## [3.9.1] - 2027-04-01\n\n## [3.0.0] - 2026-12-30\n${entry}`), [], 'a patch from that day on removes nothing');
+  assert.match(faults(`## [3.10.1] - 2027-04-09\n\n## [3.10.0] - 2027-04-08\n\n## [3.0.0] - 2026-12-30\n${entry}`)[0], /^3\.10\.0 of 2027-04-08 still/, 'a patch does not hide the minor before it');
+  assert.match(faults('## [Unreleased]\n')[0], /no entry/);
+
+  const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.deepEqual(retirementFaults(read('CHANGELOG.md'), RETIRED_GLOBALS_END, Object.keys(moduleGlobal())), []);
+  const guide = read('MODULES.md').split('\n## Talking To The App')[1]?.split('\n## ')[0] ?? '';
+  assert.ok(guide.includes(RETIRED_GLOBALS_END), 'MODULES.md names the day');
+  assert.ok(guide.includes('const app = context.app ?? window.yuvomi;'), 'and the line for both ways');
+  for (const name of RETIRED) assert.ok(guide.includes(`\`${name}\``), `MODULES.md lists ${name} as retired`);
 });

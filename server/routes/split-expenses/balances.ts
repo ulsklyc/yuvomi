@@ -207,7 +207,9 @@ export function registerBalanceRoutes(router: any) {
    * Linked budget income (#2593): never deleted silently. Only when the caller
    * sends `remove_budget_income: true` (and `confirm_edited_budget_income: true`
    * if the entry was edited after creation) is the linked entry removed in the
-   * same transaction.
+   * same transaction. In a personal budget someone else's income goes only if
+   * the caller booked it and it is unchanged; otherwise it stays and the answer
+   * says `budget_income_kept`.
    */
   router.post('/groups/:id/settlements/:settlementId/reverse', validateRequest(), (req: any, res: any) => {
     try {
@@ -220,15 +222,15 @@ export function registerBalanceRoutes(router: any) {
       if (archived) return sendRefusal(res, archived);
       const outcome = withTx(db.get(), () => {
         const current = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlement.id, groupId);
-        if (settlementReversal(db.get(), current.id)) return { status: 'already_reversed', incomeRemoved: false };
+        if (settlementReversal(db.get(), current.id)) return { status: 'already_reversed', income: 'none' };
         const booked = db.get().prepare(`
         SELECT user_id, counterparty_id, amount_minor, currency, created_by
         FROM expense_ledger_entries
         WHERE source_type = 'settlement' AND source_id = ?
         ORDER BY id ASC
       `).all(current.id);
-        if (!booked.length) return { status: 'nothing_booked', incomeRemoved: false };
-        const incomeRemoved = removeLinkedIncomeOnReversal(db.get(), current, req.body, req);
+        if (!booked.length) return { status: 'nothing_booked', income: 'none' };
+        const income = removeLinkedIncomeOnReversal(db.get(), current, req.body, req);
         const insert = db.get().prepare(`
         INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
         VALUES (?, 'settlement_reversal', ?, ?, ?, ?, ?, ?, ?)
@@ -245,9 +247,9 @@ export function registerBalanceRoutes(router: any) {
         activity(groupId, userId(req), 'payment_reversed', 'settlement', current.id, {
           amount: minorToDecimal(current.amount_minor, current.currency),
           currency: current.currency,
-          ...(incomeRemoved ? { budget_income_removed: true } : {}),
+          ...(income === 'removed' ? { budget_income_removed: true } : {}),
         });
-        return { status: 'reversed', incomeRemoved };
+        return { status: 'reversed', income };
       });
       if (outcome.status === 'already_reversed') return res.status(409).json({ error: 'Settlement is already reversed.', code: 409 });
       if (outcome.status === 'nothing_booked') return res.status(409).json({ error: 'Settlement has no ledger entries to reverse.', code: 409 });
@@ -256,7 +258,8 @@ export function registerBalanceRoutes(router: any) {
         data: {
           ...settlementForViewer(latest, req),
           ...settlementReversal(db.get(), settlement.id),
-          ...(outcome.incomeRemoved ? { budget_income_removed: true } : {}),
+          ...(outcome.income === 'removed' ? { budget_income_removed: true } : {}),
+          ...(outcome.income === 'kept' ? { budget_income_kept: true } : {}),
         },
       });
     } catch (err) {

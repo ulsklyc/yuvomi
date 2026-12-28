@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
+  turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
+  large page titles and the tab bar keep their size), on every device where you are signed in,
+  without changing anything for other household members. The device remembers the choice so the
+  first paint already has the chosen size, also offline, and clears it on sign-out. A device that is
+  already open picks up a change made elsewhere when the app is next loaded. `GET` and
+  `PUT /api/v1/preferences` accept `large_text` (boolean, default `false`).
 - **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
   add up to nine additional countries, subdivisions or school-holiday groups beside the existing
   primary region, each with its own color. Each entry carries its region's short code; the same holiday
@@ -37,7 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the budget and are not there for guests. Amount, date, title, category and account
   (defaulting to the receiver's last visible manual income entry account, or their first active
   budget account) are prefilled and editable. The income belongs to the receiver; only when that
-  is a guest it is your own.
+  is a guest it is your own. In personal budgets it starts private to them, and booking it for
+  them gives you no right to it. When you reverse the payment, their income stays. Over the API
+  you can take back one you booked yourself while it is unchanged (`remove_budget_income`);
+  otherwise the answer says `budget_income_kept`.
   The amount is in the currency of the chosen account; the dialog says so when it differs from the
   settlement.
   Reversing a settlement never silently changes the budget: it offers the option to remove the
@@ -110,6 +120,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account is optional, categories stay empty unless a column holds them, and the CSV that Yuvomi
   exports is read back without any choice, as plain entries (not a restore). An amount in another
   currency than the account is reported, not converted.
+- **For module authors: every entry of a module now gets `app`** with `navigate(path)` and
+  `showToast(message, type, duration, action)`: the page as `context.app`, a dashboard widget and a
+  settings sheet in their second argument. Until now a module could open another page or show a
+  message only through the undocumented global `window.yuvomi`. A success message that arrives
+  after the person moved on no longer appears in the next module. For a module that also runs on
+  older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
+  MODULES.md.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
@@ -161,6 +178,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Changing pages takes less work**, most of all when leaving a long list such as documents or
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
+
+### Deprecated
+- **For module authors: `window.yuvomi` keeps `navigate` and `showToast`; its other 17 functions are
+  deprecated and will be removed in the first minor release on or after 2027-03-30**, at least 90
+  days after this release. They are switches of the app itself, such as `setModuleOrder` or
+  `clearSession`, and were never documented. Until then each works as before and logs one warning
+  per page load that says what to use instead. For the two that stay, `context.app` is the new way.
+  `window.oikos` is the same object, and it can no longer be written to: a module that replaces a
+  function on it gets an error.
 
 ### Fixed
 - **Editing a budget entry keeps its third decimal** (#4006). On an account in a currency with three
