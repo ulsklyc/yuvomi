@@ -810,7 +810,7 @@ Custom, household-wide category list for shopping items. Replaces the old hardco
 |--------|------|-----------|
 | id | INTEGER | PRIMARY KEY |
 | name | TEXT | NOT NULL UNIQUE |
-| icon | TEXT | NOT NULL DEFAULT `tag` — Lucide icon name, chosen in the category manager |
+| icon | TEXT | NOT NULL DEFAULT `tag` — Lucide icon name, chosen in the category manager; drawn there and in the read view of an item |
 | sort_order | INTEGER | NOT NULL DEFAULT 0 |
 | created_at | TEXT | |
 
