@@ -3041,7 +3041,8 @@ Recurring service and payment records shown in Budget → Subscriptions.
 | payment_method_id | INTEGER | FK → Subscription Payment Methods (SET NULL) |
 | reminder_days | INTEGER | Days before renewal, 0-365; zero means the payment date |
 | reminder_enabled | INTEGER | Payment reminder switch, 0/1, default 1 (migration v237). Off removes the reminder on create, edit and renewal without changing subscription status or budget costs |
-| enabled | INTEGER | 0/1; disabled records are retained but excluded from totals and reminders |
+| enabled | INTEGER | 0/1, "Active"; disabled records are retained but excluded from totals and reminders |
+| book_expense | INTEGER | 0/1, default 1 (migration v327, #3788), "Book as expense". With 0 there is no Budget entry, neither expected nor booked: renewing only moves the date and counts the payment (its date goes to `subscription_unbooked_payments`, so it is never counted again: booked again, such a day can get its entry, from earlier payments or with the date set back, without a second count; a paused one renewed by hand is remembered the same way), earlier payments are refused and `missed` is read as `skip`. Switching it off removes the entry of the next payment, paid ones stay |
 | end_type | TEXT | NOT NULL DEFAULT `never` — `never` \| `on_date` \| `after_count` (migration v107) |
 | end_date | TEXT | DATE, required when `end_type = on_date`; must not precede `next_payment_date` |
 | occurrence_count | INTEGER | Target number of payments, required when `end_type = after_count` (1–1200) |

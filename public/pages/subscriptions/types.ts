@@ -34,6 +34,8 @@ export interface Subscription {
   status?: string;
   /** Older answers carry `enabled` instead of `status`. */
   enabled?: Flag;
+  /** false: active, but its payments are no budget entries (#3788). */
+  book_expense?: Flag;
   end_type?: EndType | null;
   end_date?: string | null;
   occurrence_count?: number | null;
@@ -49,6 +51,8 @@ export interface Subscription {
   never_started?: Flag;
   /** The due days already paid, as the list sends them (#3858). */
   paid_days?: string[];
+  /** The due days counted while nothing was booked (#3788). */
+  counted_days?: string[];
   reminder_days?: number | null;
   category_id?: number | null;
   category_name?: string | null;

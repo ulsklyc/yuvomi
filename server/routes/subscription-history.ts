@@ -23,6 +23,7 @@ import { subscriptionBudgetTitle } from '../services/subscription-budget-project
 import {
   EARLIEST_HISTORY_DATE, historyRows, pastDueDates, writeHistory, type HistoryRow, type HistorySubscription,
 } from '../services/subscription-history.ts';
+import { forgetRenewal } from '../services/subscription-renew-undo.js';
 import { todayKey } from '../utils/timezone.js';
 
 const router = express.Router();
@@ -33,13 +34,13 @@ type Request = ActingRequest & {
   body: {
     from: string; to: string; amount: number;
     currency: string; booking_currency?: string; account_id?: number | null;
-    rows?: { date: string; status: 'paid' | 'pending' | 'skip' }[];
+    rows?: { date: string; status: 'paid' | 'pending' | 'skip'; shown: 'new' | 'similar' | 'counted'; counted: boolean }[];
   };
 };
 type Response = { status: (code: number) => Response; json: (body: unknown) => unknown };
 type Rates = { currency: string; budgetCurrency: string; rates: Record<string, number> };
 /** The row of loadSubscription(): the history columns and what else the answers read. */
-type Row = HistorySubscription & { account_id: number | null; account_archived: number | null };
+type Row = HistorySubscription & { account_id: number | null; account_archived: number | null; book_expense: number };
 type Context = { row: Row; currency: string; amount: number | null; list: HistoryRow[] };
 
 const changed = (res: Response) => res.status(409).json({ error: 'The subscription or its payments changed since the preview.', code: 409, reason: 'subscriptions_history_changed' });
@@ -55,6 +56,11 @@ function historyContext(req: Request, res: Response, rates: Rates | null): Conte
   if (!row) { subscriptionGone(res); return null; }
   if (!mayEditSub(req, row)) {
     res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
+    return null;
+  }
+  // Earlier payments are budget entries; a subscription that is not booked has none (#3788).
+  if (!row.book_expense) {
+    res.status(409).json({ error: 'This subscription is not booked as an expense.', code: 409, reason: 'subscriptions_history_not_booked' });
     return null;
   }
   // The price was typed in this currency; read in another one it would be another price.
@@ -123,21 +129,30 @@ router.post('/:id/history', validateRequest(), async (req: Request, res: Respons
   // Bis hierher nach dem letzten await nichts: pruefen und schreiben in einem Schritt.
   const { row, currency, amount, list } = context;
   if (req.body.booking_currency !== currency || req.body.account_id !== bookingAccountId(row)) return changed(res);
-  const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice.status]));
+  const choices = new Map((req.body.rows ?? []).map((choice) => [choice.date, choice]));
   const dates = new Set(list.map((item) => item.date));
   if (choices.size !== (req.body.rows ?? []).length || [...choices.keys()].some((date) => !dates.has(date))
     || list.some((item) => item.status !== 'existing' && !choices.has(item.date))) return changed(res);
+  // A row to be booked is no longer what the preview showed (#4079): an entry of the same
+  // name came, or its payment was counted or booked meanwhile. It was chosen without knowing that.
+  if (list.some((item) => {
+    const choice = choices.get(item.date);
+    return item.status !== 'existing' && choice && choice.status !== 'skip'
+      && (choice.shown !== item.status || choice.counted !== Boolean(item.counted));
+  })) return changed(res);
   const payments = list
-    .filter((item) => item.status !== 'existing' && choices.get(item.date) !== 'skip')
-    .map((item) => ({ date: item.date, pending: choices.get(item.date) === 'pending' }));
+    .filter((item) => item.status !== 'existing' && choices.get(item.date)?.status !== 'skip')
+    .map((item) => ({ date: item.date, pending: choices.get(item.date)?.status === 'pending', counted: item.counted }));
   const remaining = occurrencesRemaining(row);
-  if (remaining !== null && payments.length > remaining) {
+  if (remaining !== null && payments.filter((payment) => !payment.counted).length > remaining) {
     return res.status(400).json({ error: 'More payments than the subscription has left.', code: 400, reason: 'subscriptions_history_too_many' });
   }
   withTx(db.get(), () => {
     const completes = writeHistory(db.get(), row, payments, {
       title: subscriptionBudgetTitle(row, currency), amount, accountId: bookingAccountId(row),
     });
+    // One that was counted before has its entry now: an undo would take the count and leave the entry (#3788).
+    if (payments.some((payment) => payment.counted)) forgetRenewal(row.id);
     if (completes) syncReminder({ ...row, enabled: 0 });
   });
   res.json({ data: { created: payments.length, subscription: decorate(loadSubscription(row.id)) } });

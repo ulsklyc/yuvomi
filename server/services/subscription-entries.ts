@@ -2,7 +2,8 @@
  * Module: the budget entry of one payment of a subscription
  * Purpose: the one insert behind every booking: the expected entry, a renewal
  *          and a payment added afterwards (#1056) write the same columns, and
- *          a due date is recorded as booked in the same place (#1233).
+ *          a due date is recorded as booked in the same place (#1233), or as
+ *          counted without an entry (#3788).
  * Depends on: nothing; the connection is handed in.
  */
 
@@ -37,4 +38,29 @@ export function insertSubscriptionEntry(
 export function recordSubscriptionPayment(database: Database, subscriptionId: number, dueDate: string, entryId: number | bigint): void {
   database.prepare('INSERT INTO subscription_payments (subscription_id, due_date, budget_entry_id) VALUES (?, ?, ?)')
     .run(subscriptionId, dueDate, entryId);
+}
+
+type DueSubscription = { id: number; next_payment_date: string };
+
+/** Has this due date been booked already (#1233)? The entry it is linked to is only expected. */
+export const isPaid = (database: Database, { id, next_payment_date: due }: DueSubscription): boolean =>
+  Boolean(database.prepare('SELECT 1 FROM subscription_payments WHERE subscription_id = ? AND due_date = ?').get(id, due));
+
+/**
+ * Has this due date been counted already? A booked one has; one that was renewed
+ * while nothing was booked (#3788) or it was paused has no entry and may still get one, but it is
+ * no second payment.
+ */
+export const isCounted = (database: Database, subscription: DueSubscription): boolean => isPaid(database, subscription)
+  || Boolean(database.prepare('SELECT 1 FROM subscription_unbooked_payments WHERE subscription_id = ? AND due_date = ?')
+    .get(subscription.id, subscription.next_payment_date));
+
+/** Remembers a due date that was counted without an entry (#3788). */
+export function recordUnbookedPayment(database: Database, { id, next_payment_date: due }: DueSubscription): void {
+  database.prepare('INSERT INTO subscription_unbooked_payments (subscription_id, due_date) VALUES (?, ?)').run(id, due);
+}
+
+/** Takes that back, for the undo of a renewal. */
+export function forgetUnbookedPayment(database: Database, { id, next_payment_date: due }: DueSubscription): void {
+  database.prepare('DELETE FROM subscription_unbooked_payments WHERE subscription_id = ? AND due_date = ?').run(id, due);
 }

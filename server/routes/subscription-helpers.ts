@@ -96,6 +96,7 @@ export function decorate(row: Row) {
   return {
     ...row,
     enabled: Boolean(row.enabled),
+    book_expense: Boolean(row.book_expense),
     reminder_enabled: Boolean(row.reminder_enabled),
     auto_renew: Boolean(row.auto_renew),
     account_archived: row.account_id != null && Boolean(row.account_archived),
