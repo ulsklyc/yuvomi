@@ -2,7 +2,7 @@
  * Modul: Vorschaubilder der Dokumentkacheln (Critique 2026-09-25, Entscheidung 2)
  * Zweck: Ein lokales Bild zeigt sich selbst, ein lokales PDF seine erste Seite -
  *        gerendert im Client, erst wenn die Kachel in den Blick kommt, hoechstens
- *        zwei gleichzeitig und nur bis 10 MB. Zu einem Bild oder PDF in Google
+ *        zwei je Speicherort gleichzeitig und nur bis 10 MB. Zu einem Bild oder PDF in Google
  *        Drive kommt auf demselben Weg das Vorschaubild von Drive selbst, ohne
  *        dass die Datei gelesen wird (#2061), ebenso das von Paperless (#4091).
  *

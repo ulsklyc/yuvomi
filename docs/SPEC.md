@@ -3722,7 +3722,7 @@ adapter's thumbnail (Paperless `/thumb/`; providers without one degrade to the c
 serve only a raster-image allowlist (`png/jpeg/webp/gif`, no SVG) with `nosniff` and a strict CSP,
 and the client falls back to the icon when no thumbnail can be generated. (v1.32.0) A grid card keeps
 the picture in the memory of the page like a local preview, so it stays when the list is drawn again
-(#4091).
+(#4091); one that failed is asked for again only on the next visit to the page.
 
 **Google Drive thumbnails in the grid (#2061).** A grid card of an image or PDF stored in Google
 Drive shows Drive's own thumbnail through the same `GET /documents/:id/thumbnail`; the file is not

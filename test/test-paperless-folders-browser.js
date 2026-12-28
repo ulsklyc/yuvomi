@@ -321,6 +321,11 @@ test('previews of Paperless documents load: a card once it comes near the screen
     }, { timeout: 10000 }, frame).then(() => true, () => false);
 
     assert.equal(await shown(card(cards[0])), true, `the first card shows its picture; asked: ${asked.length}`);
+    // Two load at a time: only once no more are asked for does the count say who waits for the screen.
+    for (let seen = -1; seen !== asked.length;) {
+      seen = asked.length;
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    }
     assert.ok(asked.length < COUNT, `cards far below the screen wait, asked: ${asked.length} of ${COUNT}`);
     assert.equal(asked.includes(`/api/v1/documents/${last}/thumbnail`), false, 'the last card has not asked yet');
     await page.$eval(card(last), (/** @type {HTMLElement} */ el) => el.scrollIntoView());
