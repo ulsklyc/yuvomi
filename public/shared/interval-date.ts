@@ -195,3 +195,24 @@ export function nextPaymentNotBefore(value: string, cycle: string, interval: num
   }
   return { date, skipped };
 }
+
+/**
+ * How many payments before `today` "book the missed ones" books (#3858): the due
+ * dates of the subscription within its end date, without those already paid
+ * (`paid`, the days with a row in `subscription_payments`: the run moves over
+ * them and counts them for nothing), and no more than the `left` payments of a
+ * limited one.
+ */
+export function missedPaymentsToBook(value: string, cycle: string, interval: number, today: string,
+  { lastDay = null, left = null, paid = [] }: { lastDay?: string | null, left?: number | null, paid?: string[] } = {}): number {
+  let date = value;
+  const onGrid = (day: string) => {
+    const days = CYCLE_DAYS[cycle];
+    if (days) return (parseDateKey(day).getTime() - parseDateKey(value).getTime()) % (days * interval * 86_400_000) === 0;
+    while (date < day) date = addCycle(date, cycle, interval);
+    return date === day;
+  };
+  const paidBefore = [...paid].sort().filter((day) => day >= value && day < today && (!lastDay || day <= lastDay) && onGrid(day));
+  const open = nextPaymentNotBefore(value, cycle, interval, today, lastDay).skipped - paidBefore.length;
+  return Math.max(0, Math.min(open, left ?? Infinity));
+}

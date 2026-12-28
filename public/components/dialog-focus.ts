@@ -12,6 +12,7 @@ export interface FocusMemo {
   cls: string | null;
   data: Record<string, string | undefined>;
   rowId: string | null;
+  popoverTarget?: string | null;
 }
 
 interface LastRestore {
@@ -214,7 +215,22 @@ export function rememberFocus(el: (Element & Partial<HTMLElement>) | null): Focu
     // gleich aus - gleicher Tag, gleiche Klasse, gleiches `data-action` - und
     // der Fokus landete nach dem Speichern zuverlaessig auf der ERSTEN Zeile.
     rowId: (el.closest?.('[data-id]') as HTMLElement | null)?.dataset?.id ?? null,
+    popoverTarget: el.getAttribute?.('popovertarget') ?? null,
   };
+}
+
+/**
+ * The trigger of a row menu has neither an `id` nor `data-*`; the menu it opens names the row
+ * (`popovertarget="task-menu-42"`, #3736). Two triggers may open one menu, one per width: the
+ * class tells them apart, and two that are alike stay unfound.
+ */
+function _findPopoverTrigger(memo: FocusMemo): HTMLElement | null {
+  if (!memo.popoverTarget) return null;
+  const found = [...document.getElementsByTagName(memo.tag) as HTMLCollectionOf<HTMLElement>]
+    .filter((el) => el.getAttribute?.('popovertarget') === memo.popoverTarget);
+  if (found.length === 1) return found[0];
+  const sameClass = found.filter((el) => el.getAttribute?.('class') === memo.cls);
+  return sameClass.length === 1 ? sameClass[0] : null;
 }
 
 /**
@@ -237,7 +253,7 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
     if (byId) return byId;
   }
   const alle = Object.keys(memo.data);
-  if (!alle.length && memo.rowId === null) return null;
+  if (!alle.length && memo.rowId === null) return _findPopoverTrigger(memo);
   // ZWEI ANLAEUFE, weil nicht jedes data-Feld Identitaet traegt. Der
   // Umbenennen-Knopf einer Teilaufgabe fuehrt `data-action` und `data-id` -
   // aber auch `data-title`, und genau das aendert sich beim Umbenennen. Ein
@@ -286,7 +302,7 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
     const treffer = _kandidaten(memo, keys, mitKlasse);
     if (treffer.length === 1) return treffer[0];
   }
-  return null;
+  return _findPopoverTrigger(memo);
 }
 
 /** Die Elemente, die in Tag, den gegebenen data-Feldern, der Zeile und optional der Klasse passen. */

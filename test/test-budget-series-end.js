@@ -125,3 +125,34 @@ test('#1742: ein Ende vor dem Beginn weist der Server ab, und der Dialog meldet 
     assert.equal(page.toasts.length, 0);
   });
 });
+
+test('#3924: vorgeschlagen wird nie ein Tag vor dem Beginn der Serie', async () => {
+  const moved = { ...ANKER, date: '2026-10-03', series_start_date: '2026-10-05' };
+  await withBudget({ entries: [moved], accounts: KONTEN, write: ENDED }, async (page) => {
+    const panel = await openSeriesEnd(page, moved.id);
+    assert.equal(field(panel).getAttribute('value'), '2026-10-05');
+  });
+});
+
+test('#3924: ein spaeterer Tag und ein gespeichertes Ende bleiben der Vorschlag', async () => {
+  const later = { ...VORKOMMEN, series_start_date: '2026-01-31' };
+  await withBudget({ entries: [later, ANKER], accounts: KONTEN, write: ENDED }, async (page) => {
+    assert.equal(field(await openSeriesEnd(page, 51)).getAttribute('value'), '2026-10-07');
+  });
+  await withBudget({ entries: [{ ...later, series_end_date: '2027-12-31' }, ANKER], accounts: KONTEN, write: ENDED }, async (page) => {
+    assert.equal(field(await openSeriesEnd(page, 51)).getAttribute('value'), '2027-12-31');
+  });
+});
+
+test('#3924: wer einen frueheren Tag waehlt, liest am Feld, an welchem Tag die Serie beginnt', async () => {
+  await withBudget({ entries: [{ ...VORKOMMEN, series_start_date: '2026-01-31' }, ANKER], accounts: KONTEN, write: ENDED }, async (page) => {
+    const panel = await openSeriesEnd(page, 51);
+    set(panel, 'bm-end-date', '2026-01-30');
+    await saveEnd(page);
+    assert.equal(writes(page).length, 0);
+    assert.match(JSON.stringify(page.fieldErrors), /bm-end-date.*budget\.seriesEndBeforeStartDay/);
+    set(panel, 'bm-end-date', '2026-01-31');
+    await saveEnd(page);
+    assert.deepEqual(writes(page), [['PUT', '/budget/51/series', { end_date: '2026-01-31' }]]);
+  });
+});
