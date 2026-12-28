@@ -178,10 +178,13 @@ export async function renderLeafContent(
   // transition callback; on multi-section sheets without a deep-link target, defer
   // later sections until after the first paint (`rAF` -> next task) so their imports
   // and API handlers do not merge into the drill-down frame (#2359).
-  const hasDeepLink = Boolean(query?.get?.('section') || query?.get?.('option'));
+  // Only the drill-down waits for the first section alone. Every other way in waits for the
+  // whole leaf, inside a page change that draws no frame until then, and a hidden tab draws none.
+  const deferLater = Boolean(onFirstSection) && document.visibilityState !== 'hidden'
+    && !(query?.get?.('section') || query?.get?.('option'));
   const pending = hosts.map(([host, section], index) => {
     const run = () => renderSheetSection(host, section, user, query).finally(() => reveal.done(host));
-    if (index === 0 || hasDeepLink) return run();
+    if (index === 0 || !deferLater) return run();
     return new Promise<void>((resolve) => {
       const start = () => {
         setTimeout(() => {

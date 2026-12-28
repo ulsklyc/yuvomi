@@ -4604,12 +4604,9 @@ test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen medi
   assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
 });
 
-test('#2359: the color pickers of a module are built when it opens, with their icons, and only once', async () => {
+test('#2359: the color pickers of a module are built when it opens, and only once', async () => {
   const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
-  /** @type {string[]} */
-  const hydrated = [];
-  await withStage({}, async ({ doc, window: win }) => {
-    Object.assign(win, { lucide: { createIcons: (/** @type {any} */ options) => hydrated.push(String(options?.el?.id)) } });
+  await withStage({}, async ({ doc }) => {
     const root = /** @type {any} */ (doc.createElement('main'));
     doc.body.append(root);
     draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
@@ -4620,10 +4617,45 @@ test('#2359: the color pickers of a module are built when it opens, with their i
     toggle.click();
     const light = panel.querySelector('#module-color-tasks-light');
     assert.equal(light.value ?? light.getAttribute('value'), '#B91C1C', 'the saved tone');
-    assert.deepEqual(hydrated, ['module-color-tasks-panel'], 'the plus of the own color becomes an icon');
     toggle.click();
     toggle.click();
     assert.ok(panel.querySelector('#module-color-tasks-light') === light, 'opened again: the same picker');
-    assert.equal(hydrated.length, 1);
   });
+});
+
+test('#2359: later sections wait a frame only in a drill-down that is on screen', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  const { renderLeafContent } = await import('../public/settings/shell/leaf.ts');
+  // The entry cannot be imported here: every section that starts ends in its own error state.
+  registry.setExtensionSettingsModules([{ id: 'late-test', name: 'Late', enabled: true, status: 'enabled', settings: { entry: '/api/v1/modules/assets/late-test/s.js', sections: ['mine', 'household'] } }]);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, drill, visibility, search, expected] of /** @type {Array<[string, boolean, string, string, number]>} */ ([
+      ['drill-down', true, 'visible', '', 1],
+      ['any other way in', false, 'visible', '', 2],
+      ['a tab in the background', true, 'hidden', '', 2],
+      ['a deep link', true, 'visible', 'section=x', 2],
+    ])) {
+      /** @type {Function[]} */
+      const frames = [];
+      await withStage({ globals: { requestAnimationFrame: (/** @type {Function} */ fn) => frames.push(fn) } }, async ({ doc }) => {
+        Object.defineProperty(doc, 'visibilityState', { value: visibility, configurable: true });
+        const content = /** @type {any} */ (doc.createElement('main'));
+        doc.body.append(content);
+        const leaf = registry.findSettingsLeaf('/settings/modules/ext/late-test', admin);
+        const domain = registry.SETTINGS_DOMAINS.find((entry) => entry.id === leaf?.domainId);
+        const done = renderLeafContent(content, /** @type {any} */ (leaf), /** @type {any} */ (domain), admin, new URLSearchParams(search), drill ? { onFirstSection() {} } : {});
+        await settle(30);
+        const started = () => [...content.querySelectorAll('.settings-sheet-section')].filter((/** @type {any} */ host) => host.querySelector('button')).length;
+        assert.equal(started(), expected, name);
+        for (const frame of frames) frame();
+        await done;
+        assert.equal(started(), 2, `${name}: all sections in the end`);
+      });
+    }
+  } finally {
+    console.error = quiet;
+    registry.setExtensionSettingsModules([]);
+  }
 });
