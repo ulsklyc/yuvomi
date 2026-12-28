@@ -159,6 +159,16 @@ test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   assert.doesNotMatch(content, /id="modal-delete"/);
 });
 
+test('#4098: the copy of a marker is a marker, and the open part of the form shows it', async () => {
+  let open = false;
+  hooks.__advancedSection = (/** @type {string} */ inner, /** @type {{ open: boolean }} */ options) => { open = options.open; return inner; };
+  const { content } = await duplicate({ ...OCCURRENCE, description: '', visibility: 'all', attachment_name: null, attachment_document_id: null, is_marker: 1 });
+  delete hooks.__advancedSection;
+  assert.match(content, /id="modal-marker"[^>]*checked/);
+  assert.equal(open, true);
+  assert.doesNotMatch((await duplicate(OCCURRENCE)).content, /id="modal-marker"[^>]*checked/);
+});
+
 test('eigene Erinnerungen reisen als Abstand zum Beginn mit; eine nach dem Beginn faellt weg', async () => {
   const { content } = await duplicate(OCCURRENCE, { reminders: REMINDERS });
   assert.deepEqual(reminderRows(content).map((r) => r.offset), ['1440', 'custom']);

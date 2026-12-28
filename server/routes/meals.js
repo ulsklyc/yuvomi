@@ -221,6 +221,16 @@ function slotOccupancyChecker() {
   };
 }
 
+/**
+ * Has this series a meal on `day`, stored or still to be created (#4102)? A
+ * pending one counts: the moved meal would take its place, and the meal of that
+ * week would never appear.
+ */
+function seriesFillsDay(templateId, day) {
+  return Boolean(db.get().prepare('SELECT 1 FROM meals WHERE recurrence_template_id = ? AND date = ?').get(templateId, day))
+    || pendingOccurrences(db.get(), day, day).some(({ template }) => template.id === templateId);
+}
+
 function materializeRecurringMeals(from, to) {
   const pending = pendingOccurrences(db.get(), from, to);
   if (!pending.length) return;
@@ -761,6 +771,11 @@ router.put('/:id', validateRequest(), (req, res) => {
   }
 
   if (meal.recurrence_template_id && req.body.date !== undefined && req.body.date !== meal.date) {
+    // One meal per series and day (migration 64). Before the exception is written:
+    // a refused move must not skip the day the meal stays on.
+    if (seriesFillsDay(meal.recurrence_template_id, req.body.date)) {
+      return res.status(409).json({ error: 'The series already has a meal on this day.', code: 409, reason: 'meals_series_day_taken' });
+    }
     db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)

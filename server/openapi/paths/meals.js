@@ -327,7 +327,7 @@ const SELECTED_RECIPE_GONE = '`meals_selected_recipe_not_found` (400, the chosen
 const SHOPPING_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the shopping module - for API tokens a `shopping:write` scope)';
 const CASE_REASONS = {
   '/api/v1/meals': { post: SELECTED_RECIPE_GONE },
-  '/api/v1/meals/{id}': { put: SELECTED_RECIPE_GONE },
+  '/api/v1/meals/{id}': { put: `${SELECTED_RECIPE_GONE}, \`meals_series_day_taken\` (409, a meal of a weekly series cannot move to a day on which its series has a meal, also one not listed yet)` },
   '/api/v1/meals/apply-plan': { post: SELECTED_RECIPE_GONE },
   '/api/v1/meals/{id}/to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
   '/api/v1/meals/week-to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
