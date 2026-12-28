@@ -14,7 +14,7 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { DESKTOP, PHONE } from './css-cascade.js';
+import { DESKTOP } from './css-cascade.js';
 import { appCss, one, withShell } from './drawn-app.js';
 
 // Der Loader der Suiten antwortet auf jedes Bewegungs-Token mit dem Rueckfall des Aufrufers - gleich, wonach er

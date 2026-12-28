@@ -1218,7 +1218,7 @@ test('Blatt-Geste: ein schneller Flick an einem kurzen Blatt ist schneller draus
 
 test('Blatt-Geste: im touchend selbst schreibt nichts am Blatt - erst der naechste Frame raeumt auf', async () => {
   // DOM-Schreiben im touchend bricht auf iOS WebKit die Umwandlung in den Klick: Knoepfe im Blatt reagierten nicht mehr.
-  for (const [way, y, onDismiss] of /** @type {[string, number, () => unknown][]} */ ([['unter der Schwelle', 650, () => {}], ['das Blatt lehnt ab', 1000, () => false]])) {
+  for (const [way, y, onDismiss] of /** @type {[string, number, () => void | boolean][]} */ ([['unter der Schwelle', 650, () => {}], ['das Blatt lehnt ab', 1000, () => false]])) {
     const restore = motionEnv();
     /** @type {(() => void)[]} */
     const frames = [];
@@ -1236,7 +1236,7 @@ test('Blatt-Geste: im touchend selbst schreibt nichts am Blatt - erst der naechs
       assert.deepEqual([sheet.translate, sheet.calls.length, frames.length], [held, 0, 1], way);
       frames[0]();
       assert.equal(sheet.translate, '', `${way}: nach dem Frame steht es zu Hause`);
-    } finally { delete globalThis.requestAnimationFrame; restore(); }
+    } finally { delete (/** @type {any} */ (globalThis)).requestAnimationFrame; restore(); }
   }
 });
 

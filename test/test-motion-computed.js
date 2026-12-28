@@ -294,7 +294,7 @@ test('reduzierte Bewegung: jede Ersatz-Blende laeuft wirklich - die Sperre schne
     for (const env of [PHONE, DESKTOP]) {
       const q = query(built, css, reduced(env));
       // Gemeint ist eine Blende; was am Element ankommt, muss eine sein und laufen.
-      if (!onlyFades(listed(built.rule.decls.find((/** @type {any} */ d) => d.prop === 'transition-property')?.value))) continue;
+      if (!onlyFades(listed(built.rule.decls.find((/** @type {any} */ d) => d.prop === 'transition-property')?.value ?? null))) continue;
       const key = `${built.own}: ${selector}`;
       const here = onlyFades(listed(css.value(el, 'transition-property', q)));
       arrives.set(key, arrives.get(key) || here);
