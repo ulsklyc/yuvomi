@@ -929,10 +929,10 @@ export function loanEntryRate(database, loan, accountId, { bookedRate = null, am
   const base = budgetCurrency();
   const target = accountId != null ? budgetAccountCurrency(accountId) : base;
   const validBooked = bookedRate > 0 && Number.isFinite(bookedRate) ? bookedRate : null;
-  if (target === (loan?.currency || base)) return (amountUnchanged && validBooked) || 1; // #4045
+  if (amountUnchanged && validBooked) return validBooked; // vor Konto, Kurs und Rundung von heute (#4045)
+  if (target === (loan?.currency || base)) return 1;
   if (target === base) return loanRate(loan);
-  // Eine schon gebuchte Rate behaelt ihren Kurs: der Cache aendert sich, die
-  // Buchung nicht (Codex zu #2302).
+  // Gebucht bleibt gebucht: der Cache aendert sich, die Buchung nicht (Codex zu #2302).
   if (validBooked) return validBooked;
   const onward = cachedRate(database, base, target);
   return onward == null ? null : loanRate(loan) * onward;

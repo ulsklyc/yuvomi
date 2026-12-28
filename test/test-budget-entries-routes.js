@@ -554,6 +554,30 @@ test('PUT /:id: ein unveraenderter Betrag laesst die Rate stehen, wenn das Konto
     'die Rate bleibt 100, obwohl das Konto heute EUR ist');
 });
 
+test('PUT /:id: ein unveraenderter Betrag laesst die Rate stehen, wenn das Konto inzwischen die Haushaltswaehrung traegt (#4045)', async () => {
+  // 100 USD Rate, gebucht als 100 auf einem Dollar-Konto. Das Konto wird danach
+  // auf EUR umgestellt, der feste Kurs des Darlehens ist 0,9.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-21', currency: 'USD', rate: 0.9 });
+  db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -100, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 100);
+});
+
+test('PUT /:id: ein unveraenderter Betrag rundet die Rate nicht neu (#4045)', async () => {
+  // 33,33 USD zu 0,5 stehen als 16,67 EUR in der Buchung; zurueckgerechnet waeren es 33,34.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 33.33, date: '2033-05-22', currency: 'USD', rate: 0.5 });
+  db.prepare('UPDATE budget_entries SET amount = -16.67 WHERE id = ?').run(eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -16.67, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 33.33);
+});
+
 test('PUT /:id: Rate eines aufgenommenen Kredits bleibt korrigierbar (#859)', async () => {
   // Der gemeldete Bug: Seit die Richtung existiert (#638), bucht eine Rate auf einen
   // aufgenommenen Kredit als Ausgabe - also negativ. Die alte Prüfung "muss Einkommen
@@ -603,6 +627,8 @@ test('PUT /:id: die Rest-Grenze greift auch bei einem aufgenommenen Kredit', asy
 test('PUT /:id: aufgenommener Kredit in Fremdwährung - Kurs und Vorzeichen greifen zusammen', async () => {
   // 1 USD = 0,50 EUR. 100 EUR Ausgabe entsprechen 200 USD Rate.
   const { eid, pid } = loanWithPayment({ direction: 'borrowed', date: '2033-06-07', currency: 'USD', rate: 0.5 });
+  // Gebucht sind 100 USD als 50 EUR; der Betrag aendert sich also wirklich (#4045).
+  db.prepare('UPDATE budget_entries SET amount = -50 WHERE id = ?').run(eid);
   const r = await call('PUT', `/${eid}`, { body: { amount: -100 } });
   assert.equal(r.status, 200);
   assert.equal(r.body.data.amount, -100, 'Eintrag bleibt eine Ausgabe in Budget-Währung');
