@@ -995,6 +995,19 @@ test('#3980: scheitert /family/members, warnt der Dialog und speichert ohne ungu
   });
 });
 
+test('#3980: wer niemanden betreut, liest keine Warnung, wenn nur /family/members scheitert', async () => {
+  const answers = {
+    '/family/members': () => { throw new Error('members down'); },
+    '/health/caregivers/me': { data: [] },
+  };
+  await withRecipes({ recipes: [fed()], answers }, async ({ pane, tap, openDialog }) => {
+    await tap(LOG, pane());
+    const { panel } = await openDialog();
+    assert.equal(panel.querySelector('#log-person-error')?.textContent ?? null, null);
+    assert.equal(all(panel, '#log-person').length, 0);
+  });
+});
+
 test('#3980: scheitern beide Personen-Anfragen, warnt der Dialog und erfasst fuer mich', async () => {
   const answers = {
     '/family/members': () => { throw new Error('members down'); },

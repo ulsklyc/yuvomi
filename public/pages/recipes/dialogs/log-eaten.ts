@@ -25,7 +25,7 @@ type PersonChoice = { id: number; display_name: string };
 /**
  * Die Personen, fuer die diese Sitzung eintragen darf: ich selbst und wen ich
  * betreue. Fehlt die eigene Person in /family/members, wird sie ergaenzt.
- * Scheitert eine der beiden Auskuenfte, wird das gemeldet und nur "ich" bleibt
+ * Fehlt eine Auskunft, die jemanden nennen koennte, wird das gemeldet und nur "ich" bleibt
  * (keine fremden Personen raten, keine IDs ohne Namen).
  */
 async function loadPeople(meId: number | null, meName: string | null): Promise<{ people: PersonChoice[]; loadFailed: boolean }> {
@@ -39,7 +39,8 @@ async function loadPeople(meId: number | null, meName: string | null): Promise<{
   const care = careRes.status === 'fulfilled' && Array.isArray(careRes.value?.data)
     ? careRes.value.data as number[]
     : null;
-  const loadFailed = members === null || care === null;
+  // Ohne Betreute fehlt niemand: dann ist auch ohne die Mitgliederliste nichts zu melden.
+  const loadFailed = care === null || (members === null && care.length > 0);
   const mine = new Set<number>([...(care ?? []), ...(meId == null ? [] : [meId])]);
   const seen = new Set<number>();
   const people: PersonChoice[] = [];
