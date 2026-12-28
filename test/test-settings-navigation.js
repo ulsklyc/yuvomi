@@ -1271,7 +1271,8 @@ test('a chosen place lands where it was chosen and unavailable favourites stay w
     [['tasks'], 2, ['tasks', 'calendar', 'birthdays']],
   ];
   for (const [stored, index, expected] of cases) {
-    const after = placesAfterChoice(stored, rows, index, 'birthdays');
+    const shown = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
+    const after = placesAfterChoice(stored, rows, shown, 'birthdays');
     assert.deepEqual(after, expected, `${stored} / ${index}`);
     assert.equal(mobilePlaces(after, rows)[index], 'birthdays', `the bar shows the choice on its place: ${stored} / ${index}`);
   }
@@ -1279,7 +1280,7 @@ test('a chosen place lands where it was chosen and unavailable favourites stay w
 
 // #3860: a choice can wait for a save that runs, and a module can be hidden meanwhile.
 test('a module hidden after the choice does not move the place that was chosen (#3860)', async () => {
-  const { hiddenModuleIds, mobilePlaces, placesToSave, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { mobilePlaces, placesAfterChoice, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
   const LAMP = 'third-party-lamp';
   /** @type {[string[], number, string, string[]][]} */
   const cases = [
@@ -1291,13 +1292,29 @@ test('a module hidden after the choice does not move the place that was chosen (
   for (const [stored, index, hide, expected] of cases) {
     const rows = /** @type {any[]} */ (['tasks', 'calendar', 'kitchen', 'birthdays', 'budget']
       .map((orderId) => ({ type: 'built-in', id: orderId, orderId, enabled: true, sortable: true })));
-    const hiddenThen = hiddenModuleIds(rows);
     const chosen = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'birthdays' : id));
     setHidden(rows, hide, true);
     const shown = mobilePlaces(chosen, rows);
-    assert.deepEqual(placesToSave(stored, rows, shown, { index, orderId: 'birthdays', hiddenThen }), expected, `${stored} / ${index} / ${hide}`);
+    assert.deepEqual(placesAfterChoice(stored, rows, shown, 'birthdays'), expected, `${stored} / ${index} / ${hide}`);
     assert.deepEqual(mobilePlaces(expected, rows), shown, 'the bar shows what is saved');
-    assert.deepEqual(hiddenModuleIds(rows), [hide]);
+  }
+});
+
+// #3860: the bar keeps its places while the rows below are sorted, also those a default filled.
+test('sorting before a choice does not move the place that was chosen (#3860)', async () => {
+  const { mobilePlaces, moveRow, placesAfterChoice } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const LAMP = 'third-party-lamp';
+  const rows = /** @type {any[]} */ (['kitchen', 'rewards', 'notes', 'schedule']
+    .map((orderId) => ({ type: 'built-in', id: orderId, orderId, section: 1, enabled: true, sortable: true })));
+  for (const [stored, index, expected] of /** @type {[string[], number, string[]][]} */ ([
+    [[], 2, ['kitchen', 'rewards', 'schedule']],
+    [[LAMP], 1, [LAMP, 'kitchen', 'schedule']],
+  ])) {
+    const bar = mobilePlaces(stored, rows).map((/** @type {string} */ id, /** @type {number} */ slot) => (slot === index ? 'schedule' : id));
+    const sorted = moveRow(rows, 1, 3, 1);
+    const after = placesAfterChoice(stored, sorted, bar, 'schedule');
+    assert.deepEqual(after, expected);
+    assert.equal(mobilePlaces(after, sorted)[index], 'schedule', 'the bar shows the choice on its place');
   }
 });
 

@@ -29,13 +29,11 @@ import {
   mobilePlaces,
   moveRow,
   placesAfterChoice,
-  placesToSave,
   restoreHidden,
   setHidden,
   shownOrder,
   stepRow,
   type NavigationRow,
-  type PlaceChoice,
   type ThirdPartyModule,
 } from './modules-navigation/rows.ts';
 import { navigationSheet, type NavigationState } from './modules-navigation/view.ts';
@@ -89,7 +87,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    * an seiner Stelle festschreiben, nur weil ich einen ANDEREN Platz gewaehlt habe (#3860).
    */
   let storedPlaces = normalizeMobileNavOrder(preferences.mobile_nav_order || []);
-  let chosen: PlaceChoice | null = null;
+  let chosen: { index: number; orderId: string } | null = null;
   const placesStored = (order: string[]) => {
     storedPlaces = order;
     setMobileNavOrder(order);
@@ -156,7 +154,6 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     if (state.busyId) { paint(); return; }
     const before = state.mobile;
     const hiddenBefore = hiddenModuleIds(state.rows);
-    if (chosen) chosen.hiddenThen ??= hiddenBefore;
     setHidden(state.rows, id, !shown);
     state.mobile = mobilePlaces(state.mobile, state.rows);
     state.busyId = id;
@@ -173,7 +170,7 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         }), 'success');
       } catch (error) {
         restoreHidden(state.rows, hiddenBefore);
-        state.mobile = mobilePlaces(chosen ? placesAfterChoice(storedPlaces, state.rows, chosen.index, chosen.orderId) : storedPlaces, state.rows);
+        state.mobile = mobilePlaces(storedPlaces, state.rows).map((id, slot) => (chosen?.index === slot ? chosen.orderId : id));
         state.busyId = null;
         paint();
         saveFailed(error);
@@ -184,12 +181,11 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
   function place(index: number, orderId: string) {
     state.mobile = state.mobile.map((id, slot) => (slot === index ? orderId : id));
     state.savingPlaces = true;
-    const choice: PlaceChoice = { index, orderId };
-    chosen = choice;
+    chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      // Asked only now: a hide() before this one may have moved the places, or have failed.
-      const payload = buildMobileNavigationPayload(placesToSave(storedPlaces, state.rows, state.mobile, choice));
+      // Asked only now: a hide() may have moved the places since, or have failed.
+      const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, state.mobile, orderId));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;
         placesStored(saved);

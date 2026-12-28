@@ -374,6 +374,25 @@ test('a module hidden while a place waits does not move the place that was chose
   assert.deepEqual([shown[0], place.body.mobile_nav_order, hiding.body.mobile_nav_order, await slots()], ['birthdays', shown, shown, shown]);
 });
 
+test('a place chosen after sorting is stored where it was chosen, also in a bar of defaults (#3860)', async () => {
+  await openNavigation({ mobile_nav_order: [], hidden_modules: ['calendar', 'tasks'] });
+  savesAll();
+  const before = await slots();
+  assert.deepEqual(before, ['kitchen', 'rewards', 'notes'], 'defaults fill the bar');
+  await sheet.page.focus(`${rowOf('schedule')} [data-module-handle]`);
+  // Above rewards: the defaults worked out anew would put it on the second place.
+  for (let step = 0; step < 2; step += 1) {
+    await sheet.page.keyboard.press('ArrowUp');
+    await hands.saved();
+    await hands.told('settings.modulesOrderSaved');
+  }
+  await sheet.choose('#mobile-nav-slot-3', 'schedule');
+  const expected = [before[0], before[1], 'schedule'];
+  assert.deepEqual(await hands.saved(), { mobile_nav_order: expected });
+  await hands.told('settings.mobileNavigationSaved');
+  assert.deepEqual(await slots(), expected);
+});
+
 test('a hiding that waited for a move is saved with the stored order when the move fails', async () => {
   const START = ['calendar', 'tasks', 'rewards', 'notes', 'schedule'];
   await openNavigation({ module_order: START });

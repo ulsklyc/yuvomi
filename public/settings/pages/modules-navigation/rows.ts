@@ -242,42 +242,25 @@ export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[])
 );
 
 /**
- * What is stored when `orderId` is chosen for the place `index` of the bar (#3860). The bar leaves
- * out a favourite that is off or faulty right now and fills up from the defaults, so its places are
- * not the stored ones. The bar up to the chosen place is kept as shown, with every later favourite;
- * an unavailable one keeps its position while there is room, the earliest gives way first.
+ * What is stored when `orderId` was chosen and the bar shows `shown` (#3860). The bar leaves out a
+ * favourite that is off or faulty right now and fills up from the defaults, so its places are not
+ * the stored ones. The bar up to the chosen place is kept as shown, with every later favourite; an
+ * unavailable one keeps its position while there is room, the earliest gives way first. One the
+ * person hid is not unavailable: hiding gives its place away (#790).
  */
-export function placesAfterChoice(stored: string[], rows: NavigationRow[], index: number, orderId: string): string[] {
+export function placesAfterChoice(stored: string[], rows: NavigationRow[], shown: string[], orderId: string): string[] {
   const available = new Set(mobileCandidates(rows).map((row) => row.orderId));
-  const bar = mobilePlaces(stored, rows).map((id, slot) => (slot === index ? orderId : id));
-  const parked = stored.filter((id) => !available.has(id));
-  if (!parked.length) return bar;
-  const places = bar.filter((id, slot) => slot <= index || stored.includes(id));
+  const hidden = new Set(rows.filter((row) => row.hidden).map((row) => row.orderId));
+  const parked = stored.filter((id) => !available.has(id) && !hidden.has(id));
+  if (!parked.length) return shown;
+  const index = shown.indexOf(orderId);
+  const places = shown.filter((id, slot) => slot <= index || stored.includes(id));
   const room = Math.max(0, 3 - places.length);
   for (const id of room ? parked.slice(-room) : []) {
     const before = stored.slice(0, stored.indexOf(id)).filter((other) => available.has(other) || places.includes(other));
     places.splice(before.length, 0, id);
   }
   return places;
-}
-
-/** A choice that waits for its save; `hiddenThen`: what was hidden when it was made, once that changed. */
-export type PlaceChoice = { index: number; orderId: string; hiddenThen?: string[] };
-
-/**
- * The places to save for a choice that waited. A module hidden after the choice must not count for
- * its position: the choice is worked out as it was made. If the hiding took one of its places, the
- * bar as `shown` is saved, the same places the hiding itself saves next.
- */
-export function placesToSave(stored: string[], rows: NavigationRow[], shown: string[], { index, orderId, hiddenThen }: PlaceChoice): string[] {
-  if (!hiddenThen) return placesAfterChoice(stored, rows, index, orderId);
-  const hiddenNow = hiddenModuleIds(rows);
-  restoreHidden(rows, hiddenThen);
-  const places = placesAfterChoice(stored, rows, index, orderId);
-  const offered = new Set(mobileCandidates(rows).map((row) => row.orderId));
-  restoreHidden(rows, hiddenNow);
-  for (const row of mobileCandidates(rows)) offered.delete(row.orderId);
-  return places.some((id) => offered.has(id)) ? shown : places;
 }
 
 /**
