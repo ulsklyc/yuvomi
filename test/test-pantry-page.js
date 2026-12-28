@@ -11,6 +11,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { setPermissions } from '../public/permissions.ts';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
 import { settle, until } from './overview-harness/stage.js';
 import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
@@ -540,6 +542,100 @@ test('#3014: without write access to Shopping there is no action for a new categ
     assert.equal(panel.querySelector('#pantry-new-category'), null);
   });
 });
+
+/** @param {Record<string, 'write' | 'read' | 'none'>} modules */
+const rights = (modules) => setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+
+test('#3923: write access taken away while the form is open asks no name', async () => {
+  await withNewChoice({ answers: ['Attic'] }, async ({ page, create, asked }) => {
+    rights(READ);
+    await create('location');
+    await create('category');
+    assert.deepEqual(asked, []);
+    assert.deepEqual(page.bodies, []);
+  });
+});
+
+test('#3923: write access taken away while the name is asked creates nothing', async () => {
+  /** @type {['location' | 'category', Record<string, 'write' | 'read' | 'none'>][]} */
+  const cases = [['location', READ], ['category', READ], ['category', NO_SHOPPING]];
+  for (const [kind, modules] of cases) {
+    await withNewChoice({ answers: [] }, async ({ page, field, create }) => {
+      const before = field(kind).value;
+      /** @type {any} */ (globalThis).__promptModal = async () => { rights(modules); return 'Attic'; };
+      await create(kind);
+      assert.deepEqual(page.bodies, [], `${kind} ${JSON.stringify(modules)}`);
+      assert.equal(field(kind).value, before);
+    });
+  }
+});
+
+const places = (/** @type {any} */ page, /** @type {string[]} */ ...names) => {
+  names.forEach((name, i) => page.state.locations.push({ id: 20 + i, name, icon: 'tag', sort_order: 9 }));
+};
+
+test('#3923: names compare like the server, which folds only A-Z', async () => {
+  await withNewChoice({ answers: ['\u00e4pfel', '\u00c4PFEL'], post: created(9) }, async ({ page, field, create }) => {
+    places(page, '\u00c4pfel');
+    await create('location');
+    assert.deepEqual(page.bodies, [['POST', '/pantry/locations', { name: '\u00e4pfel' }]], 'two names for the server');
+    await create('location');
+    assert.equal(page.bodies.length, 1);
+    assert.equal(field('location').value, '20');
+  });
+});
+
+/** The locale a child run of this file has to be in; unset in the suite itself. */
+const LOCALE = process.env.PANTRY_TEST_LOCALE;
+
+test('#3923 device locale: ASCII I matches, also after a 409; a translated label keeps the locale', { skip: !LOCALE }, async () => {
+  const device = Intl.Collator().resolvedOptions().locale;
+  assert.equal(device, LOCALE?.slice(0, 5).replace('_', '-'), 'the process runs under the locale');
+  // Node's V8 lower-cases a call without a locale as English whatever the process
+  // locale is; the specification (and Firefox and Safari) takes the device's.
+  const lower = String.prototype.toLocaleLowerCase;
+  String.prototype.toLocaleLowerCase = function (locales) { return lower.call(this, locales ?? device); };
+  assert.equal('I'.toLocaleLowerCase(), '\u0131');
+  await withNewChoice({ answers: ['INCI', 'KILIM', 'i\u00e7ecekler'], post: conflict }, async ({ page, field, create }) => {
+    places(page, 'inci');
+    await create('location');
+    assert.equal(field('location').value, '20');
+    assert.deepEqual(page.bodies, []);
+
+    const g = /** @type {any} */ (globalThis);
+    const read = g.__apiStub.get;
+    g.__apiStub.get = async (/** @type {string} */ path) => {
+      const res = await read(path);
+      if (path === '/pantry') res.locations.push({ id: 30, name: 'kilim', icon: 'tag', sort_order: 9 });
+      return res;
+    };
+    await create('location');
+    assert.equal(field('location').value, '30');
+
+    // The label a Turkish app language shows for this default category.
+    g.__categoryLabel = (/** @type {string} */ name) => (name === 'Getr\u00e4nke' ? '\u0130\u00e7ecekler' : name);
+    try {
+      page.state.categories.push({ id: 40, name: 'Getr\u00e4nke', icon: 'tag', sort_order: 9 });
+      await create('category');
+    } finally {
+      delete g.__categoryLabel;
+    }
+    assert.equal(field('category').value, 'Getr\u00e4nke');
+    assert.equal(page.toasts.length, 0);
+  });
+});
+
+for (const locale of ['tr_TR.UTF-8', 'az_AZ.UTF-8']) {
+  test(`#3923: names on a ${locale} device`, { skip: Boolean(LOCALE) }, () => {
+    /** @type {NodeJS.ProcessEnv} */
+    const env = { ...process.env, LANG: locale, LC_ALL: locale, PANTRY_TEST_LOCALE: locale };
+    delete env.NODE_TEST_CONTEXT;
+    const run = spawnSync(process.execPath, ['--loader', './test/test-browser-loader.mjs', '--test', '--test-reporter=tap',
+      '--test-name-pattern=#3923 device locale', 'test/test-pantry-page.js'], { env, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /^# pass 1$/m, run.stdout);
+  });
+}
 
 test('#3339/9: der erste Abruf einer Seite klaert, was die vorige offen liess', async () => {
   await withPantry(FULL, async (page) => {

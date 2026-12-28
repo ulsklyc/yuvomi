@@ -11,7 +11,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext } from '/components/modal/index.ts';
 import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

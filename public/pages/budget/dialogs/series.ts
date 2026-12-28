@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { vibrate } from '/utils/tactile.ts';
