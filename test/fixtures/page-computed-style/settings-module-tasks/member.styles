@@ -875,6 +875,60 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
+                    background-color: rgb(194, 65, 12)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    user-select: none
+                    color: rgb(255, 255, 255)
+                    i.settings-shell__navigation-link-icon-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      user-select: none
+                      font-style: italic
+              li
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                a.settings-shell__navigation-link
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                  cursor: pointer
+                  span.settings-shell__navigation-link-icon.vivid-mark
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
                     background-color: rgb(21, 127, 61)
                     background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto

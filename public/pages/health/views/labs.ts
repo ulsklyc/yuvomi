@@ -42,20 +42,42 @@ async function mountLabs() {
 
   try {
     await loadHealthMembers(labs, healthState.healthUser);
-    await loadLabs();
+    const current = await loadLabs();
+    labs.loaded = true;
+    if (!current) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs mount error:', err);
     labs.error = err;
+    labs.loaded = true;
   }
-  labs.loaded = true;
   renderLabsShell();
 }
 
-async function loadLabs() {
+/** The newest load the page shows, as its list or as its error. */
+let shownLoad = 0;
+
+/**
+ * Loads can overlap and end in any order (#3864): one for a person no longer picked, or
+ * older than what the page shows, changes nothing.
+ * @param quiet  a failure is not shown on the page, so an older load still counts
+ * @returns false when it was such a load; the other one draws
+ */
+async function loadLabs({ quiet = false } = {}) {
   const load = beginLoad('labResults');
-  const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
-  const res = await api.get(`/health/labs${query}`);
+  const { personId } = labs;
+  const query = personId ? `?user_id=${encodeURIComponent(personId)}` : '';
+  const passed = () => labs.personId !== personId || load < shownLoad;
+  let res;
+  try {
+    res = await api.get(`/health/labs${query}`);
+  } catch (err) {
+    if (passed()) return false;
+    if (!quiet) shownLoad = load;
+    throw err;
+  }
+  if (passed()) return false;
+  shownLoad = load;
   const reports: LabReportRow[] = res.data || [];
   // Ein Wert in der Ruecknahmefrist steht am Server noch. Ein Nachladen in
   // dieser Zeit darf ihn nicht zurueckbringen (#3698).
@@ -71,6 +93,7 @@ async function loadLabs() {
   }
   const names = analyteNames(labs.reports);
   if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  return true;
 }
 
 function selectedReport() {
@@ -81,7 +104,7 @@ async function switchLabsPerson() {
   labs.selectedReportId = null;
   labs.trendAnalyte = null;
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs load error:', err);
@@ -92,12 +115,19 @@ async function switchLabsPerson() {
 
 export async function reloadLabs() {
   try {
-    await loadLabs();
+    if (!await loadLabs()) return;
     labs.error = false;
   } catch (err) {
     console.error('[Health] labs reload error:', err);
     labs.error = err;
   }
+  renderLabsShell();
+}
+
+/** Loads the list behind a page that is already right enough: a failure throws and leaves it. */
+export async function refreshLabs() {
+  if (!await loadLabs({ quiet: true })) return;
+  labs.error = false;
   renderLabsShell();
 }
 

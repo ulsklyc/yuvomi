@@ -270,3 +270,76 @@ test('local tag folders can be created without saved views, using AND or OR with
     await new Promise((resolve) => sourceServer.close(resolve));
   }
 });
+
+test('previews of Paperless documents load: a card once it comes near the screen, the first hit in the link dialog (#4089)', { timeout: 180000 }, async () => {
+  const COUNT = 80;
+  // One red pixel: enough for the browser to call the picture loaded.
+  const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+  const docs = Array.from({ length: COUNT }, (_, i) => ({ id: i + 1, title: `Beleg ${String(i + 1).padStart(2, '0')}`,
+    original_file_name: `${i + 1}.pdf`, created: '2026-11-01', tags: [] }));
+  const source = express();
+  source.get('/api/documents/', (_req, res) => res.json({ results: docs, count: COUNT, next: null }));
+  source.get('/api/documents/:id/', (req, res) => res.json(docs.find((doc) => String(doc.id) === req.params.id)));
+  source.get('/api/documents/:id/thumb/', (_req, res) => res.type('image/png').send(PIXEL));
+  const sourceServer = source.listen(0, '127.0.0.1');
+  await new Promise((resolve) => sourceServer.once('listening', resolve));
+  /** @type {Awaited<ReturnType<typeof startHarness>> | undefined} */
+  let harness;
+  try {
+    harness = await startHarness();
+    const page = await openPage(harness, { device: 'desktop' });
+    /** @type {string[]} */
+    const asked = [];
+    page.on('request', (/** @type {import('puppeteer').HTTPRequest} */ request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith('/thumbnail')) asked.push(url.pathname + url.search);
+    });
+    await page.evaluate(async (/** @type {string} */ baseUrl, /** @type {number} */ count) => {
+      const path = '/api.js'; const { api } = await import(path);
+      const account = (await api.post('/documents/dms/accounts', { provider: 'paperless', name: 'Previews', base_url: baseUrl, api_token: 'preview-token' })).data;
+      for (let id = 1; id <= count; id++) {
+        await api.post('/documents/dms/link', { account_id: account.id, dms_document_id: id, category: 'other', visibility: 'family' });
+      }
+    }, `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (sourceServer.address()).port}`, COUNT);
+    await gotoRoute(page, '/documents');
+    await page.click('.documents-view-toggle__btn[data-view="grid"]');
+    await page.waitForSelector('.document-card__media');
+    // The seeded family brings documents of its own: only the cards from Paperless count here.
+    const cards = await page.$$eval('.document-card', (/** @type {HTMLElement[]} */ els) => els
+      .filter((el) => el.querySelector('.doc-badge--dms')).map((el) => Number(el.dataset.id)));
+    assert.equal(cards.length, COUNT);
+    const card = (/** @type {number | undefined} */ id) => `.document-card[data-id="${id}"]`;
+    const last = cards[cards.length - 1];
+
+    /** Is the first picture in `frame` loaded, visible and as the only sign in its frame? */
+    const shown = (/** @type {string} */ frame) => page.waitForFunction((/** @type {string} */ selector) => {
+      const box = document.querySelector(selector);
+      const img = /** @type {HTMLImageElement | null | undefined} */ (box?.querySelector('img'));
+      const glyph = box?.querySelector('[data-thumb-icon]');
+      return Boolean(img && img.naturalWidth > 0 && img.checkVisibility({ visibilityProperty: true })
+        && glyph && !glyph.checkVisibility());
+    }, { timeout: 10000 }, frame).then(() => true, () => false);
+
+    assert.equal(await shown(card(cards[0])), true, `the first card shows its picture; asked: ${asked.length}`);
+    // Two load at a time: only once no more are asked for does the count say who waits for the screen.
+    for (let seen = -1; seen !== asked.length;) {
+      seen = asked.length;
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    }
+    assert.ok(asked.length < COUNT, `cards far below the screen wait, asked: ${asked.length} of ${COUNT}`);
+    assert.equal(asked.includes(`/api/v1/documents/${last}/thumbnail`), false, 'the last card has not asked yet');
+    await page.$eval(card(last), (/** @type {HTMLElement} */ el) => el.scrollIntoView());
+    assert.equal(await shown(card(last)), true, 'scrolled to, the last card shows its picture');
+
+    asked.length = 0;
+    await page.click('#documents-dms-link-btn');
+    await page.waitForSelector('.dms-result');
+    assert.equal(await shown('.dms-result__media'), true, `the first hit shows its picture; asked: ${asked.length}`);
+    await clickPastDeadTime(page, '.dms-result__media');
+    await page.waitForSelector('.dms-preview img');
+    await page.close();
+  } finally {
+    if (harness) await harness.close();
+    await new Promise((resolve) => sourceServer.close(resolve));
+  }
+});

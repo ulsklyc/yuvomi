@@ -411,6 +411,13 @@
   opacity: var(--media-sheet-opacity);
 }
 
+/* Ein wartendes Vorschaubild der Trefferliste ist unsichtbar und behaelt seine
+ * Flaeche: `loading="lazy"` misst daran, ob es in Bildnaehe ist. Mit `hidden`
+ * (display: none) laedt Chromium es nie (#4089). */
+[data-thumb-pending] {
+  visibility: hidden;
+}
+
 /* Die Rasterkarte traegt die Vorschau oben. JEDE Karte hat den Rahmen, auch
  * ohne Bild (dann mit der Kategorie-Glyphe): eine Reihe bleibt eine Reihe, und
  * ein Bild, das erst beim Scrollen ankommt, schiebt nichts mehr zur Seite.

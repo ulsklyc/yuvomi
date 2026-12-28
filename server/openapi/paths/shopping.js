@@ -32,7 +32,19 @@ const body = (properties, required = []) => ({
 const NAME = { type: 'string', description: 'Trimmed before it is stored; empty after trimming or too long is the route\'s 400.' };
 const NAME_BODY = body({ name: NAME }, ['name']);
 /** A category name goes into every read of a list; the NUL character is no text. */
-const CATEGORY_BODY = body({ name: { ...NAME, pattern: '^[^\\u0000]*$', description: `${NAME.description} The NUL character is refused.` } }, ['name']);
+const CATEGORY_NAME = { ...NAME, pattern: '^[^\\u0000]*$', description: `${NAME.description} The NUL character is refused.` };
+const CATEGORY_ICON = { type: ['string', 'null'], description: 'A Lucide icon name of lowercase letters, digits and hyphens, at most 48 characters (checked by the route); left out, `null` or `""` keeps the stored one (on create: `tag`).' };
+const CATEGORY_BODY = body({ name: CATEGORY_NAME, icon: CATEGORY_ICON }, ['name']);
+/** A rename, a new icon, or both; a body with neither is refused. */
+const CATEGORY_UPDATE_BODY = {
+  required: true,
+  description: 'JSON request body. Fields the schema does not name are ignored.',
+  content: { 'application/json': { schema: {
+    type: 'object',
+    properties: { name: CATEGORY_NAME, icon: CATEGORY_ICON },
+    minProperties: 1,
+  } } },
+};
 /** A row id in a request body: a positive integer. */
 const ROW_ID = { type: 'integer', minimum: 1 };
 /** A day key `YYYY-MM-DD`; whether the day exists is the route's check. */
@@ -78,7 +90,7 @@ function shoppingSetupPaths() {
       get: op({ summary: 'List shopping categories', operationId: 'listShoppingCategories', tag: 'Shopping', description: 'In shop order, the order of `sort_order`.', responses: typed(200, 'ShoppingCategoriesResponse') }),
       post: op({
         summary: 'Create shopping category', tag: 'Shopping', stateChanging: true, requestBody: CATEGORY_BODY,
-        description: 'Body: { name }. A name that is already taken is refused with 409 and `reason: "category_exists"`.',
+        description: 'Body: { name, icon? }. A name that is already taken is refused with 409 and `reason: "category_exists"`.',
         responses: answers({ 201: { description: 'Created' }, 409: apiError('A category with this name exists.') }),
       }),
     },
@@ -130,8 +142,8 @@ function shoppingSetupPaths() {
     },
     '/api/v1/shopping/categories/{catId}': {
       put: op({
-        summary: 'Update shopping category', tag: 'Shopping', params: [catId()], stateChanging: true, requestBody: CATEGORY_BODY,
-        description: 'Body: { name }. 409 with `reason: "category_exists"` when another category carries that name, 404 with `reason: "shopping_category_not_found"` when the category is gone.',
+        summary: 'Update shopping category', tag: 'Shopping', params: [catId()], stateChanging: true, requestBody: CATEGORY_UPDATE_BODY,
+        description: 'Body: { name?, icon? }, at least one; `icon` alone renames nothing. 409 with `reason: "category_exists"` when another category carries that name, 404 with `reason: "shopping_category_not_found"` when the category is gone.',
         responses: answers({ 200: { description: 'Successful response' }, 404: CATEGORY_NOT_FOUND, 409: apiError('Another category carries this name.') }),
       }),
       delete: op({

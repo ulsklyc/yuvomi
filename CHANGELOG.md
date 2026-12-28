@@ -202,6 +202,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
   asks for a name.
+- **Calendar: the keyboard focus no longer jumps to another date of a series.** After saving only one
+  date of a repeating event while one other date was in view, the focus landed on that other date.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
@@ -209,6 +211,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it now creates one split expense, and a failed save says so.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A double tap on "Register payment" registers one payment.** In Split Expenses the second tap
+  registered the same payment again and shifted the balance. Sending the unchanged form again after a
+  lost answer no longer registers it twice either.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
 - **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,

@@ -1,6 +1,6 @@
 /**
  * Test: an ICS feed stays empty for a member whose module is `none` (#2615)
- * Purpose: the six subscription addresses outside `/api/v1` resolved their
+ * Purpose: the seven subscription addresses outside `/api/v1` resolved their
  *          token to the owner and delivered, without ever asking the
  *          member's module permission. A member with `calendar: none` kept
  *          receiving every household event through the personal feed,
@@ -130,6 +130,8 @@ const wasteType = Number(db.prepare(`
 `).get(OTHER).id);
 db.prepare('INSERT INTO waste_one_off_pickups (type_id, date, created_by) VALUES (?, ?, ?)')
   .run(wasteType, dateKey(5), OTHER);
+db.prepare("INSERT INTO meals (date, meal_type, title, created_by) VALUES (?, 'dinner', 'Feed stew', ?)")
+  .run(dateKey(4), OTHER);
 const shiftType = Number(db.prepare(`
   INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color)
   VALUES ('Early', 'E', '06:00', '14:00', '#6C3AED') RETURNING id
@@ -151,6 +153,7 @@ const FEEDS = [
       .run(userId, dateKey(2), shiftType),
   },
   { feed: 'waste', column: 'waste_feed_token', module: 'waste', seed: () => {} },
+  { feed: 'meals', column: 'meal_feed_token', module: 'meals', seed: () => {} },
 ];
 
 /** A subscriber of `feed` with own data, and a feed that delivers events. */

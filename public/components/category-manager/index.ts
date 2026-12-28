@@ -9,7 +9,9 @@
  *                 addMaxLength, localizedLabels,
  *                 deleteConfirmKey, deleteDetailKey, subDeleteDetailKey, errorFallbackKey,
  *                 alreadyDeletedReason, numericKeys,
- *                 addedKey, renamedKey, deletedKey, deleteNamedKey })
+ *                 addedKey, renamedKey, deletedKey, deleteNamedKey, iconFallback })
+ *   - `iconFallback`: nur wer eins nennt, bekommt die Symbolwahl (icons.ts, #1991) -
+ *     seine Route nimmt `icon` bei POST und allein bei PUT
  *   - Lädt via api.get(basePath); mutiert über post/put/patch/delete relativ zu basePath
  *   - `localizedLabels: true` haengt der Listenanfrage `?lang=<Oberflaechensprache>` an -
  *     fuer Routen, die ihre Labels auf dem Server uebersetzen (heute nur Budget, #1859)
@@ -67,6 +69,7 @@ import { groupSection, subList, unifiedAddForm } from './markup.ts';
 import { addSub, deleteCategory, deleteSub, renameCategory, renameSub, toggleColors } from './mutations.ts';
 import { destroySortables, destroySortablesIn, moveCategory, moveSub, wireSortableIn } from './reorder.ts';
 import { wireCategoryScopeHelp } from './scope-help.ts';
+import { chooseAddIcon, chooseIcon } from './icons.ts';
 import type { CategoryChangeDetail, CategoryError, CategoryGroup, CategoryItem, CategoryManagerOptions, SortableInstance } from './types.ts';
 
 // Nicht in index.html (Critique R19): vorgeladen, sobald eine Seite dieses
@@ -94,6 +97,9 @@ class CategoryManagerElement extends HTMLElement {
   declare _errorFallbackKey: string | null;
   declare _alreadyDeletedReason: string | null;
   declare _numericKeys: boolean;
+  declare _iconFallback: string | null;
+  declare _iconBusy: Set<string>;
+  declare _addIcons: Map<string, string>;
   declare _colors: string[];
   declare _unifiedAdd: boolean;
   declare _rowIconResolver: ((item: CategoryItem) => string | null | undefined) | null;
@@ -158,6 +164,9 @@ class CategoryManagerElement extends HTMLElement {
     this._alreadyDeletedReason = null;
     // Siehe `persistOrder`: die Reihenfolge als Zahlen statt als Schluesseltext.
     this._numericKeys = false;
+    this._iconFallback = null;
+    this._iconBusy = new Set();
+    this._addIcons = new Map();
     // OPT-IN: nur wer eine Palette mitgibt, bekommt die Farbwahl. Fuenf der
     // sechs Aufrufer zeigen ihre Kategorien nirgends als farbige Marke - dort
     // waere ein Farbknopf eine Einstellung ohne Wirkung.
@@ -206,6 +215,7 @@ class CategoryManagerElement extends HTMLElement {
       this._alreadyDeletedReason = opts.alreadyDeletedReason;
     }
     this._numericKeys = opts.numericKeys === true;
+    this._iconFallback = opts.iconFallback ?? null;
     holdUntilStyled(this, CATEGORY_MANAGER_STYLE);
     this._renderShell();
     this._load();
@@ -357,6 +367,11 @@ class CategoryManagerElement extends HTMLElement {
     if (newSub) wireSortableIn(this, row);
   }
 
+  async _pickIcon(current: string, owner: Element | null): Promise<string | null | undefined> {
+    const { openIconPicker } = await import('/components/icon-picker.ts');
+    return openIconPicker(current, { owner });
+  }
+
   _announce(message: string): void {
     if (this._announceEl) this._announceEl.textContent = message;
   }
@@ -442,8 +457,12 @@ class CategoryManagerElement extends HTMLElement {
     try {
       const body: Record<string, string> = { name };
       if (group) body[this._groupField] = group;
+      const icon = this._iconFallback ? this._addIcons.get(form.dataset.group ?? '') : undefined;
+      if (icon) body.icon = icon;
       const res = await api.post(this._basePath, body);
       this._cats.push(res.data);
+      // A choice made while this request ran belongs to the next entry.
+      if (icon && this._addIcons.get(form.dataset.group ?? '') === icon) this._addIcons.delete(form.dataset.group ?? '');
       this._renderGroup(group ?? '');
       if (this._unifiedAdd) input.value = '';
       showToast(t(this._addedKey), 'success');
@@ -468,10 +487,15 @@ class CategoryManagerElement extends HTMLElement {
       else if (action === 'sub-delete') await deleteSub(this, parent, subKey);
       return;
     }
+    if (action === 'add-icon') {
+      await chooseAddIcon(this, target.closest<HTMLElement>('.cat-add-form')?.dataset.group ?? '', target);
+      return;
+    }
     const row = target.closest<HTMLElement>('[data-key]');
     if (!row) return;
     const key = row.dataset.key as string;
     if (action === 'color') { toggleColors(this, row); return; }
+    if (action === 'icon') { await chooseIcon(this, key, target); return; }
     if (action === 'rename') await renameCategory(this, key);
     else if (action === 'up') await moveCategory(this, key, -1);
     else if (action === 'down') await moveCategory(this, key, 1);
