@@ -12,7 +12,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { parseAmountInput } from '/utils/money.ts';
+import { amountToInput, parseAmountInput } from '/utils/money.ts';
 import { amountFieldError, amountFieldHtml, setAmountUnit } from '/utils/amount-field.ts';
 import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
@@ -202,9 +202,17 @@ export function openAccountModal(account: BudgetAccount | null = null) {
       }
       currencySelect.value = ownCurrency;
       const chosenCurrency = () => currencySelect.value || state.currency;
+      let shownCurrency = accountCurrency;
       currencySelect.addEventListener('change', () => {
-        setAmountUnit(panel.querySelector('#am-balance'), chosenCurrency());
-        setAmountUnit(panel.querySelector('#am-credit-limit'), chosenCurrency());
+        const next = chosenCurrency();
+        for (const [id, stored] of [['am-balance', account?.starting_balance], ['am-credit-limit', account?.credit_limit]] as const) {
+          const input = panel.querySelector(`#${id}`) as HTMLInputElement;
+          // An untouched stored amount is written for the new currency: "10,00" francs
+          // are "10" yen, not a yen amount with two places.
+          if (input.value === amountToInput(stored, shownCurrency)) input.value = amountToInput(stored, next);
+          setAmountUnit(input, next);
+        }
+        shownCurrency = next;
       });
 
       panel.querySelector('#am-cancel').addEventListener('click', closeModal);

@@ -176,7 +176,7 @@ export function loadLinkedEntries(itemId, viewer) {
 export function computeTotal(links) {
   // The list asks this per item: accounts and rates are read only where a booking needs them.
   if (!links.some((link) => link.currency)) {
-    return { total: Math.round(links.reduce((sum, link) => sum + link.amount, 0) * 100) / 100, conversion: null };
+    return { total: links.reduce((sum, link) => sum + link.amount, 0), conversion: null };
   }
   const { expenses: total, conversion } = householdAmounts(db.get()).convertRows(
     links.map((link) => ({ account_id: link.account_id ?? null, amount: link.amount })));

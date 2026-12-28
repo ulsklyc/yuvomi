@@ -394,3 +394,13 @@ test('#3785: a total over bookings of two currencies is in the household currenc
   assert.equal(history.conversion.approx, true);
   assert.equal(history.timeline.find((/** @type {any} */ row) => row.id === repaired).currency, 'JPY');
 });
+
+test('#3785: a total in one currency keeps the third decimal', async () => {
+  const item = await createItem({ name: 'Lamp' });
+  for (const [amount, role] of [[-1.234, 'purchase'], [-2.001, 'maintenance']]) {
+    const r = await call('POST', `/items/${item.id}/entries`, /** @type {any} */ ({ body: { entry_id: insertEntry({ amount }), role } }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+  }
+  const { data } = (await call('GET', `/items/${item.id}`)).body;
+  assert.equal(data.linked_entries_total.toFixed(3), '-3.235');
+});

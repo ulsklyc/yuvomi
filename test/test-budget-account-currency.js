@@ -123,3 +123,19 @@ test('#3785: confirming an expected booking checks the amount in the currency of
     assert.deepEqual(writes(page), []);
   });
 });
+
+test('#3785: a stored balance that fits the new currency is not refused for its zeros', async () => {
+  const accounts = [accountRow({ id: 5, name: 'Swiss', currency: 'CHF', starting_balance: 10 })];
+  await withBudget({ entries: [], accounts }, async (page) => {
+    const g = /** @type {any} */ (globalThis);
+    g.__confirmOverModal = async () => true;
+    const panel = await editAccount(page);
+    choose(panel, 'JPY');
+    assert.equal(/** @type {any} */ (panel.querySelector('#am-balance')).value, '10');
+    await page.tap('#am-save');
+    await settle(40);
+    delete g.__confirmOverModal;
+    assert.deepEqual(page.fieldErrors, []);
+    assert.deepEqual(sent(page), [['PUT /budget/accounts/5', 'JPY']]);
+  });
+});
