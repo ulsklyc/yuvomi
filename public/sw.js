@@ -1070,19 +1070,22 @@ const OPEN_PAGE_ANSWER_MS = 3000;
 /**
  * Hands the address to an open window, which asks before it leaves unsaved input
  * (public/reminders.ts); a load from here would throw the input away. A window with
- * nobody signed in answers that it does not take it. One that does not answer is
- * frozen, or still runs a version that does not know the message.
+ * nobody signed in answers at once that it does not take it over - nothing to lose
+ * there, so the caller may load it in its place. A window that does not answer by
+ * the deadline is a different case: it may be frozen and still wake up with its form
+ * intact, so the caller must leave it alone (#3834).
  * @param {WindowClient} client
  * @param {string} url
- * @returns {Promise<boolean>} whether the window took it over
+ * @returns {Promise<{ answered: boolean, ok: boolean }>} ok: whether the window took it over;
+ *   answered: whether it said so itself, rather than the deadline passing with no word at all
  */
 function windowOpensPage(client, url) {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
-    const timer = setTimeout(() => resolve(false), OPEN_PAGE_ANSWER_MS);
+    const timer = setTimeout(() => resolve({ answered: false, ok: false }), OPEN_PAGE_ANSWER_MS);
     port1.onmessage = (event) => {
       clearTimeout(timer);
-      resolve(event.data?.ok === true);
+      resolve({ answered: true, ok: event.data?.ok === true });
     };
     client.postMessage({ type: 'OPEN_PAGE', url }, [port2]);
   });
@@ -1096,7 +1099,11 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of all) {
       if ('focus' in client) {
         client.focus();
-        if (await windowOpensPage(client, targetUrl)) return;
+        const { answered, ok } = await windowOpensPage(client, targetUrl);
+        if (ok) return;
+        // No word at all by the deadline: the window may still be waking up (#3834), so it
+        // is left alone and a new window carries the tap instead of forcing this one to load.
+        if (!answered) break;
         if (!('navigate' in client)) return;
         try {
           await client.navigate(targetUrl);

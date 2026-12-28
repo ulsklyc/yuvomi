@@ -195,6 +195,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **A tap on a push notification no longer forces a frozen tab to load before it wakes up** (#3834).
+  When the open window did not answer the worker's question within 3 seconds, the worker loaded the
+  address into it directly, which could throw away an unsaved form the tab's own in-app guard never
+  got a chance to ask about. The worker now only loads a window in place when it has explicitly said
+  nobody is signed in there; a silent window - frozen or still starting up - is left alone, and the
+  tap opens a new window instead.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

@@ -102,7 +102,7 @@ test('an open window gets the address and is not loaded again', async () => {
   assert.deepEqual(sw.opened, []);
 });
 
-test('a window that does not answer is loaded, but only after the deadline', async () => {
+test('a window that does not answer by the deadline keeps what it has; a new window opens (#3834)', async () => {
   const win = makeWindow({ answers: false });
   const sw = loadSw({ windows: [win] });
   const tap = sw.tap('/tasks');
@@ -110,7 +110,8 @@ test('a window that does not answer is loaded, but only after the deadline', asy
   assert.deepEqual(win.loaded, []);
   sw.passDeadline();
   await tap.done;
-  assert.deepEqual(win.loaded, ['/tasks']);
+  assert.deepEqual(win.loaded, [], 'a load would throw away an unsaved form a frozen tab had no time to ask about');
+  assert.deepEqual(sw.opened, ['/tasks']);
 });
 
 test('a window with nobody signed in says so, and is loaded without the wait', async () => {
