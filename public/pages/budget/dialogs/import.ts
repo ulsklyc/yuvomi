@@ -20,9 +20,9 @@ import { showToast } from '/utils/toast-show.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import {
   MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, decodeBytes, headerKey, readFile, loadedMapping, assignColumn, missingChoices,
-  mapRows, mappingFile,
+  mapRows, mappingFile, chooseNotation, isOwnExport,
 } from '/utils/bank-csv.ts';
-import type { ColumnRole, CsvTable, Delimiter, FailedRow, Mapping, SavedMapping } from '/utils/bank-csv.ts';
+import type { ColumnRole, CsvTable, Delimiter, FailedRow, Mapping, NotationField, SavedMapping } from '/utils/bank-csv.ts';
 import { state, budgetHooks } from '../state.ts';
 import type { BudgetAccount } from '../types.ts';
 import { readOnly } from '../read-only.ts';
@@ -36,10 +36,10 @@ const MAX_REQUEST_BYTES = 1900 * 1024;
 
 interface ImportResult { imported: number; skipped: { line: number; title: string }[]; failed: FailedRow[] }
 
-/** A category as a file names it: its key or the name shown here. */
-function importCategoryKey(value: string): string | null {
+/** A category as a file names it: its key or the name shown here. An expense and an income one may share a name; the amount tells which. */
+function importCategoryKey(value: string, cents: number): string | null {
   const wanted = value.trim().toLowerCase();
-  const all = [...expenseCategories(), ...incomeCategories()];
+  const all = cents > 0 ? [...incomeCategories(), ...expenseCategories()] : [...expenseCategories(), ...incomeCategories()];
   // The key first, for every category: another one may have been renamed to it.
   const found = all.find((c) => c.key === value.trim()) ?? all.find((c) => [
     c.key, c.name, categoryLabel(c.key), budgetCategoryLabel(c.key, c.name, t),
@@ -76,10 +76,15 @@ function logList(lines: { line: number; title: string; reason: string }[]): Mark
     </ul>`;
 }
 
-/** The amount is one signed column or a pair, so all three are named. */
-const missingLabel = (field: string) => (field === 'amount'
-  ? [t('budget.importAmountSigned'), t('budget.importDebit'), t('budget.importCredit')].join(' / ')
-  : t(MISSING[field]));
+const signLabel = (role: 'debit' | 'credit') => t('budget.importSign', { column: t(role === 'debit' ? 'budget.importDebit' : 'budget.importCredit') });
+
+function missingLabel(field: string): string {
+  // The amount is one signed column or a pair, so all three are named.
+  if (field === 'amount') return [t('budget.importAmountSigned'), t('budget.importDebit'), t('budget.importCredit')].join(' / ');
+  if (field === 'debitSign') return signLabel('debit');
+  if (field === 'creditSign') return signLabel('credit');
+  return t(MISSING[field]);
+}
 
 const missingText = (missing: string[]) => t('budget.importMissing', { fields: missing.map(missingLabel).join(', ') });
 
@@ -94,19 +99,23 @@ function columnSelect(table: CsvTable, mapping: Mapping, role: ColumnRole, label
     </div>`;
 }
 
-function choice(mapping: Mapping, role: 'dateFormat' | 'decimal' | 'delimiter', label: string, options: [string, string][]): Markup {
+function choice(mapping: Mapping, role: 'dateFormat' | 'delimiter' | NotationField, label: string, options: [string, string][], hint = ''): Markup {
   return html`
     <div class="form-group">
       <label class="form-label" for="bi-${role}">${label}</label>
-      <select class="form-input" id="bi-${role}" data-choice="${role}">
+      <select class="form-input" id="bi-${role}" data-choice="${role}" aria-describedby=${hint ? `bi-${role}-hint` : nothing}>
         ${role === 'delimiter' ? nothing : html`<option value="" ?selected=${!mapping[role]}>${t('budget.importChoose')}</option>`}
-        ${options.map(([value, name]) => html`<option value="${value}" ?selected=${mapping[role] === value}>${name}</option>`)}
+        ${options.map(([value, name]) => html`<option value="${value}" ?selected=${String(mapping[role]) === value}>${name}</option>`)}
       </select>
+      ${hint ? html`<p class="form-hint" id="bi-${role}-hint">${hint}</p>` : nothing}
     </div>`;
 }
 
 function mappingFields(table: CsvTable, mapping: Mapping): Markup {
   const column = (role: ColumnRole, label: string) => columnSelect(table, mapping, role, t(label));
+  // Shown when known as well: a file read the wrong way round is put right here.
+  const sign = (role: 'debit' | 'credit') => (mapping[role] === null ? nothing
+    : choice(mapping, `${role}Sign`, signLabel(role), [['1', '100'], ['-1', '-100']], t('budget.importSignHint')));
   return html`
     <div class="budget-import__grid">
       ${column('date', 'budget.dateLabel')}
@@ -116,7 +125,9 @@ function mappingFields(table: CsvTable, mapping: Mapping): Markup {
       ${column('title', 'budget.importDescription')}
       ${column('amount', 'budget.importAmountSigned')}
       ${column('debit', 'budget.importDebit')}
+      ${sign('debit')}
       ${column('credit', 'budget.importCredit')}
+      ${sign('credit')}
       ${choice(mapping, 'decimal', t('budget.importDecimal'), [[',', '1.234,56'], ['.', '1,234.56']])}
       ${column('currency', 'budget.loanCurrencyLabel')}
       ${column('category', 'budget.categoryLabel')}
@@ -184,7 +195,7 @@ function changedMapping(table: CsvTable, mapping: Mapping, el: HTMLInputElement)
     if (el.checked) identity.push(index);
     return { ...mapping, identity: identity.sort((a, b) => a - b) };
   }
-  return { ...mapping, [el.dataset.choice as string]: el.value };
+  return chooseNotation(table, mapping, el.dataset.choice as 'dateFormat' | NotationField, el.value);
 }
 
 function downloadMapping(header: string[], mapping: Mapping): void {
@@ -257,6 +268,7 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     if (!table || !mapping) return html`${nothing}`;
     return html`
       ${recognised ? html`<p class="form-hint">${t('budget.importRecognised')}</p>` : nothing}
+      ${isOwnExport(table.header) ? html`<p class="form-hint">${t('budget.importOwnExport')}</p>` : nothing}
       ${mappingFields(table, mapping)}
       ${preview(table, mapping, currency())}`;
   };
@@ -326,7 +338,8 @@ function wireImport(panel: HTMLElement, accounts: BudgetAccount[]): void {
     if (!rows.length) { say(t('budget.importNothing')); return; }
     const request = { account_id: account() ? Number(account()) : null, header_key: headerKey(table.header), mapping, rows };
     if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_REQUEST_BYTES) {
-      say(t('budget.importTooLarge', { max: MAX_IMPORT_ROWS }));
+      // Neither the rows nor the file are too many here (openFile() asked), the texts are.
+      say(t('budget.importRequestTooLarge'));
       return;
     }
     submit.disabled = true;

@@ -2155,6 +2155,9 @@ test('Budget-Kachel: eine eigene Kategorie steht mit ihrem Namen, eine eingebaut
   }
   const gone = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ ...own, categoryName: null }] }, 'EUR', '1x1'));
   assert.match(gone, /hund_katze/, 'ohne Namen bleibt der Schluessel');
+  // An imported entry has no category (#1000); the tile says it like the budget page (#3990).
+  const none = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ category: '', categoryName: null, amount: 80 }] }, 'EUR', '1x2'));
+  assert.match(none, /budget\.uncategorized|Ohne Kategorie/);
 });
 
 test('Budget-Kachel (#3785): was ohne Wechselkurs in keiner Summe steht, nennt sie selbst', () => {
