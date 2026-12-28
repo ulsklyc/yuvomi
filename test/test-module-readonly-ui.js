@@ -3713,7 +3713,7 @@ test('Codex an #1485: ein Laborwert ohne Zahl laesst sich bearbeiten, ohne eine 
   assert.equal(bearbeitet.gesendet.length, 1, 'genau ein Schreibaufruf');
   assert.equal(bearbeitet.gesendet[0].method, 'patch');
   assert.equal(bearbeitet.gesendet[0].body.analyte, 'Befundtext Urin');
-  assert.equal(bearbeitet.gesendet[0].body.value_num, null, 'null bleibt null');
+  assert.equal(bearbeitet.gesendet[0].body.value_num ?? null, null, 'null bleibt null: das unberuehrte Feld geht nicht mit (#4085)');
 
   // Eine Eingabe, die keine Zahl ist, bleibt ein Fehler.
   const kaputt = await analytSpeichern(report, { editId: 5, felder: { '#res-analyte': 'X', '#res-value': 'abc' } });

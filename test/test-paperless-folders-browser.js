@@ -306,7 +306,7 @@ test('previews of Paperless documents load: a card once it comes near the screen
     await page.waitForSelector('.document-card__media');
     // The seeded family brings documents of its own: only the cards from Paperless count here.
     const cards = await page.$$eval('.document-card', (/** @type {HTMLElement[]} */ els) => els
-      .filter((el) => el.querySelector('img[data-thumb]')).map((el) => Number(el.dataset.id)));
+      .filter((el) => el.querySelector('.doc-badge--dms')).map((el) => Number(el.dataset.id)));
     assert.equal(cards.length, COUNT);
     const card = (/** @type {number | undefined} */ id) => `.document-card[data-id="${id}"]`;
     const last = cards[cards.length - 1];
@@ -314,13 +314,18 @@ test('previews of Paperless documents load: a card once it comes near the screen
     /** Is the first picture in `frame` loaded, visible and as the only sign in its frame? */
     const shown = (/** @type {string} */ frame) => page.waitForFunction((/** @type {string} */ selector) => {
       const box = document.querySelector(selector);
-      const img = /** @type {HTMLImageElement | null | undefined} */ (box?.querySelector('img[data-thumb]'));
+      const img = /** @type {HTMLImageElement | null | undefined} */ (box?.querySelector('img'));
       const glyph = box?.querySelector('[data-thumb-icon]');
       return Boolean(img && img.naturalWidth > 0 && img.checkVisibility({ visibilityProperty: true })
         && glyph && !glyph.checkVisibility());
     }, { timeout: 10000 }, frame).then(() => true, () => false);
 
     assert.equal(await shown(card(cards[0])), true, `the first card shows its picture; asked: ${asked.length}`);
+    // Two load at a time: only once no more are asked for does the count say who waits for the screen.
+    for (let seen = -1; seen !== asked.length;) {
+      seen = asked.length;
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    }
     assert.ok(asked.length < COUNT, `cards far below the screen wait, asked: ${asked.length} of ${COUNT}`);
     assert.equal(asked.includes(`/api/v1/documents/${last}/thumbnail`), false, 'the last card has not asked yet');
     await page.$eval(card(last), (/** @type {HTMLElement} */ el) => el.scrollIntoView());
