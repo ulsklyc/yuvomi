@@ -133,11 +133,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after the person moved on no longer appears in the next module. For a module that also runs on
   older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
   MODULES.md.
-- **Lists in notes can be nested, and code has a block of its own** (#3794). Indent a bulleted,
-  numbered or checklist item by two spaces, four spaces or a tab and it stands under the item above,
-  up to four levels; anything deeper stays on the fourth. A nested box ticks its own line and leaves
-  the items around it alone. Text between two lines of ``` is shown letter for letter. Task notes and
-  the overview show the same. Only the display changes, your notes stay as you typed them.
 
 ### Changed
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
