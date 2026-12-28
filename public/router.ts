@@ -38,6 +38,7 @@ import { t, initI18n } from '/i18n.js';
 import { forgetZonePrefs } from '/utils/household-zone-hint.ts';
 import { clearApiCache } from '/sw-register.ts';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
+import { forgetLargeText } from '/utils/large-text.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetScrollPositions } from '/utils/scroll-restore.ts';
 import { resetModuleCounts, invalidateModuleCounts, primeModuleCountsFrom, refreshModuleCounts } from '/shell/router/nav-counts.ts';
@@ -118,6 +119,8 @@ function forgetSessionState() {
   // Modulfarben gehoeren der Sitzung: der naechste Nutzer am selben Geraet
   // soll nicht die Farben des Vorgaengers sehen, bis /preferences antwortet.
   applyModuleColorOverrides(null);
+  // Larger text too (#2886): the next person starts at the default size.
+  forgetLargeText();
   // Der Layout-Hinweis des Dashboards gehoert derselben Sitzung: ohne ihn sagt
   // das Skelett am geteilten Tablett das Raster des Vorgaengers voraus.
   forgetLayoutHint();

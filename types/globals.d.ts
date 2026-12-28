@@ -1,5 +1,6 @@
 // Globale Typen der Browser-Seite, die kein Import liefert. Gepflegt von Hand,
-// weil die Quelle Objektliterale in public/router.ts und public/night-hours.js sind.
+// weil die Quelle Objektliterale in public/shell/module-app.ts (YuvomiApi) und
+// public/night-hours.js sind.
 
 type YuvomiFn = (...args: any[]) => any;
 

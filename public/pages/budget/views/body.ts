@@ -60,6 +60,15 @@ function followPeriod(period: { from: string }) {
   void reloadMonth().then((loaded) => { if (loaded && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
 }
 
+/**
+ * A step in the shared expenses booked or removed a budget entry (#3997). Their tab stays as it
+ * is; who has gone on to one that shows the month by the time the answers are in sees them.
+ * A load that was overtaken draws nothing; the accounts can overtake it with a month of their own.
+ */
+function followSplitBooking() {
+  void Promise.all([reloadMonth(), loadAccounts()]).then(([loaded, monthCame]) => { if ((loaded || monthCame) && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
+}
+
 export function renderBody() {
   const body = budgetMod._container!.querySelector('#budget-body');
   if (!body) return;
@@ -381,7 +390,7 @@ function renderSideTab(body: Element): boolean {
     // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
     // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
     // und es gibt einen Weg zurueck.
-    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction })
+    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction, onBudgetEntriesChange: followSplitBooking })
       .catch((err) => {
         console.error('[Budget] split expenses render error:', err);
         mountLoadError(panel, {
