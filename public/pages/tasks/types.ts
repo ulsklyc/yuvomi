@@ -194,6 +194,14 @@ export interface TaskPageState {
   dueTodayWidened: boolean;
 }
 
+/** A group whose order is being saved, and the group and page the next save reads. */
+export interface TaskOrderRun {
+  again: boolean;
+  groupEl: HTMLElement;
+  container: HTMLElement;
+  done: Promise<unknown> | null;
+}
+
 /** The module state that more than one part reads or writes (the lets of tasks.js). */
 export interface TaskModuleState {
   taskDocuments: any;
@@ -202,7 +210,8 @@ export interface TaskModuleState {
   kanbanPagerObserver: IntersectionObserver | null;
   kanbanSortables: any[];
   taskSortables: any[];
-  orderRuns: Map<string, { again: boolean; done: Promise<unknown> | null }>;
+  orderEpoch: number;
+  orderRuns: Map<string, TaskOrderRun>;
   viewSwitchSeq: number;
   composeSubtaskFor: number | null;
   taskMd: ReturnType<typeof mountMasterDetail> | null;

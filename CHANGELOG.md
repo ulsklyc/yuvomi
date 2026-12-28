@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
@@ -118,6 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice on every change.
 
 ### Fixed
+- **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
+  phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
@@ -140,6 +148,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more than one currency, the overview, statistics, plan and dashboard tile now show totals in the
   household currency, converted at the last known exchange rate, and name the date of that rate.
   An amount without a known rate is left out and named in its own currency.
+- **Calendar, People view: focus stays on a shared event after saving it** (#3875). It jumped to the start of
+  the page, because the event stands in one column per person and nothing told the copies apart.
 - **Duplicating a calendar event keeps meeting links in the location intact** (#3935). Semicolons and commas inside a URL are no longer rewritten when the copy form opens, while multi-line plain addresses still fold cleanly.
 - **A dose taken now is stored in the household's time, not the device's** (#3705). On a device
   outside the household's time zone, taking an as-needed dose could record it hours off, possibly on
@@ -183,6 +193,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **A pantry step that went out as you left the page gets its own message** (#3706). If the next load
+  cannot tell whether it landed, it now says that this is unclear and asks you to check the stock,
+  apart from a step that was never written. Both kinds at once stand in one message.
 - **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
   whenever a session ends. If two tabs send the same change, the second one no longer reports it as
   not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to
@@ -196,6 +209,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **Reordering tasks right after another action no longer drops the move** (#3930). A list that was
+  still loading no longer draws the old order over the new one: it asks again once the move is saved, so
+  a task just added or ticked off shows as well. A second move after a redraw is saved too.
 - **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
   offered a reminder list for new tasks, could not load it and offered a retry that could not help.
   The field is now left out for them.

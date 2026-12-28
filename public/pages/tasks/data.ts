@@ -93,12 +93,14 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
  * The list again because another device changed it (#2994): same filters, the
  * place kept. False: nothing was drawn, ask again. An answer out of the offline
  * cache is older than the change, and one that arrives while a new order is being
- * saved is older than that order: the next move would send the old one back.
+ * saved, or after one was, is older than that order: the next move would send the old one back.
  */
 export async function refreshTaskList(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
   const query = taskQuery();
+  const { orderEpoch } = taskState;
   const { data, fromCache } = await api.getWithSource(`/tasks${query}`);
-  if (fromCache || interrupted() || taskState.orderRuns.size || query !== taskQuery()) return false;
+  if (fromCache || interrupted() || taskState.orderRuns.size
+    || taskState.orderEpoch !== orderEpoch || query !== taskQuery()) return false;
   state.tasks = data.data ?? [];
   state.loadError = null;
   // The history loads its first 50 again on every redraw: one grown with "load
@@ -121,11 +123,28 @@ export async function refreshTaskList(container: HTMLElement, interrupted: () =>
   return true;
 }
 
-/** Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen. */
-export async function fetchTasks() {
-  persistAssignedToMe();
-  const data  = await api.get(`/tasks${taskQuery()}`);
-  state.tasks = data.data ?? [];
+/** Wartet, bis keine Gruppe mehr ihre Reihenfolge sichert. */
+async function orderSaved() {
+  while (taskState.orderRuns.size) await Promise.allSettled([...taskState.orderRuns.values()].map((run) => run.done));
+}
+
+/**
+ * Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen.
+ *
+ * Nie mit einer Reihenfolge von vor einem Zug (#3930): solange einer gesichert wird, wartet
+ * die Abfrage, und beginnt einer waehrend ihr, fragt sie danach noch einmal. Die Antwort nur
+ * wegzuwerfen liesse auch das liegen, weswegen geladen wurde: eine neue Aufgabe, einen Haken.
+ */
+export async function fetchTasks(): Promise<void> {
+  for (;;) {
+    if (taskState.orderRuns.size) await orderSaved();
+    persistAssignedToMe();
+    const { orderEpoch } = taskState;
+    const data = await api.get(`/tasks${taskQuery()}`);
+    if (taskState.orderEpoch !== orderEpoch) continue;
+    state.tasks = data.data ?? [];
+    return;
+  }
 }
 
 /**
