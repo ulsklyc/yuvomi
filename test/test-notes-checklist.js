@@ -70,6 +70,14 @@ test('toggleChecklistLine laesst Zeilenenden und Einzug unangetastet', () => {
   assert.equal(before.length, r.content.length, 'nur ein Zeichen tauscht');
 });
 
+test('a nested item is an item: the rule knows no deepest indent, and a tick keeps the indent (#3794)', () => {
+  const before = '- [ ] a\r\n    - [ ] a\r\n\t\t- [x] a\r\n                - [ ] a';
+  assert.equal(matchChecklistLine('\t\t- [x] a')?.checked, true);
+  assert.deepEqual(toggleChecklistLine(before, 1, true, '    - [ ] a'), { ok: true, changed: true, content: '- [ ] a\r\n    - [x] a\r\n\t\t- [x] a\r\n                - [ ] a' });
+  assert.deepEqual(toggleChecklistLine(before, 2, false), { ok: true, changed: true, content: '- [ ] a\r\n    - [ ] a\r\n\t\t- [ ] a\r\n                - [ ] a' });
+  assert.deepEqual(toggleChecklistLine(before, 3, true), { ok: true, changed: true, content: '- [ ] a\r\n    - [ ] a\r\n\t\t- [x] a\r\n                - [x] a' });
+});
+
 test('toggleChecklistLine: derselbe Zustand ist kein Fehler, aber auch kein Schreibvorgang', () => {
   const r = toggleChecklistLine('- [x] Milch', 0, true);
   assert.equal(r.ok, true);
@@ -140,6 +148,20 @@ test('CRLF verschiebt die Zeilennummer nicht', () => {
   assert.match(html, /data-md-line="1"[^>]*aria-label="zwei"/);
   // Und der Server findet unter derselben Nummer dieselbe Zeile.
   assert.equal(toggleChecklistLine(text, 1, true).content, '- [ ] eins\r\n- [x] zwei');
+});
+
+test('every nested box carries the line it ticks, also below the fourth level (#3794)', () => {
+  // The same text six times: only the line number can tell the items apart.
+  const lines = [0, 1, 2, 3, 4, 5].map((depth) => `${'  '.repeat(depth)}- [ ] Milch`);
+  const text = ['Einkauf', ...lines].join('\n');
+  const html = renderMarkdownLight(text, { checklist: { interactive: true } });
+  const drawn = [...html.matchAll(/data-md-line="(\d+)"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(drawn, [1, 2, 3, 4, 5, 6]);
+  for (const line of drawn) {
+    const after = toggleChecklistLine(text, line, true, text.split('\n')[line]);
+    const want = text.split('\n').map((l, i) => (i === line ? l.replace('[ ]', '[x]') : l)).join('\n');
+    assert.deepEqual(after, { ok: true, changed: true, content: want }, `line ${line} and no other`);
+  }
 });
 
 test('das Kaestchen traegt den Eintragstext als Namen, ohne Markdown-Marker', () => {
@@ -234,6 +256,13 @@ test('PATCH /:id/check setzt genau einen Haken', async () => {
   const r = await call('PATCH', `/${note.id}/check`, { line: 0, checked: true });
   assert.equal(r.status, 200);
   assert.equal(r.body.data.content, '- [x] Milch\n- [ ] Brot');
+});
+
+test('PATCH /:id/check ticks a nested item and leaves its indent alone (#3794)', async () => {
+  const note = await newNote('- [ ] Milch\n  - [ ] Milch\n        - [ ] Milch');
+  const r = await call('PATCH', `/${note.id}/check`, { line: 2, checked: true, expect: '        - [ ] Milch' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.content, '- [ ] Milch\n  - [ ] Milch\n        - [x] Milch');
 });
 
 test('PATCH /:id/check nimmt ihn wieder zurueck', async () => {

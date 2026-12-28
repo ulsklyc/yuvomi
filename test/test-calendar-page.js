@@ -543,17 +543,125 @@ test('the docked phone head names the place; for a screen reader the <h1> does (
   });
 });
 
-test('drawn while the search is open the sidebar makes room, drawn after it it comes back', async () => {
-  await withCalendar({ view: 'week', width: WIDE }, async (page) => {
-    const rail = () => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), page.at('#cal-sidebar').hidden];
-    assert.deepEqual(rail(), [true, false]);
-    page.calState.searchActive = true;
-    const { renderSidebar } = await import('../public/pages/calendar/sidebar.ts');
-    renderSidebar();
-    assert.deepEqual(rail(), [false, true]);
-    page.calState.searchActive = false;
-    renderSidebar();
-    assert.deepEqual(rail(), [true, false]);
+/** Tippt in das Suchfeld und wartet die Antwort ab. @param {Page} page @param {string} text */
+const search = async (page, text) => {
+  const input = page.at('#cal-search-input');
+  input.focus();
+  input.value = text;
+  input.dispatchEvent({ type: 'input' });
+  await until(() => page.calState.searchActive === (text !== ''), 'the search');
+  await page.quiet();
+  return input;
+};
+const FOUND = { '/calendar/search': { data: [SWIM], total: 1 } };
+
+const railStands = (/** @type {Page} */ page) => [page.at('#calendar-page').classList.contains('has-cal-sidebar'), !page.at('#cal-sidebar').hidden];
+const filterCountOf = (/** @type {Page} */ page) => Number(/"count":(\d+)/.exec(String(page.at('#cal-filters').getAttribute('aria-label')))?.[1] ?? 0);
+
+test('a search takes the sidebar away and its end brings it back; the filter button counts what the sidebar no longer shows', async () => {
+  await withCalendar({ view: 'week', width: WIDE, answers: FOUND }, async (page) => {
+    page.state.assignedToMe = true;
+    page.resized(); // the first report of the observer changes nothing
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[true, true], 0]);
+    const input = await search(page, 'schwimmen');
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[false, false], 1]);
+    assert.ok(page.container.querySelector('#cal-body [data-id="1"]'), 'reach: the results stand');
+    page.resized();
+    assert.ok(page.at('#cal-search-input') === input, 'a field built anew would drop the cursor and an open composition');
+    assert.ok(page.doc.activeElement === input);
+    assert.equal(filterCountOf(page), 1);
+    await search(page, '');
+    assert.deepEqual([railStands(page), filterCountOf(page)], [[true, true], 0]);
+  });
+});
+
+test('a filter changed during a search ends it: the calendar never stands under a term it does not answer', async () => {
+  for (const width of [WIDE, DESKTOP, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      page.state.assignedToMe = true;
+      await search(page, 'schwimmen');
+      flip(/** @type {FakeElement} */ (openFilters(page).querySelector('[data-filter-layer="birthdays"]')), false);
+      await page.quiet();
+      assert.ok(page.container.querySelector('#month-grid'), 'reach: the calendar is drawn');
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, ''], String(width));
+      assert.equal(page.at('.page-search').classList.contains('is-filled'), false);
+      assert.equal(page.state.layerBirthdays, false);
+      assert.equal(filterCountOf(page), width === WIDE ? 1 : 2, 'beside the sidebar only what the sheet alone holds');
+    });
+  }
+});
+
+test('what one does to the calendar ends a search: a reset, a save, a change to the calendars', async () => {
+  /** @type {Record<string, (page: Page) => Promise<void>>} */
+  const steps = {
+    reset: async (page) => {
+      const reset = openFilters(page).querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'));
+      assert.ok(reset);
+      reset.click();
+    },
+    save: async (page) => {
+      page.at('.page-fab, #fab-new-event').click();
+      await until(() => page.doc.querySelector('#modal-title') !== null, 'the form');
+      page.opened.at(-1).onSave(page.doc.querySelector('.modal-panel'));
+      /** @type {FakeElement} */ (page.doc.querySelector('#modal-title')).value = 'Zahnarzt';
+      /** @type {FakeElement} */ (page.doc.querySelector('#modal-save')).click();
+      await until(() => page.asked.some((path) => path.startsWith('POST /calendar')), 'the save');
+    },
+    calendars: async (page) => {
+      page.at('#cal-calendars').click();
+      await page.quiet();
+      /** @type {FakeElement} */ (page.doc.querySelector('.cal-calendar-manager [data-action="calendar-move-down"]')).click();
+    },
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    await withCalendar({ view: 'month', width: DESKTOP, calendars: LOCAL, answers: FOUND, globals: { __rruleValues: { valid_until: true, recurrence_rule: null } } }, async (page) => {
+      await search(page, 'schwimmen');
+      await step(page);
+      await page.quiet();
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, ''], name);
+      assert.ok(page.container.querySelector('#month-grid'), name);
+    });
+  }
+});
+
+test('a drawing that comes late leaves a running search alone; its end draws the calendar', async () => {
+  for (const width of [WIDE, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      const input = await search(page, 'schwimmen');
+      input.value = 'schwimmen geh';
+      page.calHooks.renderView();
+      assert.deepEqual([page.calState.searchActive, input.value], [true, 'schwimmen geh'], 'typed text is never taken away');
+      assert.ok(page.container.querySelector('#cal-body [data-id="1"]'), 'the results stay');
+      assert.ok(!page.container.querySelector('#month-grid'));
+      await search(page, '');
+      assert.ok(page.container.querySelector('#month-grid'));
+    });
+  }
+});
+
+test('leaving the calendar during a search and coming back opens the calendar, not the search', async () => {
+  const { render } = await import('../public/pages/calendar/index.ts');
+  for (const width of [WIDE, PHONE]) {
+    await withCalendar({ view: 'month', width, answers: FOUND }, async (page) => {
+      await search(page, 'schwimmen');
+      page.container.replaceChildren();
+      await render(/** @type {any} */ (page.container), { user: /** @type {any} */ ({ id: 1, role: 'member' }) });
+      await page.quiet();
+      assert.ok(page.container.querySelector('#month-grid'), String(width));
+      assert.deepEqual([page.calState.searchActive, page.at('#cal-search-input').value], [false, '']);
+      assert.deepEqual(railStands(page), [true, true]);
+    });
+  }
+});
+
+test('the sidebar comes back after a search over a period that failed to load', async () => {
+  await withCalendar({ view: 'week', width: WIDE, answers: FOUND }, async (page) => {
+    page.state.loadError = Object.assign(new Error('down'), { status: 503 });
+    await search(page, 'schwimmen');
+    assert.deepEqual(railStands(page), [false, false]);
+    await search(page, '');
+    assert.ok(page.container.querySelector('#cal-body .empty-state, #cal-body .load-error'), 'reach: the error stands');
+    assert.deepEqual(railStands(page), [true, true]);
   });
 });
 
