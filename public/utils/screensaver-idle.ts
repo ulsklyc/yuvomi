@@ -16,7 +16,7 @@ import { getDisplayDeviceSettings } from './display-device-state.ts';
  * `setScreensaverIdleSeconds()` sets it again when the choice changes. The
  * component watches the attribute, so a new value applies without a reload.
  * `theme-init.js` repeats the storage key as a literal because it cannot
- * import; a guard in test-frontend-audit.js keeps the two in step.
+ * import; test-screensaver-idle.js keeps the two in step.
  */
 
 export const SCREENSAVER_IDLE_KEY = 'yuvomi-screensaver-idle';

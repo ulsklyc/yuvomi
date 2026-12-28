@@ -220,7 +220,7 @@ export function modulesOutsideHouseholdAudience(
 type MealRow = Record<string, unknown>;
 
 /**
- * Displays zeigen nur, was die Wand-Zeile braucht: Datum, Typ, Titel und Koch.
+ * Displays zeigen nur, was die Wand-Zeile braucht: Datum, Typ, Titel, Zeit und Koch.
  * `notes` und `created_by` bleiben zurueck (#1903).
  *
  * Anything that is not a list (a module left out, a failed read) passes unchanged, as
@@ -230,9 +230,10 @@ export function wallMeals(rows: unknown, audience: WallAudience): unknown {
   if (!displayWall(audience) || !Array.isArray(rows)) return rows;
   return rows.map(({
     id, date, meal_type, title, recipe_id, cook_user_id, cook_name, cook_color,
-    recipe_has_image, recipe_has_own_image,
+    start_time, duration_minutes, recipe_has_image, recipe_has_own_image,
   }: MealRow) => ({
     id, date, meal_type, title, recipe_id, cook_user_id, cook_name, cook_color,
+    start_time: start_time ?? null, duration_minutes: duration_minutes ?? null,
     recipe_has_image: recipe_has_image ?? null, recipe_has_own_image: recipe_has_own_image ?? null,
   }));
 }
