@@ -21,12 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
   task already kept in a CalDAV list cannot become one.
 - **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
-  Recording a settlement never creates a budget entry automatically. The receiver, the payer
-  and whoever may change the payment are offered an optional confirmation step right after recording
-  (and an "Add as income" action on active unlinked settlements in the activity feed), given budget
-  write access. Amount, date, title, category and account (defaulting to the receiver's last visible
-  manual income entry account, or their first active budget account) are prefilled and editable. The
-  income belongs to the receiver; only when that is a guest it is your own.
+  Recording a settlement never creates a budget entry automatically. Whoever records a payment is
+  offered an optional confirmation step right after it; the receiver, the payer and whoever may
+  change the payment also find "Add as income" on it in the activity feed. Both need write access
+  to the budget and are not there for guests. Amount, date, title, category and account
+  (defaulting to the receiver's last visible manual income entry account, or their first active
+  budget account) are prefilled and editable. The income belongs to the receiver; only when that
+  is a guest it is your own.
   The amount is in the currency of the chosen account; the dialog says so when it differs from the
   settlement.
   Reversing a settlement never silently changes the budget: it offers the option to remove the

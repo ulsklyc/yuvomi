@@ -77,7 +77,7 @@ export async function openSettlementIncomeModal(settlement: Settlement, { justSa
           <label class="form-field"><span class="form-label">${t('splitExpenses.date')}</span><yuvomi-datepicker name="date" type="date" value="${defaults.date}"></yuvomi-datepicker></label>
         </div>
         <div class="split-form-row">
-          <label class="form-field"><span class="form-label">${t('splitExpenses.incomeOwner')}</span><input class="form-input" name="owner" value="${defaults.owner_name}" readonly></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.incomeOwner')}</span><input class="form-input" name="owner" readonly ${fieldDefault(defaults.owner_name)}></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.incomeAccount')}</span><select class="form-input" name="account_id"><option value="" ?selected=${defaults.account_id == null}>${t('splitExpenses.noAccount')}</option>${defaults.accounts.map((acc) => html`<option value="${acc.id}" ?selected=${acc.id === defaults.account_id}>${acc.currency ? `${acc.name} (${acc.currency})` : acc.name}</option>`)}</select></label>
         </div>
         <p class="form-hint field-hint--warn" id="split-income-currency-warn" role="status" ?hidden=${!currencyMismatch(String(defaults.account_id ?? ''))}>
