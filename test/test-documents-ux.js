@@ -342,8 +342,12 @@ test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)
   for (const mime of ['text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/svg+xml', '', null]) {
     assert.equal(kind(localDoc({ mime_type: mime })), null, String(mime));
   }
-  // Paperless hat seinen eigenen Thumbnail-Pfad, eine WebDAV-Datei kaeme ganz
-  // ueber das Netz eines Dritten.
+  // Paperless liefert ein Vorschaubild (#4091), aber nur mit bestehendem Konto
+  // und nur Paperless; eine WebDAV-Datei kaeme ganz ueber das Netz eines Dritten.
+  const paperless = { storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless', mime_type: null, file_size: null };
+  assert.equal(kind(localDoc(paperless)), 'image');
+  assert.equal(kind(localDoc({ ...paperless, dms_account_id: null })), null, 'das Konto ist geloescht');
+  assert.equal(kind(localDoc({ ...paperless, dms_provider: 'papra' })), null, 'Papra kennt kein Vorschaubild');
   for (const backend of ['dms', 'webdav']) {
     assert.equal(kind(localDoc({ storage_backend: backend })), null, backend);
   }
@@ -412,6 +416,27 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
   // Ohne Anspruch kein Abruf.
   assert.equal(await store.load(localDoc({ id: 9, file_size: 11 * MB })), null);
   assert.equal(net.calls.length, 5);
+});
+
+test('#4088: ein haengendes Drive haelt die Vorschauen lokaler Dateien nicht auf, auch Paperless nicht', async () => {
+  const net = deferredFetch();
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf', image: async () => 'image' },
+  });
+  const drive = [1, 2, 3].map((id) => localDoc({ id, storage_backend: 'google_drive' }));
+  const paperless = [4, 5, 6].map((id) => localDoc({ id, storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' }));
+  for (const doc of [...drive, ...paperless]) store.load(doc);
+  const local = store.load(localDoc({ id: 7 }));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url.split('/documents/')[1]),
+    ['1/thumbnail', '2/thumbnail', '4/thumbnail', '5/thumbnail', '7/preview'], 'je Quelle zwei');
+  assert.equal(store.queued, 2);
+  net.calls[4].resolve(net.ok());
+  assert.equal(await local, 'pdf');
+  store.clear();
+  assert.equal(store.queued, 0);
 });
 
 test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#2061)', async () => {
