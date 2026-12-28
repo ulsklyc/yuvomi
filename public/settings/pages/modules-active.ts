@@ -450,12 +450,17 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     const mine = ++newest;
     if (unanswered > 1 || unsure) {
       resetPreferencesCache();
-      state.confirmed = (await getPreferences()).disabled_modules ?? state.confirmed;
+      const { disabled_modules: ids } = await getPreferences();
+      // A later switch went ahead meanwhile: this list is out of date, and nothing was sent yet.
+      if (mine !== newest) throw new Error('superseded');
+      state.confirmed = ids ?? state.confirmed;
     }
     if (thirdPartyModuleToggle) {
       await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
       switched = true;
       await refreshThirdPartyModules();
+      // The module is switched; the list is with a later switch by now and stays with it.
+      if (mine !== newest) return;
     }
     const others = state.confirmed.filter((id) => id !== own);
     const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);

@@ -2481,14 +2481,22 @@ test('module switches are saved one after another, each with its own change; a r
   const lamp = { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' };
   let listFails = false;
   let patchFails = false;
+  /** Holds the next request of the kind until it is let go. @type {{ get?: Promise<void>, patch?: Promise<void> }} */
+  const held = {};
   const api = apiStub({
-    get: (path) => {
+    get: async (path) => {
+      if (path === '/preferences' && held.get) {
+        const [wait, then] = [held.get, [...server]];
+        delete held.get;
+        await wait;
+        return { data: { disabled_modules: then } };
+      }
       if (path === '/preferences') return { data: { disabled_modules: [...server] } };
       if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
       if (listFails) throw new Error('no list');
       return { data: [{ ...lamp }] };
     },
-    patch: (_path, body) => { if (patchFails) throw new Error('busy'); Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
+    patch: async (_path, body) => { const wait = held.patch; delete held.patch; await wait; if (patchFails) throw new Error('busy'); Object.assign(lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
     put: (_path, body) => new Promise((resolve, reject) => {
       const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
       puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
@@ -2652,6 +2660,40 @@ test('module switches are saved one after another, each with its own change; a r
       assert.deepEqual(puts[4].sent, ['contacts', 'meals', 'notes', 'tasks'], 'nor one whose answer was lost');
       await puts[4].answer(true);
       sheet.agrees('answer lost');
+
+      // Asking for the list takes too long, and a later switch is saved meanwhile: the old answer
+      // counts for nothing, and nothing is sent with it.
+      sheet = await open();
+      await sheet.flip('meals');
+      await puts[0].answer(false);
+      let letGo = () => {};
+      held.get = new Promise((resolve) => { letGo = resolve; });
+      await sheet.flip('tasks', 'notes');
+      context.mock.timers.tick(8000);
+      await settle();
+      assert.deepEqual(puts[1].sent, ['notes']);
+      await puts[1].answer(true);
+      letGo();
+      await settle();
+      assert.equal(puts.length, 2, 'nothing is sent with a list that is out of date');
+      sheet.agrees('asked too long');
+      await sheet.flip('contacts');
+      assert.deepEqual(puts[2].sent, ['contacts', 'notes']);
+      await puts[2].answer(true);
+
+      // The same for a module of the household's own: it is switched, the list stays with the later one.
+      sheet = await open();
+      held.patch = new Promise((resolve) => { letGo = resolve; });
+      await sheet.flip('lamp', 'tasks');
+      context.mock.timers.tick(8000);
+      await settle();
+      assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']]);
+      letGo();
+      await settle();
+      assert.equal(puts.length, 1, 'no list is sent beside the later one');
+      await puts[0].answer(true);
+      sheet.agrees('own module switched late');
+      assert.equal(sheet.box('lamp').checked, lamp.enabled);
     });
   } finally {
     context.mock.timers.reset();
