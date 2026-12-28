@@ -95,6 +95,20 @@ const immichServer = http.createServer((req, res) => {
     return;
   }
   if (immich.mode === 'text') { answer(200, 'text/html', '<html></html>'); return; }
+  if (url.includes('/albums/')) {
+    // #2968: GET /albums/:id, the shape the shared-album path reads instead
+    // of /search/random. Only one asset has a photo-shaped id - the other two
+    // are IMAGE too (they count toward photoCount) but are not a real photo id,
+    // so /photos always has exactly one entry: no shuffle order to pin down.
+    answer(200, 'application/json', JSON.stringify({
+      assets: [
+        { id: PHOTO, type: 'IMAGE', localDateTime: '2026-06-01T10:00:00', exifInfo: { city: 'Berlin', country: 'Germany' } },
+        { id: 'not-a-uuid-either', type: 'IMAGE' },
+        { id: 'still-not-a-uuid', type: 'IMAGE' },
+      ],
+    }));
+    return;
+  }
   answer(200, 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 });
 await new Promise((r) => { immichServer.listen(0, '127.0.0.1', () => r(undefined)); });
@@ -515,8 +529,8 @@ const EXPECTED = {
   "ss put all": {"status":200,"body":{"data":{"enabled":true,"apiKeySet":true}}},
   "ss config set": {"status":200,"body":{"data":{"url":"IMMICH_BASE","albumId":"1C5A6B3F-7A2B-4D4E-8F9A-2B3C4D5E6F70","apiKeySet":true,"enabled":true,"envControlled":{"url":false,"apiKey":false,"albumId":false}}}},
   "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":3}}},
-  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
-  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
+  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"}]}}},
+  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"}]}}},
   "ss photo": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo upper": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo bad id": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"pattern"}]}},
