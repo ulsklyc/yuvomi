@@ -4113,7 +4113,7 @@
         "logPortionsLabel": "食用份数",
         "logPersonLabel": "记录给谁",
         "logPersonSelf": "我",
-        "logPeopleLoadError": "无法加载可记录的对象列表。此记录将记在您名下。",
+        "logPeopleLoadError": "无法加载可记录的对象列表。此记录将记在你名下。",
         "logPortionsInvalid": "请输入 0.01 到 99 份。",
         "logSuccess": "已将 {{name}} 记录为已食用",
         "logNeedsServings": "请先编辑菜谱，填写可做几份。",

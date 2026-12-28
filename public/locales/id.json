@@ -4255,7 +4255,7 @@
         "logPortionsLabel": "Porsi yang dimakan",
         "logPersonLabel": "Untuk siapa",
         "logPersonSelf": "Saya",
-        "logPeopleLoadError": "Tidak dapat memuat daftar orang yang bisa dicatat. Entri ini akan dicatat untuk Anda.",
+        "logPeopleLoadError": "Tidak dapat memuat daftar orang yang bisa kamu catatkan. Entri ini akan dicatat untuk kamu.",
         "logPortionsInvalid": "Masukkan 0,01 sampai 99 porsi.",
         "logSuccess": "{{name}} dicatat sebagai dimakan",
         "logNeedsServings": "Edit resepnya dulu dan isi berapa porsi yang dihasilkan.",

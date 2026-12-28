@@ -4236,7 +4236,7 @@
         "logPortionsLabel": "Gegeten porties",
         "logPersonLabel": "Voor wie",
         "logPersonSelf": "Ik",
-        "logPeopleLoadError": "Kan niet laden voor wie je kunt registreren. Deze invoer wordt voor jou geregistreerd.",
+        "logPeopleLoadError": "Er kon niet worden geladen voor wie je kunt registreren. Deze invoer wordt voor jou geregistreerd.",
         "logPortionsInvalid": "Voer 0,01 tot 99 porties in.",
         "logSuccess": "{{name}} geregistreerd als gegeten",
         "logNeedsServings": "Bewerk eerst het recept en vul in hoeveel porties het oplevert.",

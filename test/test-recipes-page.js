@@ -969,6 +969,7 @@ test('#3980: scheitert /health/caregivers/me, warnt der Dialog statt die Wahl st
     const notice = at(panel, '#log-person-error');
     assert.equal(notice.getAttribute('role'), 'alert');
     assert.equal(notice.textContent, 'recipes.logPeopleLoadError');
+    assert.equal(at(panel, '#log-confirm').getAttribute('aria-describedby'), 'log-person-error', 'der Knopf sagt es auch');
     assert.equal(panel.querySelector('#log-person'), null);
     at(panel, '#log-date').value = '2026-12-01';
     await tap('#log-confirm', panel);

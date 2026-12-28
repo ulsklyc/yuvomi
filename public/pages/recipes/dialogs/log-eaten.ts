@@ -120,7 +120,7 @@ export async function logRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
       </div>
       <div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
-        <button type="button" class="btn btn--primary" id="log-confirm">${t('common.apply')}</button>
+        <button type="button" class="btn btn--primary" id="log-confirm" aria-describedby=${loadFailed ? 'log-person-error' : nothing}>${t('common.apply')}</button>
       </div>`),
     onSave(panel) {
       panel.querySelector('#log-confirm').addEventListener('click', async (e: Event) => {
