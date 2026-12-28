@@ -299,46 +299,72 @@ const IMAGE_A = 'aaaaaaaa-1111-4111-8111-111111111111';
 const IMAGE_B = 'bbbbbbbb-2222-4222-8222-222222222222';
 const NOT_AN_IMAGE = 'cccccccc-3333-4333-8333-333333333333';
 
-test('mit einer Album-Id liest /photos das Album selbst, nicht die auf den Schluessel beschraenkte Zufallssuche', async () => {
-  const immich = await fakeImmich((res) => {
+const TIME_BUCKET = '2026-01-01T00:00:00.000Z';
+
+/**
+ * A fake Immich that answers the two-step timeline (GET /timeline/buckets then
+ * GET /timeline/bucket) with one bucket holding the given parallel arrays.
+ * @param {string[]} id
+ * @param {boolean[]} isImage
+ */
+function fakeImmichTimeline(id, isImage) {
+  return fakeImmich((res, req) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      assets: [
-        { id: IMAGE_A, type: 'IMAGE', localDateTime: '2026-01-01T00:00:00' },
-        { id: NOT_AN_IMAGE, type: 'VIDEO' },
-        { id: IMAGE_B, type: 'IMAGE', exifInfo: { city: 'Berlin', country: 'Germany' } },
-      ],
-    }));
+    if ((req.url ?? '').startsWith('/api/timeline/buckets')) {
+      res.end(JSON.stringify([{ timeBucket: TIME_BUCKET, count: id.length }]));
+    } else {
+      res.end(JSON.stringify({ id, isImage }));
+    }
   });
+}
+
+test('mit einer Album-Id liest /photos die Zeitleiste des Albums, nicht die auf den Schluessel beschraenkte Zufallssuche', async () => {
+  const immich = await fakeImmichTimeline([IMAGE_A, NOT_AN_IMAGE, IMAGE_B], [true, false, true]);
   try {
     assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
     const r = await call('GET', '/photos');
     assert.equal(r.status, 200);
-    assert.equal(immich.seen.length, 1);
-    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/albums/${ALBUM_ID}$`));
-    assert.equal(immich.seen[0].key, 'secret');
+    assert.equal(immich.seen.length, 2, 'die Eimer-Liste, dann der eine Eimer');
+    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/timeline/buckets\\?albumId=${ALBUM_ID}$`));
+    assert.match(immich.seen[1].url ?? '', new RegExp(`^/api/timeline/bucket\\?albumId=${ALBUM_ID}&timeBucket=`));
+    assert.equal(immich.seen[1].key, 'secret');
     const ids = r.body.data.photos.map((/** @type {any} */ p) => p.id).sort();
-    assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the VIDEO asset is left out, not just the broken id check');
-    const berlin = r.body.data.photos.find((/** @type {any} */ p) => p.id === IMAGE_B);
-    assert.deepEqual([berlin.city, berlin.country], ['Berlin', 'Germany']);
+    assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the non-image entry is left out, not just the broken id check');
+    const photo = r.body.data.photos.find((/** @type {any} */ p) => p.id === IMAGE_B);
+    assert.deepEqual([photo.takenAt, photo.city, photo.country], [null, null, null], 'the timeline carries no date or place');
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();
   }
 });
 
-test('mit einer Album-Id prueft /test gegen das Album selbst', async () => {
-  const immich = await fakeImmich((res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ assets: [{ id: IMAGE_A, type: 'IMAGE' }, { id: NOT_AN_IMAGE, type: 'VIDEO' }] }));
-  });
+test('mit einer Album-Id prueft /test gegen den ersten Eimer der Zeitleiste', async () => {
+  const immich = await fakeImmichTimeline([IMAGE_A, NOT_AN_IMAGE], [true, false]);
   try {
     assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
     const r = await call('POST', '/test');
     assert.equal(r.status, 200);
     assert.deepEqual(r.body.data, { ok: true, photoCount: 1 });
-    assert.equal(immich.seen.length, 1);
-    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/albums/${ALBUM_ID}$`));
+    assert.equal(immich.seen.length, 2);
+    assert.match(immich.seen[0].url ?? '', new RegExp(`^/api/timeline/buckets\\?albumId=${ALBUM_ID}$`));
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('eine leere Zeitleiste meldet keine Fotos, ohne den zweiten Eimer-Aufruf', async () => {
+  const immich = await fakeImmich((res, req) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end((req.url ?? '').startsWith('/api/timeline/buckets') ? '[]' : '{}');
+  });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.data, { ok: true, photoCount: 0 });
+    assert.equal(immich.seen.length, 1, 'kein leerer Eimer vorhanden, der abgerufen werden koennte');
+    assert.deepEqual((await call('GET', '/photos')).body.data, { enabled: true, photos: [] });
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();

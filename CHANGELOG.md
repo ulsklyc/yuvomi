@@ -198,10 +198,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A shared Immich album for the screensaver shows every member's photos, not just the API key
   owner's** (#2968). Immich's random-asset search only ever returns assets owned by the key's own
   user, even when it is restricted to an album everyone contributes to - a long-standing Immich
-  limitation (immich-app/immich#30585). The screensaver now reads an album by fetching the album
-  itself, which returns every participant's photos the way Immich's own UI does; the whole-library
-  selection (no album set) is unchanged. The Immich API key needs the `album.read` permission as
-  well when an album is configured.
+  limitation (immich-app/immich#30585). The screensaver now reads an album through its timeline,
+  which checks album access instead of filtering by owner, the way Immich's own UI shows it; the
+  whole-library selection (no album set) is unchanged. An album photo shows without the date and
+  place a whole-library one carries, since the timeline does not answer with that. The Immich API
+  key only needs the `asset.read` permission it already had.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer

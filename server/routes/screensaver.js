@@ -42,10 +42,16 @@ function immichUrl(baseUrl, path) {
 // #2968: /search/random only ever returns assets OWNED by the API key's own
 // user, even with albumIds set (immich-app/immich#30585) - a shared family
 // album where everyone adds their own photos then only shows the owner's.
-// GET /albums/:id returns every participant's assets, the way Immich's own
-// UI renders the album, so the album path below randomizes from that answer
-// instead. The key needs the album.read scope for it, not just asset.read.
-/** @param {unknown[]} array @returns {unknown[]} */
+// GET /albums/:id used to return every participant's assets, the way
+// Immich's own UI renders the album, but Immich v3.0.0 dropped `assets` from
+// that response (only `assetCount` is left; confirmed on v4.0.1). The
+// timeline - GET /timeline/buckets then GET /timeline/bucket, both with
+// albumId and no userId - still checks album access instead of filtering by
+// owner, on an API key that only has the asset.read scope it already needs
+// for /photos/:id. Its bucket answers are parallel arrays, one entry per
+// asset at the same index in each; only `id` and `isImage` are read here, so
+// an album photo carries no date or place the way a library one does.
+/** @template T @param {T[]} array @returns {T[]} */
 function shuffled(array) {
   const copy = array.slice();
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -56,20 +62,35 @@ function shuffled(array) {
 }
 
 /**
- * GET /albums/:id, the response as immichFetch() gives it - the caller decides what a bad status means.
+ * GET /timeline/buckets?albumId=..., the response as immichFetch() gives it.
  * @param {ReturnType<typeof config>} cfg
  */
-function fetchAlbum(cfg) {
-  return immichFetch(immichUrl(cfg.baseUrl, `/albums/${cfg.albumId}`), { headers: { 'x-api-key': cfg.apiKey } });
+function fetchTimelineBuckets(cfg) {
+  return immichFetch(immichUrl(cfg.baseUrl, `/timeline/buckets?albumId=${cfg.albumId}`), { headers: { 'x-api-key': cfg.apiKey } });
 }
 
 /**
- * The IMAGE assets of an already-fetched, ok album response.
- * @param {Awaited<ReturnType<typeof immichFetch>>} response
+ * GET /timeline/bucket for one bucket GET /timeline/buckets named, as immichFetch() gives it.
+ * @param {ReturnType<typeof config>} cfg
+ * @param {string} timeBucket
  */
-function albumImages(response) {
-  const album = response.json();
-  return (Array.isArray(album?.assets) ? album.assets : []).filter((/** @type {any} */ asset) => asset?.type === 'IMAGE');
+function fetchTimelineBucket(cfg, timeBucket) {
+  return immichFetch(
+    immichUrl(cfg.baseUrl, `/timeline/bucket?albumId=${cfg.albumId}&timeBucket=${encodeURIComponent(timeBucket)}`),
+    { headers: { 'x-api-key': cfg.apiKey } },
+  );
+}
+
+/**
+ * The IMAGE asset ids of an already-fetched, ok bucket response.
+ * @param {Awaited<ReturnType<typeof immichFetch>>} response
+ * @returns {string[]}
+ */
+function bucketImageIds(response) {
+  const page = response.json();
+  const ids = Array.isArray(page?.id) ? page.id : [];
+  const isImage = Array.isArray(page?.isImage) ? page.isImage : [];
+  return ids.filter((/** @type {unknown} */ _id, /** @type {number} */ i) => isImage[i] === true);
 }
 
 // Immich usually runs next to Yuvomi, so the home network is open by default.
@@ -178,15 +199,32 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
     return res.status(400).json({ error: 'Immich is not configured.', code: 400, reason: 'immich_not_configured' });
   }
   try {
-    // #2968: the album path is validated the way /photos reads it, not via
-    // /search/random, which answers for an album it cannot really read too.
-    const response = cfg.albumId
-      ? await fetchAlbum(cfg)
-      : await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
-        body: JSON.stringify({ size: 1, type: 'IMAGE' }),
-      });
+    if (cfg.albumId) {
+      const bucketsResponse = await fetchTimelineBuckets(cfg);
+      if (bucketsResponse.status === 401 || bucketsResponse.status === 403) {
+        return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
+      }
+      if (!bucketsResponse.ok) {
+        return res.status(502).json({
+          error: `Immich returned ${bucketsResponse.status}.`,
+          code: 502,
+          reason: 'immich_http_status',
+          params: { status: bucketsResponse.status },
+        });
+      }
+      const buckets = bucketsResponse.json();
+      const first = Array.isArray(buckets) ? buckets[0] : undefined;
+      // One bucket answers whether Immich can read the album at all, the way
+      // the library path's own size:1 only checks for one photo, not a count
+      // of the whole library.
+      const photoCount = first ? bucketImageIds(await fetchTimelineBucket(cfg, first.timeBucket)).length : 0;
+      return res.json({ data: { ok: true, photoCount } });
+    }
+    const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
+      body: JSON.stringify({ size: 1, type: 'IMAGE' }),
+    });
     if (response.status === 401 || response.status === 403) {
       return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
     }
@@ -198,14 +236,8 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
         params: { status: response.status },
       });
     }
-    let photoCount;
-    if (cfg.albumId) {
-      photoCount = albumImages(response).length;
-    } else {
-      const assets = response.json();
-      photoCount = Array.isArray(assets) ? assets.length : 0;
-    }
-    res.json({ data: { ok: true, photoCount } });
+    const assets = response.json();
+    res.json({ data: { ok: true, photoCount: Array.isArray(assets) ? assets.length : 0 } });
   } catch (error) {
     log.warn('Immich connection test failed:', error.message);
     res.status(502).json({ error: 'Could not connect to Immich.', code: 502, reason: 'immich_unreachable' });
@@ -217,20 +249,34 @@ router.get('/photos', validateRequest(), async (_req, res) => {
   if (!cfg.enabled) return res.json({ data: { enabled: false, photos: [] } });
 
   try {
-    let assets;
     if (cfg.albumId) {
-      const response = await fetchAlbum(cfg);
-      if (!response.ok) throw new Error(`Immich returned ${response.status}`);
-      assets = shuffled(albumImages(response)).slice(0, 30);
-    } else {
-      const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
-        body: JSON.stringify({ size: 30, type: 'IMAGE' }),
-      });
-      if (!response.ok) throw new Error(`Immich returned ${response.status}`);
-      assets = response.json();
+      const bucketsResponse = await fetchTimelineBuckets(cfg);
+      if (!bucketsResponse.ok) throw new Error(`Immich returned ${bucketsResponse.status}`);
+      const buckets = bucketsResponse.json();
+      const ids = /** @type {string[]} */ ([]);
+      // Stop once there is enough to shuffle a full screen from - an album can
+      // span years of buckets, and the person waiting for a screensaver should
+      // not wait for all of them.
+      for (const bucket of Array.isArray(buckets) ? buckets : []) {
+        if (ids.length >= 60) break;
+        const bucketResponse = await fetchTimelineBucket(cfg, bucket.timeBucket);
+        if (!bucketResponse.ok) throw new Error(`Immich returned ${bucketResponse.status}`);
+        ids.push(...bucketImageIds(bucketResponse));
+      }
+      // The timeline's bucket answers carry no date or place (comment above
+      // fetchTimelineBuckets) - an album photo shows without them.
+      const photos = shuffled(ids).slice(0, 30)
+        .filter((id) => UUID_RE.test(id))
+        .map((id) => ({ id, takenAt: null, city: null, country: null }));
+      return res.json({ data: { enabled: true, photos } });
     }
+    const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
+      body: JSON.stringify({ size: 30, type: 'IMAGE' }),
+    });
+    if (!response.ok) throw new Error(`Immich returned ${response.status}`);
+    const assets = response.json();
     const photos = (Array.isArray(assets) ? assets : [])
       .filter((asset) => UUID_RE.test(asset?.id))
       .map((asset) => ({
