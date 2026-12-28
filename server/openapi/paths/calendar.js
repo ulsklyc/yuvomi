@@ -448,7 +448,7 @@ function calendarCaldavPaths() {
         params: [idParam()],
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/CaldavAccountUpdateInput'),
-        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED }),
+        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 409: apiError('Another account already has this URL and username (reason `caldav_account_exists`), or the account changed while its connection was tested (reason `caldav_account_changed`).'), 502: REMOTE_REFUSED }),
       }),
       delete: op({ summary: 'Delete CalDAV account', tag: 'Calendar', admin: true, params: [idParam(), DELETE_EVENTS_PARAM], stateChanging: true, responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }) }),
     },
@@ -813,7 +813,7 @@ const CASE_REASONS = {
     put: `${CALDAV_ACCOUNT_GONE}, `
       + '`caldav_no_fields_to_update` (400, no field was supplied to change), '
       + '`caldav_no_calendars` (400, the server answered, but the account has no calendars), '
-      + `\`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
+      + `\`caldav_account_exists\` (409, another account already has this URL and username), \`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
     delete: CALDAV_ACCOUNT_GONE,
   },
   '/api/v1/calendar/caldav/accounts/{id}/calendars': {
