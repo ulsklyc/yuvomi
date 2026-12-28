@@ -18,16 +18,21 @@ const RENEW_UNDO_MINUTES = 10;
  */
 const renewalUndo = new Map();
 
-export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {any} */ alreadyPaid) {
+/** Does this renewal count its due date without an entry of the budget: not booked (#3788) or paused? */
+export const countsUnbooked = (/** @type {any} */ current, /** @type {boolean} */ alreadyCounted) => !alreadyCounted && !(current.enabled && current.book_expense);
+
+export function rememberRenewal(/** @type {any} */ current, /** @type {any} */ userId, /** @type {{ alreadyPaid: boolean, alreadyCounted: boolean }} */ { alreadyPaid, alreadyCounted }) {
   const token = crypto.randomBytes(16).toString('hex');
   renewalUndo.set(current.id, {
     token, userId, at: Date.now(),
-    already_paid: alreadyPaid,
+    already_counted: alreadyCounted,
     paid_entry_id: current.enabled && !alreadyPaid ? (current.budget_entry_id ?? null) : null,
     next_entry_id: null,
     next_payment_date: current.next_payment_date,
     occurrences_done: Number(current.occurrences_done || 0),
     enabled: current.enabled ? 1 : 0,
+    book_expense: current.book_expense,
+    counted_unbooked: countsUnbooked(current, alreadyCounted),
   });
   return { token };
 }
@@ -50,4 +55,9 @@ export function takeRenewal(/** @type {number} */ id, /** @type {unknown} */ tok
     || Date.now() - saved.at > RENEW_UNDO_MINUTES * 60_000) return null;
   renewalUndo.delete(id);
   return saved;
+}
+
+/** What the renewal counted has been booked since: there is no way back from it any more (#3788). */
+export function forgetRenewal(/** @type {number} */ id) {
+  renewalUndo.delete(id);
 }

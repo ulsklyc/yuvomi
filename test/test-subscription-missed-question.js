@@ -64,10 +64,11 @@ const automatisch = (/** @type {Record<string, any>} */ extra = {}) => subscript
  * Speichert das Formular und antwortet auf die Frage mit `antwort`.
  * `fragen` sind die gezeigten Saetze, `gesendet` die Koerper der Schreibanfragen.
  */
-async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: string | null, werte?: Record<string, string>, an?: boolean, frisch?: any, beimLaden?: (wechsle: (neu: string) => void, panel: any) => void, beimAntworten?: (wechsle: (neu: string) => void) => void }} */ { antwort = 'book', werte = WOCHE(), an = true, frisch = existing, beimLaden, beimAntworten } = {}) {
+async function speichern(/** @type {any} */ existing, /** @type {{ antwort?: string | null, werte?: Record<string, string>, an?: boolean, bucht?: boolean, frisch?: any, beimLaden?: (wechsle: (neu: string) => void, panel: any) => void, beimAntworten?: (wechsle: (neu: string) => void) => void }} */ { antwort = 'book', werte = WOCHE(), an = true, bucht = true, frisch = existing, beimLaden, beimAntworten } = {}) {
   const panel = form(werte);
   panel.querySelector('#subscription-auto-renew').checked = true;
   panel.querySelector('#subscription-enabled').checked = an;
+  panel.querySelector('#subscription-book-expense').checked = bucht;
   /** @type {string[]} */
   const fragen = [];
   /** @type {any[]} */
@@ -135,6 +136,19 @@ test('Frage: angelegt und nie gelaufen fragt beim Einschalten, eine echte Pause 
   assert.deepEqual((await speichern(nie, { antwort: null })).gesendet, []);
 });
 
+test('Frage: ohne Buchung gibt es keine, und wieder gebucht wird gefragt (#3788)', async () => {
+  const ohne = await speichern(null, { bucht: false });
+  assert.deepEqual([ohne.zahl, ohne.gesendet[0].book_expense, ohne.gesendet[0].missed], [[], false, undefined]);
+  const wieder = await speichern(automatisch({ book_expense: false }));
+  assert.deepEqual([wieder.zahl, wieder.gesendet[0].book_expense, wieder.gesendet[0].missed], [[4], true, 'book']);
+});
+
+test('Frage: ohne Buchung gezaehlte Tage werden gebucht und verbrauchen keine der restlichen Zahlungen (#3788)', async () => {
+  const werte = { ...WOCHE(), '#subscription-end-type': 'after_count', '#subscription-end-count': '3' };
+  const gezaehlt = await speichern(automatisch({ book_expense: false, occurrences_done: 2, counted_days: [tag(-24), tag(-17)] }), { werte });
+  assert.deepEqual(gezaehlt.zahl, [3]);
+});
+
 test('Frage: oeffnet ein anderer Dialog, waehrend sie zugeht, behaelt er seine Eingaben (#3876)', async () => {
   const { gesendet, closed } = await speichern(null, { beimAntworten: (wechsle) => wechsle('ein-anderer-dialog') });
   assert.equal(gesendet.length, 1, 'die beantwortete Frage wird gespeichert');
@@ -180,6 +194,7 @@ test('Earlier payments: the dialog follows a save, but not one whose form is no 
   const save = async (anotherOpens = false) => {
     const panel = form({ ...FORM, '#subscription-next-date': '2030-01-15', '#subscription-cycle': 'monthly', '#subscription-interval': '1' });
     panel.querySelector('#subscription-enabled').checked = true;
+    panel.querySelector('#subscription-book-expense').checked = true;
     panel.querySelector('#subscription-add-history').checked = true;
     /** @type {string[]} */
     const opened = [];
@@ -268,6 +283,44 @@ test('Earlier payments: the next period starts with a price the field accepts, i
     assert.equal(at('price').value, '1,234');
     await fire('form', 'submit');
     assert.deepEqual(sent.map((/** @type {any[]} */ entry) => entry[0]), ['preview', 'history', 'preview'], 'and it can be previewed as it stands');
+  });
+});
+
+test('Earlier payments: the confirmation says what each row was shown as (#4079)', async () => {
+  const entry = subscription({ next_payment_date: '2030-01-15' });
+  const rows = [{ date: '2025-01-15', status: 'existing' }, { date: '2025-02-15', status: 'similar' }, { date: '2025-03-15', status: 'new' }];
+  const answer = (/** @type {string} */ path) => (path.endsWith('/preview') ? previewOf({ rows, currency: 'EUR', booking_currency: 'EUR' })
+    : path.endsWith('/history') ? { data: { created: 1, subscription: entry } } : { data: { subscriptions: [entry] } });
+  await historyDialog(entry, answer, async ({ at, fire, sent }) => {
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-03-31';
+    await fire('form', 'submit');
+    await fire('add', 'click');
+    assert.deepEqual(sent[1][1].rows, [
+      { date: '2025-02-15', status: 'skip', shown: 'similar', counted: false }, { date: '2025-03-15', status: 'paid', shown: 'new', counted: false },
+    ]);
+  });
+});
+
+test('Earlier payments: a day counted without booking says so and uses up nothing that is left (#3788)', async () => {
+  const entry = subscription({ next_payment_date: '2030-01-15' });
+  const rows = [{ date: '2025-01-15', status: 'counted', counted: true }, { date: '2025-02-15', status: 'new' }, { date: '2025-03-15', status: 'new' }];
+  await historyDialog(entry, () => previewOf({ rows, remaining: 1, currency: 'EUR', booking_currency: 'EUR' }), async ({ at, fire, panels }) => {
+    at('from').value = '2025-01-01';
+    at('to').value = '2025-03-31';
+    await fire('form', 'submit');
+    assert.match(String(at('result').innerHTML), /historyCounted/);
+    assert.doesNotMatch(String(at('result').innerHTML), /historySimilar/);
+    const choose = (/** @type {number} */ index) => {
+      const select = panels.at(-1).querySelectorAll('select')[index];
+      select.value = 'paid';
+      select.dispatchEvent({ type: 'change', bubbles: true, preventDefault() {} });
+    };
+    assert.equal(at('add').textContent, 'subscriptions.historyAdd{"count":1}', 'the counted one is left out at first');
+    choose(0);
+    assert.equal(at('add').disabled, false, 'both can be booked although one is left');
+    choose(2);
+    assert.equal(at('add').disabled, true, 'two that count are more than are left');
   });
 });
 
