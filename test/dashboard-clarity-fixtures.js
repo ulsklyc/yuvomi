@@ -90,7 +90,12 @@ export async function visitOverview({ memo, stored, answer, prefs, user }) {
   const row = () => /** @type {FakeElement | null} */ (/** @type {any} */ (globalThis.document).querySelector('[data-route="/shopping?list=7"]'));
   const page = await renderOverview({
     user, prefs, memo: memo ? stored : null,
-    dashboard: (path) => { overview.push({ path, drawn: Boolean(row()), row: row() }); return structuredClone(answer); },
+    dashboard: (path) => {
+      // Die Laufnummern (#2994) sind keine Nachfrage nach der Uebersicht.
+      if (path === '/dashboard/versions') return { data: [] };
+      overview.push({ path, drawn: Boolean(row()), row: row() });
+      return structuredClone(answer);
+    },
     before: () => {
       const container = /** @type {FakeElement} */ (/** @type {any} */ (globalThis.document).querySelector('#main-content > div'));
       const write = container.insertAdjacentHTML;

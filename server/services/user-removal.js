@@ -71,6 +71,7 @@ import { withTx } from '../db/tx.ts';
  * ist Teil des Datensatzes) und alles, was `created_by` heisst.
  */
 export const PRIVATE_USER_COLUMNS = new Set([
+  'live_change_counters.user_id', // derived: the change numbers of the account (#2994)
   // Zugangsmaterial - endet mit dem Konto.
   'api_tokens.subject_user_id',
   'push_subscriptions.user_id',
@@ -107,6 +108,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   // Meldung an der Zeile und faellt mit dem Umzug ohnehin.
   'shopping_move_notices.user_id',
   'shopping_items.outbound_move_by',
+  // Die eigenen Spaltenzuordnungen des Bank-Imports (#1000); niemand sonst sieht sie.
+  'budget_import_mappings.user_id',
   // Gesundheit und Zyklus.
   'health_activities.user_id',
   'health_fasting_settings.user_id',

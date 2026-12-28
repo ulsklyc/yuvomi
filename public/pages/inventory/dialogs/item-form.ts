@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext } from '/components/modal/index.ts';
 import { wireBlurValidation } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';

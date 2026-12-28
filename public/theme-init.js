@@ -121,6 +121,15 @@
   } catch (e) { /* ohne Meta bleibt es beim System */ }
 })();
 
+// LARGER TEXT (#2886): the member's own choice, copied to this device by
+// utils/large-text.ts. Set here so the first picture already has the size, also
+// offline. The key is a literal for the same reason as below.
+(function () {
+  try {
+    if (localStorage.getItem('yuvomi-large-text') === '1') document.documentElement.setAttribute('data-large-text', '');
+  } catch (e) { void e; /* no storage -> default size */ }
+})();
+
 // THE SCREENSAVER DELAY BELONGS TO THE INITIAL STATE TOO (#885).
 //
 // components/photo-screensaver.ts arms its idle timer as soon as somebody is

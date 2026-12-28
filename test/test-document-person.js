@@ -12,8 +12,8 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { register } from 'node:module';
 import test from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
 import express from 'express';
@@ -555,11 +555,10 @@ test('Kachel: alle drei Quellen stehen in EINER nach Naehe sortierten Liste', as
 // Die eine Regel fuer Vorlauf-Tag und Markierung (#1036)
 // ------------------------------------------------------------------
 
-test('der Standard-Vorlauf ist die Schwelle des Ablauf-Chips, keine zweite Zahl', () => {
-  // date-status.js importiert ueber den Browser-Pfad /shared/date.ts und laesst
-  // sich hier nicht laden, deshalb liest der Test die Konstante aus der Quelle.
-  const source = readFileSync(new URL('../public/utils/date-status.ts', import.meta.url), 'utf8');
-  assert.equal(Number(/DATE_STATUS_ALERT_DAYS = (\d+)/.exec(source)[1]), DEFAULT_EXPIRY_LEAD_DAYS);
+test('der Standard-Vorlauf ist die Schwelle des Ablauf-Chips, keine zweite Zahl', async () => {
+  register('./test-browser-loader.mjs', import.meta.url);
+  const { DATE_STATUS_ALERT_DAYS } = await import('../public/utils/date-status.ts');
+  assert.equal(DATE_STATUS_ALERT_DAYS, DEFAULT_EXPIRY_LEAD_DAYS);
 });
 
 test('expiryLeadDays: gesetzter Vorlauf gewinnt, 0 bleibt 0, sonst der Standard', () => {

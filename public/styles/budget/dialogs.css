@@ -283,4 +283,67 @@
   flex-wrap: wrap;
 }
 
+/* --------------------------------------------------------
+ * Bank file import (#1000)
+ * -------------------------------------------------------- */
+.budget-import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  column-gap: var(--space-3);
 }
+.budget-import__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+.budget-import__identity label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+}
+.budget-import__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.budget-import__scroll { overflow-x: auto; }
+.budget-import__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.budget-import__table th,
+.budget-import__table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  border-bottom: 1px solid var(--color-border);
+}
+.budget-import__table .budget-import__amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.budget-import__counts,
+.budget-import__summary {
+  font-weight: var(--font-weight-semibold);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.budget-import__log {
+  max-height: 12rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  margin: var(--space-2) 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+} /* @layer pages */

@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';

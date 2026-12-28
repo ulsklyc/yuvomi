@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet, documentListeners,
 } from './pantry-take-harness.js';
-import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, sentOf } from './pantry-parked-harness.js';
+import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, UNCLEAR, sentOf } from './pantry-parked-harness.js';
 
 const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
 
@@ -235,7 +235,7 @@ test('#3722: a step that fell does not keep another parked step from being writt
       await until(quiet(server), 'the replay to settle');
       await drain();
       assert.deepEqual(server.log, log);
-      assert.deepEqual(msgs(page), [DROPPED], 'the one that fell is told in any case, once');
+      assert.deepEqual(msgs(page), [UNCLEAR], 'the one that fell is told in any case, once - it was sent, so its outcome is unclear (#3706)');
       assert.deepEqual(parked(), []);
     } finally {
       cleanup();
