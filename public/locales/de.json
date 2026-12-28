@@ -2235,6 +2235,8 @@
         "tabBackup": "Backup-Verwaltung",
         "tabsAriaLabel": "Einstellungsbereiche",
         "sectionDesign": "Design",
+        "largeTextLabel": "Größerer Text",
+        "largeTextHint": "Nur für dich, auf jedem Gerät, auf dem du angemeldet bist.",
         "sectionAppName": "Anwendungsname",
         "sectionModules": "Module",
         "modulesTitle": "Aktive Module",

@@ -2372,6 +2372,8 @@
         "tabAccount": "Обліковий запис",
         "tabsAriaLabel": "Розділи налаштувань",
         "sectionDesign": "Зовнішній вигляд",
+        "largeTextLabel": "Більший текст",
+        "largeTextHint": "Лише для вас, на всіх пристроях, де ви увійшли.",
         "sectionAppName": "Назва застосунку",
         "sectionShopping": "Покупки",
         "shoppingCategoriesLabel": "Категорії покупок",

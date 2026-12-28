@@ -2186,6 +2186,8 @@
         "tabsAriaLabel": "Beállítások szakaszai",
         "sectionContactSync": "Kapcsolatok szinkronizálása",
         "sectionDesign": "Megjelenés",
+        "largeTextLabel": "Nagyobb szöveg",
+        "largeTextHint": "Csak Önnek, minden eszközön, ahol be van jelentkezve.",
         "sectionAppName": "Alkalmazás neve",
         "sectionModules": "Modulok",
         "modulesTitle": "Aktív modulok",

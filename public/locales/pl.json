@@ -2425,6 +2425,8 @@
         "tabBackup": "Zarządzanie kopiami",
         "tabsAriaLabel": "Sekcje ustawień",
         "sectionDesign": "Wygląd",
+        "largeTextLabel": "Większy tekst",
+        "largeTextHint": "Tylko dla Ciebie, na każdym urządzeniu, na którym się logujesz.",
         "sectionAppName": "Nazwa aplikacji",
         "sectionModules": "Moduły",
         "modulesTitle": "Aktywne moduły",

@@ -2186,6 +2186,8 @@
         "tabsAriaLabel": "Instellingssecties",
         "sectionContactSync": "Contactsynchronisatie",
         "sectionDesign": "Weergave",
+        "largeTextLabel": "Grotere tekst",
+        "largeTextHint": "Alleen voor jou, op elk apparaat waarop je bent ingelogd.",
         "sectionAppName": "Applicatienaam",
         "sectionModules": "Modules",
         "modulesTitle": "Actieve modules",

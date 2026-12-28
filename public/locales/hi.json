@@ -2184,6 +2184,8 @@
         "tabAccount": "खाता",
         "tabsAriaLabel": "सेटिंग्स अनुभाग",
         "sectionDesign": "डिज़ाइन",
+        "largeTextLabel": "बड़ा टेक्स्ट",
+        "largeTextHint": "सिर्फ़ आपके लिए, हर उस डिवाइस पर जहाँ आप साइन इन हैं।",
         "sectionAppName": "ऐप का नाम",
         "sectionShopping": "खरीदारी",
         "shoppingCategoriesLabel": "खरीदारी श्रेणियां",

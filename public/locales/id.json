@@ -2235,6 +2235,8 @@
         "tabBackup": "Manajemen Cadangan",
         "tabsAriaLabel": "Area pengaturan",
         "sectionDesign": "Desain",
+        "largeTextLabel": "Teks lebih besar",
+        "largeTextHint": "Hanya untuk Anda, di setiap perangkat tempat Anda masuk.",
         "sectionAppName": "Nama aplikasi",
         "sectionModules": "Modul",
         "modulesTitle": "Modul aktif",

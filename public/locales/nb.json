@@ -2186,6 +2186,8 @@
         "tabsAriaLabel": "Innstillingsseksjoner",
         "sectionContactSync": "Kontaktsynkronisering",
         "sectionDesign": "Utseende",
+        "largeTextLabel": "Større tekst",
+        "largeTextHint": "Bare for deg, på alle enheter der du er logget inn.",
         "sectionAppName": "Applikasjonsnavn",
         "sectionModules": "Moduler",
         "modulesTitle": "Aktive moduler",

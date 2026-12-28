@@ -1052,6 +1052,12 @@
   hyphens: manual;
 }
 
+/* Under larger text (#2886) one long word is wider than the column between seal
+ * and time on a narrow phone: it breaks instead of being cut off. */
+html[data-large-text] .today-cockpit-card__value {
+  overflow-wrap: break-word;
+}
+
 /* Modul-Label als ruhiger Untertitel (Footnote, Sekundaerfarbe) - nie versal,
  * nie ueber dem Titel (Craft-Floor-Bann Eyebrow). */
 /* EINE ZEILE (#1698). Seit die Unterzeile eines Termins den Namen seines

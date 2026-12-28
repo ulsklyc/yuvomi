@@ -2467,6 +2467,8 @@
         "tabAccount": "الحساب",
         "tabsAriaLabel": "أقسام الإعدادات",
         "sectionDesign": "التصميم",
+        "largeTextLabel": "نص أكبر",
+        "largeTextHint": "لك وحدك، على كل جهاز تسجّل الدخول منه.",
         "sectionAppName": "اسم التطبيق",
         "sectionShopping": "التسوق",
         "shoppingCategoriesLabel": "فئات التسوق",
