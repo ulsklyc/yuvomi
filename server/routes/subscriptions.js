@@ -16,6 +16,7 @@ import {
   resolveRenewal,
 } from '../services/subscriptions.js';
 import { getRates } from '../services/subscription-rates.js';
+import { waitingBookings } from '../services/subscription-waiting-bookings.js';
 import { noteRenewalNextEntry, rememberRenewal, takeRenewal } from '../services/subscription-renew-undo.js';
 import {
   subscriptionBudgetAmount, subscriptionBudgetCurrency, subscriptionBudgetTitle,
@@ -62,10 +63,11 @@ const URL_RE = /^https?:\/\/[^\s]+$/i;
  * @param {string[]} currencies
  * @param {{ refresh?: boolean }} [options]
  */
-function bookedRates(baseCurrency, currencies, options) {
-  return getRates(db.get(), baseCurrency, currencies, options);
+async function bookedRates(baseCurrency, currencies, options) {
+  return bookings.afterRates(baseCurrency, () => getRates(db.get(), baseCurrency, currencies, options));
 }
 let ratesFor = bookedRates;
+const bookings = waitingBookings({ connection: () => db.get(), load: loadSubscription, currencyOf: bookingCurrency, isPaid: (row) => isPaid(row), book: (id, rates) => applyBooking(id, rates) });
 export function _setRatesForTest(fn) { ratesFor = fn || bookedRates; }
 // Die Logo-Suche geht ins Netz; test:subscriptions-errors setzt das Ergebnis.
 let logoFinder = findLogoOptions;
@@ -693,6 +695,7 @@ async function accountRate(/** @type {any} */ row, /** @type {string} */ currenc
  */
 export async function bookDueSubscriptions(now = new Date()) {
   if (householdDisabledModules(db.get()).has('budget')) return { booked: 0, failed: 0 };
+  await bookings.requestRates(now, (base, currencies) => ratesFor(base, currencies));
   const today = todayKey(db.get(), now);
   const reminderCutoff = remindAtCompareKey(new Date(now.getTime() - DUE_DAY_REMINDER_GRACE_MS));
   const nextDue = (/** @type {number} */ id) => db.get().prepare(`
@@ -827,9 +830,8 @@ function validatePayload(body, { partial = false } = {}) {
   return { errors, currency, cycleInterval, reminderDays };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} database  die Verbindung des Aufrufers */
-async function subscriptionsWithConversions(database, rows, baseCurrency, refresh = false) {
-  const ratesResult = await getRates(database, baseCurrency, rows.map((row) => row.currency), { refresh });
+async function subscriptionsWithConversions(rows, baseCurrency, refresh = false) {
+  const ratesResult = await bookedRates(baseCurrency, rows.map((row) => row.currency), { refresh });
   return {
     rows: rows.map((row) => {
       const nativeMonthly = monthlyEquivalent(row.amount, row.billing_cycle, row.cycle_interval);
@@ -1143,7 +1145,7 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
   const paidDays = database.prepare('SELECT due_date FROM subscription_payments WHERE subscription_id = ? ORDER BY due_date').pluck();
   for (const row of rows) if (mayEditSub(req, row)) row.paid_days = paidDays.all(row.id);
   const configured = settings();
-  const converted = await subscriptionsWithConversions(database, rows, configured.base_currency, req.query.refresh_rates === 'true');
+  const converted = await subscriptionsWithConversions(rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
   const completedCount = converted.rows.filter((row) => row.status === 'completed').length;
   const monthlyTotal = enabledRows.reduce((sum, row) => sum + (row.monthly_base || 0), 0);
