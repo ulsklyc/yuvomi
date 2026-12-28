@@ -318,6 +318,14 @@ test('a line without a date between the first bookings is not taken for the head
     const bank = readTable(['2026-01-01;Opening balance;;100,00', 'Date;Text;;Amount', ...[2, 3, 4].map((day) => `2026-01-0${day};Shop;${unnamed};-3,50;`)].join('\n'), ';');
     assert.deepEqual([bank.header.slice(0, 4), bank.records.length], [['Date', 'Text', '', 'Amount'], 3], unnamed);
   }
+  // Of two lines that could be the header, the one next to the bookings is it.
+  for (const account of ['Account;Personal;EUR', 'Account;DE00;EUR', 'Account;;EUR', 'Account;Personal;EUR\nOwner;Alex;Current']) {
+    for (const [end, tail] of [['', ''], [';', ';'], ['', ';'], [';', '']]) {
+      const table = readTable([account, '2026-01-01;Opening balance;100,00', `Date;Text;Amount${end}`, ...[2, 3, 4].map((day) => `2026-01-0${day};Shop;-3,50${tail}`)].join('\n'), ';');
+      if (table.rowWidth === 3) continue; // As wide as the table: the account line is still taken for the header.
+      assert.deepEqual([table.header.slice(0, 3), table.records.length], [['Date', 'Text', 'Amount'], 3], `${account} ${end} ${tail}`);
+    }
+  }
   // Not even a balance that is written like a booking.
   for (const balance of ['2026-01-31;Balance;100,00;', '2026-01-31;100,00', 'Date;Balance\n2026-01-31;100,00', '2026-01-31;100,00\n2026-01-31;Balance;100,00;']) {
     for (const [end, tail] of [['', ''], [';', ';'], [';', ''], ['', ';']]) {

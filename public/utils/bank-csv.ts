@@ -182,18 +182,19 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const dateAt = records.slice(at).find((r) => r.cells.length > 1 && holdsDate(r.cells))?.cells.findIndex((c) => isDate(c.trim())) ?? 0;
   const isBooking = (cells: string[]) => isDate((cells[dateAt] ?? '').trim())
     && Math.abs(cells.length - width) <= 1 && cells.some((c) => !isDate(c.trim()) && bareNumber(c));
-  // A line that names every column is the header, unless there is another one above it. Without
-  // one it is a line that names the date and a column of numbers: no subtotal does both.
+  // The nearest line that names the date and a column of numbers is the header, and nothing above it
+  // is read: a subtotal does not do both. Without such a column in sight it has to name them all.
   const usual = records.filter((r) => r.cells.length === width && isDate((r.cells[dateAt] ?? '').trim())).map((r) => r.cells);
   const numbersAt = Array.from({ length: width }, (_, c) => c).filter((c) => {
     const values = usual.map((cells) => cells[c].trim()).filter(Boolean);
     return values.length > 0 && values.every((v) => !isDate(v) && bareNumber(v));
   });
   const names = (cell = '') => cell.trim() !== '' && !/\d/.test(cell);
-  let topHeader = records.findIndex(({ cells }) => namesColumns(cells) && cells.filter((c) => c.trim()).length >= (rowsEndEmpty ? width - 1 : width));
-  if (topHeader === -1) topHeader = records.findIndex(({ cells }) => namesColumns(cells) && names(cells[dateAt]) && numbersAt.some((c) => names(cells[c])));
+  const isHeader = (cells: string[]) => namesColumns(cells) && (numbersAt.length
+    ? names(cells[dateAt]) && numbersAt.some((c) => names(cells[c]))
+    : cells.filter((c) => c.trim()).length >= (rowsEndEmpty ? width - 1 : width));
   let belowHeader = true;
-  for (let i = at; i >= 0 && i !== topHeader; i--) {
+  for (let i = at; i >= 0 && !isHeader(records[i].cells); i--) {
     const { cells } = records[i];
     if (namesColumns(cells)) belowHeader = false;
     else if (cells.length > 1 && holdsDate(cells) && (belowHeader || isBooking(cells))) { at = i; belowHeader = true; }
