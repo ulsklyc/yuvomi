@@ -1577,14 +1577,16 @@ test('Abo: saving sends the reminder switch for both new and existing subscripti
         const nodes = new Map();
         const panel = { querySelector(selector) {
           if (!nodes.has(selector)) nodes.set(selector, { value: values[selector] ?? '', files: [],
-            checked: selector === '#subscription-reminder-enabled' ? checked : true });
+            // Automatic renewal is off: with this past date it would ask first (#1233),
+            // and nobody answers here. test:subscriptions-errors holds that question.
+            checked: selector === '#subscription-reminder-enabled' ? checked : selector !== '#subscription-auto-renew' });
           return nodes.get(selector);
         } };
         await abos.saveSubscription(panel, existing);
         assert.ok(request, 'the dialog must send a save request');
         assert.equal(request.url, existing ? '/budget/subscriptions/42' : '/budget/subscriptions');
         assert.equal(request.body.reminder_enabled, checked);
-        assert.equal(request.body.reminder_days, 3);
+        assert.partialDeepStrictEqual(request.body, { reminder_days: 3, auto_renew: false });
       }
     }
   } finally {
@@ -1613,7 +1615,7 @@ test('R20: genau auf Plan ist kein "knapp" - kurz davor schon, darueber rot', ()
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: Setzen und Loeschen eines Plans reichen den
 // Kontext von VOR der Anfrage hinein. Gefahren wird je Weg der echte
 // Klick-Handler an einem Attrappen-Panel; die Anfrage wechselt den Kontext.

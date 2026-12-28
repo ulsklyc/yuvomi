@@ -179,6 +179,7 @@ function registerEventReadRoute(router: any) {
            -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,
@@ -417,6 +418,7 @@ function registerEventCreateRoute(router: any) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,
              ${localCalendarColorSql()} AS local_calendar_color,
@@ -1119,6 +1121,7 @@ function loadUpdatedEvent(id: number) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,
              ${localCalendarColorSql()} AS local_calendar_color,

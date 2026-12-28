@@ -370,11 +370,11 @@ const PICKUPS = [1, 2].map((id) => ({ type: { id }, next: { date: '2026-10-09' }
 const wasteTypes = (/** @type {any} */ ses) => ses.data.waste?.items.map((/** @type {{ type: { id: number } }} */ item) => item.type.id);
 
 /** The session steps with `stored` as the saved arrangement. Every /dashboard answer waits in `held` and names its request. */
-async function withHeldAnswers(/** @type {any[]} */ stored, /** @type {Record<string, unknown>} */ fields, /** @type {(ses: any, held: Array<{ path: string, answer: () => void }>) => Promise<void>} */ fn) {
-  /** @type {Array<{ path: string, answer: () => void }>} */
+async function withHeldAnswers(/** @type {any[]} */ stored, /** @type {Record<string, unknown>} */ fields, /** @type {(ses: any, held: Array<{ path: string, answer: () => void, fail: () => void }>) => Promise<void>} */ fn) {
+  /** @type {Array<{ path: string, answer: () => void, fail: () => void }>} */
   const held = [];
   const get = async (/** @type {string} */ path) => {
-    if (path.startsWith('/dashboard')) return new Promise((resolve) => { held.push({ path, answer: () => resolve({ path }) }); });
+    if (path.startsWith('/dashboard')) return new Promise((resolve, reject) => { held.push({ path, answer: () => resolve({ path }), fail: () => reject(new Error('offline')) }); });
     if (path === '/waste/occurrences/next') return { data: PICKUPS };
     return { data: path === '/waste/sources' ? [] : null };
   };
@@ -404,6 +404,22 @@ test('a refresh that was out when the filter changed is not drawn, and asks agai
     held[2].answer();
     await refresh;
     assert.equal(ses.data.path, '/dashboard?events_scope=mine');
+  });
+});
+
+test('a refresh whose second try failed says so, and the live feed asks again (#2994)', async () => {
+  await withHeldAnswers([calendarTile()], {}, async (ses, held) => {
+    const refresh = ses.refreshDashboardData({ onlyIfChanged: true });
+    await settle();
+    const save = ses.persistWidgetConfig([calendarTile({ scope: 'mine' })]);
+    await settle();
+    held[1].answer();
+    await save;
+    held[0].answer();
+    await settle();
+    assert.equal(held.length, 3, 'Reichweite: the refresh asks again with the new filter');
+    held[2].fail();
+    assert.equal(await refresh, false, 'nothing new was applied');
   });
 });
 

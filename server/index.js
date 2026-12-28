@@ -40,6 +40,7 @@ import * as holidays from './services/holidays.js';
 import { startScheduler as startBackupScheduler, stopScheduler as stopBackupScheduler } from './services/backup-scheduler.js';
 import { startScheduler as startSplitExpenseScheduler } from './services/split-expenses-scheduler.js';
 import { startRewardMoneyScheduler } from './services/reward-money-scheduler.js';
+import { startSubscriptionRenewalScheduler } from './services/subscription-renewal-scheduler.js';
 import { startScheduler as startPushScheduler } from './services/push-scheduler.js';
 import { startScheduler as startMedicationScheduler } from './services/medication-scheduler.js';
 import { startScheduler as startRecipeProviderScheduler } from './services/recipe-provider-sync.js';
@@ -64,6 +65,7 @@ import cardavRouter from './routes/cardav.js';
 import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
+import { bookDueSubscriptions } from './routes/subscriptions.js';
 import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
@@ -90,6 +92,7 @@ import displaysRouter from './routes/displays.js';
 import { pairingRouter } from './routes/displays.js';
 import { peopleRouter } from './routes/displays.js';
 import { displayMayAct } from './display-scopes.js';
+import { liveReceipt } from './middleware/live-receipt.ts';
 import { splitGuestMayReach } from './split-guest-scope.js';
 import { actorFromRequest } from './authorize/index.ts';
 import { DISPLAY_PASSWORD_SENTINEL } from './services/display-accounts.js';
@@ -748,6 +751,9 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   res.json = (body) => json(inlineAvatarUrls(body, lookup));
   return next();
 });
+// Behind everything that can refuse or replay a write, and right before the
+// routers: the receipt needs the handler to run in the same tick (#2994).
+app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
@@ -979,6 +985,7 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   startBackupScheduler();
   startSplitExpenseScheduler();
   startRewardMoneyScheduler();
+  startSubscriptionRenewalScheduler(bookDueSubscriptions);
   startPushScheduler();
   startMedicationScheduler();
   startRecipeProviderScheduler();

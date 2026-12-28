@@ -11,8 +11,10 @@ import {
   handOverToShoppingList,
   handoverTooLarge,
   handoverTooLargeAnswer,
+  leaveOut,
   mealPlanSource,
   previewHandover,
+  previewItems,
 } from '../../services/kitchen-handover.js';
 import rateLimit from 'express-rate-limit';
 import { emailService as defaultEmailService } from '../../services/email.js';
@@ -218,9 +220,10 @@ export function registerHandoverRoutes(router: any) {
   // --------------------------------------------------------
   // POST /api/v1/shopping/:listId/import-meal-plan
   // Importiert Zutaten aus dem Essensplan eines Datumsbereichs in eine Liste.
-  // Body: { from: YYYY-MM-DD, to: YYYY-MM-DD, preview?: boolean }
+  // Body: { from: YYYY-MM-DD, to: YYYY-MM-DD, preview?: boolean, exclude?: string[] }
   // preview:true rechnet nur (keine Schreib-Transaktion) - für die Vorschau
-  // "X Zutaten aus Y Mahlzeiten" im Import-Dialog (Audit A1-22).
+  // "X Zutaten aus Y Mahlzeiten" im Import-Dialog (Audit A1-22), dazu `items`:
+  // was der Dialog zum Abwaehlen zeigt (#3792).
   // Response: { data: { transferred, added, skipped, meals, added_ids, ingredient_ids, preview?: true } }
   //
   // Seit R23 (D2) mit den Mahlzeiten, die aus einem Rezept geplant sind (vorher
@@ -270,22 +273,25 @@ export function registerHandoverRoutes(router: any) {
     // services/kitchen-handover.js): sonst 400, bevor etwas geschrieben ist -
     // auch die Vorschau, damit der Dialog es vor dem Import sagt. Synchron, also
     // aendert sich zwischen Zaehlen und Schreiben nichts.
-    const counted = mealPlanSource(db.get(), range, { materialize: false });
+    const exclude: string[] = req.body.exclude ?? [];
+    const whole = mealPlanSource(db.get(), range, { materialize: false });
+    const counted = leaveOut(whole, exclude);
     if (handoverTooLarge(counted.ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
     if (req.body.preview === true) {
       const { ingredients, rows, meals } = counted;
-      if (!ingredients.length) return res.json({ data: { ...empty, preview: true } });
+      if (!whole.ingredients.length) return res.json({ data: { ...empty, preview: true } });
       const { added, updated, skipped } = previewHandover(db.get(), listId, rows);
-      return res.json({ data: { transferred: ingredients.length, added, updated, skipped, meals, preview: true } });
+      // ALLE Zutaten, auch die abgewaehlten: sonst liesse sich keine zurueckholen.
+      const items = previewItems(db.get(), listId, whole.rows);
+      return res.json({ data: { transferred: ingredients.length, added, updated, skipped, meals, preview: true, items } });
     }
+    // Vor der Transaktion: sie legt Zutaten aus Rezepten an.
+    if (!counted.ingredients.length) return res.json({ data: empty });
 
     const result = withTx(db.get(), () => {
-      const { ingredients, rows, meals } = mealPlanSource(db.get(), range);
-      if (!ingredients.length) return null;
+      const { ingredients, rows, meals } = leaveOut(mealPlanSource(db.get(), range), exclude);
       return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }) };
     });
-    if (!result) return res.json({ data: empty });
-
     res.json({ data: { ...result, added: result.added_ids.length } });
   });
 

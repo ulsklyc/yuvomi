@@ -12,7 +12,7 @@ import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 // --------------------------------------------------------
 
 /** The view the calendar page shows. */
-export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+export type CalendarView = 'month' | 'week' | 'blocks' | 'people' | 'day' | 'agenda';
 
 /** The priorities a task can carry (server: TASK_PRIORITIES). */
 export type CalendarTaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
@@ -30,6 +30,7 @@ export interface CalendarUser {
   id: number;
   display_name: string;
   color?: string | null;
+  avatar_color?: string | null;
   avatar_data?: string | null;
 }
 
@@ -69,6 +70,8 @@ export interface CalendarEvent {
   icloud_removal_pending?: boolean;
   icloud_removal_refused?: boolean;
   subscription_id?: number | null;
+  /** 0: only the owner of the subscription sees the event, whatever `visibility` says. */
+  subscription_shared?: 0 | 1 | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;
   source_calendar_name?: string | null;
@@ -112,6 +115,9 @@ export interface CalendarLocalCalendar {
   feed_url: string | null;
   event_count: number;
   uploads_to_icloud: boolean;
+  /** What a new event in this calendar starts with (#3793). */
+  default_assignee_user_ids?: number[];
+  default_visibility?: 'all' | 'assignees' | 'private';
 }
 
 /** A public or school holiday from the holiday cache (`GET /calendar/holidays`). */
@@ -279,6 +285,7 @@ export interface CalendarPageVars {
   labelFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
   periodTitleMeasure: { key: string; px: number };
   _monthGridResizeObserver: ResizeObserver | null;
+  _blocksResizeObserver: ResizeObserver | null;
   _monthFitRaf: number;
   _neighborTimer: number;
   _monthFocusDate: string | null;
@@ -424,6 +431,7 @@ export const calState: CalendarPageVars = {
    */
   periodTitleMeasure: { key: '', px: 0 },
   _monthGridResizeObserver: null,
+  _blocksResizeObserver: null,
   _monthFitRaf: 0,
   _neighborTimer: 0,
   // Der Tag, der im Raster den EINEN Tab-Stopp traegt. Er ueberlebt einen

@@ -112,6 +112,12 @@ function matchesPeopleFilter(item: PersonFilterItem) {
   return zugewiesen.some((u) => state.people.has(u.id));
 }
 
+/** Do the two person axes keep this person's entries (or the unassigned ones)? The People view's columns (#1062). */
+export function showsPerson(id: number | typeof UNASSIGNED): boolean {
+  if (state.people.size > 0 && !state.people.has(id)) return false;
+  return !state.assignedToMe || state.currentUserId == null || id === state.currentUserId;
+}
+
 /**
  * Beide Personen-Achsen in einem Praedikat - „mir" und die Auswahl.
  *

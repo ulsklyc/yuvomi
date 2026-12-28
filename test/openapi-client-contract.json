@@ -634,6 +634,7 @@
       "response 200.familyEvents[].source_calendar_name",
       "response 200.familyEvents[].source_calendar_ref_id",
       "response 200.familyEvents[].subscription_id",
+      "response 200.familyEvents[].subscription_shared",
       "response 200.familyEvents[].target_caldav_account_id",
       "response 200.familyEvents[].target_caldav_calendar_url",
       "response 200.familyEvents[].target_google_calendar_id",
@@ -743,6 +744,7 @@
       "response 200.upcomingEvents[].source_calendar_name",
       "response 200.upcomingEvents[].source_calendar_ref_id",
       "response 200.upcomingEvents[].subscription_id",
+      "response 200.upcomingEvents[].subscription_shared",
       "response 200.upcomingEvents[].target_caldav_account_id",
       "response 200.upcomingEvents[].target_caldav_calendar_url",
       "response 200.upcomingEvents[].target_google_calendar_id",
@@ -925,6 +927,9 @@
       "response 200.data[].subtasks[].id",
       "response 200.data[].subtasks[].status",
       "response 200.data[].subtasks[].title",
+      "response 200.data[].synced_list.account_name",
+      "response 200.data[].synced_list.id",
+      "response 200.data[].synced_list.name",
       "response 200.data[].tags",
       "response 200.data[].title",
       "response 200.data[].updated_at",
@@ -953,6 +958,7 @@
       "response 200.data[].rotation_pool",
       "response 200.data[].seen_on_server",
       "response 200.data[].sort_order",
+      "response 200.data[].synced_list",
       "response 200.data[].target_caldav_account_id",
       "response 200.data[].target_caldav_list_url"
     ],
@@ -1192,6 +1198,9 @@
       "response 200.data.subtasks[].title",
       "response 200.data.subtasks[].updated_at",
       "response 200.data.subtasks[].visibility",
+      "response 200.data.synced_list.account_name",
+      "response 200.data.synced_list.id",
+      "response 200.data.synced_list.name",
       "response 200.data.tags",
       "response 200.data.title",
       "response 200.data.updated_at",
@@ -1238,6 +1247,7 @@
       "response 200.data.subtasks[].sort_order",
       "response 200.data.subtasks[].target_caldav_account_id",
       "response 200.data.subtasks[].target_caldav_list_url",
+      "response 200.data.synced_list",
       "response 200.data.target_caldav_account_id",
       "response 200.data.target_caldav_list_url"
     ],
@@ -1810,6 +1820,7 @@
       "response 200.data[].source_calendar_name",
       "response 200.data[].source_calendar_ref_id",
       "response 200.data[].subscription_id",
+      "response 200.data[].subscription_shared",
       "response 200.data[].target_caldav_account_id",
       "response 200.data[].target_caldav_calendar_url",
       "response 200.data[].target_google_calendar_id",
@@ -1928,6 +1939,7 @@
       "response 201.data.source_calendar_name",
       "response 201.data.source_calendar_ref_id",
       "response 201.data.subscription_id",
+      "response 201.data.subscription_shared",
       "response 201.data.target_caldav_account_id",
       "response 201.data.target_caldav_calendar_url",
       "response 201.data.target_google_calendar_id",
@@ -2044,6 +2056,7 @@
       "response 200.data[].source_calendar_name",
       "response 200.data[].source_calendar_ref_id",
       "response 200.data[].subscription_id",
+      "response 200.data[].subscription_shared",
       "response 200.data[].target_caldav_account_id",
       "response 200.data[].target_caldav_calendar_url",
       "response 200.data[].target_google_calendar_id",
@@ -2102,8 +2115,15 @@
       "response 200.sources[].key",
       "response 200.sources[].name"
     ],
-    "optional": [],
-    "enums": []
+    "optional": [
+      "response 200.data[].default_assignee_user_ids",
+      "response 200.data[].default_visibility"
+    ],
+    "enums": [
+      "response 200.data[].default_visibility = \"all\"",
+      "response 200.data[].default_visibility = \"assignees\"",
+      "response 200.data[].default_visibility = \"private\""
+    ]
   },
   "GET /api/v1/calendar/{id}": {
     "required": [
@@ -2182,6 +2202,7 @@
       "response 200.data.source_calendar_name",
       "response 200.data.source_calendar_ref_id",
       "response 200.data.subscription_id",
+      "response 200.data.subscription_shared",
       "response 200.data.target_caldav_account_id",
       "response 200.data.target_caldav_calendar_url",
       "response 200.data.target_google_calendar_id",
@@ -2298,6 +2319,7 @@
       "response 200.data.source_calendar_name",
       "response 200.data.source_calendar_ref_id",
       "response 200.data.subscription_id",
+      "response 200.data.subscription_shared",
       "response 200.data.target_caldav_account_id",
       "response 200.data.target_caldav_calendar_url",
       "response 200.data.target_google_calendar_id",

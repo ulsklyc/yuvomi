@@ -27,6 +27,7 @@ export type Preferences = {
   date_format?: string;
   time_format?: string;
   week_start?: string;
+  contact_name_order?: string;
   region?: string | null;
   timezone?: string | null;
   timezone_effective?: string;

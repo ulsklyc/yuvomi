@@ -424,9 +424,11 @@ test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Modul
       housekeeping: 'module-housekeeping',
       tasks: 'module-tasks',
       schedule: 'module-schedule',
+      contacts: 'module-contacts',
     },
   );
-  for (const section of parts) assert.equal(section.adminOnly, true, `${section.id} ist haushaltweit`);
+  // The contact name order is the one any member may change, like the date format (#3791).
+  for (const section of parts) assert.equal(section.adminOnly, section.id !== 'options-contacts', `${section.id} ist haushaltweit`);
   // Dass jedes Blatt nur seinen Teil zeichnet, haelt test-settings-loading-browser.js.
   // Die frueheren Alias-Pfade sind wieder eigene Blaetter.
   for (const path of ['/settings/modules/budget', '/settings/modules/housekeeping']) {
@@ -892,12 +894,12 @@ const GUARDED_SWITCH_FORMS = new Map([
   ['admin-backup/webdav.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
   ['documents-storage.ts#document-storage-form', 'Aktivieren ohne Adresse und Zugang waere eine Ablage ins Leere'],
   ['admin-family/member-dialogs.ts#add-member-form', 'Anlegen eines Mitglieds'],
-  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['admin-family/member-dialogs.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
   ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.ts#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['notifications.ts#${channel.id ?? \'\'}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
   ['personal-calendar-subscriptions.ts#ics-add-form', 'Anlegen eines Abos'],
-  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['personal-calendar-subscriptions.ts#ics-edit-form', 'Dialog mit eigenem Dirty-Schutz (components/modal/)'],
 ]);
 
 test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert sofort oder steht im Guard mit Grund (R15 A7 P1-1)', async () => {
@@ -1859,8 +1861,8 @@ test('die Reihenfolge expandiert die Kuechen-Sammelzeile auf ihre vier Kinder', 
 });
 
 test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
-  // Ein Mitglied bekommt `/modules?admin=1` nicht, also stehen seine
-  // Drittanbieter-Module in keiner Zeile dieses Blatts. Sie deshalb aus seiner
+  // Ein Mitglied bekommt nur die eingeschalteten Drittanbieter-Module, ein
+  // ausgeschaltetes steht in keiner Zeile dieses Blatts. Es deshalb aus seiner
   // gespeicherten Reihenfolge zu streichen, waere ein stiller Verlust bei einer
   // Handlung, die damit nichts zu tun hat (Codex-Review zu PR #790).
   const payload = buildOrderPayload(['calendar', 'kitchen'], ['third-party-akahu', 'third-party-solar']);
@@ -1876,6 +1878,18 @@ test('die Reihenfolge behaelt, was das Blatt nie gezeigt hat', () => {
     ['calendar', 'third-party-akahu'],
   );
   assert.deepEqual(buildOrderPayload(['calendar']).module_order, ['calendar']);
+});
+
+test('a module the sheet has no row for keeps its saved place among its neighbours (#3781)', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => `third-party-${id}`);
+  /** Drawn by section: the custom modules stand last. */
+  const order = (/** @type {string[]} */ shown, /** @type {string[]} */ saved) => buildOrderPayload(shown, saved).module_order;
+  assert.deepEqual(order(['tasks', a, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'in between');
+  assert.deepEqual(order(['tasks', b, c], ['tasks', a, b, c]), ['tasks', a, b, c], 'first');
+  assert.deepEqual(order(['tasks', a], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the end');
+  assert.deepEqual(order(['tasks', c], ['tasks', a, b, c]), ['tasks', a, b, c], 'two at the start');
+  assert.deepEqual(order(['tasks', a, c], [a, 'tasks', b, c]), ['tasks', a, b, c], 'an old order across the sections');
+  assert.deepEqual(order(['tasks', c, a], ['tasks', a, b, c]), ['tasks', c, a, b], 'after sorting it follows the one it stood behind');
 });
 
 test('die zwei Blaetter schreiben zwei disjunkte Schluesselmengen', () => {
@@ -3080,7 +3094,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
   // einer unter der Attrappe um, bevor er zeichnet, sieht der Guard ihn nicht.
   const GROUPED = [
     'personal-appearance', 'personal-notifications', 'admin-family', 'modules-countdowns',
-    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks',
+    'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks', 'options-contacts',
     'options-budget', 'options-housekeeping', 'options-health', 'modules-rewards', 'personal-health',
     'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste',
   ];

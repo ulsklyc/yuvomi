@@ -14,7 +14,7 @@ import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
-import { closeModal, isModalParked } from '/components/modal.js';
+import { closeModal, isModalParked } from '/components/modal/index.ts';
 import { isAskingToLeave } from '/utils/leave-guard.ts';
 
 // --------------------------------------------------------
