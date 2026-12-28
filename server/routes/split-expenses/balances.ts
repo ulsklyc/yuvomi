@@ -169,7 +169,7 @@ export function registerBalanceRoutes(router: any) {
       const settlement = db.get().prepare('SELECT * FROM settlements WHERE id = ? AND group_id = ?').get(settlementId, groupId);
       if (!settlement) return res.status(404).json({ error: 'Settlement not found.', code: 404 });
       if (!mayBookSettlementIncome(settlement, req)) {
-        throw new Refusal(403, 'Only the receiver, the payer or whoever may change the settlement can book it.', 'budget_income_forbidden');
+        throw new Refusal(403, 'Not authorized.', 'budget_income_forbidden');
       }
       const archived = archivedRefusal(groupId);
       if (archived) return sendRefusal(res, archived);
