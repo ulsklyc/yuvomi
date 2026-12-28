@@ -103,7 +103,7 @@ export const PANTRY = {
 /** Der Modulzustand, wie das Laden der Seite ihn setzt. */
 const freshState = () => ({
   recipes: [], categories: [], lists: [], query: '', loadError: null, sourceFilter: 'all',
-  plannedRecipeIds: new Set(), servingsChoice: new Map(),
+  cookableOnly: false, plannedRecipeIds: new Set(), servingsChoice: new Map(),
 });
 
 /**

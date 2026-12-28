@@ -11,6 +11,7 @@ import { recipeThumbEl } from '/utils/recipe-thumb.ts';
 import { readOnly } from '../access.ts';
 import { state, recipesMod } from '../state.ts';
 import { loadRecipes, listedRecipes, filteredRecipes } from '../data.ts';
+import { recipeRowStockEl, renderCookableFilter } from './cookable-filter.ts';
 import { statedNutrients } from './nutrition.ts';
 import type { Recipe } from '../types.ts';
 
@@ -58,6 +59,7 @@ export function rowShowsThumb(recipe: Recipe) {
  * dem Formular.
  */
 export function renderRecipeList({ repaint = false } = {}) {
+  renderCookableFilter();
   buildRecipeList();
   syncRowMode();
   recipesMod._md?.refresh({ repaint });
@@ -183,6 +185,7 @@ export function buildRecipeList() {
       query: state.query,
       onReset: () => {
         state.query = '';
+        state.cookableOnly = false;
         // clear() versteckt zugleich den Leeren-Knopf; ein blankes
         // `value = ''` ließe ihn über dem leeren Feld stehen.
         recipesMod._search?.clear();
@@ -243,6 +246,7 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
   const planned = state.plannedRecipeIds.has(recipe.id) && !allPlanned
     ? html`<span class="recipe-row__planned">${t('recipes.plannedThisWeek')}</span>`
     : nothing;
+  const stock = recipeRowStockEl(recipe);
 
   // Mirror-Rezepte sind read-only (der Provider bleibt Quelle der Wahrheit) - Edit
   // und Delete entfallen, Duplizieren bleibt: das legt eine eigenständige,
@@ -300,5 +304,5 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
       class="recipe-row__toggle${inert ? '' : ' list-row__main--interactive'}"
       data-action=${action ?? nothing} data-id="${recipe.id}" data-md-focus=""
       aria-haspopup=${hasDetail ? 'dialog' : nothing} tabindex=${inert ? '-1' : nothing}
-      ?data-narrow-inert=${inert}>${rowShowsThumb(recipe) ? recipeThumb(recipe) : nothing}<span class="list-row__name">${recipe.title}</span>${isMirrored ? html`<span class="recipe-row__badge-slot">${sourceBadge(recipe)}</span>` : nothing}<span class="recipe-row__sub"><span class="list-row__meta">${t('meals.ingredientCount', { count: ingredients.length })}</span>${planned}</span></button></h2>${actions}</div></li>`;
+      ?data-narrow-inert=${inert}>${rowShowsThumb(recipe) ? recipeThumb(recipe) : nothing}<span class="list-row__name">${recipe.title}</span>${isMirrored ? html`<span class="recipe-row__badge-slot">${sourceBadge(recipe)}</span>` : nothing}<span class="recipe-row__sub"><span class="list-row__meta">${t('meals.ingredientCount', { count: ingredients.length })}</span>${stock}${planned}</span></button></h2>${actions}</div></li>`;
 }

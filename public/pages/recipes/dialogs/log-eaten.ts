@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, reportFieldError, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, reportFieldError, beginModalOpen } from '/components/modal/index.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import '/components/datepicker/index.ts';
@@ -15,7 +15,7 @@ import { mayLogRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 

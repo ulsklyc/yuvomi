@@ -1545,6 +1545,8 @@ test('R18: die umgestellten Inhaltsklassen der Uebersicht stehen auf der Lese-Le
     }
     assert.equal(px(sheet('dashboard.css').value(el, 'font-size', { env: { viewport: 1440 } })), LADDER[step], `${selector}: ${step}`);
   }
+  // Die Spur der Sparquote ist eine Mulde: dunkel war sie ein Loch in der Karte (R19).
+  assert.equal(sheet('dashboard.css').value(elementOf(budget, '.budget-widget__share'), 'background', { env: { viewport: 390 } }), token('--color-fill-well'));
   // Kein Fett auf den Nebenwerten: semibold traegt die Zahl, bold bleibt Kennzahl und Avatar.
   for (const selector of ['.budget-widget__savings strong', '.budget-widget__flow-item > strong']) {
     for (const viewport of [390, 1440]) {
@@ -1930,7 +1932,7 @@ test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie
   const shown = await refreshSlices([{ id: 'waste', visible: true, order: 0 }, { id: 'cycle', visible: true, order: 1 }], old);
   assert.ok(shown.stamps.length >= 1, 'Reichweite: die Nachfrage hat den Stand neu gestempelt');
   assert.ok(shown.asked.includes('/waste/occurrences/next'), 'die Abfuhr wird neu gefragt, nicht weitergereicht');
-  assert.ok(shown.asked.includes('/health/cycle/periods'), 'der Zyklus wird neu gefragt, nicht weitergereicht');
+  assert.ok(shown.asked.includes('/health/cycle/periods?user_id=7'), 'der eigene Zyklus wird neu gefragt (#3703), nicht weitergereicht');
   for (const stamp of shown.stamps) {
     assert.equal(stamp.waste?.items[0]?.next.date_key, '2026-11-05', 'gestempelt wird nur der neue Abholtermin');
     assert.equal(stamp.cycle?.periods[0]?.start_date, '2026-10-29', 'gestempelt wird nur der neue Zyklus');
@@ -2041,6 +2043,22 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
   }
 });
 
+test('"+ Neu" bietet kein Modul an, das der Haushalt abgeschaltet hat', async () => {
+  await withNewTargets(async () => {
+    /** @type {string[]} */
+    let off = ['tasks', 'notes'];
+    globalThis.window.yuvomi.isModuleDisabled = (name) => off.includes(name);
+    const routes = (/** @type {unknown} */ tpl, /** @type {string} */ attr) => [...markupOf(tpl).matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(routes(__test.renderFab(), 'data-route'), ['/calendar', '/shopping'], 'Speed-Dial');
+    assert.deepEqual(routes(__test.renderNewPill(), 'data-new-route'), ['/calendar', '/shopping'], 'Pille');
+    // Alle vier aus: kein Knopf, der sich auf eine leere Liste oeffnet - und
+    // damit auch kein `.page-fab`, den der Kurzbefehl `n` faende.
+    off = ['tasks', 'calendar', 'shopping', 'notes'];
+    assert.doesNotMatch(markupOf(__test.renderFab()), /page-fab/);
+    assert.doesNotMatch(markupOf(__test.renderNewPill()), /page-fab/);
+  });
+});
+
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {
   // Der Fall darueber sucht die Id in pages/<modul>.js. Dass der Router das
   // Ziel auf genau diese Seite legt, steht nur in seiner Routentabelle.
@@ -2121,4 +2139,27 @@ test('U2: jedes Blatt ueber der Uebersicht ruft eine Anlegen-Funktion, die sein 
   for (const [route, open] of Object.entries(sheets)) {
     await assert.doesNotReject(open({ user: null, onChanged: () => {}, signal: AbortSignal.abort() }), `${route}: das Blatt ruft eine Funktion, die sein Modul nicht exportiert`);
   }
+});
+
+test('Budget-Kachel: eine eigene Kategorie steht mit ihrem Namen, eine eingebaute uebersetzt (#3420)', () => {
+  const amounts = { income: 0, expenses: 130, balance: -130, entryCount: 2 };
+  const own = { category: 'hund_katze', categoryName: 'Tiere', amount: 80 };
+  const builtIn = { category: 'housing', categoryName: 'Housing / Home', amount: 50 };
+  for (const [size, budget] of /** @type {[string, any][]} */ ([
+    ['1x2', { ...amounts, topExpenses: [own, builtIn] }],
+    ['1x1', { ...amounts, topExpenseCategory: own.category, topExpenseCategoryName: own.categoryName, topExpenseAmount: own.amount }],
+  ])) {
+    const html = markupOf(renderBudgetWidget(budget, 'EUR', size));
+    assert.match(html, /Tiere/, size);
+    assert.doesNotMatch(html, /hund_katze|Housing \/ Home/, size);
+  }
+  const gone = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ ...own, categoryName: null }] }, 'EUR', '1x1'));
+  assert.match(gone, /hund_katze/, 'ohne Namen bleibt der Schluessel');
+});
+
+test('Budget-Kachel (#3785): was ohne Wechselkurs in keiner Summe steht, nennt sie selbst', () => {
+  const data = { income: 0, expenses: 500, balance: -500, entryCount: 2 };
+  assert.doesNotMatch(markupOf(renderBudgetWidget(data, 'EUR')), /budget-widget__conversion/);
+  const conversion = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+  assert.match(markupOf(renderBudgetWidget({ ...data, conversion }, 'EUR')), /budget-widget__conversion">[^<]*missingRateNote/);
 });

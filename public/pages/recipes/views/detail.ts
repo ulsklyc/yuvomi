@@ -19,6 +19,7 @@ import { statedNutrients, nutritionListMarkup } from './nutrition.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
+import { recipeDetailStockSummaryEl } from './cookable-filter.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
@@ -176,9 +177,10 @@ function ingredientsSectionEl(recipe: Recipe) {
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
     : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
+  const summary = recipeDetailStockSummaryEl(recipe);
   const bulk = pantryMatchBulkEl(recipe);
   return detailSection(t('recipes.ingredientsLabel'),
-    html`<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
+    html`${summary}<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
     { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 
@@ -197,10 +199,10 @@ function rescaleIngredientSections(recipe: Recipe, value: number, factor: number
   }
 }
 
-/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu (Aufklapper + Spalte). */
+/** Baut jeden Zutaten-Abschnitt dieses Rezepts neu: in der Spalte und im offenen Blatt, das ausserhalb der Seite liegt. */
 export function renderIngredientSections(recipe: Recipe) {
-  const sections = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const sections = document.querySelectorAll(
+    `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   // Die Icons des neuen Abschnitts bringt elementsOf() mit (ingredientsSectionEl).
   for (const el of sections) el.replaceWith(...elementsOf(ingredientsSectionEl(recipe), el.ownerDocument));
   syncPantryTakeButton(recipe);
@@ -215,8 +217,8 @@ export function renderIngredientSections(recipe: Recipe) {
  * @param {any} recipe
  */
 function syncPantryTakeButton(recipe: Recipe) {
-  const bars = recipesMod._container?.querySelectorAll(
-    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  const bars = document.querySelectorAll(
+    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`);
   for (const bar of bars) {
     const current = bar.querySelector('[data-action="take-from-pantry"]');
     const markup = pantryTakeButton(recipe, recipe.ingredients ?? []);

@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { componentSource, pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
 import { isStylePart } from '../scripts/build/css-parts.ts';
@@ -480,7 +480,7 @@ export function scanRowChevronWithMenu(src) {
  * minlength, pattern, Zahl-/Mail-/URL-Typ), traegt `novalidate` - sonst zeigt
  * der Browser seine Blase in seiner Sprache und Gestalt, statt dass die
  * Meldung am Feld steht (`constraintErrors()` + `reportFieldErrors()` aus
- * components/modal.js). Gemessen vor S9a: 28 von 59 solchen Formularen ohne,
+ * components/modal/). Gemessen vor S9a: 28 von 59 solchen Formularen ohne,
  * in Schichtplan (5), Aufteilung (5), Haushaltshilfe (4), Abos, Dokumenten,
  * Fasten, den Einstellungen und der Tablet-Kopplung. `maxlength` zaehlt
  * nicht: es laesst sich nicht verletzen.
@@ -1269,7 +1269,7 @@ export function scanSectionToolbarCreate(src) {
  * `id: 'x'` (Leerzustand-Helfer der Gesundheit). Faellt das Gegenstueck weg
  * (`action: 'add-group'` umbenannt, `items: []`), bindet der Listener ins
  * Leere, und der Knopf ist weg oder tot. `close-modal` ist Kanon des Dialogs
- * (components/modal.js) und gilt in jeder Datei als gesendet.
+ * (components/modal/) und gilt in jeder Datei als gesendet.
  * Guard: `test:control-dialect` `action-hook`
  */
 const SHARED_ACTIONS = new Set(['close-modal']);
@@ -1723,7 +1723,7 @@ test('Scanner: Dialogregeln - edit-autofocus, advanced-hint, primary-disabled, p
     openSharedModal({ title: t('a.only'), content });
     openModal({ title: isEdit ? t('b.edit') : t('b.new'), initialFocus: isEdit ? 'edit' : 'first-field', content });`;
   assert.deepEqual(scanEditAutofocus(edit).map((h) => h.line), [1], 'nur der bearbeitende Dialog ohne initialFocus');
-  const adv = `import { advancedSection } from '/components/modal.js';
+  const adv = `import { advancedSection } from '/components/modal/advanced-section.ts';
     \${advancedSection(fieldsHtml, { open })}
     \${advancedSection(fieldsHtml, { hint: t('x.topics'), open })}
     \${advancedSection(list, { label: t('x.fold') })}`;
@@ -2096,10 +2096,7 @@ const PENDING = {
   // sichtbaren Zeilenaktionen und jede Textkapsel in einer Zeile rot.
   // Leer seit R24 S10: die Leiste des Dokumentbetrachters traegt Knoepfe mit
   // Wort (G4-Dokumente-P3-3), keine geliehenen `.row-action` mehr.
-  // Bestand, erst seit dem Umbau auf lit-html sichtbar (Phase 4, R2): die Zeile eines
-  // Kalender-Abos zeigt Abgleichen, Stift und Papierkorb. Der alte Bau setzte jeden Knopf in
-  // einer eigenen Anweisung zusammen, dort endete fuer den Scanner je eine Zone.
-  'row-action-count': { 'public/settings/pages/personal-calendar-subscriptions.ts': 1 },
+  'row-action-count': {},
   'row-text-capsule': {},
   // --- R21 (Critique 2026-10-21), D10 Zeilen-Endzone, nur nach UNTEN. ---
   // Leer seit #2152: die Verwalter (Abo-Kategorien und Zahlungsarten, Familie)
@@ -2108,8 +2105,7 @@ const PENDING = {
   // #2152 ist er dort ein `.row-action.list-row__drag` und damit gezaehlt.
   // Gegen den Stand vor R21 rot gesehen: Einkauf (Griff vor dem Mehr-Knopf).
   'row-endzone-order': {},
-  // Bestand: dieselben Verwalter-, Formular- und Kommentarzeilen mit Stift und
-  // Papierkorb wie row-danger-visible; dazu zwei benannte Ausnahmen in
+  // Was bleibt, ist keine Zeile mit zwei Handlungen: zwei benannte Ausnahmen in
   // documents.js - die Leiste der KARTE (renderActions: Auge, Herunterladen;
   // in der Zeile blendet documents.css das Auge aus) und die Werkzeugleiste
   // des Betrachters (wie row-action-count) - und housekeeping.js, wo zwei
@@ -2118,12 +2114,9 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping/views/staff.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
   'row-chevron-with-menu': {},
@@ -2140,16 +2133,10 @@ const PENDING = {
   // ueber ihren Mehr-Knopf. R19 Schritt 4: der Kategorien-Verwalter auch.
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
-  'row-danger-visible': {
-    'public/components/task-detail.ts': 1,
-    'public/pages/contacts/dialogs/form-parts.ts': 1,
-    'public/pages/health/dialogs/lab.ts': 1,
-    'public/pages/health/dialogs/med.ts': 1,
-    'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.ts': 1,
-    'public/settings/pages/personal-calendar-subscriptions.ts': 1,
-    'public/utils/ingredient-row.ts': 1,
-  },
+  // #1800: Kommentare, Fasten-Verlauf, Abos, API-Tokens, Laborwerte und
+  // Einnahmeplan loeschen ueber den Mehr-Knopf. Leer seit der Entscheidung zu
+  // den Eingabezeilen (EXCEPTIONS unten): ab hier ist jede neue rot.
+  'row-danger-visible': {},
   'search-field': {},
   'list-rows': {
     // Die drei Selektoren von `.list-rows` selbst. Kein Markup rendert die
@@ -2232,7 +2219,7 @@ const RULES = {
   'row-action-count': { files: JS, scan: (s) => scanRowActionCount(s), canon: 'hoechstens zwei sichtbare `.row-action` je Zeile, der Rest in `rowMenuHtml()` (utils/row-action.ts)' },
   'row-endzone-order': { files: JS, scan: (s) => scanRowEndzoneOrder(s), canon: 'Endzone [eine Handlung][Mehr-Knopf][Griff] - der Griff zuletzt, keine Aktion hinter dem Mehr-Knopf (DESIGN.md D10)' },
   'row-primary-count': { files: JS, scan: (s) => scanRowPrimaryCount(s), canon: 'hoechstens EINE sichtbare Handlung je Zeile, der Rest in `rowMenuHtml()` (DESIGN.md D10)' },
-  'form-novalidate': { files: JS, scan: (s) => scanFormNovalidate(s), canon: '`<form novalidate>` + `reportFieldErrors(constraintErrors(form))` (components/modal.js) - keine Browser-Blase' },
+  'form-novalidate': { files: JS, scan: (s) => scanFormNovalidate(s), canon: '`<form novalidate>` + `reportFieldErrors(constraintErrors(form))` (components/form-feedback.ts) - keine Browser-Blase' },
   'row-chevron-with-menu': { files: JS, scan: (s) => scanRowChevronWithMenu(s), canon: 'Chevron nur an reiner Navigation; eine Zeile mit Mehr-Knopf traegt keinen (DESIGN.md D10)' },
   'row-text-capsule': { files: JS, scan: (s) => scanRowTextCapsule(s), canon: 'Bearbeiten/Loeschen einer Listenzeile = `rowMenuHtml()`, keine beschriftete `.btn`-Kapsel' },
   'row-danger-visible': { files: JS, scan: (s) => scanRowDangerVisible(s), canon: 'Loeschen einer Zeile = Eintrag in `rowMenuHtml()` (`danger: true`), kein sichtbarer Papierkorb' },
@@ -2255,13 +2242,27 @@ const RULES = {
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },
   'native-color': { files: JS, scan: (s, f) => scanNativeColor(s, f), canon: '`colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.ts) - Familientoene, "Eigene" dahinter (E6)' },
-  'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
+  'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal/, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.ts), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
+};
+
+/**
+ * Benannte Ausnahmen, kein Bestand: sie bleiben, weil DESIGN.md sie nennt.
+ * Eine neue Zeile hier braucht dort einen Satz.
+ * @type {Record<string, Record<string, number>>}
+ */
+const EXCEPTIONS = {
+  // D10: Eingabezeilen im offenen Formular (Telefon und E-Mail am Kontakt, Zutat) behalten ihr
+  // sichtbares x, es nimmt nur eine noch nicht gespeicherte Eingabe weg (Ulas 2026-12-25, #1800).
+  'row-danger-visible': {
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
+    'public/utils/ingredient-row.ts': 1,
+  },
 };
 
 function census(rule) {
@@ -2297,7 +2298,7 @@ for (const rule of Object.keys(RULES)) {
     const pending = PENDING[rule];
     const problems = [];
     for (const [file, hits] of Object.entries(census(rule))) {
-      const allowed = pending[file] ?? 0;
+      const allowed = (pending[file] ?? 0) + (EXCEPTIONS[rule]?.[file] ?? 0);
       if (hits.length > allowed) {
         problems.push(`${file}: ${hits.length} Funde, erlaubt ${allowed}\n    `
           + hits.map((h) => `${h.line ? `:${h.line} ` : ''}${h.what}`).join('\n    '));
@@ -2309,11 +2310,11 @@ for (const rule of Object.keys(RULES)) {
   test(`${rule}: die Ausnahmeliste ist aktuell (sinkt nur; rot = ein Fix wirkt, Integration streicht)`, () => {
     const now = census(rule);
     const stale = [];
-    for (const [file, allowed] of Object.entries(PENDING[rule])) {
+    for (const [file, allowed] of [...Object.entries(PENDING[rule]), ...Object.entries(EXCEPTIONS[rule] ?? {})]) {
       const count = now[file]?.length ?? 0;
       if (count < allowed) stale.push(`${file}: ${allowed} -> ${count}${count === 0 ? ' (Zeile loeschen)' : ''}`);
     }
-    assert.deepEqual(stale, [], `PENDING['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
+    assert.deepEqual(stale, [], `PENDING/EXCEPTIONS['${rule}'] nachziehen:\n  ${stale.join('\n  ')}`);
   });
 }
 
@@ -2930,9 +2931,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = componentSource('detail-view');
-  assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
-  assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
+  // Das Falten selbst misst test:detail-view-browser.
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
   // Die Rezepte: test-recipes-page.js, am Leseblatt.
 });

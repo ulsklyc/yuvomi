@@ -8,9 +8,10 @@ import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { readOnly } from '../access.ts';
 import { mealTypeOptions, mealCategories } from '../data.ts';
@@ -22,7 +23,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -122,7 +123,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
           <textarea id="recipe-notes" class="form-input" rows="3" placeholder="${t('recipes.notesPlaceholder')}"></textarea>
         </div>
         <div class="form-group" id="recipe-image-group" ?hidden=${isEdit && recipe?.source !== 'native'}>
-          <label class="form-label">${t('recipes.imageLabel')}</label>
+          <label class="form-label" for="recipe-image">${t('recipes.imageLabel')}</label>
           <div class="recipe-image-editor">
             <button type="button" class="recipe-image-preview" id="recipe-image-preview"
                     aria-label="${t('recipes.imageLabel')}"></button>
@@ -174,6 +175,9 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const quelle = bildStand !== undefined
           ? bildStand
           : (isEdit && recipe?.has_own_image ? `/api/v1/recipes/${recipe.id}/image` : null);
+        // Ohne Bild gibt es nichts zu entfernen (#1507).
+        const entfernen = panel.querySelector('#recipe-image-remove');
+        if (entfernen) entfernen.hidden = !quelle;
         if (quelle) {
           const img = document.createElement('img');
           img.className = 'recipe-image-preview__img';
@@ -216,6 +220,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
       panel.querySelector('#recipe-image-remove')?.addEventListener('click', () => {
         bildStand = null;
         zeigeBild();
+        // Der gedrueckte Knopf ist jetzt weg, der Fokus geht an seinen Nachbarn.
+        panel.querySelector('#recipe-image-pick')?.focus();
       });
       panel.dataset.bildGesetzt = '';
       panel._bildStand = () => bildStand;
@@ -251,8 +257,10 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         })).join(''));
       }
 
+      numberIngredientRows(ingList);
       panel.querySelector('#recipe-add-ingredient')?.addEventListener('click', () => {
         ingList.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
+        numberIngredientRows(ingList);
         if (window.lucide) window.lucide.createIcons({ el: ingList });
       });
 
@@ -260,6 +268,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
         if (!btn) return;
         btn.closest('.ingredient-row')?.remove();
+        numberIngredientRows(ingList);
       });
 
       panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());

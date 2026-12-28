@@ -6,12 +6,10 @@ import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.ts';
 import {
   closeModal,
-  refocusAfterRender,
   captureModalContext,
-  reportFieldError,
-  reportFieldErrors,
-  constraintErrors,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
 import { maxUploadBytes } from '/utils/upload-limit.ts';
@@ -78,7 +76,7 @@ export function reportDropzoneError(form: Element, message: string) {
 export async function saveDocument(event: Event, doc: FamilyDocument | null | undefined, panel: FolderUploadPanel) {
   if (doc ? !mayManage(doc) : readOnly()) { event?.preventDefault?.(); return; }
   event.preventDefault();
-  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+  // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
   if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement | null))) return;
   // Der Dialog dieser Handlung, vor jeder Anfrage gemerkt (reportError).
   const modalContext = captureModalContext();

@@ -277,7 +277,7 @@ const assertNoServerText = () => {
 // Der Griff eines offenen Dialogs, wie openModal() ihn liefert: close()
 // schliesst DIESEN Dialog, mit dem Kontext seines Oeffnens (#1997). Die
 // Loeschwege bekommen ihn vom Dialog, aus dem sie kommen.
-/** @returns {import('../public/components/modal.js').DialogHandle} */
+/** @returns {import('../public/components/modal/index.ts').DialogHandle} */
 const griff = () => {
   const stubs = /** @type {{ __modalContextId?: () => string, __closeModal?: (opts: object) => boolean }} */ (/** @type {unknown} */ (globalThis));
   const context = stubs.__modalContextId?.() ?? 'test-modal-context';
@@ -459,6 +459,8 @@ test('Seite: ein Nachladen, das vor dem gelungenen Loeschen losging, bringt die 
   }
   let release;
   const held = new Promise((r) => { release = r; });
+  let begun = () => {};
+  const started = /** @type {Promise<void>} */ (new Promise((r) => { begun = r; }));
   await mit({ delete: async (path) => {
     if (path === '/health/vitals/31') throw fehler(404, 'health_vital_not_found');
     return {};
@@ -468,10 +470,13 @@ test('Seite: ein Nachladen, das vor dem gelungenen Loeschen losging, bringt die 
     // gelungen ist - sie traegt die Zeile 32 noch (Codex an #1971).
     globalThis.__apiStub.get = async (path) => {
       if (!path.startsWith('/health/vitals')) return get(path);
+      begun();
       await held;
       return { data: [b] };
     };
     try { await undo[0].commit({ keepalive: false }); } catch (e) { undo[0].restore(e); }
+    // Erst wenn die Anfrage draussen ist: restore() holt vorher die Betreuungen.
+    await started;
     await undo[1].commit({ keepalive: false });
     release();
   });
@@ -597,7 +602,7 @@ test('Seite: der Import der Historie sagt die Grenze in der Sprache der App, nic
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
 // EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet der Griff, den
-// openModal() in components/modal.js liefert (close() wie closeModal({ context }),
+// openModal() in components/modal/ liefert (close() wie closeModal({ context }),
 // am echten Modul gemessen in test-modal-dead-time.js); hier zaehlt die
 // Verdrahtung: jeder Erfolgsweg der Seite schliesst ueber den Griff seines
 // Dialogs, also mit dem Kontext seines Oeffnens. Ein closeModal() ohne ihn

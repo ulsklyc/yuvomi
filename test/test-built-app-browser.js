@@ -375,6 +375,9 @@ async function withoutPopoverApi(page) {
       .catch(() => req.continue());
     return true;
   };
+  // The stylesheets of the first load are `immutable` under their address; the
+  // reload would take them from the cache and never pass the rewrite above.
+  await page.setCacheEnabled(false);
   await page.evaluateOnNewDocument(() => {
     const proto = /** @type {any} */ (HTMLElement.prototype);
     for (const name of ['popover', 'showPopover', 'hidePopover', 'togglePopover']) delete proto[name];

@@ -7,7 +7,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { isImeComposing } from '/utils/tactile.ts';

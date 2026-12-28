@@ -43,13 +43,16 @@
  * Abhaengigkeiten: keine
  */
 
-type LiveFeedVersionRow = { list_id: number; version: number };
+// A row or receipt names what it counts in `keyField`: `list_id` (shopping) or
+// `area` (#2994, utils/live-refresh.ts).
+type LiveFeedKey = number | string;
 
-type LiveFeedChange = { list_id?: unknown; before?: unknown; after?: unknown } | null;
+type LiveFeedChange = { before?: unknown; after?: unknown; [field: string]: unknown } | null;
 
-type LiveFeedOptions = {
-  fetchVersions: () => Promise<LiveFeedVersionRow[]>;
-  onChange: (listId: number) => void;
+type LiveFeedOptions<K extends LiveFeedKey> = {
+  keyField?: string;
+  fetchVersions: () => Promise<object[]>;
+  onChange: (key: K) => void;
   signal?: AbortSignal | null;
   intervalMs?: number;
   isHidden?: () => boolean;
@@ -68,7 +71,8 @@ type LiveFeedOptions = {
  * @param [opts.clearInterval]                    fuer Tests
  * @returns
  */
-export function startLiveFeed({
+export function startLiveFeed<K extends LiveFeedKey = number>({
+  keyField = 'list_id',
   fetchVersions,
   onChange,
   signal = null,
@@ -76,21 +80,23 @@ export function startLiveFeed({
   isHidden = () => (typeof document !== 'undefined' ? document.hidden : false),
   setInterval: schedule = globalThis.setInterval,
   clearInterval: unschedule = globalThis.clearInterval,
-}: LiveFeedOptions): { poll: () => Promise<void>; acknowledge: (change: LiveFeedChange) => void; hold: (listId: unknown, version: unknown) => void; stop: () => void } {
+}: LiveFeedOptions<K>): { poll: () => Promise<void>; acknowledge: (change: LiveFeedChange) => void; hold: (listId: unknown, version: unknown) => void; stop: () => void } {
   /** Zuletzt gesehene Laufnummer je Liste; null bis zur ersten Antwort. */
-  let seen: Map<number, number> | null = null;
+  let seen: Map<LiveFeedKey, number> | null = null;
+  const isKey = (key: unknown): key is LiveFeedKey => (keyField === 'list_id' ? Number.isInteger(key) : typeof key === 'string');
   /** Quittungen und Staende, die vor der ersten Antwort kamen - in Reihenfolge. */
   let pending: Array<() => void> = [];
   let inFlight: Promise<void> | null = null;
   let stopped = signal?.aborted ?? false;
 
-  const apply = (rows: LiveFeedVersionRow[]) => {
+  const apply = (rows: object[]) => {
     // Keine Liste ist eine Antwort ("es gibt keine Listen mehr"); etwas, das
     // gar keine Liste ist, ist keine - und bewegt nichts.
     if (!Array.isArray(rows)) return;
-    const fresh = new Map<number, number>();
-    for (const row of rows) {
-      if (Number.isInteger(row?.list_id) && Number.isInteger(row?.version)) fresh.set(row.list_id, row.version);
+    const fresh = new Map<LiveFeedKey, number>();
+    for (const row of rows as Array<Record<string, unknown> | null>) {
+      const key = row?.[keyField];
+      if (isKey(key) && Number.isInteger(row?.version)) fresh.set(key, row!.version as number);
     }
     if (!seen) {
       // Die erste Antwort setzt die Marken - und dann kommt dran, was die
@@ -103,7 +109,7 @@ export function startLiveFeed({
       pending = [];
       for (const fn of replay) fn();
     }
-    const moved = new Set<number>();
+    const moved = new Set<LiveFeedKey>();
     for (const [listId, version] of fresh) {
       const before = seen.get(listId);
       if (before === undefined) moved.add(listId);            // neue Liste
@@ -114,7 +120,7 @@ export function startLiveFeed({
       if (!fresh.has(listId)) moved.add(listId);              // Liste weg
     }
     seen = fresh;
-    for (const listId of moved) onChange(listId);
+    for (const listId of moved) onChange(listId as K);
   };
 
   const poll = () => {
@@ -130,16 +136,16 @@ export function startLiveFeed({
 
   const acknowledge = (change: LiveFeedChange) => {
     if (!change) return;
-    const { list_id: listId, before, after } = change;
-    if (!Number.isInteger(listId) || !Number.isInteger(after)) return;
+    const { [keyField]: key, before, after } = change;
+    if (!isKey(key) || !Number.isInteger(after)) return;
     if (!seen) { pending.push(() => acknowledge(change)); return; }
-    if (seen.get(listId as number) === before) seen.set(listId as number, after as number);
+    if (seen.get(key) === before) seen.set(key, after as number);
   };
 
   const hold = (listId: unknown, version: unknown) => {
-    if (!Number.isInteger(listId) || !Number.isInteger(version)) return;
+    if (!isKey(listId) || !Number.isInteger(version)) return;
     if (!seen) { pending.push(() => hold(listId, version)); return; }
-    seen.set(listId as number, version as number);
+    seen.set(listId, version as number);
   };
 
   const timer = stopped ? null : schedule(() => { if (!isHidden()) poll(); }, intervalMs);

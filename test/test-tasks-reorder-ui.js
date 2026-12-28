@@ -248,6 +248,35 @@ test('Pfeil am Griff: ordnet die Zeilen um und sendet PATCH /tasks/reorder mit d
   });
 });
 
+test('#2994: eine Liste von vor dem Zug wird nicht gezeichnet, solange die neue Reihenfolge gesichert wird', async () => {
+  const { rowsEl } = fakeGroup([[31, 'A'], [32, 'B']]);
+  const { container } = fakeContainer([]);
+  const page = /** @type {any} */ (container);
+  const before = tasks.state.tasks;
+  const mine = [task({ id: 31 }), task({ id: 32 })];
+  tasks.state.tasks = mine;
+  /** @type {(answer: any) => void} */
+  let saved = () => {};
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = {
+    patch: () => new Promise((resolve) => { saved = resolve; }),
+    get: async () => ({ data: [task({ id: 99 })] }),
+  };
+  try {
+    tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, page);
+    // Erst die Bestaende, dann das Ergebnis: gezeichnet wird auf dieser Fake-Seite nie.
+    const answer = tasks.refreshTaskList(page, () => false);
+    await tick();
+    assert.equal(tasks.state.tasks, mine, 'sonst schickte der naechste Zug die alte Reihenfolge zurueck');
+    assert.equal(await answer, false, 'die Antwort ist zu alt: spaeter noch einmal');
+  } finally {
+    saved({ data: [] });
+    await tick();
+    tasks.state.tasks = before;
+    delete g.__apiStub;
+  }
+});
+
 test('die Raenge im State kommen aus der Antwort des Servers, nicht aus der Position (Review an #1646)', async () => {
   // Der Server verteilt Raenge um und vergibt kein 1..n. Eine Gruppe, die nur
   // eine Teilmenge zeigt (Suche), hat deshalb Raenge wie 3 und 6 - mit `idx + 1`

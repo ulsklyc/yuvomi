@@ -179,7 +179,7 @@ export function decorateFooterDelete(footer: HTMLElement | null): HTMLButtonElem
     if (btn.classList.contains('modal-panel__delete')) continue;
     btn.classList.add('modal-panel__delete');
     // DIE DETAILANSICHT TRAEGT IHR WORT SCHON IN EINER SPANNE (`.btn__label`,
-    // components/detail-view.ts), nicht als losen Text. Die blieb sichtbar und
+    // components/detail-view/index.ts), nicht als losen Text. Die blieb sichtbar und
     // ragte mobil aus dem 48px-Quadrat (Re-Critique 2026-09-28, A5 P2-4) - sie
     // wird deshalb selbst die Wortspanne, statt eine zweite zu bekommen.
     const ownLabel = [...btn.childNodes].find((n): n is Element => n.nodeType === 1 && (n as Element).classList?.contains('btn__label'));
