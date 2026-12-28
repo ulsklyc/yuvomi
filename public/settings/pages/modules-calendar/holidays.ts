@@ -176,6 +176,10 @@ export function holidaysSection(preferences: Preferences): Markup {
  * Stand merken und den Haken loeschen, beim Entsperren wiederherstellen -
  * ein bewusster Klick des Nutzers passiert nur im entsperrten Zustand und
  * bleibt damit unangetastet.
+ *
+ * The switch counts for every configured region (#3786): it stays usable as
+ * long as one of them has school holidays. The hint speaks of the primary
+ * country and stays with it.
  */
 export function createSchoolAvailabilityUpdater({
   showSchool,
@@ -187,10 +191,12 @@ export function createSchoolAvailabilityUpdater({
   schoolUnavailableHint: HiddenElement;
 }) {
   let gemerkt: boolean | null = null;
-  return (countries: HolidayEntry[], countryCode: string) => {
-    const available = countrySchoolHolidaysAvailable(countries, countryCode);
+  return (countries: HolidayEntry[], countryCode: string, extraCountries: string[] = []) => {
+    const primaryAvailable = countrySchoolHolidaysAvailable(countries, countryCode);
+    const available = primaryAvailable
+      || extraCountries.some((code) => countrySchoolHolidaysAvailable(countries, code));
     showSchool.disabled = !available;
-    schoolUnavailableHint.hidden = available;
+    schoolUnavailableHint.hidden = primaryAvailable;
     if (!available) {
       if (gemerkt === null) gemerkt = showSchool.checked;
       showSchool.checked = false;
@@ -596,11 +602,13 @@ function bindExtraRegions({
   preferences,
   discoveryState,
   getCountries,
+  onChange,
 }: {
   container: HTMLElement;
   preferences: Preferences;
   discoveryState: HolidayDiscoveryState;
   getCountries: () => HolidayEntry[];
+  onChange: () => void;
 }) {
   let extraRegions: HolidayExtraRegion[] = Array.isArray(preferences.holiday_extra_regions)
     ? preferences.holiday_extra_regions.map((r) => ({ ...r }))
@@ -666,6 +674,7 @@ function bindExtraRegions({
       await savePreferences({ holiday_extra_regions: next });
       if (!container.isConnected) return false;
       extraRegions = next;
+      onChange();
       showToast(t('settings.holidaySaved'), 'success');
       if (syncAfter) {
         try {
@@ -726,7 +735,7 @@ function bindExtraRegions({
   });
 
   render();
-  return { render };
+  return { render, countryCodes: () => extraRegions.map((r) => r.country) };
 }
 
 export async function bindHolidays(container: HTMLElement, preferences: Preferences) {
@@ -746,7 +755,7 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     showSchool, schoolColorGroup, schoolUnavailableHint,
   });
   const applySchoolAvailability = (countryCode: string) => {
-    updateSchoolAvailability(countriesData, countryCode);
+    updateSchoolAvailability(countriesData, countryCode, extra.countryCodes());
     // #965 Review-Fund: Australiens Liste zeigt bewusst die echten
     // Kalenderdaten - es gibt kein Bundesgesetz fuer Ersatztage, jeder
     // Bundesstaat regelt eigene (Begruendung beim AU-Regelsatz im Server).
@@ -787,7 +796,8 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
     // #3575: solange eine Region (oder in Belgien eine Gemeinschaft) zur Wahl
     // steht und keine gewaehlt ist, fehlen deren Ferien - das sagt die Zeile.
     schoolRegionHint.hidden = !schoolHolidaysNeedRegion({
-      showSchool: showSchool.checked,
+      // On for a further region only: the primary country has no school holidays to miss.
+      showSchool: showSchool.checked && countrySchoolHolidaysAvailable(countriesData, countrySelect.value),
       placeReady: discoveryState.countryReady && discoveryState.subdivisionReady && discoveryState.groupReady,
       region: subdivisionSelect.value,
       regionCount: subdivisionSelect.options.length - 1,
@@ -860,7 +870,16 @@ export async function bindHolidays(container: HTMLElement, preferences: Preferen
   // Gruppe und Farben bleiben im Formular - sie haengen aneinander.
   bindHolidayLayerSwitches({ showPublic, showSchool, publicColorGroup, schoolColorGroup, onSchoolRevert: updateSyncState });
 
-  const extra = bindExtraRegions({ container, preferences, discoveryState, getCountries: () => countriesData });
+  const extra = bindExtraRegions({
+    container,
+    preferences,
+    discoveryState,
+    getCountries: () => countriesData,
+    onChange: () => {
+      applySchoolAvailability(countrySelect.value);
+      updateSyncState();
+    },
+  });
 
   /** Speichert das ganze Formular und merkt sich den Ort als gespeichert. Sagt, ob dessen Termine noch fehlen. */
   const saveHolidays = async () => {
