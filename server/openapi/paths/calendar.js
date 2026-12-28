@@ -432,11 +432,16 @@ function calendarLocalCalendarPaths() {
   };
 }
 
+/** How the last run of a CalDAV direction ended for an account (#3530). */
+const caldavOutcome = (/** @type {string} */ what) => `Each account carries how its last ${what} run ended: \`lastErrorReason\` (null after a clean run, else \`remote_auth_failed\`, \`remote_http_status\`, \`remote_unreachable\`, \`remote_redirect_refused\`, \`remote_failed\`, \`caldav_sync_calendar_unreadable\`, \`caldav_sync_nothing_listed\` or \`caldav_sync_failed\`), \`lastErrorParams\` (\`{ status }\` for \`remote_http_status\`) and \`lastErrorAt\`. The calendar and the reminder run keep theirs apart.`;
+const OUTCOME_HIDDEN = 'A request without administrative access to integrations (a paired display, a scoped token) gets the accounts without these three.';
+const CALDAV_RUN = 'Answers 200 even when an account failed: `data.failedAccounts` lists `{ id, name, reason, params? }`, empty when all went through (#3530).';
+
 /** `/api/v1/calendar/caldav/accounts` to `/api/v1/calendar/caldav/reminders/status`. */
 function calendarCaldavPaths() {
   return {
     '/api/v1/calendar/caldav/accounts': {
-      get: op({ summary: 'List CalDAV accounts', tag: 'Calendar', admin: true }),
+      get: op({ summary: 'List CalDAV accounts', tag: 'Calendar', admin: true, description: caldavOutcome('calendar') }),
       post: op({ summary: 'Create CalDAV account', tag: 'Calendar', admin: true, stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavAccountCreateInput'), description: 'Response: { data: { accountId, calendars } }.', responses: answers({ ...OK, 409: apiError('An account with this URL and username is already connected (reason `caldav_account_exists`).'), 502: REMOTE_REFUSED }) }),
     },
     '/api/v1/calendar/caldav/accounts/{id}': {
@@ -464,10 +469,10 @@ function calendarCaldavPaths() {
       patch: op({ summary: 'Enable or disable a CalDAV calendar', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavCalendarSelectionInput'), description: 'Response: { data: { success, removed } }.', responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_CALENDAR_NOT_FOUND }) }),
     },
     '/api/v1/calendar/caldav/sync': {
-      post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true }),
+      post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/status': {
-      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar' }),
+      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar', description: `${caldavOutcome('calendar')} ${OUTCOME_HIDDEN}` }),
     },
     '/api/v1/calendar/caldav/accounts/{id}/reminder-lists': {
       get: op({
@@ -481,10 +486,10 @@ function calendarCaldavPaths() {
       patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`. Changing `targetModule` keeps the entries the list had in the old module, but they no longer sync, and their waiting changes and deletions are dropped; `data.released` counts them (#3111).' }),
     },
     '/api/v1/calendar/caldav/reminders/sync': {
-      post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true }),
+      post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/reminders/status': {
-      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar' }),
+      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar', description: `${caldavOutcome('reminder')} ${OUTCOME_HIDDEN}` }),
     },
   };
 }

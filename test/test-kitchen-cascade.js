@@ -19,6 +19,7 @@ import { FakeElement } from './fake-dom.js';
 import { withMeals } from './meals-harness.js';
 import { stage } from './overview-harness/stage.js';
 import { mountKitchenSearchTrailing, renderKitchenTabsBar } from '../public/utils/kitchen-tabs.ts';
+import { ingredientRowHTML } from '../public/utils/ingredient-row.ts';
 import { swapPage } from '../public/utils/view-transition.ts';
 
 const KITCHEN = ['meals', 'pantry', 'recipes', 'shopping'];
@@ -409,6 +410,31 @@ test('Kueche mobil: die Suche bleibt ein Feld und fuellt ihre Zeile, wo andere K
 });
 
 // Re-Critique 2026-09-28 (A4 P2-7): drei Felder in EINER Flex-Reihe - im 520px-Dialog las sich die Kategorie als "Fleisch &...".
+/** The lines of an ingredient row, each as its columns; the labels stand on lines of their own. @param {unknown} value */
+const gridLines = (value) => [...String(value).matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/));
+/** @param {unknown} value */
+const fieldLines = (value) => gridLines(value).filter((line) => !line.some((name) => name.endsWith('-label')));
+
+test('#1507: the labels of the ingredient fields stand once, right above the fields of the first row', () => {
+  const edit = ALL.find((m) => m.page === 'recipes' && m.state === 'admin-edit');
+  assert.ok(edit, 'Reichweite: das Rezeptformular');
+  const css = appCss(edit.sheet);
+  const list = one(parseHtml(`<div class="recipe-ingredient-list">${ingredientRowHTML({ name: 'Mehl' })}${ingredientRowHTML()}</div>`), '.recipe-ingredient-list');
+  const [first, second] = list.querySelectorAll('.ingredient-row');
+  for (const width of [300, 543, 544, 642]) {
+    const get = (/** @type {any} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: within(css, DESKTOP, { 'ingredient-rows': width }), state: STILL });
+    const shown = (/** @type {any} */ row) => [...row.querySelectorAll('.ingredient-row__label')].map((el) => get(el, 'display') !== 'none');
+    assert.deepEqual([shown(first), shown(second)], [[true, true, true], [false, false, false]], `${width}px`);
+    const lines = gridLines(get(first, 'grid-template-areas'));
+    const cell = (/** @type {string} */ sel) => { const area = String(get(one(first, sel), 'grid-area')); const line = lines.findIndex((l) => l.includes(area)); return [line, lines[line]?.indexOf(area)]; };
+    for (const part of ['name', 'qty', 'cat']) {
+      const [line, column] = cell(`.ingredient-row__${part}`);
+      assert.ok(line > 0, `${width}px: ${part}`);
+      assert.deepEqual(cell(`.ingredient-row__label--${part}`), [line - 1, column], `${width}px: ${part}`);
+    }
+  }
+});
+
 test('Zutatenzeile: in der schmalen Liste steht der Name allein in Zeile eins, Menge und Kategorie teilen Zeile zwei', () => {
   const edit = ALL.find((m) => m.page === 'recipes' && m.state === 'admin-edit');
   assert.ok(edit, 'Reichweite: das Rezeptformular');
@@ -419,7 +445,7 @@ test('Zutatenzeile: in der schmalen Liste steht der Name allein in Zeile eins, M
     const get = (/** @type {any} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: within(css, base, { 'ingredient-rows': width }), state: STILL });
     for (const row of rows) {
       assert.equal(get(row, 'display'), 'grid', `${width}px`);
-      const areas = [...String(get(row, 'grid-template-areas')).matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/));
+      const areas = fieldLines(get(row, 'grid-template-areas'));
       assert.equal(areas.length, lines, `${width}px`);
       /** Die Zeile, in der ein Feld steht. */
       const lineOf = (/** @type {string} */ sel) => areas.findIndex((line) => line.includes(String(get(one(row, sel), 'grid-area'))));

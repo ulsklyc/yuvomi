@@ -12,7 +12,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -229,7 +229,7 @@ export function wirePrn(root: HTMLElement) {
 
 export function medListMarkup() {
   if (!meds.list.length) {
-    return html`${foreign(emptyHintHTML(t('health.meds.noMeds')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.meds.noMeds'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${meds.list.map(medCardMarkup)}`;
 }
