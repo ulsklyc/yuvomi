@@ -1263,3 +1263,35 @@ test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nich
     assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
   });
 });
+
+test('R20 D3: im Auswahlmodus waehlt ein Tipp irgendwo auf der Zeile, die Seite traegt den Modus, die Zeile ihre Wahl', async () => {
+  await withTasks({ tasks: [taskRow({ id: 7 }), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+    const root = one(page.container, '.tasks-page');
+    const card = () => one(page.container, '.task-card[data-task-id="8"]');
+    assert.equal(root.classList.contains('is-selecting'), false);
+    page.state.bulkSelectMode = true;
+    try {
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      assert.ok(root.classList.contains('is-selecting'));
+      const before = page.opened.length;
+      one(card(), '.task-card__meta, .task-card__body').click();
+      await page.quiet();
+      assert.deepEqual([...page.state.selectedTaskIds].map(Number), [8], 'die Metazeile waehlt');
+      assert.ok(card().classList.contains('task-card--selected'));
+      assert.equal(page.opened.length, before, 'und oeffnet nichts');
+    } finally {
+      page.state.bulkSelectMode = false;
+      page.state.selectedTaskIds.clear();
+    }
+  });
+});
+
+test('R22-F F2.1: unter 65rem fragt der Aufbau der Liste kein Layout der Detailspalte ab', async () => {
+  // getComputedStyle loest die Container-Abfrage auf und erzwang mobil zweimal je Wechsel ein Layout (4x CPU: 13 ms).
+  for (const [width, asks] of /** @type {[number, boolean][]} */ ([[390, false], [1039, false], [1280, true]])) {
+    let detail = 0;
+    await withTasks({ width, computed: (/** @type {any} */ el) => { if (el?.classList?.contains('split-view__detail')) detail += 1; return {}; } }, () => {});
+    assert.equal(detail > 0, asks, `${width}px: ${detail} Abfragen`);
+  }
+});

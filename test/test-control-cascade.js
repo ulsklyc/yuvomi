@@ -13,11 +13,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appCss, candidates, flat, live, masters, nameOf, one, within, withShell } from './drawn-app.js';
+import { appCss, candidates, flat, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, stylesheet } from './css-cascade.js';
 import { matchesComplex } from './fake-dom.js';
-import { withOverview } from './overview-harness/index.js';
+import { withOverview, withStage } from './overview-harness/index.js';
 import { MODULE_ICON, moduleIconHTML } from '../public/nav-icons.ts';
+import { cardEmptyRowHtml } from '../public/utils/empty-state.ts';
 import { toggleRowHtml } from '../public/components/toggle-row.ts';
 import { TOAST_SURFACES } from '../public/utils/toast-surface.ts';
 
@@ -762,5 +763,525 @@ test('Wand: Leisten und Plus-Knopf treten ab, der Knopf verschwindet aus dem Dok
     await withOverview({ width: 1280, wall, user: { id: 1, role: 'admin' } }, ({ doc }) => {
       assert.equal(doc.querySelectorAll('.page-fab').length > 0, !wall, `Wand ${wall ? 'an' : 'aus'}`);
     });
+  }
+});
+
+// ------------------------------------------------------------------
+// Lange Listen: was ausser Sicht ist, rechnet der Browser erst spaeter
+// ------------------------------------------------------------------
+
+/**
+ * `live()`, in dem `:nth-child()` antwortet und `far` als `index`-tes Kind zaehlt: ein Abzug hat selten zwanzig Zeilen.
+ * @param {El} far @param {number} index
+ */
+function standingAt(far, index) {
+  const base = live();
+  /** @type {(el: any, name: string, arg?: string) => boolean} */
+  return (el, name, arg) => {
+    if (name !== 'nth-child') return base(el, name, arg);
+    const place = el === far ? index : el.parentElement.children.indexOf(el) + 1;
+    const from = /^n\s*\+\s*(\d+)$/.exec(arg ?? '');
+    return from ? place >= Number(from[1]) : place === Number(arg);
+  };
+}
+/** Ein Browser ohne `contain-intrinsic-size: auto none` (Chrome 105 bis 116). @param {string} condition */
+const NO_AUTO_NONE = (condition) => !/contain-intrinsic-size/.test(condition);
+/**
+ * Ob `el` an Stelle `index` aufgeschoben ist, und mit welcher Platzhalterhoehe.
+ * @param {ReturnType<typeof appCss>} css @param {El} el @param {number} index @param {Env} env @param {Record<string, number>} [containers]
+ */
+function deferred(css, el, index, env, containers = {}) {
+  const state = standingAt(el, index);
+  const read = (/** @type {string} */ prop, more = {}) => css.value(el, prop, { env: { ...within(css, env, containers), ...more }, state });
+  if (read('content-visibility') !== 'auto') return null;
+  assert.notEqual(read('content-visibility', { supports: NO_AUTO_NONE }), 'auto', `${nameOf(el)}: ohne gemerkte Hoehe wird nicht aufgeschoben`);
+  const size = /^auto none auto (.+)$/.exec(read('contain-intrinsic-size') ?? '');
+  assert.ok(size, `${nameOf(el)}: ohne gemerkte Hoehe springt der Bildlaufbalken`);
+  return len(size[1]);
+}
+
+test('R22 D4: lange Listen schieben ihre Zeilen erst ab der zwanzigsten auf, der Platzhalter ist die Content-Box der Zeile', () => {
+  const NARROW = at(DESKTOP, { width: 700 });
+  /** Seite, Zeile, gemessene Content-Box, Fenster, Containerbreiten. @type {[string, string, number | null, Env, Record<string, number>?][]} */
+  const ROWS = [
+    ['contacts', '.contact-group__list > .contact-item', 48, PHONE],
+    ['contacts', '.contact-group__list > .contact-item', 48, DESKTOP],
+    ['recipes', '.recipes-list .recipe-row-item', 64, PHONE],
+    ['budget', '.budget-list > .list-row', 45, PHONE],
+    // Dokumente nur im breiten Traeger: darunter brechen Titel auf zwei Zeilen.
+    ['documents', '.documents-list--list > .document-row', 48, DESKTOP, { 'list-rows': 480 }],
+    ['documents', '.documents-list--list > .document-row', null, DESKTOP, { 'list-rows': 479 }],
+    ['tasks', '.task-group .row-carrier > .swipe-row', 64, PHONE],
+    ['tasks', '.task-group .row-carrier > .swipe-row', 80, NARROW],
+    // F4.8: neben der Detailspalte bricht der Titel um; die Bahn entscheidet, nicht das Fenster.
+    ['tasks', '.task-group .row-carrier > .swipe-row', 101, DESKTOP, { 'list-rows': 440 }],
+    ['tasks', '.task-group .row-carrier > .swipe-row', 80, DESKTOP, { 'list-rows': 441 }],
+    // Der Einkauf in jeder Breite: der Platzhalter ist die echte Zeile, keine Kategorie wechselt die Spalte.
+    ['shopping', '.items-lanes > .list-group .row-carrier > .swipe-row', 48, PHONE],
+    ['shopping', '.items-lanes > .list-group .row-carrier > .swipe-row', 48, DESKTOP, { 'shopping-surface': 1200 }],
+  ];
+  for (const [page, sel, height, env, containers] of ROWS) {
+    const [{ css, els }] = drawing(sel, (m) => m.page === page);
+    const what = `${page} ${env.viewport} ${JSON.stringify(containers ?? {})}`;
+    assert.equal(deferred(css, els[0], 19, env, containers), null, `${what}: Zeilen in der Falz stehen sofort`);
+    assert.equal(deferred(css, els[0], 20, env, containers), height, what);
+  }
+  for (const { m, css, els } of drawing('.note-card', (one) => one.page === 'notes')) assert.equal(deferred(css, els[0], 20, DESKTOP), null, `${m.state}: das Notizraster verteilt nach Hoehe`);
+  // #3832: im Auswahlmodus misst die Dokumentzeile ihren Kreis.
+  const [{ css, els: [row] }] = drawing('.documents-list--list > .document-row', (m) => m.page === 'documents');
+  const list = /** @type {El} */ (row.parentElement);
+  list.classList.add('documents-list--selecting');
+  try {
+    assert.equal(deferred(css, row, 20, DESKTOP, { 'list-rows': 480 }), len(token('--target-base')), 'Auswahlmodus');
+  } finally { list.classList.remove('documents-list--selecting'); }
+});
+
+test('R22-F F2.1: der Platzhalter einer noch nicht gezeichneten Zeile ist so hoch wie der aufgeschobene', () => {
+  /** @type {[string, Env, Record<string, number>?][]} */
+  const CASES = [['tasks', PHONE], ['tasks', DESKTOP], ['tasks', DESKTOP, { 'list-rows': 440 }], ['shopping', PHONE], ['shopping', DESKTOP]];
+  for (const [page, env, containers = {}] of CASES) {
+    const [{ css, els: [row] }] = drawing(page === 'tasks' ? '.task-group .row-carrier > .swipe-row' : '.items-lanes > .list-group .row-carrier > .swipe-row', (m) => m.page === page);
+    const carrier = /** @type {El} */ (row.parentElement);
+    carrier.insertAdjacentHTML('beforeend', '<div class="row-pending"></div>');
+    const pending = /** @type {El} */ (one(carrier, '.row-pending'));
+    try {
+      assert.equal(val(css, pending, 'box-sizing', env), 'content-box', page);
+      assert.equal(len(val(css, pending, 'block-size', env, { containers })), deferred(css, row, 20, env, containers), `${page} ${env.viewport}`);
+    } finally { pending.remove(); }
+  }
+});
+
+test('R21 S8: Gruppen ausser Sicht warten - Agenda, Vorrat, Inventar, Einkauf und Rechte, die erste steht immer', () => {
+  /** @type {[string, string, Env, Record<string, number>?][]} */
+  const GROUPS = [
+    ['calendar', '.agenda-day', PHONE], ['pantry', '.pantry-group', PHONE], ['inventory', '.inventory-list > .list-group', PHONE],
+    ['shopping', '.items-lanes > .list-group', PHONE, { 'shopping-surface': 390 }], ['settings-admin-permissions', '.perm-modgroup', DESKTOP],
+  ];
+  for (const [page, sel, env, containers = {}] of GROUPS) {
+    const { css, els } = drawing(sel, (m) => m.page === page).find((hit) => hit.els.length > 1) ?? { css: appCss(), els: /** @type {El[]} */ ([]) };
+    assert.ok(els.length > 1, `Reichweite: ${page} zeichnet zwei Gruppen`);
+    const first = els.find((el) => el.parentElement?.children.filter((c) => els.includes(/** @type {El} */ (c)))[0] === el);
+    const second = els.find((el) => els.includes(/** @type {El} */ (el.previousElementSibling)));
+    assert.ok(first && second, page);
+    assert.equal(deferred(css, first, 1, env, containers), null, `${page}: die erste Gruppe steht in der Falz`);
+    assert.ok(Number(deferred(css, second, 2, env, containers)) > 0, `${page}: die zweite wartet mit einer Hoehe`);
+    assert.ok(len(val(css, second, 'overflow-clip-margin', env, { containers })) > 0, `${page}: Schatten und Fokusring des Traegers wuerden abgeschnitten`);
+  }
+});
+
+test('R22-F F2.2: Einkaufsspalten schieben erst nach dem ersten Bild auf, mit gemerkter Hoehe', () => {
+  const [{ css, els }] = drawing('.items-lanes > .list-group', (m) => m.page === 'shopping');
+  const second = /** @type {El} */ (els.find((el) => els.includes(/** @type {El} */ (el.previousElementSibling))));
+  const lanes = /** @type {El} */ (second.parentElement);
+  const containers = { 'shopping-surface': 960 };
+  const sized = lanes.classList.contains('is-sized');
+  try {
+    lanes.classList.remove('is-sized');
+    assert.equal(deferred(css, second, 2, DESKTOP, containers), null, 'vor dem ersten Bild gibt es keine gemerkte Hoehe');
+    assert.match(val(css, second, 'contain-intrinsic-size', DESKTOP, { containers }) ?? '', /^auto none auto \d+px$/, 'ohne `auto` wechselten Kategorien die Spalte');
+    lanes.classList.add('is-sized');
+    assert.ok(Number(deferred(css, second, 2, DESKTOP, containers)) > 0);
+    assert.equal(deferred(css, /** @type {El} */ (lanes.children[0]), 1, DESKTOP, containers), null, 'die erste Kategorie steht');
+  } finally { lanes.classList.toggle('is-sized', sized); }
+});
+
+test('DW-P2-4: Kacheln der Uebersicht ausser Sicht warten, die erste Reihe je Spaltenzahl und der Anpassen-Modus nicht', () => {
+  const [{ css, els: [tile] }] = drawing('.dashboard__grid > .widget-wrapper', (m) => m.page === 'dashboard');
+  const grid = /** @type {El} */ (tile.parentElement);
+  const style = tile.getAttribute('style');
+  try {
+    tile.setAttribute('style', '--tile-block-size: 321px');
+    /** Die erste Stelle, ab der Kacheln warten. @param {number} width */
+    const firstLazy = (width) => [1, 2, 3, 4, 5].find((n) => val(css, tile, 'content-visibility', at(width < 1024 ? PHONE : DESKTOP, { width }), { state: standingAt(tile, n) }) === 'auto');
+    assert.deepEqual([390, 767, 768, 1023, 1024, 1440].map(firstLazy), [2, 2, 3, 3, 4, 4]);
+    // Ab 768px kennt das Raster die Hoehe aus den Daten; `auto` braechte dort die alte mit.
+    assert.equal(deferred(css, tile, 5, PHONE), 321, 'die Hoehe aus dem letzten Bild');
+    assert.match(val(css, tile, 'contain-intrinsic-size', DESKTOP, { state: standingAt(tile, 5) }) ?? '', /^auto none calc\(/, 'mit Spalten aus den Zeilen der Kachel');
+    assert.ok(len(val(css, tile, 'overflow-clip-margin', DESKTOP, { state: standingAt(tile, 5) })) > 0, 'der Kartenschatten wuerde abgeschnitten');
+    tile.setAttribute('style', '');
+    assert.equal(deferred(css, tile, 5, PHONE), 240, 'ohne sie der Schaetzwert');
+    grid.classList.add('dashboard__grid--editing');
+    assert.equal(deferred(css, tile, 5, PHONE), null, 'Leisten und Menues ragen ueber die Kachel');
+  } finally {
+    grid.classList.remove('dashboard__grid--editing');
+    if (style == null) tile.removeAttribute('style'); else tile.setAttribute('style', style);
+  }
+});
+
+// ------------------------------------------------------------------
+// Critique R19 bis R24: Zeilen, Blaetter, Zustaende
+// ------------------------------------------------------------------
+
+/** Das erste gezeichnete `sel` einer Seite. @param {string} page @param {string} sel */
+function first(page, sel) {
+  const [hit] = drawing(sel, (m) => m.page === page);
+  assert.ok(hit, `Reichweite: ${page} zeichnet ${sel}`);
+  return { css: hit.css, el: hit.els[0], m: hit.m };
+}
+
+test('D5: die Schnellzeile des Einkaufs traegt die Kapsel und den Fuellton der Suche, auch im Fokus', () => {
+  const SKIN = ['border-radius', 'background-color', 'border-top-width', 'border-top-color', 'box-shadow', 'outline-width'];
+  const { css } = first('shopping', '.quick-add__input');
+  const field = elementOf('<input class="page-search__input">', 'input');
+  for (const focus of [false, true]) {
+    /** @param {El} el */
+    const skin = (el) => SKIN.map((p) => val(css, el, p, DESKTOP, { state: live(new Map([[el, new Set(focus ? ['focus', 'focus-visible'] : [])]])) }));
+    const want = skin(field);
+    assert.equal(want[0], token('--radius-full'));
+    if (!focus) assert.equal(want[1], token('--color-fill-field'));
+    for (const cls of ['.quick-add__input', '.quick-add__qty', '.quick-add__cat']) assert.deepEqual(skin(first('shopping', cls).el), want, `${cls} ${focus ? 'im Fokus' : 'in Ruhe'}`);
+  }
+});
+
+test('R22 S9/D15: Schnellzeile und erste Gruppe des Einkaufs - die Kategorie behaelt ihr Wort, am Finger Luft unter dem Kopf', () => {
+  const form = first('shopping', '.quick-add__form');
+  assert.match(val(form.css, form.el, 'grid-template-columns', DESKTOP) ?? '', /minmax\(8\.5rem, 3fr\)(?: auto)?$/);
+  const { css, el: port } = first('shopping', '.shopping-page .list-scroller');
+  const page = /** @type {El} */ (port.closest('.shopping-page'));
+  const adding = page.classList.contains('shopping-page--adding');
+  try {
+    page.classList.remove('shopping-page--adding');
+    assert.equal(val(css, port, 'padding-block-start', PHONE), token('--space-3'));
+    page.classList.add('shopping-page--adding');
+    assert.notEqual(val(css, port, 'padding-block-start', PHONE), token('--space-3'), 'die offene Schnellzeile bringt ihre Luft mit');
+  } finally { page.classList.toggle('shopping-page--adding', adding); }
+});
+
+test('Mehr-Blatt: jede Sektion ist eine benannte Gruppe mit einer Zeilenliste, die Zeile 44px und einzeilig', () => {
+  const [{ css, els: groups }] = drawing('.more-sheet__group');
+  assert.ok(groups.length >= 3, `Reichweite: ${groups.length} Gruppen`);
+  for (const group of groups) {
+    const label = group.querySelector('.more-sheet__section-label');
+    if (label) assert.deepEqual([group.getAttribute('role'), group.getAttribute('aria-labelledby')], ['group', label.id]);
+    assert.equal(group.querySelectorAll('.more-sheet__list').length, 1);
+    for (const row of /** @type {El[]} */ ([...group.querySelectorAll('.more-item')])) {
+      assert.deepEqual([val(css, row, 'display', PHONE), val(css, row, 'align-items', PHONE)], ['flex', 'center']);
+      assert.ok(!/column/.test(val(css, row, 'flex-direction', PHONE) ?? ''), 'keine Kachel');
+      assert.equal(len(val(css, row, 'min-block-size', PHONE)), 44);
+      assert.equal(val(css, /** @type {El} */ (one(row, '.more-item__label')), 'white-space', PHONE), 'nowrap');
+      assert.ok(row.querySelector('[data-lucide="chevron-right"], .lucide-chevron-right'), `${nameOf(row)}: der Pfeil sagt "fuehrt weiter"`);
+    }
+  }
+  assert.equal(val(css, groups[1], 'margin-block-start', PHONE), token('--space-1h'));
+  const label = /** @type {El} */ (groups.map((g) => g.querySelector('.more-sheet__section-label')).find(Boolean));
+  const side = elementOf('<span class="nav-section-label"></span>', 'span');
+  for (const prop of ['font-size', 'font-weight', 'letter-spacing', 'text-transform']) assert.equal(val(css, label, prop, PHONE), val(css, side, prop, PHONE), `${prop}: dieselbe Rolle wie in der Seitenleiste`);
+});
+
+test('R22 D14: das Mehr-Blatt bleibt unter der Statusleiste und blendet jede Kante, hinter der Module liegen', () => {
+  const [{ css, els: [sheet] }] = drawing('.more-sheet');
+  assert.match(val(css, sheet, 'max-block-size', PHONE) ?? '', /safe-area-inset-top/);
+  const body = /** @type {El} */ (one(sheet, '.more-sheet__body'));
+  const had = body.className;
+  try {
+    /** @param {string[]} fades */
+    const mask = (...fades) => { body.className = ['more-sheet__body', ...fades].join(' '); return val(css, body, 'mask-image', PHONE); };
+    const [none, end, start, both] = [mask(), mask('has-fade-end'), mask('has-fade-start'), mask('has-fade-start', 'has-fade-end')];
+    for (const fade of [end, start, both]) assert.match(fade ?? '', /^linear-gradient\(to bottom/);
+    assert.equal(new Set([none, end, start, both]).size, 4);
+  } finally { body.className = had; }
+});
+
+test('R22 D17: ab 640px laeuft die Metazeile der Aufgabe unter den Avatar', () => {
+  const { css, el: stack } = first('tasks', '.task-card__main > .avatar-stack');
+  const main = /** @type {El} */ (stack.parentElement);
+  const wide = at(DESKTOP, { width: 640 });
+  assert.equal(val(css, main, 'display', wide), 'grid');
+  assert.equal(val(css, /** @type {El} */ (one(main, '.task-card__body')), 'display', wide), 'contents');
+  const meta = elementOf('<div class="task-card__main"><div class="task-card__body"><div class="task-card__meta"></div></div><div class="avatar-stack"></div></div>', '.task-card__meta');
+  assert.deepEqual(['grid-column-start', 'grid-column-end'].map((p) => val(css, meta, p, wide)), ['2', '4']);
+  assert.deepEqual(['grid-row-start', 'grid-row-end', 'align-self'].map((p) => val(css, stack, p, wide)), ['1', 'span 2', 'start'], 'ueber beiden Zeilen: in einer streckte er sie');
+});
+
+test('R22 S9: das Rezept-Detail fluchtet oben mit der Liste und haelt unten denselben Rand', () => {
+  const list = first('recipes', '.recipes-list');
+  const { css, el: pane } = first('recipes', '.recipes-page .split-view__detail');
+  const top = val(css, list.el, 'padding-block-start', DESKTOP);
+  assert.ok(len(top) > 0, 'Reichweite: der Auslauf der Liste');
+  assert.equal(val(css, pane, 'margin-block-start', DESKTOP), top);
+  assert.equal(val(css, pane, 'max-block-size', DESKTOP), `calc(100% - ${token('--space-8')})`);
+});
+
+test('R19: die Nadel der Notizkarte zeichnet so gross wie die Zeilenaktion daneben', () => {
+  const css = appCss('notes.css');
+  const [{ els: pins }] = drawing('.note-card__pin svg');
+  for (const pin of pins) {
+    const action = /** @type {El} */ (one(/** @type {El} */ (pin.closest('.note-card')), '.row-action svg'));
+    for (const prop of ['width', 'height']) {
+      assert.ok(val(css, action, prop, DESKTOP), 'Reichweite');
+      assert.equal(val(css, pin, prop, DESKTOP), val(css, action, prop, DESKTOP), prop);
+    }
+  }
+});
+
+test('R20: das Einkaufskaestchen traegt die Kante des Abhakkreises', () => {
+  const { css, el: box } = first('shopping', '.item-check');
+  const ring = elementOf('<button class="check-ring"></button>', '.check-ring');
+  const edge = (/** @type {El} */ el, /** @type {string} */ pseudo) => ['border-top-width', 'border-top-style', 'border-top-color'].map((p) => val(css, el, p, DESKTOP, { pseudo }));
+  assert.deepEqual(edge(box, 'before'), edge(ring, 'after'));
+  assert.equal(edge(box, 'before')[2], token('--color-text-tertiary'), 'der Ton, der 3:1 haelt (test:contrast)');
+});
+
+test('R20: der Auswahlmodus nimmt Kapsel, FAB und Wisch-Pfeil weg und toent die gewaehlte Zeile', () => {
+  const m = master('shell', 'admin-mobile');
+  const css = appCss('tasks.css');
+  const page = /** @type {El} */ (one(m.root, '.app-page'));
+  page.insertAdjacentHTML('beforeend', '<div class="tasks-page is-selecting" id="probe"><div class="swipe-row"><article class="task-card is-selected"><div class="task-card__main"></div></article></div><div class="swipe-row"><article class="task-card task-card--selected"><div class="task-card__main"></div></article></div></div><div class="shell-bottom-stack" id="stack"></div>');
+  const had = page.classList.contains('is-selecting');
+  try {
+    const nav = /** @type {El} */ (one(m.root, '.nav-bottom'));
+    const [open, chosen] = /** @type {El[]} */ ([...page.querySelectorAll('#probe .task-card')]);
+    const row = /** @type {El} */ (one(page, '#probe .swipe-row'));
+    const fab = elementOf('<div class="app-content"><button class="page-fab"></button></div>', '.page-fab');
+    assert.notEqual(val(css, nav, 'display', PHONE), 'none');
+    page.classList.add('is-selecting');
+    assert.equal(val(css, nav, 'display', PHONE), 'none', 'mobil tritt die Kapsel ab');
+    nav.insertAdjacentElement('afterend', /** @type {any} */ (fab));
+    assert.equal(val(css, fab, 'display', PHONE), 'none', 'und der FAB');
+    assert.equal(val(css, row, 'content', PHONE, { pseudo: 'after' }), 'none', 'kein Wisch-Pfeil an einer Zeile, die man waehlt');
+    assert.equal(val(css, /** @type {El} */ (one(chosen, '.task-card__main')), 'background-color', PHONE), '#E7DDFD', 'im App-Akzent getoent (12 % auf der Flaeche)');
+    assert.match(['background-color', 'box-shadow', 'border-top-color'].map((p) => val(css, open, p, DESKTOP)).join(), /transparent/, 'die Spalten-Markierung schweigt waehrend der Auswahl');
+    fab.remove();
+  } finally {
+    page.classList.toggle('is-selecting', had);
+    for (const sel of ['#probe', '#stack']) page.querySelector(sel)?.remove();
+  }
+});
+
+test('R20: die Zaehlmarke der Wand waechst vom Gesicht weg, mit Titeln steht sie hinter dem Namen', () => {
+  const css = appCss('dashboard.css');
+  const count = /** @type {El} */ (one(master('dashboard', 'admin-wall').root, '.wall-who__count'));
+  assert.deepEqual(['inset-inline-start', 'inset-inline-end'].map((p) => val(css, count, p, DESKTOP)), [`calc(100% - ${token('--space-3')})`, null]);
+  const mark = first('dashboard', '.wall-who__list--tasks .wall-who__mark');
+  assert.equal(val(css, mark.el, 'display', DESKTOP), 'contents');
+});
+
+test('R20: der Aufklapper des Einnahmeprotokolls hat einen Chevron, der sich dreht, und volle Zielhoehe', () => {
+  const { css, el: summary } = first('health', '.health-medlog summary');
+  const chevron = /** @type {El} */ (one(summary, '.health-medlog__chevron'));
+  const details = /** @type {El} */ (summary.parentElement);
+  assert.equal(len(val(css, summary, 'min-height', PHONE)), 48);
+  const had = details.hasAttribute('open');
+  try {
+    details.removeAttribute('open');
+    assert.doesNotMatch(val(css, chevron, 'transform', PHONE) ?? '', /180deg/);
+    details.setAttribute('open', '');
+    assert.match(val(css, chevron, 'transform', PHONE) ?? '', /rotate\(180deg\)/);
+  } finally { if (!had) details.removeAttribute('open'); }
+});
+
+test('DW-P2-11: die ruhige Zeile haelt ihre Aktion neben dem Satz, und der Satz gibt nach', () => {
+  const css = appCss('dashboard.css');
+  const row = elementOf('<div class="widget"><div class="widget__empty card-empty-row"><span class="card-empty-row__text"></span><button class="card-empty-row__action"></button></div></div>', '.card-empty-row');
+  const health = elementOf(cardEmptyRowHtml('x', { action: { label: 'y' } }), '.card-empty-row');
+  for (const [sheet, el] of /** @type {[ReturnType<typeof appCss>, El][]} */ ([[css, row], [appCss('health.css'), health]])) {
+    assert.equal(val(sheet, el, 'display', PHONE), 'flex');
+    assert.notEqual(val(sheet, el, 'flex-wrap', PHONE), 'wrap');
+    const text = /** @type {El} */ (one(el, '.card-empty-row__text'));
+    assert.deepEqual(['flex-grow', 'flex-shrink', 'min-inline-size'].map((p) => val(sheet, text, p, PHONE)), ['1', '1', '0']);
+    const action = /** @type {El} */ (one(el, '.card-empty-row__action'));
+    assert.deepEqual(['flex-shrink', 'white-space'].map((p) => val(sheet, action, p, PHONE)), ['0', 'nowrap']);
+  }
+});
+
+test('forced colors: Schalter, aktiver Chip, aktives Segment und Fokus im Feld behalten einen sichtbaren Zustand', () => {
+  const FORCED = { ...DESKTOP, media: { ...DESKTOP.media, 'forced-colors': 'active' } };
+  const css = appCss();
+  /** @param {El} el @param {string} prop @param {string[]} [states] @param {string} [pseudo] */
+  const read = (el, prop, states = [], pseudo = undefined) => val(css, el, prop, FORCED, { pseudo, state: live(new Map([[el, new Set(states)]])) });
+  const SYS = /\b(?:Highlight|ButtonText|CanvasText)\b/;
+  /** @param {string} kind @param {string} prop @param {string} [pseudo] */
+  const track = (kind, prop, pseudo) => {
+    const el = elementOf('<label class="toggle"><input type="checkbox"><span class="toggle__track"></span></label>', '.toggle__track');
+    return val(css, el, prop, FORCED, { pseudo, state: live(new Map([[el.previousElementSibling, new Set([kind])]])) });
+  };
+  assert.match(track('', 'outline-color') ?? '', SYS, 'die Bahn');
+  assert.match(track('', 'background-color', 'after') ?? '', SYS, 'der Knopf');
+  assert.deepEqual([track('checked', 'background-color'), track('checked', 'background-color', 'after')], ['Highlight', 'HighlightText'], 'an');
+  assert.equal(track('disabled', 'outline-color'), 'GrayText', 'gesperrt');
+  for (const cls of ['form-input', 'input']) assert.match(read(elementOf(`<input class="${cls}">`, 'input'), 'outline-color', ['focus']) ?? '', /Highlight/, `.${cls} im Fokus`);
+  // Ohne `forced-color-adjust: none` legt Chrome eine Canvas-Flaeche hinter den Text; damit braucht auch der Ring eine Systemfarbe.
+  for (const markup of ['<button class="filter-chip filter-chip--active"></button>', '<button class="sub-tab sub-tab--active"></button>', '<div class="has-seg-indicator"><button data-seg-active></button></div>']) {
+    const el = elementOf(markup, 'button');
+    assert.deepEqual([read(el, 'forced-color-adjust'), read(el, 'background-color'), read(el, 'color')], ['none', 'Highlight', 'HighlightText'], markup);
+    assert.match(read(el, 'outline-color', ['focus', 'focus-visible']) ?? '', /CanvasText/, `${markup}: Fokusring`);
+  }
+  assert.equal(read(elementOf('<span class="seg-indicator"></span>', 'span'), 'display'), 'none');
+});
+
+test('#2180: ein Knopf im Zustand Fehler, Erfolg oder Laden behaelt seine Farbe unter dem Zeiger, in jeder Variante', () => {
+  const css = appCss('shopping.css');
+  const variants = [...new Set(css.rules.flatMap((r) => r.selectors).filter((s) => /:hover/.test(s)).flatMap((s) => s.match(/\.(?:btn--[\w-]+|quick-add__btn)\b/g) ?? []))]
+    .map((s) => s.slice(1)).filter((s) => !/^btn--(?:error-static|success|loading)$/.test(s));
+  assert.ok(variants.length >= 3, `Reichweite: ${variants}`);
+  // Laden nimmt nur die Schrift weg (der Kreisel steht darauf), der Grund bleibt der der Variante.
+  for (const [state, ...props] of [['btn--error-static', 'background-color', 'color'], ['btn--success', 'background-color', 'color'], ['btn--loading', 'color']]) {
+    for (const variant of variants) {
+      for (const able of ['enabled', 'disabled']) {
+        const el = elementOf(`<button class="btn ${variant} ${state}"${able === 'disabled' ? ' disabled' : ''}></button>`, 'button');
+        /** @param {string[]} more */
+        const skin = (...more) => props.map((p) => val(css, el, p, DESKTOP, { state: live(new Map([[el, new Set([able, ...more])]])) }));
+        const plain = skin();
+        assert.ok(plain.some((v) => v != null), `${state}: keine Farbe`);
+        assert.deepEqual(skin('hover'), plain, `${state} an .${variant} (${able})`);
+      }
+    }
+  }
+});
+
+test('F4.1 Dialog-Feldtakt: in einem Behaelter mit Luecke traegt kein Feld eine eigene Marge, und nie eine im Markup', () => {
+  /** Kein Dialog: das Seitenformular der Einstellungen; und ein Feld mit Unterfeldern ist kein Behaelter. */
+  const EXEMPT = ['settings-form', 'form-group'];
+  const doubled = new Set();
+  const inline = new Set();
+  const seen = new Set();
+  for (const m of MASTERS) {
+    const css = appCss(m.sheet);
+    const state = snapshot();
+    const env = within(css, m.env);
+    const read = (/** @type {El} */ el, /** @type {string} */ prop) => css.value(el, prop, { env, state });
+    const gapOf = (/** @type {El} */ el) => len((read(el, 'row-gap') ?? read(el, 'gap') ?? '0').split(/ (?![^(]*\))/)[0]);
+    for (const group of /** @type {El[]} */ ([...m.root.querySelectorAll('.form-group')])) {
+      if (/margin/.test(group.getAttribute('style') ?? '')) inline.add(`${m.page}: ${nameOf(group)}`);
+      /** @param {El} box @param {string} what */
+      const check = (box, what) => {
+        if (EXEMPT.some((c) => box.classList.contains(c)) || !/flex|grid/.test(read(box, 'display') ?? '') || !(gapOf(box) > 0)) return;
+        for (const c of box.classList) seen.add(c);
+        if (len(read(group, 'margin-bottom') ?? '0') !== 0) doubled.add(`${m.page}: ${what} in ${nameOf(box)}`);
+      };
+      const parent = /** @type {El} */ (group.parentElement);
+      check(parent, 'Feld');
+      // Das letzte Feld eines Blocks haelt sonst seine Marge vor der Luecke des Dialogs fest.
+      if (parent.children.at(-1) === group && parent.parentElement && ['modal-panel__body', 'form-advanced__body', 'form-stack'].some((c) => parent.parentElement?.classList.contains(c)) && !/flex|grid/.test(read(parent, 'display') ?? '')) check(/** @type {El} */ (parent.parentElement), 'letztes Feld eines Blocks');
+    }
+  }
+  for (const cls of ['modal-panel__body', 'form-advanced__body', 'form-stack', 'form-pair']) assert.ok(seen.has(cls), `Reichweite: .${cls} (${[...seen]})`);
+  // Bestand, den der Textleser nicht sah (er las nur Felder direkt hinter dem oeffnenden Tag): faellt ein Eintrag weg, geht er hier heraus.
+  assert.deepEqual([...doubled].sort(), [
+    'components-health: Feld in <div class="fasting-editor-grid">',
+    'components-health: Feld in <div class="fasting-preferences">',
+    'recipes: Feld in <div class="recipe-nutrition-fields">',
+    'subscriptions: Feld in <div class="subscription-form__organization-grid">',
+    'subscriptions: Feld in <div class="subscriptions-filter-sheet">',
+  ], 'Luecke und Marge: 32px statt 16px zwischen zwei Feldern');
+  assert.deepEqual([...inline], []);
+});
+
+// ------------------------------------------------------------------
+// Namen, Pflicht und Hauptbereich an jeder gezeichneten Seite
+// ------------------------------------------------------------------
+
+/** Was ein Mensch sieht: ohne aria-hidden, sr-only und versteckte Teile. @param {any} node @returns {string} */
+function visibleText(node) {
+  if (node.nodeType === 3) return node.textContent ?? '';
+  if (node.nodeType !== 1 || node.getAttribute('aria-hidden') === 'true' || node.hasAttribute('hidden') || /^(?:svg|style|script)$/i.test(node.tagName)
+    || node.classList.contains('sr-only') || node.classList.contains('visually-hidden')) return '';
+  return [...node.childNodes].map(visibleText).join(' ');
+}
+/** @param {string} text */
+const spoken = (text) => text.replace(/[\s\u00a0]+/g, ' ').trim().toLowerCase();
+
+test('R20: Etiketten mit Text heissen, was sie zeigen (WCAG 2.5.3) - Kontoknopf, Monatszelle, Konto- und Ausgleichszeile', () => {
+  // Der Inhalt traegt den Namen, kein `aria-label` daneben; Initialen und Zellzeichnung sind keine Texte.
+  /** @type {[string, string][]} */
+  const BY_CONTENT = [['calendar', '[role="gridcell"]'], ['budget', '.budget-account__main'], ['split-expenses', '.split-expense']];
+  for (const [page, sel] of BY_CONTENT) {
+    const hits = drawing(sel, (m) => m.page === page);
+    assert.ok(hits.length, `Reichweite: ${page} ${sel}`);
+    for (const el of hits.flatMap((h) => h.els)) {
+      assert.equal(el.hasAttribute('aria-label'), false, `${page}: ${nameOf(el)}`);
+      assert.ok(spoken(el.textContent ?? ''), `${page}: ${nameOf(el)} ohne Inhalt`);
+    }
+  }
+  for (const { css, els } of drawing('.month-day', (m) => m.page === 'calendar')) {
+    for (const cell of els) {
+      assert.ok(one(cell, '.sr-only.month-day__label').textContent, 'die Zusammenfassung als Inhalt');
+      const visual = /** @type {El} */ (one(cell, '.month-day__visual'));
+      assert.equal(visual.getAttribute('aria-hidden'), 'true');
+      assert.equal(val(css, visual, 'display', DESKTOP), 'contents', 'die Geometrie bleibt');
+    }
+  }
+  const days = drawing('button.cycle-cal__day[aria-label]').flatMap((h) => h.els);
+  assert.ok(days.length > 27, `Reichweite: ${days.length} Zyklustage`);
+  for (const day of days) assert.equal(day.getAttribute('aria-label')?.split(',')[0], spoken(visibleText(day)), 'der Name beginnt mit der gezeigten Ziffer');
+  for (const [sheet, sel] of [['dashboard.css', '.nav-sidebar__avatar'], ['rewards.css', '.rw-avatar--initials']]) {
+    const css = appCss(sheet);
+    const els = drawing(sel).flatMap((h) => h.els);
+    assert.ok(els.length, `Reichweite: ${sel}`);
+    for (const el of els) {
+      if (!el.hasAttribute('data-initials')) { assert.ok(el.querySelector('img'), `${sel}: Bild oder Initialen`); continue; }
+      assert.equal(spoken(visibleText(el)), '', `${sel}: Initialen als Zeichnung, kein Text im Etikett`);
+      assert.equal(val(css, el, 'content', DESKTOP, { pseudo: 'before' }), 'attr(data-initials)');
+    }
+  }
+});
+
+test('R20: zwischen Reiter und Zahl steht ein Wortabstand - "Einkauf 23" ist Teil seines Namens', async () => {
+  await withStage({}, async ({ doc }) => {
+    const { renderSubTabs, setSubTabBadge } = await import('../public/utils/sub-tabs.ts');
+    const host = doc.createElement('div');
+    doc.body.append(host);
+    const bar = /** @type {any} */ (renderSubTabs(/** @type {any} */ (host), /** @type {any} */ ({ semantics: 'tabs', tabs: [{ id: 'a', label: 'Einkauf' }, { id: 'b', label: 'Vorrat' }], activeId: 'b', ariaLabel: 'Kueche', panelFor: () => null, onSelect() {} })));
+    setSubTabBadge(bar, 'a', { count: 23, label: 'Einkauf: 23 offene Artikel' });
+    const tab = /** @type {any} */ (host.querySelector('[data-tab-id="a"]'));
+    assert.equal(tab.textContent.trim(), 'Einkauf 23');
+    assert.equal(tab.getAttribute('aria-label'), 'Einkauf: 23 offene Artikel');
+  });
+});
+
+test('R20: jede Seite hat hoechstens einen Hauptbereich', () => {
+  // `main#component-root` ist der Rahmen des Golden-Harness um eine Zugangsseite, nicht die App.
+  let seen = 0;
+  for (const m of MASTERS) {
+    const mains = m.root.querySelectorAll('main:not(#component-root)').length;
+    assert.ok(mains <= 1, `${m.page}/${m.state}`);
+    seen += mains;
+  }
+  assert.ok(seen > 0, 'Reichweite: kein Hauptbereich gezeichnet');
+});
+
+test('Stern und Pflicht sagen dasselbe: ein Feld mit Stern ist required, ein Pflichtfeld in einem gemischten Formular traegt ihn', () => {
+  // Ein Formular mit einem einzigen Feld braucht keinen Stern: Koppeln (beide Seiten), Abholung verschieben, Vorrat entnehmen.
+  const SINGLE_FIELD = new Set(['display-name', 'pair-code', 'wmm-date', 'pantry-take-amount']);
+  const bad = new Set();
+  let seen = 0;
+  for (const m of MASTERS) {
+    for (const label of /** @type {El[]} */ ([...m.root.querySelectorAll('label[for]')])) {
+      const field = /** @type {El | undefined} */ ([...m.root.querySelectorAll('input, select, textarea, yuvomi-datepicker')].find((f) => f.id === label.getAttribute('for')));
+      if (!field || /^(?:checkbox|radio|hidden)$/.test(field.getAttribute('type') ?? '') || field.hasAttribute('disabled') || SINGLE_FIELD.has(field.id)) continue;
+      seen += 1;
+      const mark = label.querySelector('.required-marker');
+      const starred = Boolean(mark) && !mark?.hasAttribute('hidden');
+      const required = field.hasAttribute('required') || field.getAttribute('aria-required') === 'true';
+      if (starred !== required) bad.add(`${m.page} #${field.id.replace(/-(?:new|existing)-\d+$/, '')}: ${starred ? 'Stern ohne Pflicht' : 'Pflicht ohne Stern'}`);
+    }
+  }
+  assert.ok(seen > 250, `Reichweite: ${seen}`);
+  // Bestand, den erst die Zeichnung zeigte (die Felder kommen aus Helfern): die Liste sinkt nur.
+  assert.deepEqual([...bad].sort(), [
+    'budget #bt-category: Stern ohne Pflicht',
+    'budget #bt-date: Stern ohne Pflicht',
+    'budget #bt-subcategory: Pflicht ohne Stern',
+    'budget #bt-visibility: Stern ohne Pflicht',
+    'components-health #fast-end: Pflicht ohne Stern',
+    'components-health #fast-start: Pflicht ohne Stern',
+    'settings-personal-notifications #notification-base-url: Pflicht ohne Stern',
+    'settings-personal-notifications #notification-name: Pflicht ohne Stern',
+  ]);
+});
+
+test('Regeln der Uebersicht: Hover nur am Zeiger, Ziehen ohne eigene Deckkraft, Fuellwerte ohne Vererbung', () => {
+  const { rules } = stylesheet('../public/styles/dashboard.css');
+  const hover = rules.filter((r) => /:hover/.test(r.selector));
+  assert.ok(hover.length >= 15, `Reichweite: ${hover.length} Hover-Regeln`);
+  assert.deepEqual(hover.filter((r) => !r.at.some((a) => /\(hover:\s*hover\)/.test(a))).map((r) => r.selectors[0]),
+    ['.fasting-help__button:hover'], 'auf Touch klebt er; die eine Stelle ist Bestand im eingebundenen fasting-controls.css');
+  // DW-P2-3: gezogen wird ueber utils/sortable.ts, der Platz ist der geteilte Schlitz; das Attribut `draggable` naehme SortableJS die Geste.
+  assert.deepEqual(rules.filter((r) => /\[draggable/.test(r.selector)).map((r) => r.selector), []);
+  const drag = rules.filter((r) => /drag|drop-(?:before|after)|sortable-/.test(r.selector));
+  assert.ok(drag.length >= 2, `Reichweite: ${drag.length} Zieh-Regeln`);
+  assert.deepEqual(drag.filter((r) => r.decls.some((d) => d.prop === 'opacity')).map((r) => r.selector), []);
+  for (const prop of ['--widget-fill-span', '--widget-fill-rows']) {
+    assert.match(rules.find((r) => r.selector.trim() === `@property ${prop}`)?.body ?? '', /inherits:\s*false/, `${prop} erbt nicht`);
   }
 });
