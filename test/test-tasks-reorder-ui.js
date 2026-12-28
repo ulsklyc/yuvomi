@@ -609,6 +609,32 @@ test('zweiter Zug nach Neuzeichnen waehrend laufendem PATCH liest die lebende Gr
   }
 });
 
+// Eine eigene Kategorie kann `today` heissen wie die Gruppe "Heute" nach Faelligkeit: deren
+// Knopf setzte Aufgaben fremder Kategorien zurueck.
+test('nach einem Wechsel der Gruppierung oder in die Auswahl kommt kein Knopf zum Zuruecksetzen (#3930)', async () => {
+  const s = tasks.state;
+  const saved = { tasks: s.tasks, groupMode: s.groupMode, bulkSelectMode: s.bulkSelectMode };
+  try {
+    for (const [now, shown] of /** @type {Array<[Record<string, unknown>, boolean]>} */ ([
+      [{}, true], [{ groupMode: 'due' }, false], [{ bulkSelectMode: true }, false],
+    ])) {
+      Object.assign(s, { groupMode: 'category', bulkSelectMode: false });
+      const patch = deferred();
+      setApiStub({ get: async () => ({ data: [] }), patch: () => patch.promise });
+      const { group, rowsEl, title } = fakeGroup([[11, 'A'], [12, 'B']]);
+      const { container } = fakeContainer([group]);
+      tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container));
+      Object.assign(s, now);
+      patch.resolve({ data: ranked([12, 11], [1, 2]) });
+      await tick();
+      assert.equal(title.html.includes('data-group-reset'), shown, JSON.stringify(now));
+    }
+  } finally {
+    Object.assign(s, saved);
+    clearApiStub();
+  }
+});
+
 test('fehlerhafter PATCH mit wartendem zweitem Zug laedt neu und raeumt orderRuns auf (#3930)', async () => {
   const patch1 = deferred();
   /** @type {number[][]} */

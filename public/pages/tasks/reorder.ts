@@ -90,8 +90,9 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: 
     // Der Knopf zum Zuruecksetzen erscheint mit dem ERSTEN Zug, nicht erst beim
     // naechsten Neuzeichnen: ohne ihn wuesste man nach einem versehentlichen
     // Zug nicht, dass es einen Weg zurueck gibt. Auf der lebenden Gruppe suchen,
-    // falls die Liste waehrend der Anfrage neu gezeichnet wurde.
-    const liveGroup = findTaskGroup(container, key);
+    // falls die Liste waehrend der Anfrage neu gezeichnet wurde - und nur, wenn sie
+    // noch nach Kategorie steht: nach Faelligkeit traegt eine fremde Gruppe dieselbe ID.
+    const liveGroup = canReorderTasks(state.groupMode) ? findTaskGroup(container, key) : null;
     const title = liveGroup?.querySelector('.list-group__title');
     if (title && !title.querySelector('[data-group-reset]')) {
       const label = liveGroup!.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
