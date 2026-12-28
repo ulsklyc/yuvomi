@@ -1710,6 +1710,11 @@ external-calendar connections as two separate concerns).
 Indexes: `idx_holiday_cache_dates (start_date, end_date)`, `idx_holiday_cache_lookup (type, country, subdivision, year)`.
 Configuration lives in `sync_config`: `holiday_country`, `holiday_subdivision`, `holiday_group`, `holiday_show_public`,
 `holiday_show_school`, `holiday_public_color`, `holiday_school_color`, `holiday_last_sync`, `holiday_last_sync_scope`, `holiday_retry_after`, `holiday_retry_scope` (all admin-only).
+`holiday_extra_regions` (admin-only) holds up to nine further regions as a JSON array of
+`{ country, subdivision, group, color }`. A sync asks the holiday service once per country and
+subdivision, and after a complete run removes rows of regions no longer configured; a layer that is
+switched off keeps its rows. With more than one region each entry carries a short `region` code and
+the same holiday appears once per region. The two layer switches apply to all regions.
 
 ### CalDAV Accounts
 Multi-account CalDAV integration. Stores credentials for CalDAV servers (iCloud, Nextcloud, Radicale, Baikal, etc.).
