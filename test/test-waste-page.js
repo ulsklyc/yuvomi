@@ -553,3 +553,13 @@ test('Termin-Dialog: die Absage "Wochentag fehlt" vom Server geht an die Tagesgr
     assert.deepEqual(toasts, []);
   });
 });
+
+test('#4110: ohne Abfallart traegt die Seite genau einen Leerzustand', async () => {
+  await withWaste({}, (page) => {
+    assert.equal(all(page.container, '.empty-state').filter((el) => !el.classList.contains('empty-state--compact')).length, 1, 'der Satz der Quellen ist klein');
+    assert.ok(one(page.container, '.waste-onboarding').querySelector('.empty-state'), 'den der Abfallarten');
+  });
+  await withWaste({ types: [REST] }, (page) => {
+    assert.ok(one(page.container, '#waste-upcoming-list').querySelector('.empty-state'), 'mit einer Art sagt die Abholliste, dass nichts ansteht');
+  });
+});

@@ -519,3 +519,14 @@ test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "
   }
   assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });
+
+test('#4110: das Datumsfeld der Dialoge laesst dem Kalenderknopf seinen Platz', async () => {
+  await withHousekeeping({ tab: 'reports' }, async (page) => {
+    await page.tap('[data-edit-visit="31"]');
+    const { panel } = page.openDialog();
+    // Der Datumswaehler baut sein Feld erst im Browser: dasselbe Markup an seiner Stelle.
+    one(panel, 'yuvomi-datepicker').insertAdjacentHTML('beforeend', '<div class="ydp"><input class="form-input ydp__input"><button class="ydp__trigger"></button></div>');
+    const field = one(panel, '.housekeeping-field .ydp__input');
+    assert.equal(css.value(field, 'padding-right', { env: PHONE }), '40px');
+  });
+});
