@@ -159,7 +159,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'expense_group_members.user_id',
 ]);
 
-/** Die sechs Abo-Adressen, unter denen ein Konto ohne Anmeldung gelesen wird. */
+/** Die sieben Abo-Adressen, unter denen ein Konto ohne Anmeldung gelesen wird. */
 export const FEED_TOKEN_COLUMNS = [
   'calendar_feed_token',
   'birthday_feed_token',
@@ -167,6 +167,7 @@ export const FEED_TOKEN_COLUMNS = [
   'cycle_feed_token',
   'schedule_feed_token',
   'waste_feed_token',
+  'meal_feed_token',
 ];
 
 /**

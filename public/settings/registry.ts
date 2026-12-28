@@ -62,6 +62,8 @@ export interface SettingsSection {
   adminOnly: boolean;
   loader: () => Promise<SettingsSheetModule>;
   props?: { part: string };
+  /** A section of a sheet without a right of its own (the kitchen): the nav module it needs. */
+  module?: string;
   /** The section of an extension module: its render() gets `app`. */
   extension?: boolean;
 }
@@ -726,6 +728,20 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
+    // The meal plan as a calendar feed (#1759). The token hangs on the member's own users row, the
+    // route has no admin check; the kitchen has no right of its own, so the section names its module.
+    id: 'feed-meals',
+    sheetId: 'module-kitchen',
+    scope: 'mine',
+    module: 'meals',
+    labelKey: 'settings.mealFeedTitle',
+    descriptionKey: 'settings.mealFeedDescription',
+    options: [{ key: 'settings.mealFeedTitle', terms: ['ICS', 'iCal'] }],
+    adminOnly: false,
+    loader: () => import('/settings/pages/personal-feeds.ts'),
+    props: { part: 'meals' },
+  },
+  {
     // Any member may change it, like the date format (server/settings/registry.ts, #3791).
     id: 'options-contacts',
     sheetId: 'module-contacts',
@@ -1042,7 +1058,8 @@ const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = Object.freeze({
 const isAdminUser = (user: SettingsUser | null | undefined): boolean => user?.role === 'admin';
 
 function sectionVisible(section: SettingsSection, user: SettingsUser | null | undefined): boolean {
-  return !section.adminOnly || isAdminUser(user);
+  return (!section.adminOnly || isAdminUser(user))
+    && (!section.module || canAccessNavModule(section.module));
 }
 
 /** The sections of a sheet in display order: first "Fuer mich" (for me), then the household. */
@@ -1093,10 +1110,9 @@ export function warmSettingsLeaf(leafOrId: SettingsLeaf | string | null | undefi
  * rights full access applies. `read` stays visible; whether the sheets there are still operable is
  * open (#1265).
  *
- * The kitchen has no right of its own (it combines meals, shopping and pantry) and therefore always
- * stays. That holds as long as its sheet only shows admin sections - admins are never restricted.
- * Once it gets a section for members, the rule "open as long as one of the four modules is open" is
- * needed here.
+ * The kitchen has no right of its own (it combines meals, shopping and pantry), so the sheet itself
+ * always passes here. Its one section for members (`feed-meals`) names its module (`module`,
+ * sectionVisible()), and a sheet without a visible section is hidden anyway.
  */
 function sheetModuleAccessible(sheet: SettingsLeaf | null | undefined): boolean {
   return !sheet?.module || canAccessNavModule(sheet.module);

@@ -1262,6 +1262,45 @@ test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und
   });
 });
 
+test('#4091: das Bild einer Paperless-Karte steht nach einem Neuzeichnen sofort wieder da', async () => {
+  class SeenAtOnce {
+    /** @param {(entries: { isIntersecting: boolean, target: unknown }[], observer: SeenAtOnce) => void} cb */
+    constructor(cb) { this.cb = cb; }
+    /** @param {unknown} target */
+    observe(target) { this.cb([{ isIntersecting: true, target }], this); }
+    unobserve() {}
+    disconnect() {}
+  }
+  const { createDocumentThumbs } = await import('../public/utils/document-thumbs.ts');
+  const scan = documentRow({ id: 7, name: 'Scan', storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' });
+  await withDocuments({ documents: [scan], globals: { IntersectionObserver: SeenAtOnce } }, async (page) => {
+    /** @type {string[]} */
+    const asked = [];
+    const undo = await useThumbs(/** @type {any} */ (createDocumentThumbs({
+      fetchImpl: async (url) => {
+        asked.push(url);
+        return { ok: true, status: 200, blob: async () => ({ size: 10, type: 'image/webp', arrayBuffer: async () => new ArrayBuffer(0) }) };
+      },
+      renderers: { image: () => 'data:image/webp;base64,ZZ', pdf: () => null },
+    })));
+    const shown = () => /** @type {any} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media img'))?.src;
+    try {
+      await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+      await settle(20);
+      assert.equal(shown(), 'data:image/webp;base64,ZZ');
+      const card = page.container.querySelector('.document-card[data-id="7"]');
+      await page.tap('.documents-view-toggle__btn[data-view="list"]');
+      page.container.querySelector('.documents-view-toggle__btn[data-view="grid"]')?.click();
+      assert.equal(page.container.querySelector('.document-card[data-id="7"]') === card, false, 'precondition: a new card');
+      assert.equal(shown(), 'data:image/webp;base64,ZZ', 'ohne Warten');
+      await settle(20);
+      assert.deepEqual(asked, ['/api/v1/documents/7/thumbnail'], 'und ohne zweiten Abruf');
+    } finally {
+      undo();
+    }
+  });
+});
+
 test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Browsers', async () => {
   /** Ein Observer, der jeden Rahmen sofort im Blick meldet. */
   class SeenAtOnce {

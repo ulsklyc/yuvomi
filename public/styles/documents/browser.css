@@ -411,18 +411,11 @@
   opacity: var(--media-sheet-opacity);
 }
 
-/* Ein wartendes Vorschaubild liegt unsichtbar ueber dem Rahmen und behaelt
- * seine Flaeche: `loading="lazy"` misst daran, ob es in Bildnaehe ist. Mit
- * `hidden` (display: none) laedt Chromium es nie (#4089). */
+/* Ein wartendes Vorschaubild der Trefferliste ist unsichtbar und behaelt seine
+ * Flaeche: `loading="lazy"` misst daran, ob es in Bildnaehe ist. Mit `hidden`
+ * (display: none) laedt Chromium es nie (#4089). */
 [data-thumb-pending] {
   visibility: hidden;
-}
-
-.document-thumb__img[data-thumb-pending] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 /* Die Rasterkarte traegt die Vorschau oben. JEDE Karte hat den Rahmen, auch

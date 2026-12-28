@@ -254,11 +254,11 @@ test('an SSO link is started from a browser session, not with a token', async ()
   assert.equal((await call('POST', '/auth/oidc/link/start', { as: session, body: {} })).status, 200);
 });
 
-const FEED_COLUMNS = ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'waste_feed_token'];
+const FEED_COLUMNS = ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'meal_feed_token', 'waste_feed_token'];
 
 test('feed addresses: renewed by a reset and by an administrator, kept by an own password change', async () => {
   const who = await member();
-  const seeded = FEED_COLUMNS.slice(0, 5);
+  const seeded = FEED_COLUMNS.slice(0, -1);
   /** @param {string} tag */
   const seed = (tag) => db.prepare(`UPDATE users SET ${FEED_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
     .run(...FEED_COLUMNS.map((c) => (seeded.includes(c) ? `${tag}-${c}-${who.id}` : null)), who.id);

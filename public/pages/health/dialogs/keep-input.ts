@@ -6,15 +6,16 @@
 /**
  * An undo or a failed delete puts a row back while the person may be typing the
  * next one: every draw makes fresh fields, so their values and the focus are
- * carried over (#3698).
+ * carried over (#3698). With `edited`, only the fields it names keep their value;
+ * the others show what the redraw brought.
  */
-export function redrawKeepingInput(host: Element, fields: string[], redraw: () => void) {
+export function redrawKeepingInput(host: Element, fields: string[], redraw: () => void, edited: (sel: string) => boolean = () => true) {
   const field = (sel: string) => host.querySelector<HTMLInputElement>(sel);
   // The time picker exposes only a finished value. Unfinished text stays in the input inside it.
   const rawOf = (el: HTMLInputElement | null) => el?.querySelector?.<HTMLInputElement>('.ydp__input')?.value;
   const typed = fields.map((sel) => {
     const el = field(sel);
-    return { value: el?.value, raw: rawOf(el) };
+    return { value: edited(sel) ? el?.value : undefined, raw: rawOf(el) };
   });
   const active = host.ownerDocument?.activeElement;
   // The time field is a custom element: the focus stands on the input inside it.
