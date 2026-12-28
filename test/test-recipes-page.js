@@ -106,6 +106,22 @@ test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine S
   });
 });
 
+// ── Gruppen der Zutaten (#2822) ─────────────────────────────────────────────
+
+test('#2822: die Gruppe steht als Ueberschrift vor ihrer ersten Zutat, Markup bleibt Text; ohne Gruppen aendert sich nichts', async () => {
+  const lines = (/** @type {(string|null)[]} */ titles) => titles.map((title, i) => ingredient(i + 1, `z${i + 1}`, { quantity: '100 g', group_title: title }));
+  const list = (/** @type {any} */ root) => [...at(root, '.recipe-detail__ingredients').children].map((li) =>
+    [li.tagName.toLowerCase(), li.querySelector('h4')?.textContent ?? at(li, '.recipe-detail__ingredient-name').textContent]);
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { servings: 2, ingredients: lines(['Teig', null, '<b>Füllung</b>']) })] }, ({ pane }) => {
+    assert.deepEqual(list(pane()), [['li', 'Teig'], ['li', 'z1'], ['li', 'z2'], ['li', '<b>Füllung</b>'], ['li', 'z3']]);
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'eine Ueberschrift zaehlt nicht als Zutat');
+  });
+  await withRecipes({ recipes: [recipeRow(12, 'Kuchen', { ingredients: lines([null, null]) })] }, ({ pane }) => {
+    assert.deepEqual(list(pane()), [['li', 'z1'], ['li', 'z2']]);
+    assert.equal(pane().querySelector('h4'), null);
+  });
+});
+
 // ── Zubereitung (#1751) ─────────────────────────────────────────────────────
 
 test('#1751: die Zubereitung steht als eigener Abschnitt direkt unter den Zutaten; leer gibt es keinen', async () => {
