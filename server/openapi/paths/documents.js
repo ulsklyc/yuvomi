@@ -385,7 +385,7 @@ function documentsListPaths() {
           name: text('The document name.'),
           original_name: text('The file name of the upload.'),
           description: optionalText('Free text.'),
-          content_data: { type: 'string', description: 'The file as a base64 data URL (`data:<type>;base64,...`). Its grammar, type, size and signature are the route\'s checks, with their own `reason`.' },
+          content_data: { type: 'string', description: 'The file as a base64 data URL (`data:<type>;base64,...`). Accepted: PDF, PNG, JPEG, WebP, plain text, CSV, Word, Excel and OpenDocument (ODT, ODS, ODP). A generic type (`application/octet-stream`, `application/zip` or none) is read as OpenDocument when `original_name` ends in `.odt`, `.ods` or `.odp`. Its grammar, type, size and signature are the route\'s checks, with their own `reason`.' },
           category: { ...CATEGORY, default: 'other', description: 'Without it `other`. Up to v2.93 an unknown value became `other` silently; it is a 400 now.' },
           visibility: { ...VISIBILITY, default: 'family', description: 'Without it `family`. Up to v2.93 an unknown value became `family` - visible to the whole household - silently; it is a 400 now.' },
           status: { ...STATUS, description: 'Not read on upload: a new document is `active`.' },

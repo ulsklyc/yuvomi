@@ -135,7 +135,7 @@ dialog.modal-overlay::backdrop {
 
 /* DAS FORMULAR IN DER DETAILSPALTE (Critique R19). Ab der Split-Schwelle legt
  * sich der Bearbeiten-Dialog deckungsgleich auf die Detailspalte
- * (components/modal.js, dockNextModal): dieselbe Flaeche, derselbe Radius,
+ * (components/modal/, dockNextModal): dieselbe Flaeche, derselbe Radius,
  * derselbe leise Schatten wie `.split-view__detail`, und als Grund nur ein
  * Hauch (siehe unten) - man bearbeitet, wo man liest. Es bleibt der Dialog (Fokus, Escape,
  * Ungespeichert-Frage, History-Marker); ein Klick daneben schliesst ihn wie
@@ -1393,7 +1393,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
  * und verschwand dann hart. glass.css nimmt seine Einfahrt inzwischen selbst
  * zurueck (`:not(.modal-panel--closing)`), und diese Regel gewinnt zusaetzlich
  * aus eigener Kraft - ein Ausgang, der an der Ladereihenfolge haengt, ist
- * keiner. Guard: test-motion.js rechnet die Kaskade fuer beide Breiten nach.
+ * keiner. Guard: test:motion-computed rechnet die Kaskade fuer beide Breiten nach.
  *
  * Mobil faellt das Blatt 24px (derselbe Hub wie die Einfahrt) und blendet aus.
  * Nach einer Wischgeste startet es dort, wohin der Finger es gezogen hat: der

@@ -56,6 +56,13 @@ const birthdayInputProperties = {
     ],
     description: 'Links the birthday to a contact of the household (Critique R22, D7), or null (or "") to unlink it. Linking needs read access to the `contacts` module as well (for API tokens `contacts:read`), otherwise 403. A contact can carry one `birthday` (a second one is refused with 409), while non-birthday kinds may share a contact. Birthdays of household members cannot be linked or change kind. Linking does not copy or follow the contact\'s date. Omitted on update, the link stays; the value already stored is accepted unchanged.',
   },
+  person_ids: {
+    anyOf: [
+      { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1 } },
+      { type: 'null' },
+    ],
+    description: 'Household member user IDs this birthday matters to (#2233). Filter, not visibility: every birthday stays visible to everyone, and an empty list means everyone. Also mirrored to the synced calendar event assignees (being named gives no right to change that event; saving it in the calendar passes its creator\'s reminder on to its assignees). Omitted on update, the stored selection stays; null or [] clears it. Already stored non-members stay valid.',
+  },
 };
 
 const birthdayUpdateProperties = {

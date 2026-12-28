@@ -1018,6 +1018,8 @@
         "cook_user_id": null,
         "cook_name": null,
         "cook_color": null,
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": null,
         "recipe_has_own_image": 0
       },
@@ -1030,6 +1032,8 @@
         "cook_user_id": 2,
         "cook_name": "member",
         "cook_color": "#059669",
+        "start_time": null,
+        "duration_minutes": null,
         "recipe_has_image": 0,
         "recipe_has_own_image": 0
       }

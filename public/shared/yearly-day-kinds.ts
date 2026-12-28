@@ -55,7 +55,6 @@ function yearlyDayIcon(kind: unknown): string {
 export {
   YEARLY_DAY_KINDS,
   isBirthdayKind,
-  isYearlyDayKind,
   normalizeYearlyDayKind,
   yearlyDayIcon,
   yearlyDayYearsForDate,

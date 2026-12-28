@@ -1,7 +1,7 @@
 /**
  * Test: Anniversaries and other yearly days in Birthdays (#3789)
  * Covers:
- * - Migration 0307 upgrade safety on populated DBs (existing birthdays -> 'birthday',
+ * - Migration 0326 upgrade safety on populated DBs (existing birthdays -> 'birthday',
  *   unique contact link applies to kind='birthday' only)
  * - CRUD validation for kind ('birthday', 'anniversary', 'memorial', 'other')
  * - With/without contact (including a contact that already has a birthday)
@@ -91,12 +91,12 @@ async function api(method, path, body, as = actor) {
 
 const CONGRATS_RE = /happy birthday|congratulat|glückwunsch|alles gute|herzlichen|feiert/i;
 
-test('migration 0307 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
+test('migration 0326 upgrades populated DB, defaults existing birthdays to birthday, and scopes contact uniqueness to birthdays', () => {
   const mem = new Database(':memory:');
   try {
-    const before306 = MIGRATIONS.filter((m) => m.version < 307);
-    const upTo306 = MIGRATIONS.filter((m) => m.version <= 307);
-    assert.ok(upTo306.length > before306.length, 'migration 0307 must exist');
+    const before306 = MIGRATIONS.filter((m) => m.version < 326);
+    const upTo306 = MIGRATIONS.filter((m) => m.version <= 326);
+    assert.ok(upTo306.length > before306.length, 'migration 0326 must exist');
 
     migrate(mem, before306);
     const uid = Number(mem.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'member')").run().lastInsertRowid);
@@ -245,6 +245,21 @@ test('POST /birthdays creates anniversary, memorial, and other yearly days with 
   assert.doesNotMatch(ics, /Wedding with Sam \(\d+ years?\)/);
   assert.match(ics, /UID:memorial-/);
   assert.match(ics, /RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1/);
+});
+
+test('a yearly day names the people it matters to, and changing the kind keeps them', async () => {
+  const me = Number(db.prepare('SELECT id FROM users ORDER BY id LIMIT 1').get().id);
+  const made = await api('POST', '/birthdays', { name: 'Day we moved in', kind: 'other', birth_date: '2019-03-01', person_ids: [me] });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual([made.body.data.kind, made.body.data.person_ids], ['other', [me]]);
+  const assigned = () => db.prepare('SELECT user_id FROM event_assignments WHERE event_id = (SELECT calendar_event_id FROM birthdays WHERE id = ?)').all(made.body.data.id).map((/** @type {any} */ r) => r.user_id);
+  assert.deepEqual(assigned(), [me]);
+  const changed = await api('PUT', `/birthdays/${made.body.data.id}`, { kind: 'memorial' });
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.deepEqual([changed.body.data.kind, changed.body.data.person_ids], ['memorial', [me]]);
+  assert.deepEqual(assigned(), [me]);
+  const unknown = await api('PUT', `/birthdays/${made.body.data.id}`, { kind: 'party' });
+  assert.deepEqual([unknown.status, unknown.body.reason], [400, 'validation']);
 });
 
 test('non-birthday yearly day does not mark contact as having a birthday, follow birth date, or block import', async () => {

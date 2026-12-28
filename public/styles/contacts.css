@@ -164,8 +164,8 @@
  * die auch die naechste Bildliste haben wird, keine Eigenheit der Kontakte. */
 
 /* Den Hover-Ton der Zeile setzt glass.css (`.contacts-page .contact-item:hover`).
- * Eine eigene `.contact-item:hover`-Regel stand hier und verlor immer
- * gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
+ * Hier steht keine eigene `.contact-item:hover`: aus `@layer pages` gewaenne
+ * sie gegen die dort in `@layer components`, trotz geringerer Spezifitaet. */
 
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). 500 Kontakte sind 22.000
@@ -747,6 +747,17 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Mit Kopierknopf bricht die Adresse in sich um, nicht der Knopf in eine
+   eigene Zeile (#2535). */
+.contact-detail__value:has(> .row-action) {
+  flex-wrap: nowrap;
+}
+
+.contact-detail__value:has(> .row-action) > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Volle Zeilenhöhe als Trefferfläche: Auf dem Smartphone steht hier die

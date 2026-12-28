@@ -232,9 +232,10 @@ test('Verlauf: Zahlung traegt ihren Stand, can_reverse folgt der Regel je Betrac
   const offen = await fuer(CR, s3);
   assert.deepEqual(
     { ...offen },
-    { id: s3, payer_id: CR.id, payer_name: 'Clara', payee_id: OWN.id, payee_name: 'Olivia', amount_minor: 250, amount: '2.50', currency: 'EUR', reversed_at: null, can_reverse: true },
+    { id: s3, payer_id: CR.id, payer_name: 'Clara', payee_id: OWN.id, payee_name: 'Olivia', amount_minor: 250, amount: '2.50', currency: 'EUR', reversed_at: null, can_reverse: true, can_add_income: true },
   );
-  assert.equal((await fuer(OTH, s3)).can_reverse, false, 'fremdes Mitglied');
+  const fremd = await fuer(OTH, s3);
+  assert.deepEqual([fremd.can_reverse, fremd.can_add_income], [false, false], 'fremdes Mitglied');
   assert.equal((await fuer(MGR, s3)).can_reverse, true, 'Verwalter');
 
   const storniert = await fuer(OWN, S1);

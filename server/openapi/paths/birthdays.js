@@ -16,7 +16,7 @@ function withBadRequest(status, description, extra = {}) {
 export function birthdaysPaths() {
   return withCaseReasons('birthdays', CASE_REASONS, {
     '/api/v1/birthdays': {
-      get: op({ summary: 'List birthdays and other yearly days', tag: 'Birthdays', description: 'Each entry carries `kind` (`birthday`, `anniversary`, `memorial` or `other`) and `date_follows_contact` (0 or 1): 1 while the date of an imported birthday is taken over from its contact.' }),
+      get: op({ summary: 'List birthdays and other yearly days', tag: 'Birthdays', description: 'Each entry carries `kind` (`birthday`, `anniversary`, `memorial` or `other`) and `date_follows_contact` (0 or 1): 1 while the date of an imported birthday is taken over from its contact. It also carries `people` (array of `{ id, display_name, color, avatar_data }`) and `person_ids` naming the household members this day matters to (#2233); empty means everyone.' }),
       post: op({
         summary: 'Create birthday or yearly day',
         description: 'Optional `kind` selects `birthday` (default), `anniversary`, `memorial` or `other` (#3789). Optional `name_day` uses `MM-DD` (birthdays only) and creates a separate yearly calendar occurrence using the same `reminder_offset`. An invalid name, kind, date, photo or reminder field is refused with 400 and nothing is stored. The answer carries `date_follows_contact: 0`: only the import makes a date follow its contact.',
@@ -106,10 +106,11 @@ const BIRTHDAY_GONE = '`birthdays_birthday_not_found` (404, the birthday does no
 const NOT_OWNER = '`not_owner` (403, without the `calendar_edit_others` capability only birthdays you created and your own can be changed or deleted)';
 // D7 (Critique R22): POST und PUT verknuepfen per `contact_id`.
 const CONTACT_LINK = '`birthdays_contact_linked` (409, the contact is already linked to another birthday), `birthdays_selected_contact_not_found` (400, no such contact)';
+const PERSON_REFUSALS = '`birthday_person_not_found` (400, no such user), `birthday_person_not_member` (400, newly named user is not a household member)';
 const CONTACTS_READ_REQUIRED = '`cross_module_access` (403, importing birthdays reads contacts and needs read access to them - for API tokens a `contacts:read` scope)';
 const CASE_REASONS = {
-  '/api/v1/birthdays': { post: CONTACT_LINK },
-  '/api/v1/birthdays/{id}': { put: `${BIRTHDAY_GONE}, ${CONTACT_LINK}, ${NOT_OWNER}`, delete: `${BIRTHDAY_GONE}, ${NOT_OWNER}` },
+  '/api/v1/birthdays': { post: `${CONTACT_LINK}, ${PERSON_REFUSALS}` },
+  '/api/v1/birthdays/{id}': { put: `${BIRTHDAY_GONE}, ${CONTACT_LINK}, ${NOT_OWNER}, ${PERSON_REFUSALS}`, delete: `${BIRTHDAY_GONE}, ${NOT_OWNER}` },
   '/api/v1/birthdays/import/candidates': { get: CONTACTS_READ_REQUIRED },
   '/api/v1/birthdays/import': { post: CONTACTS_READ_REQUIRED },
 };

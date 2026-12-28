@@ -44,7 +44,7 @@ const NO_DIALOG = { overlays: 0, manager: false, form: false, title: null };
 const MODULE = '/components/quick-links-manager.js';
 const API = '/api.js';
 const I18N = '/i18n.js';
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.js';
 
 /** @typedef {import('puppeteer').Page} Page */
 /** @typedef {import('puppeteer').HTTPRequest} HTTPRequest */

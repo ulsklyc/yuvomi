@@ -114,8 +114,8 @@ export function birthdaysOverviewSlice(
      * question, two answers.
      *
      * The cut at THREE days is the same as in the browser
-     * (`BIRTHDAY_BADGE_DAYS` in public/utils/nav-badges.ts); a guard in
-     * test:frontend-audit holds both together. */
+     * (`BIRTHDAY_BADGE_DAYS` in public/utils/nav-badges.ts);
+     * test:notes-birthdays-slices holds both together. */
     const birthdaySoonCount = hydrated.filter((b) => (b.days_until ?? 9999) <= 3).length;
 
     const birthdays = hydrated

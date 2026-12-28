@@ -1,11 +1,11 @@
 /**
  * Module: the read view as a sheet (phase 4, R3, lit-html)
  * Purpose: opens the view as a dialog, with edit as the main action in its footer.
- * Dependencies: /components/modal.js, ./rows.ts, ./footer.ts, ./form-switch.ts, ./state.ts
+ * Dependencies: /components/modal/index.ts, ./rows.ts, ./footer.ts, ./form-switch.ts, ./state.ts
  */
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { mountFooter, updateHeaderAction } from '/components/modal/footer.ts';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { detailFooterEl, withPrimaryEdit } from './footer.ts';

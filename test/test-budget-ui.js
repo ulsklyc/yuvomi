@@ -3461,7 +3461,7 @@ test('Statistik: das Ziel steht als Text, und seine Marke klemmt nicht an der Ka
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Weg der Seite, der nach einer Anfrage
 // schliesst, reicht den VOR der Anfrage gemerkten Kontext hinein. Gefahren wird
 // je Weg der echte Handler an einem Attrappen-Panel; die schreibende Anfrage

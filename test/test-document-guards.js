@@ -343,7 +343,7 @@ test('save confirmations preserve the same editor across repeated gates and keep
   const page = await openPage(harness, { device: 'desktop', locale: 'de' });
   try {
     await page.evaluate(async () => {
-      const modal = await import('/components/modal.js');
+      const modal = await import('/components/modal/index.js');
       let closeCount = 0;
       modal.openModal({
         title: 'Unsaved editor',
@@ -493,7 +493,7 @@ test('der verspaetete Erstfokus nimmt dem fortgesetzten Speichern-Tor den Fokus 
   const page = await openPage(harness, { device: 'desktop', locale: 'de' });
   try {
     const openSlow = (title) => page.evaluate(async (modalTitle) => {
-      const modal = await import('/components/modal.js');
+      const modal = await import('/components/modal/index.js');
       const origSetTimeout = window.setTimeout;
       window.setTimeout = (fn, ms, ...rest) => origSetTimeout(fn, ms === 50 ? 1500 : ms, ...rest);
       try {
@@ -5310,7 +5310,7 @@ test('Sonde 22 - Anlegen einer Kategorie blockiert Speichern und beruehrt keinen
       return (await api.get('/notes/categories')).data.some((category) => category.name === name);
     }, failedCategory), false);
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
 
@@ -5330,7 +5330,7 @@ test('Sonde 22 - Anlegen einer Kategorie blockiert Speichern und beruehrt keinen
     await page.click('#note-category-create');
     await heldRequest.seen;
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await openReadyNoteModal(page);
@@ -5483,7 +5483,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     assert.equal(savedPost?.content, successContent);
 
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await page.waitForFunction(() => !document.querySelector('.note-modal'));
@@ -5540,7 +5540,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     assert.equal(afterRejectedPut?.content, 'Original PUT fixture content.');
 
     await page.evaluate(async () => {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     });
     await page.waitForFunction(() => !document.querySelector('.note-modal'));
@@ -5626,7 +5626,7 @@ test('Sonde 23 - spaete Notizantworten respektieren Ersatz- und Bestaetigungsdia
     }
     try {
       await page.evaluate(async () => {
-        const { closeModal } = await import('/components/modal.js');
+        const { closeModal } = await import('/components/modal/index.js');
         await closeModal({ force: true });
       });
     } catch (err) {
@@ -5751,7 +5751,7 @@ test('Sonde 24 - spaeter Umbenennungskonflikt ersetzt keinen neuen Notizeditor',
     }
     try {
       await page.evaluate(async () => {
-        const { closeModal } = await import('/components/modal.js');
+        const { closeModal } = await import('/components/modal/index.js');
         await closeModal({ force: true });
       });
     } catch (err) {
