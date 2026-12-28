@@ -135,10 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
-- **Browsing writes far less to the disk.** Every request of a signed-in browser, static files
-  included, wrote its session to the database again. The expiry is now written at most once a
-  minute per session, which spares SD cards; a session can end up to one minute earlier after its
-  90 idle days.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
