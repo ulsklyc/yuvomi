@@ -629,7 +629,7 @@
  * positionPopover in detail-view/popover.ts), kuerzer als die Einfahrt und ohne noch
  * einen Zeiger zu nehmen. close.ts nimmt den Knoten danach aus dem Baum.
  * ZWEI KLASSEN IM SELEKTOR: der Ausgang muss die Einfahrt schlagen, gleich wo
- * er steht (test:motion, Guard 1). */
+ * er steht (test:motion-computed). */
 @keyframes detail-popover-out {
   to { opacity: 0; transform: scale(0.96); }
 }

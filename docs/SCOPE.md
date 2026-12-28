@@ -203,7 +203,7 @@ deletions cannot be learned at all. Tracked as #1002.
   statement about their own thing and not a fact about a product, and so are a daily target
   per person and a meal somebody logs. Those are agreed and ticketed (#1326 to #1329): the
   daily target and the logged intake shipped in v2.69.0 (#1326), the values per portion on a
-  recipe are built (#1327) and a recipe mirrored from Mealie brings its own (#1329), #1328 is
+  recipe are built (#1327) and a recipe mirrored from Mealie brings its own (#1329); #1328 is
   not yet built. They carry a fixed set of eight values: the seven the EU requires on a
   package, plus fibre. What stays declined is the step
   between them, deriving a total from what the ingredients *are*, which is the catalogue
