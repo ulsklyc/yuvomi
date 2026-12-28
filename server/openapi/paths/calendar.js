@@ -123,8 +123,8 @@ const UNREADABLE_INPUT = ' An assignee id without an account is rejected with 40
 const END_BEFORE_START_INPUT = ' An `end_datetime` before `start_datetime` is rejected with 400 '
   + '(`end_datetime: the end cannot be before the start.`, `reason: calendar_end_before_start`) for both timed and all-day events; '
   + 'values with `Z` or an offset are compared in the household time zone, and for all-day events only the date counts. '
-  + 'An omitted or null end and an end equal to the start are accepted. PUT checks the effective resulting pair whenever '
-  + '`start_datetime`, `end_datetime` or `all_day` is sent, so existing inverted rows stay editable on unrelated fields.';
+  + 'An omitted or null end and an end equal to the start are accepted. PUT checks the resulting pair only when '
+  + 'the request changes the start, the end or `all_day`, so an event already stored that way stays editable.';
 const SERIES_END_INPUT = ' A `recurrence_rule` whose `UNTIL` day lies before the start day is rejected with 400 '
   + '(`recurrence_rule: the series ends before the start date.`, `reason: calendar_series_ends_before_start`); an `UNTIL` on the start day is a series with one '
   + 'occurrence and is accepted. PUT checks this only when the request changes the rule or the start day, so an '

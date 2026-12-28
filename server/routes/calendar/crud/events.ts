@@ -808,11 +808,15 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const fields: any = eventUpdateFields(req, row, input.vAttachment);
   if ('refuse' in fields) return fields;
   const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
-  const effectiveAllDay = all_day !== undefined ? Boolean(all_day) : Boolean(row.all_day);
   const effectiveStart = start_datetime !== undefined ? start_datetime : row.start_datetime;
   const effectiveEnd = end_datetime !== undefined ? (end_datetime || null) : row.end_datetime;
-  const rangeTouched = start_datetime !== undefined || end_datetime !== undefined || all_day !== undefined;
-  if (rangeTouched && eventEndBeforeStart(effectiveStart, effectiveEnd, effectiveAllDay, zoneOpts.zone)) {
+  // Compared by value, not by what was sent: a client that sends the whole event back must still
+  // be able to rename one that was stored with its end before its start.
+  const moment = (value: string | null | undefined, allDay: boolean) => comparableEventTime(value, allDay, zoneOpts.zone);
+  const rangeChanged = zoneOpts.allDay !== Boolean(row.all_day)
+    || moment(effectiveStart, zoneOpts.allDay) !== moment(row.start_datetime, zoneOpts.allDay)
+    || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
+  if (rangeChanged && eventEndBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
     return refuse(sendEndBeforeStart);
   }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(

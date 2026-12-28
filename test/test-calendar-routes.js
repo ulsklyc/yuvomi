@@ -7170,6 +7170,12 @@ test('#4021: POST and PUT reject end_datetime before start_datetime', async () =
     });
     // Title-only edit on an already-inverted row stays allowed (like #1607 series check).
     assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { title: 'EBS-legacy-timed-renamed' })).status, 200);
+    // A client that sends the whole event back changes no time either.
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, {
+      title: 'EBS-legacy-timed-same', start_datetime: '2042-03-10T15:00', end_datetime: '2042-03-10T14:00', all_day: false,
+    })).status, 200);
+    // A pair that is still inverted after a change is refused.
+    assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { end_datetime: '2042-03-10T14:30' })).body.reason, 'calendar_end_before_start');
     // Toggling to all_day=true compares date-only -> valid.
     assert.equal((await send('PUT', `/${legacyTimedSameDay}`, { all_day: true })).status, 200);
 
