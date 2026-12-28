@@ -8,11 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **A pantry item can carry a purchase date, and the list says how long ago it was bought**
-  (#2883). Items booked in from a shopping list get the day they were ticked off. Adding to stock
-  that is still there keeps the older date, and stock without a date stays without one, so old food
-  never looks fresh; an empty item takes the new date. Existing items have no date. `POST`, `PUT`
-  and `PATCH /api/v1/pantry` accept `purchased_on`; left out, the stored date stays.
 - **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
   turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
   large page titles and the tab bar keep their size), on every device where you are signed in,
