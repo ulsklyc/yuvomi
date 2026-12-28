@@ -34,7 +34,7 @@ const IMAGE_PATHS = [
   // Kontaktfotos (#2128): jede Zeile der Liste laedt eins, `loading=lazy`.
   '/api/v1/contacts/1/photo',
   // Dokumentenkacheln (#2061, Paperless und Google Drive).
-  '/api/v1/documents/1/thumbnail?v=2026-12-01T00%3A00%3A00Z',
+  '/api/v1/documents/1/thumbnail',
 ];
 
 /** `count` Abrufe in Wellen zu 50, Statuscodes in Reihenfolge. */

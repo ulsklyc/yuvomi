@@ -12,8 +12,7 @@
  *        laege unverschluesselt auf dem Geraet und ueberlebte die Abmeldung.
  *        Deshalb: eine Map, die mit dem Seiten-Signal faellt, und jeder Abruf
  *        mit `cache: 'no-store'` - so legt auch der HTTP-Cache des Browsers
- *        keine Kopie auf die Platte (die Vorschau-Route selbst antwortet mit
- *        `private, max-age=300`, das gilt fuer den Viewer, nicht fuer die Liste).
+ *        keine Kopie auf die Platte (beide Routen antworten selbst mit `no-store`).
  *        Der Service Worker reicht `/api/v1/documents` ohnehin nur durch
  *        (API_CACHE_WHITELIST in sw.js; Guard in test-documents-ux.js).
  *

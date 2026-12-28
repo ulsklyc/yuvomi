@@ -61,9 +61,9 @@ function docSupportsThumbnail(doc: FamilyDocument): boolean {
 
 // Icon-Slot einer Karte: Kategorie-Glyph, plus (bei Thumbnail-Support) ein Bild,
 // das nach erfolgreichem Laden das Glyph ersetzt. Schlägt das Laden fehl, bleibt
-// das Glyph stehen (Fallback auf die bisherige Darstellung). Lokale Bilder und
-// PDFs (lokal oder in Drive) bringen ihr Bild erst mit wireLocalThumbs() - hier steht nur die Glyphe,
-// die es verdecken kann.
+// das Glyph stehen (Fallback auf die bisherige Darstellung). Bilder und
+// PDFs (lokal oder in Drive) bringen ihr Bild erst mit wireLocalThumbs() - hier
+// steht nur die Glyphe, die es verdecken kann.
 function renderDocIconSlot(doc: FamilyDocument): Markup {
   const icon = html`<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
   const dms = docSupportsThumbnail(doc);
