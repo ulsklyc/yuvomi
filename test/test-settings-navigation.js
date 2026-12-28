@@ -2544,6 +2544,7 @@ test('module switches are saved one after another, each with its own change; a r
       assert.deepEqual(puts[3].sent, ['meals', 'notes']);
       await puts[3].answer(true);
       sheet.agrees('refused, saved, refused, saved');
+      assert.equal(api.asked.filter((path) => path === '/preferences').length, 1, 'nothing is loaded again');
       await sheet.flip('health');
       assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
       // Another device switched the contacts off: also the refused one after it shows that.
@@ -2627,6 +2628,10 @@ test('module switches are saved one after another, each with its own change; a r
       context.mock.timers.tick(8000);
       await puts[3].answer(true);
       sheet.agrees('late and alone');
+      const asked = api.asked.length;
+      await sheet.flip('meals');
+      await puts[4].answer(true);
+      assert.deepEqual(api.asked.slice(asked), ['PUT /preferences'], 'every save was answered: nothing to ask first');
       context.mock.timers.reset();
     });
   } finally {
