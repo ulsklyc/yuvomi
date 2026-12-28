@@ -1239,15 +1239,18 @@ router.put('/:id', validateRequest(), (req, res) => updateSubscription(req, res)
  * @param {any} res
  * @param {any} [rate]  the rate a move to another currency needs
  * @param {number} [attempt]
- * @param {string|null} [dueBefore]  the due date before the wait for that rate
+ * @param {any} [before]  the row before the wait for that rate
  * @returns {Promise<any>}
  */
-async function updateSubscription(req, res, rate = null, attempt = 0, dueBefore = null) {
+async function updateSubscription(req, res, rate = null, attempt = 0, before = null) {
   try {
     const id = pathId(req);
     const current = loadSubscription(id);
     if (!current) return subscriptionGone(res);
     if (!mayEditSub(req, current)) return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
+    // Changed while this waited for the rate (paid, paused, made private): that is
+    // newer than the form, which sends every field. The account is what waited.
+    if (before) for (const key of Object.keys(req.body)) if (key !== 'account_id' && current[key] !== before[key]) delete req.body[key];
     const validated = validatePayload(req.body, { partial: true });
     if (validated.errors.length) return res.status(400).json(problemBody(validated.errors));
     const value = (key, fallback) => req.body[key] === undefined ? fallback : req.body[key];
@@ -1259,12 +1262,8 @@ async function updateSubscription(req, res, rate = null, attempt = 0, dueBefore 
     // konsequent auf null gesetzt, damit ein Moduswechsel keine Altwerte mitschleppt.
     const nextEnabled = value('enabled', Boolean(current.enabled)) ? 1 : 0;
     const autoRenew = value('auto_renew', Boolean(current.auto_renew)) ? 1 : 0;
-    // Paid while this waited for the rate: the form still carries the date from
-    // before, and writing it would open the paid day again.
-    const sentDate = dueBefore && req.body.next_payment_date === dueBefore
-      ? current.next_payment_date : value('next_payment_date', current.next_payment_date);
     const nextPaymentDate = firstPayment(current, {
-      enabled: nextEnabled, autoRenew, date: sentDate,
+      enabled: nextEnabled, autoRenew, date: value('next_payment_date', current.next_payment_date),
       cycle: value('billing_cycle', current.billing_cycle), interval: validated.cycleInterval || current.cycle_interval,
     }, req.body.missed);
     const endType = req.body.end_type !== undefined ? req.body.end_type : current.end_type;
@@ -1289,14 +1288,15 @@ async function updateSubscription(req, res, rate = null, attempt = 0, dueBefore 
     // with its amount (#3867). Without a rate nothing is saved. The rate is an
     // await, so everything above is asked again after it.
     if (nextEnabled && current.budget_entry_id && account.value !== current.account_id) {
-      const target = account.value == null ? budgetCurrency() : budgetAccountCurrency(account.value);
+      const archived = account.value == null ? null : db.get().prepare('SELECT archived FROM budget_accounts WHERE id = ?').pluck().get(account.value);
+      const target = bookingCurrency({ account_id: account.value, account_archived: archived });
       if (target !== bookedCurrency(current)) {
         const next = {
           ...current, currency: validated.currency || current.currency, amount: Number(value('amount', current.amount)),
         };
         const amount = bookingAmount(next, target, rate);
         if (amount === undefined && attempt < RATE_ATTEMPTS) {
-          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1, dueBefore ?? current.next_payment_date);
+          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1, before ?? current);
         }
         if (amount == null) return noExchangeRate(res);
       }

@@ -662,3 +662,33 @@ test('#3867 a payment made while the rate is fetched is not set back by the date
   assert.equal(saved.body.data.next_payment_date, '2030-02-15');
   assert.deepEqual(entriesOfSubs().map((/** @type {any} */ e) => [e.date, e.amount, e.account_id]), [['2030-01-15', -10, null], ['2030-02-15', -20, usd]]);
 }));
+
+test('#3867 what somebody else changes while the rate is fetched is not reversed by the older form', () => rated(async () => {
+  const usd = await usdAccount();
+  for (const [change, expected] of /** @type {[Record<string, unknown>, Record<string, unknown>][]} */ ([
+    [{ enabled: false }, { enabled: 0 }],
+    [{ visibility: 'private' }, { visibility: 'private' }],
+    [{ notes: 'later' }, { notes: 'later' }],
+  ])) {
+    const created = await sub({ ...TEN, visibility: 'shared' });
+    let once = false;
+    subscriptions._setRatesForTest(async () => {
+      if (!once) { once = true; assert.equal((await call('PUT', `/subscriptions/${created.id}`, change)).status, 200); }
+      return { rates: RATES };
+    });
+    const saved = await call('PUT', `/subscriptions/${created.id}`, { ...ABO, ...TEN, enabled: true, visibility: 'shared', notes: '', name: 'Renamed', account_id: usd });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const stored = /** @type {Record<string, unknown>} */ (db.prepare('SELECT * FROM budget_subscriptions WHERE id = ?').get(created.id));
+    for (const [key, value] of Object.entries(expected)) assert.equal(stored[key], value, key);
+    assert.deepEqual([stored.name, stored.account_id], ['Renamed', usd]);
+  }
+}));
+
+test('#3867 an account archived since the form was opened needs no rate: it books without an account', () => rated(async () => {
+  const usd = await usdAccount();
+  const created = await sub({ ...TEN });
+  await call('PUT', `/accounts/${usd}`, { archived: true });
+  const saved = await call('PUT', `/subscriptions/${created.id}`, { account_id: usd });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(pair(money(created.budget_entry_id)), [-10, null]);
+}));
