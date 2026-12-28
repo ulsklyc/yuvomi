@@ -459,7 +459,7 @@ test('the TypeScript layer fixture gives exactly its three violations, none for 
   ]);
 });
 
-test('the fixture gives exactly its sixteen findings, and nothing for the allowed lines', () => {
+test('the fixture gives exactly its twenty findings, and nothing for the allowed lines', () => {
   const dir = tempDir('yuvomi-lint-fixture-');
   try {
     writeFileSync(join(dir, '.oxlintrc.json'), JSON.stringify(portableConfig()));
@@ -483,6 +483,10 @@ test('the fixture gives exactly its sixteen findings, and nothing for the allowe
       'tx.js:18 TX-MANUAL', // exec with a template literal (phase 2, F6b)
       'tx.js:19 TX-MANUAL', // prepare with a string literal (phase 2, F6b)
       'tx.js:20 TX-MANUAL', // prepare with a template literal (phase 2, F6b)
+      'tx.js:28 TX-ASYNC-FN', // an async declaration passed by name (#2686)
+      'tx.js:29 TX-ASYNC-FN', // an async function in a constant
+      'tx.js:30 TX-ASYNC-FN', // the same over a second name
+      'tx.js:31 TX-AWAIT-INSIDE', // a synchronous one with an await inside, by name
       'tx.js:7 TX-ASYNC-FN', // async transaction function
       'tx.js:9 TX-AWAIT-INSIDE', // await nested in a synchronous transaction body
     ]);

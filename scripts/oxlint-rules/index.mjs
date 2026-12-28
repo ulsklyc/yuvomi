@@ -22,6 +22,7 @@ import { sharedDom } from './shared-dom.mjs';
 import { moneyNumber } from './money-number.mjs';
 import { staggerHost } from './stagger-host.mjs';
 import { taskStatus } from './task-status.mjs';
+import { txAsyncFn, txAwaitInside } from './tx-body.mjs';
 
 /** @type {Record<string, { create: (context: any) => Record<string, (node: any) => void> | {} }>} */
 export const CODE_RULES = {
@@ -45,4 +46,6 @@ export const CODE_RULES = {
   'enter-ime': enterIme,
   'stagger-host': staggerHost,
   'money-number': moneyNumber,
+  'tx-async-fn': txAsyncFn,
+  'tx-await-inside': txAwaitInside,
 };
