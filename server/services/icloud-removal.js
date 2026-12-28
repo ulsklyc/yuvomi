@@ -20,6 +20,7 @@ import { withTx } from '../db/tx.ts';
 import { VISIBILITY_VALUES, visibleWhere } from '../authorize/index.ts';
 import * as outbound from './calendar-outbound/index.js';
 import { backToLocal } from './calendar-prune.js';
+import { withoutNamed } from './birthday-people.ts';
 import { setEventAssignments } from './event-assignments.ts';
 import { appleCredentials } from './apple-credentials.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
@@ -356,8 +357,11 @@ function followSeries(conn, series, { mayWidenAttachment }) {
   // Von weit nach eng geordnet. Hier wird geschrieben, wer es sehen soll,
   // nicht entschieden, wer es sehen darf.
   const level = (/** @type {any} */ row) => VISIBILITY_VALUES.indexOf(row.visibility);
-  const people = /** @type {any[]} */ (conn.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(series.id))
-    .map((row) => row.user_id);
+  // Ohne die, die nur ein Geburtstag nennt (#2233): am Vorkommen gäbe ihnen die Zuweisung ein Recht.
+  const people = withoutNamed(conn, series.id, /** @type {any[]} */ (
+    conn.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(series.id)
+  ).map((row) => row.user_id));
+  const primary = series.assigned_to == null ? null : (withoutNamed(conn, series.id, [series.assigned_to])[0] ?? people[0] ?? null);
   for (const row of occurrencesAnywhere(conn, series)) {
     const narrowed = !everyoneSees(conn, row.id);
     const chosen = !!row.user_modified && narrowed;
@@ -366,7 +370,7 @@ function followSeries(conn, series, { mayWidenAttachment }) {
     if (ownChoice || (open && !narrowed)) continue;
     conn.prepare('UPDATE calendar_events SET created_by = ? WHERE id = ?').run(series.created_by, row.id);
     conn.prepare('UPDATE calendar_events SET visibility = ?, assigned_to = ? WHERE id = ?')
-      .run(series.visibility, open ? row.assigned_to : series.assigned_to, row.id);
+      .run(series.visibility, open ? row.assigned_to : primary, row.id);
     if (!open) setEventAssignments(conn, row.id, people, { mayWidenAttachment, previous: { visibility: row.visibility } });
   }
 }

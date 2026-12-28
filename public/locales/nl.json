@@ -2088,6 +2088,9 @@
         "importSeparator": "Kolomscheidingsteken",
         "importTab": "Tab",
         "importRecognised": "Dit bestandsformaat wordt herkend. Controleer het voorbeeld en importeer.",
+        "importOwnExport": "Dit is een export uit Yuvomi, geen back-up. Handmatig ingevoerde boekingen worden een tweede keer toegevoegd.",
+        "importSign": "Gebruikelijk teken - {{column}}",
+        "importSignHint": "Zo staat een gewone boeking in deze kolom. Het andere teken telt als terugbetaling of storno.",
         "importMappingSave": "Toewijzing als bestand opslaan",
         "importMappingLoad": "Toewijzingsbestand laden",
         "importMappingInvalid": "Dit is geen toewijzingsbestand.",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "andere valuta dan de gekozen rekening of het budget",
         "importReasonDuplicate": "al geïmporteerd",
         "importTooLarge": "Het bestand is te groot. Eén import neemt hoogstens {{max}} rijen en 1 MB.",
+        "importRequestTooLarge": "De teksten in dit bestand zijn samen te lang voor één import. Splits het bestand en importeer de delen een voor een.",
         "importNoRows": "Geen rijen gevonden in dit bestand.",
         "importChooseFile": "Kies eerst een bestand.",
         "importNothing": "Geen enkele rij kan worden geïmporteerd.",
@@ -4139,7 +4143,12 @@
         "contactSuggestValue": "Een contact heeft dezelfde naam, maar is niet gekoppeld.",
         "linkContact": "Koppelen",
         "linkedToast": "Gekoppeld aan het contact.",
-        "errorContactLinked": "Dit contact is al gekoppeld aan een andere verjaardag."
+        "errorContactLinked": "Dit contact is al gekoppeld aan een andere verjaardag.",
+        "onlyMine": "Alleen van mij",
+        "onlyMineEmptyTitle": "Geen verjaardagen aan jou gekoppeld",
+        "onlyMineReset": "Alle verjaardagen tonen",
+        "peopleForLabel": "Belangrijk voor",
+        "peopleForHint": "Iedereen blijft het zien. Gebruikt om hier en in de agenda te filteren. Laat leeg voor iedereen."
     },
     "recipes": {
         "mealTypeNone": "Geen maaltijd",

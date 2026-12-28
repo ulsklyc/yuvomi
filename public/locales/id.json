@@ -2107,6 +2107,9 @@
         "importSeparator": "Pemisah kolom",
         "importTab": "Tab",
         "importRecognised": "Format file ini dikenali. Periksa pratinjau, lalu impor.",
+        "importOwnExport": "Ini adalah ekspor dari Yuvomi, bukan cadangan. Entri yang diketik manual akan ditambahkan untuk kedua kalinya.",
+        "importSign": "Tanda yang biasa - {{column}}",
+        "importSignHint": "Beginilah entri biasa ditulis di kolom ini. Tanda yang lain dihitung sebagai pengembalian dana atau pembatalan.",
         "importMappingSave": "Simpan pemetaan sebagai file",
         "importMappingLoad": "Muat file pemetaan",
         "importMappingInvalid": "Ini bukan file pemetaan.",
@@ -2124,6 +2127,7 @@
         "importReasonCurrency": "mata uang berbeda dari rekening yang dipilih atau anggaran",
         "importReasonDuplicate": "sudah diimpor",
         "importTooLarge": "File terlalu besar. Satu impor maksimal {{max}} baris dan 1 MB.",
+        "importRequestTooLarge": "Teks dalam file ini secara keseluruhan terlalu panjang untuk satu impor. Bagi file ini dan impor bagiannya satu per satu.",
         "importNoRows": "Tidak ada baris di file ini.",
         "importChooseFile": "Pilih file terlebih dahulu.",
         "importNothing": "Tidak ada baris yang dapat diimpor.",
@@ -4158,7 +4162,12 @@
         "contactSuggestValue": "Ada kontak dengan nama yang sama, tetapi belum ditautkan.",
         "linkContact": "Tautkan",
         "linkedToast": "Ditautkan ke kontak.",
-        "errorContactLinked": "Kontak ini sudah ditautkan ke ulang tahun lain."
+        "errorContactLinked": "Kontak ini sudah ditautkan ke ulang tahun lain.",
+        "onlyMine": "Hanya milik saya",
+        "onlyMineEmptyTitle": "Tidak ada ulang tahun yang ditandai untuk Anda",
+        "onlyMineReset": "Tampilkan semua ulang tahun",
+        "peopleForLabel": "Terkait dengan",
+        "peopleForHint": "Semua orang tetap melihatnya. Digunakan untuk filter di sini dan di kalender. Kosongkan untuk semua orang."
     },
     "recipes": {
         "mealTypeNone": "Tanpa waktu makan",

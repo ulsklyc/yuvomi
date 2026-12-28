@@ -2088,6 +2088,9 @@
         "importSeparator": "Separador de colunas",
         "importTab": "Tabulação",
         "importRecognised": "Este formato de arquivo é reconhecido. Confira a prévia e importe.",
+        "importOwnExport": "Isto é uma exportação do Yuvomi, não um backup. As entradas digitadas à mão serão adicionadas uma segunda vez.",
+        "importSign": "Sinal habitual - {{column}}",
+        "importSignHint": "É assim que uma entrada normal aparece nesta coluna. O outro sinal conta como reembolso ou estorno.",
         "importMappingSave": "Salvar o mapeamento como arquivo",
         "importMappingLoad": "Carregar arquivo de mapeamento",
         "importMappingInvalid": "Este não é um arquivo de mapeamento.",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "moeda diferente da conta escolhida ou do orçamento",
         "importReasonDuplicate": "já importado",
         "importTooLarge": "O arquivo é grande demais. Cada importação aceita no máximo {{max}} linhas e 1 MB.",
+        "importRequestTooLarge": "Os textos deste arquivo são, no total, longos demais para uma única importação. Divida o arquivo e importe as partes uma a uma.",
         "importNoRows": "Nenhuma linha encontrada neste arquivo.",
         "importChooseFile": "Escolha um arquivo primeiro.",
         "importNothing": "Nenhuma linha pode ser importada.",
@@ -4216,7 +4220,12 @@
         "contactSuggestValue": "Um contato tem o mesmo nome, mas não está vinculado.",
         "linkContact": "Vincular",
         "linkedToast": "Vinculado ao contato.",
-        "errorContactLinked": "Este contato já está vinculado a outro aniversário."
+        "errorContactLinked": "Este contato já está vinculado a outro aniversário.",
+        "onlyMine": "Só os meus",
+        "onlyMineEmptyTitle": "Nenhum aniversário associado a você",
+        "onlyMineReset": "Mostrar todos os aniversários",
+        "peopleForLabel": "Importa para",
+        "peopleForHint": "Todos continuam vendo. Usado para filtrar aqui e no calendário. Deixe em branco para todos."
     },
     "reminders": {
         "sectionTitle": "Lembrete",

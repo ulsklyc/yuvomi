@@ -2088,6 +2088,9 @@
         "importSeparator": "Separador de columnas",
         "importTab": "Tabulador",
         "importRecognised": "Este formato de archivo se reconoce. Revisa la vista previa e importa.",
+        "importOwnExport": "Esto es una exportación de Yuvomi, no una copia de seguridad. Las entradas introducidas a mano se añaden por segunda vez.",
+        "importSign": "Signo habitual - {{column}}",
+        "importSignHint": "Así aparece una entrada normal en esta columna. El otro signo cuenta como reembolso o anulación.",
         "importMappingSave": "Guardar la asignación como archivo",
         "importMappingLoad": "Cargar archivo de asignación",
         "importMappingInvalid": "Esto no es un archivo de asignación.",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "moneda distinta de la cuenta elegida o del presupuesto",
         "importReasonDuplicate": "ya importado",
         "importTooLarge": "El archivo es demasiado grande. Cada importación admite como máximo {{max}} filas y 1 MB.",
+        "importRequestTooLarge": "Los textos de este archivo son demasiado largos en conjunto para una sola importación. Divide el archivo e importa las partes una a una.",
         "importNoRows": "No se encontraron filas en este archivo.",
         "importChooseFile": "Primero elige un archivo.",
         "importNothing": "Ninguna fila se puede importar.",
@@ -4216,7 +4220,12 @@
         "contactSuggestValue": "Un contacto tiene el mismo nombre, pero no está vinculado.",
         "linkContact": "Vincular",
         "linkedToast": "Vinculado al contacto.",
-        "errorContactLinked": "Este contacto ya está vinculado a otro cumpleaños."
+        "errorContactLinked": "Este contacto ya está vinculado a otro cumpleaños.",
+        "onlyMine": "Solo los míos",
+        "onlyMineEmptyTitle": "No hay cumpleaños asignados a ti",
+        "onlyMineReset": "Mostrar todos los cumpleaños",
+        "peopleForLabel": "Le importa a",
+        "peopleForHint": "Todos siguen viéndolo. Sirve para filtrar aquí y en el calendario. Déjalo vacío para todos."
     },
     "reminders": {
         "sectionTitle": "Recordatorio",

@@ -2107,6 +2107,9 @@
         "importSeparator": "Panghiwalay ng column",
         "importTab": "Tab",
         "importRecognised": "Kilala ang format ng file na ito. Suriin ang preview, saka i-import.",
+        "importOwnExport": "Export ito mula sa Yuvomi, hindi backup. Madadagdag nang pangalawang beses ang mga entry na manu-manong inilagay.",
+        "importSign": "Karaniwang sign - {{column}}",
+        "importSignHint": "Ganito nakasulat ang karaniwang entry sa column na ito. Ang kabilang sign ay itinuturing na refund o reversal.",
         "importMappingSave": "I-save ang mapping bilang file",
         "importMappingLoad": "Mag-load ng mapping file",
         "importMappingInvalid": "Hindi ito mapping file.",
@@ -2124,6 +2127,7 @@
         "importReasonCurrency": "ibang currency kaysa sa napiling account o sa badyet",
         "importReasonDuplicate": "na-import na",
         "importTooLarge": "Masyadong malaki ang file. Hanggang {{max}} row at 1 MB lang ang isang import.",
+        "importRequestTooLarge": "Masyadong mahaba ang pinagsamang text sa file na ito para sa isang import. Hatiin ang file at i-import nang isa-isa ang mga bahagi.",
         "importNoRows": "Walang nakitang row sa file na ito.",
         "importChooseFile": "Pumili muna ng file.",
         "importNothing": "Walang row na maaaring i-import.",
@@ -4158,7 +4162,12 @@
         "contactSuggestValue": "May contact na kapareho ng pangalan pero hindi naka-link.",
         "linkContact": "I-link",
         "linkedToast": "Na-link sa contact.",
-        "errorContactLinked": "Naka-link na ang contact na ito sa ibang kaarawan."
+        "errorContactLinked": "Naka-link na ang contact na ito sa ibang kaarawan.",
+        "onlyMine": "Akin lang",
+        "onlyMineEmptyTitle": "Walang kaarawan na nakatalaga sa iyo",
+        "onlyMineReset": "Ipakita lahat ng kaarawan",
+        "peopleForLabel": "Mahalaga para kay",
+        "peopleForHint": "Nakikita pa rin ng lahat. Ginagamit sa pagsala rito at sa kalendaryo. Iwang walang laman para sa lahat."
     },
     "recipes": {
         "mealTypeNone": "Walang pagkain",

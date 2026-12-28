@@ -2088,6 +2088,9 @@
         "importSeparator": "欄位分隔符號",
         "importTab": "定位字元",
         "importRecognised": "已辨識此檔案格式。請檢查預覽後匯入。",
+        "importOwnExport": "這是 Yuvomi 的匯出檔，不是備份。手動輸入的項目會再新增一次。",
+        "importSign": "通常的正負號 - {{column}}",
+        "importSignHint": "這是此欄中一般項目的寫法。另一種正負號視為退款或沖銷。",
         "importMappingSave": "將欄位對應儲存為檔案",
         "importMappingLoad": "載入對應檔案",
         "importMappingInvalid": "這不是對應檔案。",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "幣別與所選帳戶或預算不同",
         "importReasonDuplicate": "已匯入過",
         "importTooLarge": "檔案過大。每次匯入最多 {{max}} 列與 1 MB。",
+        "importRequestTooLarge": "此檔案的文字總量過長，無法一次匯入。請分割檔案後逐一匯入。",
         "importNoRows": "此檔案中找不到任何列。",
         "importChooseFile": "請先選擇檔案。",
         "importNothing": "沒有可匯入的列。",
@@ -4216,7 +4220,12 @@
         "contactSuggestValue": "有一位同名聯絡人，但尚未連結。",
         "linkContact": "連結",
         "linkedToast": "已連結到聯絡人。",
-        "errorContactLinked": "這位聯絡人已連結到另一個生日。"
+        "errorContactLinked": "這位聯絡人已連結到另一個生日。",
+        "onlyMine": "只看我的",
+        "onlyMineEmptyTitle": "沒有指派給你的生日",
+        "onlyMineReset": "顯示所有生日",
+        "peopleForLabel": "關聯對象",
+        "peopleForHint": "所有人仍可看見。用於這裡與行事曆的篩選。留空代表所有人。"
     },
     "reminders": {
         "sectionTitle": "提醒",

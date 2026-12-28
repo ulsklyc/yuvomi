@@ -2088,6 +2088,9 @@
         "importSeparator": "Column separator",
         "importTab": "Tab",
         "importRecognised": "This file format is recognised. Check the preview, then import.",
+        "importOwnExport": "This is an export from Yuvomi, but not a backup. Entries typed by hand are added a second time.",
+        "importSign": "Usual sign - {{column}}",
+        "importSignHint": "How a normal entry is written in this column. The other sign counts as a refund or reversal.",
         "importMappingSave": "Save mapping as file",
         "importMappingLoad": "Load mapping file",
         "importMappingInvalid": "This is not a mapping file.",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "different currency than the chosen account or the budget",
         "importReasonDuplicate": "already imported",
         "importTooLarge": "The file is too large. One import takes at most {{max}} rows and 1 MB.",
+        "importRequestTooLarge": "The texts in this file are too long together for one import. Split the file and import the parts one by one.",
         "importNoRows": "No rows were found in this file.",
         "importChooseFile": "Choose a file first.",
         "importNothing": "No row can be imported.",
@@ -4139,7 +4143,12 @@
         "contactSuggestValue": "A contact has the same name but is not linked.",
         "linkContact": "Link",
         "linkedToast": "Linked to the contact.",
-        "errorContactLinked": "This contact is already linked to another birthday."
+        "errorContactLinked": "This contact is already linked to another birthday.",
+        "onlyMine": "Only mine",
+        "onlyMineEmptyTitle": "No birthdays assigned to you",
+        "onlyMineReset": "Show all birthdays",
+        "peopleForLabel": "Matters to",
+        "peopleForHint": "Everyone still sees it. Used for filtering here and in the calendar. Leave empty for everyone."
     },
     "recipes": {
         "mealTypeNone": "No meal",

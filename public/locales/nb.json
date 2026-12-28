@@ -2088,6 +2088,9 @@
         "importSeparator": "Kolonneskilletegn",
         "importTab": "Tabulator",
         "importRecognised": "Dette filformatet er kjent. Sjekk forhåndsvisningen og importer.",
+        "importOwnExport": "Dette er en eksport fra Yuvomi, ikke en sikkerhetskopi. Oppføringer som er skrevet inn for hånd, legges til en gang til.",
+        "importSign": "Vanlig fortegn - {{column}}",
+        "importSignHint": "Slik står en vanlig oppføring i denne kolonnen. Det andre fortegnet regnes som refusjon eller tilbakeføring.",
         "importMappingSave": "Lagre koblingen som fil",
         "importMappingLoad": "Last inn koblingsfil",
         "importMappingInvalid": "Dette er ikke en koblingsfil.",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "annen valuta enn den valgte kontoen eller budsjettet",
         "importReasonDuplicate": "allerede importert",
         "importTooLarge": "Filen er for stor. En import tar høyst {{max}} rader og 1 MB.",
+        "importRequestTooLarge": "Tekstene i denne filen er til sammen for lange for én import. Del opp filen og importer delene hver for seg.",
         "importNoRows": "Fant ingen rader i denne filen.",
         "importChooseFile": "Velg en fil først.",
         "importNothing": "Ingen rader kan importeres.",
@@ -4139,7 +4143,12 @@
         "contactSuggestValue": "En kontakt har samme navn, men er ikke koblet.",
         "linkContact": "Koble",
         "linkedToast": "Koblet til kontakten.",
-        "errorContactLinked": "Denne kontakten er allerede koblet til en annen bursdag."
+        "errorContactLinked": "Denne kontakten er allerede koblet til en annen bursdag.",
+        "onlyMine": "Bare mine",
+        "onlyMineEmptyTitle": "Ingen bursdager knyttet til deg",
+        "onlyMineReset": "Vis alle bursdager",
+        "peopleForLabel": "Gjelder",
+        "peopleForHint": "Alle ser den fortsatt. Brukes til filtrering her og i kalenderen. La stå tomt for alle."
     },
     "recipes": {
         "mealTypeNone": "Intet måltid",

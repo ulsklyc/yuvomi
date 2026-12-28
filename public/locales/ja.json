@@ -2088,6 +2088,9 @@
         "importSeparator": "列の区切り文字",
         "importTab": "タブ",
         "importRecognised": "このファイル形式は認識されています。プレビューを確認して取り込んでください。",
+        "importOwnExport": "これはYuvomiのエクスポートで、バックアップではありません。手入力した項目はもう一度追加されます。",
+        "importSign": "通常の符号 - {{column}}",
+        "importSignHint": "この列での通常の項目の書き方です。もう一方の符号は返金または取消として扱われます。",
         "importMappingSave": "対応付けをファイルに保存",
         "importMappingLoad": "対応付けファイルを読み込む",
         "importMappingInvalid": "これは対応付けファイルではありません。",
@@ -2105,6 +2108,7 @@
         "importReasonCurrency": "選択した口座または予算と通貨が異なります",
         "importReasonDuplicate": "取り込み済み",
         "importTooLarge": "ファイルが大きすぎます。1回の取り込みは最大{{max}}行、1MBまでです。",
+        "importRequestTooLarge": "このファイルのテキストは合計すると1回の取り込みには長すぎます。ファイルを分割し、1つずつ取り込んでください。",
         "importNoRows": "このファイルに行が見つかりません。",
         "importChooseFile": "先にファイルを選択してください。",
         "importNothing": "取り込める行がありません。",
@@ -4216,7 +4220,12 @@
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",
         "linkedToast": "連絡先とリンクしました。",
-        "errorContactLinked": "この連絡先はすでに別の誕生日とリンクされています。"
+        "errorContactLinked": "この連絡先はすでに別の誕生日とリンクされています。",
+        "onlyMine": "自分のみ",
+        "onlyMineEmptyTitle": "あなたに関連付けられた誕生日はありません",
+        "onlyMineReset": "すべての誕生日を表示",
+        "peopleForLabel": "対象の人",
+        "peopleForHint": "全員に引き続き表示されます。こことカレンダーの絞り込みに使います。全員の場合は空のままにしてください。"
     },
     "reminders": {
         "sectionTitle": "リマインダー",
