@@ -9,6 +9,9 @@
 
 type DateFormat = 'iso' | 'dmy' | 'mdy';
 type Decimal = '.' | ',';
+type Sign = 1 | -1;
+/** What the values of the picked amount columns tell, or the person says. */
+export type NotationField = 'decimal' | 'debitSign' | 'creditSign';
 export type Delimiter = ',' | ';' | '\t';
 
 export type ColumnRole = 'date' | 'amount' | 'debit' | 'credit' | 'title' | 'category' | 'currency';
@@ -33,6 +36,11 @@ export interface Mapping {
   currency: number | null;
   dateFormat: DateFormat | '';
   decimal: Decimal | '';
+  /** The sign a usual booking carries in that column; the other one is a reversal. */
+  debitSign: Sign | null;
+  creditSign: Sign | null;
+  /** Filled in without the file showing it (whole amounts, an empty column): not known to the next file. */
+  assumed: NotationField[];
   /** The columns whose values make an entry the same entry on the next import. */
   identity: number[];
 }
@@ -121,11 +129,14 @@ function closingQuote(source: string, from: number, delimiter: Delimiter): numbe
   return -1;
 }
 
+const endsEmpty = (cells: string[]) => !cells[cells.length - 1].trim();
+const holdsDate = (cells: string[]) => cells.some((c) => isDate(c.trim()));
+
 /** The column count most records share, among those with at least two. */
-function commonWidth(records: CsvRecord[]): { width: number; count: number } {
+function commonWidth(widths: number[]): { width: number; count: number } {
   const counts = new Map<number, number>();
-  for (const { cells } of records) {
-    if (cells.length > 1) counts.set(cells.length, (counts.get(cells.length) ?? 0) + 1);
+  for (const width of widths) {
+    if (width > 1) counts.set(width, (counts.get(width) ?? 0) + 1);
   }
   let best = { width: 0, count: 0 };
   for (const [width, count] of counts) {
@@ -137,11 +148,20 @@ function commonWidth(records: CsvRecord[]): { width: number; count: number } {
 export function detectDelimiter(text: string): Delimiter {
   let best: { delimiter: Delimiter; count: number; width: number } = { delimiter: ',', count: 0, width: 0 };
   for (const delimiter of DELIMITERS) {
-    const { width, count } = commonWidth(parseCsv(text, delimiter));
-    if (count > best.count || (count === best.count && width > best.width)) best = { delimiter, count, width };
+    const records = parseCsv(text, delimiter);
+    // Counted as they stand, and without the empty field some rows end in: split
+    // over two widths, the true separator would lose to the decimal comma.
+    for (const widths of [records.map((r) => r.cells.length), records.map((r) => r.cells.length - (endsEmpty(r.cells) ? 1 : 0))]) {
+      const { width, count } = commonWidth(widths);
+      if (count > best.count || (count === best.count && width > best.width)) best = { delimiter, count, width };
+    }
   }
   return best.delimiter;
 }
+
+/** Whether a record can be a header: it names columns. A subtotal has an amount, or one word alone. */
+const namesColumns = (cells: string[]) => !holdsDate(cells)
+  && cells.filter((c) => c.trim()).length > 1 && !cells.some((c) => bareNumber(c));
 
 /**
  * The header is the first record with the common column count, so the account
@@ -151,15 +171,16 @@ export function detectDelimiter(text: string): Delimiter {
  */
 export function readTable(text: string, delimiter: Delimiter = detectDelimiter(text)): CsvTable {
   const records = parseCsv(text, delimiter);
-  const { width } = commonWidth(records);
+  const { width } = commonWidth(records.map((r) => r.cells.length));
   let at = records.findIndex((r) => r.cells.length === width);
   if (at === -1) return { delimiter, header: [], rowWidth: 0, records: [] };
-  const holdsDate = (cells: string[]) => cells.some((c) => isDate(c.trim()));
-  const endsEmpty = (cells: string[]) => !cells[cells.length - 1].trim();
   const rowsEndEmpty = records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells));
+  // Bookings above the first usual row stay in, whatever their width and whatever stands
+  // between them (a subtotal): mapRows() reads or reports them.
+  for (let i = at; i >= 0 && !namesColumns(records[i].cells); i--) {
+    if (records[i].cells.length > 1 && holdsDate(records[i].cells)) at = i;
+  }
   let header = records[at].cells;
-  // Bookings above the first usual row stay in, whatever their width: mapRows() reads or reports them.
-  if (holdsDate(header)) while (at > 0 && records[at - 1].cells.length > 1 && holdsDate(records[at - 1].cells)) at -= 1;
   // Only a transaction can have its header above it; anything else there is preamble.
   const above = holdsDate(header) ? records[at - 1]?.cells : undefined;
   if (above?.length === width - 1 && rowsEndEmpty) {
@@ -172,9 +193,10 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const headerless = holdsDate(header);
   // The empty field after a last separator is no column when other bookings end without it.
   const someEndShort = rowsEndEmpty && records.some((r) => r.cells.length === width - 1 && holdsDate(r.cells));
+  const columns = someEndShort && (headerless || endsEmpty(header)) ? width - 1 : width;
   return {
     delimiter,
-    header: headerless ? Array(someEndShort ? width - 1 : width).fill('') : header.map((c) => c.trim()),
+    header: headerless ? Array(columns).fill('') : header.slice(0, columns).map((c) => c.trim()),
     rowWidth: width,
     records: records.slice(headerless ? at : at + 1),
   };
@@ -295,14 +317,15 @@ export const EXPORT_HEADER = ['Date', 'Title', 'Amount', 'Category', 'Subcategor
 const EXPORT_CURRENCY = EXPORT_HEADER.indexOf('Currency');
 
 /** Exports made before the currency column (#3785) lack only that last one. */
-function isOwnExport(header: string[]): boolean {
+export function isOwnExport(header: string[]): boolean {
   return [EXPORT_HEADER, EXPORT_HEADER.slice(0, EXPORT_CURRENCY)].some((own) => headerKey(header) === headerKey(own));
 }
 
 function emptyMapping(delimiter: Delimiter): Mapping {
   return {
     delimiter, date: null, amount: null, debit: null, credit: null, title: null,
-    category: null, subcategory: null, status: null, currency: null, dateFormat: '', decimal: '', identity: [],
+    category: null, subcategory: null, status: null, currency: null, dateFormat: '', decimal: '',
+    debitSign: null, creditSign: null, assumed: [], identity: [],
   };
 }
 
@@ -357,47 +380,66 @@ export function guessMapping(table: CsvTable): Mapping {
   return withGuessedNotation(table, mapping);
 }
 
-/** Fills date format, decimal separator and identity where they are still open. */
+/** One sign has to stand on this many times as many bookings as the other to be the usual one. */
+const CLEAR_MAJORITY = 3;
+
+/** The usual sign of a debit or credit column; null when both occur too often to tell. Rows without a date (a total) have no say. */
+function guessSign(table: CsvTable, m: Mapping, index: number): { sign: Sign | null; shown: boolean } {
+  let plus = 0;
+  let minus = 0;
+  for (const { cells } of table.records) {
+    const amount = bareNumber(cells[index] ?? '');
+    if (!amount || !/[1-9]/.test(amount.digits) || !isDate((cells[m.date ?? -1] ?? '').trim())) continue;
+    if (amount.negative) minus += 1; else plus += 1;
+  }
+  if (!plus && !minus) return { sign: 1, shown: false };
+  const clear = Math.max(plus, minus) >= CLEAR_MAJORITY * Math.min(plus, minus);
+  return { sign: clear ? (plus > minus ? 1 : -1) : null, shown: true };
+}
+
+/** Fills date format, decimal separator, signs and identity where they are still open. */
 function withGuessedNotation(table: CsvTable, mapping: Mapping): Mapping {
-  const next = { ...mapping };
+  const next = { ...mapping, assumed: [...mapping.assumed] };
+  const assume = (field: NotationField) => { if (!next.assumed.includes(field)) next.assumed.push(field); };
   if (!next.dateFormat && next.date !== null) next.dateFormat = guessDateFormat(column(table, next.date)) ?? '';
   if (!next.decimal) {
     const money = [next.amount, next.debit, next.credit].filter((c): c is number => c !== null);
-    if (money.length) next.decimal = guessDecimal(money.flatMap((c) => column(table, c))) ?? '';
+    const values = money.flatMap((c) => column(table, c));
+    if (money.length) next.decimal = guessDecimal(values) ?? '';
+    // "-3" and "-5" read the same either way, "-1.500" in the next file does not.
+    if (next.decimal && !values.some((v) => /[.,]/.test(bareNumber(v)?.digits ?? ''))) assume('decimal');
+  }
+  for (const role of ['debit', 'credit'] as const) {
+    const index = next[role];
+    if (index === null || next[`${role}Sign`]) continue;
+    const { sign, shown } = guessSign(table, next, index);
+    next[`${role}Sign`] = sign;
+    if (!shown) assume(`${role}Sign`);
   }
   if (!next.identity.length) next.identity = defaultIdentity(next);
   return next;
 }
 
 /** What still has to be chosen before rows can be read. */
-export function missingChoices(m: Mapping): Array<'date' | 'amount' | 'title' | 'dateFormat' | 'decimal' | 'identity'> {
+export function missingChoices(m: Mapping): Array<'date' | 'amount' | 'title' | 'dateFormat' | NotationField | 'identity'> {
   const missing: ReturnType<typeof missingChoices> = [];
   if (m.date === null) missing.push('date');
   if (m.amount === null && m.debit === null && m.credit === null) missing.push('amount');
   if (m.title === null) missing.push('title');
   if (!m.dateFormat) missing.push('dateFormat');
   if (!m.decimal) missing.push('decimal');
+  if (m.debit !== null && !m.debitSign) missing.push('debitSign');
+  if (m.credit !== null && !m.creditSign) missing.push('creditSign');
   if (!m.identity.length) missing.push('identity');
   return missing;
 }
 
 /**
  * A debit column takes money out and a credit column puts it in, whichever sign
- * the file writes there. The sign most of its bookings carry is the usual one; a
- * value with the other sign is a reversal and goes the other way. Rows without a
- * date (a total below the table) have no say.
+ * the file usually writes there; a value with the other sign is a reversal and
+ * goes the other way.
  */
-function columnSide(table: CsvTable, m: Mapping, index: number | null, side: 1 | -1): (cents: number) => number {
-  let balance = 0;
-  for (const { cells } of index === null ? [] : table.records) {
-    if (parseDate((cells[m.date ?? -1] ?? '').trim(), m.dateFormat as DateFormat)) balance += Math.sign(parseAmount(cells[index!] ?? '', m.decimal as Decimal) ?? 0);
-  }
-  const usual = balance < 0 ? -1 : 1;
-  // As many of one as of the other: amounts without a sign are the common way to write a column.
-  return (cents) => side * usual * cents;
-}
-
-function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, into: (cents: number) => number): number | null {
+function rowCents(cells: string[], m: Mapping): number | null {
   const decimal = m.decimal as Decimal;
   if (m.amount !== null) return parseAmount(cells[m.amount] ?? '', decimal);
   const side = (index: number | null) => {
@@ -408,27 +450,29 @@ function rowCents(cells: string[], m: Mapping, out: (cents: number) => number, i
   const credit = side(m.credit);
   if (debit === null || credit === null || (debit === undefined && credit === undefined)) return null;
   if (debit && credit) return null;
-  return debit ? out(debit) : into(credit ?? 0);
+  return debit ? -(m.debitSign ?? 1) * debit : (m.creditSign ?? 1) * (credit ?? 0);
 }
 
 /**
  * @param categoryKey  Resolves a value of the mapped category column to a
- *                     category key; null when there is no such category.
+ *                     category key, with the cents of the row; null when there is
+ *                     no such category.
  * @param currency     The one the entries will be in. An amount that names another
  *                     one, in its cell or its column, is not converted but reported.
  */
 export function mapRows(
   table: CsvTable,
   m: Mapping,
-  categoryKey: (value: string) => string | null,
+  categoryKey: (value: string, cents: number) => string | null,
   currency: string,
 ): { rows: ImportRow[]; failed: FailedRow[] } {
   const rows: ImportRow[] = [];
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
   const width = table.header.length;
-  const out = columnSide(table, m, m.debit, -1);
-  const into = columnSide(table, m, m.credit, 1);
+  // Is the last column filled on every usual row, a stray separator cannot have pushed an empty one past it.
+  const usual = table.records.filter((r) => r.cells.length === width && holdsDate(r.cells));
+  const lastFilled = usual.length > 0 && !usual.some((r) => endsEmpty(r.cells));
   for (const { line, cells } of table.records) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
@@ -437,18 +481,19 @@ export function mapRows(
     const title = description.slice(0, MAX_TITLE_LENGTH).trim();
     const fail = (problem: RowProblem) => failed.push({ line, problem, title });
 
-    // Longer than the header only as far as the file's rows usually are, and empty there.
+    // Longer than the header only as far as the file's rows usually are, or by one field, and empty there.
     const extra = cells.slice(width);
-    if (cells.length < width || (extra.length && (cells.length !== table.rowWidth || extra.some((c) => c.trim())))) { fail('columns'); continue; }
+    const fits = !extra.length || cells.length === table.rowWidth || (extra.length === 1 && lastFilled);
+    if (cells.length < width || !fits || extra.some((c) => c.trim())) { fail('columns'); continue; }
     const date = parseDate(text(m.date), m.dateFormat as DateFormat);
     if (!date) { fail('date'); continue; }
-    const cents = rowCents(cells, m, out, into);
+    const cents = rowCents(cells, m);
     if (cents === null) { fail('amount'); continue; }
     const named = [text(m.currency), ...[m.amount, m.debit, m.credit].map((index) => currencyIn(text(index)))];
     if (named.some((name) => name && !namesCurrency(name, currency))) { fail('currency'); continue; }
     if (!title) { fail('title'); continue; }
     const rawCategory = text(m.category);
-    const category = rawCategory ? categoryKey(rawCategory) : '';
+    const category = rawCategory ? categoryKey(rawCategory, cents) : '';
     if (category === null) { fail('category'); continue; }
 
     const identity = m.identity.map((index) => {
@@ -485,19 +530,23 @@ export function mappingFile(header: string[], mapping: Mapping): string {
   return JSON.stringify({ format: FILE_FORMAT, version: 1, header, mapping }, null, 2);
 }
 
-/** A mapping from anywhere (file, server) checked against the header it is applied to. */
+/** A mapping from anywhere (file, server) checked against the header it is applied to. What it only assumed is open again. */
 function cleanMapping(value: unknown, width: number): Mapping | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
   const delimiter = DELIMITERS.find((d) => d === v.delimiter);
   if (!delimiter) return null;
+  const known = (field: NotationField) => (Array.isArray(v.assumed) && v.assumed.includes(field) ? null : v[field]);
+  const sign = (x: unknown): Sign | null => (x === 1 || x === -1 ? x : null);
+  const decimal = known('decimal');
   const at = (x: unknown) => (Number.isInteger(x) && (x as number) >= 0 && (x as number) < width ? x as number : null);
   return {
     delimiter,
     date: at(v.date), amount: at(v.amount), debit: at(v.debit), credit: at(v.credit), title: at(v.title),
     category: at(v.category), subcategory: at(v.subcategory), status: at(v.status), currency: at(v.currency),
     dateFormat: v.dateFormat === 'iso' || v.dateFormat === 'dmy' || v.dateFormat === 'mdy' ? v.dateFormat : '',
-    decimal: v.decimal === '.' || v.decimal === ',' ? v.decimal : '',
+    decimal: decimal === '.' || decimal === ',' ? decimal : '',
+    debitSign: sign(known('debitSign')), creditSign: sign(known('creditSign')), assumed: [],
     identity: Array.isArray(v.identity) ? v.identity.filter((i) => at(i) !== null) as number[] : [],
   };
 }
@@ -513,7 +562,9 @@ export function readMappingFile(text: string, header: string[]): Mapping | 'othe
 /** A column picked for a role, and what follows from it. */
 export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole, index: number | null): Mapping {
   const ownIdentity = mapping.identity.join() !== defaultIdentity(mapping).join();
-  const next = { ...mapping, [role]: index };
+  const next: Mapping = { ...mapping, [role]: index, assumed: [] };
+  for (const field of mapping.assumed) Object.assign(next, { [field]: field === 'decimal' ? '' : null });
+  if (role === 'debit' || role === 'credit') next[`${role}Sign`] = null;
   // One sum column or a pair, never both.
   if (index !== null && role === 'amount') { next.debit = null; next.credit = null; }
   if (index !== null && (role === 'debit' || role === 'credit')) next.amount = null;
@@ -521,6 +572,12 @@ export function assignColumn(table: CsvTable, mapping: Mapping, role: ColumnRole
   if (!ownIdentity) next.identity = [];
   if (role === 'date') next.dateFormat = '';
   return withGuessedNotation(table, next);
+}
+
+/** A notation the person picked: from now on it is known. */
+export function chooseNotation(mapping: Mapping, field: NotationField, value: string): Mapping {
+  const chosen = field === 'decimal' ? value : Number(value) || null;
+  return { ...mapping, [field]: chosen, assumed: mapping.assumed.filter((f) => f !== field) };
 }
 
 /** A saved mapping first: a person made it for exactly this header. Otherwise what the file tells. */
