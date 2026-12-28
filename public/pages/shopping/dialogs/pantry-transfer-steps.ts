@@ -19,16 +19,17 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { t } from '/i18n.js';
+import { t, getNumberFormat } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { openModal, closeModal, askOverModal, captureModalContext, mountFooter } from '/components/modal.js';
+import { openModal, closeModal, askOverModal, captureModalContext } from '/components/modal/index.ts';
+import { mountFooter } from '/components/modal/footer.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { PANTRY_UNITS, normalizePantryQuantity } from '/shared/pantry-units.ts';
+import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import {
   filterPantryCandidateRows,
   isExactMatchRow,
@@ -97,6 +98,11 @@ function defaultLocationForItem(item: ShoppingItem, pantry: PantryStockForSteps)
 
 function formatQty(value: number): string {
   return String(normalizePantryQuantity(value, { fallback: 0 }));
+}
+
+/** Amount and unit as the pantry writes them: number format of the region, unit in the right number. */
+function amountText(value: number, unit: string): string {
+  return pantryQuantityLabel(value, unit, { t, formatNumber: (n) => getNumberFormat({ maximumFractionDigits: 2 }).format(n) });
 }
 
 function unitLabel(unit: string): string {
@@ -294,7 +300,7 @@ function askMidSplitClose(item: ShoppingItem, remainingQty: number, entryUnit: s
       <p class="pantry-step__midsplit-body">
         ${t('shopping.toPantryStepMidSplitBody', {
           name: item.name,
-          remaining: `${formatQty(remainingQty)}\u00a0${unitLabel(entryUnit)}`,
+          remaining: amountText(remainingQty, entryUnit),
         })}
       </p>
       <div class="modal-panel__footer modal-panel__footer--plain pantry-step__midsplit-footer">
@@ -368,7 +374,7 @@ function rowsMarkup(
           <span class="pantry-step__option-meta">
             <span>${locText}</span>
             <span>${expiryText}</span>
-            <span>${formatQty(row.quantity)} ${unitLabel(row.unit)}</span>
+            <span>${amountText(row.quantity, row.unit)}</span>
           </span>
         </span>
       </label>`;
@@ -413,8 +419,8 @@ function stepMarkup(
       ${placed ? html`
         <p class="pantry-step__split-status" role="status">
           ${t('shopping.toPantryStepSplitStatus', {
-            placed: `${formatQty(session.placedForCurrentItem)}\u00a0${unitLabel(session.entryUnit)}`,
-            remaining: `${formatQty(session.remainingQty)}\u00a0${unitLabel(session.entryUnit)}`,
+            placed: amountText(session.placedForCurrentItem, session.entryUnit),
+            remaining: amountText(session.remainingQty, session.entryUnit),
           })}
         </p>
       ` : nothing}

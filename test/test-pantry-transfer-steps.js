@@ -126,7 +126,7 @@ test('step-by-step splitting across multiple rows books each step and deletes sh
       '/pantry': {
         data: [
           { id: 31, name: 'Bio Milch', unit: 'l', quantity: 1, location_id: 1, location_name: 'Kühlschrank', expires_on: '2027-01-15' },
-          { id: 32, name: 'H-Milch', unit: 'l', quantity: 2, location_id: 2, location_name: 'Vorratsschrank', expires_on: null },
+          { id: 32, name: 'H-Milch', unit: 'l', quantity: 2.5, location_id: 2, location_name: 'Vorratsschrank', expires_on: null },
           { id: 33, name: 'Apfelsaft', unit: 'l', quantity: 1, location_id: 2, location_name: 'Vorratsschrank', expires_on: null },
         ],
         locations: LOCATIONS,
@@ -195,6 +195,7 @@ test('step-by-step splitting across multiple rows books each step and deletes sh
     assert.equal(calls[0].body.items[0].target_item_id, 31);
     assert.equal(calls[0].body.items[0].quantity, 1);
     assert.ok(panel.querySelector('.pantry-step__split-status'), 'shows split status with remaining amount');
+    assert.match(panel.querySelector('[data-row-id="32"] .pantry-step__option-meta')?.textContent ?? '', /2,5\s/, 'amounts stand in the number format of the region');
     assert.equal(/** @type {any} */ (panel.querySelector('#pantry-step-unit')).disabled, true,
       'the unit is fixed while a remainder is open: nothing converts');
 
