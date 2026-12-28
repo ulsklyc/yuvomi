@@ -682,7 +682,7 @@ function settlementIncomePaths() {
           GROUP_ID,
           { name: 'payee_id', in: 'query', required: false, schema: DIGIT_TEXT, description: 'User ID of the person receiving the settlement.' },
         ],
-        responses: answers(200, 'Prefilled defaults, editable owners, active accounts, and income categories', {
+        responses: answers(200, 'Prefilled defaults, the possible owners (the payee and the caller), active accounts, and income categories', {
           403: apiError('Split-expense guests cannot access Budget income defaults'),
           404: apiError('Group not found or not visible to the caller'),
         }),
@@ -699,7 +699,7 @@ function settlementIncomePaths() {
           properties: {
             title: { type: 'string', maxLength: MAX_TITLE, description: 'Optional title; defaults to the payer name or group name.' },
             amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount in the currency of the chosen account (the household currency without one); defaults to the number of the settlement amount.' },
-            owner_id: bodyId('Owner of the Budget income entry; defaults to the settlement payee.'),
+            owner_id: bodyId('Owner of the Budget income entry: the settlement payee (default) or the caller, both only as household members. Anyone else is refused with `400`, `budget_owner_invalid`.'),
             account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
             category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },
             date: { type: 'string', maxLength: 10, description: 'Optional booking date (`YYYY-MM-DD`); defaults to today in the household time zone.' },

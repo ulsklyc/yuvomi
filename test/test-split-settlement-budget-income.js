@@ -220,6 +220,42 @@ test('confirmed budget-income validates inputs and prevents duplicates or revers
   assert.equal(onRev.body.reason, 'settlement_reversed');
 });
 
+test('the income belongs to the receiver of the payment or to who books it, never to a third person', async () => {
+  // Admin is a household member outside this group, Carol one inside it.
+  const outsider = db.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
+  const s = await recordSettlement(ALICE.id, BOB.id, '11.00');
+  const before = budgetEntryCount();
+  for (const owner of [CAROL.id, outsider]) {
+    const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: owner });
+    assert.equal(refused.status, 400, `owner ${owner}`);
+    assert.equal(refused.body.reason, 'budget_owner_invalid');
+  }
+  assert.equal(budgetEntryCount(), before);
+  assert.equal((await activityItemFor(ALICE, s.id)).settlement.budget_income_recorded, undefined);
+
+  // The dialog offers exactly these: the receiver first, then the caller, nobody twice.
+  const ids = async (/** @type {{ call: ReturnType<typeof as> }} */ who) => (await who.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${BOB.id}`))
+    .body.data.owners.map((/** @type {any} */ o) => o.id);
+  assert.deepEqual(await ids(ALICE), [BOB.id, ALICE.id]);
+  assert.deepEqual(await ids(BOB), [BOB.id]);
+
+  // Both remain possible: for oneself, though someone else received the money ...
+  const own = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: ALICE.id });
+  assert.equal(own.body.data?.budget_entry.owner_id, ALICE.id, JSON.stringify(own.body));
+  // ... and for the receiver, also by default.
+  const s2 = await recordSettlement(ALICE.id, BOB.id, '12.00');
+  const forBob = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s2.id}/budget-income`, {});
+  assert.equal(forBob.body.data?.budget_entry.owner_id, BOB.id, JSON.stringify(forBob.body));
+});
+
+test('a payment to a split guest can only be booked for oneself', async () => {
+  const s = await recordSettlement(ALICE.id, GUEST_ID, '9.00');
+  const defs = await ALICE.call('GET', `/split-expenses/groups/${GROUP}/settlement-income-defaults?payee_id=${GUEST_ID}`);
+  assert.deepEqual([defs.body.data.owner_id, defs.body.data.owners.map((/** @type {any} */ o) => o.id)], [ALICE.id, [ALICE.id]]);
+  const refused = await ALICE.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, { owner_id: GUEST_ID });
+  assert.equal(refused.body.reason, 'budget_owner_invalid');
+});
+
 test('reversing a settlement never silently deletes its linked income', async () => {
   const s = await recordSettlement(BOB.id, CAROL.id, '42.00');
   const linked = await CAROL.call('POST', `/split-expenses/groups/${GROUP}/settlements/${s.id}/budget-income`, {

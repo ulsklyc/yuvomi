@@ -14,7 +14,7 @@ import {
   visibleWhere,
 } from '../../authorize/index.ts';
 import { cents, accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
-import { householdMemberSql, memberOrderSql } from '../../services/household-members.js';
+import { householdMemberSql } from '../../services/household-members.js';
 import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
 import { todayKey } from '../../utils/timezone.js';
 import { householdCurrency } from '../../utils/household-currency.js';
@@ -165,9 +165,9 @@ export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unk
   const owners = database.prepare(`
     SELECT u.id, u.display_name
     FROM users u
-    WHERE ${householdMemberSql('u')}
-    ORDER BY ${memberOrderSql('u')}
-  `).all();
+    WHERE ${householdMemberSql('u')} AND u.id IN (?, ?)
+    ORDER BY u.id = ? DESC
+  `).all(ownerId, me, ownerId);
   const accounts = listAccounts(false, budgetFilter(req, 'e', { scoped: false }) as any)
     .map((a: any) => ({ id: a.id, name: a.name, currency: a.currency ?? null }));
   const categories = database.prepare(
@@ -254,6 +254,10 @@ export function createLinkedSettlementIncome(
     : Number(settlement.payee_id);
   if (!Number.isInteger(ownerId) || ownerId <= 0 || !isHouseholdMember(database, ownerId)) {
     throw new Refusal(400, 'Income owner must be an active household member.', 'budget_owner_invalid');
+  }
+  // Nobody else's budget: a third person would never hear of the entry.
+  if (ownerId !== Number(settlement.payee_id) && ownerId !== me) {
+    throw new Refusal(400, 'Income owner must be the receiver of the settlement or yourself.', 'budget_owner_invalid');
   }
 
   let accountId: number | null = null;

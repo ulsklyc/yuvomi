@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Recording a settlement never creates a budget entry automatically. Non-guest users with budget
   write access are offered an optional confirmation step right after recording (and an "Add as
   income" action on active unlinked settlements in the activity feed) with amount, date, title,
-  category, owner (defaulting to the receiver), and account (defaulting to the receiver's last
+  category, owner (the receiver, or yourself), and account (defaulting to the receiver's last
   visible manual income entry account, or their first active budget account) prefilled and editable.
   The amount is in the currency of the chosen account; the dialog says so when it differs from the
   settlement.
