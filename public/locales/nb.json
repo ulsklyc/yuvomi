@@ -4177,6 +4177,7 @@
         "logPortionsInvalid": "Skriv inn fra 0,01 til 99 porsjoner.",
         "logSuccess": "{{name}} loggført som spist",
         "logNeedsServings": "Rediger oppskriften først og skriv inn hvor mange porsjoner den gir.",
+        "logNeedsServingsSource": "Skriv først inn i {{provider}} hvor mange porsjoner oppskriften gir.",
         "servingsInvalid": "Et heltall fra 1 til 99.",
         "moreDetailsHint": "Næringsinnhold, notater, bilde, lenke",
         "servingsTimes": "× {{value}}",

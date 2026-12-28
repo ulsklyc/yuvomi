@@ -4059,6 +4059,7 @@
         "logPortionsInvalid": "请输入 0.01 到 99 份。",
         "logSuccess": "已将 {{name}} 记录为已食用",
         "logNeedsServings": "请先编辑菜谱，填写可做几份。",
+        "logNeedsServingsSource": "请先在 {{provider}} 中填写这份菜谱可做几份。",
         "servingsInvalid": "1 到 99 之间的整数。",
         "moreDetailsHint": "营养成分、备注、图片、链接",
         "servingsTimes": "× {{value}}",

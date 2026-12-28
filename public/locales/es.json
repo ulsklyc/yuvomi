@@ -4059,6 +4059,7 @@
         "logPortionsInvalid": "Introduce de 0,01 a 99 raciones.",
         "logSuccess": "{{name}} registrado como comido",
         "logNeedsServings": "Primero edita la receta e indica cuántas raciones salen.",
+        "logNeedsServingsSource": "Primero indica en {{provider}} cuántas raciones salen de la receta.",
         "servingsInvalid": "Un número entero del 1 al 99.",
         "moreDetailsHint": "Nutrición, notas, imagen, enlace",
         "servingsTimes": "× {{value}}",

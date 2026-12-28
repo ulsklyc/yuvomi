@@ -4059,6 +4059,7 @@
         "logPortionsInvalid": "0.01から99までの量を入力してください。",
         "logSuccess": "{{name}}を記録しました",
         "logNeedsServings": "先にレシピを編集して、何人分かを入力してください。",
+        "logNeedsServingsSource": "先に{{provider}}で、このレシピが何人分かを入力してください。",
         "servingsInvalid": "1から99までの整数。",
         "moreDetailsHint": "栄養価、メモ、画像、リンク",
         "servingsTimes": "× {{value}}",

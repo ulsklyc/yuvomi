@@ -4420,6 +4420,7 @@
         "logPortionsInvalid": "أدخل من 0.01 إلى 99 حصة.",
         "logSuccess": "تم تسجيل {{name}} كوجبة مأكولة",
         "logNeedsServings": "عدّل الوصفة أولًا وأدخل عدد الحصص التي تنتجها.",
+        "logNeedsServingsSource": "أدخل أولًا عدد حصص هذه الوصفة في {{provider}}.",
         "servingsInvalid": "رقم صحيح من 1 إلى 99.",
         "moreDetailsHint": "القيم الغذائية، الملاحظات، الصورة، الرابط",
         "servingsTimes": "× {{value}}",

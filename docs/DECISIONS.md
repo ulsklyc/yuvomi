@@ -532,6 +532,7 @@ at all. Half of it exists: #1326 built the daily target, the logged intake and t
 progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
 portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
 values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
+Tandoor stays out until somebody has read a real answer of it.
 #1328 is still ahead, so what follows is partly
 a description of the schema and partly what the rule requires of the tickets that remain:
 

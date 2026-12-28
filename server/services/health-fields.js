@@ -80,7 +80,7 @@ export const NUTRIENT_KEYS = [
 
 /**
  * The same eight as columns of `recipes` and fields of its API: one portion of
- * a recipe, as the household typed it (#1327).
+ * a recipe, as the household typed it (#1327) or its source states it (#1329).
  */
 export const RECIPE_NUTRITION_COLUMNS = NUTRIENT_KEYS.map((key) => `nutrition_${key}`);
 

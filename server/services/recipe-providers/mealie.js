@@ -19,9 +19,9 @@ import { categorizeIngredient } from './categorize.js';
 import { markupToText, numberedSteps, servingsFrom } from './markup-text.js';
 import { safeRequest } from '../../utils/http.js';
 import { createGuardedLookup } from '../../utils/ssrf.js';
+import { MAX_NUTRIENT } from '../health-fields.js';
 // Opt-in RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK: eine Stelle fuer beide Adapter
 // und die Route, damit der Schalter in der Fehlermeldung derselbe ist wie hier.
-import { MAX_NUTRIENT } from '../health-fields.js';
 import { isPrivateNetworkAllowed, isPrivateNetworkRefusal } from './private-network.js';
 import { probeFailure, ProviderResponseError } from './failure.js';
 

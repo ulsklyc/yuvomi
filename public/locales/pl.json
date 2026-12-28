@@ -4436,6 +4436,7 @@
         "logPortionsInvalid": "Wpisz od 0,01 do 99 porcji.",
         "logSuccess": "Zapisano {{name}} jako zjedzone",
         "logNeedsServings": "Najpierw edytuj przepis i podaj, ile porcji z niego wychodzi.",
+        "logNeedsServingsSource": "Najpierw podaj w {{provider}}, ile porcji wychodzi z przepisu.",
         "servingsInvalid": "Liczba całkowita od 1 do 99.",
         "moreDetailsHint": "Wartości odżywcze, notatki, zdjęcie, link",
         "servingsTimes": "× {{value}}",

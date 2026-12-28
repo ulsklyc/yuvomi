@@ -4059,6 +4059,7 @@
         "logPortionsInvalid": "Ange 0,01 till 99 portioner.",
         "logSuccess": "{{name}} loggat som ätet",
         "logNeedsServings": "Redigera receptet först och ange hur många portioner det ger.",
+        "logNeedsServingsSource": "Ange först i {{provider}} hur många portioner receptet ger.",
         "servingsInvalid": "Ett heltal från 1 till 99.",
         "moreDetailsHint": "Näringsvärden, anteckningar, bild, länk",
         "servingsTimes": "× {{value}}",

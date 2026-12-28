@@ -4177,6 +4177,7 @@
         "logPortionsInvalid": "Voer 0,01 tot 99 porties in.",
         "logSuccess": "{{name}} geregistreerd als gegeten",
         "logNeedsServings": "Bewerk eerst het recept en vul in hoeveel porties het oplevert.",
+        "logNeedsServingsSource": "Vul eerst in {{provider}} in hoeveel porties het recept oplevert.",
         "servingsInvalid": "Een geheel getal van 1 tot 99.",
         "moreDetailsHint": "Voedingswaarden, notities, afbeelding, link",
         "servingsTimes": "× {{value}}",

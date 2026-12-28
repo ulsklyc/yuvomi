@@ -4059,6 +4059,7 @@
         "logPortionsInvalid": "Saisissez de 0,01 à 99 portions.",
         "logSuccess": "{{name}} noté comme consommé",
         "logNeedsServings": "Modifiez d’abord la recette et indiquez le nombre de portions.",
+        "logNeedsServingsSource": "Indiquez d’abord le nombre de portions de la recette dans {{provider}}.",
         "servingsInvalid": "Un nombre entier de 1 à 99.",
         "moreDetailsHint": "Nutrition, notes, image, lien",
         "servingsTimes": "× {{value}}",
