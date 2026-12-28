@@ -249,6 +249,36 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
 /** Das "..." des Rings; jede Verlaufszeile hat ihr eigenes (#1800). */
 const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('#fasting-more-menu .popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
 
+test('#1506: a list without rows speaks one form in every area - the quiet row of the card', async () => {
+  const report = (/** @type {number} */ id, /** @type {number} */ age, /** @type {unknown[]} */ results) => ({ id, user_id: 1, report_date: addLocalDays(heuteKey(), -age), results });
+  const one = { id: 5, analyte: 'Ferritin', value: 41, unit: 'ng/ml' };
+  /** @param {FakeEl} panel @param {string} text @param {string} where */
+  const quietRow = (panel, text, where) => {
+    const rows = panel.querySelectorAll('.card-empty-row').filter((el) => el.textContent.trim() === text);
+    assert.equal(rows.length, 1, `${where}: the quiet row says it`);
+    assert.equal(panel.querySelectorAll('.empty-state--compact, .empty-hint').length, 0, `${where}: no second form`);
+  };
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.noAnalytes', 'a report without results');
+  });
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [one])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.trend.tooFew', 'a trend of one report');
+  });
+  // The filter of the history leaves no row: the history itself is there.
+  const seite = fastenSeite();
+  await withHealth(seite, async ({ container }) => {
+    await zug();
+    const panel = panelVon(container, '/health/fasting');
+    assert.equal(panel.querySelectorAll('.fasting-history__row').length, 1, 'reach: a history to filter');
+    seite.answers['/health/fasting/state'].data.history = [];
+    const from = /** @type {FakeEl} */ (panel.querySelector('[data-fasting-from]'));
+    from.value = '2026-07-01';
+    /** @type {FakeEl} */ (panel.querySelector('[data-fasting-filters]')).dispatchEvent({ type: 'change', bubbles: true });
+    await zug();
+    quietRow(panel, 'health.fasting.noHistory', 'a filter without a hit');
+  });
+});
+
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
   await withHealth(fastenSeite({ history: [] }), async ({ container }) => {

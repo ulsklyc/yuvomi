@@ -17,6 +17,7 @@ import { withDocuments, documentRow, looseRejections, settle } from './documents
 import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } from './css-cascade.js';
 
 const css = sheet('documents.css');
+const shellCss = sheet('layout.css');
 /** `:empty` rechnet die Kaskade nicht selbst; hier wie im Browser. @type {(el: FakeEl, name: string) => boolean} */
 const emptyState = (el, name) => name === 'empty' && el.children.length === 0 && !String(el.textContent ?? '').trim();
 
@@ -319,6 +320,14 @@ test('die Liste traegt Datum und Groesse als Spalte, schmal in der Metazeile - n
   });
 });
 
+/** Das `toggle` der Popover-API; die Attrappe setzt nur den Zustand. @param {FakeEl} panel @param {'open' | 'closed'} newState */
+function toggled(panel, newState) {
+  const g = /** @type {any} */ (globalThis);
+  const before = g.HTMLElement;
+  g.HTMLElement = panel.constructor;
+  try { panel.dispatchEvent({ type: 'toggle', newState }); } finally { g.HTMLElement = before; }
+}
+
 test('das Zeilen-Menue ist ein natives Popover, angekuendigt wie das Ordner-Menue, und "Bearbeiten" heisst so', async () => {
   await withDocuments({ documents: DOCS, folders: FOLDERS }, async (page) => {
     const kebab = /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]'));
@@ -329,22 +338,71 @@ test('das Zeilen-Menue ist ein natives Popover, angekuendigt wie das Ordner-Menu
     }
     kebab.click();
     await settle();
-    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
     assert.ok(menu, 'das Menue haengt im Body (Top-Layer), nicht in der Zeile');
     assert.equal(menu.getAttribute('popover'), 'auto', 'Light-Dismiss und Escape bringt die Plattform');
     assert.equal(menu.getAttribute('role'), 'menu');
     assert.equal(menu.hasAttribute('data-popover-open'), true, 'showPopover() oeffnet es');
+    toggled(menu, 'open');
     assert.equal(kebab.getAttribute('aria-expanded'), 'true');
     const isOpen = (/** @type {FakeEl} */ el, /** @type {string} */ name) => name === 'popover-open' && el.hasAttribute('data-popover-open');
-    assert.equal(css.value(menu, 'display', { env: DESKTOP, state: isOpen }), 'flex', 'offen steht es als Spalte');
-    const edit = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="edit"]'));
+    assert.equal(menu.className, 'popover-menu', 'das geteilte Menue (#1506), keine eigene Bauart der Dokumente');
+    assert.equal(shellCss.value(menu, 'display', { env: DESKTOP, state: isOpen }), 'flex', 'offen steht es als Spalte');
+    const edit = /** @type {FakeEl} */ (menu.querySelector('[data-action="edit"]'));
     assert.equal(edit.textContent?.trim(), 'common.edit', 'Bearbeiten heisst wie ueberall, nicht "Einstellungen"');
-    assert.equal(page.doc.activeElement === menu.querySelector('[data-menu-action]'), true, 'der Fokus steht auf dem ersten Eintrag');
+    assert.equal(page.doc.activeElement === menu.querySelector('[data-action]'), true, 'der Fokus steht auf dem ersten Eintrag');
     const before = page.opened.length;
     edit.click();
     await settle();
     assert.equal(menu.hasAttribute('data-popover-open'), false, 'die Wahl schliesst das Menue');
     assert.equal(page.opened.length, before + 1, 'und oeffnet den Bearbeiten-Dialog');
+    toggled(menu, 'closed');
+    await settle();
+    assert.equal(kebab.getAttribute('aria-expanded'), 'false');
+    assert.equal(page.doc.body.querySelector('#documents-context-menu'), null, 'das Panel geht mit dem Schliessen');
+  });
+});
+
+test('#1506: one row menu at a time - another button moves it, the same button, a resize and leaving the page close it', async () => {
+  await withDocuments({ documents: DOCS, folders: FOLDERS }, async (page) => {
+    const kebab = /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]'));
+    const folderKebab = /** @type {FakeEl} */ (page.container.querySelector('[data-folder-menu="10"]'));
+    const current = () => /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
+    const isOpen = (/** @type {FakeEl | null} */ el) => Boolean(el?.hasAttribute('data-popover-open'));
+    const open = async (/** @type {FakeEl} */ btn) => {
+      btn.click();
+      const focusedFirst = page.doc.activeElement === btn;
+      const menu = current();
+      toggled(menu, 'open');
+      await settle();
+      return { menu, focusedFirst };
+    };
+    const first = await open(kebab);
+    assert.equal(first.focusedFirst, true, 'the button holds the focus when the menu opens: that is where the browser returns it');
+    const second = await open(folderKebab);
+    assert.equal(second.menu === first.menu, false, 'reach: a menu of its own');
+    let faded = () => {};
+    first.menu.getAnimations = /** @type {any} */ (() => [{ finished: new Promise((resolve) => { faded = () => resolve(undefined); }) }]);
+    toggled(first.menu, 'closed');
+    await settle();
+    assert.equal(first.menu.isConnected, true, 'the closed menu stays until it has faded out');
+    faded();
+    await settle();
+    assert.deepEqual([isOpen(first.menu), first.menu.isConnected, isOpen(second.menu)], [false, false, true], 'the late toggle of the first leaves the second alone');
+    assert.equal(folderKebab.getAttribute('aria-expanded'), 'true');
+    folderKebab.click();
+    toggled(second.menu, 'closed');
+    await settle();
+    assert.equal(Boolean(current()), false, 'a second tap on the same button closes');
+    const third = await open(kebab);
+    window.dispatchEvent(/** @type {any} */ ({ type: 'resize' }));
+    assert.equal(isOpen(third.menu), false, 'a turned phone closes it');
+    toggled(third.menu, 'closed');
+    await settle();
+    const { docState } = await import('../public/pages/documents/state.ts');
+    const fourth = await open(kebab);
+    docState._pageController?.abort();
+    assert.equal(isOpen(fourth.menu), false, 'leaving the page takes the menu along');
   });
 });
 
@@ -582,21 +640,20 @@ test('vor "Loeschen" steht in beiden Kontextmenues ein Trenner, und die Pfeiltas
     for (const selector of ['.document-row [data-action="menu"]', '[data-folder-menu="10"]']) {
       /** @type {FakeEl} */ (page.container.querySelector(selector)).click();
       await settle();
-      const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+      const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
       const kids = [...menu.children];
-      const del = kids.findIndex((el) => el.getAttribute('data-menu-action') === 'delete');
+      const del = kids.findIndex((el) => el.getAttribute('data-action') === 'delete');
       assert.equal(del, kids.length - 1, `${selector}: Loeschen steht zuletzt`);
       assert.equal(kids[del - 1].getAttribute('role'), 'separator', `${selector}: davor der Trenner`);
-      assert.equal(kids[del].classList.contains('documents-context-menu__item--danger'), true);
-      const items = [...menu.querySelectorAll('[data-menu-action]')];
+      assert.equal(kids[del].classList.contains('popover-menu__item--danger'), true);
+      const items = [...menu.querySelectorAll('[data-action]')];
       items.at(-1)?.focus();
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowDown', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowDown', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items[0], true, `${selector}: vom letzten Eintrag zum ersten, nie auf den Trenner`);
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items.at(-1), true);
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items.at(-2), true, `${selector}: ueber den Trenner hinweg`);
-      menu.remove();
     }
   });
 });
@@ -656,9 +713,9 @@ test('Zeile: kein Auge in jeder Breite, die Zeile oeffnet den Betrachter, und da
     eye.getClientRects = () => [];
     /** @type {FakeEl} */ (row.querySelector('[data-action="menu"]')).click();
     await settle();
-    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
-    const first = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action]'));
-    assert.equal(first.getAttribute('data-menu-action'), 'view', 'wer per Tastatur kommt, landet auf dem Kebab - und dort steht Ansehen');
+    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
+    const first = /** @type {FakeEl} */ (menu.querySelector('[data-action]'));
+    assert.equal(first.getAttribute('data-action'), 'view', 'wer per Tastatur kommt, landet auf dem Kebab - und dort steht Ansehen');
     first.click();
     await settle();
     assert.equal(page.opened.length, before + 2, 'und oeffnet den Betrachter');
@@ -1036,7 +1093,7 @@ test('die Seite wird verlassen, waehrend die geloeschte Zeile einklappt - in die
       const before = page.container.querySelectorAll('.document-row').length;
       /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="1"] [data-action="menu"]')).click();
       await settle();
-      /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+      /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu [data-action="delete"]')).click();
       await settle(20);
       assert.equal(collapsing.length, 1, 'die Zeile klappt ein');
       assert.equal(page.container.querySelectorAll('.document-row').length, leave ? before : before - 1,
@@ -1057,7 +1114,7 @@ test('Rueckgaengig nach dem Loeschen stellt die Sortierung der Liste wieder her,
     assert.deepEqual(texts(page.container, '.document-row__title'), ['Zebra', 'Apfel', 'Mango'], 'Neueste zuerst');
     /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="62"] [data-action="menu"]')).click();
     await settle();
-    /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+    /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu [data-action="delete"]')).click();
     await settle(20);
     assert.equal(undos.length, 1, 'das Loeschen ist rueckgaengig zu machen');
     assert.deepEqual(texts(page.container, '.document-row__title'), ['Zebra', 'Mango']);
@@ -1216,20 +1273,20 @@ test('das Zeilen-Menue: Wiederherstellen im Archiv, An DMS senden nur fuer lokal
   const menuOf = async (/** @type {any} */ page) => {
     /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]')).click();
     await settle();
-    return /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+    return /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
   };
   const base = { is_admin: true, max_file_size: 5242880, allowed_mime_types: ['application/pdf'], active_upload_backend: 'local' };
   await withDocuments({ documents: DOCS, options: { ...base, dms_accounts: [{ id: 3, name: 'Paperless', provider: 'paperless' }] } }, async (page) => {
     const menu = await menuOf(page);
-    assert.equal(menu.querySelector('[data-menu-action="push-dms"]')?.textContent?.trim(), 'documents.pushToDms');
-    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.equal(menu.querySelector('[data-action="push-dms"]')?.textContent?.trim(), 'documents.pushToDms');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-action="archive"]'));
     assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive', 'documents.archiveAction']);
   });
   await withDocuments({ documents: [], archived: DOCS.map((doc) => ({ ...doc, status: 'archived' })) }, async (page) => {
     await page.tap('#documents-status [data-tab-id="archived"]');
     const menu = await menuOf(page);
-    assert.equal(menu.querySelector('[data-menu-action="push-dms"]'), null, 'ohne Konto kein DMS-Eintrag');
-    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.equal(menu.querySelector('[data-action="push-dms"]'), null, 'ohne Konto kein DMS-Eintrag');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-action="archive"]'));
     assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive-restore', 'documents.restoreAction']);
     await page.tap('#documents-status [data-tab-id="active"]');
   });

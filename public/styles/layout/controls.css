@@ -95,10 +95,8 @@
  * 2026-07-30).
  *
  * Diese Grammatik existierte im Repo zweimal privat. Das Zeilenmenü der
- * Kontakte ist seit R16 (Re-Critique 2026-09-28) hierher umgezogen; übrig ist
- * `.documents-context-menu` + `__item` (documents.css), bis auf die
- * Klassennamen deckungsgleich mit dem hier. Wer es nachzieht, löscht dort die
- * private Kopie und ändert hier nichts.
+ * Kontakte ist seit R16 (Re-Critique 2026-09-28) hierher umgezogen, das der
+ * Dokumente seit #1506.
  * -------------------------------------------------------- */
 
 /* `display: none` als Grundzustand, `flex` erst bei :popover-open: das UA-Blatt
