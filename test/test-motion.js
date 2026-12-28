@@ -171,7 +171,7 @@ const RULES = {
     bad: ['.a:hover { color: red }', '@media (min-width: 1px) { .a:hover { color: red } }'],
     good: ['@media (hover: hover) { .a:hover { color: red } }', '.a:active { color: red }'],
     canon: '@media (hover: hover), auf Touch :active',
-    atMost: 196,
+    atMost: 192,
   },
   // Der Druck hat zwei Stufen (R22, D8); vorher standen sechs Literale.
   'Druckskala als Literal': {
