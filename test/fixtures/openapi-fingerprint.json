@@ -169,15 +169,15 @@
 ["paths /api/v1/recipes/{id}/ingredient-match","740e495b9724d1f54fbc905d26b316c89ffe4bb75ae47228566436abf61a2955"],
 ["paths /api/v1/recipes/{id}/image","d29940d94501ba9eb306b55dc6f47b1cf026d82156e758cca7dd848f88efc53d"],
 ["paths /api/v1/recipes/{id}/provider-thumbnail","35f71c5f94b61c95b430f42dbe2bf09d0934351b0967b525cc3c1f471873d795"],
-["paths /api/v1/pantry","fd1385ee12ea57082579914de5fe1877ea76abc3e31ed2197da7e1a8da96e5c2"],
+["paths /api/v1/pantry","649f346715c6751805b9e3855b4475d84f28d480c2dcaf2a419b3d234990e636"],
 ["paths /api/v1/pantry/locations","2762878db53e887491592e4e533afca2bb0f587a1eea4b5ff298403435cbfbcb"],
 ["paths /api/v1/pantry/locations/reorder","87a89586b245aa81b5961fb9cd2a475e9b41f1b234610479a6d44cf326ed4bfa"],
 ["paths /api/v1/pantry/locations/{locId}","e0ed10b4310bea5b3acb9525e9506ebfb9197478b6ae3bfdf3832d4a4de28999"],
-["paths /api/v1/pantry/import-shopping","9927c288e69f8404ab1444e8ed1c028b787b5d659de9572459a5af0bb2749cb2"],
-["paths /api/v1/pantry/import-shopping/undo","d7d4c941dac8d6802e6c8add1da9fddec16d74b4fa00a163b43e752d1f4a9d19"],
+["paths /api/v1/pantry/import-shopping","03c60211afd502ddb7265193fff07bc9fb8a7c6c95189587c73b8ef3012ac366"],
+["paths /api/v1/pantry/import-shopping/undo","1e24c36b69535df26c80755ab9478d5c8ef5fa101b730eff1c9614026bd23312"],
 ["paths /api/v1/pantry/products/{productId}","a554cc3f543dd5a5bfbca73dea1db1e1fe5971a149f587c7df5bf10ef36b9d95"],
 ["paths /api/v1/pantry/products/{productId}/merge","14e9a9cc2797a18de318062b955ce304d0482d1b1f8dce04926ba1b0b1024583"],
-["paths /api/v1/pantry/{itemId}","5ed90149acfaaaca356b2c92f2c004d649d8d9b084719b90de9560c4ea661f94"],
+["paths /api/v1/pantry/{itemId}","2e3e67f82ba6d8ecf6ca8940e9d6c7e8fcfc5779f02b74f219c12d722ba04510"],
 ["paths /api/v1/pantry/{itemId}/take","b5bef0e46d53fbf51be44e2a0ccc4e217526c16c86ec625a340683791cbbcd21"],
 ["paths /api/v1/pantry/{itemId}/take/undo","0bb2b9eb6db98927df562f86d7cca14833a26692ddf7d259e1b788bdf7168497"],
 ["paths /api/v1/pantry/take/undo","0c20017fb7b0eeeb63846486c5ba5a9574be428f832ad17b283808ada0a08af8"],
@@ -870,5 +870,5 @@
 ["schemas ContactsResponse","c1756fbb781826147eb30bbad5847bf4f88d55a57a0a01a45a6f823f8fa7881f"],
 ["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"],
 ["schemas PantryProduct","330ed6fe028d11de3a0d968f0e47a917fdd66545c8cf2d26f658b1d3c1d34553"],
-["schemas PantryListResponse","d1d2f7c7528ffea86befcf658ad67ccd6c539f6adf6ff1b701932df68d274fd5"]
+["schemas PantryListResponse","a5758e9b1aa0e80162bc5bd3ab25d82f1bb8aa9433dadedaea6ce6e875c8c58d"]
 ]
