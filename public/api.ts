@@ -14,13 +14,15 @@ import { adoptDeviceChoices, dropDeviceChoices, endSessionChoices } from '/utils
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
+import { peekModules } from '/shell/modules.ts';
 
 const API_BASE = '/api/v1';
 
-/** Fetch options of a call; `withSource` and `quietExpiry` are ours, see apiFetch(). */
+/** Fetch options of a call; `withSource`, `withReplay` and `quietExpiry` are ours, see apiFetch(). */
 type ApiOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
   withSource?: boolean;
+  withReplay?: boolean;
   quietExpiry?: boolean;
 };
 type Id = string | number;
@@ -82,10 +84,11 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
   const stateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
   // `withSource` ist KEINE fetch-Option und wird deshalb hier herausgeloest,
   // bevor der Rest weitergereicht wird.
+  // `withReplay` ebenso, siehe die Rueckgabe am Ende.
   // `quietExpiry` ebenso: ein 401 feuert dann KEIN `auth:expired`. Nur fuer die
   // Vorab-Frage des Starts (utils/start-handoff.ts) - dort feuert das Ereignis
   // spaeter, wenn der Auth-Guard die Antwort abholt.
-  const { headers: optionHeaders = {}, withSource = false, quietExpiry = false, ...fetchOptions } = options;
+  const { headers: optionHeaders = {}, withSource = false, withReplay = false, quietExpiry = false, ...fetchOptions } = options;
 
   let response: Response | undefined;
   try {
@@ -176,6 +179,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
     // Fallback: /auth/me aufrufen um Token zu erneuern
     const meRes = await fetch(`${API_BASE}/auth/me`, { credentials: 'same-origin', cache: 'no-store' });
     if (meRes.status === 401) {
+      forgetParkedSteps();
       endSessionChoices();
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw Object.assign(new Error('Sitzung abgelaufen.'), { status: 401 });
@@ -230,7 +234,7 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
   }
 
   if (stateChanging) {
-    notifyWrite(path);
+    notifyWrite(path, response.headers.get('X-Live-Receipt'));
     notifyCountedMutation(path);
   }
 
@@ -247,6 +251,11 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
   // haetten sich einen gemeinsamen Merker gegenseitig ueberschrieben, und die
   // Frage stellt sich gerade dort, wo mehrere Rundlaeufe offen sind.
   if (withSource) return { data, fromCache: response.headers.has('x-cached-at') };
+
+  // `withReplay` answers: is this the stored answer of an earlier request with
+  // the same Idempotency-Key (server/middleware/idempotency.js), or did this
+  // request run? A stored answer shows the data as it was back then.
+  if (withReplay) return { data, replayed: response.headers.get('Idempotent-Replayed') === 'true' };
 
   return data;
 }
@@ -283,13 +292,13 @@ const WRITE_EVENT = 'yuvomi:write';
  * (pages/dashboard.js, `takeOverviewMemo`) - aber nicht, wenn dazwischen
  * irgendwo etwas geaendert wurde. Ein Ereignis am window statt eines Exports:
  * die API-Schicht kennt ihre Leser nicht. */
-function notifyWrite(path: string) {
+function notifyWrite(path: string, receipt: string | null) {
   // Anmelden aendert keine Daten - es beginnt nur eine Sitzung (dieselben
   // zwei Pfade, die auch kein `auth:expired` ausloesen).
   const base = path.split('?')[0];
   if (base === '/auth/login' || base === '/auth/2fa/verify') return;
   try {
-    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path } }));
+    window.dispatchEvent(new CustomEvent(WRITE_EVENT, { detail: { path, receipt } }));
   } catch { /* ein Leser darf keinen Schreibvorgang scheitern lassen */ }
 }
 
@@ -298,7 +307,7 @@ function notifyCountedMutation(path: string) {
   if (!COUNTED_PATHS.some((prefix) => base === prefix || base.startsWith(`${prefix}/`))) return;
   // Still und entkoppelt: die API-Schicht kennt den Router nicht, und ein
   // fehlender Zaehler darf keinen Schreibvorgang scheitern lassen.
-  try { window.yuvomi?.invalidateModuleCounts?.(); } catch { /* siehe oben */ }
+  try { peekModules()?.invalidateModuleCounts(); } catch { /* siehe oben */ }
 }
 
 /**

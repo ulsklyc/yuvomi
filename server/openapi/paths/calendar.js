@@ -86,6 +86,9 @@ const STORAGE_CHANGED_TEXT = 'the document storage settings changed while an att
 // #2956: linked replacements need their own attachment copies, and the series
 // kept changing while they were uploaded.
 const SERIES_CHANGED_TEXT = 'the series changed several times while the attachment copies for its linked replacements were uploaded (reason `calendar_series_changed`); nothing is saved, the copies are removed again and the request may be sent again';
+const ICLOUD_REMOVAL_REASONS = '`calendar_icloud_removal_needs_visibility` (400, `remove_from_icloud` for an event everyone sees), '
+  + '`calendar_icloud_part_of_series` (409, the event is one changed occurrence and shares its iCloud entry with its series), '
+  + '`calendar_icloud_not_connected` (409, no iCloud connection is set up, or the entry there is not known)';
 const SERIES_CHANGED_REASON = '`calendar_series_changed` (409, the series changed several times while attachment copies were uploaded; nothing is saved, the request may be sent again)';
 // #2956: the series is looked up again after an attachment upload.
 const SERIES_NOT_FOUND_AFTER_UPLOAD = apiError('Calendar series not found (reason `calendar_series_not_found`), also when it was deleted or made invisible to the caller while an attachment was uploaded; nothing is saved and the uploaded file is removed again');
@@ -221,7 +224,7 @@ function calendarEventListPaths() {
       get: withValidationRefusal(op({
         summary: 'List public & school holidays in a date range',
         tag: 'Calendar',
-        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color }] }`. Empty when no holiday country is configured, and when `from` lies after `to`.',
+        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color, regions? }] }`. `regions` (short codes such as `DE-BY`, `AT`, or a group code when two groups share a subdivision) is included only when more than one holiday region is configured; the same holiday on the same days in several regions is one entry that names them all. Empty when no holiday country is configured, and when `from` lies after `to`.',
         params: [
           dayParam('from', 'First day, `YYYY-MM-DD`.', true),
           dayParam('to', 'Last day, `YYYY-MM-DD`.', true),
@@ -341,7 +344,7 @@ function calendarLocalCalendarPaths() {
       post: op({
         summary: 'Create local calendar',
         tag: 'Calendar',
-        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`.',
+        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`. `default_assignee_user_ids` and `default_visibility` are what the event form of the app starts with in this calendar; `POST /calendar` applies neither on its own. A person without an account or outside the household returns 400 with `reason: calendar_assignee_unknown` or `calendar_assignee_not_member`.',
         stateChanging: true,
         responses: {
           201: { description: 'Local calendar created' },
@@ -367,7 +370,7 @@ function calendarLocalCalendarPaths() {
       put: op({
         summary: 'Update local calendar',
         tag: 'Calendar',
-        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`; an unknown calendar returns 404 with `reason: calendar_calendar_not_found`.',
+        description: 'Requires write access to the calendar module. An empty name or one longer than 80 characters returns 400 with `reason: calendar_name_invalid` and `params: { limit }`; an unknown calendar returns 404 with `reason: calendar_calendar_not_found`. `default_assignee_user_ids` and `default_visibility` are what the event form of the app starts with in this calendar; `POST /calendar` applies neither on its own. A person without an account or outside the household returns 400 with `reason: calendar_assignee_unknown` or `calendar_assignee_not_member`. A change leaves existing events as they are.',
         params: [idParam()],
         stateChanging: true,
         responses: {
@@ -415,7 +418,7 @@ function calendarLocalCalendarPaths() {
       get: op({
         summary: 'List selectable sync targets for the event editor',
         tag: 'Calendar',
-        description: 'Available to every authenticated user (#618). Returns `{ data: { google: [{ id, summary, defaultAssigneeUserIds, defaultAssigneeUserId }], caldav: [{ accountId, accountName, calendarUrl, calendarName, defaultAssigneeUserIds, defaultAssigneeUserId }], outlook: [{ accountId, accountName, calendarId, calendarName }] } }`, pre-filtered to enabled and writable calendars (#1840: for CalDAV a calendar whose `current-user-privilege-set` grants neither `all`, `write` nor `bind` is left out; a server that does not report privileges counts as writable). POST/PUT /calendar refuse such a calendar as a new `target_caldav_calendar_url` with 400; an event whose stored target became read-only later can still be edited with that target unchanged, and waits locally. `defaultAssigneeUserIds` are the default assignees set on that calendar (#459, #1897), in the order chosen; the event editor reads them backwards to pick the calendar whose people are exactly the people a new event is assigned to (#1060). `defaultAssigneeUserId` carries the person only when there is exactly one, otherwise null. Carries no credentials, server URLs, or usernames - account management stays admin-only. A provider that cannot be reached yields an empty list instead of failing the request.',
+        description: 'Available to every authenticated user (#618). Returns `{ data: { google: [{ id, summary, defaultAssigneeUserIds, defaultAssigneeUserId, calendarRefId }], caldav: [{ accountId, accountName, calendarUrl, calendarName, defaultAssigneeUserIds, defaultAssigneeUserId, calendarRefId }], outlook: [{ accountId, accountName, calendarId, calendarName }] } }`, pre-filtered to enabled and writable calendars (#1840: for CalDAV a calendar whose `current-user-privilege-set` grants neither `all`, `write` nor `bind` is left out; a server that does not report privileges counts as writable). POST/PUT /calendar refuse such a calendar as a new `target_caldav_calendar_url` with 400; an event whose stored target became read-only later can still be edited with that target unchanged, and waits locally. `defaultAssigneeUserIds` are the default assignees set on that calendar (#459, #1897), in the order chosen; the event editor reads them backwards to pick the calendar whose people are exactly the people a new event is assigned to (#1060). `defaultAssigneeUserId` carries the person only when there is exactly one, otherwise null. `calendarRefId` is the id an event synced from that calendar carries as `source_calendar_ref_id`, or null while nothing was synced from it (#1632). Carries no credentials, server URLs, or usernames - account management stays admin-only. A provider that cannot be reached yields an empty list instead of failing the request.',
       }),
     },
   };
@@ -467,7 +470,7 @@ function calendarCaldavPaths() {
         params: [idParam(), REFRESH_PARAM],
         responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED, 503: RESTORING }),
       }),
-      patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`.' }),
+      patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`. Changing `targetModule` keeps the entries the list had in the old module, but they no longer sync, and their waiting changes and deletions are dropped; `data.released` counts them (#3111).' }),
     },
     '/api/v1/calendar/caldav/reminders/sync': {
       post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true }),
@@ -651,7 +654,7 @@ function calendarEventPaths() {
           403: apiError('A new attachment without write access to the Documents module, or a change to an attachment whose document the caller cannot read.'),
           404: { description: 'Calendar event not found' },
           409: {
-            description: `Linked occurrence replacements require exact-count orphan confirmation, or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}`,
+            description: `Linked occurrence replacements require exact-count orphan confirmation, or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}, or \`remove_from_icloud\` cannot be carried out`,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/CalendarOverrideOrphanConflict' } } },
           },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -748,8 +751,9 @@ const ICS_NAME = '`calendar_subscription_name_invalid` (400, `name` is empty or 
 // A refusal of the foreign server comes as its class, never its text (Phase 0
 // section H, remoteFailure in server/utils/http.js).
 const REMOTE_FAILURE = 'a refusal of the server answers 502 with `remote_auth_failed` (HTTP 401/403), '
-  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout) '
-  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`), never the server\'s text';
+  + '`remote_http_status` (another HTTP status, `params.status`), `remote_unreachable` (network, TLS or timeout), '
+  + '`remote_redirect_refused` (entered with https, the server leads to http on another host) '
+  + 'or `remote_failed`, the class in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`, `redirect`), never the server\'s text';
 
 const CASE_REASONS = {
   '/api/v1/calendar/caldav/accounts': {
@@ -815,7 +819,7 @@ const CASE_REASONS = {
   '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
     delete: `${NOT_OWNER}, ${EVENT_GONE}, \`calendar_foreign_series_occurrence\` (409, a changed occurrence of a series in a synced calendar)`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {

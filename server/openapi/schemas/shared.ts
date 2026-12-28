@@ -165,6 +165,12 @@ export const sharedSchemas = {
         description: 'The event status an ICS subscription, CalDAV or iCloud reports: `TENTATIVE`, `CONFIRMED` or `CANCELLED`, null when the provider sends none and for every other event. A `CANCELLED` event stays in the calendar answers but reminds no one and is left out of `GET /calendar/upcoming`, the dashboard and the countdowns.',
       },
       subscription_id: { type: ['integer', 'null'], description: 'The ICS subscription the event came from.' },
+      subscription_shared: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: 1,
+        description: '1 when that subscription is shared with the household, 0 when only its owner sees its events - `visibility` does not say so, it is `all` either way. Null for an event of no subscription. Not part of `GET /calendar/upcoming` and `GET /dashboard`.',
+      },
       calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar the event came from.' },
       caldav_account_id: { type: ['integer', 'null'] },
       cal_name: { type: ['string', 'null'], description: 'Name of the synced calendar or ICS subscription.' },
@@ -224,6 +230,8 @@ export const sharedSchemas = {
         type: ['string', 'null'],
         description: 'Legacy attachment data URL. Null for attachments linked through attachment_document_id.',
       },
+      icloud_removal_pending: { type: 'boolean', description: 'Only present, and then `true`, while an event of the single iCloud connection waits for iCloud to delete it there (`remove_from_icloud`). Changes no longer go to iCloud.' },
+      icloud_removal_refused: { type: 'boolean', description: 'Only present, and then `true`, after iCloud refused to delete the event and nothing is tried any more. It is still in iCloud, and changes do not go there until `remove_from_icloud` is sent again (`true`: try again, `false`: give the removal up) or everyone may see the event.' },
       has_reminder: {
         ...HAS_REMINDER_FIELD,
         description: `${HAS_REMINDER_FIELD.description} Asked at \`reminder_owner_id\`. A reminder on a series is one row that notifies once, so it is true only at the occurrence the reminder belongs to: the first one that starts at or after it. Present in the answers that know the caller.`,

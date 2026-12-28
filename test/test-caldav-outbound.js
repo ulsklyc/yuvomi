@@ -2145,9 +2145,13 @@ test('auch der Apple-Legacy-Sync serialisiert seine Sofortversuche', async () =>
     ON CONFLICT(source, external_id) DO UPDATE SET name = excluded.name
     RETURNING id
   `).get(CAL_URL).id;
-  outbound.queueEventDeletion(db, insertSyncedEvent({
+  const deletedHere = insertSyncedEvent({
     uid: 'apple-race@t', calRefId, source: 'apple', objectUrl: `${CAL_URL}apple-race@t.ics`,
-  }));
+  });
+  outbound.queueEventDeletion(db, deletedHere);
+  // Wie die Route: wer löscht, nimmt die Zeile mit. Bliebe sie, hiesse der
+  // Auftrag "aus iCloud entfernen, hier behalten".
+  db.prepare('DELETE FROM calendar_events WHERE id = ?').run(deletedHere.id);
 
   const appleCalendar = await import('../server/services/apple-calendar.js');
   const gate = deferred();

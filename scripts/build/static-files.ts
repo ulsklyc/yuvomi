@@ -129,6 +129,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'components/detail-view/types.ts', why: 'types only (options and shared state of the read view); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'components/task-detail/types.ts', why: 'types only (what the read view of a task reads and passes on); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'components/modal/types.ts', why: 'types only (options and handle of the shared dialog); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'utils/quick-add/types.ts', why: 'types only (vocabulary and results of the quick-add parser); the parser imports it with `import type`, which leaves nothing at run time' },
   { path: 'pages/documents/types.ts', why: 'types only (rows and state of the documents page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/meals/types.ts', why: 'types only (rows and state of the meals page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },

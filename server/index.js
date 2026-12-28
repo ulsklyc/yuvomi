@@ -40,6 +40,7 @@ import * as holidays from './services/holidays.js';
 import { startScheduler as startBackupScheduler, stopScheduler as stopBackupScheduler } from './services/backup-scheduler.js';
 import { startScheduler as startSplitExpenseScheduler } from './services/split-expenses-scheduler.js';
 import { startRewardMoneyScheduler } from './services/reward-money-scheduler.js';
+import { startSubscriptionRenewalScheduler } from './services/subscription-renewal-scheduler.js';
 import { startScheduler as startPushScheduler } from './services/push-scheduler.js';
 import { startScheduler as startMedicationScheduler } from './services/medication-scheduler.js';
 import { startScheduler as startRecipeProviderScheduler } from './services/recipe-provider-sync.js';
@@ -49,6 +50,7 @@ import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js
 import { ssoProviderNotice } from './auth/sso-provider.ts';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
+import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
 import recipesRouter from './routes/recipes.js';
@@ -63,6 +65,7 @@ import cardavRouter from './routes/cardav.js';
 import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
+import { bookDueSubscriptions } from './routes/subscriptions.js';
 import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
@@ -89,6 +92,7 @@ import displaysRouter from './routes/displays.js';
 import { pairingRouter } from './routes/displays.js';
 import { peopleRouter } from './routes/displays.js';
 import { displayMayAct } from './display-scopes.js';
+import { liveReceipt } from './middleware/live-receipt.ts';
 import { splitGuestMayReach } from './split-guest-scope.js';
 import { actorFromRequest } from './authorize/index.ts';
 import { DISPLAY_PASSWORD_SENTINEL } from './services/display-accounts.js';
@@ -314,6 +318,8 @@ if (process.env.NODE_ENV === 'production' && process.env.ENABLE_API_DOCS !== 'tr
 //
 // HTML + JS + CSS: no-cache (Browser revalidiert via ETag/304, kein stale Content
 //   nach Deployment). Bei unverändertem File → 304 Not Modified ohne Übertragung.
+// Blaetter, Skripte und Sprachdateien unter `?v=<Hash ihres Inhalts>`: ein Jahr
+//   immutable, jede andere Version wie ohne (utils/static-assets.js, Punkt 5).
 // Bilder + Icons + Fonts: 30 Tage immutable (ändern sich praktisch nie).
 // manifest.json: no-cache (PWA-Updates sollen sofort greifen).
 // /sw.js wird direkt darunter als no-store-Antwort gerendert.
@@ -347,6 +353,19 @@ const HASHED_DIR = path.join(STATIC_DIR, 'assets') + path.sep;
 function setStaticHeaders(res, filePath, stat) {
   const ext = path.extname(filePath).toLowerCase();
   const isPwaIcon = /\/icons\/(icon-|apple-touch-icon|favicon)/.test(filePath);
+  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
+  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
+  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
+  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
+  let etag = null;
+  try {
+    etag = staticAssets.etagFor(filePath, stat);
+    res.setHeader('ETag', etag);
+  } catch { /* siehe oben */ }
+  const versioned = etag !== null
+    && ['.js', '.mjs', '.css', '.json'].includes(ext)
+    && path.basename(filePath) !== 'sw.js'
+    && staticAssets.isCurrentVersion(res.req.query.v, etag);
   if (filePath.startsWith(HASHED_DIR)) {
     // Gehashte Chunks (und ihre Sourcemaps): der Name wechselt mit dem Inhalt,
     // ein Jahr unveraenderlich. Fassaden (/api.js, /i18n.js, /utils/html.js),
@@ -357,6 +376,10 @@ function setStaticHeaders(res, filePath, stat) {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   } else if (['.png', '.jpg', '.jpeg', '.ico', '.svg', '.webp', '.woff2', '.woff'].includes(ext)) {
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable'); // 30 Tage
+  } else if (versioned) {
+    // `private`: ein CDN, das die Abfrage nicht in seinen Schluessel nimmt,
+    // gaebe sonst diesen Inhalt auch unter der naechsten Version aus.
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
   } else {
     // HTML, JS, CSS, JSON und manifest immer revalidieren.
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -370,13 +393,6 @@ function setStaticHeaders(res, filePath, stat) {
   if (ext === '.mjs') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
   }
-  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
-  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
-  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
-  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
-  try {
-    res.setHeader('ETag', staticAssets.etagFor(filePath, stat));
-  } catch { /* siehe oben */ }
 }
 
 // STATIC_BROTLI=off schaltet nur die vorkomprimierte Auslieferung ab; die
@@ -532,6 +548,17 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // (#F5F3ED = --neutral-100, warmes Papier).
     theme_color: '#F5F3ED',
     background_color: '#F5F3ED',
+    // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
+    // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
+    // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
+    // selbst folgt dem heute, so weit bekannt, noch nicht - der Streifen aus
+    // #3291 bleibt also vorerst. Derselbe #191816-Wert wie die dunkle
+    // theme-color-Meta in index.html und --_neutral-100 im Dark-Block von
+    // tokens.css.
+    color_scheme_dark: {
+      theme_color: '#191816',
+      background_color: '#191816',
+    },
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
     icons: [
@@ -579,6 +606,9 @@ app.use('/api/v1/displays', pairingRouter);
 app.use('/api/v1', requireAuth);
 // Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
 app.use('/api/v1', trackAdmittedWrite);
+// Routines whose turn has passed move on before anything reads or writes a task
+// (#1713). One indexed query when there is nothing to do.
+app.use('/api/v1', routineGate(() => db.get(), db.isRestoreRunning));
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);
@@ -721,6 +751,9 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   res.json = (body) => json(inlineAvatarUrls(body, lookup));
   return next();
 });
+// Behind everything that can refuse or replay a write, and right before the
+// routers: the receipt needs the handler to run in the same tick (#2994).
+app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
@@ -952,6 +985,7 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   startBackupScheduler();
   startSplitExpenseScheduler();
   startRewardMoneyScheduler();
+  startSubscriptionRenewalScheduler(bookDueSubscriptions);
   startPushScheduler();
   startMedicationScheduler();
   startRecipeProviderScheduler();

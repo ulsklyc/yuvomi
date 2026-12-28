@@ -11,7 +11,7 @@ import { normalizeTagList } from '/utils/task-fields.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, state } from './state.ts';
-import { canEditTaskDefinition, readOnly } from './access.ts';
+import { actingAsDisplay, readOnly } from './access.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
 import { TASK_DETAIL_PARAM, mdRowIds, visibleMdIds, taskSig, moveSelectionOn, syncSplitHeight } from './pane-sync.ts';
 import { renderModalContent } from './dialogs/task-form.ts';
@@ -35,6 +35,7 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
     composeSubtask,
     reminder,
     users: state.users as any,
+    displayPeople: actingAsDisplay() ? state.displayPeople as any : null,
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
@@ -109,31 +110,15 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
   }
 }
 
-/**
- * Direkt das Bearbeiten-Formular einer Aufgabe oeffnen (Zeilenmenue "Bearbeiten", #3736).
- *
- * Prueft nach dem Laden erneut `canEditTaskDefinition(task)`: wurde die Aufgabe
- * zwischen dem Zeichnen der Liste und dem Klick gesperrt, oeffnet die
- * Leseansicht statt eines Formulars, dessen Speichern scheitern wuerde.
- */
-export async function openTaskEdit(id: number | string, container: HTMLElement) {
-  if (readOnly()) return;
+/** "Edit" in the row menu opens the form itself, not the read view before it (#3736). */
+export async function openTaskForm(id: number | string, container: HTMLElement) {
+  const signal = taskState.pageSignal;
   try {
-    const [task, reminder] = await Promise.all([
-      loadTaskForEdit(id),
-      loadReminderForTask(id),
-    ]);
-    if (!task) {
-      showToast(t('tasks.loadError'), 'danger');
-      return;
-    }
-    if (!canEditTaskDefinition(task)) {
-      openTaskView(task, reminder, container);
-      return;
-    }
+    const [task, reminder] = await Promise.all([loadTaskForEdit(id), loadReminderForTask(id)]);
+    if (signal?.aborted) return;
     openTaskModal({ task, users: state.users as any, reminder }, container);
   } catch {
-    showToast(t('tasks.loadError'), 'danger');
+    if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
   }
 }
 

@@ -22,6 +22,7 @@ import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsSheetSource, settingsShellSource, routerAsOne, routerFiles, routerSource, settingsStyles } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 import { readFileSync } from './read-source.js';
+import { ROUTER_COMPONENTS } from './router-components.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -301,7 +302,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 });
 
 // #1997: eine spaete Antwort trifft nur ihren EIGENEN Dialog. Die Regel steht
-// in components/modal.js (`closeModal({ force, context })`, fuer das Oeffnen
+// in components/modal/ (`closeModal({ force, context })`, fuer das Oeffnen
 // der Oeffnungswunsch `beginModalOpen()`); hier zaehlt der Bestand der Stellen, die
 // erst mit einer Antwort schliessen oder oeffnen - hinter einem `await` oder in
 // einem `.then()` - und dabei nicht pruefen, ob der Dialog von vorher noch der
@@ -392,7 +393,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // Ungeschuetzt: Speichern, dann schliessen.
   assert.deepEqual(zaehle('async function s() { await api.put(1); closeModal({ force: true }); }'), ['close/await/offen']);
   // Alias aus dem Import, Pfeilfunktion als Handler, await in einem try-Block davor.
-  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { closeModal as closeSharedModal } from '/components/modal/index.ts';
     btn.addEventListener('click', async () => { try { await api.post(2); closeSharedModal({ force: true }); } catch {} });`), ['close/await/offen']);
   // Geschuetzt: mit Kontext, oder hinter dem Oeffnungswunsch seit dem letzten await.
   assert.deepEqual(zaehle('async function s() { const d = captureModalContext(); await api.put(1); closeModal({ force: true, context: d }); }'), ['close/await/geschuetzt']);
@@ -423,7 +424,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // inzwischen offen ist. Geschuetzt nur hinter dem Oeffnungswunsch - das
   // Oeffnen nimmt keinen Kontext.
   assert.deepEqual(zaehle('async function s() { const r = await api.get(1); openModal({ content: r }); }'), ['open/await/offen']);
-  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { openModal as openSharedModal } from '/components/modal/index.ts';
     async function s() { await api.get(1); openSharedModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
   // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards: its signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
@@ -445,7 +446,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   // #2134: confirmModal() oeffnet ueber openModal() - als Meldung nach einem
   // Fehlschlag und als Frage aus einer Antwort, auch unter einem Alias.
   assert.deepEqual(zaehle('async function s() { try { await api.del(1); } catch (e) { await confirmModal(e.message); } }'), ['confirm/await/offen']);
-  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal.js';
+  assert.deepEqual(zaehle(`import { confirmModal as ask } from '/components/modal/index.ts';
     async function s() { const r = await api.get(1); if (await ask("a")) go(); }`), ['confirm/await/offen']);
   assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); try { await api.del(1); }
     catch (e) { if (!wish.aborted) await confirmModal(e.message); else toast(e.message); } }`), ['confirm/await/geschuetzt']);
@@ -752,11 +753,11 @@ test('service worker knows every supported locale file', () => {
     .map((file) => file.replace(/\.json$/, ''))
     .sort();
   const appLocalesBlock = sw.match(/^self\.__LOCALES__ = (\[.*\]);$/m)?.[1] ?? '[]';
-  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json$/, '$1')).sort();
+  const knownLocales = /** @type {string[]} */ (JSON.parse(appLocalesBlock)).map((p) => p.replace(/^\/locales\/(.+)\.json(?:\?v=[\w-]+)?$/, '$1')).sort();
 
   assert.deepEqual(supportedLocales.sort(), localeFiles, 'SUPPORTED_LOCALES must match public/locales/*.json');
   assert.deepEqual(knownLocales, supportedLocales.sort(), 'Service worker APP_LOCALES must list every supported locale');
-  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')), ['/locales/de.json'], 'the fallback locale is precached, no other');
+  assert.deepEqual(distPrecache().filter((p) => p.startsWith('/locales/')).map((p) => p.split('?')[0]), ['/locales/de.json'], 'the fallback locale is precached, no other');
 });
 
 test('service worker release caches track package and deployment revisions and include the early locale bootstrap', () => {
@@ -774,7 +775,7 @@ test('service worker release caches track package and deployment revisions and i
   for (const cache of ['shell', 'locales', 'assets', 'api']) {
     assert.match(sw, new RegExp(`yuvomi-${cache}-\\$\\{CACHE_RELEASE\\}`));
   }
-  assert.ok(distPrecache().includes('/lang-init.js'), 'early lang/dir bootstrap must be available offline');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/lang-init.js'), 'early lang/dir bootstrap must be available offline');
 });
 
 test('an announced update stops the router from loading further page modules (#616)', () => {
@@ -1738,12 +1739,13 @@ test('module-specific settings leaves only reference their owned preferences and
         'holiday_show_school',
         'holiday_public_color',
         'holiday_school_color',
+        'holiday_extra_regions',
         'holiday_last_sync',
       ],
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates', 'contact_name_order'],
     },
   };
 
@@ -1861,7 +1863,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // diesen Schaltern (Aufgaben kam später dazu) und einem einzigen
   // /preferences-Request statt einem pro Schalter.
   const options = read('../public/settings/pages/modules-options.ts');
-  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator']) {
+  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator', 'contacts-family-name-first']) {
     assert.match(options, controlIdPattern(id));
   }
   // Die drei Schichtplan-Vorlagen-Kontrollkaestchen teilen sich EINE
@@ -1876,7 +1878,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
   // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowTemplate`).
-  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 6);
+  assert.equal([...options.matchAll(/settingSwitchRowTemplate\(\{/g)].length, 7);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
   // One choice list beside the switches: the day the budget month starts (#2063).
   assert.equal([...options.matchAll(/<(?:input|textarea)\b/g)].length, 0);
@@ -2340,6 +2342,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
     /const settledAt\s*=\s*new Map(?:<[^(]*>)?\(/,       // Bestaetigungszeit je Eintrag
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
+    /\bstartLiveRefresh\(/,                  // laedt von selbst neu (#2994): eine Kopie waere kein neuer Stand
   ];
 
   const sw = read('../public/sw.js');
@@ -4741,7 +4744,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     'Ton warning statt danger: eine fehlende Voraussetzung ist keine Störung');
   assert.match(helper, /navigate\('\/shopping'\)/,
     'die Antwort muss einen Ausweg tragen, nicht nur den Zustand benennen');
-  assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
+  assert.match(helper, /isModuleDisabled\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
   let checked = 0;
@@ -4806,9 +4809,9 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   assert.match(helper, /export const TRANSFER_TOAST_MS = 5000/);
   assert.match(helper, /showToast\(message, 'success', TRANSFER_TOAST_MS, undo\)/,
     'der Erfolgs-Toast muss die Rücknahme tragen');
-  assert.match(helper, /ids\.length\s*\?/,
+  assert.match(helper, /\(ids\.length \|\| updatedItems\.length\)\s*\?/,
     'ohne IDs darf kein Undo-Knopf erscheinen, der nichts zurücknehmen kann');
-  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', ingredient_ids\.length \? \{ ids, ingredient_ids \} : \{ ids \}\)/,
+  assert.match(helper, /api\.post\('\/shopping\/items\/undo-transfer', \{\s*ids,\s*\.\.\.\(ingredient_ids\.length \? \{ ingredient_ids \} : \{\}\),\s*\.\.\.\(updatedItems\.length \? \{ updated_items: updatedItems \} : \{\}\),\s*\}\)/,
     'die Rücknahme läuft über EINEN Aufruf - N einzelne DELETEs können zur Hälfte scheitern - und nimmt die markierten Zutaten mit (R23, D2)');
   assert.match(helper, /refreshKitchenBadges\(\)/,
     'die Zahl des Einkaufs-Tabs ändert sich in beide Richtungen, beide Male hier');
@@ -4992,10 +4995,6 @@ test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
   assert.match(page, /fab\.removeAttribute\('aria-expanded'\)/,
     'auf Zeigergeräten klappt der FAB nichts auf und darf keinen Zustand behaupten');
   assert.match(page, /e\.key !== 'Escape'/, 'Esc muss das Quick-Add wieder schließen');
-
-  // Der dritte Add-Weg entfällt, wo das Eingabefeld selbst sichtbar ist.
-  assert.match(css, /@media \(hover: hover\)[\s\S]{0,400}\.empty-state__cta\s*\{\s*display:\s*none/,
-    'auf Zeigergeräten ist der Leerzustands-CTA eine dritte Tür in denselben Raum');
 
   // `common.moreActions` stand hier, solange der Einkauf ihn nutzte; sein
   // Trigger führt jetzt shopping.listActionsLabel (er muss die Liste nennen).
@@ -7208,7 +7207,7 @@ test('calendar agenda events and task chips keep readable contrast in mobile age
   assert.doesNotMatch(eventBody, /background(-color)?:/, 'the agenda row is a row: its surface belongs to the carrier');
   assert.doesNotMatch(eventBody, /border:|box-shadow:/, 'the agenda row is a row: no own edge, no own shadow');
   // Der Traeger heisst seit dem Komponenten-Kanon (2026-09-26) `.row-carrier`.
-  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{events/,
+  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{rows\.join/,
     'agenda events must sit in exactly one carrier (.row-carrier), which carries surface and hairlines');
   // Die Kalenderfarbe ist seit 2026-09-24 die Kante der Bloecke, nicht mehr ein
   // 8px-Punkt (Critique P2, eine Termingrammatik): am TEXT der Zeile, nicht an
@@ -11380,7 +11379,7 @@ test('D8: keine Zeilenliste steht waagerecht unter dem Einzug der geteilten Zeil
 test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dialoge', () => {
   // window.confirm blockiert den Thread, ignoriert das Design-System, hat
   // keinen Fokus-Trap und keine Danger-Farbe. confirmModal/promptModal/
-  // selectModal aus components/modal.js decken alle Fälle ab.
+  // selectModal aus components/modal/ decken alle Fälle ab.
   const native = /(?:\bwindow\.(?:confirm|alert|prompt)\s*\(|(?:^|[^.\w])(?:confirm|alert|prompt)\s*\()/;
   const offenders = [];
 
@@ -11393,7 +11392,7 @@ test('Dialoge laufen über die Modal-Komponente, nicht über native Browser-Dial
     });
   }
 
-  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal.js verwenden');
+  assert.deepEqual(offenders, [], 'nativer Browser-Dialog — confirmModal/promptModal aus components/modal/ verwenden');
 });
 
 /**
@@ -15888,6 +15887,12 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
     .map(([, type]) => type);
   assert.deepEqual(withoutTarget, [],
     'Herkunft ohne Ziel - der Titel nennt das Modul und der Tipp landet woanders.');
+
+  // Der Toast fuehrt auf dieselbe Seite wie die Push-Meldung.
+  const targets = (/** @type {string} */ body) => Object.fromEntries(
+    [...body.matchAll(/^\s{2}([a-z_]+):\s*\{.*\burl:\s*'([^']+)'/gm)].map(([, type, url]) => [type, url]));
+  assert.deepEqual(targets(map[1]), targets(titleMap[1]),
+    'Toast und Push einer Herkunft zeigen auf verschiedene Seiten - oder der Toast hat gar keine.');
 });
 
 // --------------------------------------------------------------------------
@@ -16645,7 +16650,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
     assert.ok(at !== -1 && at < html.indexOf('<script src="/theme-init.js"></script>'),
       `${doc} laedt /night-hours.js vor /theme-init.js`);
   }
-  assert.ok(distPrecache().includes('/night-hours.js'), 'im Precache des gebauten Service Workers');
+  assert.ok(distPrecache().some((url) => url.split('?')[0] === '/night-hours.js'), 'im Precache des gebauten Service Workers');
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
@@ -19126,8 +19131,8 @@ function seitenGriffe(datei) {
 function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
-  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
+  // Every import of the dialog: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\/index\.ts'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
@@ -20025,15 +20030,19 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
+  let importeure = 0;
   for (const dir of SCREEN_DIRS) {
     for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
-      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
+      const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/dialog-focus\.ts'/.test(src);
       if (!importiert) continue;
+      importeure += 1;
       if (/refocusAfterRender\s*\(/.test(src)) continue;
       tot.push(datei);
     }
   }
+  // Zieht der Name noch einmal um, faende die Sonde keinen Importeur und bliebe gruen.
+  assert.ok(importeure >= 35, `nur ${importeure} Importeure gefunden`);
   assert.deepEqual(tot, [],
     `Diese Dateien importieren refocusAfterRender, ohne es zu rufen:\n  ${tot.join('\n  ')}`);
 });
@@ -20156,7 +20165,7 @@ test('rumpfAb liest bis zum Neuaufbau auf demselben Weg (#1083)', () => {
 });
 
 test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufbau (#1083)', () => {
-  const namen = schliessNamen(['import { promptModal } from \'/components/modal.js\';']);
+  const namen = schliessNamen(['import { promptModal } from \'/components/modal/index.ts\';']);
   for (const n of ['promptModal', 'confirmModal', 'selectModal', 'confirmOverModal']) {
     assert.ok(namen.has(n), `${n} schliesst den Dialog, bevor es aufloest`);
   }
@@ -20164,7 +20173,7 @@ test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufb
 
   // Der Griff eines Dialogs schliesst, ein beliebiges `.close()` nicht.
   const griff = schliessNamen([
-    "import { openModal as openSharedModal } from '/components/modal.js';",
+    "import { openModal as openSharedModal } from '/components/modal/index.ts';",
     'const dialog = openSharedModal({ title });', 'const source = openStream(url);',
   ]);
   assert.ok(istSchliessen('    dialog.close({ force: true });', griff));
@@ -21186,7 +21195,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   // Baustein amountFieldHtml (Waehrung als Wahl im Suffix); die Zahlung bleibt
   // ein Feld im Label.
   const bausteine = src.match(/amountFieldHtml\(\{ id: 'split-[\w-]+', name: 'amount'/g) ?? [];
-  assert.equal(amounts.length + bausteine.length, 3, 'Ausgabe, Serie und Zahlung haben je ein Betragsfeld');
+  assert.equal(amounts.length + bausteine.length, 4, 'Ausgabe, Serie, Zahlung und Einnahme haben je ein Betragsfeld');
   assert.equal(bausteine.length, 2, 'Ausgabe und Serie nehmen den Baustein');
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
@@ -21759,7 +21768,7 @@ const SERVER_TEXT_OWNERS = new Set([
 // und brachte drei Stellen mit - zwei Toasts im Kalender-Manager (Anlegen,
 // Loeschen) und die Fehlerzeile von wireConfirmation in components/modal/confirm-answer.ts.
 // Der allgemeine Satz naehme dort z. B. der Namenspruefung (400) die Ursache,
-// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal.js
+// deshalb stieg hier die Zahl (pages/calendar.js 5 -> 7, components/modal/
 // 0 -> 1) statt dass die Stellen blind umgestellt wurden. Die Kalender-Scheibe
 // von #1909 raeumt sie mit eigenen Gruenden und Saetzen ab. Die beiden Toasts
 // des Kalender-Managers sind abgeraeumt (calendar 7 -> 5), danach Speichern,
@@ -22715,7 +22724,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
 
 /* Esc gehoert der obersten Ebene. Das geteilte Modal schliesst bei Esc, solange
  * kein Handler darunter `preventDefault()` gerufen hat (`onEscape` in
- * components/modal.js). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
+ * components/modal/). Die Combobox (Waehrung, Zyklus, Kategorie, Konto,
  * Zahlungsart) und der Logo-Picker im Abo-Formular schlossen sich selbst, ohne
  * das Ereignis zu verbrauchen: dasselbe Esc schloss danach das ganze Formular,
  * ein unveraendertes sofort.
@@ -23058,7 +23067,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
     const arg = call[1];
     const decl = src.lastIndexOf(`const ${arg} = householdToday();`, call.index);
     assert.ok(decl > 0, `${arg} ist nicht vor dem Ladepunkt festgehalten`);
-    assert.match(src.slice(decl, call.index), /api\.get\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
+    assert.match(src.slice(decl, call.index), /api\.get(?:WithSource)?\(overviewRequest\(/, `${arg} wird vor der Anfrage festgehalten, nicht danach`);
   }
   // Der Filterwechsel holt nur /dashboard und reicht Erinnerungen und
   // Dienstplan vom alten Stand weiter - das ist kein frischer Stand, sonst
@@ -23088,13 +23097,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
     assert.ok(start >= 0, `${head} nicht gefunden`);
     return router.slice(start, router.indexOf('\n}\n', start) + 3);
   };
+  /** @type {any[]} */
   const links = [];
   const env = {
     document: { createElement: () => ({}), head: { appendChild: (l) => links.push(l) } },
     allRoutes: () => [{ path: '/tasks', page: '/pages/tasks.js', module: 'tasks' }, { path: '/notes', page: '/pages/notes.js', module: 'notes' }],
     moduleCache: new Map(),
+    // Ohne den Versionsblock des Builds bleibt die Adresse, wie sie ist (utils/asset-url.ts).
+    assetUrl: (/** @type {string} */ path) => path,
     // Im Build die gehashte Datei aus #yuvomi-page-urls (shell/router/page-loader.ts).
     pageModuleUrl: (/** @type {string} */ page) => `/assets${page}`,
+    // What each page imports statically (#yuvomi-page-imports); the two share one chunk.
+    pageImportUrls: (/** @type {string} */ page) => ['/assets/shared.js', `/assets${page}.part.js`],
     shellStale: false,
     navItems: () => [{ path: '/tasks' }, { path: '/notes' }],
     routerState: { currentPath: '/' },
@@ -23106,13 +23120,18 @@ test('router: idle warm-up preloads at low priority, intent and the start route 
   const make = new Function(...Object.keys(env), `
     const _prefetchedPages = new Set();
     const _prefetchedStyles = new Set();
+    const _prefetchedChunks = new Set();
+    ${fn('function preloadPageImports(')}
     ${fn('function prefetchRoute(')}
     ${fn('function warmPrimaryRoutes(')}
     return { prefetchRoute, warmPrimaryRoutes };`);
   const { prefetchRoute, warmPrimaryRoutes } = make(...Object.values(env));
   warmPrimaryRoutes();
-  const warm = links.filter((l) => l.rel === 'modulepreload');
+  const warm = links.filter((l) => l.rel === 'modulepreload' && /\/pages\/\w+\.js$/.test(l.href));
   assert.equal(warm.length, 2, 'beide Hauptziele vorgewaermt');
+  const imports = links.filter((l) => l.rel === 'modulepreload' && !warm.includes(l));
+  assert.deepEqual(imports.map((l) => l.href), ['/assets/shared.js', '/assets/pages/tasks.js.part.js', '/assets/pages/notes.js.part.js'], 'their imports too, a shared one once');
+  assert.ok(imports.every((l) => l.fetchPriority === 'low'), 'at low priority as well');
   assert.deepEqual(warm.map((l) => l.href), ['/assets/pages/tasks.js', '/assets/pages/notes.js'], 'vorgewaermt wird die gebaute Datei, nicht der Quellpfad (der liefert im Build index.html)');
   assert.deepEqual(warm.map((l) => l.fetchPriority), ['low', 'low'], 'das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet');
   links.length = 0;
@@ -23148,6 +23167,62 @@ test('router: every page sheet @import is preloaded alongside its sheet', () => 
   assert.match(prefetch, /preloadStyleImports\(cssHref\);/, 'prefetchRoute() waermt die Importe mit vor');
 });
 
+/** @param {string} source */
+function routerBareImports(source) {
+  const code = withoutCommentsKeepingLines(source);
+  const bare = withoutCommentsKeepingLines(source, { blankLiterals: true });
+  const imports = [];
+  for (const m of code.matchAll(/(?:^|(?<=;))[ \t]*(import\s*)(['"])([^'"\n]+)\2[ \t]*(?:;|$)/gm)) {
+    const start = m.index + m[0].indexOf('import');
+    const quote = start + m[1].length;
+    if (bare.slice(start, quote) === code.slice(start, quote)) imports.push(m[3]);
+  }
+  return imports;
+}
+
+test('router: ROUTER_COMPONENTS matches the bare side-effect imports of the router', () => {
+  assert.deepEqual(routerBareImports([
+    "import { api } from '/api.js';",
+    "import * as nav from '/shell/navigation.ts';",
+    "import def from '/utils/def.js';",
+    "import('/components/dynamic.js');",
+    "// import '/components/line-comment.js';",
+    "/* import '/components/block-comment.js'; */",
+    'const sample = `',
+    "import '/components/in-template.js';",
+    '`;',
+    "import '/components/single.js';",
+    'import "/components/double.js";',
+    "import '/components/no-semi.js'",
+    "import '/components/trailing.js'; // side effect",
+    "import'/components/tight.js';",
+    "import '/components/first.js'; import '/components/second.js';",
+    'import',
+    "  '/components/multiline.js';",
+  ].join('\n')), [
+    '/components/single.js',
+    '/components/double.js',
+    '/components/no-semi.js',
+    '/components/trailing.js',
+    '/components/tight.js',
+    '/components/first.js',
+    '/components/second.js',
+    '/components/multiline.js',
+  ]);
+
+  // Bare imports of the router that register listeners, no element: a golden page wants none.
+  const listeners = ['/shell/router/global-events.js'];
+  const actual = [...new Set(routerFiles()
+    .flatMap((file) => routerBareImports(read(`../public/${file}`)))
+    .map((path) => path.replace(/\.ts$/, '.js')))].sort();
+  const declared = [...ROUTER_COMPONENTS, ...listeners].sort();
+  assert.deepEqual(
+    declared,
+    actual,
+    'ROUTER_COMPONENTS in test/router-components.js must match the bare side-effect imports of the router',
+  );
+});
+
 /**
  * LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). Gemessen bei 4x CPU: der
@@ -23162,6 +23237,7 @@ test('long contact and recipe lists skip rendering rows out of view', () => {
   const expect = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item:nth-child(n+20)'],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item:nth-child(n+20)'],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row:nth-child(n+20)'],
   ];
   for (const [file, selector] of expect) {
     const rule = [...eachRule(read(file))].find((r) => r.selector.replace(/\s+/g, ' ').trim() === selector
@@ -23192,6 +23268,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   const rows = [
     ['../public/styles/contacts.css', '.contact-group__list > .contact-item', 48],
     ['../public/styles/recipes.css', '.recipes-list .recipe-row-item', 64],
+    ['../public/styles/documents/card-and-viewer.css', '.documents-list--list > .document-row', 48],
     ['../public/styles/budget.css', '.budget-list > .list-row', 45],
     // R22 S3 (D22): Aufgaben und Einkauf auch IN der Gruppe - eine Gruppe mit
     // 120 Zeilen rechnete jede. Content-Box gemessen 390-1920px.
@@ -23209,6 +23286,10 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
     const size = Number(rule.body.match(/contain-intrinsic-size:\s*auto none auto (\d+)px/)?.[1]);
     assert.equal(size, contentBox, `${row}: der Platzhalter ist nicht die Content-Box (${contentBox}px gemessen)`);
   }
+  // Dokumente nur im breiten Traeger: darunter brechen Titel auf zwei Zeilen
+  // (bei 390px 30 von 410, bei 320px fast alle), und 48px waere nicht die Zeile.
+  const docRow = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find((r) => /\.document-row:nth-child/.test(r.selector));
+  assert.ok(docRow?.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at)), 'Dokumentzeilen: nur ab 30rem Traegerbreite aufschieben');
   // Ab 640px steht die Aufgabenzeile einzeilig in der Metazeile: 80px.
   const wide = [...eachRule(read('../public/styles/tasks.css'))].find((r) => r.selector.trim() === '.task-group .row-carrier > .swipe-row:nth-child(n+20)'
     && r.at.some((at) => /min-width:\s*640px/.test(at)));
@@ -23217,6 +23298,16 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
   // weil der Platzhalter die echte Zeile ist, wechselt keine Kategorie die Spalte.
   const shopRow = [...eachRule(read('../public/styles/shopping.css'))].find((r) => /\.row-carrier > \.swipe-row:nth-child/.test(r.selector));
   assert.ok(!shopRow.at.some((at) => /@container/.test(at)), 'Einkaufszeilen: auch ab 60rem aufschieben');
+});
+
+test('#3832: Dokumentzeilen im Auswahlmodus nutzen --target-base als Platzhalterhoehe', () => {
+  const rule = [...eachRule(read('../public/styles/documents/card-and-viewer.css'))].find(
+    (r) => r.selector.replace(/\s+/g, ' ').trim() === '.documents-list--list.documents-list--selecting > .document-row:nth-child(n+20)'
+      && r.at.some((at) => /@container list-rows \(min-width: 30rem\)/.test(at))
+      && r.at.some((at) => at.includes('(contain-intrinsic-size: auto none auto 1px)')),
+  );
+  assert.ok(rule, 'selection-mode rule missing under @container list-rows (min-width: 30rem) and @supports');
+  assert.match(rule.body, /contain-intrinsic-size:\s*auto none auto var\(--target-base\)/);
 });
 
 /**

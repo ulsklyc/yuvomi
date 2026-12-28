@@ -1330,7 +1330,10 @@
                             </span>
                           </label>
                           <p class="form-hint" hidden id="holiday-school-unavailable-hint">
-                            Für dieses Land liegen keine Schulferien-Daten vor.
+                            Für das oben gewählte Land liegen keine Schulferien-Daten vor.
+                          </p>
+                          <p class="form-hint" hidden id="holiday-school-region-hint">
+                            Ohne Region erscheinen nur Schulferien, die im ganzen Land gelten. Wähle oben deine Region, um ihre Ferien zu sehen.
                           </p>
                         </div>
                         <div class="form-row form-row--stacked settings-setting-row settings-setting-row--stacked" hidden id="holiday-school-color-group">
@@ -1391,6 +1394,29 @@
                         <i aria-hidden="true" data-lucide="refresh-cw">
                         </i>
                         Jetzt synchronisieren
+                      </button>
+                    </div>
+                  </div>
+                  <div class="settings-card" id="holiday-extra-card">
+                    <h3 aria-level="4" class="settings-card__title">
+                      Weitere Regionen
+                    </h3>
+                    <p class="settings-card-description">
+                      Weitere Länder oder Regionen mit jeweils eigener Farbe hinzufügen. Die beiden Schalter oben gelten für alle Regionen.
+                    </p>
+                    <div id="holiday-extra-list">
+                      <p class="holiday-extra-empty settings-card-description">
+                        Keine weiteren Regionen hinzugefügt.
+                      </p>
+                    </div>
+                    <p class="form-hint" id="holiday-extra-hint">
+                      Wähle zuerst oben ein Land aus.
+                    </p>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--secondary btn--sm" disabled id="holiday-extra-add-btn" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Region hinzufügen
                       </button>
                     </div>
                   </div>

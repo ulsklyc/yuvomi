@@ -1,7 +1,7 @@
 // Dialog focus: where focus goes when a dialog opens, closes or its page
-// re-renders (phase 4, B3, decision E2). Moved out of components/modal.js,
-// which re-exports the public names until the last page imports from here.
-// modal.js owns the open dialog; it tells this module through
+// re-renders (phase 4, B3, decision E2). Callers import from
+// here, the door of the dialog (components/modal/index.ts) hands none of it on.
+// The door owns the open dialog; it tells this module through
 // registerDialogOpenProbe() instead of being imported (no cycle).
 
 /** Der gemerkte Ausloeser eines Dialogs, wie `rememberFocus()` ihn baut. */
@@ -215,10 +215,22 @@ export function rememberFocus(el: (Element & Partial<HTMLElement>) | null): Focu
     // gleich aus - gleicher Tag, gleiche Klasse, gleiches `data-action` - und
     // der Fokus landete nach dem Speichern zuverlaessig auf der ERSTEN Zeile.
     rowId: (el.closest?.('[data-id]') as HTMLElement | null)?.dataset?.id ?? null,
-    // Der Ausloeser eines Zeilenmenues (rowMenuHtml / popoverMenuHtml) traegt
-    // weder `id` noch `data-*`, aber sein eindeutiges `popovertarget` (#3736).
     popoverTarget: el.getAttribute?.('popovertarget') ?? null,
   };
+}
+
+/**
+ * The trigger of a row menu has neither an `id` nor `data-*`; the menu it opens names the row
+ * (`popovertarget="task-menu-42"`, #3736). Two triggers may open one menu, one per width: the
+ * class tells them apart, and two that are alike stay unfound.
+ */
+function _findPopoverTrigger(memo: FocusMemo): HTMLElement | null {
+  if (!memo.popoverTarget) return null;
+  const found = [...document.getElementsByTagName(memo.tag) as HTMLCollectionOf<HTMLElement>]
+    .filter((el) => el.getAttribute?.('popovertarget') === memo.popoverTarget);
+  if (found.length === 1) return found[0];
+  const sameClass = found.filter((el) => el.getAttribute?.('class') === memo.cls);
+  return sameClass.length === 1 ? sameClass[0] : null;
 }
 
 /**
@@ -240,19 +252,8 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
     const byId = document.getElementById(memo.id);
     if (byId) return byId;
   }
-  if (memo.popoverTarget) {
-    const candidates: HTMLElement[] = [];
-    for (const kandidat of document.getElementsByTagName(memo.tag) as HTMLCollectionOf<HTMLElement>) {
-      if (kandidat.getAttribute?.('popovertarget') === memo.popoverTarget) candidates.push(kandidat);
-    }
-    if (candidates.length === 1) return candidates[0];
-    // Zwei Ausloeser fuer dasselbe Menue (je Breite einer, popover-menu.ts):
-    // ueber die exakte Klasse trennen, sonst gilt es als mehrdeutig.
-    const sameClass = candidates.filter((k) => k.getAttribute?.('class') === memo.cls);
-    if (sameClass.length === 1) return sameClass[0];
-  }
   const alle = Object.keys(memo.data);
-  if (!alle.length && memo.rowId === null) return null;
+  if (!alle.length && memo.rowId === null) return _findPopoverTrigger(memo);
   // ZWEI ANLAEUFE, weil nicht jedes data-Feld Identitaet traegt. Der
   // Umbenennen-Knopf einer Teilaufgabe fuehrt `data-action` und `data-id` -
   // aber auch `data-title`, und genau das aendert sich beim Umbenennen. Ein
@@ -270,8 +271,13 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Rueckfall auf die Wurzel laufen, obwohl der Knopf eindeutig bestimmt waere
   // (Review zu #1070).
   const istIdentitaet = (k: string) => k === 'action' || k === 'id' || /Id$/.test(k);
-  const identitaet = alle.filter(istIdentitaet);
-  const engerAlsAlle = identitaet.length && identitaet.length < alle.length;
+  // DERSELBE EINTRAG MEHRFACH IM BILD (#3875): in "Personen" steht ein Termin in
+  // jeder zugewiesenen Spalte und an jedem Tag. `data-copy-*` nennt die Kopie,
+  // nicht den Eintrag: es entscheidet zuerst mit und faellt dann weg, sonst
+  // faende ein Termin, der die Spalte gewechselt hat, sich nicht wieder.
+  const eintrag = alle.filter((k) => !k.startsWith('copy'));
+  const identitaet = eintrag.filter(istIdentitaet);
+  const engerAlsAlle = identitaet.length && identitaet.length < eintrag.length;
   // DIE KLASSE IST DARSTELLUNG, KEINE IDENTITAET - im dritten Anlauf faellt sie
   // weg. Eine Mahlzeitenkarte traegt `meal-card__open--with-thumb`, sobald das
   // Rezept ein Bild hat; wer beim Bearbeiten eines hinzufuegt, aendert damit die
@@ -280,6 +286,9 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // Darstellung - jeder besteht auf Eindeutigkeit, es wird also nichts geraten.
   const runden = [
     { keys: alle, mitKlasse: true },
+    ...(eintrag.length < alle.length
+      ? [{ keys: eintrag, mitKlasse: true }]
+      : []),
     ...(engerAlsAlle ? [{ keys: identitaet, mitKlasse: true }] : []),
     // Der klassenlose Anlauf nur bei STARKER Identitaet: eine Aktion UND ein
     // Schluesselfeld. Ein Schluessel allein reicht nicht - dieselbe Nummer steht
@@ -293,7 +302,7 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
     const treffer = _kandidaten(memo, keys, mitKlasse);
     if (treffer.length === 1) return treffer[0];
   }
-  return null;
+  return _findPopoverTrigger(memo);
 }
 
 /** Die Elemente, die in Tag, den gegebenen data-Feldern, der Zeile und optional der Klasse passen. */

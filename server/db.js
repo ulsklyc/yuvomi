@@ -32,6 +32,7 @@ import {
   latestKnownVersion, allowNewerSchema, schemaVersion, MIGRATION_BUSY_ATTEMPTS,
 } from './db/migrate.ts';
 import { withTx } from './db/tx.ts';
+import { cacheStatements } from './db/statement-cache.ts';
 import { backupToFile as backupToFileFor, checkBackupFile as checkBackupFileFor } from './db/backup.ts';
 import {
   restoreFromFile as restoreFromFileFor, closeForShutdown as closeForShutdownFor, isRestoreRunning as isRestoreRunningFor,
@@ -521,6 +522,8 @@ function init({ plaintextBackup = true } = {}) {
   // Erst hier steht garantiert eine beschriebene Datei auf der Platte. Der
   // Header ist der einzige Beleg, der nicht auf einer API-Zusage beruht.
   if (DB_KEY) assertStoredEncrypted();
+
+  cacheStatements(db);
 
   log.info(`Connected: ${DB_PATH} | Schema v${currentVersion()}`);
   return db;

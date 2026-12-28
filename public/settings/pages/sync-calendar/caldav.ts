@@ -1,7 +1,7 @@
 /**
  * Module: the CalDAV accounts of the calendar synchronisation sheet (phase 4, R2)
  * Purpose: a card per account with its calendars, and the dialog that adds one.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
@@ -9,7 +9,8 @@ import { t } from '/i18n.js';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender } from '/components/modal.js';
+import { captureModalContext, closeModal, confirmModal, openModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createDisclosure, createInlineError, createRetryState, createStatusSummary, formRowTemplate } from '/settings/components.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

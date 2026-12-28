@@ -9,7 +9,9 @@ import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.ts';
@@ -20,7 +22,10 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
-import { reportError } from '../reload.ts';
+import { reportError, restoreOrReload } from '../reload.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { commitRowOfContainer, deleteContainer, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { redrawKeepingInput } from './keep-input.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
@@ -140,7 +145,7 @@ export async function deleteLabReport(report: LabReportRow | null) {
   if (!(await confirmOverModal(t('health.labs.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
   try {
-    await api.delete(`/health/labs/${report.id}`);
+    await deleteContainer('labResults', report.id, `/health/labs/${report.id}`);
     showToast(t('health.labs.deleted'), 'success');
     if (labs.selectedReportId === report.id) labs.selectedReportId = null;
     await healthHooks.reloadLabs!();
@@ -149,6 +154,21 @@ export async function deleteLabReport(report: LabReportRow | null) {
     console.error('[Health] lab delete error:', err);
     reportError(err, 'health.labs.deleteError', healthHooks.reloadLabs);
   }
+}
+
+/** The editor drawn last: a report opened again within the undo window has another panel. */
+let shownEditor: { panel: HTMLElement; reportId: number } | null = null;
+
+/** Draws the open editor of a report again and keeps what stands in its form. */
+function redrawShownEditor(report: LabReportRow) {
+  if (shownEditor?.reportId !== report.id) return;
+  const { panel } = shownEditor;
+  const host = panel.querySelector('#lab-results-editor');
+  if (!host) return;
+  const editing = host.querySelector<HTMLElement>('.health-results-add')?.dataset.editing;
+  redrawKeepingInput(host, ['#res-analyte', '#res-value', '#res-unit', '#res-ref-low', '#res-ref-high'],
+    () => renderResultEditor(panel, report, { editId: editing ? Number(editing) : null }));
+  host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
 }
 
 // Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
@@ -162,6 +182,9 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
     return;
   }
 
+  // A closed dialog is already out of the document. Its redraw must not replace
+  // the editor of the form that was opened again.
+  if (panel.isConnected !== false) shownEditor = { panel, reportId: report.id };
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
   const list = results.length
@@ -308,12 +331,14 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
         const res = await api.patch(`/health/results/${editing.id}`, {
           unit: null, ref_low: null, ref_high: null, ...body,
         });
-        report.results = (report.results || []).map((r) => (r.id === editing.id ? res.data : r));
+        putLabResult(report, res.data);
       } else {
         const res = await api.post(`/health/labs/${report.id}/results`, body);
-        report.results = [...(report.results || []), res.data];
+        putLabResult(report, res.data, { added: true });
       }
-      renderResultEditor(panel, report);
+      if (panel.isConnected === false) {
+        if (shownEditor?.reportId === report.id) redrawShownEditor(liveLabReport(report));
+      } else renderResultEditor(panel, report);
       syncLabsAfterResultChange();
     } catch (err) {
       console.error('[Health] lab result add error:', err);
@@ -323,20 +348,66 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
   });
 
   host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
-    btn.addEventListener('click', async () => {
-      const id = Number(btn.dataset.resultDel);
-      btn.disabled = true;
-      try {
-        await api.delete(`/health/results/${id}`);
-        report.results = (report.results || []).filter((r) => r.id !== id);
-        renderResultEditor(panel, report);
-        syncLabsAfterResultChange();
-      } catch (err) {
-        console.error('[Health] lab result delete error:', err);
-        btn.disabled = false;
-        reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
-      }
+    btn.addEventListener('click', () => {
+      deleteLabResultWithUndo(panel, report, Number(btn.dataset.resultDel));
     }));
+}
+
+/** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
+function liveLabReport(report: LabReportRow) {
+  return labs.reports.find((row) => row.id === report.id) || report;
+}
+
+/**
+ * Ein gespeicherter Laborwert gehoert in den Befund, den die Seite jetzt haelt;
+ * das Formular kann noch den von vor einem Nachladen haben (#3808). Nur ein
+ * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
+ */
+function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  target.results = results.some((row) => row.id === saved.id)
+    ? results.map((row) => (row.id === saved.id ? saved : row))
+    : (added ? [...results, saved] : results);
+  report.results = target.results;
+}
+
+function putLabResultBack(report: LabReportRow, removed: LabResultRow, idx: number) {
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  if (removed.id != null && results.some((row) => row.id === removed.id)) return target;
+  const next = results.slice();
+  next.splice(Math.min(idx, next.length), 0, removed);
+  target.results = next;
+  if (target !== report) report.results = next;
+  return target;
+}
+
+/**
+ * Ein gespeicherter Laborwert geht wie die anderen Einzelzeilen des Moduls:
+ * sofort aus dem Bild, der Server erst nach der Undo-Frist (#3698). Die
+ * Ruecknahme gilt, solange das Formular offen ist und nachdem es zu ist.
+ */
+function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: number) {
+  const results = report.results || [];
+  const idx = results.findIndex((row) => row.id === id);
+  if (idx === -1) return;
+  const [removed] = results.splice(idx, 1);
+  markPendingDelete('labResults', id);
+  const live = liveLabReport(report);
+  if (live !== report) live.results = (live.results || []).filter((row) => row.id !== id);
+  if (panel.querySelector('#lab-results-editor')) renderResultEditor(panel, live);
+  syncLabsAfterResultChange();
+  scheduleUndoableDelete({
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitRowOfContainer('labResults', id, report.id,
+      `/health/results/${id}`, keepalive),
+    restore: (err: unknown) => restoreOrReload(err, 'health.labs.saveError', healthHooks.reloadLabs, () => {
+      pendingDeletes.labResults.delete(id);
+      redrawShownEditor(putLabResultBack(report, removed, idx));
+      syncLabsAfterResultChange();
+    }),
+    message: t('health.labs.results.deleted'),
+  });
 }
 
 // Aktualisiert die komplette Labs-Shell (hinter dem Modal) live nach Analyt-

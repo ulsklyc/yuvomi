@@ -14,6 +14,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
 import { clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '../stats.ts';
+import { openImportDialog } from '../dialogs/import.ts';
 import { renderPlans } from '../plans.ts';
 import { leadCardClass } from '/utils/metric-card.ts';
 import { normalizeLedgerSort } from '/utils/ledger-order.ts';
@@ -27,6 +28,7 @@ import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
 import { categoryLabel, expenseCategories, categoryColors, getMonthName } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
+import { conversionText, previousConversionText } from '/utils/budget-conversion.ts';
 import { setHtml, formatAmount, isForecastMonth, amountByRole, transferSummary } from '../format.ts';
 import { responsibleFilterLabel, toggleResponsibleFilter } from '../responsible.ts';
 import { watchAsideFit } from '../shell/fit.ts';
@@ -56,6 +58,15 @@ function followPeriod(period: { from: string }) {
   // This load overtakes a step or a tab change still under way, so it draws for
   // them, on every tab that shows the month. The start day is settled by then.
   void reloadMonth().then((loaded) => { if (loaded && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
+}
+
+/**
+ * A step in the shared expenses booked or removed a budget entry (#3997). Their tab stays as it
+ * is; who has gone on to one that shows the month by the time the answers are in sees them.
+ * A load that was overtaken draws nothing; the accounts can overtake it with a month of their own.
+ */
+function followSplitBooking() {
+  void Promise.all([reloadMonth(), loadAccounts()]).then(([loaded, monthCame]) => { if ((loaded || monthCame) && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody(); });
 }
 
 export function renderBody() {
@@ -128,6 +139,18 @@ export function renderBody() {
          })}</span>
        </p>`
     : nothing;
+
+  // Summed over accounts in other currencies: at which rates, and what is missing (#3785).
+  const conversion = conversionText(s.conversion);
+  const conversionNote = conversion
+    ? html`<p class="budget-conversion-note">${conversion}</p>` : nothing;
+  const previousConversion = p ? previousConversionText(p.conversion, prevLabel, s.conversion) : '';
+  const previousConversionNote = previousConversion
+    ? html`<p class="budget-conversion-note">${previousConversion}</p>` : nothing;
+  // The expected payments have a total and a gap of their own; the same sentence stands once.
+  const pendingConversion = s.pending?.count ? conversionText(s.pending.conversion) : '';
+  const pendingConversionNote = pendingConversion && pendingConversion !== conversion
+    ? html`<p class="budget-conversion-note">${pendingConversion}</p>` : nothing;
 
   // „Nur Ausgaben" (#504): Einnahmen- und Saldo-Karte entfallen ganz, die Ausgaben-
   // Karte trägt die Zeile allein. Wer ausschließlich Ausgaben erfasst, sieht so keinen
@@ -202,7 +225,10 @@ export function renderBody() {
     </div>
     ${transferSummary(s)}
     </div>
+    ${conversionNote}
+    ${previousConversionNote}
     ${pendingNote}
+    ${pendingConversionNote}
 
     <!-- Kategorie-Balken -->
     ${s.byCategory.length ? html`
@@ -343,7 +369,11 @@ function renderSideTab(body: Element): boolean {
     };
     paint(); // sofort aus dem State (beim Mount geladen)
     // Salden nach zwischenzeitlichen Einträgen frisch ziehen, ohne den Wechsel zu blockieren.
-    loadAccounts().then(() => { if (state.activeTab === 'accounts') paint(); });
+    // Haben sich dabei die Kurse bewegt, kam der Monat mit: wer inzwischen auf einem seiner Reiter ist, sieht ihn neu.
+    void loadAccounts().then((monthCame) => {
+      if (state.activeTab === 'accounts') paint();
+      else if (monthCame && ['budget', 'plan', 'loans'].includes(state.activeTab)) renderBody();
+    });
     return true;
   }
   if (state.activeTab === 'subscriptions') {
@@ -360,7 +390,7 @@ function renderSideTab(body: Element): boolean {
     // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
     // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
     // und es gibt einen Weg zurueck.
-    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction })
+    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction, onBudgetEntriesChange: followSplitBooking })
       .catch((err) => {
         console.error('[Budget] split expenses render error:', err);
         mountLoadError(panel, {
@@ -404,6 +434,7 @@ function wireOverview(body: Element) {
   budgetMod._container!.querySelector('#budget-categories-more')?.addEventListener('click', toggleCategoryChart);
   budgetMod._container!.querySelector('#budget-balance-more')?.addEventListener('click', toggleBalanceDetails);
   budgetMod._container!.querySelector('#budget-manage-categories')?.addEventListener('click', openCategoryManager);
+  budgetMod._container!.querySelector('#budget-import-csv')?.addEventListener('click', openImportDialog);
   budgetMod._container!.querySelector('#budget-clear-account-filter')?.addEventListener('click', async () => {
     const from = state.accountFilterFrom;
     state.accountFilterId = null;

@@ -160,6 +160,23 @@ test('Gleiches Fenster: der Wechsel zeichnet neu, ohne nachzuladen', async () =>
   });
 });
 
+test('People on a desktop, then the phone width during a search: the agenda stands behind it (#1062)', async () => {
+  phone = false;
+  await withWeek({ cursor: '2026-06-17' }, async () => {
+    calendar.state.view = 'people';
+    const page = mountPage();
+    calendar.setSearchActiveForTest(true);
+    try {
+      phone = true;
+      await calendar.onPhoneQueryChange();
+      assert.equal(calendar.state.view, 'agenda', 'the phone does not offer People');
+      assert.equal(page.label(), '', 'the running search keeps its place');
+    } finally {
+      calendar.setSearchActiveForTest(false);
+    }
+  });
+});
+
 // D1 (Critique 2026-10-16): die Suche ist das Feld im Kopf. Schliesst sie
 // (gefundener Termin, Ansichtswechsel), leert sich das Feld mit - ein
 // stehender Begriff ueber der wiederhergestellten Ansicht behauptete eine

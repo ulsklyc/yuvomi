@@ -12,13 +12,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
+import { withBudget, META, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight, summaryOf } from './budget-harness.js';
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
+import { event, set, writes } from './budget-dialog-fixtures.js';
 import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
 
 const DE = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 /** @param {string} key */
@@ -773,4 +775,137 @@ test('Ratenzeile: der Betrag steht in der Waehrung des Darlehens, geliehen als A
     assert.equal(row(10), '-100,00 $', 'geliehen: die Rate fliesst ab, in Dollar');
     assert.equal(row(20), '+100,00 $', 'verliehen: die Rate kommt zurueck, in Dollar');
   });
+});
+
+test('Uebersicht mobil (#1508): was die Kurzzeile aufklappt, blendet ein statt zu springen; am Desktop bewegt sich das Diagramm nicht', async () => {
+  await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    /** @type {string[]} */
+    const moved = [];
+    const names = new Map(['#budget-balance-details', '.budget-chart-section'].map((sel) => [page.container.querySelector(sel), sel]));
+    const stub = /** @type {any} */ (globalThis);
+    stub.__expandIn = (/** @type {any} */ el) => { moved.push(names.get(el) ?? 'etwas anderes'); };
+    const real = globalThis.getComputedStyle;
+    let folded = 'none';
+    globalThis.getComputedStyle = /** @type {any} */ (() => ({ opacity: '1', display: folded, getPropertyValue: () => '' }));
+    try {
+      await page.tap('#budget-balance-more');
+      assert.deepEqual(moved, ['#budget-balance-details']);
+      await page.tap('#budget-categories-more');
+      assert.deepEqual(moved, ['#budget-balance-details', '.budget-chart-section']);
+      await page.tap('#budget-balance-more');
+      await page.tap('#budget-categories-more');
+      folded = 'block';
+      await page.tap('#budget-categories-more');
+      assert.equal(moved.length, 2, 'Zuklappen und der schon sichtbare Abschnitt bewegen nichts');
+    } finally { globalThis.getComputedStyle = real; delete stub.__expandIn; }
+  });
+});
+
+// --------------------------------------------------------
+// Bankdatei einlesen (#1000)
+// --------------------------------------------------------
+
+/** Eine Datei, deren Lesen der Test in der Hand hat. @param {string} title */
+function csvFile(title) {
+  /** @type {() => void} */
+  let read = () => {};
+  const bytes = new Promise((resolve) => {
+    read = () => resolve(new TextEncoder().encode(`Date;Text;Amount\n2026-10-13;${title};-9,00\n2026-10-14;${title};-8,00\n`).buffer);
+  });
+  return { file: { size: 100, arrayBuffer: () => bytes }, read: () => read() };
+}
+/** Waehlt eine Datei im Import-Dialog. */
+const choose = (/** @type {FakeEl} */ panel, /** @type {unknown} */ file) => {
+  const input = /** @type {any} */ (panel.querySelector('#bi-file'));
+  input.files = [file];
+  input.dispatchEvent(event('change', input));
+};
+/** Oeffnet den Import, liest eine Datei und ordnet zu, was die Seite nie raet. */
+async function importDialog(/** @type {Page} */ page) {
+  page.menu('budget-list-tools-menu');
+  await page.tap('#budget-import-csv');
+  return page.dialog();
+}
+function mapColumns(/** @type {FakeEl} */ panel) {
+  for (const [id, value] of [['bi-date', '0'], ['bi-dateFormat', 'iso'], ['bi-title', '1'], ['bi-amount', '2'], ['bi-decimal', ',']]) set(panel, id, value);
+}
+const MAPPINGS = { '/budget/import/mappings': { data: [] } };
+
+test('#1000: gelesen gilt die zuletzt gewaehlte Datei, auch wenn die erste spaeter fertig wird', async () => {
+  await withBudget({ entries: [], answers: MAPPINGS, write: () => ({ data: { imported: 2, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const a = csvFile('Alt');
+    const b = csvFile('Neu');
+    choose(panel, a.file);
+    choose(panel, b.file);
+    b.read();
+    await settle(20);
+    a.read();
+    await settle(20);
+    mapColumns(panel);
+    await page.tap('#bi-submit');
+    const [, path, body] = writes(page)[0];
+    assert.equal(path, '/budget/import');
+    assert.deepEqual(body.rows.map((/** @type {any} */ r) => r.title), ['Neu', 'Neu']);
+  });
+});
+
+test('#1000: der Schluessel einer Kategorie gilt vor dem Namen, den eine andere traegt', async () => {
+  const meta = /** @type {any} */ (structuredClone(META));
+  // Umbenannt ist erlaubt: "housing" heisst jetzt wie der Schluessel von "food" und steht davor.
+  const housing = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'housing');
+  const food = meta.expenseCategories.find((/** @type {any} */ c) => c.key === 'food');
+  housing.name = 'food';
+  food.name = 'Groceries';
+  meta.expenseCategories = [housing, food];
+  await withBudget({ entries: [], answers: { ...MAPPINGS, '/budget/meta': { data: meta } }, write: () => ({ data: { imported: 1, skipped: [], failed: [] } }) }, async (page) => {
+    const panel = await importDialog(page);
+    const text = 'Date;Text;Amount;Category\n2026-10-13;Brot;-9,00;food\n2026-10-14;Kaese;-8,00;groceries\n';
+    choose(panel, { size: 100, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
+    await settle(20);
+    mapColumns(panel);
+    set(panel, 'bi-category', '3');
+    await page.tap('#bi-submit');
+    assert.deepEqual(writes(page)[0][2].rows.map((/** @type {any} */ r) => r.category), ['food', 'food']);
+  });
+});
+
+test('#1000: eine Antwort nach dem Schliessen laesst den Dialog in Ruhe, der inzwischen offen ist, und sagt das Ergebnis', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let snapshots = 0;
+  let back = 0;
+  g.__refreshDirtySnapshot = () => { snapshots += 1; };
+  g.__refocusAfterRender = () => { back += 1; };
+  try {
+    for (const [name, other, fails] of /** @type {const} */ ([['offen', false, false], ['ersetzt', true, false], ['ersetzt, gescheitert', true, true]])) {
+      snapshots = 0;
+      back = 0;
+      await withBudget({
+        entries: [], answers: MAPPINGS,
+        write: () => {
+          if (other) g.__modalContextId = () => 'neue-buchung';
+          if (fails) throw Object.assign(new Error('Server'), { status: 500 });
+          return { data: { imported: 2, skipped: [], failed: [] } };
+        },
+      }, async (page) => {
+        const panel = await importDialog(page);
+        const { file, read } = csvFile('Brot');
+        choose(panel, file);
+        read();
+        await settle(20);
+        mapColumns(panel);
+        await page.tap('#bi-submit');
+        await settle(40);
+        // The way back is always asked for: it does nothing itself while a dialog is open.
+        assert.deepEqual([snapshots, back], [other ? 0 : 1, fails ? 0 : 1], name);
+        assert.equal(page.toasts.length, other ? 1 : 0, name);
+        if (other && !fails) assert.match(String(page.toasts[0][0]), /^budget\.importResult/, name);
+      });
+      delete g.__modalContextId;
+    }
+  } finally {
+    delete g.__refreshDirtySnapshot;
+    delete g.__refocusAfterRender;
+    delete g.__modalContextId;
+  }
 });

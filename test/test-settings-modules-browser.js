@@ -229,7 +229,7 @@ test('a late answer to an edit closes its own dialog, not the one that is open b
   await sheet.submit('#ics-edit-form');
   assert.equal(await sheet.heldCount(), 1);
   await sheet.page.evaluate(`(async () => {
-    const { openModal } = await import('/components/modal.js');
+    const { openModal } = await import('/components/modal/index.js');
     openModal({ title: 'x', content: '<p id="another-dialog">x</p>' });
   })()`);
   await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #another-dialog'));
@@ -237,7 +237,7 @@ test('a late answer to an edit closes its own dialog, not the one that is open b
   assert.equal((await sheet.toast())[0], 'success');
   await sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 400); }));
   assert.ok(await sheet.see('dialog[open] #another-dialog'));
-  await sheet.page.evaluate(`import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))`);
+  await sheet.page.evaluate(`import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))`);
   await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
 });
 
@@ -451,6 +451,29 @@ test('lists that do not load take only their own row: the rest stands, and a ret
   await sheet.click(`${HOST} .settings-retry-state__button`);
   await sheet.until('the row stands with the focus', () => document.activeElement?.id === 'tasks-default-target');
   assert.equal(await sheet.see(`${HOST} .settings-retry-state__button`), null);
+});
+
+test('who only reads tasks is asked for no list: no field, no empty state, no error, saved target or not (#3434)', async () => {
+  sheet.answer('GET /tasks/sync-targets', { data: { caldav: [LIST] } });
+  await open(TASKS);
+  const asked = () => sheet.takeRequests().filter(({ path }) => path === '/tasks/sync-targets').length;
+  assert.ok(await sheet.see('#tasks-default-target'), 'with write access the field stands');
+  assert.equal(asked(), 1);
+  await sheet.page.evaluate(`import('/permissions.js').then(({ setPermissions }) => {
+    setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
+  })`);
+  try {
+    for (const preferences of [{}, { tasks_default_target: 'caldav:3|https://dav/l' }]) {
+      await open(TASKS, preferences);
+      const { text } = await sheet.see('#settings-section-personal-tasks');
+      assert.ok(text.includes(await sheet.t('settings.tasksDefaultsTitle')));
+      assert.equal(await sheet.see('#tasks-default-target'), null);
+      for (const key of ['settings.tasksDefaultTargetEmpty', 'settings.tasksDefaultTargetLoadError']) assert.ok(!text.includes(await sheet.t(key)), key);
+      assert.equal(asked(), 0, 'the server would refuse it');
+    }
+  } finally {
+    await sheet.page.evaluate(`import('/api.js').then(({ auth }) => auth.me()).then(() => true)`);
+  }
 });
 
 // ------------------------------------------------------------------ health
@@ -922,6 +945,101 @@ test('the test message says what really arrived, and repairs the subscription on
   } finally { await resetPush(); }
 });
 
+// ------------------------------------------------------------------ notifications: daily summary (#3798)
+
+const SUMMARY = 'GET /push/daily-summary';
+/** The sheet with the time field in it: in the app the router loads that element for every page. */
+async function openSummary() {
+  await sheet.page.evaluate("import('/components/datepicker/index.js').then(() => customElements.whenDefined('yuvomi-datepicker')).then(() => true)");
+  await open(NOTIFICATIONS);
+}
+const summaryWrites = () => sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body);
+/** Switch and time: `[on, usable, time shown, time]`. */
+const summaryState = () => sheet.page.evaluate(() => {
+  const toggle = /** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-toggle'));
+  const time = /** @type {any} */ (document.querySelector('#daily-summary-time'));
+  return [toggle.checked, !toggle.disabled, time.getClientRects().length > 0, time.value];
+});
+
+/** Time for a request and its answer. */
+const settled = () => new Promise((resolve) => { setTimeout(resolve, 150); });
+
+test('the daily summary is switched on with its time, in the language of the app', async () => {
+  sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
+  await openSummary();
+  await sheet.until('the setting stands', () => !(/** @type {HTMLInputElement} */ (document.querySelector('#daily-summary-toggle')).disabled));
+  assert.deepEqual(await summaryState(), [false, true, false, '07:00'], 'off by default, no time to choose yet');
+  assert.ok((await sheet.described('#daily-summary-toggle')).includes(await sheet.t('settings.dailySummaryDescription')));
+  const locale = await sheet.page.evaluate(() => document.documentElement.lang);
+  sheet.takeWrites();
+
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale } });
+  await sheet.click('#daily-summary-toggle');
+  await sheet.until('the time shows', () => /** @type {HTMLElement} */ (document.querySelector('#daily-summary-time')).getClientRects().length > 0);
+  assert.deepEqual(summaryWrites(), [{ enabled: true, locale }]);
+
+  // Typed key by key: "06" reads as a time already, and must neither be saved nor written over the rest.
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '06:30', locale } });
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.type('06:30', { delay: 40 });
+  assert.deepEqual(summaryWrites(), [], 'nothing goes out while somebody types');
+  await sheet.page.keyboard.press('Tab');
+  await settled();
+  assert.deepEqual(summaryWrites(), [{ time: '06:30', locale }]);
+  assert.deepEqual(await summaryState(), [true, true, true, '06:30']);
+
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '06:45', locale } });
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.type('06:45');
+  await sheet.page.keyboard.press('Enter');
+  await settled();
+  assert.deepEqual(summaryWrites(), [{ time: '06:45', locale }], 'Enter saves as well');
+  await sheet.page.click('#daily-summary-time .ydp__input', { count: 3 });
+  await sheet.page.keyboard.press('Backspace');
+  await sheet.page.keyboard.press('Tab');
+  await settled();
+  assert.deepEqual([summaryWrites(), (await summaryState())[3]], [[], '06:45'], 'an emptied field goes back');
+
+  // Hour and minute picked right after each other: the answer to the first never undoes the second.
+  await sheet.page.evaluate(async () => {
+    const { api } = await import(/** @type {string} */ ('/api.js'));
+    const real = api.put;
+    let stored = '06:45';
+    /** @type {any} */ (window).__restorePut = () => { api.put = real; };
+    /** @type {any} */ (window).__sent = [];
+    api.put = async (/** @type {string} */ _path, /** @type {any} */ body) => {
+      /** @type {any} */ (window).__sent.push(body.time);
+      await new Promise((resolve) => { setTimeout(resolve, 60); });
+      stored = body.time ?? stored;
+      return { data: { enabled: true, time: stored, locale: body.locale } };
+    };
+    const field = /** @type {any} */ (document.querySelector('#daily-summary-time'));
+    for (const picked of ['08:45', '08:15']) { field.value = picked; field.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await new Promise((resolve) => { setTimeout(resolve, 250); });
+  assert.deepEqual(await sheet.page.evaluate(() => { /** @type {any} */ (window).__restorePut(); return /** @type {any} */ (window).__sent; }), ['08:45', '08:15']);
+  assert.deepEqual(await summaryState(), [true, true, true, '08:15']);
+
+  sheet.answer('PUT /push/daily-summary', refusal(undefined, 500), 500);
+  await sheet.click('#daily-summary-toggle');
+  await sheet.until('the failure is said', () => !(/** @type {HTMLElement} */ (document.querySelector('#daily-summary-error')).hidden));
+  assert.deepEqual(await summaryState(), [true, true, true, '08:15'], 'back to what is saved');
+});
+
+test('a summary in another language than this app follows it; a setting that does not load stays closed', async () => {
+  sheet.answer(SUMMARY, { data: { enabled: true, time: '07:00', locale: 'fil' } });
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'en' } });
+  await openSummary();
+  const locale = await sheet.page.evaluate(() => document.documentElement.lang);
+  assert.deepEqual(summaryWrites(), [{ locale }]);
+
+  sheet.answer(SUMMARY, refusal(undefined, 500), 500);
+  await openSummary();
+  await sheet.until('the failure is said', () => !(/** @type {HTMLElement} */ (document.querySelector('#daily-summary-error')).hidden));
+  assert.equal((await summaryState())[1], false);
+  sheet.answer(SUMMARY, { data: { enabled: false, time: '07:00', locale: null } });
+});
+
 // ------------------------------------------------------------------ notifications: channels
 
 const PROVIDERS = [{ id: 'gotify', name: 'Gotify' }, { id: 'ntfy', name: 'ntfy' }, { id: 'webhook', name: 'Webhook' }, { id: 'email', name: 'Email', ready: false }];
@@ -941,6 +1059,9 @@ test('the channels of the household are up to the admins; without one the sheet 
   await openChannels();
   assert.ok((await sheet.see('#notification-channel-list')).text.includes(await sheet.t('settings.notificationChannelEmpty')));
   assert.equal(await sheet.see(CHANNEL), null);
+  // Hint, button and the empty list stand on a card like every list of the settings (#1772).
+  assert.ok(await sheet.see('.settings-card #notification-channel-add'));
+  assert.ok(await sheet.see('#notification-channel-list > .settings-card'));
 });
 
 test('a channel shows and requires only the fields of its provider, and says so if mail is not set up (#944)', async () => {

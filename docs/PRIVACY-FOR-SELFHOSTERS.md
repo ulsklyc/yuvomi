@@ -166,6 +166,10 @@ Betreiber daraus resultieren.
 - **Wer ist Empfänger?** Der **vom Nutzer konfigurierte** CalDAV-/CardDAV-
   Server (z. B. Nextcloud, Apple iCloud, Mailbox.org, Google, eigener Radicale).
   Yuvomi selbst leitet nichts weiter.
+- **Was die ältere Apple-Kalender-Verbindung hochlädt:** nur Termine, die alle
+  im Haushalt sehen. Private Termine und solche nur für Zugewiesene bleiben in
+  Yuvomi. Ein Termin, der schon in iCloud liegt, bleibt dort, auch wenn du ihn
+  später einschränkst; das Terminformular bietet an, ihn dort zu entfernen.
 - **Drittland-Bewertung — abhängig vom Anbieter:**
   | Anbieter | Standort | Bewertung |
   |---|---|---|
@@ -364,7 +368,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.10 Web Push & Benachrichtigungs-Kanäle
 
 - **Code-Stellen:** `server/services/push.js`, `server/services/push-scheduler.js`,
-  `server/services/medication-scheduler.js`; Haushalts-Kanäle:
+  `server/services/medication-scheduler.js`, `server/services/daily-summary.ts`; Haushalts-Kanäle:
   `server/services/notification-channels.js`, `server/services/notification-providers/`.
 - **Web Push — aktiv nur, wenn:** ein Nutzer Push auf einem Gerät einschaltet
   (Opt-in je Gerät unter Einstellungen → Konto → Benachrichtigungen).
@@ -380,6 +384,11 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   tragen den Medikamentennamen im (verschlüsselten) Inhalt. Aus den Metadaten
   allein ist das nicht erkennbar; wer auch das Metadaten-Muster vermeiden
   will, lässt Push für Gesundheits-Erinnerungen aus und nutzt die In-App-Anzeige.
+- **Tagesübersicht:** Schaltet eine Person unter Einstellungen → Konto →
+  Benachrichtigungen ihre Tagesübersicht ein (standardmäßig aus), trägt der
+  Inhalt einmal am Tag die Titel ihrer heutigen Termine und fälligen Aufgaben,
+  nichts aus dem Gesundheits-Modul. Sie geht nur an ihre eigenen Geräte und
+  Kanäle, nie an einen Haushalts-Kanal, und kann auf dem Sperrbildschirm stehen.
 - **Betreuung:** Hat ein Admin unter Einstellungen → Familie eine Person als
   Betreuer einer anderen eingetragen (`health_care_grants`), erhält der
   Betreuer dieselbe Medikamenten-Erinnerung auf seinen Geräten und Kanälen,

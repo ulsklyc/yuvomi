@@ -7,7 +7,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate, isImeComposing } from '/utils/tactile.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
@@ -21,6 +23,7 @@ import { isNavModuleReadOnly } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { optionalAttr } from './attrs.ts';
+import { conversionText } from '/utils/budget-conversion.ts';
 
 interface BudgetCategoryOption {
   key: string;
@@ -165,6 +168,7 @@ function renderBody(body: HTMLElement): void {
       <p class="budget-plan__historic-note">
         <i data-lucide="info" class="icon-md" aria-hidden="true"></i>${t('budget.planHistoricNote')}
       </p>`}
+    ${d.conversion ? html`<p class="budget-conversion-note">${conversionText(d.conversion)}</p>` : nothing}
     ${/* DER PLAN BEGINNT MIT DEM PLAN (R21 S7, Critique a4). Ohne Sparziel
           stand mobil zuerst die Aufforderung, eines zu setzen - eine 117px-
           Karte vor dem ersten Kategorie-Budget. Ein gesetztes Ziel ist Zustand

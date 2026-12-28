@@ -14,7 +14,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, deferred, settle } from './budget-harness.js';
+import { withBudget, deferred, settle, entryRow } from './budget-harness.js';
+import { GRUPPE, FormularDaten } from './budget-dialog-fixtures.js';
 import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, at, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -431,6 +432,11 @@ test('Aufteilung: EIN Werkzeugmenue mit zwei Ausloesern, je Breite einer sichtba
     assert.equal(css.value(kopf, 'position', { env: SCHMAL }), 'absolute');
 
     const menue = q(page, '#split-group-tools-menu');
+    for (const env of [SPALTEN, KNAPP_BREIT, SCHMAL, KNAPP_SCHMAL]) {
+      for (let el = menue.parentNode; el?.classes; el = el.parentNode) {
+        assert.notEqual(css.value(el, 'display', { env }), 'none', `ein verborgener Vorfahr naehme dem offenen Menue die Flaeche: .${[...el.classes].join('.')}`);
+      }
+    }
     for (const [sichtbar, verborgen] of [[unten, oben], [oben, unten]]) {
       verborgen.getClientRects = () => [];
       delete sichtbar.getClientRects;
@@ -885,5 +891,103 @@ test('R22 D9: der Abo-Dialog ist flach gruppiert: vier betitelte Abschnitte ohne
     for (const el of abschnitte) for (const prop of ['background', 'background-color']) assert.ok([null, 'none', 'transparent'].includes(css.value(el, prop, { env: SPALTEN })), 'kein Well');
     assert.equal(css.value(abschnitte[1], 'border-block-start', { env: SPALTEN }), `${token('--space-px')} solid ${token('--color-border-subtle')}`);
     assert.equal(css.value(abschnitte[0], 'border-block-start', { env: SPALTEN }), null);
+  });
+});
+
+test('Split-Ausgaben: eine Einnahme aus einer Zahlung steht danach im Budget-Reiter, eine entfernte nicht mehr (#3997)', async () => {
+  const einnahme = entryRow({ id: 77, title: 'Bob zahlt zurueck', amount: 20, category: 'Geschenke & Transfers', date: '2026-10-06', account_id: 1 });
+  const zahlung = { id: 6, payer_id: 2, payer_name: 'Bob', payee_id: 1, payee_name: 'Admin', amount: '20.00', currency: 'EUR', reversed_at: null, can_reverse: true };
+  for (const [weg, sofort] of /** @type {Array<[string, boolean]>} */ ([['anlegen', false], ['anlegen', true], ['entfernen', false]])) {
+    let gebucht = weg === 'entfernen';
+    let salden = 0;
+    const summe = () => ({ income: gebucht ? 20 : 0, expenses: 0, balance: gebucht ? 20 : 0, byCategory: [] });
+    const verlauf = () => [{ id: 1, type: 'payment_registered', entity_type: 'settlement', entity_id: 6, actor_name: 'Admin', created_at: '2026-10-06T08:00:00Z', payload: {},
+      settlement: { ...zahlung, ...(gebucht ? { budget_income: { id: 77, title: einnahme.title, amount: 20, currency: 'EUR', date: einnahme.date, edited: false, can_remove: true } } : { can_add_income: true }) } }];
+    await withBudget({
+      tab: 'split-expenses',
+      globals: { FormData: FormularDaten },
+      answers: {
+        ...GRUPPE,
+        '/budget': () => ({ data: gebucht ? [einnahme] : [] }),
+        '/budget/summary': (/** @type {string} */ path) => ({ data: { month: new URL(path, 'http://x').searchParams.get('month'), ...summe() } }),
+        '/budget/accounts': () => { salden += 1; return { data: { accounts: [], net_worth: gebucht ? 20 : 0 } }; },
+        '/split-expenses/groups/1/activity': () => ({ data: verlauf(), pagination: { limit: 12, has_more: false, next_cursor: null } }),
+        '/split-expenses/groups/1/settlement-income-defaults': { data: { owner_id: 1, owner_name: 'Admin', account_id: null, account_source: 'none', category: 'Geschenke & Transfers', date: '2026-10-06', currency: 'EUR', accounts: [], categories: [{ key: 'Geschenke & Transfers', name: 'Geschenke' }] } },
+      },
+      write: (_method, path) => {
+        gebucht = path.endsWith('/budget-income');
+        return { data: gebucht ? {} : { budget_income_removed: true } };
+      },
+    }, async (page) => {
+      await page.quiet();
+      const vorher = salden;
+      const offen = page.container.querySelector('#budget-split-expenses-panel');
+      let fertig = Promise.resolve();
+      if (weg === 'anlegen') {
+        await (await import(`${seiten}/split-expenses/dialogs/settlement-income.ts`)).openSettlementIncomeModal(/** @type {any} */ (zahlung), { groupId: 1 });
+      } else {
+        fertig = (await import(`${seiten}/split-expenses/group-actions.ts`)).reverseSettlement(6);
+        await settle(20);
+      }
+      const panel = await page.dialog();
+      const form = /** @type {FakeEl} */ (panel.querySelector('form'));
+      if (weg === 'entfernen') /** @type {any} */ (form.querySelector('[name="remove_budget_income"]')).checked = true;
+      form.dispatchEvent(ereignis('submit', { target: form }));
+      if (sofort) {
+        // Schon im Budget-Reiter, bevor die neuen Zahlen da sind: er zieht nach.
+        await page.door.changeTab('budget');
+        await page.quiet();
+      } else {
+        await fertig;
+        await page.quiet();
+        assert.ok(offen && page.container.querySelector('#budget-split-expenses-panel') === offen, `${weg}: der offene Reiter bleibt stehen`);
+        await page.door.changeTab('budget');
+        await settle(20);
+      }
+      assert.ok(salden > vorher, `${weg}: die Kontosalden kommen neu`);
+      assert.equal(page.container.textContent.includes('Bob zahlt zurueck'), weg === 'anlegen', `${weg}: die Liste im Budget-Reiter`);
+      assert.equal(page.state.summary.income, weg === 'anlegen' ? 20 : 0, `${weg}: die Summen`);
+    });
+  }
+});
+
+test('Split-Ausgaben: ueberholt ein neuer Seitenaufbau das Nachladen, steht nie der alte Monat unter dem neuen (#3997)', async () => {
+  const je = (/** @type {string} */ month) => ({ data: [entryRow({ id: 5, title: `Miete ${month}`, date: `${month}-05` })] });
+  /** @type {Map<string, ReturnType<typeof deferred>> | null} */
+  let halt = null;
+  await withBudget({
+    tab: 'budget',
+    answers: {
+      ...GRUPPE,
+      '/budget': (/** @type {string} */ path) => {
+        const month = String(new URL(path, 'http://x').searchParams.get('month'));
+        if (!halt) return je(month);
+        halt.set(month, deferred());
+        return halt.get(month)?.promise;
+      },
+    },
+  }, async (page) => {
+    const jetzt = page.state.month;
+    await page.tap('#budget-prev');
+    await page.quiet();
+    const alt = page.state.month;
+    assert.notEqual(alt, jetzt);
+    await page.door.changeTab('split-expenses');
+    await page.quiet();
+    await page.door.changeTab('budget');
+    await page.quiet();
+    halt = new Map();
+    const { splitState } = await import(`${seiten}/split-expenses/state.ts`);
+    splitState._onBudgetEntriesChange();
+    await settle(20);
+    const neu = page.reenter();
+    await settle(20);
+    assert.deepEqual([...halt.keys()], [alt, jetzt], 'beide Ladungen sind offen');
+    halt.get(alt)?.resolve(je(alt));
+    await settle(40);
+    assert.ok(!text(q(page, '#budget-body')).includes(`Miete ${alt}`), 'die ueberholte Ladung zeichnet nicht');
+    halt.get(jetzt)?.resolve(je(jetzt));
+    await neu;
+    assert.ok(text(q(page, '#budget-body')).includes(`Miete ${jetzt}`));
   });
 });

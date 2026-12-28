@@ -94,7 +94,6 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     if (perms) (await import(paths.permissions)).setPermissions(perms);
     const row = document.createElement('div');
     row.dataset.taskId = String(data.id);
@@ -105,7 +104,7 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
     root.insertAdjacentHTML('beforeend', `<div class="cockpit" data-object-kind="task" data-object-id="${data.id}">row</div><div class="other" data-object-kind="event" data-object-id="${data.id}">row</div>`);
     w.__task = data;
     mod.openTaskDetail({ task: data, currentUserId: 2, categories: [{ key: 'household' }], container: root, onChanged: () => { w.__changed += 1; }, ...opts });
-  }, { toasts: '/utils/toast-show.js', permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
+  }, { permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
   // The view before it stays for its exit, and the conversation arrives after the sheet.
   await until((loading) => !document.querySelector('.modal-overlay--closing') && document.querySelector('.task-comments__list')?.textContent !== loading, await said('common.loading'));
 }
@@ -443,16 +442,18 @@ test('mentions: an @ offers the people, arrows choose, Enter takes one, and the 
   await components.page.keyboard.type(' @l');
   assert.deepEqual(await offered(), [['Leo Berg', 'true', true], ['Lea', 'false', false]]);
   assert.deepEqual(await components.page.$eval('.task-comment__suggest', (el) => [el.getAttribute('role'), el.parentElement?.className]), ['listbox', 'task-comments__field']);
-  const down = (/** @type {'ArrowDown' | 'ArrowUp'} */ key) => components.page.keyboard.down(key);
+  const down = (/** @type {'ArrowDown' | 'ArrowUp'} */ key) => components.page.keyboard.press(key);
   await down('ArrowDown');
   assert.deepEqual(await offered(), [['Leo Berg', 'false', false], ['Lea', 'true', true]]);
   await down('ArrowDown');
   assert.equal((await offered())[0][2], true, 'round and round');
   await down('ArrowUp');
-  // Taken with the arrow still down: its release reads the caret again.
+  assert.equal((await offered())[1][2], true, 'and back round');
+  await down('ArrowUp');
+  // Taken with the arrow still down: its release reads the caret again and must not reopen the list.
+  await components.page.keyboard.down('ArrowDown');
   await components.page.keyboard.press('Enter');
   await components.page.keyboard.up('ArrowDown');
-  await components.page.keyboard.up('ArrowUp');
   const value = () => components.page.$eval(area, (el) => { const a = /** @type {HTMLTextAreaElement} */ (el); return [a.value, a.selectionStart]; });
   const [text, caret] = await value();
   assert.deepEqual([String(text).trimEnd(), caret, await count('.task-comment__suggest')], ['mail a@l @Lea', String(text).length, 0]);
@@ -503,8 +504,8 @@ test('footer: one menu carries the rare actions, by name, and each entry presses
   assert.deepEqual(await components.page.$eval(MORE, (el) => [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded'), el.getAttribute('popovertarget'), el.nextElementSibling?.id]),
     [await said('common.moreActionsNamed', { name: MARKUP }), await said('common.moreActionsNamed', { name: MARKUP }), 'menu', 'false', 'task-detail-more-7', 'task-detail-more-7']);
   const words = [];
-  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
-  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 4, true]));
+  for (const key of ['tasks.doneByMenuItem', 'tasks.detailStart', 'tasks.clearDue', 'tasks.saveAsTemplate', 'tasks.archiveButton', 'common.delete']) words.push(await said(key));
+  assert.deepEqual(await entries('#task-detail-more-7'), words.map((word, i) => [word, i === 5, true]));
   assert.deepEqual(await components.page.$$eval('.modal-panel__footer .btn', (els) => els.filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null).map((el) => el.id)), ['task-detail-finish', 'task-detail-more'], 'what the menu carries stands nowhere else');
   await components.page.focus(MORE);
   await components.page.keyboard.press('Enter');
@@ -535,6 +536,29 @@ test('footer: "Done by" opens the people over the menu button, and a person fini
   await click('#task-detail-doer-7 [data-id="3"]');
   await until(() => !document.querySelector('.modal-overlay'));
   assert.deepEqual([sent, await toasts(), await changed()], [[['PATCH', '/tasks/7/status', { status: 'done', done_by_user_id: 3 }]], [await said('tasks.doneByToast', { name: 'Leo Berg' })], 1]);
+});
+
+test('footer on a wall tablet: one button with its word names who did it, on a phone width too (#3353)', async () => {
+  const before = components.page.viewport();
+  for (const width of [1180, 390]) {
+    await components.page.setViewport({ width, height: 820 });
+    sent.length = 0;
+    components.stub('PATCH', `${API}/tasks/7/status`, { data: { id: 7 } });
+    await open({}, { options: { displayPeople: [LEO] }, permissions: READ_ONLY });
+    const button = '#task-detail-done-by';
+    assert.deepEqual(await components.page.$$eval('.modal-panel__footer .btn', (els) => els.map((el) => [el.id, /** @type {HTMLElement} */ (el).innerText.trim(), el.getAttribute('aria-label')])),
+      [['task-detail-done-by', await said('tasks.doneByMenuItem'), null]], `${width}px: the word is visible and is the name`);
+    // A real pointer, so the sheet has to have arrived first.
+    await until(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await until((sel) => { const box = document.querySelector(sel).getBoundingClientRect(); return box.height > 0 && box.bottom <= innerHeight; }, button);
+    await components.page.click(button);
+    await until(() => document.querySelector('#task-detail-doer-7')?.matches(':popover-open'));
+    assert.deepEqual(await entries('#task-detail-doer-7'), [['Leo Berg', false, true]]);
+    await click('#task-detail-doer-7 [data-id="3"]');
+    await until(() => !document.querySelector('.modal-overlay'));
+    assert.deepEqual([sent, await changed()], [[['PATCH', '/tasks/7/status', { status: 'done', done_by_user_id: 3 }]], 1]);
+  }
+  await components.page.setViewport(before);
 });
 
 test('footer: putting away and removing leave the view; removing has a way back for the row', async () => {

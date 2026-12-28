@@ -13,8 +13,11 @@
  */
 import { register } from 'node:module';
 
-/** Der Dialog und der Service Worker: beide brauchen mehr Browser, als die Buehne hat. */
-const STUBBED = ['/components/modal.js', '/sw-register.js', '/sw-register.ts'];
+/** Der Dialog samt Fokus und Feldfehlern und der Service Worker: sie brauchen mehr Browser, als die Buehne hat. */
+const STUBBED = [
+  '/components/modal/index.ts', '/components/dialog-focus.ts', '/components/form-feedback.ts',
+  '/sw-register.js', '/sw-register.ts',
+];
 
 /** @param {string[]} [stubbed] Pfade, die bei der Attrappe bleiben */
 export function useLivePublic(stubbed = STUBBED) {

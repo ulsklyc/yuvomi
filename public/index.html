@@ -94,10 +94,6 @@
        siehe Dateikopf von lucide-scope.js. -->
   <script src="/lucide-scope.js" defer fetchpriority="high"></script>
 
-  <!-- Die Rueckfallsprache braucht jeder Start vor dem ersten Bild (i18n.js laedt
-       sie immer); die eigene Sprache meldet lang-init.js auf dieselbe Weise an. -->
-  <link rel="preload" href="/locales/de.json" as="fetch" crossorigin />
-
   <!-- Die Vorladelinks der Startkette (rel=module-preload) schreibt der Build (Vite, Phase 1a
        Abschnitt D): je statischem Import der Modulskripte unten ein Link in
        dist/index.html. Bis dahin stand sie hier von Hand, 128 Zeilen, gehalten
