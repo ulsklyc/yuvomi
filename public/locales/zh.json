@@ -2400,7 +2400,7 @@
         "cancelAddMember": "取消",
         "memberAddedToast": "{{name}} 已添加。",
         "removeMemberConfirm": "移除 {{name}}？",
-        "removeMemberConfirmDetail": "如果 {{name}} 在共享数据中留下了内容（日程、任务、笔记、账目、分配），该账户将被停用而不是删除：这些条目会保留并继续显示 {{name}}，但任何人都无法再用此账户登录。如果没有这类痕迹，账户将连同其私人数据一并删除。删除无法撤销；已停用的账号可以重新启用。",
+        "removeMemberConfirmDetail": "如果 {{name}} 在共享数据中留下了内容（日程、任务、笔记、账目、分配），该账户将被停用而不是删除：这些条目会保留并继续显示 {{name}}，但任何人都无法再用此账户登录。如果没有这类痕迹，账户将连同其私人数据一并删除。删除无法撤销；已停用的账户可以重新启用。",
         "memberDeletedToast": "{{name}} 已删除。",
         "removeMemberLabel": "移除",
         "removeMemberNamed": "移除 {{name}}",

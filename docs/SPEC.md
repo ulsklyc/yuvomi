@@ -115,7 +115,8 @@ links made the delete fail with a bare 500. The rule now lives in
 - **An administrator can bring the account back (#3782)**: `POST /api/v1/auth/users/:id/reactivate`
   clears `deactivated_at` and leaves the role at `member`, also for a former administrator. What
   stayed on purpose is a way in again from that moment: the password, passkeys, the second factor
-  and the SSO binding. The question before it says so. Everything that ended stays ended, and a
+  and the SSO binding. The question before it says so. Everything that ended stays ended: the
+  ending steps run once more first, and payment tasks follow the rule for amounts again. A
   pocket-money plan stays paused until an administrator resumes it. Wall displays answer 404, an
   active account 409.
 
