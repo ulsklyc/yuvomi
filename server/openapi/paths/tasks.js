@@ -83,7 +83,7 @@ function templatePaths() {
       delete: op({ summary: 'Delete a task template', tag: 'Tasks', params: [idParam()], stateChanging: true, responses: answers(204, NO_CONTENT.description, { 404: NO_TEMPLATE }), description: 'Tasks made from the template stay as they are.' }),
     },
     '/api/v1/tasks/templates/{id}/tasks': {
-      post: op({ summary: 'Create a task from a template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateUseInput'), responses: answers(201, 'Task created', { 404: NO_TEMPLATE }), description: 'Creates an open task with the template\'s title and sub-steps, in one transaction, without due date or assignee; the task takes the household default points. From a `private` template the task is private whatever `visibility` says. Returns `{ data: { id } }`.' }),
+      post: op({ summary: 'Create a task from a template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateUseInput'), responses: answers(201, 'Task created', { 404: NO_TEMPLATE }), description: 'Creates an open task with the template\'s title and sub-steps, in one transaction, without due date or assignee; the task takes the household default points. From a `private` template the task is private whatever `visibility` says. The server applies no personal default: the app sends the caller\'s default reminder list as `sync_target`. Returns `{ data: { id } }`.' }),
     },
   };
 }
