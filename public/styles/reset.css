@@ -293,7 +293,7 @@ h1, h2, h3, h4, h5, h6 {
 /* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
  *
  * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
- * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
+ * Werkzeugmenues, die Tooltips der
  * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
  * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
  * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
@@ -455,16 +455,6 @@ h1, h2, h3, h4, h5, h6 {
  * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
  * test:old-browser-fallbacks prueft die Schicht mit. */
 @layer pages {
-@supports not selector(:popover-open) {
-  .documents-context-menu.\:popover-open {
-    display: flex;
-    z-index: var(--z-top-layer);
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-}
-
 @supports not (color: color-mix(in srgb, red, red)) {
   :root .month-day__holiday,
   :root .allday-holiday {

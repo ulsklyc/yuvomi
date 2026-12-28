@@ -12,7 +12,7 @@ import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMark
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, referencePosition, LAB_FLAGS } from '/utils/health-labs.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -171,7 +171,7 @@ export function renderLabsShell() {
 
 function labReportListMarkup() {
   if (!labs.reports.length) {
-    return html`${foreign(emptyHintHTML(t('health.labs.noReports')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.noReports'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${labs.reports.map(labReportCardMarkup)}`;
 }
@@ -202,7 +202,7 @@ function labReportCardMarkup(report: LabReportRow) {
 export function labDetailMarkup() {
   const report = selectedReport();
   if (!report) {
-    return html`${foreign(emptyHintHTML(t('health.labs.selectHint')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.labs.selectHint'), { className: 'card-empty-row--surface' }))}`;
   }
 
   const own = canEditFor(labs.personId, labs.meId);
@@ -224,7 +224,7 @@ export function labDetailMarkup() {
         </table>
       </div>
       ${resultListMarkup(results)}`
-    : html`${foreign(emptyHintHTML(t('health.labs.noAnalytes')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.noAnalytes')))}`;
 
   return html`
     <div class="health-lab-detail">
@@ -339,7 +339,7 @@ function labTrendMarkup() {
 
   const body = points.length >= 2
     ? labTrendChart(points, selected!)
-    : html`${foreign(emptyHintHTML(t('health.labs.trend.tooFew')))}`;
+    : html`${foreign(cardEmptyRowHtml(t('health.labs.trend.tooFew')))}`;
 
   return html`
     <div class="health-lab-trend" id="health-lab-trend">

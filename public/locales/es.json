@@ -3909,6 +3909,8 @@
         "remoteErrorUnreachable": "No se puede acceder al servidor. Comprueba la dirección y si el servidor está en marcha.",
         "remoteErrorRedirect": "El servidor remite a una dirección sin cifrar (http). Yuvomi no la sigue porque el servidor está configurado con https.",
         "remoteErrorFailed": "La solicitud al servidor ha fallado.",
+        "caldavSyncCalendarUnreadable": "No se pudo leer un calendario o una lista. El resto de la cuenta se sincronizó con normalidad.",
+        "caldavSyncNothingListed": "El servidor no indicó ningún calendario ni lista, aunque hay algunos seleccionados. No se sincronizó nada.",
         "caldavErrorAccountChanged": "La cuenta acaba de cambiarse en otro lugar. Vuelve a guardar.",
         "caldavErrorPasswordRequired": "Para otro servidor u otro nombre de usuario, vuelve a introducir la contraseña.",
         "caldavErrorAccountGone": "Esta cuenta de CalDAV ya no existe.",

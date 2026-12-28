@@ -3928,6 +3928,8 @@
         "remoteErrorUnreachable": "서버에 연결할 수 없습니다. 주소와 서버가 실행 중인지 확인하세요.",
         "remoteErrorRedirect": "서버가 암호화되지 않은 주소(http)로 안내합니다. 서버가 https로 등록되어 있어 Yuvomi는 이를 따르지 않습니다.",
         "remoteErrorFailed": "서버 요청이 실패했습니다.",
+        "caldavSyncCalendarUnreadable": "하나의 캘린더 또는 목록을 읽을 수 없습니다. 계정의 나머지는 정상적으로 동기화되었습니다.",
+        "caldavSyncNothingListed": "선택된 항목이 있지만 서버가 캘린더나 목록을 알려 주지 않았습니다. 아무것도 동기화되지 않았습니다.",
         "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요.",
         "caldavErrorPasswordRequired": "다른 서버나 사용자 이름에는 비밀번호를 다시 입력해야 합니다.",
         "caldavErrorAccountGone": "이 CalDAV 계정은 더 이상 존재하지 않습니다.",

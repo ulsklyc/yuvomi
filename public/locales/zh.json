@@ -3909,6 +3909,8 @@
         "remoteErrorUnreachable": "无法连接到服务器。请检查地址以及服务器是否正在运行。",
         "remoteErrorRedirect": "服务器指向未加密的地址 (http)。由于服务器是以 https 输入的，Yuvomi 不会连接该地址。",
         "remoteErrorFailed": "对服务器的请求失败。",
+        "caldavSyncCalendarUnreadable": "一个日历或列表无法读取。帐户的其余部分已正常同步。",
+        "caldavSyncNothingListed": "已选择部分项目，但服务器未列出任何日历或列表。未同步任何内容。",
         "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。",
         "caldavErrorPasswordRequired": "更换服务器或用户名后，需要重新输入密码。",
         "caldavErrorAccountGone": "此 CalDAV 账户已不存在。",

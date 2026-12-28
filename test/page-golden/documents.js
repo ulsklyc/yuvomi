@@ -39,7 +39,7 @@ export const spec = {
     'admin-viewer': { role: 'admin', actions: ['[data-action="view"][data-id="21"]'] },
     // Through the row menu: the viewer's own edit button closes the viewer first, and its
     // closing timer outlasts the settle window.
-    'admin-edit': { role: 'admin', actions: ['[data-action="menu"][data-id="21"]', '[data-menu-action="edit"]'] },
+    'admin-edit': { role: 'admin', actions: ['[data-action="menu"][data-id="21"]', '#documents-context-menu [data-action="edit"]'] },
   },
 };
 

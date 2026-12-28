@@ -3909,6 +3909,8 @@
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorRedirect": "サーバーが暗号化されていないアドレス（http）を指しています。サーバーは https で登録されているため、Yuvomi はそのアドレスに接続しません。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
+        "caldavSyncCalendarUnreadable": "1つのカレンダーまたはリストを読み込めませんでした。アカウントの残りは通常どおり同期されました。",
+        "caldavSyncNothingListed": "選択されているものがあるのに、サーバーはカレンダーもリストも返しませんでした。何も同期されていません。",
         "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
         "caldavErrorPasswordRequired": "別のサーバーまたはユーザー名にはパスワードを再入力してください。",
         "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
