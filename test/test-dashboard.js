@@ -2909,6 +2909,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
   const wall = await import('../public/utils/wall-mode.ts');
+  const { registerTheme } = await import('../public/shell/theme.ts');
   const tz = await import('/shared/timezone.ts');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
@@ -2961,6 +2962,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
 
   const results = [];
   for (const stored of [null, 'light', 'dark']) {
+    let statusBar = 0;
     const root = makeRoot();
     const storage = makeStorage({ 'yuvomi-wall-mode': '1', ...(stored ? { 'yuvomi-theme': stored } : {}) });
     // `localStorage` per Deskriptor tauschen, nicht per Zuweisung: Node fuehrt
@@ -2973,7 +2975,8 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
       globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ documentElement: root, querySelectorAll: () => [] }));
       Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
       globalThis.location = /** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/' }));
-      globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { restoreThemeColor: () => {} } }));
+      globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({}));
+      registerTheme(/** @type {any} */ ({ restoreThemeColor: () => { statusBar += 1; } }));
       tz.setDisplayTimeZone('Europe/Berlin');
       // 1. theme-init.js, das echte Skript
       new Function('localStorage', 'sessionStorage', 'document', 'location', 'Date', themeInit)(
@@ -2997,18 +3000,21 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
         morning: root.getAttribute('data-theme'),
         morningNight: root.hasAttribute('data-wall-night'),
         kept: storage.getItem('yuvomi-theme'),
+        statusBar,
       });
     } finally {
       tz.setDisplayTimeZone(null);
+      registerTheme(/** @type {any} */ (null));
       Object.assign(globalThis, prev);
       if (prevStorage) Object.defineProperty(globalThis, 'localStorage', prevStorage);
       else delete globalThis.localStorage;
     }
   }
+  // statusBar: die Leiste zieht bei jedem Themenwechsel und am Morgen nach, im ruhigen Takt nie.
   nodeAssert.deepEqual(results, [
-    { stored: null, afterLoad: 'dark', afterTick: 'dark', night: true, morning: null, morningNight: false, kept: null },
-    { stored: 'light', afterLoad: 'dark', afterTick: 'dark', night: true, morning: 'light', morningNight: false, kept: 'light' },
-    { stored: 'dark', afterLoad: 'dark', afterTick: 'dark', night: true, morning: 'dark', morningNight: false, kept: 'dark' },
+    { stored: null, afterLoad: 'dark', afterTick: 'dark', night: true, morning: null, morningNight: false, kept: null, statusBar: 2 },
+    { stored: 'light', afterLoad: 'dark', afterTick: 'dark', night: true, morning: 'light', morningNight: false, kept: 'light', statusBar: 2 },
+    { stored: 'dark', afterLoad: 'dark', afterTick: 'dark', night: true, morning: 'dark', morningNight: false, kept: 'dark', statusBar: 1 },
   ], `nachts dunkel nach dem Laden und im Takt, morgens die Wahl des Nutzers, yuvomi-theme unberuehrt - bekam ${JSON.stringify(results)}`);
 });
 

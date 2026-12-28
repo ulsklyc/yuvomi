@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { closeModal, captureModalContext } from '/components/modal.js';
+import { closeModal, captureModalContext } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
@@ -24,7 +24,7 @@ type ModalContext = ReturnType<typeof captureModalContext>;
  * (`captureModalContext()` vor der Anfrage): geschlossen wird nur, wenn genau
  * dieser Dialog noch offen ist. Hat der Nutzer ihn inzwischen geschlossen, die
  * Seite gewechselt oder einen anderen geoeffnet, bleibt das so (Codex an #1994).
- * Das entscheidet closeModal({ context }) in components/modal.js, wie auf den
+ * Das entscheidet closeModal({ context }) in components/modal/, wie auf den
  * Erfolgswegen derselben Handlungen (#1997); liegt der Dialog geparkt unter
  * einer Rueckfrage, geht er zu, sobald er zurueck ist.
  *

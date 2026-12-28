@@ -110,9 +110,12 @@ export async function renderTasks({
   const apiStub = {
     get: (/** @type {string} */ path) => track(() => { asked.push(String(path)); return answer(String(path)); }),
     // Wie api.js: der Rumpf steht in `data`, daneben die Herkunft (render() liest `metaData.data`).
-    getWithSource: (/** @type {string} */ path) => track(() => {
+    getWithSource: (/** @type {string} */ path) => track(async () => {
       asked.push(String(path));
-      return { data: /** @type {any} */ (answer(String(path)))?.data ?? null, fromCache: false };
+      const body = /** @type {any} */ (await answer(String(path)));
+      // Nur die Meta-Antwort steht am Server ohne Umschlag; die Faelle schreiben sie wie die anderen mit einem.
+      const bare = String(path).startsWith('/tasks/meta/options');
+      return { data: (bare ? body?.data : body) ?? null, fromCache: body?.fromCache === true };
     }),
     post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE'),
   };

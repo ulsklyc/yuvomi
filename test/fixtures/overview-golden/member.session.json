@@ -1458,7 +1458,7 @@
         "attachment_preview_url": null,
         "attachment_download_url": null,
         "housekeeping_visit_id": null,
-        "has_reminder": false
+        "has_reminder": true
       },
       {
         "id": 13,
