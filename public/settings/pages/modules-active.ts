@@ -399,13 +399,14 @@ const refusalText = (error: unknown, sentence: (error: unknown) => string) => (
 /**
  * Schaltet ein Modul fuer den Haushalt um. `disabled` ist der Stand, wie ihn das Blatt zeigt: ein
  * zweiter Schalter, der umgelegt wird, waehrend der erste noch speichert, nimmt ihn mit.
+ * `onServer` nennt die Module, die nach der juengsten Antwort des Servers aus sind.
  *
  * Einschalten kann mit einem `reason` scheitern, den die Install-Saetze schon kennen (Review Runde 4
  * zu PR #1671): 409 `busy`, solange eine Installation oder ein Loeschen laeuft (die Freigabe nimmt
  * dieselbe Sperre), 503 `not_writable`, wenn der Datensatz im Modulordner nicht geschrieben werden
  * kann, 403 `module_session_required` fuer ein Token.
  */
-async function switchModule(input: HTMLInputElement, disabled: Set<string>, rerender: (saved: string[] | null) => Promise<void>) {
+async function switchModule(input: HTMLInputElement, disabled: Set<string>, onServer: () => string[], rerender: (saved: string[] | null) => Promise<void>) {
   const { builtInModuleToggle, kitchenChildToggle, thirdPartyModuleToggle } = input.dataset;
   const own = builtInModuleToggle ?? kitchenChildToggle;
   const enabled = input.checked;
@@ -427,7 +428,12 @@ async function switchModule(input: HTMLInputElement, disabled: Set<string>, rere
       showToast(t('settings.thirdPartyModulesSaved'), 'success');
     }, () => rerender(saved));
   } catch (error) {
-    if (input.checked !== enabled) note(!enabled);
+    if (own && input.checked !== enabled) {
+      // A later switch may have carried this one along and been saved: show what the server has.
+      // Otherwise the next save would turn the module on or off again for everyone.
+      input.checked = !onServer().includes(own);
+      note(input.checked);
+    }
     showToast(refusalText(error, installErrorText), 'danger');
   }
   if (focused && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
@@ -529,10 +535,13 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   const disabled = new Set(switches(rows).filter((entry) => !entry.enabled).map((entry) => entry.id));
   let modules = thirdPartyModules;
   let changes = 0;
+  // The list the server confirmed last: that of the newest save, whatever order the answers come in.
+  let confirmed = { change: 0, ids: [...disabled] };
   const switchFor = (id: string) => container.querySelector<HTMLInputElement>(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"])`);
 
   // After a save the sheet stays as it stands; only what the switch changed is drawn again.
   const afterSwitch = async (input: HTMLInputElement, saved: string[] | null, change: number) => {
+    if (saved && change > confirmed.change) confirmed = { change, ids: saved };
     const extra = input.dataset.thirdPartyModuleToggle;
     if (extra) {
       const list = await api.get('/modules?admin=1').then((res) => res?.data as ThirdPartyModule[]).catch(() => null);
@@ -566,7 +575,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
     );
     if (!input) return;
     const change = ++changes;
-    void switchModule(input, disabled, (saved) => afterSwitch(input, saved, change)).then(() => {
+    void switchModule(input, disabled, () => confirmed.ids, (saved) => afterSwitch(input, saved, change)).then(() => {
       // After a refused save too: an earlier answer may have drawn the state it was about to have.
       if (input.isConnected) updateRows(container, buildRows({ disabled_modules: [...disabled] }, modules, installInfo));
     });

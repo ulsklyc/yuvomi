@@ -2471,6 +2471,77 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
   assert.equal(input.checked, true);
 });
 
+test('a refused switch shows what the server has, not what it stood on before (#3967)', async () => {
+  const { render } = await import('../public/settings/pages/modules-active.ts');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+  /** @type {{ body: { disabled_modules: string[] }, ok: () => void, fail: () => void }[]} */
+  const puts = [];
+  const api = apiStub({
+    get: (path) => ({ data: path === '/preferences' ? { disabled_modules: [] } : path.startsWith('/modules?') ? [] : { webInstall: false } }),
+    put: (_path, body) => new Promise((resolve, reject) => {
+      const sent = /** @type {{ disabled_modules: string[] }} */ (body);
+      puts.push({ body: sent, ok: () => resolve({ data: { disabled_modules: [...sent.disabled_modules] } }), fail: () => reject(new Error('refused')) });
+    }),
+  });
+  const restore = installGlobals({ __apiStub: api.stub, CSS: { escape: String } });
+  try {
+    await withStage({}, async () => {
+      const open = async () => {
+        resetPreferencesCache();
+        puts.length = 0;
+        const container = document.createElement('div');
+        document.body.append(container);
+        await render(container);
+        const box = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (container.querySelector(`[data-built-in-module-toggle="${id}"]`));
+        const flip = async (/** @type {string} */ id) => {
+          box(id).checked = !box(id).checked;
+          box(id).dispatchEvent(/** @type {any} */ ({ type: 'change', bubbles: true }));
+          await settle();
+        };
+        const shown = () => ['tasks', 'notes'].map((id) => [box(id).checked, box(id).disabled, Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled'))]);
+        const answer = async (/** @type {number} */ index, /** @type {'ok' | 'fail'} */ how) => { puts[index][how](); await settle(); };
+        return { flip, shown, answer };
+      };
+      const OFF = [false, false, true];
+      const ON = [true, false, false];
+
+      // The second save carries both; it is answered first, then the first one is refused.
+      let sheet = await open();
+      await sheet.flip('tasks');
+      await sheet.flip('notes');
+      assert.deepEqual(puts.map(({ body }) => body.disabled_modules.toSorted()), [['tasks'], ['notes', 'tasks']]);
+      await sheet.answer(1, 'ok');
+      await sheet.answer(0, 'fail');
+      assert.deepEqual(sheet.shown(), [OFF, OFF], 'the server has both off');
+      await sheet.flip('contacts');
+      assert.deepEqual(puts[2].body.disabled_modules.toSorted(), ['contacts', 'notes', 'tasks'], 'the next switch turns nothing on again');
+
+      // The answer to an older save comes after that of a newer one: the newer one counts.
+      sheet = await open();
+      await sheet.flip('tasks');
+      await sheet.flip('notes');
+      await sheet.flip('contacts');
+      await sheet.answer(2, 'ok');
+      await sheet.answer(0, 'ok');
+      await sheet.answer(1, 'fail');
+      assert.deepEqual(sheet.shown(), [OFF, OFF]);
+      await sheet.flip('health');
+      assert.deepEqual(puts[3].body.disabled_modules.toSorted(), ['contacts', 'health', 'notes', 'tasks']);
+
+      // Nothing was saved: both go back.
+      sheet = await open();
+      await sheet.flip('tasks');
+      await sheet.flip('notes');
+      await sheet.answer(1, 'fail');
+      await sheet.answer(0, 'fail');
+      assert.deepEqual(sheet.shown(), [ON, ON]);
+    });
+  } finally {
+    restore();
+    resetPreferencesCache();
+  }
+});
+
 test('all locales contain the settings IA translation foundation', async () => {
   const localesDirectory = new URL('../public/locales/', import.meta.url);
   const localeFiles = (await readdir(localesDirectory)).filter((file) => file.endsWith('.json'));
