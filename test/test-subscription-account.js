@@ -647,3 +647,18 @@ test('#3867 a paid entry moved while its rate is fetched is not given the amount
   assert.equal((await call('POST', `/subscriptions/${created.id}/renew`, {})).status, 200);
   assert.deepEqual(pair(money(created.budget_entry_id)), [-11, usd]);
 }));
+
+test('#3867 a payment made while the rate is fetched is not set back by the date of the form', () => rated(async () => {
+  const usd = await usdAccount();
+  const created = await sub({ ...TEN });
+  let once = false;
+  subscriptions._setRatesForTest(async () => {
+    if (!once) { once = true; assert.equal((await call('POST', `/subscriptions/${created.id}/renew`, {})).status, 200); }
+    return { rates: RATES };
+  });
+  // The dialog sends every field, the date included.
+  const saved = await call('PUT', `/subscriptions/${created.id}`, { ...ABO, ...TEN, account_id: usd });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.next_payment_date, '2030-02-15');
+  assert.deepEqual(entriesOfSubs().map((e) => [e.date, e.amount, e.account_id]), [['2030-01-15', -10, null], ['2030-02-15', -20, usd]]);
+}));

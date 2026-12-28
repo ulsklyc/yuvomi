@@ -1239,9 +1239,10 @@ router.put('/:id', validateRequest(), (req, res) => updateSubscription(req, res)
  * @param {any} res
  * @param {any} [rate]  the rate a move to another currency needs
  * @param {number} [attempt]
+ * @param {string|null} [dueBefore]  the due date before the wait for that rate
  * @returns {Promise<any>}
  */
-async function updateSubscription(req, res, rate = null, attempt = 0) {
+async function updateSubscription(req, res, rate = null, attempt = 0, dueBefore = null) {
   try {
     const id = pathId(req);
     const current = loadSubscription(id);
@@ -1258,8 +1259,12 @@ async function updateSubscription(req, res, rate = null, attempt = 0) {
     // konsequent auf null gesetzt, damit ein Moduswechsel keine Altwerte mitschleppt.
     const nextEnabled = value('enabled', Boolean(current.enabled)) ? 1 : 0;
     const autoRenew = value('auto_renew', Boolean(current.auto_renew)) ? 1 : 0;
+    // Paid while this waited for the rate: the form still carries the date from
+    // before, and writing it would open the paid day again.
+    const sentDate = dueBefore && req.body.next_payment_date === dueBefore
+      ? current.next_payment_date : value('next_payment_date', current.next_payment_date);
     const nextPaymentDate = firstPayment(current, {
-      enabled: nextEnabled, autoRenew, date: value('next_payment_date', current.next_payment_date),
+      enabled: nextEnabled, autoRenew, date: sentDate,
       cycle: value('billing_cycle', current.billing_cycle), interval: validated.cycleInterval || current.cycle_interval,
     }, req.body.missed);
     const endType = req.body.end_type !== undefined ? req.body.end_type : current.end_type;
@@ -1291,7 +1296,7 @@ async function updateSubscription(req, res, rate = null, attempt = 0) {
         };
         const amount = bookingAmount(next, target, rate);
         if (amount === undefined && attempt < RATE_ATTEMPTS) {
-          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1);
+          return updateSubscription(req, res, await fetchBookingRates(next.currency, target), attempt + 1, dueBefore ?? current.next_payment_date);
         }
         if (amount == null) return noExchangeRate(res);
       }
