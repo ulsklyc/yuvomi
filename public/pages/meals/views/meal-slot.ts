@@ -11,6 +11,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { recipeThumbHtml } from '/utils/recipe-thumb.ts';
 import { readRowHintHtml } from '/utils/read-row.ts';
 import { dayLongName } from '../common.ts';
+import { compareMealsByTime } from '/shared/meal-time.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMark } from '../cook.ts';
 import type { Meal } from '../types.ts';
@@ -38,7 +39,8 @@ export function renderSlot(
   dayCol: number,
   typeRow: number,
 ): Markup {
-  const meals = mealsForDay.filter((m) => m.meal_type === type.key);
+  // Several meals of one slot stand in the order of their real times (#2676).
+  const meals = mealsForDay.filter((m) => m.meal_type === type.key).sort(compareMealsByTime);
   // Explizite Grid-Platzierung fürs Desktop-Board (day-column/day-slots werden
   // dort zu display:contents); mobil ohne Wirkung, da die Slots im Fluss liegen.
   const gridPos = `--day-col: ${dayCol}; --type-row: ${typeRow}`;

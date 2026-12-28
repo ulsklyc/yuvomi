@@ -17,7 +17,7 @@ import type { SettingsRenderParams } from '/settings/registry.ts';
 import { safeStorageSet, type AppearancePreferences } from './personal-appearance/common.ts';
 import { renderDeviceDisplay } from './personal-appearance/device-display.ts';
 import { bindDataLanguage, bindLocale, languageSection } from './personal-appearance/language.ts';
-import { bindModuleColors, moduleColorsSection } from './personal-appearance/module-colors.ts';
+import { bindModuleColors, moduleColorsSection, moduleColorTokens } from './personal-appearance/module-colors.ts';
 import { applyNumberLocale, bindRegion, mountTimezoneMismatch, regionSection } from './personal-appearance/region.ts';
 import { bindTheme, themeSection } from './personal-appearance/theme.ts';
 
@@ -72,14 +72,15 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     applyFetchedLargeText(loaded.large_text, mark);
     applyNumberLocale(preferences as RegionPrefs);
     const isAdmin = user?.role === 'admin';
+    const colorTokens = moduleColorTokens();
     draw(container, html`
       ${themeSection(preferences.large_text === true)}
       ${languageSection(preferences, isAdmin)}
       ${regionSection(preferences, isAdmin)}
-      ${moduleColorsSection(preferences)}
+      ${moduleColorsSection(preferences, colorTokens)}
     `);
     bindTheme(container);
-    bindModuleColors(container);
+    bindModuleColors(container, colorTokens);
     bindLocale(container, () => render(container, { user }));
     bindDataLanguage(container);
     bindRegion(container);
