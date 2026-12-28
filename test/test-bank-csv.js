@@ -624,6 +624,22 @@ test('a line in words between the bookings never takes the ones above it along (
   }
 });
 
+test('bookings above a repeated header stay, whatever the file ends in (#4022)', () => {
+  const months = ['Date;Text;Amount', '2026-01-02;Rent;-800.00', '2026-01-03;Shop;-3.50', 'Date;Text;Amount', '2026-02-02;Rent;-800.00', '2026-02-03;Shop;-4.50'];
+  for (const [name, lines, kept] of /** @type {[string, string[], number][]} */ ([
+    ['a footer with a date', [...months, 'Created on;2026-02-28'], 6],
+    ['a footer with a date and an amount', [...months, 'Balance on;2026-02-28;1234.56'], 6],
+    ['a last booking with its value date only', ['Booked;Value;Text;Amount', '2026-01-02;;Shop;-1.00', '2026-01-03;;Shop;-2.00', 'Booked;Value;Text;Amount', ';2026-02-02;Card;-8.00'], 4],
+    ['dates that cannot be read', ['Date;Text;Amount', '2026-02-30;Shop;-3.50', 'pending;Shop;-4.50', 'Date;Text;Amount', '2026-03-02;Shop;-5.00'], 4],
+    ['a subtotal right below the header', ['Date;Text;Amount', 'Subtotal;Carried;EUR', '2026-01-02;Shop;-3.50', 'Date;Text;Amount;', '2026-02-02;Shop;-4.50'], 4],
+    ['no amount in the whole file', ['Date;Text;Amount', '2026-01-02;Shop;', 'Subtotal;January;carried', '2026-01-03;Shop;'], 3],
+    ['a currency beside the amount', ['Date;Text;Amount;EUR', '2026-01-02;Shop;-1.00;90.00', 'Subtotal;January;carried;over', '2026-01-03;Shop;-2.00;88.00'], 3],
+  ])) {
+    const table = readTable(lines.join('\n'), ';');
+    assert.deepEqual([table.header.join(';'), table.records.length], [lines[0], kept], name);
+  }
+});
+
 test('an amount with its currency is not taken for the description', () => {
   assert.equal(guessMapping(readTable('Date;Text;Amount\n2026-01-13;Wage;+8778,52 EUR\n')).title, 1);
 });

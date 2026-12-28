@@ -203,26 +203,40 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   }
   // An account line as wide as the table passes isHeader() too: go on to the header next to the
   // bookings. A booking in between (the opening balance) is passed over only when a line above it has
-  // a currency in the amount column and the one below has not. Otherwise the line below may be a
+  // currencies where the amounts are and the one below has none. Otherwise the line below may be a
   // subtotal in words or the next month, and the bookings above it would be lost without a word.
+  // A line that comes again was the header the first time.
   if (isHeader(records[at].cells)) {
     const known = supportedCurrencies();
-    const namesNoAmount = (cells: string[]) => numbersAt.some((c) => known.includes((cells[c] ?? '').trim()));
+    const isCurrency = (cell = '') => known.includes(cell.trim());
+    const isAccountLine = (cells: string[]) => {
+      const filled = numbersAt.map((c) => cells[c] ?? '').filter((cell) => cell.trim());
+      return filled.length > 0 && filled.every(isCurrency);
+    };
+    // A date alone is no booking where no line with a number has one: the period of the statement.
+    const holdsNumber = (cells: string[]) => cells.some((c) => !isDate(c.trim()) && bareNumber(c));
+    const datesAt = Array.from({ length: width }, (_, c) => c)
+      .filter((c) => records.some((r) => holdsNumber(r.cells) && isDate((r.cells[c] ?? '').trim())));
     const lastBookingAt = records.findLastIndex((r) => r.cells.length > 1 && holdsDate(r.cells));
-    // The column of the last date: the first one may be the period of the statement.
-    const bookingDateAt = records[lastBookingAt]?.cells.findIndex((c) => isDate(c.trim())) ?? dateAt;
-    let accountLine = namesNoAmount(records[at].cells);
+    let accountLine = isAccountLine(records[at].cells);
+    const lineKey = (cells: string[]) => headerKey(cells).replace(/(,"")+]$/, ']');
+    const passed = new Map([[lineKey(records[at].cells), at]]);
     let bookings = 0;
     for (let i = at + 1; i < lastBookingAt; i++) {
       const { cells } = records[i];
       const fits = cells.length === width || (cells.length === width - 1 && rowsEndEmpty)
         || (cells.length === width + 1 && endsEmpty(cells));
       if (fits && isHeader(cells)) {
-        if (bookings && (bookings > 1 || !accountLine || namesNoAmount(cells))) break;
-        accountLine = !bookings && (accountLine || namesNoAmount(cells));
+        const first = passed.get(lineKey(cells));
+        if (first !== undefined) { at = first; break; }
+        if (bookings && (bookings > 1 || !accountLine || numbersAt.some((c) => isCurrency(cells[c])))) break;
+        accountLine = !bookings && (accountLine || isAccountLine(cells));
         at = i;
+        passed.set(lineKey(cells), i);
         bookings = 0;
-      } else if (cells.length > 1 && isDate((cells[bookingDateAt] ?? '').trim())) bookings += 1;
+      } else if (cells.length > 1 && (holdsNumber(cells) || (datesAt.length ? datesAt.some((c) => isDate((cells[c] ?? '').trim())) : holdsDate(cells)))) {
+        bookings += 1;
+      }
     }
   }
   let header = records[at].cells;
