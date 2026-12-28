@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { readFileSync } from './read-source.js';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
