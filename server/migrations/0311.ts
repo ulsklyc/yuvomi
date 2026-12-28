@@ -9,7 +9,7 @@
 // what moved whose number).
 
 export default {
-  version: 309,
+  version: 311,
   description: 'change counters: members, rotation order, reward requests, catalogue and participants move the numbers for live updates',
   up(db: import('../authorize/index.ts').Database) {
     type Row = 'OLD' | 'NEW';

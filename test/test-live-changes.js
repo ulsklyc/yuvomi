@@ -804,7 +804,7 @@ test('whatever the order of the writes in a transaction, only the readers before
 });
 
 // --------------------------------------------------------------------------
-// Members, rotation order, requests and rewards (migration 309)
+// Members, rotation order, requests and rewards (migration 311)
 // --------------------------------------------------------------------------
 const ALL = { tasks: 1, calendar: 1, rewards: 1 };
 const STILL = { tasks: 0, calendar: 0, rewards: 0 };
@@ -887,8 +887,8 @@ test('through the routes: a reward and who takes part move the rewards of everyo
   assert.equal(db.prepare('SELECT goal_catalog_id FROM reward_participants WHERE user_id = ?').get(kim).goal_catalog_id, null, 'and with it the goal');
 });
 
-test('a second run of migration 309 leaves the same triggers', async () => {
-  const { default: migration } = await import('../server/migrations/0309.ts');
+test('a second run of migration 311 leaves the same triggers', async () => {
+  const { default: migration } = await import('../server/migrations/0311.ts');
   const triggers = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
   const before = triggers();
   assert.ok(before.some((/** @type {{ name: string }} */ row) => row.name === 'trg_live_users_au'));
