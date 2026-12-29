@@ -48,7 +48,7 @@ export {
   userHasCapability,
 } from './modules.ts';
 export type { PermissionRequest } from './modules.ts';
-export { mayUseAiConnection } from './ai-access.ts';
+export { aiConnectionsEnabled, mayUseAiConnection } from './ai-access.ts';
 // Row visibility (B3): one file per data type under rows/, one entry point for
 // "visible to this viewer" (rows/index.ts). The single-type fragments behind it are
 // not exported here.

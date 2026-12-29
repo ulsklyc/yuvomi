@@ -24,6 +24,7 @@ import { createLogger } from '../logger.js';
 import { RESTORE_IN_PROGRESS_MESSAGE, RESTORE_IN_PROGRESS_REASON } from '../utils/restore-messages.js';
 import { setRestoreRunning, activeWriters, restoreWaitTimeoutMs, waitUntilIdle } from '../utils/restore-state.js';
 import { BACKUP_STATUS_KEYS } from '../utils/backup-status.js';
+import { revokeAllForRestore } from '../oauth/revoke.ts';
 import { schemaVersion } from './migrate.ts';
 import { restoreError, validateBackupFile, unlinkIfExists } from './backup.ts';
 import type { ReasonedError } from './backup.ts';
@@ -653,6 +654,36 @@ function resetHealthFeed(database: SqliteDatabase): void {
   }
 }
 
+/**
+ * End every AI app connection of the backup (#4175). Somebody may have
+ * disconnected an app since the backup was made, and the file knows nothing of
+ * it: its tokens would work again, and so would the secret of a registered app
+ * that was revoked. Which ones cannot be told, so all connections end and all
+ * registered apps are revoked; people connect again, an administrator registers
+ * again. The household switch stays as the backup has it.
+ *
+ * On the staged copy, BEFORE the swap, and it throws: a failure here stops the
+ * restore while the old database is still in place. Not beside
+ * `resetHealthFeed()`, which only logs. A backup from before migration 335 has
+ * no such tables and is left as it is.
+ *
+ * `journal_mode = DELETE` first: a copy carries WAL mode, and what stands in a
+ * `-wal` beside the staged file would not be renamed with it. `init()` turns
+ * WAL on again.
+ */
+function endStagedAiConnections(handle: DbHandle, stagingPath: string): void {
+  const staged: SqliteDatabase = new Database(stagingPath, { fileMustExist: true });
+  try {
+    if (!handle.isPlaintextDatabase(stagingPath)) handle.applyEncryptionKey(staged);
+    if (!staged.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'oauth_connections'").get()) return;
+    staged.pragma('journal_mode = DELETE');
+    staged.pragma('synchronous = FULL');
+    revokeAllForRestore(staged);
+  } finally {
+    staged.close();
+  }
+}
+
 async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promise<RestoreResult> {
   const backupVersion = validateBackupFile(handle, sourcePath);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -679,6 +710,7 @@ async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promi
     // Zuerst die Arbeitsdatei: scheitert schon das Kopieren (volle Platte),
     // ist die laufende Verbindung noch gar nicht angefasst.
     await stageDatabaseCopy(handle, sourcePath, stagingPath);
+    endStagedAiConnections(handle, stagingPath);
 
     // Laufende Backups zu Ende kommen lassen. Zwischen dem letzten Blick auf
     // `activeBackups` und `db.close()` steht kein await: ein neues Backup kann
@@ -768,7 +800,7 @@ async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promi
     try {
       // Best effort: ein Rest, der nicht weggeht (EACCES), darf das
       // Wiederoeffnen unten nicht verhindern - der naechste Start raeumt ihn weg.
-      for (const leftover of [stagingPath, rollbackPartialPath]) {
+      for (const leftover of [stagingPath, `${stagingPath}-wal`, `${stagingPath}-shm`, `${stagingPath}-journal`, rollbackPartialPath]) {
         try {
           await unlinkIfExists(leftover);
         } catch (cleanupErr) {
