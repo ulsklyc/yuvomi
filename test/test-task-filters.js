@@ -1372,7 +1372,7 @@ test('#4163: der Standard-Statusfilter ist Offen + In Bearbeitung, nicht nur Off
 });
 
 test('#4163: ein frisch geladener Statusfilter zeigt eine begonnene Aufgabe', () => {
-  baseState({ filters: tasks.defaultFilters() });
+  baseState();
   tasks.state.tasks = [
     { id: 1, title: 'offen', status: 'open' },
     { id: 2, title: 'begonnen', status: 'in_progress' },
