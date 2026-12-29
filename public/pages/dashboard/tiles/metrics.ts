@@ -422,6 +422,23 @@ export function selectMetricTiles(data: MetricsData, currency: string, shown = n
   return tiles.length > 1 || tiles[0]?.id === 'split-expenses' ? tiles : [];
 }
 
+/**
+ * The height of each row of cards, `columns` wide. A card with care rows (#1951) makes its row
+ * taller, and gives every card of the grid a fourth grid row (`:has()`, frame-and-grid.css).
+ */
+function metricRowHeights(tiles: MetricTile[], columns: number): number[] {
+  const fourth = tiles.some((tile) => tile.careRows?.length) ? TILE_PARTS.metricCareGap : 0;
+  const heights: number[] = [];
+  for (let i = 0; i < tiles.length; i += columns) {
+    const row = tiles.slice(i, i + columns);
+    const figure = row.some((tile) => tile.value || tile.note) ? 0 : TILE_PARTS.metricFigure;
+    const people = Math.max(...row.map((tile) => tile.careRows?.length ?? 0));
+    const care = people ? TILE_PARTS.metricCareGap + people * TILE_PARTS.healthCareRow + (people - 1) * TILE_PARTS.healthCareGap : 0;
+    heights.push(TILE_PARTS.metricCard - figure + fourth + care);
+  }
+  return heights;
+}
+
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,
  * ohne ein Dokument zu bauen: was die Reihe zeigt, ist die Aussage - dass sie es
  * in einem <a> zeigt, ist ihre Form. */
@@ -437,8 +454,8 @@ export function renderMetricTiles(data: MetricsData, currency: string, shown = n
    * die Kachel ist 119px hoch, wie breit sie auch ist. */
   const metricColumns = (s: string) => Math.min(tiles.length, tileColumns(s) >= 2 ? 4 : 2);
   const span = tileSpan((s: string) => {
-    const rows = Math.ceil(tiles.length / metricColumns(s));
-    return { bare: true, body: rows * TILE_PARTS.metricCard + (rows - 1) * TILE_PARTS.metricGap };
+    const rows = metricRowHeights(tiles, metricColumns(s));
+    return { bare: true, body: rows.reduce((sum, row) => sum + row, (rows.length - 1) * TILE_PARTS.metricGap) };
   }, size);
   // Die Reihe war das einzige Widget ohne Ueberschrift: per H-Taste sprang man
   // an ihr vorbei, und ihre vier Zahlen hingen unter der vorigen Kachel. Die

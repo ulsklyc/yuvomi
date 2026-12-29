@@ -514,7 +514,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   for (const loader of ['loadMeds', 'loadOverview']) {
     const body = fn(loader);
     assert.match(body, /^async function \w+\([^)]*\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
-    assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*$/, `${loader}: klaert am Ende`);
+    assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*(?:return true;\s*)?$/, `${loader}: klaert am Ende`);
   }
 });
 

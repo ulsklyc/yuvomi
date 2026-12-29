@@ -57,17 +57,21 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
   }
-  const requested = readHealthPersonParam(search);
-  const requestedAllowed = requested != null && view.members.some((m) => Number(m.id) === requested);
-  if (requestedAllowed) {
-    view.personId = requested;
-    writeHealthPerson(view.meId, requested);
-    return;
-  }
+  adoptAddressPerson(view, search);
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei
   // seiner eigenen Erinnerung und nicht wieder bei mir.
   view.personId = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
+}
+
+/**
+ * `?person=<id>` in the address is the choice of the whole module (#1951): a link, a reload, and
+ * back and forward. An id outside the list of members changes nothing.
+ */
+function adoptAddressPerson(view: Pick<AreaState, 'members' | 'meId'>, search = globalThis.location?.search ?? '') {
+  const requested = readHealthPersonParam(search);
+  if (requested == null || !view.members.some((m) => Number(m.id) === requested)) return;
+  if (requested !== (readHealthPerson(view.meId) ?? view.meId)) writeHealthPerson(view.meId, requested);
 }
 
 /**
@@ -77,6 +81,7 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
  */
 export function adoptSessionPerson(view: AreaState) {
   if (!view.loaded || !view.members.length) return;
+  adoptAddressPerson(view);
   const want = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
   if (want != null && want !== view.personId) view.loaded = false;
 }

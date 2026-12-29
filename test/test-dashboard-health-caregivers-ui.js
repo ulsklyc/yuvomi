@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf, mountedMarkup } from './lit-markup.js';
 import { elementOf, PHONE, sheet } from './css-cascade.js';
+import { settle, withHealth } from './health-harness.js';
 
 const store = new Map();
 globalThis.sessionStorage = /** @type {Storage} */ ({
@@ -295,4 +296,121 @@ test('readHealthPersonParam and loadHealthMembers select valid ?person=<id> and 
   } finally {
     g.__apiStub = prevStub;
   }
+});
+
+/* The address and the person on screen (#1951): `/health/meds?person=7` never shows person 8. */
+
+const PEOPLE = [{ id: 1, display_name: 'Ada' }, { id: 7, display_name: 'Mia' }, { id: 8, display_name: 'Leo' }];
+const medOf = (/** @type {number} */ id) => ({ id: id * 10, user_id: id, name: `Med of ${id}`, active: 1, schedules: [], logs: [] });
+/** @param {string} path */
+const personAsked = (path) => Number(new URLSearchParams(path.split('?')[1]).get('user_id') ?? 1);
+const HEALTH_ANSWERS = {
+  '/family/members': { data: PEOPLE },
+  '/health/medications': (/** @type {string} */ path) => ({ data: [medOf(personAsked(path))] }),
+};
+
+/**
+ * The health page at `route`. `go` moves the address like the browser does on back and forward: the
+ * page hears it, then the router asks the list and detail part.
+ * @param {{ route: string, width?: number, answers?: Record<string, unknown> }} options
+ * @param {(page: any) => Promise<void>} fn
+ */
+async function withPerson({ route, width = 1440, answers = {} }, fn) {
+  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
+  const health = await import('../public/pages/health/index.ts');
+  const { meds } = await import('../public/pages/health/views/meds-model.ts');
+  Object.assign(meds, { members: [], personId: null });
+  // The detail column is not there below the split, as in layout.css.
+  const computed = (/** @type {any} */ el) => (el?.classList?.contains?.('split-view__detail') ? { display: width >= 1000 ? 'flex' : 'none' } : {});
+  await withHealth({ route, width, computed, answers: { ...HEALTH_ANSWERS, ...answers } }, async (page) => {
+    const root = () => /** @type {any} */ (page.container.querySelector('[data-meds-root]'));
+    const go = async (/** @type {string} */ url, wait = 40) => {
+      history.replaceState({ path: url }, '', url);
+      /** @type {any} */ (page.stage.window).dispatchEvent({ type: 'popstate' });
+      assert.equal(handleMasterDetailPopstate(), true, 'the page stays');
+      await settle(wait);
+    };
+    await fn({
+      ...page, go, health,
+      shown: () => ({ person: meds.personId, meds: /Med of \d/.exec(root().textContent)?.[0] }),
+    });
+  });
+}
+const showsMeds = (/** @type {number} */ id) => ({ person: id, meds: `Med of ${id}` });
+
+for (const width of [1440, 390]) {
+  test(`going back to ?person=7 shows person 7 again (${width}px)`, async () => {
+    await withPerson({ route: '/health/meds?person=7', width }, async ({ go, shown }) => {
+      assert.deepEqual(shown(), showsMeds(7));
+      await go('/health/vitals');
+      healthPerson.writeHealthPerson(1, 8);
+      await go('/health/meds');
+      assert.deepEqual(shown(), showsMeds(8));
+      await go('/health/vitals');
+      await go('/health/meds?person=7');
+      assert.deepEqual(shown(), showsMeds(7));
+      assert.equal(healthPerson.readHealthPerson(1), 7, 'the choice for the other areas follows');
+    });
+  });
+
+  test(`two entries of one area that differ only in the person (${width}px)`, async () => {
+    await withPerson({ route: '/health/meds?person=7', width }, async ({ go, shown }) => {
+      await go('/health/meds?person=8');
+      assert.deepEqual(shown(), showsMeds(8));
+      await go('/health/meds?person=1');
+      assert.deepEqual(shown(), showsMeds(1));
+    });
+  });
+
+  test(`a link to ?person=7 while the medications of another person stand (${width}px)`, async () => {
+    await withPerson({ route: '/health/meds', width }, async ({ health, shown }) => {
+      assert.deepEqual(shown(), showsMeds(1));
+      history.pushState({}, '', '/health/meds?person=7');
+      assert.equal(await health.update({ path: '/health/meds' }), true);
+      await settle(40);
+      assert.deepEqual(shown(), showsMeds(7));
+    });
+  });
+}
+
+test('an address without a person keeps the person of the session, and an unknown one changes nothing', async () => {
+  await withPerson({ route: '/health/meds?person=7' }, async ({ go, shown }) => {
+    await go('/health/meds');
+    assert.deepEqual(shown(), showsMeds(7));
+    await go('/health/meds?person=999');
+    assert.deepEqual(shown(), showsMeds(7));
+  });
+});
+
+test('a slow answer for the person before never stands under the new one', async () => {
+  /** @type {(value: unknown) => void} */
+  let late = () => {};
+  const slow = new Promise((resolve) => { late = resolve; });
+  await withPerson({
+    route: '/health/meds?person=7',
+    answers: { '/health/medications': (/** @type {string} */ path) => {
+      const id = personAsked(path);
+      return id === 8 ? slow.then(() => ({ data: [medOf(8)] })) : { data: [medOf(id)] };
+    } },
+  }, async ({ go, shown }) => {
+    await go('/health/meds?person=8');
+    await go('/health/meds?person=7');
+    assert.deepEqual(shown(), showsMeds(7));
+    late(null);
+    await settle(40);
+    assert.deepEqual(shown(), showsMeds(7));
+  });
+});
+
+test('the height of the figures counts the care rows of the tallest card in each row (#1951)', () => {
+  const figures = { pinnedNotes: [{ id: 1, pinned: 1, title: 'Note' }], housekeeping: { configured: true, visitsThisMonth: 2, unpaidAmount: 0 } };
+  const spans = (/** @type {Record<string, unknown>} */ health) => {
+    const html = markupOf(metricsTile.renderMetricTiles(/** @type {any} */ ({ ...figures, health }), 'EUR'));
+    return Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
+  };
+  const own = { hasMeds: true, dosesTotal: 2, dosesTaken: 0, lowStockCount: 0 };
+  const plain = spans(own);
+  assert.equal(plain, 30, 'without care rows as before');
+  assert.equal(spans({ ...own, caredFor: [MIA] }), Math.ceil((119 + 8 + 44) / 4));
+  assert.equal(spans({ ...own, caredFor: [MIA, LEO] }), Math.ceil((119 + 8 + 2 * 44 + 8) / 4));
 });

@@ -17,7 +17,7 @@ import { createPageFab } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.ts';
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
-import { HEALTH_PERSON_EVENT, readHealthPersonParam, writeHealthPerson } from '/utils/health-person.ts';
+import { HEALTH_PERSON_EVENT } from '/utils/health-person.ts';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
@@ -231,6 +231,12 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   window.addEventListener(HEALTH_PERSON_EVENT, () => {
     if (healthState._statusesRequested) refreshAllAreaStatuses();
   }, { signal });
+  // Back and forward between two entries of one area: the address may name another person
+  // (`?person=`), and the part below draws the same choice only when narrow (#1951).
+  window.addEventListener('popstate', () => {
+    const id = healthAreaId(location.pathname);
+    if (id && id === healthState._activeArea && isSplitNow()) activateArea(id);
+  }, { signal });
   healthState.md = mountMasterDetail({
     root: container.querySelector('.health-split') as HTMLElement,
     signal,
@@ -291,13 +297,11 @@ export async function update({ path, user }: { path?: string; user?: HealthUser 
     history.replaceState({ ...(history.state ?? {}), path: fixed }, '', fixed);
   }
   const id = healthAreaId(activeRoute) ?? HEALTH_OVERVIEW_ID;
-  const requested = readHealthPersonParam(globalThis.location?.search ?? '');
-  if (requested != null && meds.members.some((m) => Number(m.id) === requested) && meds.personId !== requested) {
-    writeHealthPerson(meds.meId, requested);
-    meds.loaded = false;
-  }
+  const stands = healthState._activeArea === id;
   // Auch schmal ueber den Baustein: er merkt sich die Auswahl, und wird das
   // Fenster breiter, steht rechts genau dieser Bereich.
   healthState.md.select(id, { history: 'none' });
+  // The part draws a new choice only; the same area with another `?person=` is none.
+  if (stands) activateArea(id);
   return true;
 }
