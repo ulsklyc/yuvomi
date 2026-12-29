@@ -4374,7 +4374,11 @@
         "importErrorTooLarge": "Masyadong malaki ang pahinang ito para i-import.",
         "importErrorHttpStatus": "Sumagot ang website ng HTTP {{status}}.",
         "importErrorTimeout": "Masyadong matagal bago sumagot ang website.",
-        "importErrorUnreachable": "Hindi maabot ang website."
+        "importErrorUnreachable": "Hindi maabot ang website.",
+        "importReplaceTitle": "Palitan ang mga inilagay mo?",
+        "importReplaceDetail": "Ang mga nailagay mo na ay papalitan ng recipe mula sa website.",
+        "importReplaceConfirm": "Palitan",
+        "importTruncated": "Mas marami ang laman ng page kaysa sa na-import. Ihambing ang mga sangkap at paghahanda sa orihinal."
     },
     "onboarding": {
         "step1Title": "Maligayang pagdating sa {{name}}",

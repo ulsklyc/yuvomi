@@ -6,6 +6,7 @@
 
 import { createLogger } from '../logger.js';
 import express from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
@@ -368,7 +369,20 @@ export function createImportUrlHandler(importer = importRecipeFromUrl) {
   };
 }
 
-router.post('/from-url', validateRequest(), createImportUrlHandler());
+// A budget of its own (#1890): every call makes this server fetch up to 7 MB from an
+// address the member names, and the API limiter (300 a minute) is sized for reading.
+// Thirty in ten minutes is an evening of collecting recipes. Per account like the
+// module installs (routes/modules.js): behind a proxy the household shares one address.
+const importUrlLimiter = rateLimit({
+  windowMs: 10 * 60_000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (/** @type {any} */ req) => (req.authUserId ? `user:${req.authUserId}` : ipKeyGenerator(req.ip || '')),
+  message: { error: 'Too many recipe imports. Please wait a few minutes.', code: 429 },
+});
+
+router.post('/from-url', importUrlLimiter, validateRequest(), createImportUrlHandler());
 
 router.put('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);

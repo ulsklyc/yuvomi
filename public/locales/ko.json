@@ -4374,7 +4374,11 @@
         "importErrorTooLarge": "이 페이지는 가져오기에 너무 큽니다.",
         "importErrorHttpStatus": "웹사이트가 HTTP {{status}} 응답을 반환했습니다.",
         "importErrorTimeout": "웹사이트 응답 시간이 초과되었습니다.",
-        "importErrorUnreachable": "웹사이트에 연결할 수 없습니다."
+        "importErrorUnreachable": "웹사이트에 연결할 수 없습니다.",
+        "importReplaceTitle": "입력한 내용을 바꿀까요?",
+        "importReplaceDetail": "이미 입력한 내용이 웹사이트의 레시피로 바뀝니다.",
+        "importReplaceConfirm": "바꾸기",
+        "importTruncated": "페이지에 가져오지 못한 내용이 더 있습니다. 재료와 조리법을 원본과 비교해 보세요."
     },
     "onboarding": {
         "step1Title": "{{name}}에 오신 것을 환영합니다",

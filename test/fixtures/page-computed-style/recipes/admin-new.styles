@@ -4995,6 +4995,15 @@ dialog#shared-modal-overlay.modal-overlay
           color: rgb(184, 0, 18)
           font-size: 14px
           line-height: 20.58px
+        p#recipe-import-truncated.form-hint.form-hint--warning
+          display: none
+          box-sizing: border-box
+          margin-top: 0px
+          margin-bottom: 0px
+          user-select: text
+          color: rgb(143, 79, 0)
+          font-size: 13px
+          line-height: 19.11px
         p#recipe-import-duplicate.form-hint.form-hint--warning
           display: none
           box-sizing: border-box

@@ -5351,7 +5351,11 @@
         "importErrorTooLarge": "Tato stránka je pro import příliš velká.",
         "importErrorHttpStatus": "Web odpověděl stavem HTTP {{status}}.",
         "importErrorTimeout": "Web odpovídal příliš dlouho.",
-        "importErrorUnreachable": "Web se nepodařilo kontaktovat."
+        "importErrorUnreachable": "Web se nepodařilo kontaktovat.",
+        "importReplaceTitle": "Nahradit zadané údaje?",
+        "importReplaceDetail": "To, co jste už zadali, se nahradí receptem z webu.",
+        "importReplaceConfirm": "Nahradit",
+        "importTruncated": "Stránka obsahuje víc, než se podařilo importovat. Porovnejte ingredience a postup s originálem."
     },
     "wmo": {
         "0": "Jasno",

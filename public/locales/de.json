@@ -4374,7 +4374,11 @@
         "importErrorTooLarge": "Diese Seite ist zum Importieren zu groß.",
         "importErrorHttpStatus": "Die Webseite hat mit HTTP {{status}} geantwortet.",
         "importErrorTimeout": "Die Webseite hat zu lange nicht geantwortet.",
-        "importErrorUnreachable": "Die Webseite konnte nicht erreicht werden."
+        "importErrorUnreachable": "Die Webseite konnte nicht erreicht werden.",
+        "importReplaceTitle": "Eingaben ersetzen?",
+        "importReplaceDetail": "Was du schon eingetragen hast, wird durch das Rezept der Webseite ersetzt.",
+        "importReplaceConfirm": "Ersetzen",
+        "importTruncated": "Die Seite enthält mehr, als übernommen werden konnte. Vergleiche Zutaten und Zubereitung mit dem Original."
     },
     "onboarding": {
         "step1Title": "Willkommen bei {{name}}",

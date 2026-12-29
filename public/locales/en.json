@@ -4355,7 +4355,11 @@
         "importErrorTooLarge": "This page is too large to import.",
         "importErrorHttpStatus": "The website answered with HTTP {{status}}.",
         "importErrorTimeout": "The website took too long to respond.",
-        "importErrorUnreachable": "The website could not be reached."
+        "importErrorUnreachable": "The website could not be reached.",
+        "importReplaceTitle": "Replace your entries?",
+        "importReplaceDetail": "What you have already entered will be replaced by the recipe from the website.",
+        "importReplaceConfirm": "Replace",
+        "importTruncated": "The page holds more than could be imported. Compare the ingredients and preparation with the original."
     },
     "search": {
         "scheduleTimetable": "School timetable",

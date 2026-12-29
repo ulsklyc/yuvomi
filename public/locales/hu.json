@@ -4355,7 +4355,11 @@
         "importErrorTooLarge": "Ez az oldal túl nagy az importáláshoz.",
         "importErrorHttpStatus": "A weboldal HTTP {{status}} válasszal tért vissza.",
         "importErrorTimeout": "A weboldal túl lassan válaszolt.",
-        "importErrorUnreachable": "A weboldal nem érhető el."
+        "importErrorUnreachable": "A weboldal nem érhető el.",
+        "importReplaceTitle": "Lecseréled a beírt adatokat?",
+        "importReplaceDetail": "Amit már beírtál, azt a webhely receptje váltja fel.",
+        "importReplaceConfirm": "Csere",
+        "importTruncated": "Az oldal többet tartalmaz, mint amennyit importálni lehetett. Vesd össze a hozzávalókat és az elkészítést az eredetivel."
     },
     "search": {
         "scheduleTimetable": "Órarend",

@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "Esta página es demasiado grande para importarla.",
         "importErrorHttpStatus": "El sitio web respondió con HTTP {{status}}.",
         "importErrorTimeout": "El sitio web tardó demasiado en responder.",
-        "importErrorUnreachable": "No se pudo conectar con el sitio web."
+        "importErrorUnreachable": "No se pudo conectar con el sitio web.",
+        "importReplaceTitle": "¿Reemplazar lo que has introducido?",
+        "importReplaceDetail": "Lo que ya has introducido se reemplazará por la receta del sitio web.",
+        "importReplaceConfirm": "Reemplazar",
+        "importTruncated": "La página contiene más de lo que se ha podido importar. Compara los ingredientes y la preparación con el original."
     },
     "search": {
         "scheduleTimetable": "Horario escolar",

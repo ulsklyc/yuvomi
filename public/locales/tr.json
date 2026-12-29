@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "Bu sayfa içe aktarmak için çok büyük.",
         "importErrorHttpStatus": "Web sitesi HTTP {{status}} yanıtı verdi.",
         "importErrorTimeout": "Web sitesinin yanıt vermesi çok uzun sürdü.",
-        "importErrorUnreachable": "Web sitesine ulaşılamadı."
+        "importErrorUnreachable": "Web sitesine ulaşılamadı.",
+        "importReplaceTitle": "Girdikleriniz değiştirilsin mi?",
+        "importReplaceDetail": "Şimdiye kadar girdikleriniz web sitesindeki tarifle değiştirilecek.",
+        "importReplaceConfirm": "Değiştir",
+        "importTruncated": "Sayfada içe aktarılabilenden fazlası var. Malzemeleri ve hazırlanışı aslıyla karşılaştırın."
     },
     "search": {
         "scheduleTimetable": "Ders programı",

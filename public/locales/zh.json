@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "此页面过大，无法导入。",
         "importErrorHttpStatus": "网站返回了 HTTP {{status}}。",
         "importErrorTimeout": "网站响应超时。",
-        "importErrorUnreachable": "无法连接到该网站。"
+        "importErrorUnreachable": "无法连接到该网站。",
+        "importReplaceTitle": "要替换你输入的内容吗？",
+        "importReplaceDetail": "你已输入的内容将被网站上的食谱替换。",
+        "importReplaceConfirm": "替换",
+        "importTruncated": "该页面的内容多于可导入的部分。请将食材和做法与原文对照。"
     },
     "search": {
         "scheduleTimetable": "课程表",

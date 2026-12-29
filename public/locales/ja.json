@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "このページは大きすぎてインポートできません。",
         "importErrorHttpStatus": "ウェブサイトが HTTP {{status}} を返しました。",
         "importErrorTimeout": "ウェブサイトの応答に時間がかかりすぎました。",
-        "importErrorUnreachable": "ウェブサイトに接続できませんでした。"
+        "importErrorUnreachable": "ウェブサイトに接続できませんでした。",
+        "importReplaceTitle": "入力内容を置き換えますか？",
+        "importReplaceDetail": "すでに入力した内容は、ウェブサイトのレシピに置き換えられます。",
+        "importReplaceConfirm": "置き換える",
+        "importTruncated": "ページには取り込めなかった内容があります。材料と作り方を元のページと見比べてください。"
     },
     "search": {
         "scheduleTimetable": "時間割",

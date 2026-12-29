@@ -4355,7 +4355,11 @@
         "importErrorTooLarge": "Trang này quá lớn để nhập.",
         "importErrorHttpStatus": "Trang web phản hồi với mã HTTP {{status}}.",
         "importErrorTimeout": "Trang web phản hồi quá lâu.",
-        "importErrorUnreachable": "Không thể kết nối tới trang web."
+        "importErrorUnreachable": "Không thể kết nối tới trang web.",
+        "importReplaceTitle": "Thay thế nội dung bạn đã nhập?",
+        "importReplaceDetail": "Những gì bạn đã nhập sẽ được thay bằng công thức từ trang web.",
+        "importReplaceConfirm": "Thay thế",
+        "importTruncated": "Trang có nhiều nội dung hơn phần đã nhập được. Hãy so sánh nguyên liệu và cách chế biến với bản gốc."
     },
     "search": {
         "scheduleTimetable": "Thời khóa biểu",

@@ -4355,7 +4355,11 @@
         "importErrorTooLarge": "Denne siden er for stor til å importeres.",
         "importErrorHttpStatus": "Nettstedet svarte med HTTP {{status}}.",
         "importErrorTimeout": "Nettstedet brukte for lang tid på å svare.",
-        "importErrorUnreachable": "Kunne ikke nå nettstedet."
+        "importErrorUnreachable": "Kunne ikke nå nettstedet.",
+        "importReplaceTitle": "Erstatte det du har skrevet inn?",
+        "importReplaceDetail": "Det du allerede har skrevet inn, blir erstattet av oppskriften fra nettstedet.",
+        "importReplaceConfirm": "Erstatt",
+        "importTruncated": "Siden inneholder mer enn det som kunne importeres. Sammenlign ingrediensene og fremgangsmåten med originalen."
     },
     "search": {
         "scheduleTimetable": "Timeplan",

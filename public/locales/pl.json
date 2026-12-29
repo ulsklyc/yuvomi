@@ -4624,7 +4624,11 @@
         "importErrorTooLarge": "Ta strona jest zbyt duża do zaimportowania.",
         "importErrorHttpStatus": "Strona odpowiedziała kodem HTTP {{status}}.",
         "importErrorTimeout": "Strona odpowiadała zbyt długo.",
-        "importErrorUnreachable": "Nie udało się połączyć ze stroną."
+        "importErrorUnreachable": "Nie udało się połączyć ze stroną.",
+        "importReplaceTitle": "Zastąpić wprowadzone dane?",
+        "importReplaceDetail": "To, co już wpisano, zostanie zastąpione przepisem ze strony internetowej.",
+        "importReplaceConfirm": "Zastąp",
+        "importTruncated": "Strona zawiera więcej, niż udało się zaimportować. Porównaj składniki i sposób przygotowania z oryginałem."
     },
     "onboarding": {
         "step1Title": "Witaj w {{name}}",

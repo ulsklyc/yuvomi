@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "यह पृष्ठ आयात करने के लिए बहुत बड़ा है।",
         "importErrorHttpStatus": "वेबसाइट ने HTTP {{status}} उत्तर दिया।",
         "importErrorTimeout": "वेबसाइट को उत्तर देने में बहुत समय लगा।",
-        "importErrorUnreachable": "वेबसाइट तक पहुँचा नहीं जा सका।"
+        "importErrorUnreachable": "वेबसाइट तक पहुँचा नहीं जा सका।",
+        "importReplaceTitle": "अपनी प्रविष्टियाँ बदलें?",
+        "importReplaceDetail": "आपने जो पहले से भरा है, वह वेबसाइट की रेसिपी से बदल दिया जाएगा।",
+        "importReplaceConfirm": "बदलें",
+        "importTruncated": "पेज पर जितना आयात हो सका उससे अधिक सामग्री है। सामग्री और बनाने की विधि का मूल से मिलान करें।"
     },
     "search": {
         "scheduleTimetable": "समय सारणी",

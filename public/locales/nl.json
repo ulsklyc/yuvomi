@@ -4355,7 +4355,11 @@
         "importErrorTooLarge": "Deze pagina is te groot om te importeren.",
         "importErrorHttpStatus": "De website antwoordde met HTTP {{status}}.",
         "importErrorTimeout": "De website deed er te lang over om te reageren.",
-        "importErrorUnreachable": "De website kon niet worden bereikt."
+        "importErrorUnreachable": "De website kon niet worden bereikt.",
+        "importReplaceTitle": "Je invoer vervangen?",
+        "importReplaceDetail": "Wat je al hebt ingevuld, wordt vervangen door het recept van de website.",
+        "importReplaceConfirm": "Vervangen",
+        "importTruncated": "De pagina bevat meer dan kon worden geïmporteerd. Vergelijk de ingrediënten en de bereiding met het origineel."
     },
     "search": {
         "scheduleTimetable": "Lesrooster",

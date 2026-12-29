@@ -4567,7 +4567,11 @@
         "importErrorTooLarge": "هذه الصفحة كبيرة جداً للاستيراد.",
         "importErrorHttpStatus": "استجاب الموقع بالحالة HTTP {{status}}.",
         "importErrorTimeout": "استغرق الموقع وقتاً طويلاً للاستجابة.",
-        "importErrorUnreachable": "تعذر الوصول إلى الموقع."
+        "importErrorUnreachable": "تعذر الوصول إلى الموقع.",
+        "importReplaceTitle": "استبدال ما أدخلته؟",
+        "importReplaceDetail": "سيُستبدل ما أدخلته بالفعل بالوصفة من الموقع.",
+        "importReplaceConfirm": "استبدال",
+        "importTruncated": "تحتوي الصفحة على أكثر مما أمكن استيراده. قارن المكونات وطريقة التحضير بالأصل."
     },
     "search": {
         "scheduleTimetable": "الجدول الدراسي",

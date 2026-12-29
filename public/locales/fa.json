@@ -4374,7 +4374,11 @@
         "importErrorTooLarge": "این صفحه برای درون‌ریزی بیش از حد بزرگ است.",
         "importErrorHttpStatus": "وب‌سایت با کد HTTP {{status}} پاسخ داد.",
         "importErrorTimeout": "پاسخ وب‌سایت بیش از حد طول کشید.",
-        "importErrorUnreachable": "دسترسی به وب‌سایت ممکن نشد."
+        "importErrorUnreachable": "دسترسی به وب‌سایت ممکن نشد.",
+        "importReplaceTitle": "ورودی‌های شما جایگزین شود؟",
+        "importReplaceDetail": "آنچه تاکنون وارد کرده‌اید با دستور پخت وب‌سایت جایگزین می‌شود.",
+        "importReplaceConfirm": "جایگزینی",
+        "importTruncated": "این صفحه بیش از آنچه وارد شد محتوا دارد. مواد لازم و طرز تهیه را با نسخهٔ اصلی مقایسه کنید."
     },
     "onboarding": {
         "step1Title": "به {{name}} خوش آمدید",

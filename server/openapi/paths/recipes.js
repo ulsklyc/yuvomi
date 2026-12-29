@@ -201,8 +201,8 @@ export function recipesPaths() {
         tag: 'Recipes',
         stateChanging: false,
         description: 'Fetches one web page once through the SSRF guard (private, loopback, link-local, and reserved addresses are refused) with strict limits on size (2 MB HTML, 5 MB image), timeout (10 s HTML, 8 s image), redirects (5), and content type (`text/html` or `application/xhtml+xml`). '
-          + 'Extracts the first schema.org `Recipe` JSON-LD block (including inside `@graph`), mapping `name` to `title`, `recipeIngredient` to whole `ingredients[].name` lines with `quantity: null`, `recipeInstructions` (strings, `HowToStep`, `HowToSection`) to `preparation`, the best-effort fetched `image` to `image_data`, and the URL to `recipe_url`. '
-          + 'Never writes to the database: returns draft data for review before saving with `POST /api/v1/recipes`, plus `duplicate` naming any existing recipe with the same source URL (or `null`). '
+          + 'Extracts the first schema.org `Recipe` JSON-LD block (including inside `@graph`), mapping `name` to `title`, `recipeIngredient` to whole `ingredients[].name` lines with `quantity: null`, `recipeInstructions` (strings, `HowToStep`, `HowToSection`) to `preparation`, the best-effort fetched `image` (also one named by `@id` in the same document) to `image_data`, and the URL to `recipe_url`. '
+          + 'Never writes to the database: returns draft data for review before saving with `POST /api/v1/recipes`, plus `duplicate` naming any existing recipe with the same source URL (or `null`) and `truncated`, the fields of which the page held more than was taken (`preparation`, `ingredients`; empty when nothing is missing). '
           + 'Returns 422 `recipes_import_no_recipe` when no `Recipe` block is found. Requires write access to the `meals` module.',
         requestBody: {
           required: true,
@@ -228,6 +228,7 @@ export function recipesPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
+          429: { description: 'More than 30 imports in 10 minutes for this account' },
           422: apiError('Page is not HTML, is too large, or contains no schema.org Recipe'),
           502: apiError('The remote website could not be reached or returned a non-2xx HTTP status'),
           504: apiError('Fetching the remote website timed out'),

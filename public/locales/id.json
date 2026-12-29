@@ -4374,7 +4374,11 @@
         "importErrorTooLarge": "Halaman ini terlalu besar untuk diimpor.",
         "importErrorHttpStatus": "Situs web merespons dengan HTTP {{status}}.",
         "importErrorTimeout": "Situs web terlalu lama merespons.",
-        "importErrorUnreachable": "Situs web tidak dapat dijangkau."
+        "importErrorUnreachable": "Situs web tidak dapat dijangkau.",
+        "importReplaceTitle": "Ganti isian Anda?",
+        "importReplaceDetail": "Yang sudah Anda isi akan diganti dengan resep dari situs web.",
+        "importReplaceConfirm": "Ganti",
+        "importTruncated": "Halaman ini memuat lebih banyak daripada yang dapat diimpor. Bandingkan bahan dan cara membuatnya dengan yang asli."
     },
     "onboarding": {
         "step1Title": "Selamat datang di {{name}}",

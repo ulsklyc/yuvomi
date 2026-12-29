@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "Den här sidan är för stor för att importeras.",
         "importErrorHttpStatus": "Webbplatsen svarade med HTTP {{status}}.",
         "importErrorTimeout": "Webbplatsen tog för lång tid på sig att svara.",
-        "importErrorUnreachable": "Webbplatsen kunde inte nås."
+        "importErrorUnreachable": "Webbplatsen kunde inte nås.",
+        "importReplaceTitle": "Ersätta det du har skrivit in?",
+        "importReplaceDetail": "Det du redan har skrivit in ersätts av receptet från webbplatsen.",
+        "importReplaceConfirm": "Ersätt",
+        "importTruncated": "Sidan innehåller mer än vad som kunde importeras. Jämför ingredienserna och tillagningen med originalet."
     },
     "search": {
         "scheduleTimetable": "Skolschema",

@@ -612,6 +612,86 @@ test('a page cannot hand over more ingredients or longer text than a recipe may 
   assert.ok(long && long.length <= MAX_PREPARATION);
 });
 
+/** @param {Record<string, unknown>} recipe @param {unknown[]} [graph] */
+const pageOf = (recipe, graph = []) => `<script type="application/ld+json">${JSON.stringify({
+  '@context': 'https://schema.org', '@graph': [{ '@type': 'Recipe', name: 'X', ...recipe }, ...graph],
+})}</script>`;
+
+test('what an import leaves out is named, whichever limit cut it', () => {
+  const truncated = (/** @type {Record<string, unknown>} */ recipe) => parseRecipeFromHtml(pageOf(recipe), 'https://example.com/')?.truncated;
+  const step = (/** @type {string} */ text) => ({ '@type': 'HowToStep', text });
+  assert.deepEqual(truncated({ recipeInstructions: [step('Boil.')], recipeIngredient: ['1 egg'] }), []);
+  assert.deepEqual(truncated({}), []);
+  // The limit of the recipe field: 20000 characters.
+  assert.deepEqual(truncated({ recipeInstructions: Array.from({ length: 30 }, () => step('word '.repeat(190))) }), ['preparation']);
+  // The limits of the import, although the text would fit: steps, one step, markup.
+  assert.deepEqual(truncated({ recipeInstructions: Array.from({ length: 201 }, (_, i) => step(`s${i}`)) }), ['preparation']);
+  assert.deepEqual(truncated({ recipeInstructions: Array.from({ length: 200 }, (_, i) => step(`s${i}`)) }), []);
+  assert.deepEqual(truncated({ recipeInstructions: [step('a'.repeat(4001))] }), ['preparation']);
+  assert.deepEqual(truncated({ recipeInstructions: `<p class="${'x'.repeat(60)}">Step.</p>`.repeat(400) }), ['preparation']);
+  assert.deepEqual(truncated({ recipeInstructions: [{ '@type': 'HowToSection', name: 'A', itemListElement: Array.from({ length: 300 }, () => step(`<b class="${'x'.repeat(200)}">s</b>`)) }] }), ['preparation']);
+  assert.deepEqual(truncated({ recipeIngredient: Array.from({ length: MAX_INGREDIENTS }, (_, i) => `i${i}`) }), []);
+  assert.deepEqual(truncated({ recipeIngredient: Array.from({ length: MAX_INGREDIENTS + 1 }, (_, i) => `i${i}`) }), ['ingredients']);
+  assert.deepEqual(truncated({ recipeIngredient: ['long '.repeat(60)] }), ['ingredients']);
+  // Empty entries are nothing to miss.
+  assert.deepEqual(truncated({ recipeIngredient: [...Array.from({ length: MAX_INGREDIENTS }, (_, i) => `i${i}`), '', ' '] }), []);
+});
+
+test('a picture named by @id is read from the same document, within bounds', () => {
+  const image = (/** @type {unknown} */ ref, /** @type {unknown[]} */ graph) => parseRecipeFromHtml(pageOf({ image: ref }, graph), 'https://example.com/r')?.image_url;
+  const primary = { '@type': 'ImageObject', '@id': 'https://example.com/r#primaryimage', url: '/img/a.jpg' };
+  const ref = { '@id': 'https://example.com/r#primaryimage' };
+  // The shape of a Chefkoch page.
+  assert.equal(image(ref, [primary]), 'https://example.com/img/a.jpg');
+  assert.equal(image([ref], [primary]), 'https://example.com/img/a.jpg');
+  assert.equal(image({ '@id': '#p' }, [{ '@type': 'WebPage', primaryImageOfPage: { '@id': '#p', contentUrl: 'https://cdn.example.com/b.jpg' } }]), 'https://cdn.example.com/b.jpg');
+  assert.equal(image(ref, []), null, 'a reference that leads nowhere is not an address');
+  assert.equal(image(ref, [{ ...primary, url: 'javascript:alert(1)' }]), null);
+  // Circles and long chains end.
+  assert.equal(image({ '@id': 'a' }, [{ '@id': 'a', image: { '@id': 'b' } }, { '@id': 'b', image: { '@id': 'a' } }]), null);
+  const chain = Array.from({ length: 50 }, (_, i) => ({ '@id': `n${i}`, image: { '@id': `n${i + 1}` } }));
+  assert.equal(image({ '@id': 'n0' }, [...chain, { '@id': 'n50', url: 'https://example.com/far.jpg' }]), null);
+  assert.equal(image(ref, [...Array.from({ length: 5_000 }, () => ({ x: 1 })), primary]), 'https://example.com/img/a.jpg');
+  assert.equal(image(ref, [...Array.from({ length: 20_000 }, () => ({ x: 1 })), primary]), null);
+  // Bounded in number: the picture behind too many other nodes is not searched for.
+  const started = Date.now();
+  assert.equal(image(Array.from({ length: 20_000 }, (_, i) => ({ '@id': `x${i}` })), Array.from({ length: 20_000 }, (_, i) => ({ '@id': `y${i}` }))), null);
+  assert.ok(Date.now() - started < 1000, `took ${Date.now() - started} ms`);
+});
+
+test('POST /from-url has a budget of its own per account, spent before the address is read', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use(defaultEmptyBody);
+  app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
+    req.authUserId = Number(req.get('x-user'));
+    req.session = { userId: req.authUserId, role: 'member' };
+    next();
+  });
+  app.use('/api/v1/recipes', recipesRouter);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  const ask = async (/** @type {number} */ user, /** @type {unknown} */ body = { url: 'http://127.0.0.1/' }) => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/recipes/from-url`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user': String(user) }, body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    for (let i = 0; i < 30; i += 1) assert.equal((await ask(901)).status, 400, `call ${i + 1}`);
+    const refused = await ask(901);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.body.code, 429);
+    assert.equal((await ask(901, {})).status, 429, 'before the check of the request');
+    assert.equal((await ask(902)).body.reason, 'recipes_import_blocked', 'another account has its own');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test('shapes real pages use: mainEntity, ItemList, one string, HTML entities, a name that only repeats the text', () => {
   assert.equal(findRecipeNode([{ '@type': 'WebPage', mainEntity: { '@type': 'Recipe', name: 'X' } }])?.name, 'X');
   assert.equal(extractInstructions({ '@type': 'ItemList', itemListElement: [

@@ -4203,7 +4203,11 @@
         "importErrorTooLarge": "Esta página é grande demais para importar.",
         "importErrorHttpStatus": "O site respondeu com HTTP {{status}}.",
         "importErrorTimeout": "O site demorou demais para responder.",
-        "importErrorUnreachable": "Não foi possível acessar o site."
+        "importErrorUnreachable": "Não foi possível acessar o site.",
+        "importReplaceTitle": "Substituir o que você inseriu?",
+        "importReplaceDetail": "O que você já inseriu será substituído pela receita do site.",
+        "importReplaceConfirm": "Substituir",
+        "importTruncated": "A página contém mais do que foi possível importar. Compare os ingredientes e o modo de preparo com o original."
     },
     "search": {
         "scheduleTimetable": "Grade horária",

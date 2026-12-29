@@ -4445,7 +4445,11 @@
         "importErrorTooLarge": "Эта страница слишком велика для импорта.",
         "importErrorHttpStatus": "Сайт ответил ошибкой HTTP {{status}}.",
         "importErrorTimeout": "Сайт отвечал слишком долго.",
-        "importErrorUnreachable": "Не удалось подключиться к сайту."
+        "importErrorUnreachable": "Не удалось подключиться к сайту.",
+        "importReplaceTitle": "Заменить введённые данные?",
+        "importReplaceDetail": "Уже введённое будет заменено рецептом с сайта.",
+        "importReplaceConfirm": "Заменить",
+        "importTruncated": "На странице больше данных, чем удалось импортировать. Сверьте ингредиенты и приготовление с оригиналом."
     },
     "search": {
         "scheduleTimetable": "Расписание уроков",

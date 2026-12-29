@@ -57,6 +57,7 @@ const ALLOWED_IMAGE_MIMES = new Map([
 ]);
 
 const MAX_WALK_DEPTH = 20;
+const MAX_ID_NODES = 10_000; // nodes searched for the target of an `@id`
 
 // Everything below is page-controlled and goes through `markupToText()`, whose
 // patterns cost quadratic time on unclosed markup. So each string is clipped
@@ -395,20 +396,28 @@ function toStepEntry(entry, sectionTitle) {
   return step;
 }
 
+/** Whether `clip()` with this limit loses something. @param {unknown} value @param {number} max */
+const clips = (value, max) => typeof value === 'string' && value.trim().length > max;
+
 /**
  * Turn `recipeInstructions` (string, `HowToStep`, `HowToSection`, `ItemList`, or
  * lists of them) into plain text. One string stays the text it is; a list gets
- * numbered steps from the shared `numberedSteps()` helper.
+ * numbered steps from the shared `numberedSteps()` helper. `cut`: a limit left
+ * something out, be it the one of the recipe field (`MAX_PREPARATION`) or one
+ * of this reader (steps, length of a step, markup).
  * @param {unknown} raw
- * @returns {string | null}
+ * @returns {{ text: string | null, cut: boolean }}
  */
-export function extractInstructions(raw) {
+function readInstructions(raw) {
   if (typeof raw === 'string') {
-    return markupToText(clip(raw, MAX_PREPARATION)).slice(0, MAX_PREPARATION) || null;
+    // Clipped before the markup goes: markupToText() is quadratic on hostile markup.
+    const text = markupToText(clip(raw, MAX_PREPARATION));
+    return { text: text.slice(0, MAX_PREPARATION) || null, cut: clips(raw, MAX_PREPARATION) || text.length > MAX_PREPARATION };
   }
   /** @type {Array<{ title?: string, summary?: string, text: string }>} */
   const steps = [];
   let chars = 0;
+  let cut = false;
   /**
    * @param {unknown} node
    * @param {string | undefined} sectionTitle
@@ -416,7 +425,6 @@ export function extractInstructions(raw) {
    */
   const collect = (node, sectionTitle, depth) => {
     if (depth > MAX_WALK_DEPTH || !node) return;
-    if (steps.length >= MAX_STEPS || chars >= MAX_INSTRUCTION_CHARS) return;
     if (Array.isArray(node)) {
       for (const item of node) collect(item, sectionTitle, depth + 1);
       return;
@@ -434,35 +442,79 @@ export function extractInstructions(raw) {
     }
     const entry = toStepEntry(node, sectionTitle);
     if (!entry) return;
+    if (steps.length >= MAX_STEPS || chars >= MAX_INSTRUCTION_CHARS) {
+      cut = true;
+      return;
+    }
+    if (clips(typeof node === 'string' ? node : obj.text, MAX_STEP_CHARS) || clips(obj.name, MAX_LINE_CHARS)) cut = true;
     chars += entry.text.length + (entry.summary?.length ?? 0) + (entry.title?.length ?? 0);
     steps.push(entry);
   };
   collect(raw, undefined, 0);
-  return numberedSteps(steps)?.slice(0, MAX_PREPARATION) ?? null;
+  const text = numberedSteps(steps);
+  return { text: text?.slice(0, MAX_PREPARATION) ?? null, cut: cut || (text?.length ?? 0) > MAX_PREPARATION };
 }
+
+/** The text of `readInstructions()`. @param {unknown} raw */
+export const extractInstructions = (raw) => readInstructions(raw).text;
 
 /**
  * Map `recipeIngredient` lines to Yuvomi ingredient drafts.
  * Per docs/DECISIONS.md Entry 8, every ingredient line is kept whole in `name`
- * with `quantity: null` — never guess-split into number and unit.
+ * with `quantity: null` — never guess-split into number and unit. `cut`: there
+ * were more lines, or a longer one, than a recipe may hold.
  * @param {unknown} raw
- * @returns {Array<{ name: string, quantity: null, category: string }>}
+ * @returns {{ list: Array<{ name: string, quantity: null, category: string }>, cut: boolean }}
  */
-export function extractIngredients(raw) {
-  const list = Array.isArray(raw) ? raw : (typeof raw === 'string' ? [raw] : []);
-  const ingredients = [];
+function readIngredients(raw) {
+  const lines = (Array.isArray(raw) ? raw : [raw]).filter((line) => typeof line === 'string' && line.trim());
+  const list = [];
+  let cut = false;
   // As many as a recipe may hold, or the saved form would be refused.
-  for (const item of list.slice(0, MAX_INGREDIENTS * 2)) {
-    if (ingredients.length >= MAX_INGREDIENTS) break;
-    const cleaned = markupToText(clip(item, MAX_LINE_CHARS)).replace(/\s+/g, ' ').trim();
+  let read = 0;
+  for (const line of lines) {
+    if (list.length >= MAX_INGREDIENTS || read >= MAX_INGREDIENTS * 2) {
+      cut = true;
+      break;
+    }
+    read += 1;
+    const cleaned = markupToText(clip(line, MAX_LINE_CHARS)).replace(/\s+/g, ' ').trim();
     if (!cleaned) continue;
-    ingredients.push({
+    if (clips(line, MAX_LINE_CHARS) || cleaned.length > MAX_TITLE) cut = true;
+    list.push({
       name: cleaned.slice(0, MAX_TITLE),
       quantity: null,
       category: categorizeIngredient({ foodName: cleaned }),
     });
   }
-  return ingredients;
+  return { list, cut };
+}
+
+/** The lines of `readIngredients()`. @param {unknown} raw */
+export const extractIngredients = (raw) => readIngredients(raw).list;
+
+/**
+ * The nodes of the document that carry an address, by their `@id`: many sites
+ * name the picture of a recipe only as a reference into the `@graph`
+ * (`"image": { "@id": "...#primaryimage" }`). One step, never from node to
+ * node, and only among the first `MAX_ID_NODES` nodes.
+ * @param {unknown} blocks
+ * @returns {Map<string, Record<string, unknown>>}
+ */
+function addressedNodes(blocks) {
+  const found = new Map();
+  let left = MAX_ID_NODES;
+  /** @param {unknown} value @param {number} depth */
+  const walk = (value, depth) => {
+    if (!value || typeof value !== 'object' || depth > MAX_WALK_DEPTH || left <= 0) return;
+    left -= 1;
+    const node = /** @type {Record<string, unknown>} */ (value);
+    const id = node['@id'];
+    if (typeof id === 'string' && (node.url || node.contentUrl) && !found.has(id)) found.set(id, node);
+    for (const child of Object.values(node)) walk(child, depth + 1);
+  };
+  walk(blocks, 0);
+  return found;
 }
 
 /**
@@ -486,24 +538,26 @@ function resolveHttpImageUrl(candidate, baseUrl) {
 
 /**
  * Extract the first usable `http:`/`https:` image URL from schema.org `image`
- * (string, `ImageObject`, or array of either).
+ * (string, `ImageObject`, a reference to one by `@id`, or array of these).
  * @param {unknown} raw
  * @param {string} baseUrl
+ * @param {Map<string, Record<string, unknown>>} [byId] see `addressedNodes()`
  * @param {number} [depth]
  * @returns {string | null}
  */
-export function extractImageUrl(raw, baseUrl, depth = 0) {
+export function extractImageUrl(raw, baseUrl, byId = new Map(), depth = 0) {
   if (!raw || depth > MAX_WALK_DEPTH) return null;
   if (typeof raw === 'string') return resolveHttpImageUrl(raw, baseUrl);
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      const url = extractImageUrl(item, baseUrl, depth + 1);
+      const url = extractImageUrl(item, baseUrl, byId, depth + 1);
       if (url) return url;
     }
     return null;
   }
   if (typeof raw === 'object') {
-    const obj = /** @type {Record<string, unknown>} */ (raw);
+    const given = /** @type {Record<string, unknown>} */ (raw);
+    const obj = given.url || given.contentUrl ? given : byId.get(String(given['@id'])) ?? given;
     return resolveHttpImageUrl(obj.url, baseUrl) || resolveHttpImageUrl(obj.contentUrl, baseUrl);
   }
   return null;
@@ -516,7 +570,7 @@ export function extractImageUrl(raw, baseUrl, depth = 0) {
  * @param {string} html
  * @param {string} sourceUrl
  * @param {string} [pageUrl] where the redirects ended; relative picture addresses count from here
- * @returns {{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_url: string | null } | null}
+ * @returns {{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_url: string | null, truncated: Array<'preparation' | 'ingredients'> } | null}
  */
 export function parseRecipeFromHtml(html, sourceUrl, pageUrl = sourceUrl) {
   const blocks = extractJsonLdBlocks(html);
@@ -526,14 +580,20 @@ export function parseRecipeFromHtml(html, sourceUrl, pageUrl = sourceUrl) {
   const title = markupToText(clip(node.name, MAX_LINE_CHARS)).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
   if (!title) return null;
 
+  const preparation = readInstructions(node.recipeInstructions);
+  const ingredients = readIngredients(node.recipeIngredient);
   const cleanUrl = String(sourceUrl || '').trim().slice(0, MAX_TEXT);
   return {
     title,
-    preparation: extractInstructions(node.recipeInstructions),
+    preparation: preparation.text,
     notes: null,
     recipe_url: cleanUrl,
-    ingredients: extractIngredients(node.recipeIngredient),
-    image_url: extractImageUrl(node.image, pageUrl),
+    ingredients: ingredients.list,
+    image_url: extractImageUrl(node.image, pageUrl, addressedNodes(blocks)),
+    truncated: [
+      ...(preparation.cut ? /** @type {const} */ (['preparation']) : []),
+      ...(ingredients.cut ? /** @type {const} */ (['ingredients']) : []),
+    ],
   };
 }
 
@@ -692,7 +752,7 @@ export async function fetchRecipeImage(rawImageUrl, {
  * Never writes to the database.
  * @param {unknown} rawUrl
  * @param {{ allowPrivate?: boolean, lookup?: DnsLookupFn, connectLookup?: Function, fetchImage?: boolean, timeoutMs?: number, maxBytes?: number, maxRedirects?: number }} [opts]
- * @returns {Promise<{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_data: string | null }>}
+ * @returns {Promise<{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_data: string | null, truncated: Array<'preparation' | 'ingredients'> }>}
  */
 export async function importRecipeFromUrl(rawUrl, opts = {}) {
   const {
@@ -723,5 +783,6 @@ export async function importRecipeFromUrl(rawUrl, opts = {}) {
     recipe_url: parsed.recipe_url,
     ingredients: parsed.ingredients,
     image_data: imageData,
+    truncated: parsed.truncated,
   };
 }
