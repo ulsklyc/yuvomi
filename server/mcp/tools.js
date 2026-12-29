@@ -718,7 +718,9 @@ const isConnection = (actor) => actor?.connectionId != null;
 /**
  * @param {{ direct?: boolean }} [options] `direct`: never by way of BASE_URL. For a
  *   connected AI app that is always the public address, and its one-time pass has
- *   no business in front of a proxy that may log it.
+ *   no business in front of a proxy that may log it. An operator's own proxy for
+ *   Node (NODE_USE_ENV_PROXY) still applies, `fetch` follows it: NO_PROXY has to
+ *   name this address then.
  */
 function internalBaseUrl({ direct = false } = {}) {
   return (

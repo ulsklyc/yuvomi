@@ -22,6 +22,8 @@ const { get } = await import('../server/db.js');
 const { createClient } = await import('../server/oauth/clients.ts');
 const { dropInternalPass, INTERNAL_PASS_HEADER, issueInternalPass, takeInternalPass, TooManyPassesError } = await import('../server/oauth/internal-pass.ts');
 const { revokeConnections } = await import('../server/oauth/revoke.ts');
+const { hashKey } = await import('../server/oauth/adapter.ts');
+const { hashApiToken } = await import('../server/auth/tokens.ts');
 const { ALL, connectApp, createBrowser, household, ORIGIN, send } = await import('./helpers/oauth-app.js');
 
 const db = /** @type {any} */ (get());
@@ -33,12 +35,10 @@ const REDIRECT = 'https://app.example.net/callback';
 const { clientId } = /** @type {any} */ (createClient(db, { name: 'App', redirectUris: [REDIRECT], authMethod: 'none', createdBy: admin }));
 beforeEach(() => { process.env.BASE_URL = ORIGIN; people.setSwitch(true); });
 
-/** @param {string} value */
-const hashOf = (value) => crypto.createHash('sha256').update(value).digest('hex');
 /** @param {number} userId @param {Record<string, string>} [modules] */
 async function connection(userId, modules = ALL) {
   const { token, id } = await connectApp({ port, clientId, redirectUri: REDIRECT, userId, modules });
-  return { tokenHash: hashOf(token), connectionId: id };
+  return { tokenHash: hashKey(token), connectionId: id };
 }
 /** @param {string} secret @param {string} method @param {string} path @param {{ headers?: Record<string, string>, json?: unknown }} [options] */
 const redeem = (secret, method, path, { headers = {}, json } = {}) => send(port, method, path, { headers: { ...headers, [INTERNAL_PASS_HEADER]: secret }, json });
@@ -142,7 +142,7 @@ test('a request with the header is a 401 unless the pass is good, whatever else 
   const browser = createBrowser();
   const signedIn = browser.keep(await send(port, 'POST', '/api/v1/auth/login', { json: { username: 'first', password: PASSWORD } }));
   const apiToken = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
-  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('t', ?, 'yuvomi_', ?)").run(hashOf(apiToken), admin);
+  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('t', ?, 'yuvomi_', ?)").run(hashApiToken(apiToken), admin);
   const oauth = await connectApp({ port, clientId, redirectUri: REDIRECT, userId: admin, modules: ALL });
   /** @type {[string, Record<string, string>][]} */
   const others = [['session', { ...browser.headers(), 'X-CSRF-Token': signedIn.json.csrfToken }], ['API token', { Authorization: `Bearer ${apiToken}` }], ['API key', { 'X-API-Key': apiToken }]];
@@ -234,9 +234,11 @@ test('the gates of the API see the scopes: a wrong tool reaches no further', asy
   }
 
   // The search opens with a pass for the search only, and is not a scope of the connection.
-  assert.equal((await pass(who, 'GET', '/api/v1/search?q=ab')).status, 200);
-  const found = (await pass(who, 'GET', '/api/v1/search?q=ab')).json;
-  assert.deepEqual(Object.entries(found).filter(([, hits]) => Array.isArray(hits) && hits.length > 0), []);
+  db.prepare("INSERT INTO tasks (title, created_by) VALUES ('Quokka', ?)").run(admin);
+  db.prepare("INSERT INTO calendar_events (title, start_datetime, created_by) VALUES ('Quokka', '2030-05-05T10:00:00Z', ?)").run(admin);
+  const search = await pass(who, 'GET', '/api/v1/search?q=Quokka');
+  assert.equal(search.status, 200);
+  assert.deepEqual(Object.entries(search.json).filter(([, hits]) => Array.isArray(hits) && hits.length > 0).map(([kind]) => kind), ['tasks']);
 });
 
 test('calendar makes birthdays and event reminders readable, meals the recipes and their providers', async () => {
@@ -258,7 +260,9 @@ test('calendar makes birthdays and event reminders readable, meals the recipes a
     assert.equal((await pass(meals, 'GET', path)).status, 403, `meals ${path}`);
   }
   assert.match((await pass(calendar, 'GET', '/api/v1/birthdays')).text, /Ada/);
-  assert.equal((await pass(calendar, 'GET', taskReminder)).json.data ?? null, null, 'the reminder of a task belongs to tasks');
+  assert.ok((await pass(calendar, 'GET', eventReminder)).json.data, 'the reminder of the event is there');
+  const ofTask = await pass(calendar, 'GET', taskReminder);
+  assert.deepEqual([ofTask.status, ofTask.json.reason], [403, 'module_access_denied'], 'the reminder of a task belongs to tasks');
   for (const path of ['/api/v1/meals', '/api/v1/recipes', '/api/v1/recipe-providers/status']) {
     assert.equal((await pass(meals, 'GET', path)).status, 200, `meals ${path}`);
     assert.equal((await pass(calendar, 'GET', path)).status, 403, `calendar ${path}`);
@@ -306,7 +310,7 @@ test('no address lets a connection move the payment of a visit of the household 
   assert.equal((await pass(who, 'PATCH', `/api/v1/tasks/${plain}/status`, { json: { status: 'done' } })).status, 200);
   // An API token of the same person keeps its way.
   const apiToken = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
-  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('p', ?, 'yuvomi_', ?)").run(hashOf(apiToken), admin);
+  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('p', ?, 'yuvomi_', ?)").run(hashApiToken(apiToken), admin);
   const byToken = await send(port, 'PATCH', `/api/v1/tasks/${id}/status`, { headers: { Authorization: `Bearer ${apiToken}` }, json: { status: 'done' } });
   assert.equal(byToken.status, 200, byToken.text);
   assert.ok(state(id).paid_at);
