@@ -5,25 +5,28 @@
  *          from whoever opens /oauth/authorize, so this is a request to a place
  *          a stranger chose.
  *
- * Only https, only names (an IP address in the URL never reaches a lookup and
- * is refused here), only public addresses (checked when the socket connects),
- * no redirect, at most 64 KB counted while reading and after decompression, at
- * most five seconds for all of it. There is no setting to allow a private
- * target: an app behind the household's router is registered by hand.
+ * The connection is that of utils/remote-fetch.js with `publicOnly`: checked
+ * when the socket connects, an operator's proxy included, at most 64 KB counted
+ * while reading and after decompression. HERE stands what it does not do: only
+ * https, only names (an IP address in the URL never reaches a lookup), no
+ * internal name, no redirect, five seconds for all of it. There is no setting
+ * to allow a private target: an app behind the household's router is registered
+ * by hand.
  *
  * What failed is not asked for again for half a minute (`createFailureMemory()`):
  * the library itself remembers only what worked, and asks twice per request.
  *
- * Own connections: a pooled one would skip the lookup and with it the check.
+ * One fetch, one set of connections: a pooled one would skip the check.
  *
- * Dependencies: adapter.ts (hash), server/utils/http.js, server/utils/ssrf.js
+ * Its errors carry the cause, which may name an address; provider.ts answers
+ * with a fixed sentence and logs none of it.
+ *
+ * Dependencies: adapter.ts (hash), utils/remote-fetch.js, utils/ssrf.js
  */
 
-import http from 'node:http';
-import https from 'node:https';
 import { isIP } from 'node:net';
-import { safeRequest } from '../utils/http.js';
-import { createGuardedLookup, isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
+import { createRemoteFetch } from '../utils/remote-fetch.js';
+import { isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
 import { hashKey } from './adapter.ts';
 
 export const MAX_DOCUMENT_BYTES = 64 * 1024;
@@ -31,15 +34,7 @@ const TIMEOUT_MS = 5_000;
 const FAILURE_MS = 30_000;
 export const MAX_REMEMBERED_FAILURES = 500;
 
-const guardedLookup = createGuardedLookup();
-const agents = { http: new http.Agent({ keepAlive: false }), https: new https.Agent({ keepAlive: false }) };
-
-type Answer = {
-  status: number;
-  headers: { get(name: string): string | null };
-  body: AsyncIterable<Buffer> & { destroy(): unknown };
-};
-type FetchOptions = { headers?: ConstructorParameters<typeof Headers>[0] };
+type DocumentFetch = (address: string | URL, options?: RequestInit) => Promise<Response>;
 
 /** @throws when this address may not be asked at all */
 function assertPublicHttps(address: string | URL): URL {
@@ -52,45 +47,22 @@ function assertPublicHttps(address: string | URL): URL {
   return url;
 }
 
-/** `request` and `lookup` are parameters so that a test can answer without the network. */
-export function createDocumentFetch({
-  request = safeRequest as unknown as (url: string, options: Record<string, unknown>) => Promise<Answer>,
-  lookup = guardedLookup as unknown,
-} = {}) {
-  return async function fetchDocument(address: string | URL, options: FetchOptions = {}): Promise<Response> {
-    const url = assertPublicHttps(address);
-    const answer = await request(url.href, {
-      method: 'GET',
-      headers: Object.fromEntries(new Headers(options.headers)),
-      lookup,
-      agents,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (answer.status >= 300 && answer.status < 400) {
-      answer.body.destroy();
-      throw new Error('A redirect is not followed.');
-    }
-    const chunks: Buffer[] = [];
-    let received = 0;
-    for await (const chunk of answer.body) {
-      received += chunk.length;
-      if (received > MAX_DOCUMENT_BYTES) {
-        answer.body.destroy();
-        throw new Error('The document is too large.');
-      }
-      chunks.push(chunk);
-    }
-    const headers = new Headers();
-    // How long the library keeps the document. Nothing else of the answer counts.
-    for (const name of ['cache-control', 'expires']) {
-      const value = answer.headers.get(name);
-      if (value) headers.set(name, value);
-    }
-    const empty = answer.status === 204 || answer.status === 205;
-    return new Response(empty ? null : Buffer.concat(chunks), { status: answer.status, headers });
-  };
-}
+export const fetchDocument: DocumentFetch = async (address, options = {}) => {
+  const url = assertPublicHttps(address);
+  const answer = await createRemoteFetch(url.href, { publicOnly: true, maxBytes: MAX_DOCUMENT_BYTES })(url.href, {
+    headers: options.headers,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (answer.status >= 300 && answer.status < 400) throw new Error('A redirect is not followed.');
+  const headers = new Headers();
+  // How long the library keeps the document. Nothing else of the answer counts.
+  for (const name of ['cache-control', 'expires']) {
+    const value = answer.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(answer.body, { status: answer.status, headers });
+};
 
 /**
  * Addresses that failed in the last half minute, the oldest dropped first when
@@ -116,12 +88,12 @@ export function createFailureMemory() {
 }
 
 /** The same fetch, which refuses an address that failed or did not answer 200 a moment ago. */
-export function rememberFailures(fetchDocument: ReturnType<typeof createDocumentFetch>): ReturnType<typeof createDocumentFetch> {
+export function rememberFailures(fetchAddress: DocumentFetch): DocumentFetch {
   const failures = createFailureMemory();
   return async (address, options) => {
     if (failures.has(String(address))) throw new Error('This address failed a moment ago.');
     try {
-      const answer = await fetchDocument(address, options);
+      const answer = await fetchAddress(address, options);
       if (answer.status !== 200) failures.add(String(address));
       return answer;
     } catch (error) {

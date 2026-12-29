@@ -6,7 +6,9 @@
  *        2. Apps an administrator registered: the hash is not a secret, the
  *           refresh token stays the same, a revoked app is refused.
  *        3. Fetching such a document: nothing inside, nothing over the limit.
- *        No test touches the network.
+ *        No test touches the network: names and addresses come from
+ *        helpers/fake-net.js, the documents from a TLS server on this machine,
+ *        and everything between is the real connection.
  * Run: npm run test:oauth-clients
  */
 
@@ -14,7 +16,13 @@ import { test, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Readable } from 'node:stream';
+import https from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import tls from 'node:tls';
+import zlib from 'node:zlib';
+import { installFakeNet } from './helpers/fake-net.js';
+import { tempDir } from './tmp-dir.js';
 import { freshTestDbPath } from './tmp-db.js';
 
 freshTestDbPath('oauth-clients');
@@ -25,8 +33,7 @@ process.env.DB_ENCRYPTION_AUTO_KEY = 'false';
 const { get } = await import('../server/db.js');
 const { createOAuthServer } = await import('../server/oauth/http.ts');
 const { createClient, listClients, revokeClient } = await import('../server/oauth/clients.ts');
-const { createDocumentFetch, createFailureMemory, MAX_DOCUMENT_BYTES, MAX_REMEMBERED_FAILURES } = await import('../server/oauth/document-fetch.ts');
-const { createGuardedLookup } = await import('../server/utils/ssrf.js');
+const { createFailureMemory, fetchDocument, MAX_DOCUMENT_BYTES, MAX_REMEMBERED_FAILURES } = await import('../server/oauth/document-fetch.ts');
 const { removeExpired } = await import('../server/oauth/cleanup.ts');
 const { bothInside, createBrowser, household, ORIGIN, pkce, startOAuthApp } = await import('./helpers/oauth-app.js');
 
@@ -43,31 +50,41 @@ const claudeCode = fixture('claude-code');
 const chatgpt = fixture('chatgpt');
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 
-/** What the pretended internet answers, by address. @type {Map<string, { status?: number, headers?: Record<string, string>, body: unknown }>} */
-const internet = new Map([
-  [claudeCode.client_id, { body: claudeCode }],
-  [chatgpt.client_id, { body: chatgpt }],
-  [chatgpt.jwks_uri, { body: { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' }] } }],
-]);
-/** @type {string[]} */
+const dir = tempDir('oauth-tls');
+const [keyFile, certFile] = [join(dir, 'key.pem'), join(dir, 'cert.pem')];
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=yuvomi-test',
+  '-addext', 'subjectAltName=DNS:claude.ai,DNS:chatgpt.com,DNS:*.example.net,DNS:victim.example', '-keyout', keyFile, '-out', certFile], { stdio: 'ignore' });
+tls.setDefaultCACertificates([...tls.getCACertificates('default'), readFileSync(certFile, 'utf8')]);
+const PUBLIC = '93.184.216.34';
+const net = installFakeNet();
+
+/** @typedef {{ status?: number, headers?: Record<string, string>, body?: unknown, answer?: (res: import('node:http').ServerResponse) => void }} Page */
+/** What was asked, by address. @type {string[]} */
 const asked = [];
-const request = async (/** @type {string} */ url, /** @type {any} */ options) => {
+/** @type {Map<string, Page>} */
+const pages = new Map();
+const web = https.createServer({ key: readFileSync(keyFile), cert: readFileSync(certFile) }, (req, res) => {
+  const url = `https://${req.headers.host}${req.url}`;
   asked.push(url);
-  assert.equal(options.redirect, 'manual');
-  assert.equal(typeof options.lookup, 'function');
-  assert.ok(options.agents.https && options.signal);
-  const page = internet.get(url);
-  if (!page) throw new Error('no such page');
-  const text = typeof page.body === 'string' ? page.body : JSON.stringify(page.body);
-  return {
-    status: page.status ?? 200,
-    headers: { get: (/** @type {string} */ name) => page.headers?.[name] ?? null },
-    body: Readable.from([Buffer.from(text)]),
-  };
+  const page = pages.get(url);
+  if (!page) return void req.socket.destroy();
+  if (page.answer) return page.answer(res);
+  res.writeHead(page.status ?? 200, page.headers);
+  return void res.end(typeof page.body === 'string' || Buffer.isBuffer(page.body) ? page.body : JSON.stringify(page.body));
+});
+await new Promise((resolve) => { web.listen(0, '127.0.0.1', () => resolve(undefined)); });
+const webPort = /** @type {import('node:net').AddressInfo} */ (web.address()).port;
+const internet = {
+  /** The name of this address leads to the server, at a public address if nothing else is said. */
+  name(/** @type {string} */ url, addresses = [PUBLIC]) { net.host(new URL(url).hostname, addresses, { 443: webPort }); },
+  set(/** @type {string} */ url, /** @type {Page} */ page) { this.name(url); pages.set(url, page); },
 };
-const oauth = createOAuthServer({ connection: () => /** @type {any} */ (get()), fetchDocument: createDocumentFetch({ request: /** @type {any} */ (request) }) });
+internet.set(claudeCode.client_id, { body: claudeCode });
+internet.set(chatgpt.client_id, { body: chatgpt });
+internet.set(chatgpt.jwks_uri, { body: { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' }] } });
+const oauth = createOAuthServer({ connection: () => /** @type {any} */ (get()) });
 const app = await startOAuthApp(oauth);
-after(() => app.close());
+after(async () => { await app.close(); web.closeAllConnections(); web.close(); net.restore(); });
 afterEach(() => mock.timers.reset());
 const connectionRow = () => db.prepare('SELECT * FROM oauth_connections ORDER BY id DESC LIMIT 1').get();
 
@@ -195,6 +212,7 @@ test('one assertion in two requests at the same moment counts once', async () =>
 test('nothing is fetched from sector_identifier_uri', async () => {
   const clientId = 'https://sector.example.net/c.json';
   internet.set(clientId, { body: { ...claudeCode, client_id: clientId, sector_identifier_uri: 'https://victim.example/list.json' } });
+  internet.name('https://victim.example/');
   const before = asked.length;
   const { id } = await app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
   assert.deepEqual(asked.slice(before), [clientId]);
@@ -214,6 +232,7 @@ test('a document that failed is not asked for again for half a minute, and the a
   ];
   for (const [name, page] of broken) {
     const clientId = `https://${name}.example.net/c.json`;
+    internet.name(clientId);
     if (page) internet.set(clientId, page);
     const open = async () => {
       const { answer } = await app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
@@ -232,7 +251,6 @@ test('a document that failed is not asked for again for half a minute, and the a
     assert.equal(count(), 2, `${name}: again after half a minute`);
   }
   assert.equal(answers.size, 1, [...answers].join('\n'));
-  internet.set('https://CLAUDE.ai/oauth/claude-code-client-metadata', { body: claudeCode });
   // Another spelling of a good address fails alone and does not shut the good one out.
   const { id: wrong } = await app.open(createBrowser(), { clientId: 'https://CLAUDE.ai/oauth/claude-code-client-metadata', redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
   assert.equal(wrong, null);
@@ -337,49 +355,63 @@ test('registering: exact addresses over https or to this computer, listed withou
 });
 
 test('an address inside, an IP address or anything but https is not asked at all', async () => {
-  const fetchDocument = createDocumentFetch({ request: async () => { throw new Error('it was asked'); } });
+  const [connections, lookups] = [net.connections.length, net.lookups.length];
   for (const url of [
     'http://app.example.net/client.json', 'https://localhost/c.json', 'https://localhost./c.json', 'https://nas.local/c.json', 'https://x.internal/c.json',
     'https://127.0.0.1/c.json', 'https://2130706433/c.json', 'https://0x7f.1/c.json', 'https://169.254.169.254/latest/meta-data', 'https://192.168.1.1/c.json',
     'https://[::1]/c.json', 'https://[::ffff:127.0.0.1]/c.json', 'https://[::ffff:7f00:1]/c.json', 'https://[fe80::1]/c.json',
     'https://8.8.8.8/c.json', 'https://[2606:4700::1111]/c.json', 'https://a:b@app.example.net/c.json', 'file:///etc/passwd',
-  ]) {
-    await assert.rejects(fetchDocument(url), (/** @type {Error} */ error) => !/it was asked/.test(error.message), url);
-  }
-  const before = asked.length;
+  ]) await assert.rejects(fetchDocument(url), Error, url);
   const { id, answer } = await app.open(createBrowser(), { clientId: 'https://169.254.169.254/client.json', redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
   assert.equal(id, null);
   assert.equal(answer.status, 400);
-  assert.equal(asked.length, before);
+  assert.deepEqual([net.connections.length, net.lookups.length], [connections, lookups], 'not even looked up');
 });
 
-test('a public name that resolves to an inside address is not connected to', async () => {
-  // The real request with the real guard; only the answer of the DNS is ours.
-  for (const address of ['127.0.0.1', '169.254.169.254', '192.168.1.1', '::1', '::ffff:127.0.0.1', '::ffff:a9fe:a9fe', 'fd00::1']) {
-    const lookup = createGuardedLookup({
-      lookup: (_host, _options, callback) => callback(null, [{ address, family: address.includes(':') ? 6 : 4 }]),
-    });
-    await assert.rejects(createDocumentFetch({ lookup })('https://app.example.net/client.json'), { name: 'BlockedAddressError' }, address);
+test('a public name that resolves to an inside address is not connected to, and nobody is told', async () => {
+  /** @type {string[]} */
+  const said = [];
+  for (const name of /** @type {const} */ (['log', 'info', 'warn', 'error', 'debug'])) mock.method(console, name, (/** @type {unknown[]} */ ...parts) => { said.push(parts.map((part) => (part instanceof Error ? part.stack : String(part))).join(' ')); });
+  const before = net.connections.length;
+  let n = 0;
+  for (const addresses of [
+    ['127.0.0.1'], ['169.254.169.254'], ['192.168.1.1'], ['::1'], ['::ffff:127.0.0.1'], ['::ffff:a9fe:a9fe'], ['fd00::1'],
+    [PUBLIC, '192.168.1.1'], ['192.168.1.1', PUBLIC],
+  ]) {
+    n += 1;
+    const clientId = `https://inside-${n}.example.net/c.json`;
+    internet.set(clientId, { body: { ...claudeCode, client_id: clientId } });
+    internet.name(clientId, addresses);
+    await assert.rejects(fetchDocument(clientId), Error, addresses.join());
+    const { id, answer } = await app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
+    assert.equal(id, null);
+    assert.deepEqual(answer.json, { error: 'invalid_client', error_description: 'the description of the app could not be used' });
   }
+  assert.equal(net.connections.length, before);
+  mock.restoreAll();
+  assert.doesNotMatch(said.join('\n'), /fetch failed|not an allowed|example\.net|\d+\.\d+\.\d+\.\d+/);
 });
 
 test('a redirect, an oversized document and oversized keys all fail', async () => {
   const oversized = 'x'.repeat(MAX_DOCUMENT_BYTES + 1);
   const open = async (/** @type {string} */ clientId) => app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
-  internet.set('https://moved.example.net/c.json', { status: 302, headers: { location: 'https://127.0.0.1/' }, body: '' });
-  internet.set('https://big.example.net/c.json', { body: { ...claudeCode, client_id: 'https://big.example.net/c.json', client_name: oversized } });
-  internet.set('https://missing.example.net/c.json', { status: 404, body: { ...claudeCode, client_id: 'https://missing.example.net/c.json' } });
-  for (const id of ['https://moved.example.net/c.json', 'https://big.example.net/c.json', 'https://missing.example.net/c.json']) {
+  const target = 'https://target.example.net/c.json';
+  internet.set(target, { body: claudeCode });
+  /** @type {Record<string, Page>} */
+  const bad = {
+    'https://big.example.net/c.json': { body: { ...claudeCode, client_id: 'https://big.example.net/c.json', client_name: oversized } },
+    'https://missing.example.net/c.json': { status: 404, body: { ...claudeCode, client_id: 'https://missing.example.net/c.json' } },
+    ...Object.fromEntries([301, 302, 303, 307, 308].map((status) => [`https://moved-${status}.example.net/c.json`, { status, headers: { location: target }, body: '' }])),
+  };
+  for (const [id, page] of Object.entries(bad)) {
+    internet.set(id, page);
+    if (page.status !== 404) await assert.rejects(fetchDocument(id), page.status ? /redirect/ : /too large/, id);
     const { id: opened, answer } = await open(id);
     assert.equal(opened, null, id);
     assert.equal(answer.status, 400);
     assert.equal(answer.json.error, 'invalid_client');
   }
-  assert.ok(!asked.some((url) => url.includes('127.0.0.1')));
-  for (const status of [301, 302, 303, 307, 308]) {
-    const redirecting = createDocumentFetch({ request: async () => /** @type {any} */ ({ status, headers: { get: () => 'https://127.0.0.1/' }, body: Readable.from([]) }) });
-    await assert.rejects(redirecting('https://moved.example.net/c.json'), /redirect/, String(status));
-  }
+  assert.ok(!asked.includes(target));
 
   const clientId = 'https://keys.example.net/client.json';
   const jwksUri = 'https://keys.example.net/jwks.json';
@@ -396,13 +428,48 @@ test('a redirect, an oversized document and oversized keys all fail', async () =
   assert.equal((await app.token({ ...form, ...assertion(own) })).status, 200, 'the same keys without the padding work');
 });
 
-test('the size counts what was read, whatever the answer claims, and reading stops there', async () => {
-  let sent = 0;
-  const body = Readable.from((function* endless() {
-    for (;;) { sent += 1024; yield Buffer.alloc(1024); }
-  })());
-  const fetchDocument = createDocumentFetch({ request: async () => /** @type {any} */ ({ status: 200, headers: { get: (/** @type {string} */ name) => (name === 'content-length' ? '10' : null) }, body }) });
-  await assert.rejects(fetchDocument('https://app.example.net/c.json'), /too large/);
-  assert.equal(body.destroyed, true);
-  assert.ok(sent < MAX_DOCUMENT_BYTES * 3, String(sent));
+test('the size counts what was read after unpacking, and reading stops there', async () => {
+  const packed = zlib.gzipSync(Buffer.alloc(20 * 1024 * 1024));
+  assert.ok(packed.length < MAX_DOCUMENT_BYTES);
+  internet.set('https://packed.example.net/c.json', { headers: { 'content-encoding': 'gzip' }, body: packed });
+  await assert.rejects(fetchDocument('https://packed.example.net/c.json'), /too large/);
+  internet.set('https://small.example.net/c.json', { headers: { 'content-encoding': 'gzip' }, body: zlib.gzipSync('{"a":1}') });
+  assert.equal(await (await fetchDocument('https://small.example.net/c.json')).text(), '{"a":1}');
+
+  /** @type {(value?: unknown) => void} */
+  let closed = () => {};
+  const ended = new Promise((resolve) => { closed = resolve; });
+  internet.set('https://endless.example.net/c.json', { answer: (res) => {
+    const more = () => { while (!res.destroyed && res.write(Buffer.alloc(16 * 1024))); };
+    res.on('drain', more);
+    res.on('close', closed);
+    more();
+  } });
+  await assert.rejects(fetchDocument('https://endless.example.net/c.json'), /too large/);
+  await ended;
+});
+
+test('an address has five seconds for everything, also when it keeps sending', async () => {
+  const real = AbortSignal.timeout;
+  /** @type {number[]} */
+  const limits = [];
+  mock.method(AbortSignal, 'timeout', (/** @type {number} */ ms) => { limits.push(ms); return real(150); });
+  internet.set('https://silent.example.net/c.json', { answer: () => {} });
+  internet.set('https://drip.example.net/c.json', { answer: (res) => {
+    const timer = setInterval(() => res.write(' '), 20);
+    res.on('close', () => clearInterval(timer));
+  } });
+  for (const url of ['https://silent.example.net/c.json', 'https://drip.example.net/c.json']) {
+    await assert.rejects(fetchDocument(url), { name: 'TimeoutError' }, url);
+  }
+  mock.restoreAll();
+  assert.deepEqual(limits, [5_000, 5_000]);
+});
+
+test('only the status, the body and how long it lasts reach the library', async () => {
+  const url = 'https://headers.example.net/c.json';
+  internet.set(url, { headers: { 'cache-control': 'max-age=60', expires: 'x', 'set-cookie': 'a=b', 'x-other': '1' }, body: { a: 1 } });
+  const answer = await fetchDocument(url);
+  assert.deepEqual([...answer.headers], [['cache-control', 'max-age=60'], ['expires', 'x']]);
+  assert.deepEqual([answer.status, await answer.json()], [200, { a: 1 }]);
 });

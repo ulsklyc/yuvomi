@@ -37,7 +37,7 @@ import { mayUseAiConnection } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
 import { createAdapter, hashKey } from './adapter.ts';
 import { isAllowedRedirectUri } from './clients.ts';
-import { createDocumentFetch, createFailureMemory, rememberFailures, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
+import { createFailureMemory, fetchDocument, rememberFailures, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
 import { cookieKey, signingKey } from './keys.ts';
 import {
   ACCESS_TOKEN_SECONDS, ASSERTION_SECONDS, CLOCK_TOLERANCE_SECONDS, CODE_SECONDS, CONNECTION_SECONDS, REQUEST_SECONDS, epochSeconds,
@@ -69,9 +69,9 @@ function compareHashedSecret(this: OidcClient, actual: string): boolean {
 
 const off = { enabled: false };
 
-type Options = { connection: () => OAuthDatabase; fetchDocument?: ReturnType<typeof createDocumentFetch> };
+type Options = { connection: () => OAuthDatabase };
 
-async function buildProvider({ connection, fetchDocument = createDocumentFetch() }: Options): Promise<Provider> {
+async function buildProvider({ connection }: Options): Promise<Provider> {
   const { Provider: Library, errors, interactionPolicy } = await import('oidc-provider');
   const origin = publicOrigin();
   const resource = mcpResource();

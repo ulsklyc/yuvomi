@@ -24,7 +24,6 @@ import { aiConnectionsEnabled } from '../authorize/index.ts';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { DISCOVERY, ROUTES, createProviderCache, mcpResource, publicOrigin } from './provider.ts';
 import { createRequestService } from './requests.ts';
-import type { createDocumentFetch } from './document-fetch.ts';
 import type { OAuthDatabase } from './revoke.ts';
 import { MODULE_SCOPES, normalizeScope } from './scopes.ts';
 
@@ -98,11 +97,8 @@ function resourceMetadata(req: Request, res: Response) {
   });
 }
 
-export function createOAuthServer({ connection, fetchDocument }: {
-  connection: () => OAuthDatabase;
-  fetchDocument?: ReturnType<typeof createDocumentFetch>;
-}) {
-  const currentProvider = createProviderCache({ connection, fetchDocument });
+export function createOAuthServer({ connection }: { connection: () => OAuthDatabase }) {
+  const currentProvider = createProviderCache({ connection });
 
   async function passToLibrary(req: Request, res: Response): Promise<void> {
     const [path, query = ''] = req.originalUrl.split(/\?(.*)/s, 2);
