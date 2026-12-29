@@ -179,7 +179,7 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
       if (others.length && !storedOther.has(row.fingerprint)) {
         storedOther.set(row.fingerprint, countOther.get(JSON.stringify(others), home, booked, ...accountParams, ...detailsParams).n);
       }
-      if (use(stored, row.fingerprint) || (others.length && use(storedOther, row.fingerprint))) {
+      if ((others.length && use(storedOther, row.fingerprint)) || use(stored, row.fingerprint)) {
         skipped.push({ line, title: row.title });
         continue;
       }

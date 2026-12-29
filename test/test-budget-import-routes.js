@@ -168,6 +168,9 @@ test('a row that names its currency is not used up by one of another currency (#
     setCurrency('CHF');
     const { data } = (await send({ rows: [{ ...unnamed('CHF', 2), names_currency: true }, unnamed('CHF', 3)] })).body;
     assert.deepEqual([data.imported, data.skipped.map((/** @type {any} */ s) => s.line)], [1, [3]]);
+    // One is stored under each now: the row without a currency leaves the exact one to the row that needs it.
+    const again = (await send({ rows: [unnamed('CHF', 2), { ...unnamed('CHF', 3), names_currency: true }] })).body.data;
+    assert.deepEqual([again.imported, again.skipped.length], [0, 2]);
   } finally {
     setCurrency(null);
   }
