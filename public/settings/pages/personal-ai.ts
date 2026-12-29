@@ -96,11 +96,12 @@ const connectSection = (data: Connections, admin: boolean): Markup => {
     </section>`;
 };
 
-const lists = (data: Connections): Markup => html`
+/** The listener sits on the lists that hold a button: a click anywhere else on the sheet does nothing. */
+const lists = (data: Connections, onClick: (event: Event) => void): Markup => html`
   <section class="settings-section">
     <h2 class="settings-section__title" id="ai-apps-own-title">${t('settings.aiApps.ownTitle')}</h2>
     <div class="settings-card">
-      <ul class="settings-members row-divided" id="ai-apps-own">${data.own.length
+      <ul class="settings-members row-divided" id="ai-apps-own" @click=${data.own.length ? onClick : nothing}>${data.own.length
         ? data.own.map(ownRow)
         : html`<li class="form-hint">${t('settings.aiApps.ownEmpty')}</li>`}</ul>
       ${data.own.length ? html`<p class="form-hint">${t('settings.aiApps.ownEnds')}</p>` : nothing}
@@ -110,18 +111,14 @@ const lists = (data: Connections): Markup => html`
     <section class="settings-section">
       <h2 class="settings-section__title" id="ai-apps-others-title">${t('settings.aiApps.othersTitle')}</h2>
       <div class="settings-card">
-        <ul class="settings-members row-divided" id="ai-apps-others">${data.others.map(otherRow)}</ul>
+        <ul class="settings-members row-divided" id="ai-apps-others" @click=${data.others.some((entry) => entry.id !== undefined) ? onClick : nothing}>${data.others.map(otherRow)}</ul>
         <p class="form-hint">${t('settings.aiApps.othersHint')}</p>
       </div>
     </section>` : nothing}`;
 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const { data } = await api.get('/oauth/connections') as { data: Connections };
-  draw(container, html`${banner(data)}${connectSection(data, user?.role === 'admin')}<div id="ai-apps-lists">${lists(data)}</div>`);
-  wireCopyFields(container, { 'ai-apps-address': { toast: 'common.addressCopied', label: 'settings.aiApps.addressLabel' } });
-
-  const host = container.querySelector<HTMLElement>('#ai-apps-lists')!;
-  host.addEventListener('click', async (event) => {
+  const disconnect = async (event: Event) => {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-ai-disconnect]');
     if (!button || button.disabled) return;
     const id = Number(button.dataset.aiDisconnect);
@@ -152,8 +149,14 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     showToast(t('settings.disconnectedToast', { provider: connection.app.name }), 'success');
     void refreshAiAppsVisible();
     if (!host.isConnected) return;
-    draw(host, lists(data));
+    draw(host, lists(data, disconnect));
     focusAfterRow(host.querySelector(listId), at, host.querySelector<HTMLElement>(own ? '#ai-apps-own-title' : '#ai-apps-others-title')
       ?? host.querySelector<HTMLElement>('#ai-apps-own-title'));
-  });
+  };
+
+  draw(container, html`${banner(data)}${connectSection(data, user?.role === 'admin')}<div id="ai-apps-lists">${lists(data, disconnect)}</div>`);
+  const host = container.querySelector<HTMLElement>('#ai-apps-lists')!;
+  if (container.querySelector('#ai-apps-address')) {
+    wireCopyFields(container, { 'ai-apps-address': { toast: 'common.addressCopied', label: 'settings.aiApps.addressLabel' } });
+  }
 }
