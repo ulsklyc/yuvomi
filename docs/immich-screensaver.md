@@ -6,8 +6,9 @@ chooses otherwise (see [Delay on each device](#delay-on-each-device)). It reques
 photos, changes the photo every 20 seconds, requests a new set once all of them have been shown
 (after ten minutes at the earliest) and returns to Yuvomi on the next interaction. A new set can
 repeat photos of an earlier one. Photo metadata moves between corners so that the screensaver does
-not introduce another fixed bright area. If Immich is unavailable, Yuvomi leaves the current screen
-visible and tries again after a later idle period.
+not introduce another fixed bright area. A photo that cannot be loaded is skipped; after three in a
+row the screensaver closes and tries again after the next idle period. If Immich is unavailable,
+Yuvomi leaves the current screen visible and tries again after a later idle period.
 
 ## Before you start
 

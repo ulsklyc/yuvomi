@@ -341,7 +341,7 @@ test('a paired display is armed like a session and keeps its switch-on and switc
 
   const image = body.children.find((node) => node.className === 'photo-screensaver').children
     .find((node) => node.tag === 'img');
-  image.onerror();
+  for (let i = 0; i < 3; i += 1) image.onerror();
   assert.equal(overlays(), 0, 'switched off while showing: no black wall');
   mock.timers.tick(300_000);
   assert.equal(requests.length, 3, 'and it asks again, still untouched');
@@ -542,10 +542,10 @@ test('a retired start that fails later does not arm a second timer', async () =>
   gesture();
 });
 
-// An administrator switches the display off while the screensaver shows: the
-// next image is refused. Without a handler the picture never comes back and the
+// An administrator switches the display off while the screensaver shows: every
+// further image is refused. Without a handler the picture never comes back and the
 // wall shows black with only the text moving over it.
-test('an image that fails to load takes the overlay down and knocks again later', async () => {
+test('three images in a row that fail to load take the overlay down, and it knocks again later', async () => {
   await freshCase();
   pageRoot.setAttribute('data-screensaver-idle', '60');
   mock.timers.tick(60_000);
@@ -556,6 +556,9 @@ test('an image that fails to load takes the overlay down and knocks again later'
   const image = overlayNode.children.find((node) => node.tag === 'img');
   assert.equal(typeof image.onerror, 'function', 'the image handles its own failure');
 
+  image.onerror();
+  image.onerror();
+  assert.equal(overlays(), 1, 'two are skipped');
   image.onerror();
   assert.equal(overlays(), 0, 'no black wall');
   mock.timers.tick(59_999);
@@ -573,6 +576,69 @@ test('an image that fails to load takes the overlay down and knocks again later'
   image.onerror();
   mock.timers.tick(30_000);
   assert.equal(requests.length, 3, 'the gesture\'s timer fires on time - a stale image error re-arms nothing');
+  gesture();
+});
+
+// One photo Immich has no preview for is no reason to end the screensaver.
+test('a photo that fails to load is skipped at once, and one that loads starts the count again', async () => {
+  await freshCase();
+  pageRoot.setAttribute('data-screensaver-idle', '60');
+  mock.timers.tick(60_000);
+  const photos = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'].map((id) => ({ id }));
+  requests[0].resolve({ data: { enabled: true, photos } });
+  await flush();
+  const saver = body.children.find((/** @type {any} */ node) => node.className === 'photo-screensaver');
+  const image = /** @type {any} */ (saver)?.children.find((/** @type {any} */ node) => node.tag === 'img');
+  const at = () => photos.findIndex(({ id }) => image.src.endsWith(`/${id}`));
+
+  const first = at();
+  image.onerror();
+  assert.equal(at(), (first + 1) % 6, 'the next photo, without waiting for the next slide');
+  image.onerror();
+  assert.equal(at(), (first + 2) % 6);
+  image.onload();
+  mock.timers.tick(20_000);
+  assert.equal(at(), (first + 3) % 6, 'the slides go on');
+  image.onerror();
+  image.onerror();
+  assert.equal(overlays(), 1, 'two and two are not three in a row');
+  assert.equal(at(), (first + 5) % 6);
+  assert.equal(requests.length, 1);
+  gesture();
+});
+
+// The server gives a silent Immich 12 seconds per photo, a slide has 20: a slide
+// that ran out in between would replace the second request before it can fail.
+test('after a failed photo the next one gets a full slide, so a silent Immich ends it after three', async () => {
+  await freshCase();
+  pageRoot.setAttribute('data-screensaver-idle', '60');
+  mock.timers.tick(60_000);
+  requests[0].resolve({ data: { enabled: true, photos: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'].map((id) => ({ id })) } });
+  await flush();
+  const saver = body.children.find((/** @type {any} */ node) => node.className === 'photo-screensaver');
+  const image = /** @type {any} */ (saver)?.children.find((/** @type {any} */ node) => node.tag === 'img');
+
+  for (let i = 0; i < 2; i += 1) {
+    mock.timers.tick(12_000);
+    image.onerror();
+    const { src } = image;
+    mock.timers.tick(11_999);
+    assert.equal(image.src, src, 'the request is not replaced while it waits');
+    mock.timers.tick(8_000);
+    assert.equal(image.src, src, 'it has the full 20 seconds');
+    mock.timers.tick(1);
+    assert.notEqual(image.src, src, 'and then the slides go on');
+    image.onload();
+  }
+
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal(overlays(), 1);
+    mock.timers.tick(12_000);
+    image.onerror();
+  }
+  assert.equal(overlays(), 0, 'three times silent');
+  mock.timers.tick(20_000);
+  assert.equal(overlays(), 0, 'and no slide timer is left behind');
   gesture();
 });
 
