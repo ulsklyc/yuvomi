@@ -122,6 +122,8 @@ interface TodaySheetData {
     entity_type?: string;
     entity_id?: number | string | null;
     entity_title?: string | null;
+    /** The address `/reminders/pending` gives the row, such as the meal's own day. */
+    target_url?: string | null;
   }> | null;
   housekeeping?: {
     present?: boolean | null;
@@ -498,7 +500,9 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
           sub: t('reminders.toastTitle'),
           icon: origin.icon,
           tone: origin.tone,
-          route: origin.route,
+          // A meal reminder names the meal's own day. The module route opens the
+          // current week, so a reminder on Sunday for Monday never shows it (#4153).
+          route: reminder.target_url || origin.route,
           who: null,
           priority: 5,
           open: true,
