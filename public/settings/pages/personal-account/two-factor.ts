@@ -2,12 +2,12 @@
  * Module: account sheet, two-factor card
  * Purpose: the second factor of the own account: off, being set up, on; the recovery codes
  *          and the question for a code before a change. Every step draws the card anew.
- * Dependencies: lit-html, /api.js, /components/modal.js, /utils/lit-draw.ts, ./common.ts.
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /utils/lit-draw.ts, ./common.ts.
  */
 import { html, nothing } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, imageSource, type Markup } from '/utils/lit-draw.ts';
 import { clearError, showError, type ApiFailure } from './common.ts';

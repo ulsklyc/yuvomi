@@ -73,6 +73,7 @@
  */
 
 import { isNightHours } from './night-hours.ts';
+import { peekTheme } from '../shell/theme.ts';
 
 const WALL_KEY = 'yuvomi-wall-mode';
 const THEME_KEY = 'yuvomi-theme';
@@ -220,7 +221,7 @@ export function syncWallMode(path: string = location.pathname): boolean {
   // (shell/router/page-style.ts: setThemeColor liest es). Ohne dieses Nachziehen stuende ueber
   // der abgedunkelten Nachtflaeche eine helle Leiste.
   if (night !== wasNight || root.getAttribute('data-theme') !== themeBefore) {
-    window.yuvomi?.restoreThemeColor?.();
+    peekTheme()?.restoreThemeColor();
   }
 
   if (active !== wasActive && _wallActiveChangeHook) _wallActiveChangeHook(active);

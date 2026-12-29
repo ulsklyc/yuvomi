@@ -39,6 +39,8 @@
  *      einem kurzen Dialog). Er verdeckt dann nichts.
  *   3. Unter dem Dialog, aus demselben Grund.
  *   4. Wo er steht, wenn er dort nur Inhalt verdeckt, keine Bedienleiste.
+ *      Liegt er dort auf einer Sperrzone und ist kein Dialog offen: zuerst zur
+ *      Seite, in derselben Hoehe (#1955, siehe unten).
  *   5. Im Dialog, direkt ueber seiner unteren Bedienleiste; er verdeckt dann das
  *      Ende des scrollbaren Inhalts, der sich unter ihm hervorholen laesst.
  *   6. Jede andere freie Lage, die naechste zu seinem Platz. Freie Lagen liegen
@@ -88,9 +90,18 @@
  * Seitenselektor, es liest das Attribut, und jede kuenftige Meldung an jeder
  * Flaeche, die es setzt, weicht ebenso. Eine Sperrzone zaehlt wie eine
  * Bedienleiste; liegt der Stapel an seinem Platz auf einer, nimmt er die
- * naechste freie Lage (Lage 6), in seiner eigenen Breite und Mitte - er springt
- * nur senkrecht. Unter einem MODALEN Dialog zaehlt sie nicht: dessen Hintergrund
- * deckt sie ab. Ohne das Attribut im Dokument aendert sich nichts.
+ * naechste freie Lage, in seiner eigenen Breite. Unter einem MODALEN Dialog
+ * zaehlt sie nicht: dessen Hintergrund deckt sie ab. Ohne das Attribut im
+ * Dokument aendert sich nichts.
+ *
+ * ZUERST ZUR SEITE (#1955), dann erst nach oben oder unten: nur senkrecht
+ * gesprungen lag der Hinweis bei 768x1024 auf der ersten Programmzeile, obwohl
+ * neben der Uhr Platz war. Der Schritt gilt nur, wenn der GANZE Stapel in
+ * seiner normalen Breite mit dem ueblichen Abstand neben die Zone passt - eine
+ * Breitengrenze braucht es damit nicht, und ein Telefon bekommt nie einen
+ * gequetschten Toast. Sind beide Seiten frei, gewinnt das Zeilenende (LTR
+ * rechts, RTL links). Nur ohne offenen Dialog und ohne Detailspalte; dort
+ * bleiben die Lagen, wie sie sind.
  *
  * Die Abstaende kommen aus tokens.css (`--toast-dock-gap` in layout.css), die
  * Lage schreibt dieses Modul als drei Variablen an den Stapel; die Regel, die
@@ -101,7 +112,7 @@ import { PERSISTENT_TOAST_SELECTOR } from './toast-surface.ts';
 
 type RectEdges = { top: number; bottom: number; left: number; right: number };
 type RectBox = RectEdges & { width: number; height: number };
-type PlaceResult = { top: number; covers: boolean };
+type PlaceResult = { top: number; covers: boolean; left?: number };
 type ToastStyle = {
   setProperty(name: string, value: string): void;
   removeProperty(name: string): void;
@@ -124,6 +135,8 @@ type PlacementInput = {
   gap: number;
   safeTop?: number;
   safeBottom?: number;
+  safeLeft?: number;
+  safeRight?: number;
   stack: RectEdges;
   dockedHeight: number;
   dockedWidth: number;
@@ -135,6 +148,7 @@ type PlacementInput = {
   focused?: RectEdges | null;
   beside?: boolean;
   keepout?: RectEdges[];
+  sidestep?: 'left' | 'right' | null;
 };
 type YieldInput = {
   decision: { top: number } | null;
@@ -149,9 +163,11 @@ type YieldInput = {
  * Was als offener Dialog zaehlt: jede Dialogrolle, sichtbar und nicht inert -
  * und die Tafel des geteilten Modals. Dort traegt seit D7 das native `<dialog>`
  * die Rolle (implizit, ohne Attribut); gemessen wird aber die Tafel, nicht der
- * Knoten ueber dem ganzen Bild.
+ * Knoten ueber dem ganzen Bild. `.dialog-surface` sind die nativen Dialoge, die
+ * sich selbst oeffnen (Symbolwahl, Avatar-Zuschnitt, #3821): sie liegen ueber
+ * dem Stapel und verdeckten die Meldung, statt dass sie ausweicht.
  */
-export const DIALOG_SELECTOR = '[role="dialog"], .modal-panel';
+export const DIALOG_SELECTOR = '[role="dialog"], .modal-panel, .dialog-surface';
 
 /**
  * DIE DETAILSPALTE VON LISTE+DETAIL ZAEHLT WIE EIN DIALOG (Re-Critique
@@ -248,6 +264,8 @@ function overlapArea(a: RectEdges, b: RectEdges): number {
  * @param input.gap              Abstand zu Dialogkanten und Bildrand (px)
  * @param [input.safeTop=0]      obere Sicherheitszone (px)
  * @param [input.safeBottom=0]   untere Sicherheitszone (px)
+ * @param [input.safeLeft=0]     linke Sicherheitszone (px), nur fuer den Schritt zur Seite
+ * @param [input.safeRight=0]    rechte Sicherheitszone (px), ebenso
  * @param input.stack    Lage des Stapels an seinem Platz
  * @param input.dockedHeight     Hoehe des Stapels in der Dialogbreite
  * @param input.dockedWidth
@@ -266,14 +284,17 @@ function overlapArea(a: RectEdges, b: RectEdges): number {
  *        Dialogen (`[data-toast-keepout]`, #1917). Sie zaehlen wie Bedienleisten,
  *        und der Stapel weicht ihnen auch, wenn er keinen Dialog beruehrt -
  *        dann ohne die Lagen am Dialog (2, 3 und 5), `primary` darf fehlen.
+ * @param [input.sidestep=null] erlaubt den Schritt zur Seite (#1955) und nennt
+ *        die bevorzugte Seite
  * @returns null = der Stapel bleibt,
- *          wo er steht; `covers` = auch diese Lage beruehrt eine Leiste
+ *          wo er steht; `covers` = auch diese Lage beruehrt eine Leiste;
+ *          `left` nur beim Schritt zur Seite, sonst gilt `dockedCenter`
  */
 export function chooseToastPlacement({
-  viewport, gap, safeTop = 0, safeBottom = 0,
+  viewport, gap, safeTop = 0, safeBottom = 0, safeLeft = 0, safeRight = 0,
   stack, dockedHeight, dockedWidth, dockedCenter,
   primary, dialogs, zones: marked, keepClear = [], focused = null, beside = true,
-  keepout = [],
+  keepout = [], sidestep = null,
 }: PlacementInput): PlaceResult | null {
   const atDialog = dialogs.some((d) => intersects(stack, d));
   if (!atDialog && !keepout.some((k) => intersects(stack, k))) return null;
@@ -302,6 +323,23 @@ export function chooseToastPlacement({
 
   // 4. Am eigenen Platz, solange dort keine Bedienleiste liegt.
   if (!zones.some((z) => intersects(stack, z))) return null;
+
+  // Zur Seite (#1955): selbe Hoehe, volle Breite, neben einer Kante. Die
+  // bevorzugte Seite zuerst, auf ihr der kuerzeste Weg.
+  const row = stack.top;
+  if (sidestep && inBounds(row)) {
+    const blocked = [...zones, ...keepClear];
+    const preferred = (x: number): boolean => (sidestep === 'right' ? x > left : x < left);
+    const [x] = blocked
+      .flatMap((z) => [z.right + gap, z.left - gap - dockedWidth])
+      .filter((to) => to >= safeLeft + gap && to + dockedWidth <= viewport.width - safeRight - gap)
+      .filter((to) => {
+        const moved = { ...at(row), left: to, right: to + dockedWidth };
+        return !blocked.some((z) => intersects(moved, z));
+      })
+      .sort((m, n) => Number(preferred(n)) - Number(preferred(m)) || Math.abs(m - left) - Math.abs(n - left));
+    if (x !== undefined) return { top: row, left: x, covers: false };
+  }
 
   // 5. Ueber der unteren Bedienleiste des Dialogs.
   const middle = atDialog ? primary.top + primary.height / 2 : 0;
@@ -393,7 +431,7 @@ function openDialogs(): Element[] {
   return [...document.querySelectorAll(DIALOG_SELECTOR)].filter(isOpen);
 }
 
-const isModal = (d: Element): boolean => d.getAttribute('aria-modal') === 'true' || d.classList.contains('modal-panel');
+const isModal = (d: Element): boolean => d.getAttribute('aria-modal') === 'true' || d.matches('.modal-panel, .dialog-surface');
 
 /**
  * Die offenen Detailspalten - nur, solange kein modaler Dialog offen ist
@@ -656,9 +694,8 @@ export function placeToastStack(stack: StackElement): PlaceResult | null {
   };
   const gap = pxProperty(stack, '--toast-dock-gap');
   // AUSGERICHTET WIRD AM DIALOG NUR, WENN DER STAPEL IHN BERUEHRT. Weicht er
-  // allein einer Sperrzone (#1917), behaelt er Breite und Mitte seines Platzes
-  // und springt nur senkrecht - sonst wanderte der Hinweis der Wand quer durchs
-  // Bild. Ohne Sperrzone ist der Fall derselbe wie zuvor: beruehrt der Stapel
+  // allein einer Sperrzone (#1917), behaelt er die Breite seines Platzes und
+  // rueckt nur neben die Zone (#1955) oder senkrecht in seiner Mitte. Ohne Sperrzone ist der Fall derselbe wie zuvor: beruehrt der Stapel
   // keinen Dialog, bleibt er stehen, gleich in welcher Breite gemessen wurde.
   const atDialog = dialogs.some((d) => intersects(rect, d));
   const primary = atDialog ? primaryEl.getBoundingClientRect() : rect;
@@ -680,6 +717,8 @@ export function placeToastStack(stack: StackElement): PlaceResult | null {
     gap,
     safeTop: pxProperty(document.documentElement, '--safe-area-inset-top'),
     safeBottom: pxProperty(document.documentElement, '--safe-area-inset-bottom'),
+    safeLeft: pxProperty(document.documentElement, '--safe-area-inset-left'),
+    safeRight: pxProperty(document.documentElement, '--safe-area-inset-right'),
     stack: rect,
     dockedHeight: stack.getBoundingClientRect().height,
     dockedWidth: width,
@@ -691,6 +730,8 @@ export function placeToastStack(stack: StackElement): PlaceResult | null {
     focused: focusedRect(dialogEls),
     beside: realDialogs.length > 0,
     keepout,
+    // Zur Seite nur ohne Dialog und Detailspalte (#1955): dort aendert sich nichts.
+    sidestep: dialogEls.length ? null : inlineEndSide(),
   };
   let decision = chooseToastPlacement(input);
   // Kein freier Platz fuer den ganzen Stapel: nur der letzte Toast bleibt sichtbar.
@@ -732,9 +773,15 @@ export function placeToastStack(stack: StackElement): PlaceResult | null {
     return null;
   }
   stack.style.setProperty('--toast-dock-top', `${decision.top}px`);
+  if (decision.left !== undefined) {
+    stack.style.setProperty('--toast-dock-center', `${decision.left + width / 2}px`);
+  }
   stack.dataset.dock = 'placed';
   return decision;
 }
+
+/** Das Zeilenende der Schreibrichtung: LTR rechts, RTL links. */
+const inlineEndSide = (): 'left' | 'right' => (document.documentElement.dir === 'rtl' ? 'left' : 'right');
 
 /**
  * Der Stapel neben der Detailspalte (D18): in Breite und Mitte der Listenspalte,

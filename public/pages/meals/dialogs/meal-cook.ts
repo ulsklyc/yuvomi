@@ -4,7 +4,7 @@
  */
 
 import { html } from 'lit-html';
-import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { swapFieldsKeepingDirtyBase } from '/components/modal/index.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';

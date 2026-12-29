@@ -10,7 +10,7 @@ import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import * as v from '../api/formats.ts';
 import { validateRequest } from '../api/validate-request.ts';
-import { syncAllBirthdayReminders } from '../services/birthdays.js';
+import { syncAllBirthdayReminders, withYearlyDayCounts } from '../services/birthdays.js';
 import { fanOutEventReminders, eventAuthorId } from '../services/event-reminder-fanout.js';
 import {
   deniedModules,
@@ -347,6 +347,7 @@ function callerReminders(req, {
     db.get(),
     withoutSwitchedOffModules(db.get(), found),
   ).slice(0, limit);
+  withYearlyDayCounts(db.get(), rows);
 
   // Nur für die tatsächlichen Partner-Zeilen geholt (rar) - siehe Kommentar
   // an cycle_anchor_kind oben. Bleibt bei jeder anderen Zeile `undefined`

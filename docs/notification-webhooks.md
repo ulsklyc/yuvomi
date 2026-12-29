@@ -23,8 +23,8 @@ are retried by the notification scheduler with the same backoff and attempt
 limit used for Gotify and ntfy. Secrets are never returned by the channel API
 or written into delivery error messages.
 
-The endpoint must resolve to a public address, the same SSRF protection every
-other outbound integration has. A URL on a private or local network - a Home
+The endpoint must resolve to a public address, the same rule as for calendar
+subscriptions and recipe mirrors. A URL on a private or local network - a Home
 Assistant or n8n instance in the LAN, a container in the same Docker network,
 `localhost` - is refused when you save the channel, and the message names the
 switch that allows it: set `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true` in the
@@ -43,9 +43,9 @@ Yuvomi sends an HTTP `POST` with `Content-Type: application/json`:
 {
   "event": "notification",
   "notification": {
-    "title": "Yuvomi",
+    "title": "Tasks",
     "body": "Take out the bins",
-    "url": "/reminders",
+    "url": "/tasks",
     "tag": "reminder-42",
     "priority": "default"
   },
@@ -99,8 +99,9 @@ Notes:
 - Give the webhook a dedicated, revocable token with only the permissions it
   needs.
 - Treat notification bodies as household data. The receiving service gets the
-  reminder title and, for subscriptions, the name, amount, currency, and next
-  renewal date.
+  reminder title, for subscriptions the name, amount, currency, and next
+  renewal date, and for some modules a name with it, such as the person a
+  health check is for.
 - Rotate a token by entering a replacement in the channel form. Leaving the
   field empty preserves the stored token.
 

@@ -21,6 +21,56 @@ interface PdfRenderState {
 // auch bei sehr großen PDFs auf Mobilgeräten; nicht sichtbare Seiten fallen auf Platzhalter zurück.
 const PDF_MAX_RENDERED = 6;
 
+/** A reader looks for the signature in the first 1024 bytes, not only at byte 0. */
+const PDF_HEAD_BYTES = 1024;
+
+/** Whether the answer starts like a PDF; reads its head only. */
+async function startsLikePdf(res: Response): Promise<boolean> {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder('latin1');
+  let head = '';
+  while (head.length < PDF_HEAD_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    head += decoder.decode(value, { stream: true });
+  }
+  return head.slice(0, PDF_HEAD_BYTES).includes('%PDF-');
+}
+
+/**
+ * THE BUILT-IN VIEWER SAYS NOTHING WHEN IT CANNOT SHOW A FILE (#1511): an iframe
+ * reports no error, and the stage stayed empty or showed the answer of the
+ * server as text. So the head of the same answer is read next to it, and what is
+ * no PDF gets the sentence the pdf.js way already says. A request that does not
+ * come through proves nothing about the file: the iframe stays.
+ * Returns the teardown for the closing dialog.
+ */
+export function replaceUnreadablePdf(panel: HTMLElement, previewUrl: string, doc: FamilyDocument): () => void {
+  const abort = new AbortController();
+  (async () => {
+    try {
+      const res = await fetch(previewUrl, { credentials: 'same-origin', signal: abort.signal });
+      // 429 is about the number of requests, not about the file.
+      if (res.status === 429 || res.ok && (!res.body || await startsLikePdf(res))) return;
+    } catch {
+      return;
+    } finally {
+      // The rest of a large file is not needed. Before the check below: it is the dialog that closes.
+      if (!abort.signal.aborted) abort.abort('read');
+    }
+    const frame = panel.querySelector<HTMLElement>('.document-viewer__pdf');
+    if (abort.signal.reason !== 'read' || !frame?.isConnected) return;
+    if (document.activeElement === frame) panel.querySelector<HTMLElement>('.modal-panel__close')?.focus();
+    draw(frame, docHooks.renderViewerFallback!(doc, {
+      hint: t('documents.viewerPdfFallbackHint'), icon: 'alert-triangle', alert: true,
+    }), 'afterend');
+    const fallback = frame.nextElementSibling;
+    frame.remove();
+    if (window.lucide && fallback) window.lucide.createIcons({ el: fallback });
+  })();
+  return () => abort.abort();
+}
+
 // Rendert ein PDF via pdf.js seitenweise on demand (IntersectionObserver): nur
 // sichtbare/nahe Seiten werden auf Canvas gezeichnet, entfernte per LRU wieder freigegeben.
 // Gibt eine synchrone Teardown-Funktion zurück (Worker/Dokument freigeben, Observer trennen),

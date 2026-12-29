@@ -97,6 +97,16 @@ export function startWallTimer(minutes: number, now = Date.now()): void {
   safeSet(TIMER_KEY, String(now + minutes * 60_000));
 }
 
+/**
+ * Eine Minute mehr (#2571): 6 Minuten sind 5 plus ein Tipp. Ist die Zeit im
+ * Augenblick des Tipps gerade um, zaehlt die Minute ab jetzt.
+ */
+export function extendWallTimer(now = Date.now()): void {
+  const { state, remainingMs } = readWallTimer(now);
+  if (state === 'idle') return;
+  safeSet(TIMER_KEY, String(now + remainingMs + 60_000));
+}
+
 /** Beendet ihn - abgebrochen wie quittiert gehen denselben Weg. */
 export function clearWallTimer(): void {
   safeRemove(TIMER_KEY);
@@ -145,6 +155,12 @@ export function renderWallTimer({ state, remainingMs }: WallTimerState = readWal
   }
 
   const done = state === 'done';
+  const stop = `
+      <button type="button" class="wall__foot-btn" id="wall-timer-stop"
+              aria-label="${t(done ? 'dashboard.wallTimerAcknowledge' : 'dashboard.wallTimerCancel')}">
+        <i data-lucide="${done ? 'check' : 'x'}" aria-hidden="true"></i>
+        <span class="wall__foot-btn-label" aria-hidden="true">${t(done ? 'dashboard.wallTimerAcknowledge' : 'dashboard.wallTimerCancel')}</span>
+      </button>`;
   // `role="timer"`, nicht `status`: eine Statusregion ist hoeflich live, und
   // der Sekundentakt schreibt in sie hinein - der Screenreader sagte „09:59",
   // „09:58", … an, solange der Timer lief. Die Timer-Rolle ist genau dafuer da
@@ -156,17 +172,17 @@ export function renderWallTimer({ state, remainingMs }: WallTimerState = readWal
       <div class="wall__timer" data-state="${done ? 'done' : 'running'}" role="timer">
         <span class="wall__timer-value">${done ? t('dashboard.wallTimerDone') : formatWallTimer(remainingMs)}</span>
       </div>`,
-    controls: `
-      <button type="button" class="wall__foot-btn" id="wall-timer-stop"
-              aria-label="${t(done ? 'dashboard.wallTimerAcknowledge' : 'dashboard.wallTimerCancel')}">
-        <i data-lucide="${done ? 'check' : 'x'}" aria-hidden="true"></i>
-        <span class="wall__foot-btn-label" aria-hidden="true">${t(done ? 'dashboard.wallTimerAcknowledge' : 'dashboard.wallTimerCancel')}</span>
-      </button>`,
+    controls: done ? stop : `
+      <div class="wall__timer-actions">
+        <button type="button" class="wall__timer-preset" id="wall-timer-extend">
+          +${t('dashboard.wallTimerMinutes', { count: 1 })}
+        </button>${stop}
+      </div>`,
   };
 }
 
 /**
- * Drei kurze Toene, aus dem Nichts erzeugt.
+ * Drei kurze Toene, aus dem Nichts erzeugt - ein Schlag des Laeutens.
  *
  * Keine Audiodatei: die haette vendort, ausgeliefert und im Service Worker
  * gecacht werden muessen, fuer anderthalb Sekunden Piepen. Der Kontext wird
@@ -223,6 +239,21 @@ let audioCtx: AudioContext | null = null;
  */
 let tick: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * DAS LAEUTEN WIEDERHOLT SICH, BIS JEMAND AUSSCHALTET (#2571): drei Toene ueber
+ * die Kueche hinweg ueberhoert man leicht. Alle zehn Sekunden, damit es ein
+ * Wecker bleibt und kein Alarm wird. Gezaehlt wird modulweit: der stille
+ * Refresh baut die Flaeche neu, und eine Zahl in der Closure finge dabei jedes
+ * Mal von vorn an.
+ */
+const CHIME_REPEAT_SECONDS = 10;
+let secondsSinceChime = 0;
+
+function ring(): void {
+  secondsSinceChime = 0;
+  chime(audioCtx);
+}
+
 function stopTick(): void {
   clearInterval(tick!);
   tick = null;
@@ -275,9 +306,9 @@ export function wireWallTimer(wall: HTMLElement | null | undefined, rerender: ()
      * ohne pointerdown) ist davon ausgenommen - wer fokussiert, sieht den
      * Knopf per :focus-visible bereits voll.
      *
-     * Der Ausstieg und der Abbruch-Knopf sind NICHT gedrosselt: der eine ist
-     * der Notausgang der Flaeche, der andere beendet einen Timer, den man
-     * laufen sieht. */
+     * Der Ausstieg, der Abbruch-Knopf und „+1 Min" sind NICHT gedrosselt: der
+     * eine ist der Notausgang der Flaeche, die anderen gelten einem Timer, den
+     * man laufen sieht. */
     let pressedWhileAsleep = false;
     btn.addEventListener('pointerdown', () => {
       pressedWhileAsleep = !wall.hasAttribute('data-wall-awake');
@@ -309,21 +340,40 @@ export function wireWallTimer(wall: HTMLElement | null | undefined, rerender: ()
 
   const value = wall.querySelector('.wall__timer-value');
   const running = wall.querySelector('.wall__timer[data-state="running"]');
+
+  wall.querySelector('#wall-timer-extend')?.addEventListener('click', () => {
+    // Nach einem Neuladen der Seite fehlt der Kontext; diese Geste holt ihn.
+    audioCtx = audioCtx ?? makeAudioContext();
+    extendWallTimer();
+    const { remainingMs } = readWallTimer();
+    // Kein rerender(): er naehme dem Knopf den Fokus, und oft folgt gleich der
+    // naechste Tipp.
+    if (value) value.textContent = formatWallTimer(remainingMs);
+    announce(t('dashboard.wallTimerStarted', { duration: formatWallTimer(remainingMs) }));
+  }, { signal });
+
   setRunningAttr(!!running);
-  if (!running || !value) return;
+  if (!value) return;
 
   // Der Sekundentakt schreibt NUR in den einen Textknoten. Ein rerender() je
   // Sekunde baute die halbe Seite neu und liesse den Screensaver nie zur Ruhe
   // kommen - der Zustandswechsel am Ende ist der einzige, der einen braucht.
   tick = setInterval(() => {
     const next = readWallTimer();
+    if (!running) {
+      // Quittiert oder neu gestartet in einem anderen Fenster dieses Geraets.
+      if (next.state !== 'done') { stopTick(); rerender(); return; }
+      secondsSinceChime += 1;
+      if (secondsSinceChime >= CHIME_REPEAT_SECONDS) ring();
+      return;
+    }
     if (next.state === 'running') {
       value.textContent = formatWallTimer(next.remainingMs);
       return;
     }
     stopTick();
     setRunningAttr(false);
-    chime(audioCtx);
+    ring();
     rerender();
     // Das Laeuten ist die Nachricht fuer den Flur, die Ansage die fuer den
     // Screenreader: die neu gebaute Anzeige selbst spricht nicht (role timer).

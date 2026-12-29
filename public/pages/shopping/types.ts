@@ -97,6 +97,7 @@ export interface ShopModuleState {
   autocompleteTimeout: any;
   quickAddOpenIntent: boolean;
   quickAddCategoryChosen: boolean;
+  quickAddSettledName: string | null;
   itemSortables: { destroy(): void }[];
   SETTLE_PAUSE_MS_OVERRIDE: number | null;
   settleTimer: any;

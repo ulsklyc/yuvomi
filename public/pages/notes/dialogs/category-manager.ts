@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 // Der Kategorie-Verwalter (`<yuvomi-category-manager>`, unten) registriert
 // sich beim Import.
 import '/components/category-manager/index.ts';

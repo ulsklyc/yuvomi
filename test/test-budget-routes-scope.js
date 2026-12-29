@@ -514,3 +514,72 @@ test('#659 personal: der Budgetplan rechnet gegen das, was der Betrachter sieht'
     await app.close();
   }
 });
+
+// --- #3924: the start day of a series, for "End this series on..." -----------
+
+/**
+ * @param {{ baseUrl: string }} app
+ * @param {{ id: number | bigint, role: string }} as
+ * @param {string} method
+ * @param {string} path
+ * @param {Record<string, unknown>} [body]
+ */
+const send = async (app, as, method, path, body) => {
+  actor = as;
+  const res = await fetch(`${app.baseUrl}${path}`, {
+    method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+};
+/**
+ * @param {{ baseUrl: string }} app
+ * @param {{ id: number | bigint, role: string }} as
+ * @param {string} month
+ * @param {number} id
+ */
+const row = async (app, as, month, id) => (await send(app, as, 'GET', `/?month=${month}&scope=household`))
+  .body.data.find((/** @type {{ id: number }} */ e) => e.id === id);
+
+test('#3924: eine vorverlegte erste Buchung traegt den Starttag der Serie', async () => {
+  setMode('shared');
+  const app = await startApp();
+  try {
+    const as = { id: A, role: 'member' };
+    const { id } = (await send(app, as, 'POST', '/', { title: 'Rent #3924', amount: -10, date: '2090-01-05', is_recurring: true })).body.data;
+    assert.equal((await send(app, as, 'PUT', `/${id}`, { date: '2090-01-03' })).status, 200);
+
+    const listed = await row(app, as, '2090-01', id);
+    assert.equal(listed.date, '2090-01-03');
+    assert.equal(listed.series_start_date, '2090-01-05');
+    const found = (await send(app, as, 'GET', '/?q=Rent%20%233924')).body.data.find((/** @type {{ id: number }} */ e) => e.id === id);
+    assert.equal(found.series_start_date, '2090-01-05');
+
+    const tooEarly = await send(app, as, 'PUT', `/${id}/series`, { end_date: '2090-01-03' });
+    assert.equal(tooEarly.body.reason, 'series_end_before_start');
+    assert.equal((await send(app, as, 'PUT', `/${id}/series`, { end_date: listed.series_start_date })).status, 200);
+  } finally { await app.close(); }
+});
+
+test('#3924 personal: der Starttag folgt der ersten Buchung - fremd privat oder maskiert bleibt er weg', async () => {
+  setMode('personal');
+  const app = await startApp();
+  try {
+    const a = { id: A, role: 'member' };
+    const b = { id: B, role: 'member' };
+    for (const [visibility, month] of [['private', '2091-01'], ['shared_amount', '2092-01'], ['shared', '2093-01']]) {
+      const anchor = (await send(app, a, 'POST', '/', { title: visibility, amount: -10, date: `${month}-05`, is_recurring: true, visibility: 'shared' })).body.data.id;
+      const next = `${month.slice(0, 4)}-02`;
+      const occurrence = (await send(app, a, 'GET', `/?month=${next}`)).body.data.find((/** @type {{ recurrence_parent_id: number }} */ e) => e.recurrence_parent_id === anchor).id;
+      // Only the first entry changes; the occurrence stays shared and readable for B.
+      assert.equal((await send(app, a, 'PUT', `/${anchor}`, { visibility })).status, 200);
+      db.prepare(`UPDATE budget_entries SET visibility = 'shared' WHERE id = ?`).run(occurrence);
+
+      const seen = await row(app, b, next, occurrence);
+      assert.equal(seen.series_start_date ?? null, visibility === 'shared' ? `${month}-05` : null, visibility);
+      assert.equal((await row(app, a, next, occurrence)).series_start_date, `${month}-05`, `owner, ${visibility}`);
+      // The occurrence itself masked: it says nothing of its series, whatever the first entry shows.
+      db.prepare(`UPDATE budget_entries SET visibility = 'shared_amount' WHERE id = ?`).run(occurrence);
+      assert.equal((await row(app, b, next, occurrence)).series_start_date ?? null, null, `masked, ${visibility}`);
+    }
+  } finally { await app.close(); }
+});

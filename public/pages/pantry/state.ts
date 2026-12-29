@@ -91,6 +91,8 @@ export const pantryMod: PantryModuleState = {
   _search: null,
   /** Nur fuer Tests, gesetzt ueber __test (test-hooks.ts). */
   QUANTITY_DEBOUNCE_MS_OVERRIDE: null,
+  /** For tests only: how long a step given up may still land (stock.ts, LATE_LANDING_MS). */
+  LATE_LANDING_MS_OVERRIDE: null,
   /** Monotone Folgenummer, die überholte PATCH-Antworten erkennbar macht. */
   _quantitySeq: 0,
   /** Monotone Nummer je Ladevorgang, und wann ein Artikel zuletzt bestaetigt wurde. */

@@ -1,80 +1,39 @@
 /**
- * Modul: Test-Infrastruktur - Kaskaden-Guard fuer das `hidden`-Attribut (#1340).
- * Zweck: Ein Element, das der Code mit `hidden` ausblendet, bleibt sichtbar,
- *        sobald eine Autorenregel auf ihm `display` setzt. Das UA-Stylesheet
- *        traegt `[hidden] { display: none }` auf der untersten Ebene, und JEDE
- *        Autorenregel schlaegt es - `display: grid`, `flex`, `block`, gleich
- *        welche Spezifitaet. Dieser Guard verlangt fuer jedes solche Element eine
- *        `[hidden]`-Regel mit `display: none`, die es wieder herunterholt.
- * Ausfuehren: node --test test/test-hidden-cascade.js
+ * Modul: Test - was `hidden` traegt, ist weg (#1340), und der Andock-Slot des Routers bleibt stehen.
+ * Zweck: `hidden` ist im Browser nur `display: none` auf der untersten Ebene; JEDE Autorenregel mit
+ *        `display` schlaegt es. Das Element steht dann da und nimmt Eingaben an, obwohl der Code es
+ *        ausgeblendet hat - nichts wirft, nichts loggt (zuletzt PR #1257). reset.css holt es mit
+ *        EINER Regel zurueck (D13, R21).
+ * Ausfuehren: npm run test:hidden-cascade
  *
- * WARUM EIN TEST UND KEINE KONVENTION. Die Konvention steht in fuenf Kommentaren
- * (budget.css, category-manager.css, housekeeping.css, calendar.css,
- * inventory.css) und wurde trotzdem wieder und wieder gebrochen. Jedes Mal
- * erreichte das Symptom einen Menschen vor einem Test: ein Bedienelement, das
- * weg sein sollte, steht da und nimmt Eingaben an. Nichts wirft, nichts loggt,
- * das Attribut ist wirklich gesetzt - nur ein Screenshot widerspricht. Zuletzt
- * PR #1257: `<div class="inventory-form-row" id="inv-odometer-group" hidden>`
- * gegen `.inventory-form-row { display: grid }`, gefunden im Review, waehrend
- * test:frontend-audit, test:module-write-access und test:detail-view gruen waren.
+ * DAS URTEIL IST GERECHNET. Zu jedem Selektor, der irgendwo `display` setzt, wird das Element gebaut
+ * und mit `hidden` durch die Kaskade seines Blatts geschickt, alle At-Bedingungen zugleich erfuellt:
+ * auch eine Regel, die nur gedruckt oder in einem Container gilt, darf es nicht zeigen. Weil die
+ * globale Regel jedes Element meint, braucht es dafuer keine Liste der Elemente, die der Code ausblendet.
  *
- * DREI LESER, EIN URTEIL.
- *
- *   1. Welche Elemente werden ausgeblendet? Zwei Wege:
- *      - `hidden` im Markup (index.html und jedes String-/Template-Literal unter
- *        `public/`), auch bedingt als `${x ? '' : 'hidden'}`;
- *      - `X.hidden = ...` im JS. X wird zurueckverfolgt: `getElementById`,
- *        `querySelector(All)`, `closest`, `$`/`$$`, die Bindung, die AN DIESER
- *        STELLE gilt (nicht irgendeine gleichnamige in der Datei), for-of- und
- *        forEach-Parameter ueber eine Liste, `document.createElement` samt
- *        `className`/`id`/`classList.add`. Der gefundene Selektor wird im
- *        Markup-Index nachgeschlagen, damit das Element seine GANZE
- *        Klassenliste mitbringt: `#inv-odometer-group` allein trifft keine
- *        `.inventory-form-row`-Regel.
- *   2. Welche Regeln setzen `display` auf etwas anderes als `none`? Gelesen
- *      ueber `eachRule()` aus test/css-rules.js, nie ueber ein eigenes Regex.
- *   3. Welche `[hidden]`-Regeln mit `display: none` holen es zurueck?
- *
- * WAS NICHT AUFLOESBAR IST, WIRD GEZAEHLT, NICHT UEBERSPRUNGEN. Ein Parameter
- * einer Hilfsfunktion (`function show(el) { el.hidden = false }`) ist statisch
- * nicht zu verfolgen. Die Suite nennt jede solche Stelle als Diagnose und
- * haelt den Anteil der aufgeloesten Stellen ueber einer Schwelle: ein Leser,
- * der still die Haelfte seines Gegenstands verliert, ist genau die Bauart, die
- * dieses Ticket beschreibt.
- *
- * ZWEI LESER, DIE GLEICH ENG SIND, HEBEN SICH AUF (#1324). Deshalb hat jede
- * Seite ihren eigenen Reichweiten-Nachweis, und jeder Leser wird an
- * ERFUNDENER Eingabe geprueft, nicht nur am Baum. Ein Sammler, der nichts
- * liefert, sieht am echten Baum genauso aus wie ein Baum ohne Befund.
- *
- * BEKANNTE GRENZEN, festgenagelt statt verschwiegen:
- *   - Keine Spezifitaets- oder Reihenfolgepruefung. Der Guard verlangt, dass
- *     eine passende `[hidden]`-Regel EXISTIERT, nicht, dass sie gewinnt. Eine
- *     Rettung `.a[hidden]` (0,2,0) gegen `.x .y .a { display: flex }` (0,3,0)
- *     bestaende ihn, obwohl sie verliert.
- *   - Eine Rettung, die das Element beim Namen nennt (`.modal-panel
- *     .js-entry-field[hidden]`), zaehlt ohne Nachweis ihres Vorfahren. Eine
- *     Rettung OHNE Namen (`.tasks-toolbar [hidden]`) braucht dagegen den
- *     Nachweis, dass das Element unter diesem Vorfahren steht - sonst waere
- *     eine einzige solche Regel eine Generalabsolution fuer die ganze App.
- *   - Markup, das per `+` aus Stuecken zusammengesetzt wird
- *     (`'<fieldset' + (x ? ' hidden' : '') + '>'`), ist fuer den Markup-Leser
- *     kein Tag. Und eine ID, die eine Hilfsfunktion als Parameter einsetzt
- *     (`fabHtml(id)` in utils/fab.ts), laesst sich nicht mit der ID an der
- *     Aufrufstelle verbinden - deshalb haengt kein `.page-fab`-Element an
- *     diesem Guard. `.page-fab[hidden]` haelt weiter test:budget-ui.
- *   - Inline-`style` und `style.display` aus JS bleiben aussen vor (#1340,
- *     "Out of scope"), ebenso `visibility` und `opacity`.
+ * DER ANDOCK-SLOT BLEIBT EINE BAUMREGEL. Wer `.page-toolbar__actions` ausblendet oder leert, nimmt den
+ * angedockten Neu-Knopf der Seite mit; das kann in jedem Handler jeder Seite geschehen, auch in einem
+ * Zustand, den kein Harness zeichnet. Dafuer liest die Suite `hidden` und `replaceChildren()` im Quelltext:
+ *   - `hidden` im Markup (index.html und jedes Literal unter `public/`), auch bedingt;
+ *   - `X.hidden = ...`, `X.replaceChildren(...)`: X wird zurueckverfolgt (Bindung an DIESER Stelle,
+ *     for-of und forEach, `createElement`, Selektoren) und im Markup-Index nachgeschlagen.
+ * Was nicht aufloesbar ist (ein Parameter einer Hilfsfunktion), nennt die Diagnose, und der Anteil der
+ * aufgeloesten Stellen bleibt ueber einer Schwelle. Jeder Leser wird auch an ERFUNDENER Eingabe geprueft:
+ * ein Sammler, der nichts liefert, sieht am echten Baum aus wie ein Baum ohne Befund (#1324).
+ * Grenze: Markup, das per `+` aus Stuecken entsteht, ist fuer den Markup-Leser kein Tag.
+ * An der gezeichneten Seite misst den Slot test-recipes-fab-dock.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
-import { eachRule } from './css-rules.js';
+import { parseHtml, stylesheet } from './css-cascade.js';
+import { builtFrom } from './css-motion.js';
+import { matchesComplex } from './fake-dom.js';
+import { SHELL_SHEETS, freshCss, live } from './drawn-app.js';
+import { withStage } from './overview-harness/stage.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources, appSourceAsJs } from './app-sources.js';
-import { routerSource } from './page-files.js';
-import { readFileSync } from './read-source.js';
 
 const STYLES = new URL('../public/styles/', import.meta.url);
 
@@ -633,63 +592,6 @@ function parseCompound(raw) {
   return c;
 }
 
-/** Die letzte `display`-Deklaration eines Regelrumpfs, oder null. */
-function lastDisplay(body) {
-  const decls = [...body.matchAll(/(?:^|;)\s*display\s*:\s*([^;]+)/g)];
-  if (!decls.length) return null;
-  const value = decls.at(-1)[1].trim();
-  return { display: value.replace(/!\s*important/i, '').trim().toLowerCase(), important: /!\s*important/i.test(value) };
-}
-
-/** Jede Regel mit `display`, je Einzelselektor, samt Subjekt und Vorfahren-Compounds. */
-function displayRules(css, file) {
-  const rules = [];
-  for (const rule of eachRule(css)) {
-    const decl = lastDisplay(rule.body);
-    if (!decl) continue;
-    for (const selector of topLevelSplit(rule.selector)) {
-      const parts = compoundsOf(selector);
-      rules.push({
-        file,
-        selector,
-        ...decl,
-        at: rule.at,
-        subject: parseCompound(parts.at(-1)),
-        ancestors: parts.slice(0, -1).map(parseCompound),
-      });
-    }
-  }
-  return rules;
-}
-
-/* ===========================================================================
- * Urteil
- * ======================================================================== */
-
-/**
- * VORFAHREN, DIE ERST ZUR LAUFZEIT ENTSTEHEN - die Ausnahmekarte.
- *
- * Eine Rettung ohne Namen (`.settings-page [hidden]`) braucht den Nachweis, dass
- * das Element unter ihrem Vorfahren steht. Der Markup-Leser findet ihn nur im
- * selben Literal. Wo der Vorfahr im JS entsteht und alles aus einem Verzeichnis
- * in ihn hinein rendert, steht er hier - je Eintrag mit Grund, und nur, wenn der
- * Grund fuer JEDE Datei des Musters gilt. Ein Eintrag, der das nicht tut, ist
- * eine Generalabsolution und gehoert geloescht.
- */
-// Leer seit D13 (Critique R21): `.settings-page` stand hier, solange
-// `.settings-page [hidden] { display: none !important }` die Settings-Flaeche
-// rettete ("settings/shell.js setzt `page.className = 'settings-page'`, und
-// jedes Blatt unter settings/ rendert in diese Shell"). Die globale Regel in
-// reset.css hat sie ersetzt, und ohne Rettungsregel traegt der Eintrag nichts.
-const RUNTIME_ANCESTORS = new Map();
-
-/** Zustaende, die ein Element mit `display: none` nie haben kann. */
-const UNREACHABLE_STATES = new Set(['hover', 'focus', 'focus-visible', 'focus-within', 'active']);
-
-const carriesHidden = (c) => c.attrs.includes('hidden');
-const excludesHidden = (c) => c.pseudos.some((p) => p.name === 'not' && /\[\s*hidden\s*\]/.test(p.args ?? ''));
-const namesElement = (c) => c.classes.length > 0 || c.ids.length > 0;
-
 /** Trifft ein Compound ein Element? Unbekanntes am Element zaehlt als Treffer. */
 function compoundMatches(c, el, { strictTag = false } = {}) {
   if (c.classes.some((x) => !el.classes.includes(x))) return false;
@@ -710,81 +612,8 @@ function compoundMatches(c, el, { strictTag = false } = {}) {
   return true;
 }
 
-/** Steht das Element nachweislich unter einem Vorfahren, der auf `c` passt? */
-function underAncestor(c, el, runtimeAncestors) {
-  if (el.ancestors?.some((a) => compoundMatches(c, a, { strictTag: true }))) return true;
-  const runtime = runtimeAncestors.get(c.raw);
-  return Boolean(runtime && el.file && runtime.files.test(el.file));
-}
-
-/** Trifft die Regel das Element - mit Namen direkt, ohne Namen nur unter nachgewiesenem Vorfahren? */
-function ruleHits(rule, el, runtimeAncestors) {
-  return namesElement(rule.subject)
-    ? compoundMatches(rule.subject, el)
-    : compoundMatches(rule.subject, el, { strictTag: true }) && rule.ancestors.every((a) => underAncestor(a, el, runtimeAncestors));
-}
-
-/**
- * Regeln, die `display` auf etwas anderes als `none` setzen und das Element
- * treffen. Nennt das Subjekt eine Klasse oder ID des Elements, zaehlen seine
- * Vorfahren nicht - lieber ein Fehlalarm als ein blinder Fleck. Nennt es keine
- * (`.x span`, `yuvomi-datepicker`), muessen die Vorfahren nachgewiesen sein,
- * sonst traefe `.x span` jedes versteckte `<span>` der App.
- */
-function offendersFor(el, rules, runtimeAncestors = RUNTIME_ANCESTORS) {
-  return rules.filter((r) => r.display !== 'none'
-    && !carriesHidden(r.subject) && !excludesHidden(r.subject) && !r.subject.pseudoElement
-    && !r.subject.pseudos.some((p) => UNREACHABLE_STATES.has(p.name))
-    && ruleHits(r, el, runtimeAncestors));
-}
-
-/**
- * `[hidden]`-Regeln mit `display: none`, die das Element zurueckholen. Mit Namen
- * im Subjekt genuegt der Name; ohne Namen (`.tasks-toolbar [hidden]`) muss der
- * Vorfahr nachgewiesen sein.
- */
-function rescuesFor(el, rules, runtimeAncestors = RUNTIME_ANCESTORS) {
-  return rules.filter((r) => r.display === 'none' && carriesHidden(r.subject) && ruleHits(r, el, runtimeAncestors));
-}
-
 const describe = (el) => `${el.tag ?? '?'}${el.id ? `#${el.id}` : ''}${el.classes.map((c) => `.${c}`).join('')}`;
 const elementKey = (el) => `${el.file}:${el.line ?? ''}|${describe(el)}`;
-
-/**
- * Ein Befund als Text, fuer jemanden, der diese Kaskade nie getroffen hat.
- *
- * DER RAT IST TEIL DES GUARDS. Fuer den Andock-Slot des Routers (`dockSlot`)
- * waere die uebliche Paarung genau der falsche Fix: `.page-toolbar__actions[hidden]`
- * haette den dort angedockten "Neues Rezept"-Knopf versteckt (Review zu #1347).
- * Dort lautet der Rat deshalb, den Slot gar nicht auszublenden.
- */
-function report({ el, sites, offenders }, { dockSlot = null } = {}) {
-  const setters = [...new Set(offenders.map((o) => `${o.file}: \`${o.selector} { display: ${o.display}${o.important ? ' !important' : ''} }\``))];
-  const pairing = [...new Set(offenders.map((o) => `\`${o.subject.raw}[hidden] { display: none; }\``))];
-  const origin = el.origin === 'markup' || el.origin === 'createElement' ? ` (${el.file}:${el.line})` : '';
-  const advice = dockSlot && el.classes.includes(dockSlot)
-    ? `KEINE [hidden]-Regel fuer .${dockSlot}: in diesen Slot dockt der Router den FAB, eine Rettungsregel `
-      + 'versteckte ihn mit. Den eigenen Inhalt in einen eigenen Container IM Slot legen und nur den schalten.'
-    : `es fehlt eine [hidden]-Regel mit display: none, die dieses Element trifft - etwa ${pairing.join(' oder ')}`;
-  return `${describe(el)}${origin}\n`
-    + `      ausgeblendet: ${sites.join(', ')}\n`
-    + `      setzt display: ${setters.join(' | ')}\n`
-    + `      ${advice}`;
-}
-
-/** Jedes ausgeblendete Element, das eine Regel sichtbar haelt und keine zurueckholt. */
-function findings(elements, rules) {
-  const byElement = new Map();
-  for (const { el, site } of elements) {
-    const offenders = offendersFor(el, rules);
-    if (!offenders.length || rescuesFor(el, rules).length) continue;
-    const key = elementKey(el);
-    if (!byElement.has(key)) byElement.set(key, { el, sites: [], offenders });
-    const entry = byElement.get(key);
-    if (!entry.sites.includes(site)) entry.sites.push(site);
-  }
-  return [...byElement.values()];
-}
 
 /* ===========================================================================
  * Der Baum
@@ -897,11 +726,7 @@ function collectTree() {
     }
   }
 
-  const rules = readdirSync(STYLES)
-    .filter((f) => f.endsWith('.css'))
-    .flatMap((f) => displayRules(readFileSync(new URL(f, STYLES), 'utf8'), f));
-
-  return { elements, unresolved, writes, rules, index, cleared };
+  return { elements, unresolved, writes, index, cleared };
 }
 
 /* ===========================================================================
@@ -922,16 +747,9 @@ function collectTree() {
  * erste Rettungsregel dieser Suite fuer die Klasse hat ihn versteckt. Mit
  * gespiegelten Rezepten nahm `replaceChildren()` ihn mit, schon auf main.
  *
- * Die Klasse liest der Guard aus dockFabIntoToolbar() selbst, nicht aus einer
- * Konstante: waehlt der Router seinen Slot anders, schuetzt der Guard den neuen.
+ * Dass der Router WIRKLICH diesen Knoten waehlt, misst der Fall mit dem echten `adoptPageFab()` unten.
  */
-function dockSlotClass(routerSrc) {
-  const src = withoutCommentsKeepingLines(routerSrc);
-  const start = src.indexOf('function dockFabIntoToolbar(');
-  if (start < 0) return null;
-  const body = src.slice(start, closingBracket(src, src.indexOf('{', start)) + 1);
-  return /\bslot\s*=\s*[^;]*querySelector\(\s*(['"])\.([\w-]+)\1\s*\)/.exec(body)?.[2] ?? null;
-}
+const DOCK_SLOT = 'page-toolbar__actions';
 
 /* ===========================================================================
  * Leser an erfundener Eingabe
@@ -1091,249 +909,124 @@ test('Markup reader: lit-html static `hidden` and `?hidden=` bindings, never `?a
   assert.deepEqual(pick('zz-lit-item').ancestors.map((/** @type {{ classes: string[] }} */ a) => a.classes), [['zz-lit-shell']]);
 });
 
-test('broken TS hidden cascade and lit-html `?hidden=` both produce findings until rescued', () => {
-  const tsSrc = [
-    'function view(root: HTMLElement, closed: boolean) {',
-    '  const tpl = html`<div class="zz-ts-row" data-role="zz-ts-row"></div>',
-    '    <section class="zz-lit-grid" ?hidden=${closed}></section>`;',
-    '  (root.querySelector(\'[data-role="zz-ts-row"]\') as HTMLElement).hidden = true;',
-    '  return tpl;',
-    '}',
-  ].join('\n');
-  const src = stripTypeScriptTypes(tsSrc, { mode: 'strip' });
-  const index = markupNodes(src, 'zz.ts');
-  const elements = index.filter((n) => n.hidden).map((el) => ({ el, site: `zz.ts:${el.line}` }));
-  for (const w of hiddenWrites(src)) {
-    for (const target of targetsOf(w.expr, src, w.index) ?? []) {
-      if (!('selector' in target)) continue;
-      const subject = parseCompound(compoundsOf(target.selector.trim()).at(-1) ?? '');
-      for (const el of index.filter((n) => n.attrs != null && compoundMatches(subject, n, { strictTag: true }))) {
-        elements.push({ el, site: `zz.ts:${lineCounter(src)(w.index)}` });
-      }
-    }
-  }
-  const css = '.zz-ts-row { display: grid; } .zz-lit-grid { display: flex; }';
-  const broken = findings(elements, displayRules(css, 'zz.css'));
-  assert.deepEqual(broken.map((f) => describe(f.el)).sort(), ['div.zz-ts-row', 'section.zz-lit-grid']);
-  const rescued = findings(elements, displayRules(`${css} [hidden] { display: none !important; }`, 'zz.css'));
-  assert.deepEqual(rescued, []);
-});
-
-test('CSS-Leser: display je Einzelselektor, Subjekt und Vorfahren getrennt', () => {
-  const css = '/* .zz-kommentar { display: flex } */\n'
-    + '.zz-a, .zz-wrap > .zz-b { display: grid; }\n'
-    + '@media (min-width: 40rem) { .zz-c { display: flex !important; } }\n'
-    + '.zz-d[hidden] { display: none; }\n'
-    + '.zz-e:not([hidden]) { display: flex; }\n';
-  const rules = displayRules(css, 'zz.css');
-  assert.deepEqual(rules.map((r) => [r.selector, r.display, r.important]), [
-    ['.zz-a', 'grid', false],
-    ['.zz-wrap > .zz-b', 'grid', false],
-    ['.zz-c', 'flex', true],
-    ['.zz-d[hidden]', 'none', false],
-    ['.zz-e:not([hidden])', 'flex', false],
-  ]);
-  assert.deepEqual(rules[1].subject.classes, ['zz-b']);
-  assert.deepEqual(rules[1].ancestors.map((a) => a.classes), [['zz-wrap']]);
-  assert.deepEqual(rules[2].at, ['@media (min-width: 40rem)'], 'die Regel im At-Block wird gesehen');
-});
-
-test('Slot-Leser: die Klasse kommt aus dockFabIntoToolbar(), nicht aus einer Konstante', () => {
-  const router = [
-    '// function dockFabIntoToolbar(fab) { const slot = main.querySelector(\'.zz-kommentar\'); }',
-    'function other() { const slot = main.querySelector(\'.zz-fremd\'); }',
-    'function dockFabIntoToolbar(fab) {',
-    '  /* `.page-fab` bleibt */',
-    "  const slot = main?.querySelector('.zz-slot');",
-    '  slot.appendChild(fab);',
-    '}',
-  ].join('\n');
-  assert.equal(dockSlotClass(router), 'zz-slot');
-  assert.equal(dockSlotClass('function dockFabIntoToolbar(fab) { return false; }'), null);
-});
-
 /* ===========================================================================
- * Urteil an erfundener Eingabe
+ * Das Urteil
  * ======================================================================== */
 
-/** Ein Mini-Baum aus erfundenem Markup und CSS, durch dieselben Leser. */
-function judgeInvented(markup, css) {
-  const nodes = markupNodes(`const t = \`${markup}\`;`, 'zz.js');
-  return findings(nodes.filter((n) => n.hidden).map((el) => ({ el, site: `zz.js:${el.line}` })), displayRules(css, 'zz.css'));
+/** Ein Selektor eines Pseudo-Elements: das hat kein `hidden`. */
+const isPart = (/** @type {string} */ selector) => /::|:(?:before|after)\b/.test(selector);
+/** Die eine Regel in reset.css. */
+const GLOBAL = '[hidden]:not([hidden="until-found"])';
+
+/**
+ * Jedes Blatt in seiner Kaskade, auf die Regeln verengt, die `display` setzen, und jede At-Bedingung erfuellt.
+ * @returns {Generator<{ file: string, css: any, rules: any[] }>} `rules`: die eigenen des Blatts
+ */
+function* displayCascades() {
+  for (const file of readdirSync(STYLES).filter((f) => f.endsWith('.css'))) {
+    const css = freshCss(SHELL_SHEETS.includes(file) ? '' : file);
+    const own = stylesheet(`../public/styles/${file}`).rules;
+    const keys = new Set(own.map((r) => `${r.selector}|${r.body}|${r.at}`));
+    const rules = css.rules.filter((r) => keys.has(`${r.selector}|${r.body}|${r.at}`));
+    css.rules.splice(0, Infinity, ...css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => d.prop === 'display')));
+    for (const rule of css.rules) rule.at = [];
+    yield { file, css, rules: rules.filter((r) => css.rules.includes(r)) };
+  }
 }
 
-test('der Zustand von PR #1257 wird mit Element, Selektor und fehlender Regel benannt', () => {
-  const found = judgeInvented(
-    '<form class="zz-form"><div class="inventory-form-row" id="inv-odometer-group" hidden><input id="inv-odometer"></div></form>',
-    '.inventory-form-row { display: grid; grid-template-columns: 1fr 1fr; }',
-  );
-  assert.equal(found.length, 1);
-  const message = report(found[0]);
-  assert.match(message, /div#inv-odometer-group\.inventory-form-row/, 'welches Element');
-  assert.match(message, /zz\.css: `\.inventory-form-row \{ display: grid \}`/, 'welcher Selektor display setzt');
-  assert.match(message, /`\.inventory-form-row\[hidden\] \{ display: none; \}`/, 'welche Regel fehlt');
+test('was `hidden` traegt, ist weg - gleich welche Regel ihm ein display gibt', () => {
+  const shown = new Set();
+  const unbuilt = new Set();
+  let asked = 0;
+  for (const { file, css, rules } of displayCascades()) {
+    for (const selector of new Set(rules.filter((r) => r.decls.some((/** @type {any} */ d) => d.prop === 'display' && !['none', 'revert-layer'].includes(d.value))).flatMap((r) => r.selectors))) {
+      if (isPart(selector)) continue;
+      const { el, states } = builtFrom(selector);
+      // `:has()` baut builtFrom() nicht nach: hier gilt es, und unter `:not()` nicht.
+      const state = (/** @type {any} */ node, /** @type {string} */ name) => (name === 'has' ? !selector.includes(':not(:has(') : Boolean(states.get(node)?.has(name)));
+      const display = () => css.value(el, 'display', { state });
+      if (display() == null) { unbuilt.add(selector); continue; }
+      asked += 1;
+      el.setAttribute('hidden', '');
+      if (display() !== 'none') shown.add(`${file}: ${selector} zeigt ein ausgeblendetes Element als ${display()}`);
+    }
+  }
+  assert.ok(asked > 1000, `Reichweite: nur ${asked} Selektoren gefragt`);
+  assert.deepEqual([...unbuilt], [], 'Reichweite: diese Selektoren treffen das Element nicht, das builtFrom() zu ihnen baut');
+  assert.deepEqual([...shown], [], 'gegen `display: none !important` aus reset.css gewinnt nur ein anderes !important');
 });
 
-test('fuer den Andock-Slot raet die Meldung vom [hidden]-Fix ab, statt ihn vorzuschlagen', () => {
-  const [finding] = judgeInvented('<div class="page-toolbar__actions" id="zz-filter" hidden></div>',
-    '.page-toolbar__actions { display: flex; }');
-  assert.ok(finding, 'der Slot mit hidden und display: flex ist ein Befund');
-  const message = report(finding, { dockSlot: 'page-toolbar__actions' });
-  assert.doesNotMatch(message, /\.page-toolbar__actions\[hidden\] \{ display: none; \}/,
-    'die Meldung schlaegt genau den Fix vor, der den angedockten FAB versteckt');
-  assert.match(message, /KEINE \[hidden\]-Regel fuer \.page-toolbar__actions/);
-  // Ohne Slot-Klasse bleibt es beim ueblichen Rat.
-  assert.match(report(finding), /\.page-toolbar__actions\[hidden\] \{ display: none; \}/);
+test('`hidden="until-found"` bleibt fuer die Seitensuche im Fluss (D13)', () => {
+  const css = freshCss();
+  const [found, gone] = parseHtml('<div><p hidden="until-found"></p><p hidden></p></div>').querySelectorAll('p');
+  assert.equal(css.value(gone, 'display'), 'none');
+  assert.notEqual(css.value(found, 'display'), 'none');
 });
 
-test('jede der drei Rettungsformen holt das Element zurueck', () => {
-  const markup = '<nav class="zz-toolbar"><button class="zz-btn" hidden></button></nav>'
-    + '<div class="zz-filters" hidden></div><div class="zz-field" id="zz-due" hidden></div>';
-  const css = '.zz-btn { display: inline-flex; } .zz-filters { display: flex; } .zz-field { display: flex; }';
-  assert.equal(judgeInvented(markup, css).length, 3, 'ohne Rettung: drei Befunde');
-  assert.deepEqual(judgeInvented(markup, `${css} .zz-toolbar [hidden] { display: none !important; }`
-    + ' .zz-filters[hidden] { display: none; } #zz-due[hidden] { display: none; }'), []);
-});
-
-test('eine Rettung ohne Namen gilt nur unter ihrem Vorfahren', () => {
-  const markup = '<div class="zz-elsewhere"><div class="zz-row" hidden></div></div>';
-  const css = '.zz-row { display: grid; } .zz-toolbar [hidden] { display: none !important; }';
-  assert.equal(judgeInvented(markup, css).length, 1, 'ein fremder Vorfahr rettet nicht');
-});
-
-test('was nicht ueberstimmt, ist kein Befund', () => {
-  const markup = '<p class="zz-a" hidden></p><p class="zz-b" hidden></p><p class="zz-c" hidden></p><p class="zz-d" hidden></p>';
-  const css = '.zz-a:not([hidden]) { display: flex; } .zz-b:hover { display: flex; } .zz-c::before { display: block; }'
-    + ' .zz-d { color: red; } .zz-e { display: flex; }';
-  assert.deepEqual(judgeInvented(markup, css), []);
-});
-
-test('eine Regel ohne Namen im Subjekt trifft nur unter nachgewiesenem Vorfahren', () => {
-  const inside = judgeInvented('<div class="zz-amounts"><span hidden></span></div>', '.zz-amounts span { display: block; }');
-  assert.equal(inside.length, 1, '`.zz-amounts span` haelt ein verstecktes span darin sichtbar');
-  const outside = judgeInvented('<div class="zz-other"><span hidden></span></div>', '.zz-amounts span { display: block; }');
-  assert.deepEqual(outside, [], 'ausserhalb trifft sie nicht');
+/* KEINE DOPPELTE RETTUNG (R21 S9a). Seit der globalen Regel war jede
+ * `.x[hidden] { display: none }` eines Modulblatts doppelt - 55 Stueck, und
+ * jede neue Klasse lud zur 56. ein. Doppelt ist eine Regel, die ihr Element
+ * nur trifft, solange es `hidden` traegt, und ihm nichts als `display: none` gibt. */
+test('keine Modulregel wiederholt die globale [hidden]-Regel (R21 S9a)', () => {
+  const repeated = new Set();
+  let global = 0;
+  for (const { file, rules } of displayCascades()) {
+    for (const rule of rules) {
+      if (rule.selector.trim() === GLOBAL) { global += 1; continue; }
+      if (!rule.decls.every((/** @type {any} */ d) => d.prop === 'display' && d.value === 'none')) continue;
+      const onlyHidden = rule.selectors.every((/** @type {string} */ selector) => {
+        const { el, states } = builtFrom(selector);
+        const hits = () => matchesComplex(selector, el, /** @type {any} */ (live(states)));
+        if (isPart(selector) || !el.hasAttribute('hidden') || !hits()) return false;
+        el.removeAttribute('hidden');
+        return !hits();
+      });
+      if (onlyHidden) repeated.add(`${file}: ${rule.selector.trim()}`);
+    }
+  }
+  assert.equal(global, 1, 'Reichweite: die globale Regel steht genau einmal da');
+  assert.deepEqual([...repeated], [], 'reset.css blendet jedes [hidden] aus - die Regel ist doppelt');
 });
 
 /* ===========================================================================
- * Der Baum
+ * Der Andock-Slot
  * ======================================================================== */
 
-// Erst im Test gebaut, nicht beim Laden der Datei: ein Sammler, der wirft,
-// soll die Baum-Tests rot machen - nicht die ganze Datei mitsamt den Tests an
-// erfundener Eingabe, die genau sagen wuerden, welcher Leser bricht.
-let cachedTree;
-const theTree = () => (cachedTree ??= collectTree());
-
-test('jedes ausgeblendete Element, das eine Regel sichtbar haelt, hat eine [hidden]-Regel', () => {
-  const tree = theTree();
-  const dockSlot = dockSlotClass(routerSource());
-  const lines = findings(tree.elements, tree.rules).map((f) => report(f, { dockSlot }));
-  assert.deepEqual(
-    lines, [],
-    'Diese Elemente blendet der Code mit `hidden` aus, eine Autorenregel setzt aber `display` '
-    + 'und schlaegt damit das UA-`[hidden] { display: none }` - sie bleiben sichtbar und bedienbar:\n  '
-    + lines.join('\n  '),
-  );
+test('der Router dockt den Neu-Knopf in den Slot, den die Baumregel unten schuetzt', async () => {
+  const { adoptPageFab } = await import('../public/shell/router/fab-dock.ts');
+  await withStage({ width: 1280 }, ({ doc }) => {
+    doc.body.insertAdjacentHTML('beforeend', `<div id="fab-layer"></div><main id="main-content"><header class="page-toolbar"><div class="page-toolbar__title"></div>
+      <div class="${DOCK_SLOT}"></div></header><button class="page-fab" aria-label="Neu" data-dock-label="Neu"></button></main>`);
+    adoptPageFab();
+    assert.equal(doc.querySelector('.page-fab')?.parentElement?.className, DOCK_SLOT);
+  });
 });
 
-/* EINE REGEL FUER ALLE (D13, Critique R21). reset.css holt jedes `[hidden]`
- * mit `display: none !important` zurueck - ausser `hidden="until-found"`, das
- * fuer die Seitensuche im Fluss bleibt. Gegen `!important` gewinnt nur ein
- * anderes `!important`: deshalb darf keine Regel ein `display` ungleich `none`
- * mit `!important` setzen, sonst stuende ihr Element trotz `hidden` da. */
-test('die globale [hidden]-Regel steht in reset.css, und kein display mit !important schlaegt sie (D13)', () => {
-  const reset = readFileSync(new URL('reset.css', STYLES), 'utf8');
-  const global = displayRules(reset, 'reset.css').filter((r) => r.selector.trim() === '[hidden]:not([hidden="until-found"])');
-  assert.equal(global.length, 1, 'reset.css: `[hidden]:not([hidden="until-found"]) { display: none !important }` fehlt');
-  assert.equal(global[0].display, 'none');
-  assert.equal(global[0].important, true, 'ohne !important schlaegt jede Klasse mit display die Regel');
-  assert.deepEqual(global[0].at, [], 'auf der Basisebene, nicht in einer Media-Query');
+test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', (t) => {
+  const tree = collectTree();
 
-  const beats = theTree().rules.filter((r) => r.important && r.display !== 'none')
-    .map((r) => `${r.file}: \`${r.selector} { display: ${r.display} !important }\``);
-  assert.deepEqual(beats, [], 'ein display mit !important hielte ein ausgeblendetes Element sichtbar');
-});
-
-/* KEINE DOPPELTE RETTUNG (R21 S9a). Seit der globalen Regel in reset.css war
- * jede `.x[hidden] { display: none }` eines Modulblatts doppelt - 55 Stueck,
- * und jede neue Klasse lud zur 56. ein, als waere sie noetig. Sie sind
- * entfernt; eine Regel, deren Subjekt nur `[hidden]` traegt und die nur
- * `display: none` setzt, steht nirgends ausser der globalen. */
-test('keine Modulregel wiederholt die globale [hidden]-Regel (R21 S9a)', () => {
-  const doppelt = [];
-  for (const file of readdirSync(STYLES).filter((f) => f.endsWith('.css'))) {
-    for (const rule of eachRule(readFileSync(new URL(file, STYLES), 'utf8'))) {
-      if (rule.selector.trim() === '[hidden]:not([hidden="until-found"])') continue;
-      const parts = rule.selector.split(/,(?![^(]*\))/).map((x) => x.trim());
-      const decls = rule.body.split(';').map((d) => d.trim()).filter(Boolean);
-      if (!decls.length || !decls.every((d) => /^display\s*:\s*none$/.test(d))) continue;
-      if (parts.every((p) => /\[hidden\](?::[\w-]+(?:\([^)]*\))?)*$/.test(p))) doppelt.push(`${file}: ${rule.selector.trim()}`);
-    }
-  }
-  assert.deepEqual(doppelt, [], 'reset.css blendet jedes [hidden] aus - die Regel ist doppelt');
-});
-
-test('Reichweite: der Sammler findet ausgeblendete Elemente und die Regeln, die sie ueberstimmen', (t) => {
-  // REICHWEITE VOR DEM URTEIL. Die Liste oben ist leer, sobald der Baum sauber
-  // ist - und genauso leer, wenn ein Leser nichts mehr liefert. Diese Schwellen
-  // unterscheiden die beiden Faelle. Die gemessenen Werte stehen in der
-  // Diagnose jedes Laufs; die Schwellen liegen darunter, damit ein Umbau nicht
-  // rot wird, und hoch genug, dass ein halbierter Leser es wird.
-  const tree = theTree();
+  // REICHWEITE VOR DEM URTEIL. Die Liste unten ist leer, wenn der Baum sauber
+  // ist - und genauso leer, wenn ein Leser nichts mehr liefert. Die Schwellen
+  // liegen unter den gemessenen Werten der Diagnose, damit ein Umbau nicht rot
+  // wird, und hoch genug, dass ein halbierter Leser es wird.
   const unique = new Set(tree.elements.map(({ el }) => elementKey(el)));
-  const contested = new Set(tree.elements.filter(({ el }) => offendersFor(el, tree.rules).length).map(({ el }) => elementKey(el)));
   const share = (tree.writes - tree.unresolved.length) / tree.writes;
-
-  t.diagnostic(`${unique.size} ausgeblendete Elemente, ${contested.size} davon mit einer display-Regel, `
-    + `${tree.writes} Schreibstellen \`.hidden =\`, ${tree.unresolved.length} davon nicht aufloesbar`);
+  t.diagnostic(`${unique.size} ausgeblendete Elemente, ${tree.writes} Schreibstellen \`.hidden =\`, ${tree.unresolved.length} davon nicht aufloesbar`);
   for (const site of tree.unresolved) t.diagnostic(`nicht aufloesbar: ${site}`);
-
   assert.ok(unique.size >= 150, `Nur ${unique.size} ausgeblendete Elemente gefunden - der Sammler greift nicht mehr`);
-  assert.ok(contested.size >= 60,
-    `Nur ${contested.size} ausgeblendete Elemente mit einer display-Regel - der CSS-Leser oder die Aufloesung greift nicht mehr`);
-  assert.ok(share >= 0.6,
-    `Nur ${Math.round(share * 100)} % der \`.hidden =\`-Stellen aufgeloest - die Rueckverfolgung greift nicht mehr`);
-});
-
-test('der Andock-Slot des Routers wird nie ausgeblendet und nie geleert', () => {
-  const slot = dockSlotClass(routerSource());
-  assert.ok(slot, "dockFabIntoToolbar() in shell/router/fab-dock.ts waehlt seinen Slot nicht mehr ueber querySelector('.<klasse>') "
-    + '- der Guard weiss nicht mehr, welchen Knoten er schuetzt');
-  const tree = theTree();
-
-  // Reichweite: ohne Slot-Knoten im Index und ohne aufgeloeste replaceChildren-
-  // Stellen waere die leere Liste unten ein Befund ueber nichts.
-  const slots = tree.index.filter((n) => n.classes.includes(slot));
-  assert.ok(slots.length >= 5, `Nur ${slots.length} Knoten mit .${slot} im Baum - der Markup-Leser greift nicht mehr`);
+  assert.ok(share >= 0.6, `Nur ${Math.round(share * 100)} % der \`.hidden =\`-Stellen aufgeloest - die Rueckverfolgung greift nicht mehr`);
+  const slots = tree.index.filter((n) => n.classes.includes(DOCK_SLOT));
+  assert.ok(slots.length >= 5, `Nur ${slots.length} Knoten mit .${DOCK_SLOT} im Baum - der Markup-Leser greift nicht mehr`);
   assert.ok(tree.cleared.length >= 100,
     `Nur ${tree.cleared.length} aufgeloeste replaceChildren-Ziele - die Rueckverfolgung greift nicht mehr`);
 
   const hits = (list, what) => [...new Set(list
-    .filter(({ el }) => el.classes.includes(slot))
+    .filter(({ el }) => el.classes.includes(DOCK_SLOT))
     .map(({ el, site }) => `${describe(el)} (${el.file}:${el.line}) ${what}: ${site}`))];
   const found = [...hits(tree.elements, 'ausgeblendet'), ...hits(tree.cleared, 'geleert')];
   assert.deepEqual(found, [],
-    `In .${slot} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). `
+    `In .${DOCK_SLOT} dockt der Router auf dem Desktop den FAB an (dockFabIntoToolbar in shell/router/fab-dock.ts). `
     + 'Ausgeblendet verschwindet die Primaeraktion der Seite mit, geleert fliegt sie aus dem DOM. '
     + 'Eigenen Inhalt in einen eigenen Container IM Slot legen und nur den schalten '
     + `(wie #recipes-source-filter in recipes.js):\n  ${found.join('\n  ')}`);
-});
-
-test('Reichweite: jede Ausnahme in RUNTIME_ANCESTORS traegt noch', () => {
-  // Ein Eintrag, ohne den kein einziges Element anders beurteilt wuerde, ist
-  // toter Text - und toter Text in einer Ausnahmekarte wird beim naechsten Mal
-  // ungeprueft abgeschrieben. Gefragt wird deshalb nicht, ob das Dateimuster
-  // IRGENDETWAS trifft, sondern ob ohne den Eintrag ein Element seine letzte
-  // Rettung verloere.
-  const tree = theTree();
-  for (const ancestor of RUNTIME_ANCESTORS.keys()) {
-    const without = new Map(RUNTIME_ANCESTORS);
-    without.delete(ancestor);
-    const carried = tree.elements.filter(({ el }) => offendersFor(el, tree.rules).length
-      && rescuesFor(el, tree.rules).length
-      && !rescuesFor(el, tree.rules, without).length);
-    assert.ok(carried.length > 0,
-      `${ancestor} steht in RUNTIME_ANCESTORS, aber ohne den Eintrag verloere kein Element seine Rettung - loeschen`);
-  }
 });

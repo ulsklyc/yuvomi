@@ -222,6 +222,12 @@ test('shopping: the page, the category manager, the kitchen transfers and the pa
   assertPassed(await call('PATCH', '/shopping/categories/reorder', { json: { order: ids.map(String) } }), 'category order, legacy text');
   assertPassed(await call('PUT', `/shopping/stores/${store.body.data.id}`, { json: { name: 'Markt Süd' } }), 'shop rename');
   assertPassed(await call('DELETE', `/shopping/stores/${store.body.data.id}`), 'shop removed');
+  const usual = await call('POST', '/shopping/usual-ingredients', { json: { name: 'Salz' } });
+  assertPassed(usual, 'usual ingredient create');
+  assertPassed(await call('GET', '/shopping/usual-ingredients'), 'usual ingredient list');
+  assertPassed(await call('POST', `/shopping/${list}/import-meal-plan`, { json: { from: '2026-01-05', to: '2026-01-11', preview: true, include: ['Salz'] } }), 'meal-plan import include');
+  assertPassed(await call('DELETE', `/shopping/usual-ingredients/${usual.body.data.id}`), 'usual ingredient remove');
+  assertRefused(await call('POST', '/shopping/usual-ingredients', { json: { name: 5 } }), 'body/name', 'type', 'usual ingredient name type');
 });
 
 test('documents: the upload dialog, the attachment component, the folder tree and the edit dialog pass', async () => {

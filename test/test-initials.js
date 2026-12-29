@@ -463,14 +463,14 @@ test('Kontozeile der Seitenleiste (router.ts)', () => {
 });
 
 test('Einstellungen: Familie und Rechte', async () => {
-  const family = await import('../public/settings/pages/admin-family.ts');
+  const family = await import('../public/settings/pages/admin-family/avatar.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
-  assertShows(family.__test.avatarHtml(user), '민수', 'Familie');
-  assertShows(permissions.memberChipHtml(user), '민수', 'Rechte');
-  assert.ok(SHOWS(family.__test.avatarHtml({}), '\\?'), 'Familie ohne Namen: ?');
-  assert.ok(SHOWS(permissions.memberChipHtml({ id: 2, display_name: '' }), '\\?'), 'Rechte ohne Namen: ?');
+  assertShows(markupOf(family.avatar(user, 'sm')), '민수', 'Familie');
+  assertShows(markupOf(permissions.memberChip(user)), '민수', 'Rechte');
+  assert.ok(SHOWS(markupOf(family.avatar({}, 'sm')), '\\?'), 'Familie ohne Namen: ?');
+  assert.ok(SHOWS(markupOf(permissions.memberChip({ id: 2, display_name: '' })), '\\?'), 'Rechte ohne Namen: ?');
 });
 
 test('Kalender: die Scheibe im Filterblatt', async () => {
@@ -681,7 +681,7 @@ test('der Haushalt gilt fuer JEDEN Aufruf des Helfers, und nur bis zum Abmelden'
 test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async () => {
   const ums = await import('../public/components/user-multi-select.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
-  const family = await import('../public/settings/pages/admin-family.ts');
+  const family = await import('../public/settings/pages/admin-family/avatar.ts');
   const permissions = await import('../public/settings/pages/admin-permissions.ts');
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { scheduleDoor: schedule } = await import('./schedule-door.js');
@@ -704,8 +704,8 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     'Stapel 22px': (name) => ums.renderAvatarStack([person(name)], { size: 22 }),
     Personenauswahl: (name) => ums.renderUserMultiSelect([person(name)], [], 'assignees', 'tasks.assignedTo'),
     'Siegel-Avatar': (name) => whoMark(person(name)),
-    'Einstellungen Familie': (name) => family.__test.avatarHtml(person(name)),
-    'Einstellungen Rechte': (name) => permissions.memberChipHtml(person(name)),
+    'Einstellungen Familie': (name) => markupOf(family.avatar(person(name), 'sm')),
+    'Einstellungen Rechte': (name) => markupOf(permissions.memberChip(person(name))),
     'Kalender Filterblatt': (name) => calendar.personFilterChipsHtml([person(name)]),
     'Dienstplan Spur': (name) => withState(schedule.scheduleState(), { users: [{ id: 5, display_name: name }] },
       () => schedule.overviewLaneHeader(5)),
@@ -882,4 +882,28 @@ test('R19: der Avatar-Stapel ueberlappt nicht, die Scheiben stehen mit 2px Luft'
   }
   const stack = read('styles/user-multi-select.css');
   assert.match(stack, /\.avatar-stack \{[^}]*gap:\s*var\(--space-0h\)/, '2px Luft als logische Luecke');
+});
+
+test('Avatar-Stapel und Personenauswahl: die Schrift liest sich auf jeder gewaehlten Farbe, und nur #RRGGBB kommt ins Markup', async () => {
+  const ums = await import('../public/components/user-multi-select.ts');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
+  const { token } = await import('./css-cascade.js');
+  const { AVATAR_FALLBACK_COLOR } = await import('../public/utils/color.ts');
+  const { renderFamilyWidget } = await import('../public/pages/dashboard/tiles/family.ts');
+  const { markupOf } = await import('./lit-markup.js');
+  for (const color of ['#FDE047', '#1E3A8A', '#34C759', '#808080', 'red;position:fixed', null]) {
+    const user = { id: 1, display_name: 'Ada', color, avatar_color: color };
+    for (const html of [ums.renderAvatarStack([user], { size: 28 }), ums.renderUserMultiSelect([user], [], 'assignees', 'tasks.assignedTo')]) {
+      const [, ground, ink] = /background-color:([^;"]+);color:([^;"]+)/.exec(String(html)) ?? [];
+      assert.equal(ground, /^#[0-9A-F]{6}$/.test(color ?? '') ? color : AVATAR_FALLBACK_COLOR, `${color}: der Grund`);
+      assert.ok(Number(contrastRatio(ink.startsWith('var(') ? token(ink.slice(4, -1)) : ink, ground)) >= 4.5, `${color}: ${ink} auf ${ground}`);
+    }
+  }
+  // Die Familie der Uebersicht setzt Grund und Schrift selbst.
+  for (const color of ['#FDE047', '#1E3A8A', '#34C759', null]) {
+    const html = markupOf(renderFamilyWidget([/** @type {any} */ ({ id: 1, display_name: 'Ada', avatar_color: color })], {}));
+    const [, ground, ink] = /class="family-widget-avatar"[^>]*background:([^;"]+);\s*color:([^;"]+)/.exec(html) ?? assert.fail(html);
+    assert.equal(ground, color ?? AVATAR_FALLBACK_COLOR);
+    assert.ok(Number(contrastRatio(ink.startsWith('var(') ? token(ink.slice(4, -1)) : ink, ground)) >= 4.5, `Familie: ${ink} auf ${ground}`);
+  }
 });

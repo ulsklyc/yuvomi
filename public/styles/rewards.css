@@ -29,9 +29,7 @@
 
 /* Die Tab-Reihe ist die Bar-Zeile des Kopfs (.page-toolbar__bar, layout.css,
  * Werkzeugzeilen-Regel 2026-08-27): volle Zeile unter dem Titel auf ALLEN
- * Viewports, nicht mehr nur in der kompakten Groessenklasse. Das fruehere
- * `margin-left: auto` (rechtsbuendig neben dem Titel) war Titelzeilen-Logik
- * und ist mit der eigenen Zeile entfallen. */
+ * Viewports. */
 .rewards-tabs {
   display: flex;
   gap: var(--space-1);
@@ -253,12 +251,10 @@
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
-/* `.rw-standing__rank` stand hier: die Platzziffer vor dem Namen, erster Inhalt
- * der Zeile und der einzige, aus dem keine Handlung folgt. In einem Haushalt
- * mit zwei Kindern heisst "2" dauerhaft "letzte" - ein Wettbewerbs-Scoreboard
- * in einer App, deren Positionierung "ein Zuhause" ist. Entschieden am
- * 2026-08-13: die Ziffer geht, die Naehe zur naechsten Praemie steht ohnehin
- * schon in derselben Zeile und ist handlungsfaehig. */
+/* KEINE PLATZZIFFER VOR DEM NAMEN (Entscheidung 2026-08-13): in einem Haushalt
+ * mit zwei Kindern heisst "2" dauerhaft "letzte", und aus ihr folgt keine
+ * Handlung. Die Naehe zur naechsten Praemie steht in derselben Zeile und ist
+ * handlungsfaehig. */
 .rw-standing__idtext { min-width: 0; display: flex; flex-direction: column; }
 .rw-standing__name {
   /* Schnitt und Titelregel (hoechstens zwei Zeilen) aus typography.css. */
@@ -343,17 +339,10 @@
   background: var(--color-surface-3);
   overflow: hidden;
 }
-/* EIN FÜLLSTAND TUT IN JEDEM MODUL DASSELBE - also trägt er die Stimme.
- *
- * Hier stand ein Verlauf aus dem Modulton, und er war der letzte chromatische
- * Verlauf auf Inhalt in der ganzen App (nachgezählt: alle übrigen
- * `linear-gradient` sind Schraffur, Modal-Griff oder Skeleton-Shimmer). Zwei
- * Regeln treffen ihn: chromatische Verläufe gehören nicht auf Inhalt, und ein
- * Balken beantwortet „wie weit", nicht „wo bin ich".
- *
- * v2.23.0 hat genau das für `.metric-card__progress` entschieden. Diese Zeile
- * ist ihr Geschwister und blieb stehen, weil damals nur dort gesucht wurde, wo
- * es aufgefallen war. */
+/* EIN FÜLLSTAND TUT IN JEDEM MODUL DASSELBE - also trägt er die Stimme, ohne
+ * Verlauf: chromatische Verläufe gehören nicht auf Inhalt, und ein Balken
+ * beantwortet „wie weit", nicht „wo bin ich". Dieselbe Antwort wie
+ * `.metric-card__progress`. */
 .rw-progress__fill {
   width: 100%;
   height: 100%;
@@ -494,29 +483,16 @@
  * an der Kante der getoenten Flaeche (Re-Kritik 2026-09-28, P1). Guard:
  * test/test-rewards-ui.js rechnet die Kaskade fuer die Klassenliste nach. */
 .rw-pending-list { list-style: none; margin: 0; padding: 0; }
-/* Randlose Karte wie jede andere: die getönte Fläche MIT getönter Kante war
- * dasselbe Muster, das Runde 1 in der Haushaltshilfe entfernt hat. Die Tönung
- * bleibt als Dringlichkeitssignal, die Kante geht - sie sagte nichts, was die
- * Fläche nicht schon sagt. */
+/* Randlose Karte wie jede andere: die Tönung ist das Dringlichkeitssignal, eine
+ * getönte Kante sagte nichts, was die Fläche nicht schon sagt. */
 
-/* DIE ALTE BEGRUENDUNG MASS GEGEN DIE FALSCHE FLAECHE.
- * Hier stand "16 %, nicht 8: gemessen 1.25:1 light / 1.29:1 dark" - beide Werte
- * gegen `--color-surface`, also gegen WEISS. Nachgemessen am Dokument ist die
- * Nachbarschaft dieser Karte gar keine weisse: ihr Geschwister `.rw-section`
- * ist transparent, sie sitzt direkt auf dem Seitengrund. Gegen den echten Grund
- * lag die 16-%-Mischung bei 1,11:1 hell und 1,64:1 dunkel - in zwei Themes zwei
- * verschiedene Dinge, und damit nach der Absenderband-Regel kein Kanal
- * (Critique 2026-08-13). Die alte Begruendung berief sich ausserdem auf "das
- * eine Toenungsrezept dieser Welt", eine Regel, die die Toenungsskala seit
- * Runde 9 abgeloest hat.
- *
- * ZWEI KORREKTUREN. Die Mischung nimmt jetzt den Grund, auf dem die Karte
- * WIRKLICH liegt (dieselbe Pro-Hintergrund-Regel, die das Siegel ueber
- * `--seal-base` fuehrt). Und die Stufe ist `--tint-wash`: 16 % ist die Stufe
- * des Elements, das SELBST das getoente Objekt ist (Chip, Badge, Icon-Well);
- * was fremden Inhalt untergreift - hier Avatar, Titel, Metazeile und zwei
- * Knoepfe - ist der Wash-Fall. Die Dringlichkeit traegt seit diesem Commit der
- * Zaehler im Kopf, die Flaeche ist nur noch der Traeger. */
+/* Die Mischung nimmt den Grund, auf dem die Karte WIRKLICH liegt: ihr
+ * Geschwister `.rw-section` ist transparent, sie sitzt direkt auf dem
+ * Seitengrund, nicht auf `--color-surface`. Die Stufe ist `--tint-wash`: 16 %
+ * ist die Stufe des Elements, das SELBST das getoente Objekt ist (Chip, Badge,
+ * Icon-Well); was fremden Inhalt untergreift - hier Avatar, Titel, Metazeile
+ * und zwei Knoepfe - ist der Wash-Fall. Die Dringlichkeit traegt der Zaehler im
+ * Kopf, die Flaeche ist nur der Traeger. */
 .rw-pending-panel {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-lg);
@@ -634,9 +610,7 @@
    -------------------------------------------------------- */
 /* Die Personenzeile ist `personChipsHtml` auf `.page-chip-row` (Critique R24
  * G2-Quer-P2-1): sie scrollt erst bei Ueberlauf. Die Chips selbst sind
- * `.filter-chip filter-chip--sm` (filter-chip.css) - hier stand bis zur
- * Re-Critique 2026-09-28 ein eigener `.rw-chip` mit 31px Hoehe und ohne
- * Zustand fuer den Screenreader. */
+ * `.filter-chip filter-chip--sm` (filter-chip.css). */
 .rw-chips { min-inline-size: 0; }
 
 /* Verlaufsliste: Traeger und Zeile kommen aus list-row.css (`.row-carrier` +
@@ -771,12 +745,8 @@
   .rw-pending__actions { gap: var(--space-3); }
 }
 
-/* Der Kopf trug hier `flex-direction: column`, die Leiste ihr eigenes
- * Scroll-Rezept und ihre Tabs ein `flex: 1 1 0`. Alle drei sind mit der
- * Shell-Regel entfallen (layout.css, „Tab-Leiste im Modulkopf"). Das
- * Schrumpfenlassen der Tabs war eine MODUL-Lösung für ein SHELL-Problem: sie
- * hat Belohnungen zufällig vor dem Überlauf bewahrt, der die Haushaltshilfe mit
- * derselben Bauart traf. */
+/* Zeilenrichtung des Kopfes und das Scrollen der Leiste kommen von der Shell
+ * (layout.css, „Tab-Leiste im Modulkopf"); hier steht dazu keine eigene Regel. */
 
 @media (max-width: 639px) {
   .rewards-content__inner { gap: var(--space-6); padding-top: var(--space-4); }

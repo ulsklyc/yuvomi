@@ -284,6 +284,26 @@
                 <div class="list-row__actions pantry-product__actions">
                   <div class="pantry-row__cart-slot">
                   </div>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.pantry.rice" class="popover-menu__trigger row-action row-action--more" popovertarget="pantry-product-menu-1" title="Weitere Aktionen für golden.pantry.rice" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="pantry-product-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-product" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Produkt bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-product" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
               <ul class="pantry-batches" hidden id="pantry-batches-p1">
@@ -908,8 +928,12 @@
             <section class="cat-group" data-group>
               <ul class="cat-list">
                 <li class="cat-row" data-key="1">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="archive">
-                  </i>
+                  <button aria-label="Symbol für Vorratsschrank wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Vorratsschrank wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="archive">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Vorratsschrank
                   </button>
@@ -955,8 +979,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="2">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="refrigerator">
-                  </i>
+                  <button aria-label="Symbol für Kühlschrank wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Kühlschrank wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="refrigerator">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Kühlschrank
                   </button>
@@ -1002,8 +1030,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="3">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="snowflake">
-                  </i>
+                  <button aria-label="Symbol für Gefrierschrank wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Gefrierschrank wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="snowflake">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Gefrierschrank
                   </button>
@@ -1049,8 +1081,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="4">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="warehouse">
-                  </i>
+                  <button aria-label="Symbol für Keller wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Keller wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="warehouse">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Keller
                   </button>
@@ -1096,8 +1132,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="5">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="package">
-                  </i>
+                  <button aria-label="Symbol für Sonstiges wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Sonstiges wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="package">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Sonstiges
                   </button>
@@ -1144,6 +1184,12 @@
                 </li>
               </ul>
               <form autocomplete="off" class="cat-add-form" data-group novalidate>
+                <button aria-label="Symbol für den neuen Eintrag wählen" class="btn btn--ghost btn--icon cat-row__icon-button" data-action="add-icon" title="Symbol für den neuen Eintrag wählen" type="button">
+                  <span data-icon-slot>
+                    <i aria-hidden="true" class="icon-md" data-lucide="package">
+                    </i>
+                  </span>
+                </button>
                 <input :value aria-label="Neuer Lagerort" class="form-input" maxlength="60" placeholder="Neuer Lagerort" type="text">
                 <button class="btn btn--primary" type="submit">
                   Hinzufügen

@@ -16,12 +16,12 @@ import { getDisplayDeviceSettings } from './display-device-state.ts';
  * `setScreensaverIdleSeconds()` sets it again when the choice changes. The
  * component watches the attribute, so a new value applies without a reload.
  * `theme-init.js` repeats the storage key as a literal because it cannot
- * import; a guard in test-frontend-audit.js keeps the two in step.
+ * import; test-screensaver-idle.js keeps the two in step.
  */
 
 export const SCREENSAVER_IDLE_KEY = 'yuvomi-screensaver-idle';
 
-/** The choices offered, in seconds. */
+/** The choices offered, in seconds; the last one is "never" (0, #2590). */
 export const SCREENSAVER_IDLE_STEPS = DISPLAY_IDLE_STEPS;
 
 /** Unchanged from before the setting existed: five minutes. */
@@ -38,7 +38,9 @@ export const SCREENSAVER_IDLE_DEFAULT = 300;
  * @returns seconds
  */
 export function normalizeScreensaverIdle(value: unknown): number {
-  const seconds = Number(value);
+  // Only written-out digits: Number(null) and Number('') are 0, and that is
+  // "never" - a device that never chose would lose its screensaver.
+  const seconds = /^\d+$/.test(String(value)) ? Number(value) : NaN;
   return SCREENSAVER_IDLE_STEPS.includes(seconds) ? seconds : SCREENSAVER_IDLE_DEFAULT;
 }
 
@@ -96,14 +98,15 @@ export function syncScreensaverIdleFromStorage(event: StorageEvent): void {
 // --------------------------------------------------------
 //
 // Device-local for the same reason as the delay: the frame in the hallway wants
-// a clock and full-bleed photos, the kitchen tablet maybe neither. Both are
+// a clock and full-bleed photos, the kitchen tablet maybe neither. They are
 // read each time the screensaver opens, so a change applies at its next start
-// without a reload, and neither has to exist before the first render - there
+// without a reload, and none has to exist before the first render - there
 // is nothing to repeat in theme-init.js. As with the delay, the default is
 // stored as "no key".
 
 export const SCREENSAVER_CLOCK_KEY = 'yuvomi-screensaver-clock';
 export const SCREENSAVER_COVER_KEY = 'yuvomi-screensaver-cover';
+const SCREENSAVER_NIGHT_ONLY_KEY = 'yuvomi-screensaver-night-only';
 
 function readFlag(key: string): string | null {
   try {
@@ -144,5 +147,20 @@ export function isScreensaverCoverOn(): boolean {
 /** @param on @returns the value stored */
 export function setScreensaverCoverOn(on: boolean): boolean {
   writeFlag(SCREENSAVER_COVER_KEY, on ? '1' : null);
+  return Boolean(on);
+}
+
+/**
+ * Only during the night hours (#2590) - off unless chosen here. Outside them the
+ * idle timer starts nothing; a start by hand works at any hour. Read each time
+ * the timer is due and at every photo change.
+ */
+export function isScreensaverNightOnly(): boolean {
+  return getDisplayDeviceSettings()?.night_only ?? (readFlag(SCREENSAVER_NIGHT_ONLY_KEY) === '1');
+}
+
+/** @param on @returns the value stored */
+export function setScreensaverNightOnly(on: boolean): boolean {
+  writeFlag(SCREENSAVER_NIGHT_ONLY_KEY, on ? '1' : null);
   return Boolean(on);
 }

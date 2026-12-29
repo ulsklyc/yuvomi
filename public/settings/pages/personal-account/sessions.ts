@@ -1,12 +1,12 @@
 /**
  * Module: account sheet, "sign out on other devices"
  * Purpose: the card that ends every other session of the own account (#1354, #1423).
- * Dependencies: lit-html, /api.js, /components/modal.js, ./common.ts.
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, ./common.ts.
  */
 import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { clearError, showError, type ApiFailure } from './common.ts';
 

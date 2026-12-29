@@ -15,10 +15,11 @@ import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
+import { searchingLedger } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
 import { categoryLabel, subcategoryLabel } from '../categories.ts';
-import { viewCurrency, accountName } from '../accounts.ts';
-import { formatAmount, isForecastMonth, amountByRole } from '../format.ts';
+import { accountName, sumText } from '../accounts.ts';
+import { formatAmount, isForecastMonth } from '../format.ts';
 import { responsibleFilterLabel } from '../responsible.ts';
 import { loadLedgerSearch } from '../data.ts';
 import { ledgerSort } from './ledger-tools.ts';
@@ -40,12 +41,32 @@ export async function runLedgerSearch(value: string | null | undefined): Promise
   if (await loadLedgerSearch(query)) paintLedger();
 }
 
-/** Nur die Liste und die Statuszeile neu - Kopf, Bilanz und Suchfeld bleiben stehen. */
+/**
+ * Hits come from every month, so the month's figures and its stepper step aside
+ * while they stand (#1505). Nothing is rebuilt, the search field stays.
+ */
+function syncSearchScope(panel: HTMLElement): void {
+  const searching = searchingLedger();
+  panel.querySelectorAll<HTMLElement>('.budget-overview__aside, .budget-subcategory-breakdown').forEach((el) => { el.hidden = searching; });
+  budgetHooks.syncPeriod!();
+}
+
+/**
+ * Nur die Liste, die Statuszeile und der Monatsbezug neu - Kopf und Suchfeld bleiben stehen.
+ * In one column the figures stand above the field; the panel scrolls with them, as far as it
+ * can. Last, because the length of the new list decides how far that is.
+ */
 function paintLedger(): void {
+  const panel = budgetMod._container?.querySelector<HTMLElement>('.budget-tab-panel--budget');
+  const field = panel?.querySelector('#budget-ledger-search');
+  const top = field?.getBoundingClientRect().top ?? 0;
+  if (panel) syncSearchScope(panel);
   const list = budgetMod._container?.querySelector('#budget-list');
   if (list) draw(list, renderEntries());
   const status = budgetMod._container?.querySelector('#budget-ledger-status');
   if (status) status.textContent = ledgerStatusText();
+  const moved = (field?.getBoundingClientRect().top ?? 0) - top;
+  if (panel && moved) panel.scrollTop += moved;
 }
 
 export function ledgerStatusText() {
@@ -64,10 +85,8 @@ export function ledgerStatusText() {
   if (!hasFilter) return '';
 
   const entries = visibleEntries();
-  const sum = entries.reduce((total, entry) => (
-    total + (entry.is_pending ? 0 : Number(entry.amount) || 0)
-  ), 0);
-  return t('budget.ledgerFilterSummary', { count: entries.length, sum: formatAmount(sum, viewCurrency()) });
+  const sum = sumText(entries.filter((entry) => !entry.is_pending), 'balance');
+  return t('budget.ledgerFilterSummary', { count: entries.length, sum });
 }
 
 const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
@@ -145,7 +164,7 @@ export function visibleEntries({ ignoreSubcategory = false }: { ignoreSubcategor
         (user) => user.id === state.responsibleFilterId
       );
 
-    const matchesCategory = !state.categoryFilter || budgetChartCategory(entry) === state.categoryFilter;
+    const matchesCategory = state.categoryFilter == null || budgetChartCategory(entry) === state.categoryFilter;
 
     const filter = state.subcategoryFilter;
     const matchesSubcategory = ignoreSubcategory
@@ -183,7 +202,8 @@ export function renderEntries(): Markup {
     // unter dem Satz ohnehin als Knopf steht.
     const ro = readOnly();
     return html`${foreign(emptyStateHTML({
-      icon: 'dollar-sign',
+      // Das Zeichen des Moduls, keine Waehrung: der Haushalt rechnet nicht immer in Dollar (#1689).
+      icon: 'wallet',
       title: t('budget.emptyTitle'),
       action: ro ? null : { tone: 'secondary', label: t('budget.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-budget' } },
     }))}`;
@@ -192,7 +212,7 @@ export function renderEntries(): Markup {
   const rows = sortLedger(visibleEntries(), ledgerSort()) as BudgetEntry[];
   if (!rows.length) {
     const activeFilters = [];
-    if (state.categoryFilter) {
+    if (state.categoryFilter != null) {
       activeFilters.push(categoryFilterLabel());
     }
     if (state.responsibleFilterId != null) {
@@ -249,16 +269,12 @@ function dayGroups(rows: BudgetEntry[], level: 3 | 4): Markup[] {
     days.get(entry.date)!.push(entry);
   }
   return [...days].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, entries]) => {
-    let income = 0;
-    let expenses = 0;
-    for (const entry of entries) {
-      if (entry.transfer_entry_id) continue;
-      if (entry.amount > 0) income += entry.amount;
-      else expenses += entry.amount;
-    }
+    const counted = entries.filter((entry) => !entry.transfer_entry_id);
+    const income = counted.filter((entry) => entry.amount > 0);
+    const expenses = counted.filter((entry) => !(entry.amount > 0));
     const { relative, full } = dayHeading(day);
     const title = relative || full;
-    const sum = (key: string, value: number) => html`<div class="budget-day-group__sum"><dt>${t(key)}</dt><dd>${amountByRole(value, 'total', { currency: viewCurrency() }).text}</dd></div>`;
+    const sum = (key: string, items: BudgetEntry[]) => html`<div class="budget-day-group__sum"><dt>${t(key)}</dt><dd>${sumText(items, 'total')}</dd></div>`;
     return html`
       <div class="budget-day-group" data-day="${day}">
         <div class="budget-day-group__head">

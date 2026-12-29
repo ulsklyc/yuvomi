@@ -9,7 +9,9 @@ import { html } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, btnLoading, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal } from '/components/modal/index.ts';
+import { btnLoading } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -261,7 +263,7 @@ export function openSourceModal(source: WasteSource) {
 async function keepSourceDialogForMissingType(err: unknown, panel: HTMLElement, source: WasteSource, mappingId: number) {
   if (!isSelectedTypeGone(err)) return false;
   showToast(errorSentence(err), 'danger');
-  await reloadAndRender();
+  await reloadAndRender({ warn: false });
   let fresh;
   try {
     fresh = (await api.get(`/waste/sources/${source.id}`)).data;

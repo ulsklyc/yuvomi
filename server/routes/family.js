@@ -8,6 +8,7 @@
 import express from 'express';
 import * as db from '../db.js';
 import { requireAdmin } from '../middleware/require-admin.js';
+import { memberDetailsFor } from '../services/member-details.js';
 import { validateRequest } from '../api/validate-request.ts';
 import {
   householdMemberSql, memberOrderProblem, memberOrderSql, memberPositionSql, writeMemberOrder,
@@ -15,8 +16,11 @@ import {
 
 const router = express.Router();
 
-/** Die Mitgliederliste, wie `GET /members` sie zeigt - in der Haushaltsreihenfolge. */
-function listMembers() {
+/**
+ * Die Mitgliederliste, wie `GET /members` sie zeigt - in der Haushaltsreihenfolge.
+ * @param {any} req
+ */
+function listMembers(req) {
   return db.get().prepare(`
     SELECT u.id,
            u.display_name,
@@ -35,12 +39,12 @@ function listMembers() {
     LEFT JOIN birthdays b ON b.family_user_id = u.id
     WHERE ${householdMemberSql('u')}
     ORDER BY ${memberOrderSql('u')}
-  `).all().map((row) => ({ ...row, birth_year_unknown: row.birth_year_unknown === 1 }));
+  `).all().map((row) => ({ ...row, birth_year_unknown: row.birth_year_unknown === 1 })).map(memberDetailsFor(req));
 }
 
 // An unexpected error goes to the central error handler (#2810).
 router.get('/members', validateRequest(), (req, res) => {
-  res.json({ data: listMembers() });
+  res.json({ data: listMembers(req) });
 });
 
 // --------------------------------------------------------
@@ -68,7 +72,7 @@ router.patch('/members/reorder', requireAdmin, validateRequest(), (req, res) => 
   const problem = memberOrderProblem(database, order);
   if (problem) return res.status(400).json({ error: problem.error, code: 400, reason: problem.reason });
   writeMemberOrder(database, order);
-  res.json({ data: listMembers() });
+  res.json({ data: listMembers(req) });
 });
 
 export default router;

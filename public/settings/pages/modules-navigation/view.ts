@@ -231,7 +231,6 @@ export function groupRows(rows: NavigationRow[], state: NavigationState): Markup
   const drawRow = (row: NavigationRow) => {
     const position = row.sortable ? { index: sortable.indexOf(row) + 1, total: sortable.length } : null;
     if (row.type === 'kitchen') return kitchenRow(row, position, state);
-    // Drittanbieter-Zeilen erreichen Mitglieder nie: /modules?admin=1 wird für sie nicht abgefragt.
     return row.type === 'third-party' ? thirdPartyRow(row, position) : builtInRow(row, position, state);
   };
   return html`${repeat(rows, (row) => row.orderId, drawRow)}`;

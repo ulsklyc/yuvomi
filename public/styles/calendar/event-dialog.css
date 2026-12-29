@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Termin-Dialog: EIN Takt fuer alle Felder (Critique 2026-09-24, P2).
  *
@@ -58,12 +58,32 @@
   gap: var(--space-3) var(--space-2);
 }
 
+/* The message stands behind its field, also between date and time: the time
+ * still fills its place beside the date instead of the next line. */
+.cal-when.form-field--error {
+  grid-auto-flow: row dense;
+}
+
 .cal-when__label {
   margin-bottom: 0;
 }
 
 .cal-when--dates > yuvomi-datepicker {
   grid-column: span 2;
+}
+
+/* Larger text (#2886) on a phone: date and time do not fit beside each
+ * other, the time goes under its date. */
+@media (max-width: 639px) {
+  html[data-large-text] .cal-when:not(.cal-when--dates) {
+    grid-template-columns: max-content minmax(0, 1fr);
+    /* The cell beside a time stays empty: with an error, `dense` put "To" there. */
+    grid-auto-flow: row;
+  }
+
+  html[data-large-text] .cal-when:not(.cal-when--dates) > yuvomi-datepicker[type="time"] {
+    grid-column: 2;
+  }
 }
 
 .event-icon-picker {
@@ -247,16 +267,13 @@
     margin-bottom: var(--space-1);
   }
 
-  /* Hier stand `padding: var(--space-2)` - 8px rundum statt der 8/12 der
-   * geteilten Zeile, "weil links die Farbkante steht". Die Farbkante haengt
-   * aber am Text (`.agenda-event__body`), nicht an der Zeile, und mit 8px stand
-   * die Agenda als einzige Liste neben Einkauf, Vorrat und Kontakten auf einem
-   * eigenen Einzug (R22, D8). Die Zeile traegt jetzt die Polsterung von
-   * `.list-row`; die `min-height` kommt ebenfalls von dort. */
+  /* Keine eigene Polsterung der Zeile: sie traegt die von `.list-row`, samt
+   * `min-height` (R22, D8). Die Farbkante haengt am Text
+   * (`.agenda-event__body`), nicht an der Zeile, und braucht keinen eigenen
+   * Einzug. */
 
-  /* Hier stand `flex-wrap: wrap` - die Erlaubnis, aus der die zweizeilige
-   * Metazeile wurde. Der Abstand bleibt schmaler als auf dem Desktop, das
-   * Umbrechen nicht (Begründung an der Basisregel oben). */
+  /* Umbrechen darf die Metazeile auch hier nicht (Begründung an der
+   * Basisregel oben); der kleinere Zeilenabstand wirkt nur, falls sie es tut. */
   .agenda-event__meta {
     gap: var(--space-1) var(--space-2);
   }
@@ -294,9 +311,13 @@
    feststeht - im offenen Dialog kann sie sich noch aendern. */
 .color-swatch--inherit {
   background: var(--color-surface-2);
-  border-color: var(--color-border);
   display: grid;
   place-items: center;
+}
+
+/* The ring of the chosen swatch is the shared one (`.color-swatch--active`, layout/modal.css). */
+.color-swatch--inherit:not(.color-swatch--active) {
+  border-color: var(--color-border);
 }
 
 .color-swatch--inherit::after {

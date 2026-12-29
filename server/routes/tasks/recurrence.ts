@@ -14,17 +14,12 @@ import {
   queueTodoDeletion,
   recurrenceFollowupTarget,
   handOverForeignSeries,
+  holdsForeignMaster,
   takeBackForeignSeries,
 } from '../../services/caldav-todo-outbound.js';
 import { taskReader, taskRowVisible } from '../../authorize/index.ts';
-import {
-  daysBetweenDateKeys,
-  hasExplicitZone,
-  householdTimeZone,
-  localToUTCPrecise,
-  shiftDateKey,
-  utcToWall,
-} from '../../utils/timezone.js';
+import { daysBetweenDateKeys, householdTimeZone, todayKey } from '../../utils/timezone.js';
+import { countsFromCompletion, currentTurn, shiftRemindAt } from '../../services/routines.ts';
 import { loadTags, setTags } from '../../utils/task-tags.js';
 import {
   todayInHouseholdZone,
@@ -197,18 +192,71 @@ function isFollowupSubtasksTouched(followup: any) {
   return false;
 }
 
+/** What spawnRecurrenceFollowup() copies as it is: a difference is somebody's edit. */
+const HOUSEHOLD_FIELDS = ['category', 'points', 'visibility', 'countdown', 'locked', 'is_routine'];
+/** Copied as well, but the app that leads a foreign series writes these too. */
+const CONTENT_FIELDS = ['title', 'description', 'priority', 'due_time', 'is_recurring', 'recurrence_rule',
+  'recurrence_from_completion', 'rotation_mode'];
+
+/**
+ * The task a follow-up was copied from, with what the follow-up got from it. Taken
+ * before the request changes the task: the edit form saves and reopens in one go.
+ */
+export function followupSource(task: any) {
+  const rotation = pickRotationTarget(db.get(), task);
+  return { ...task, people: rotation ? [rotation.userId] : assignedTo(task.id), tags: loadTags(db.get(), task.id) };
+}
+
+const assignedTo = (taskId: any): number[] => db.get()
+  .prepare('SELECT user_id FROM task_assignments WHERE task_id = ?').all(taskId).map((row: any) => row.user_id);
+const sameSet = (a: any[], b: any[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+/**
+ * The days the follow-up was created with; the day of completion is the day it was created.
+ * A routine whose turn has passed since has moved on by itself (#1713), which is nobody's edit.
+ */
+function hasOwnDates(followup: any, source: any) {
+  const first = nextDueAfterCompletion({
+    anchorDate: source.due_date,
+    rule: source.recurrence_rule,
+    completedOn: todayKey(db.get(), followup.created_at),
+    fromCompletion: countsFromCompletion(source),
+  });
+  const due = source.is_routine && first ? currentTurn(first, source.recurrence_rule, todayKey(db.get())) : first;
+  return followup.due_date !== due || followup.start_date !== shiftedStartDate(source.start_date, source.due_date, due);
+}
+
+/**
+ * Did somebody work on the follow-up? Whether the caller sees it is no question
+ * here: a rotation hands an untouched one to somebody else as well.
+ */
+function isFollowupEdited(followup: any, source: any) {
+  const differs = (field: string) => (followup[field] || null) !== (source[field] || null);
+  if (HOUSEHOLD_FIELDS.some(differs) || !sameSet(assignedTo(followup.id), source.people)) return true;
+  if (['task_comments', 'task_documents'].some((table) =>
+    db.get().prepare(`SELECT 1 FROM ${table} WHERE task_id = ? LIMIT 1`).get(followup.id))) return true;
+  // The object of the other app goes back with what it carries (takeBackForeignSeries).
+  if (holdsForeignMaster(db.get(), followup)) return false;
+  return CONTENT_FIELDS.some(differs) || hasOwnDates(followup, source)
+    || !sameSet(loadTags(db.get(), followup.id), source.tags);
+}
+
 /**
  * Nimmt die Folgeinstanz zurück, wenn ein Abhaken rückgängig gemacht wird (#650).
  * Nur unangetastete Instanzen verschwinden: hat jemand sie selbst erledigt (und
  * damit die Serie weitergeschrieben) oder ihr Unteraufgaben gegeben/erledigt/bearbeitet, steckt dort
  * Arbeit, die ein Klick auf die Vorgängerin nicht wegwerfen darf.
+ * Dasselbe gilt fuer eine, die jemand umgeschrieben, gesperrt oder fuer andere
+ * geschlossen hat (`isFollowupEdited`).
+ * `source`: die Vorgaengerin vor dieser Anfrage (`followupSource`).
  * Rückgabe: Anzahl vorgemerkter CalDAV-Löschungen.
  */
-export function discardRecurrenceFollowup(taskId: any) {
+export function discardRecurrenceFollowup(taskId: any, source: any) {
   const followup = recurrenceFollowupOf(taskId);
   if (!followup || followup.status !== 'open') return 0;
 
   if (isFollowupSubtasksTouched(followup) || recurrenceFollowupOf(followup.id)) return 0;
+  if (isFollowupEdited(followup, source)) return 0;
 
   // Haelt die Folgeinstanz den Master einer fremden Serie (#2506), geht er an
   // die wieder geoeffnete Zeile zurueck, statt geloescht zu werden: er ist das
@@ -294,8 +342,8 @@ function returnMirroredSubtasks(originId: any, followupId: any) {
  * auch ohne Fälligkeitsdatum weiter, und dann fehlt der Bezugspunkt, an dem ein
  * Vorlauf gemessen wäre.
  */
-function shiftedStartDate(startDate: string | null, dueDate: string | null, nextDue: string) {
-  if (!startDate || !dueDate) return null;
+function shiftedStartDate(startDate: string | null, dueDate: string | null, nextDue: string | null) {
+  if (!startDate || !dueDate || !nextDue) return null;
   const lead = Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
   if (!Number.isFinite(lead)) return null;
   return new Date(Date.parse(`${nextDue}T00:00:00Z`) - lead).toISOString().slice(0, 10);
@@ -329,11 +377,8 @@ function carryTaskReminders(fromId: number | bigint, toId: number | bigint, from
     VALUES ('task', ?, ?, ?)
   `);
   for (const row of rows) {
-    const stored = String(row.remind_at);
-    const wall = utcToWall(hasExplicitZone(stored) ? stored : `${stored}Z`, tz);
-    if (!wall) continue;
-    const at = localToUTCPrecise(`${shiftDateKey(wall.date, days)}T${wall.time}`, tz);
-    insert.run(toId, at.slice(0, 19), row.created_by);
+    const at = shiftRemindAt(String(row.remind_at), days, tz);
+    if (at) insert.run(toId, at, row.created_by);
   }
 }
 
@@ -371,7 +416,7 @@ export function spawnRecurrenceFollowup(task: any) {
     anchorDate: task.due_date,
     rule: task.recurrence_rule,
     completedOn,
-    fromCompletion: !!task.recurrence_from_completion,
+    fromCompletion: countsFromCompletion(task),
   });
   if (!nextDate) return false;
 
@@ -406,8 +451,8 @@ export function spawnRecurrenceFollowup(task: any) {
       INSERT INTO tasks (title, description, category, priority, status,
         start_date, due_date, due_time, assigned_to, created_by, is_recurring, recurrence_rule,
         points, visibility, recurrence_from_completion, countdown, locked, recurrence_origin_id,
-        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order)
-      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order, is_routine)
+      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       task.title, task.description, task.category, task.priority,
       shiftedStartDate(task.start_date, task.due_date, nextDate),
@@ -442,7 +487,9 @@ export function spawnRecurrenceFollowup(task: any) {
       // #1646): sonst fiele eine Aufgabe, die jemand an eine Stelle der Liste
       // gesetzt hat, bei jedem Abhaken ans Ende. Gerade die wiederkehrenden
       // Aufgaben sind die, die man ordnet.
-      task.sort_order ?? null
+      task.sort_order ?? null,
+      // A routine stays one from turn to turn (#1713).
+      task.is_routine ? 1 : 0
     );
     // Rotation: das neue Vorkommen traegt genau den einen Empfaenger, nicht die
     // kopierte Alt-Zuordnung - und der Zeiger wandert mit, damit round_robin

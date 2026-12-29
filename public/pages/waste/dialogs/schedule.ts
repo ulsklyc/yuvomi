@@ -11,7 +11,9 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { btnLoading, reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -284,13 +286,14 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
 
       panel.querySelector('#wsm-save')!.addEventListener('click', async () => {
         const kindValue = kindSelect.value;
-        const anchor = panel.querySelector<HTMLInputElement>('#wsm-anchor')!.value;
+        const anchor = anchorInput.value;
         const validUntil = panel.querySelector<HTMLInputElement>('#wsm-valid-until')!.value || null;
         const interval = Number(panel.querySelector<HTMLInputElement>('#wsm-interval')!.value) || 1;
         const active = panel.querySelector<HTMLInputElement>('#wsm-active')?.checked ?? true;
 
         const typeSelect = panel.querySelector<HTMLSelectElement>('#wsm-type');
         if (typeSelect && !typeSelect.value) { typeSelect.focus(); return; }
+        if (reportFieldErrors([!anchor && [anchorInput, t('waste.errorScheduleAnchorRequired')]])) return;
         const typeId = typeSelect ? Number(typeSelect.value) : type!.id;
         const body: Record<string, unknown> & { type_id: number; weekdays?: string | string[]; month_day?: number } = { type_id: typeId, recurrence_kind: kindValue, anchor_date: anchor, interval, valid_until: validUntil, active };
         if (kindValue === 'weekly') {
@@ -304,6 +307,7 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
           body.month_day = lastDay ? -1 : Number(panel.querySelector<HTMLInputElement>('#wsm-month-day')!.value);
         }
 
+        const stopLoading = btnLoading(panel.querySelector<HTMLButtonElement>('#wsm-save')!);
         const modalContext = captureModalContext();
         try {
           if (isEdit) await api.put(`/waste/schedules/${schedule!.id}`, body);
@@ -313,6 +317,7 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
           refocusAfterRender();
           showToast(scheduleSavedSentence(typeById(body.type_id)?.name), 'success');
         } catch (err) {
+          stopLoading();
           if (await keepDialogForMissingType(err, typeSelect)) return;
           // Dieselbe Absage vom Server (z. B. eine aeltere Seite): ans Feld.
           if ((err as ApiErrorLike)?.data?.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly') {

@@ -89,6 +89,40 @@ export function deriveFlag(value: number | string | null | undefined, refLow: nu
   return null;
 }
 
+/** Where a value stands to its reference range, as shares (0 to 1) of the bar. */
+export interface ReferencePosition {
+  from: number;
+  to: number;
+  point: number;
+}
+
+/* The point keeps its whole circle inside the bar. */
+const POINT_EDGE = 0.04;
+
+/**
+ * The reference range takes the same place in every bar, whatever its numbers, so
+ * the rows of a report read against each other: the middle half with two limits,
+ * everything up to three quarters with only an upper one, everything from one
+ * quarter with only a lower one. A value far outside stays at the edge; its number
+ * stands next to the bar.
+ *
+ * @returns null without a value, without a limit, or with limits that span nothing.
+ */
+export function referencePosition(value: number | string | null | undefined, refLow: number | string | null | undefined, refHigh: number | string | null | undefined): ReferencePosition | null {
+  const v = toFiniteOrNull(value);
+  const low = toFiniteOrNull(refLow);
+  const high = toFiniteOrNull(refHigh);
+  if (v === null) return null;
+  const at = (share: number) => Math.min(1 - POINT_EDGE, Math.max(POINT_EDGE, share));
+  if (low !== null && high !== null) {
+    return high > low ? { from: 0.25, to: 0.75, point: at(0.25 + ((v - low) / (high - low)) / 2) } : null;
+  }
+  // One limit has no width of its own: the scale starts at zero.
+  if (high !== null) return high > 0 ? { from: 0, to: 0.75, point: at((v / high) * 0.75) } : null;
+  if (low !== null) return low > 0 ? { from: 0.25, to: 1, point: at((v / low) * 0.25) } : null;
+  return null;
+}
+
 /**
  * Kennzahlen eines Befunds: Anzahl Analyten + Anzahl Auffälligkeiten.
  * Auffällig = flag gesetzt und ungleich 'normal' (also 'low' oder 'high').
