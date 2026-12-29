@@ -198,6 +198,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Persian dates match the calendar grid** (#4129). Month names, years and day labels now
+  follow the Gregorian dates in the input fields, with Persian names and digits.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
