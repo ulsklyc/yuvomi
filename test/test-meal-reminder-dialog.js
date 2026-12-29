@@ -100,7 +100,9 @@ test('a due meal reminder opens the meal, and is silent with the meal plan off',
 // would be stored an hour later (#4153).
 test('an untouched reminder in the repeated hour of autumn keeps its moment', async () => {
   const { withMeals, mealRow, settle } = await import('./meals-harness.js');
-  const { parseTimeInput } = await import('/i18n.js');
+  /** The browser path: the loader of the suite answers it. @type {string} */
+  const I18N = '/i18n.js';
+  const { parseTimeInput } = await import(I18N);
   const day = '2026-10-25';
   const meal = mealRow({ id: 16, date: day, meal_type: 'dinner', has_reminder: true });
   /** @type {string[]} */

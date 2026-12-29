@@ -287,8 +287,8 @@ export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue 
   const stored = state.modal?.initialReminder;
   const converted = enabled && !dateInvalid && !timeInvalid ? mealReminderToUtc(date, time) : null;
   // The repeated hour of autumn shows the same time twice. Reading the fields
-  // back always lands on the later one, so a stored reminder at the earlier one
-  // would be rewritten an hour later when nobody touched the fields (#4153).
+  // back can pick the other occurrence, so a stored reminder would be rewritten
+  // to the other hour when nobody touched the fields (#4153).
   const storedWall = mealReminderWallParts(stored?.remind_at);
   const remindAt = storedWall && storedWall.date === date && storedWall.time === time
     ? stored!.remind_at
