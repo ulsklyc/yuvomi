@@ -1294,7 +1294,8 @@ test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und ein
   // Wer eine andere Farbe braucht, setzt `--focus-ring-color` um (Gefahr, FAB, Konto), nicht den Ring.
   // `prefers-contrast` hebt die Breite: ein woertlich geschriebener Ring gleicht dem Token nur ohne diese Vorgabe.
   const CONTRAST = { ...WIDE, media: { ...WIDE.media, 'prefers-contrast': 'more' } };
-  const width = appCss().resolve('var(--focus-ring-width)', elementOf('<html><body></body></html>', 'body'), { env: CONTRAST });
+  const more = (/** @type {string} */ name) => String(appCss().resolve(`var(--focus-ring-${name})`, elementOf('<html><body></body></html>', 'body'), { env: CONTRAST }));
+  const [width, ...offsetsMore] = [more('width'), len(more('offset')), len(more('offset-inset'))];
   assert.notEqual(width, token('--focus-ring-width'), 'Reichweite: hoher Kontrast hebt die Breite');
   const plain = `${token('--focus-ring-width')} solid ${token('--focus-ring-color')}`;
   const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
@@ -1323,10 +1324,12 @@ test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und ein
         // Nur wo eine Regel die Ringfarbe umsetzt oder der Ring abweicht, fragt der Fall das Element selbst (teuer).
         const asks = outline === plain && !recolors(el, state) ? plain : `${token('--focus-ring-width')} solid ${css.resolve('var(--focus-ring-color)', el, { env: WIDE, state })}`;
         if (outline !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${outline} statt ${asks}`);
-        const more = read('outline', CONTRAST) ?? '';
-        if (!more.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} bleibt bei hohem Kontrast ${more}`);
-        const offset = read('outline-offset');
-        if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+        const strong = read('outline', CONTRAST) ?? '';
+        if (!strong.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} bleibt bei hohem Kontrast ${strong}`);
+        for (const [env, allowed] of /** @type {[Env, number[]][]} */ ([[WIDE, offsets], [CONTRAST, offsetsMore]])) {
+          const offset = read('outline-offset', env);
+          if (offset != null && !allowed.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}${env === CONTRAST ? ' bei hohem Kontrast' : ''}`);
+        }
       }
     }
   }
