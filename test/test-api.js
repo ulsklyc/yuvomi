@@ -871,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   ['paperless_personal_token_required', 'components/paperless-folders.ts'],
   ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
-  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
+  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'], ['ai_connect_not_allowed', 'pages/connect/model.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
   ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],

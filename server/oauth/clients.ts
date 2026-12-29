@@ -36,6 +36,31 @@ export function isAllowedRedirectUri(uri: unknown): uri is string {
   return url.protocol === 'https:' || isLoopbackUri(uri);
 }
 
+const MAX_SHOWN_NAME = 120;
+
+/** What a person is shown about an app, taken when it asks and stored with the request. */
+export type ShownApp = {
+  /** What the app calls itself. */
+  name: string;
+  /** Where its own description lies; `null` for one an administrator registered. */
+  host: string | null;
+};
+
+/** An app that identifies itself by the address of a description instead of a row here. */
+export const describesItself = (clientId: string): boolean => clientId.toLowerCase().startsWith('https://');
+
+/** A name for the screen has no control, direction or invisible characters. */
+export function shownApp(clientId: string, name: unknown): ShownApp {
+  const host = describesItself(clientId) ? new URL(clientId).host : null;
+  const clean = String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, MAX_SHOWN_NAME);
+  return { name: clean || (host ?? clientId), host };
+}
+
+/** Is there a registered app of this id that is not revoked? */
+export function isRegistered(database: OAuthDatabase, clientId: string): boolean {
+  return Boolean(database.prepare('SELECT 1 FROM oauth_clients WHERE client_id = ? AND revoked_at IS NULL').get(clientId));
+}
+
 export type NewClient = {
   name: string;
   redirectUris: string[];

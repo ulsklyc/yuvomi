@@ -6,6 +6,8 @@
  *        2. Apps an administrator registered: the hash is not a secret, the
  *           refresh token stays the same, a revoked app is refused.
  *        3. Fetching such a document: nothing inside, nothing over the limit.
+ *        4. What the person saw is what is stored, and an error of such an app
+ *           is shown here, never sent to an address its document names (#4189).
  *        No test touches the network: names and addresses come from
  *        helpers/fake-net.js, the documents from a TLS server on this machine,
  *        and everything between is the real connection.
@@ -16,14 +18,12 @@ import { test, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import https from 'node:https';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import http from 'node:http';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
-import tls from 'node:tls';
 import zlib from 'node:zlib';
-import { installFakeNet } from './helpers/fake-net.js';
+import { PUBLIC, startInternet } from './helpers/oauth-internet.js';
 import { tempDir } from './tmp-dir.js';
 import { freshTestDbPath } from './tmp-db.js';
 
@@ -37,7 +37,7 @@ const { createOAuthServer } = await import('../server/oauth/http.ts');
 const { createClient, listClients, revokeClient } = await import('../server/oauth/clients.ts');
 const { createFailureMemory, fetchDocument, MAX_DOCUMENT_BYTES, MAX_REMEMBERED_FAILURES } = await import('../server/oauth/document-fetch.ts');
 const { removeExpired } = await import('../server/oauth/cleanup.ts');
-const { bothInside, createBrowser, household, ORIGIN, pkce, startOAuthApp } = await import('./helpers/oauth-app.js');
+const { bothInside, createBrowser, duringTheAnswer, household, ORIGIN, PAGE, pkce, send, startOAuthApp } = await import('./helpers/oauth-app.js');
 
 const db = /** @type {any} */ (get());
 const people = household(db);
@@ -52,41 +52,13 @@ const claudeCode = fixture('claude-code');
 const chatgpt = fixture('chatgpt');
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 
-const dir = tempDir('oauth-tls');
-const [keyFile, certFile] = [join(dir, 'key.pem'), join(dir, 'cert.pem')];
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=yuvomi-test',
-  '-addext', 'subjectAltName=DNS:claude.ai,DNS:chatgpt.com,DNS:*.example.net,DNS:victim.example', '-keyout', keyFile, '-out', certFile], { stdio: 'ignore' });
-tls.setDefaultCACertificates([...tls.getCACertificates('default'), readFileSync(certFile, 'utf8')]);
-const PUBLIC = '93.184.216.34';
-const net = installFakeNet();
-
-/** @typedef {{ status?: number, headers?: Record<string, string>, body?: unknown, answer?: (res: import('node:http').ServerResponse) => void }} Page */
-/** What was asked, by address. @type {string[]} */
-const asked = [];
-/** @type {Map<string, Page>} */
-const pages = new Map();
-const web = https.createServer({ key: readFileSync(keyFile), cert: readFileSync(certFile) }, (req, res) => {
-  const url = `https://${req.headers.host}${req.url}`;
-  asked.push(url);
-  const page = pages.get(url);
-  if (!page) return void req.socket.destroy();
-  if (page.answer) return page.answer(res);
-  res.writeHead(page.status ?? 200, page.headers);
-  return void res.end(typeof page.body === 'string' || Buffer.isBuffer(page.body) ? page.body : JSON.stringify(page.body));
-});
-await new Promise((resolve) => { web.listen(0, '127.0.0.1', () => resolve(undefined)); });
-const webPort = /** @type {import('node:net').AddressInfo} */ (web.address()).port;
-const internet = {
-  /** The name of this address leads to the server, at a public address if nothing else is said. */
-  name(/** @type {string} */ url, addresses = [PUBLIC]) { net.host(new URL(url).hostname, addresses, { 443: webPort }); },
-  set(/** @type {string} */ url, /** @type {Page} */ page) { this.name(url); pages.set(url, page); },
-};
+const { asked, certFile, close: closeInternet, internet, net, pages, webPort } = await startInternet();
 internet.set(claudeCode.client_id, { body: claudeCode });
 internet.set(chatgpt.client_id, { body: chatgpt });
 internet.set(chatgpt.jwks_uri, { body: { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' }] } });
 const oauth = createOAuthServer({ connection: () => /** @type {any} */ (get()) });
 const app = await startOAuthApp(oauth);
-after(async () => { await app.close(); web.closeAllConnections(); web.close(); net.restore(); });
+after(async () => { await app.close(); closeInternet(); });
 afterEach(() => mock.timers.reset());
 const connectionRow = () => db.prepare('SELECT * FROM oauth_connections ORDER BY id DESC LIMIT 1').get();
 
@@ -293,6 +265,145 @@ test('a name with invisible or direction characters is shown without them', asyn
   assert.equal((await app.read(browser, id)).clientName, 'Yuvomi');
 });
 
+/** The same server again, so that these many requests have a limit of their own. */
+const second = await startOAuthApp(createOAuthServer({ connection: () => /** @type {any} */ (get()) }));
+after(() => second.close());
+
+/** An app with a document of its own, answering for 30 seconds from the library's memory. @param {string} name @param {Record<string, unknown>} [change] */
+function documentApp(name, change = {}) {
+  const clientId = `https://${name}.example.net/c.json`;
+  const redirectUri = 'https://back.example.net/callback';
+  internet.set(clientId, { body: { ...claudeCode, client_id: clientId, application_type: 'web', redirect_uris: [redirectUri], ...change } });
+  return { clientId, redirectUri };
+}
+/** Later than the library remembers a document, and what lies at its address then. @param {string} clientId @param {import('./helpers/oauth-internet.js').Page | null} page */
+function later(clientId, page) {
+  if (page) internet.set(clientId, page); else pages.delete(clientId);
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 5 * 60_000 });
+}
+
+test('fields without a meaning here do not lead to a refusal, whatever stands in them', async () => {
+  let n = 0;
+  for (const change of [
+    { scope: 'tasks:read tasks:write calendar:read' }, { scope: 'openid profile something:else' }, { scope: 7 },
+    { id_token_signed_response_alg: 'RS256' }, { subject_type: 'pairwise' }, { default_acr_values: ['x'] }, { default_max_age: 'soon' }, { require_auth_time: true },
+    { logo_uri: 'http://plain.example/logo.png' }, { tos_uri: 7 }, { policy_uri: '' }, { client_uri: 'about:blank' }, { contacts: ['nobody'] },
+    { response_modes: ['form_post'] }, { post_logout_redirect_uris: ['x'] }, { initiate_login_uri: 'http://x.example/' },
+    { dpop_bound_access_tokens: true }, { require_pushed_authorization_requests: true }, { authorization_details_types: ['x'] },
+  ]) {
+    n += 1;
+    const one = documentApp(`field-${n}`, change);
+    const { form } = await second.code({ ...one, userId: anna, extra: { scope: 'tasks:write' } });
+    const answered = await second.token(form);
+    assert.equal(answered.status, 200, `${JSON.stringify(change)}: ${answered.text}`);
+    assert.equal(answered.json.scope, 'tasks:read tasks:write');
+  }
+});
+
+test('the name the person saw stands with the connection, whatever the document says later', async () => {
+  const one = documentApp('renamed', { client_name: 'First name' });
+  const browser = createBrowser();
+  const { id } = await second.open(browser, { ...one, challenge: pkce().challenge });
+  assert.equal((await second.read(browser, id)).clientName, 'First name');
+  later(one.clientId, { body: { ...claudeCode, client_id: one.clientId, redirect_uris: [one.redirectUri], application_type: 'web', client_name: 'Second name' } });
+  assert.equal((await second.read(browser, id)).clientName, 'First name');
+  assert.equal((await second.decide(browser, { id, userId: anna, modules: { tasks: 'read' } })).status, 'approved');
+  assert.equal(connectionRow().client_name, 'First name');
+});
+
+test('without its document an app can still be refused, and agreeing says that it cannot be reached', async () => {
+  const one = documentApp('unreachable');
+  const browser = createBrowser();
+  const { id } = await second.open(browser, { ...one, challenge: pkce().challenge });
+  later(one.clientId, null);
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM oauth_connections').get().n;
+  const before = count();
+  assert.equal((await second.read(browser, id))?.clientName, 'Claude Code', 'what is asked can still be read');
+  assert.deepEqual(await second.decide(browser, { id, userId: anna, modules: { tasks: 'read' } }), { status: 'app_unreachable' });
+  assert.equal(count(), before);
+  assert.ok(await second.read(browser, id), 'the request stays open');
+  const refused = await second.decide(browser, { id, userId: anna, modules: null });
+  assert.deepEqual(refused, { status: 'refused', redirectTo: `/oauth/authorize/${id}` });
+  const { answer } = await second.resume(browser, refused.redirectTo, PAGE);
+  assert.equal(answer.headers.location, '/connect?request=error-refused-here');
+});
+
+test('an agreed app whose document fails on the way back: our own page, and no connection is left', async () => {
+  const one = documentApp('fails-late');
+  const browser = createBrowser();
+  const { id } = await second.open(browser, { ...one, challenge: pkce().challenge });
+  const decided = await second.decide(browser, { id, userId: anna, modules: { tasks: 'read' } });
+  assert.equal(decided.status, 'approved');
+  later(one.clientId, null);
+  const { answer } = await second.resume(browser, decided.redirectTo, PAGE);
+  assert.equal(answer.status, 303, answer.text);
+  assert.equal(answer.headers.location, '/connect?request=error-app-unreachable');
+  const row = connectionRow();
+  assert.equal(row.client_id, one.clientId);
+  assert.ok(row.revoked_at, 'the app never got a code');
+  assert.equal((await second.resume(browser, decided.redirectTo, PAGE)).answer.headers.location, '/connect?request=error-request-gone');
+});
+
+test('no error leads to the address of an app that only describes itself', async () => {
+  const one = documentApp('stranger');
+  const opened = async (/** @type {Record<string, string>} */ extra, headers = /** @type {Record<string, string>} */ (PAGE), challenge = pkce().challenge) => (
+    await second.open(createBrowser(), { ...one, challenge, extra, headers })).answer;
+  /** @type {[string, Record<string, string>][]} */
+  const faults = [
+    ['prompt=none', { prompt: 'none' }], ['another resource', { resource: 'https://other.example/mcp' }],
+    ['plain PKCE', { code_challenge_method: 'plain' }], ['another answer', { response_type: 'token' }],
+    ['a request object', { request: 'x.y.z' }], ['a request address', { request_uri: 'https://x.example/r' }], ['a registration', { registration: '{}' }],
+    ['a short challenge', { code_challenge: 'x' }],
+  ];
+  for (const [name, extra] of faults) {
+    const answer = await opened(extra);
+    assert.equal(answer.status, 303, name);
+    assert.equal(answer.headers.location, '/connect?request=error-bad-request', name);
+    const plain = await opened(extra, {});
+    assert.equal(plain.status, 400, name);
+    assert.equal(plain.headers.location, undefined, name);
+    assert.ok(plain.json.error, name);
+  }
+  const bare = new URLSearchParams({ response_type: 'code', client_id: one.clientId, redirect_uri: one.redirectUri, state: 'st' });
+  assert.equal((await send(second.port, 'GET', `/oauth/authorize?${bare}`, { headers: PAGE })).headers.location, '/connect?request=error-bad-request', 'no PKCE');
+  // An address the document does not name, an app without a usable document, and one that is too long.
+  assert.equal((await opened({ redirect_uri: 'https://evil.example/' })).headers.location, '/connect?request=error-bad-request');
+  assert.equal((await opened({ state: 'x'.repeat(5000) })).headers.location, '/connect?request=error-bad-request');
+  internet.name('https://nobody.example.net/');
+  assert.equal((await opened({ client_id: 'https://nobody.example.net/c.json' })).headers.location, '/connect?request=error-app-unreachable');
+  assert.equal((await opened({ client_id: 'yuvomi-unknown' })).headers.location, '/connect?request=error-unknown-app');
+  assert.equal((await send(second.port, 'GET', `/oauth/authorize/${'a'.repeat(43)}`, { headers: PAGE })).headers.location, '/connect?request=error-request-gone');
+});
+
+test('an account that lost the permission after agreeing sees it here, and only a pressed refusal goes back', async () => {
+  const one = documentApp('late-loss');
+  const ben = people.addUser();
+  const browser = createBrowser();
+  const { id } = await second.open(browser, { ...one, challenge: pkce().challenge });
+  const decided = await second.decide(browser, { id, userId: ben, modules: { tasks: 'read' } });
+  people.allow(ben, 'none');
+  const { answer } = await second.resume(browser, decided.redirectTo, PAGE);
+  assert.equal(answer.headers.location, '/connect?request=error-not-allowed');
+  assert.ok(connectionRow().revoked_at);
+
+  const again = await second.open(browser, { ...one, challenge: pkce().challenge });
+  const refused = await second.decide(browser, { id: again.id, userId: ben, modules: null });
+  const { back, error } = await second.resume(browser, refused.redirectTo, PAGE);
+  assert.equal(`${back?.origin}${back?.pathname}`, one.redirectUri);
+  assert.equal(error, 'access_denied');
+  assert.equal(back?.searchParams.get('state'), 'st');
+});
+
+test('an app revoked while the answer is stored gets no connection', async () => {
+  const created = /** @type {any} */ (createClient(db, { name: 'Soon gone', redirectUris: ['https://gemini.example.net/callback'], authMethod: 'none', createdBy: admin }));
+  const browser = createBrowser();
+  const { id } = await app.open(browser, { clientId: created.clientId, redirectUri: 'https://gemini.example.net/callback', challenge: pkce().challenge });
+  const decided = await duringTheAnswer(await oauth.currentProvider(), () => { revokeClient(db, created.id); }, () => app.decide(browser, { id, userId: anna, modules: { tasks: 'read' } }));
+  assert.deepEqual(decided, { status: 'not_found' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM oauth_connections WHERE client_id = ?').get(created.clientId).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM oauth_records WHERE kind = 'Grant' AND connection_id IS NULL").get().n, 0);
+});
+
 const REDIRECT = 'https://gemini.example.net/callback';
 for (const authMethod of /** @type {const} */ (['client_secret_basic', 'client_secret_post'])) {
   test(`a registered app with ${authMethod}: only the secret opens, and the refresh token stays`, async () => {
@@ -399,7 +510,7 @@ test('a redirect, an oversized document and oversized keys all fail', async () =
   const open = async (/** @type {string} */ clientId) => app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
   const target = 'https://target.example.net/c.json';
   internet.set(target, { body: claudeCode });
-  /** @type {Record<string, Page>} */
+  /** @type {Record<string, import('./helpers/oauth-internet.js').Page>} */
   const bad = {
     'https://big.example.net/c.json': { body: { ...claudeCode, client_id: 'https://big.example.net/c.json', client_name: oversized } },
     'https://missing.example.net/c.json': { status: 404, body: { ...claudeCode, client_id: 'https://missing.example.net/c.json' } },

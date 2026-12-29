@@ -10,6 +10,11 @@
  * ANSWERED ONCE: the answer claims the row, writes the connection and binds the
  * grant to it in one transaction. A second answer finds nothing.
  *
+ * WHAT THE PERSON SAW COUNTS: the name of the app was stored when it asked, so
+ * reading and refusing need nothing from the app, and the connection carries
+ * exactly that name. Only an approval asks for the description again: without
+ * it no code can be given, and the person hears that instead of a connection.
+ *
  * GRANTED = asked for, and chosen, and allowed for AI apps at all, and within
  * the rights of the person at this moment.
  *
@@ -25,7 +30,7 @@ import { actorForUser, authorize, mayUseAiConnection } from '../authorize/index.
 import { withTx } from '../db/tx.ts';
 import { AI_SCOPE_MODULES, serializeScopes } from '../scopes.js';
 import { hashKey } from './adapter.ts';
-import { isLoopbackUri } from './clients.ts';
+import { describesItself, isLoopbackUri, isRegistered } from './clients.ts';
 import { ROUTES, mcpResource } from './provider.ts';
 import type { OAuthDatabase } from './revoke.ts';
 import { intersect, levelsOf, scopesOf, type ModuleLevels } from './scopes.ts';
@@ -53,7 +58,7 @@ export type Decision = {
 };
 export type DecisionResult =
   | { status: 'approved' | 'refused'; redirectTo: string }
-  | { status: 'not_found' | 'not_allowed' | 'nothing_granted' };
+  | { status: 'not_found' | 'not_allowed' | 'nothing_granted' | 'app_unreachable' };
 
 type Context = {
   database: () => OAuthDatabase;
@@ -61,14 +66,7 @@ type Context = {
 };
 type Browser = { req: IncomingMessage; res: ServerResponse };
 
-const MAX_SHOWN_NAME = 120;
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/** A name for the screen: no control, direction or invisible characters. */
-function shownName(name: unknown, fallback: string): string {
-  const clean = text(name).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, MAX_SHOWN_NAME);
-  return clean || fallback;
-}
 
 /** The open request of this browser, or nothing. */
 async function openRequest(provider: Provider, { req, res }: Browser, id: string): Promise<OidcInteraction | null> {
@@ -90,16 +88,17 @@ function isAnswered(database: OAuthDatabase, id: string): boolean {
   `).get(hashKey(id));
 }
 
-async function describe(provider: Provider, request: OidcInteraction): Promise<ConnectionRequest | null> {
-  const clientId = text(request.params.client_id);
-  const client = await provider.Client.find(clientId);
+/** An app an administrator registered works until it is revoked; the other kind has no row to ask. */
+const mayStillAsk = (database: OAuthDatabase, clientId: string): boolean => describesItself(clientId) || isRegistered(database, clientId);
+
+function describe(database: OAuthDatabase, request: OidcInteraction): ConnectionRequest | null {
+  const app = request.prompt.details?.app;
   const redirect = URL.parse(text(request.params.redirect_uri));
-  if (!client || !redirect) return null;
-  const host = clientId.startsWith('https://') ? new URL(clientId).host : null;
+  if (!app || !redirect || !mayStillAsk(database, text(request.params.client_id))) return null;
   return {
     id: request.uid,
-    clientName: shownName(client.clientName, host ?? clientId),
-    clientHost: host,
+    clientName: app.name,
+    clientHost: app.host,
     redirectHost: redirect.host,
     loopback: isLoopbackUri(redirect.href),
     modules: levelsOf(text(request.params.scope)),
@@ -107,7 +106,7 @@ async function describe(provider: Provider, request: OidcInteraction): Promise<C
 }
 
 /** What the person holds right now, for the modules an AI app can be given. */
-function rightsOf(database: OAuthDatabase, userId: number): ModuleLevels {
+export function rightsOf(database: OAuthDatabase, userId: number): ModuleLevels {
   const actor = actorForUser(database, userId);
   const levels: ModuleLevels = {};
   if (!actor) return levels;
@@ -123,7 +122,7 @@ export function createRequestService({ database, provider: currentProvider }: Co
     const provider = await currentProvider();
     const request = await openRequest(provider, browser, id);
     if (!request || isAnswered(database(), id)) return null;
-    return describe(provider, request);
+    return describe(database(), request);
   }
 
   /** Claim the open row and leave the answer in it for the resume address. */
@@ -141,7 +140,7 @@ export function createRequestService({ database, provider: currentProvider }: Co
   async function decideRequest(browser: Browser, { id, userId, modules }: Decision): Promise<DecisionResult> {
     const provider = await currentProvider();
     const request = await openRequest(provider, browser, id);
-    const shown = request && await describe(provider, request);
+    const shown = request && describe(database(), request);
     if (!shown) return { status: 'not_found' };
     const redirectTo = `${ROUTES.authorization}/${id}`;
     if (modules === null) {
@@ -155,6 +154,12 @@ export function createRequestService({ database, provider: currentProvider }: Co
     if (Object.keys(levels).length === 0) return { status: 'nothing_granted' };
 
     const clientId = text(request.params.client_id);
+    try {
+      await provider.Client.find(clientId);
+    } catch (error) {
+      if ((error as { error?: string }).error === 'invalid_client') return { status: 'app_unreachable' };
+      throw error;
+    }
     const grant = new provider.Grant({ accountId: String(userId), clientId });
     grant.addOIDCScope('offline_access');
     grant.addResourceScope(mcpResource(), scopesOf(levels).join(' '));
@@ -171,7 +176,7 @@ export function createRequestService({ database, provider: currentProvider }: Co
       // Asked again: the wait above is where an account can be switched off or lose a right.
       if (!mayUseAiConnection(connection, userId)
         || JSON.stringify(grantable()) !== JSON.stringify(levels)) return discard('not_allowed');
-      if (isAnswered(connection, id)) return discard('not_found');
+      if (isAnswered(connection, id) || !mayStillAsk(connection, clientId)) return discard('not_found');
       const now = new Date().toISOString();
       const row = connection.prepare(`
         INSERT INTO oauth_connections (user_id, client_id, client_name, redirect_host, scopes, grant_hash, created_at)

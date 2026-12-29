@@ -54,6 +54,8 @@ const { baseUrl: BASE } = await startTestServer({
   env: {
     SESSION_SECRET: 'test-admin-gates-secret-32-characters',
     DB_PATH: ':memory:',
+    // The routes for AI apps answer only with an https origin and the household switch (below).
+    BASE_URL: 'https://admin-gates.test',
     // No outbound integration may be configured from a developer's .env: a row
     // whose gate a mutant opens must end locally.
     MS_CLIENT_ID: '', MS_CLIENT_SECRET: '', MS_REDIRECT_URI: '',
@@ -162,6 +164,8 @@ ids.decidedRedemption = db.prepare(`
 ids.feedCalendar = db.prepare(`
   INSERT INTO local_calendars (name, is_default, feed_token, created_by) VALUES ('with feed', 0, 'admin-gates-feed-token', ?) RETURNING id
 `).get(ids.admin).id;
+
+db.prepare("INSERT INTO sync_config (key, value) VALUES ('ai_connect_enabled', '1')").run();
 
 const seed = { ids };
 

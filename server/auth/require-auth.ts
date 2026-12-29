@@ -489,6 +489,7 @@ const BROWSER_SESSION_REFUSALS = {
   linkSso: { error: 'Only a signed-in browser session can link an SSO account.', code: 403, reason: 'browser_session_required' },
   twoFactorSetup: { error: 'Only a signed-in browser session can set up two-factor authentication.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
+  aiConnections: { error: 'Only a signed-in browser session can manage AI app connections.', code: 403, reason: 'browser_session_required' },
 };
 
 /**

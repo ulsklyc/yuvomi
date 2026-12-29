@@ -20,6 +20,13 @@
  * mentions `offline_access`. An app without a secret gets a new refresh token
  * each time (reuse is then a sign of theft); one with a secret keeps its own.
  *
+ * AN ERROR IS SHOWN HERE for an app that only describes itself: anybody can
+ * write such a description, so an address in it is no place to send a person
+ * unasked. The library sends every error there once the address matches; the
+ * middleware `errorsStayHere` takes that back. What goes to the app is an
+ * approval, or a refusal the person pressed. An app an administrator registered
+ * gets its errors.
+ *
  * WHAT A STRANGER CAN CAUSE: anybody may name an address as `client_id`. The
  * only things fetched are that document and the keys it names, what failed is
  * not asked for again for half a minute, and the answer is one fixed sentence,
@@ -28,7 +35,7 @@
  * NOTHING SECRET IN THE LOG: only the name and code of an error and the name
  * of the route, never a message or an address of a request.
  *
- * Dependencies: oidc-provider (dynamic), adapter.ts, keys.ts, document-fetch.ts
+ * Dependencies: oidc-provider (dynamic), adapter.ts, keys.ts, document-fetch.ts, own-page.ts
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -36,13 +43,14 @@ import type { OidcClient, OidcContext, Provider } from 'oidc-provider';
 import { mayUseAiConnection } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
 import { createAdapter, hashKey } from './adapter.ts';
-import { isAllowedRedirectUri } from './clients.ts';
-import { createFailureMemory, fetchDocument, rememberFailures, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
+import { describesItself, isAllowedRedirectUri, shownApp } from './clients.ts';
+import { createFailureMemory, fetchDocument, onlyMeaningful, rememberFailures, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
 import { cookieKey, signingKey } from './keys.ts';
 import {
   ACCESS_TOKEN_SECONDS, ASSERTION_SECONDS, CLOCK_TOLERANCE_SECONDS, CODE_SECONDS, CONNECTION_SECONDS, REQUEST_SECONDS, epochSeconds,
 } from './lifetimes.ts';
-import type { OAuthDatabase } from './revoke.ts';
+import { errorPage, wantsPage, type PageError } from './own-page.ts';
+import { revokeConnections, type OAuthDatabase } from './revoke.ts';
 import { MODULE_SCOPES } from './scopes.ts';
 
 const log = createLogger('OAuth');
@@ -68,6 +76,22 @@ function compareHashedSecret(this: OidcClient, actual: string): boolean {
 }
 
 const off = { enabled: false };
+
+/** Did the person press "refuse" for the request this answer belongs to? */
+const pressedRefuse = (ctx: OidcContext) => ctx.oidc?.entities.Interaction?.result?.error === 'access_denied';
+
+/** What the page says about an error of the two addresses a browser opens. */
+function pageError(ctx: OidcContext, error: Error & { error?: string; expose?: boolean }): PageError {
+  if (!error.expose) return 'error-server-failed';
+  if (pressedRefuse(ctx)) return 'error-refused-here';
+  if (error.name === 'SessionNotFound') return 'error-request-gone';
+  if (error.error === 'access_denied') return 'error-not-allowed';
+  if (error.error === 'invalid_client') {
+    const clientId = ctx.oidc?.params?.client_id ?? new URLSearchParams(ctx.req.url?.split('?')[1]).get('client_id');
+    return typeof clientId === 'string' && describesItself(clientId) ? 'error-app-unreachable' : 'error-unknown-app';
+  }
+  return 'error-bad-request';
+}
 
 type Options = { connection: () => OAuthDatabase };
 
@@ -112,7 +136,7 @@ async function buildProvider({ connection }: Options): Promise<Provider> {
       // The consent page asks for its request under another path.
       short: { httpOnly: true, sameSite: 'lax', signed: true, path: '/' },
     },
-    fetch: rememberFailures(fetchDocument),
+    fetch: onlyMeaningful(rememberFailures(fetchDocument)),
     fetchResponseBodyLimits: {
       'client_id metadata document': MAX_DOCUMENT_BYTES,
       jwks_uri: MAX_DOCUMENT_BYTES,
@@ -152,6 +176,8 @@ async function buildProvider({ connection }: Options): Promise<Provider> {
       url: (_ctx: OidcContext, request: { uid: string }) => `/connect?request=${request.uid}`,
       policy: [new Prompt(
         { name: 'consent', requestable: true },
+        // Stored with the request: the person sees, and the connection keeps, what the app said at the start.
+        (ctx) => ({ app: shownApp(String(ctx.oidc?.client?.clientId), ctx.oidc?.client?.clientName) }),
         new Check('consent_every_time', 'a person has to agree', (ctx) => !grantOf(ctx)),
       )],
     },
@@ -188,7 +214,7 @@ async function buildProvider({ connection }: Options): Promise<Provider> {
   const failures = createFailureMemory();
   const unusable = () => new errors.InvalidClient('the description of the app could not be used');
   Client.find = async function findClient(id: string) {
-    if (typeof id !== 'string' || !id.toLowerCase().startsWith('https://')) return find.call(Client, id);
+    if (typeof id !== 'string' || !describesItself(id)) return find.call(Client, id);
     if (failures.has(id)) throw unusable();
     try {
       return await find.call(Client, id);
@@ -198,6 +224,31 @@ async function buildProvider({ connection }: Options): Promise<Provider> {
       throw unusable();
     }
   };
+
+  /** What went wrong at an address a browser opens, by request. */
+  const wrong = new WeakMap<OidcContext, Error>();
+  provider.on('authorization.error', (ctx, error) => { wrong.set(ctx, error); });
+  provider.on('server_error', (ctx, error) => { wrong.set(ctx, error); });
+  provider.use(async function errorsStayHere(ctx, next) {
+    await next();
+    const error = wrong.get(ctx);
+    if (!error) return;
+    // The app will not come for its code any more, so nothing may stay open. An answer that was
+    // picked up before ("not found") belongs to the request that did, whose code works.
+    const grantId = ctx.oidc?.entities.Interaction?.result?.consent?.grantId;
+    if (grantId && error.name !== 'SessionNotFound') revokeConnections(connection(), { grantHash: hashKey(grantId) });
+    const toTheApp = ctx.status === 303;
+    if (toTheApp && (!ctx.oidc?.client?.clientIdMetadataDocument || pressedRefuse(ctx))) return;
+    if (wantsPage(ctx.req)) {
+      ctx.status = 303;
+      ctx.redirect(errorPage(pageError(ctx, error)));
+    } else if (toTheApp) {
+      const { error: code, error_description: description } = error as { error?: string; error_description?: string };
+      ctx.remove('Location');
+      ctx.status = 400;
+      ctx.body = { error: code ?? 'server_error', error_description: description };
+    }
+  });
 
   // What the library announces beyond what this server offers.
   provider.use(async (ctx, next) => {
