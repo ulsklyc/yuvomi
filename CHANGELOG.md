@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Subscriptions: a booked payment is no longer counted again after its entry is deleted** (#4135).
+  Deleting a subscription's budget entry removed the only record of a normally booked payment along
+  with it (the `subscription_payments` row goes with its entry), so moving the next payment date
+  back and renewing counted that due date a second time. It now keeps the due date counted the same
+  way a payment counted without booking already does (#3788): `DELETE /api/v1/budget/:id` writes a
+  `subscription_unbooked_payments` marker before the entry (and its payment row) is gone.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added
