@@ -66,53 +66,13 @@
   padding-inline: var(--space-4);
 }
 
-/* WAS DIE ZEILE AM ENDE TRAEGT, ENTSCHEIDET IHRE EIGENE BREITE
- * (Critique 2026-08-13, zweite Runde).
- *
- * Der Beitritt zur geteilten Zeile hat hier eine umbrechende Zeile in eine
- * ABGESCHNITTENE verwandelt: `.list-row` setzt `flex-wrap: nowrap`, und diese
- * Zeile fuehrt Uhrzeit, Name, zwei Knoepfe und einen Status. Gemessen bei
- * 390px: clientWidth 324 gegen scrollWidth 449, „Ueberspringen" lag bei
- * left=360 in einem 390px-Viewport - zu 92 von 122px ausserhalb des Bildes,
- * ohne Scrollweg dorthin, weil der Traeger clippt. In einem Modul, das
- * Medikamente fuehrt, ist eine unerreichbare Aktion der teuerste Ort dafuer.
- *
- * Die Antwort ist die der anderen Module: die Zweitangabe weicht nach ihrer
- * eigenen Breite. Das LABEL faellt weg, nicht der Knopf - sein `aria-label`
- * traegt den ganzen Satz weiter, seine Zielgroesse kommt unveraendert aus
- * `.btn`. `flex-wrap` zurueckzuholen waere der andere Weg und der falsche: er
- * braeche die geteilte Regel fuer alle vierzehn Module. */
-/* HIER STANDEN ZWEI STUFEN fuer zwei Knoepfe mit Wort (Einnehmen,
- * Ueberspringen): bei 390px brauchte die Zeile 371 von 324px, und das Skip-Label
- * fiel zuerst. Seit R21 (D10 Zeilen-Endzone) steht Ueberspringen im
- * Mehr-Knopf; die Zeile traegt EINE Handlung mit Wort und den schmalen
- * Mehr-Knopf, und nur noch der Einnehmen-Knopf gibt Icon und Wort ab. In
- * einem Modul, das Medikamente fuehrt, ist eine unerreichbare Aktion der
- * teuerste Fehler - beide bleiben erreichbar, beide mit Namen. */
-
-/* EINNEHMEN BEHAELT SEIN WORT - IMMER (R22, D12). Bis dahin fiel es unter
- * 17rem (geplante Dosis) bzw. 21rem (Bedarf: in der Uebersicht am Laptop ein
- * Icon-Kreis neben "Ibuprofen"). Schmal steht der Name seit R17 in einer
- * eigenen Zeile, die zweite traegt Uhrzeit und Knopf - dort ist fuer das
- * Wort Platz.
- *
- * UND SEINE TABLETTE - UEBERALL (Sammel-Ticket R22-F, F4.5). Unter 26rem
- * Zeilenbreite gab der Knopf die Tablette ab: am Desktop trug ihn nur die
- * Medikamente-Seite (Zeile 684-968px), die Uebersicht (300-380px) und jedes
- * Telefon zeigten denselben Knopf ohne. Gemessen mit Tablette bei 320, 390,
- * 834, 1280, 1440 und 1920px in de/fr/nl/ru/vi/el: kein Ueberlauf, kein
- * gekuerzter Name, gleiche Zeilenhoehe - die zweite Zeile (Uhrzeit, Knopf,
- * Mehr) hat den Platz, seit der Name darueber steht. Die Stufe ist entfallen.
- *
- * Vorgeschichte (Re-Critique 2026-09-28, A6 P2-3): hier fiel es
- * bis dahin schon unter 21rem - also auf jedem 390px-Telefon (Container 324px) -,
- * und was blieb, war ein gefuellter violetter Kreis mit Haken: die Grammatik der
- * Erinnerungen fuer ERLEDIGT, auf einem Knopf, der erst etwas tun soll. Jetzt
- * gibt der Knopf zuerst sein Icon ab und bleibt eine Kapsel mit Wort; die
- * Rechnung geht auf, weil das Wort ohne Icon 24px schmaler ist und der Name
- * seinen Boden schon in der Stufe darueber abgegeben hat.
- * Die fruehere dritte Stufe (unter 17rem nur die Tablette) ist seit R22
- * entfallen, die Stufe ohne Tablette (unter 26rem) seit F4.5. */
+/* DIE AKTIONEN BLEIBEN IN JEDER BREITE IM BILD (Critique 2026-08-13):
+ * `.list-row` bricht nicht um und der Traeger clippt - was ueberlaeuft, ist ohne
+ * Scrollweg unerreichbar, und in einem Modul, das Medikamente fuehrt, ist das der
+ * teuerste Fehler. Deshalb ist Einnehmen der Ring vor der Zeile (R24, E10), und
+ * an der geplanten Dosis steht Ueberspringen im schmalen Mehr-Knopf am Ende (R21,
+ * D10). Beide tragen ihren Namen als `aria-label`. `flex-wrap` zurueckzuholen
+ * waere der falsche Weg: er braeche die geteilte Regel fuer alle Module. */
 
 /* Ohne Container kein Query: die Dosenlisten liegen in Karten, nicht in einem
  * `.row-carrier`, also macht die Liste ihn selbst auf - mit dem geteilten
@@ -132,6 +92,18 @@
   font-weight: var(--font-weight-semibold, 600);
   color: var(--color-text-primary);
   flex: 0 0 auto;
+}
+
+/* Vorbei und nicht gebucht (#1503): das Wort steht unter der Uhrzeit, damit der
+ * Name seine Breite behaelt. */
+.health-dose__time--overdue {
+  display: grid;
+  color: var(--color-warning-ink);
+}
+
+.health-dose__overdue {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 /* Der Name darf nicht unter ~8rem schrumpfen. So bricht bei Enge (Mobil) die

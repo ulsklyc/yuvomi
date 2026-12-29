@@ -2,13 +2,13 @@
  * Module: account sheet, password card
  * Purpose: the form "change password": its rules, its card and its events. A saved password
  *          signs other devices out and drops the passkeys, so their cards are drawn anew.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts,
  *          /settings/passkeys.ts, /settings/sign-in-changes.ts, ./common.ts.
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { settingRowTemplate } from '/settings/components.ts';
 import { renderPasskeyCard } from '/settings/passkeys.ts';
 import { renderSignInChanges } from '/settings/sign-in-changes.ts';

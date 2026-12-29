@@ -5,10 +5,12 @@
 
 import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.ts';
-import { closeModal, askOverModal, reportFieldError, reportFieldErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal, askOverModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { isEndBeforeStart } from '/shared/date.ts';
-import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.ts';
+import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftSeriesEnd, shiftSeriesStart } from '/utils/recurrence-scope.ts';
 import { eventIconName } from '/utils/event-icon.ts';
 import { refresh as refreshReminders } from '/reminders.ts';
 import { naiveUtc } from '/utils/reminder-offset.ts';
@@ -21,9 +23,9 @@ import type { CalendarEvent } from './state.ts';
 import { colorToSave, mayChangeEvent, readOnly } from './constants.ts';
 import { readFileAsDataUrl } from './dates.ts';
 import { includesSeries, loadLocalCalendars, reloadCalendarEventsOnly } from './data.ts';
-import { eventEndFromForm, eventStartFromForm, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
+import { eventEndFromForm, eventStartFromForm, eventTimeBaselines, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
 import type { CalendarReminder, ReminderEvent } from './reminders.ts';
-import { populateLocalCalendarSelect, syncLocalCalendarUploadHint } from './sync-targets.ts';
+import { givesIcloudRemovalUp, populateLocalCalendarSelect, storedSyncTarget, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
 import type { ApiErrorLike, AttachmentState, RecurringScope } from './series-scope.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -166,6 +168,17 @@ async function handleSaveError(err: ApiErrorLike, { overlay, mode, event, saveBt
   }
 }
 
+/**
+ * Aus iCloud entfernt, geht der Termin nur zu einem Ziel, das jemand in diesem
+ * Dialog gewaehlt hat. Ein frueher gespeichertes ruhte bisher an ihm.
+ */
+function syncFieldsToSend(overlay: HTMLElement, event: ReminderEvent | null, targets: ReturnType<typeof syncTargetFields>) {
+  if (givesIcloudRemovalUp(overlay, event)) return { remove_from_icloud: false, ...targets };
+  if (!wantsIcloudRemoval(overlay)) return targets;
+  const chosen = overlay.querySelector<HTMLSelectElement>('#event-sync-target')?.value || '';
+  return { remove_from_icloud: true, ...(chosen === storedSyncTarget(event) ? {} : targets) };
+}
+
 export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', event: ReminderEvent | null, existingReminder: CalendarReminder | CalendarReminder[] | null = null, attachmentState: AttachmentState | null = null) {
   // Dasselbe wie in handleFormSubmit der Aufgabenseite: das Formular steht bei
   // `calendar: read` nicht offen, aber ein Dialog kann es gewesen sein, als die
@@ -225,10 +238,11 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     : ['#modal-start-date', '#modal-end-date'];
   const invalidDateFields = visibleDateFields.filter((selector) => !isDateInputValid(overlay.querySelector<HTMLInputElement>(selector)?.value));
   for (const selector of invalidDateFields) fieldErrors.push([overlay.querySelector(selector), t('calendar.invalidDate')]);
-  if (!start_datetime && !invalidDateFields.length) {
-    fieldErrors.push([overlay.querySelector(visibleDateFields[0]), t('calendar.invalidDate')]);
-  }
-  const datesValid = Boolean(start_datetime) && !invalidDateFields.length && !timeInvalid;
+  // The start the user sees decides, not the composed value: all-day falls back to
+  // the hidden timed field, and an empty date with a time still reads `T09:00` (#3714).
+  const startMissing = !overlay.querySelector<HTMLInputElement>(visibleDateFields[0])?.value?.trim();
+  if (startMissing) fieldErrors.push([overlay.querySelector(visibleDateFields[0]), t('calendar.invalidDate')]);
+  const datesValid = Boolean(start_datetime) && !startMissing && !invalidDateFields.length && !timeInvalid;
   if (datesValid && isEndBeforeStart(start_datetime, end_datetime)) {
     // Der Fehler klebt am Feld, das ihn verursacht: liegt schon das Enddatum
     // vor dem Startdatum, am Datums-Feld; sonst (gleicher Tag, Zeit davor)
@@ -310,8 +324,9 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
         : Number(overlay.querySelector<HTMLSelectElement>('#event-local-calendar')?.value) || undefined,
       visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
       countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
+      is_marker: !!overlay.querySelector<HTMLInputElement>('#modal-marker')?.checked,
       recurrence_rule: rrule.recurrence_rule,
-      ...targets,
+      ...syncFieldsToSend(overlay, event, targets),
       ...attachmentFields(title, attachmentPayload, attachmentState),
     };
 
@@ -395,8 +410,8 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
           const target = calendarOccurrenceMutationTarget(event, 'series');
           const master  = (await api.get(target.path)).data;
           const allDay  = !!body.all_day;
-          const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay);
-          const newEnd   = shiftEndForStart(newStart, start_datetime, end_datetime, allDay);
+          const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay, rrule.recurrence_rule, master.recurrence_rule, master.tzid);
+          const newEnd   = shiftSeriesEnd(newStart, eventTimeBaselines.get(overlay), { allDay, start: start_datetime, end: end_datetime }, master);
           seriesBody = { ...body, start_datetime: newStart, end_datetime: newEnd };
           savePath = target.path;
           reminderBaseStart = newStart;
@@ -434,6 +449,8 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
         savedEventId = res.data?.id;
         const idx = state.events.findIndex((e) => e.id === eventId);
         if (idx !== -1) state.events[idx] = res.data;
+        // Verlaesst eine Serie iCloud, aendern sich ihre Vorkommen mit, auch wenn sie nun doch bleibt.
+        if (body.remove_from_icloud || event?.icloud_removal_pending || event?.icloud_removal_refused) reloadAfter = true;
       }
     }
 
@@ -457,7 +474,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     state.events.sort((a, b) => String(a.start_datetime).localeCompare(String(b.start_datetime)));
 
     closeModal({ force: true, context: dialog });
-    if (hosted) calHooks.renderView!();
+    if (hosted) calHooks.renderView!({ endSearch: true });
     else await notifyAwayChanged();
     showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
   } catch (err) {

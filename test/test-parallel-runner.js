@@ -442,7 +442,7 @@ function startRunner(args, env = process.env, nodeArgs = []) {
   child.stdout.on('data', (chunk) => { out += chunk; });
   child.stderr.on('data', (chunk) => { out += chunk; });
   const done = once(child, 'close').then(([code, signal]) => ({ code, signal, out }));
-  return { child, done };
+  return { child, done, output: () => out };
 }
 
 const logsLine = (out) => out.match(/^Logs: (.+)$/m)?.[1];
@@ -669,10 +669,20 @@ test('zwei Signale kurz nacheinander behalten die Karenz', { skip: NUR_POSIX }, 
   }
 });
 
+/* Ohne Eskalation endet der Lauf erst nach der Karenz. Gemessen wird deshalb
+ * gegen sie und nicht gegen eine knappe Zeit: unter Last braucht auch der
+ * eskalierte Abbruch Sekunden (5032 ms gesehen, die Meldung stand da; #3380). */
+const LONG_GRACE = '120';
+const ESCALATED_MS = 60_000;
+
 test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: NUR_POSIX }, async () => {
-  const s = await startStubborn(['--grace', '30']);
+  const s = await startStubborn(['--grace', LONG_GRACE]);
   try {
     s.run.child.kill('SIGINT');
+    // Ab der Meldung zaehlt die Sekunde im Runner, nicht ab dem Senden.
+    for (const deadline = Date.now() + ESCALATED_MS; !s.run.output().includes('Abbruch (SIGINT)'); await pause(10)) {
+      assert.ok(Date.now() < deadline, `das erste Signal kam nicht an\n${s.run.output()}`);
+    }
     await pause(1300);
     for (const pid of s.pids) assert.equal(isRunning(pid), true, `Prozess ${pid} ist vor dem zweiten Signal tot`);
     const t1 = Date.now();
@@ -681,7 +691,7 @@ test('ein zweites Signal mehr als eine Sekunde spaeter toetet sofort', { skip: N
     const elapsed = Date.now() - t1;
     assert.equal(result.code, 130, result.out);
     assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
-    assert.ok(elapsed < 5000, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert\n${result.out}`);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Signal - es hat nicht eskaliert\n${result.out}`);
     for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Signal weiter`);
   } finally {
     s.cleanup();
@@ -706,7 +716,7 @@ test('ein zweites Ctrl+C eskaliert auch bei blockierter Event-Loop (#3380)', { s
   ].join('\n'));
   let s;
   try {
-    s = await startStubborn(['--grace', '10'], {
+    s = await startStubborn(['--grace', LONG_GRACE], {
       nodeArgs: ['--import', pathToFileURL(blocker).href],
       env: { ...process.env, BLOCK_GO: goFile, BLOCK_ACK: ackFile },
     });
@@ -725,7 +735,7 @@ test('ein zweites Ctrl+C eskaliert auch bei blockierter Event-Loop (#3380)', { s
     const elapsed = Date.now() - t2;
     assert.equal(result.code, 130, result.out);
     assert.match(result.out, /Zweites Signal - SIGKILL an die Gruppen, ohne Karenz/, result.out);
-    assert.ok(elapsed < 5000, `Exit erst ${elapsed} ms nach dem zweiten Ctrl+C - es hat nicht eskaliert\n${result.out}`);
+    assert.ok(elapsed < ESCALATED_MS, `Exit erst ${elapsed} ms nach dem zweiten Ctrl+C - es hat nicht eskaliert\n${result.out}`);
     for (const pid of s.pids) assert.equal(runningAfter(pid, 2000), false, `Prozess ${pid} laeuft nach dem zweiten Ctrl+C weiter`);
   } finally {
     s?.cleanup();
@@ -885,5 +895,137 @@ test('ein falscher Aufruf endet mit Exit 2, nicht mit einem Lauf', () => {
     assert.equal(r.summary, null);
   } finally {
     r.cleanup();
+  }
+});
+
+/*
+ * DIE TEILE (`--shard i/n`). CI faehrt die Kette in Teilen, je einen Job. Ein
+ * Schritt, den kein Teil faehrt, faellt sonst still aus der CI, und jeder Teil
+ * fuer sich bleibt dabei gruen.
+ */
+const CI = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+
+/**
+ * Der Text eines Jobs aus ci.yml, bis zum naechsten Job.
+ * @param {string} name
+ */
+function ciJob(name) {
+  const start = CI.indexOf(`\n  ${name}:\n`);
+  assert.notEqual(start, -1, `ci.yml hat keinen Job \`${name}\``);
+  const rest = CI.slice(start + 1);
+  const next = rest.slice(1).search(/^ {2}[\w-]+:/m);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
+
+/**
+ * Eine Matrixzeile eines Jobs als Liste.
+ * @param {string} job
+ * @param {string} key
+ */
+function matrixRow(job, key) {
+  const row = new RegExp(`^ {8}${key}: \\[(.*)\\]$`, 'm').exec(job)?.[1];
+  assert.ok(row, `der Job hat keine Matrixzeile \`${key}: [...]\``);
+  return row.split(',').map((entry) => entry.trim().replace(/^'(.*)'$/, '$1'));
+}
+
+/**
+ * Die Schritte, die `--list` fuer einen Teil der echten Kette nennt.
+ * @param {string[]} args
+ */
+function listed(args) {
+  const run = spawnSync(process.execPath, [RUNNER, '--list', ...args], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  return run.stdout.split('\n').filter(Boolean);
+}
+
+test('die Teile der Matrix in ci.yml fahren zusammen jeden Schritt der Kette genau einmal', () => {
+  const job = ciJob('test-part');
+  const shards = matrixRow(job, 'shard');
+  const count = shards.length;
+  assert.ok(count > 1, 'CI faehrt die Kette in Teilen');
+  assert.deepEqual(shards, shards.map((_, i) => `${i + 1}/${count}`), 'die Matrix nennt alle Teile 1..n mit demselben n');
+  assert.match(job, /^ {10}SHARD: \$\{\{ matrix\.shard \}\}$/m);
+  assert.match(job, /^ {8}run: npm run test-parallel -- --jobs \d+ --shard "\$SHARD" --logs "\$RUNNER_TEMP\/test-logs"$/m, 'der Lauf bekommt seinen Teil, und sein Exit-Code zaehlt');
+  assert.doesNotMatch(job, /^\s*(?:-\s+)?(?:exclude|continue-on-error):/m, 'kein Teil faellt aus der Matrix, kein roter Lauf zaehlt als gruen');
+  // Sonst bricht der erste rote Teil den anderen ab: dessen rote Schritte und Logs blieben ungesehen.
+  assert.match(job, /^ {6}fail-fast: false$/m);
+  assert.match(job, /^ {8}if: startsWith\(matrix\.shard, '1\/'\)\n {8}run: node scripts\/check-build-determinism\.mjs$/m,
+    'die Determinismus-Pruefung haengt am ersten Teil, nicht an der Zahl der Teile');
+
+  const { steps } = loadSteps();
+  const parts = shards.map((shard) => listed(['--shard', shard]));
+  assert.deepEqual(parts.flat().sort(), [...steps].sort(), 'die Teile ergeben nicht die ganze Kette');
+  const sizes = parts.map((part) => part.length);
+  assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `ungleich grosse Teile: ${sizes.join(', ')}`);
+  assert.deepEqual(parts.map((part) => part[0]), steps.slice(0, count), 'reihum: Nachbarn landen in verschiedenen Teilen');
+  assert.deepEqual(listed([]), steps, 'ohne Angabe die ganze Kette');
+});
+
+/* Der Branch-Schutz verlangt die Checks `Tests (Node.js 24.x)` und
+ * `Tests (Node.js 26.x)` beim Namen. Die Teile heissen anders, deshalb sammelt
+ * der Job `test` sie unter den alten Namen ein. */
+test('der Job test behaelt seinen Namen und ist nur gruen, wenn jeder Teil gruen ist', { skip: NUR_POSIX }, () => {
+  const job = ciJob('test');
+  assert.match(job, /^ {4}name: Tests \(Node\.js \$\{\{ matrix\.node-version \}\}\)$/m, 'der Branch-Schutz kennt den Job unter diesem Namen');
+  assert.match(job, /^ {4}needs: test-part$/m);
+  // Ohne always() wird der Job nach einem roten Teil uebersprungen, und der
+  // Branch-Schutz liest einen uebersprungenen Pflicht-Check als bestanden.
+  assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+  assert.match(job, /^ {10}RESULT: \$\{\{ needs\.test-part\.result \}\}$/m);
+  assert.deepEqual(matrixRow(job, 'node-version'), matrixRow(ciJob('test-part'), 'node-version'), 'beide Jobs nennen dieselben Node-Linien');
+
+  const script = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(job)?.[1].replace(/^ {10}/gm, '');
+  assert.ok(script, 'run-Block des Jobs test nicht gefunden');
+  /** @param {string} result */
+  const run = (result) => spawnSync('bash', ['-eo', 'pipefail', '-c', script], { env: { ...process.env, RESULT: result } }).status;
+  assert.equal(run('success'), 0);
+  for (const result of ['failure', 'cancelled', 'skipped', '']) {
+    assert.notEqual(run(result), 0, `'${result}' ging als gruen durch`);
+  }
+});
+
+test('ein Teil faehrt nur seine Schritte und nennt sich in der Ausgabe', { skip: NUR_POSIX }, () => {
+  const steps = [1, 2, 3, 4, 5].map((n) => `node -e "${n}"`);
+  const r = runRunner(steps, ['--jobs', '2', '--shard', '2/2']);
+  try {
+    assert.equal(r.run.status, 0, r.run.stdout + r.run.stderr);
+    assert.deepEqual(r.summary.steps.map((/** @type {{ step: string }} */ s) => s.step), [steps[1], steps[3]]);
+    assert.equal(r.summary.shard, '2/2');
+    assert.match(r.run.stdout, /^Teil 2\/2: 2 von 5 Schritten, 2 Jobs, /m);
+    assert.match(r.run.stdout, /^Teil 2\/2: 2 Schritte, 2 gruen, 0 rot /m);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test('ein ungueltiger oder leerer Teil endet mit Exit 2, nicht mit einem Lauf', () => {
+  for (const shard of ['0/2', '3/2', '1/0', '1', 'a/b', '1/2/3', '-1/2', '', '3/3']) {
+    const r = runRunner(['node -e "1"', 'node -e "2"'], ['--shard', shard]);
+    try {
+      assert.equal(r.run.status, 2, `--shard '${shard}': ${r.run.stdout}${r.run.stderr}`);
+      assert.match(r.run.stderr, /--shard/);
+      assert.equal(r.summary, null);
+    } finally {
+      r.cleanup();
+    }
+  }
+});
+
+test('SERIAL gilt gegen die ganze Kette, gefahren wird ein Eintrag nur in seinem Teil', { skip: NUR_POSIX }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-runner-shard-serial-'));
+  try {
+    const chain = ['node -e "1"', 'node -e "2"'];
+    const opts = { cwd: dir, logDir: dir, jobs: 1, timeoutMs: 0, chain };
+    const serial = new Map([[chain[1], 'laeuft allein, weil der Test es so will']]);
+    const first = await runSteps([chain[0]], { ...opts, serial });
+    assert.deepEqual(first.map((r) => r.step), [chain[0]], 'der Eintrag des anderen Teils ist hier weder veraltet noch faellig');
+    const second = await runSteps([chain[1]], { ...opts, serial });
+    assert.deepEqual(second.map((r) => r.step), [chain[1]]);
+    await assert.rejects(
+      runSteps([chain[0]], { ...opts, serial: new Map([['npm run test:gibt-es-nicht', 'veralteter Eintrag']]) }),
+      /SERIAL nennt Schritte, die nicht in der Kette stehen/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

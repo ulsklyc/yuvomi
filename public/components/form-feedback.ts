@@ -1,6 +1,6 @@
 // Form feedback: field errors and button states of a dialog form (phase 4, B3,
-// decision E2). Moved out of components/modal.js, which re-exports every name
-// until the last page imports from here.
+// decision E2). Callers import from here, the door of the dialog (components/modal/index.ts)
+// hands none of it on.
 import { t, getNumberFormat } from '/i18n.js';
 import { expandIn } from '/utils/collapse.ts';
 import { durationToken } from '/utils/motion-tokens.ts';

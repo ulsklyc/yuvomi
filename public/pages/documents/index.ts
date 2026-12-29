@@ -18,7 +18,7 @@ import { findPageFab } from '/utils/fab.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.ts';
 import { mountPaperlessFolders } from '/components/paperless-folders.ts';
-import { docState, docHooks, state } from './state.ts';
+import { docState, docHooks, setDocumentThumbs, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { stillShown } from './common.ts';
 import { closeContextMenu } from './context-menu.ts';
@@ -61,10 +61,12 @@ export async function render(container: HTMLElement, context: DocumentsRouteCont
   state.currentUserId = context.user?.id ?? null;
   docState._pageController?.abort();
   docState._pageController = createPageController(context.signal);
-  docState._thumbs = createDocumentThumbs({ signal: docState._pageController.signal, renderers: browserThumbRenderers() });
+  setDocumentThumbs(createDocumentThumbs({ signal: docState._pageController.signal, renderers: browserThumbRenderers() }));
   docState._pageController.signal.addEventListener('abort', () => {
     docState._thumbObserver?.disconnect();
     docState._thumbObserver = null;
+    // Das Menue haengt im Body: nach "Zurueck" stuende es sonst ueber der naechsten Seite.
+    closeContextMenu();
   }, { once: true });
   // Der Modulzustand ueberlebt den Seitenwechsel, also auch das gewaehlte Archiv.
   // Vor dem ersten Zeichnen, damit das Segment zeigt, was geladen wird.

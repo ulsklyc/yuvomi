@@ -213,8 +213,11 @@ export async function renderSettingsShell(container: HTMLElement, {
       await swapRegion(content, () => {
         markLeaf();
         if (toolbar) renderToolbar(toolbar, content, { activeLeaf, domain: leafDomain });
-        loading = renderLeafContent(content, activeLeaf, leafDomain, user, query);
-        return loading;
+        let firstReady: Promise<void> | null = null;
+        loading = renderLeafContent(content, activeLeaf, leafDomain, user, query, {
+          onFirstSection: (ready) => { firstReady = ready; },
+        });
+        return firstReady ?? loading;
       }, { direction: drill, fade: toolbar });
       await loading;
       return;

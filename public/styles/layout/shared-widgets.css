@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Zutaten-Zeile (geteilt: Mahlzeiten- + Rezept-Modal)
  * Global statt modul-scoped, weil Modals im geteilten Overlay rendern und der
@@ -16,6 +16,36 @@
   align-items: center;
   gap: var(--space-2);
   border-radius: var(--radius-glass-inner);
+}
+
+/* THE LABELS STAND ONCE, ABOVE THE FIRST ROW (#1507): a placeholder is gone
+ * with the first letter, and one label per field would double every row. They
+ * are column heads for the eye; each field has its own name
+ * (numberIngredientRows). */
+.ingredient-row:first-child {
+  grid-template-areas: "name-label name-label ." "name name remove" "qty-label cat-label ." "qty cat .";
+}
+
+.ingredient-row:not(:first-child) > .ingredient-row__label {
+  display: none;
+}
+
+/* The gap of the grid is wider than the one between a label and its field. */
+.ingredient-row__label {
+  min-width: 0;
+  margin-block-end: calc(-1 * var(--space-1));
+}
+
+.ingredient-row__label--name {
+  grid-area: name-label;
+}
+
+.ingredient-row__label--qty {
+  grid-area: qty-label;
+}
+
+.ingredient-row__label--cat {
+  grid-area: cat-label;
 }
 
 .ingredient-row__name {
@@ -54,6 +84,10 @@
   .ingredient-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) minmax(0, 10rem) auto;
     grid-template-areas: "name qty cat remove";
+  }
+
+  .ingredient-row:first-child {
+    grid-template-areas: "name-label qty-label cat-label ." "name qty cat remove";
   }
 }
 

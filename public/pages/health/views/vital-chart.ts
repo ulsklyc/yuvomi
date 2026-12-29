@@ -77,10 +77,10 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   if (!channels.length) {
     return primary ? html`${foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}` : nothing;
   }
-  const hasValue = (r: VitalSeriesMark) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
+  const hasValue = (r: Record<ChannelKey, number | null>) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
 
   // Was gezeichnet wird: Messungen (Tag, Blutdruck-Balken) oder Buckets.
-  const marks = hourly || (bars && series.gran !== 'month')
+  const marks: VitalSeriesMark[] = hourly || (bars && series.gran !== 'month')
     ? readingsAll.filter(hasValue)
     : pts.map((p, i) => ({ ...p, index: i, bucket: true })).filter(hasValue);
 

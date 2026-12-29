@@ -162,7 +162,7 @@ export function symptomIntensityDotsHTML(level: number) {
 
 /**
  * Das Aufklappelement "Weitere Angaben" als lit-html-Template: dasselbe Markup
- * wie `advancedSection()` (components/modal.js), dessen Inhalt ein String sein
+ * wie `advancedSection()` (components/modal/advanced-section.ts), dessen Inhalt ein String sein
  * muss. modal.js bleibt ohne lit-html (es liegt im Kern-Bundle); die Gleichheit
  * der beiden haelt test:health-cycle fest.
  */

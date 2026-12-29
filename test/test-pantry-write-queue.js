@@ -132,6 +132,30 @@ test('a write sent alongside runs at once, counts as nothing waiting behind, and
   assert.equal(Q.hasQueuedWrite(ID), false);
 });
 
+test('#3339: a settle waits its turn but is no write: nothing counts as waiting behind, a write queued after it does', async () => {
+  /** @type {string[]} */
+  const order = [];
+  const step = gate();
+  const settling = gate();
+  const first = Q.queueWrite(ID, async () => { await step.promise; order.push('step'); }, { kind: 'step', seq: 1, quantity: 3 });
+  const settled = Q.queueWrite(ID, async () => { await settling.promise; order.push('settle'); }, { kind: 'settle' });
+  await drain();
+  assert.equal(Q.writesBehind(ID), 0, 'only the settle waits');
+  const take = Q.queueWrite(ID, async () => { order.push('take'); }, { kind: 'take' });
+  assert.equal(Q.writesBehind(ID), 1, 'the take is a write');
+  step.release();
+  await first;
+  await drain();
+  assert.equal(Q.writesBehind(ID), 1, 'the settle has its turn, the take still waits');
+  assert.equal(Q.phaseOf(ID), 'known', 'a settle is no write in flight');
+  settling.release();
+  await Promise.all([settled, take]);
+  await drain();
+  assert.deepEqual(order, ['step', 'settle', 'take']);
+  assert.equal(Q.writesBehind(ID), 0);
+  assert.equal(Q.hasQueuedWrite(ID), false);
+});
+
 test('a write sent alongside a batch with nothing on its way is not sent', async () => {
   let sent = false;
   Q.sendAlongside(ID, async () => { sent = true; });

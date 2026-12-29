@@ -82,6 +82,22 @@ export function setRequiredForHousehold(db, required) {
 }
 
 /**
+ * Entstand dieser Passkey, als der zweite Faktor schon eingerichtet war (#3568)?
+ * Dann verlangte das Anlegen einen Code. Ein aelterer Passkey belegt den zweiten
+ * Faktor nicht: wer 2FA einschaltet, darf sich darauf verlassen, dass ein vorher
+ * angelegter Schluessel allein nicht reicht. Beide Zeiten sind sekundengenau,
+ * Gleichstand zaehlt deshalb als aelter.
+ * @param {object} db
+ * @param {number} userId
+ * @param {string} createdAt
+ * @returns {boolean}
+ */
+export function wasEnabledBefore(db, userId, createdAt) {
+  const confirmed = Date.parse(row(db, userId)?.confirmed_at ?? '');
+  return Date.parse(createdAt) > confirmed;
+}
+
+/**
  * Zustand fuer die Oberflaeche.
  * @param {object} db
  * @param {number} userId

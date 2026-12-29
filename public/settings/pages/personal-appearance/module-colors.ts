@@ -11,7 +11,7 @@ import { settingRowTemplate } from '/settings/components.ts';
 import { savePreferences } from '/settings/preferences-cache.ts';
 import { KITCHEN_CHILD_IDS } from '/shell/module-order.ts';
 import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
-import { foreign, type Markup } from '/utils/lit-draw.ts';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import {
   BUILTIN_COLOR_MODULES,
   applyModuleColorOverrides,
@@ -32,10 +32,12 @@ import type { AppearancePreferences } from './common.ts';
  * Standardfarben je Modul und Flaechen je Theme, frisch aus den Stylesheets.
  * @returns {{ defaults: ReturnType<typeof builtinModuleColors>, surfaces: { light: string[], dark: string[] } }}
  */
-function moduleColorTokens() {
+export function moduleColorTokens() {
   const maps = readThemeDeclarations();
   return { defaults: builtinModuleColors(maps), surfaces: surfaceColors(maps) };
 }
+
+type ModuleColorTokens = ReturnType<typeof moduleColorTokens>;
 
 /**
  * Ob der Haushalt das Modul anhat (Muster wie modules-navigation.ts und
@@ -51,14 +53,15 @@ function moduleSwitchedOn(id: string, preferences: AppearancePreferences): boole
   return !disabled.has(id);
 }
 
-export function moduleColorsSection(preferences: AppearancePreferences): Markup {
-  const { defaults } = moduleColorTokens();
+export function moduleColorsSection(preferences: AppearancePreferences, tokens: ModuleColorTokens = moduleColorTokens()): Markup {
+  const { defaults } = tokens;
   // EINE ZEILE JE MODUL, AUFGEKLAPPT NUR AUF WUNSCH (Uebernahme #2406, impeccable).
   // Zwei volle Waehler je Modul offen ergaben 414 Knoepfe und 4400 px mobil;
   // die Zeile zeigt jetzt den aktuellen Ton je Design als Punkt, die Waehler
-  // stehen darunter im Feld, das der Knopf aufklappt. "Standardfarbe" steht
-  // vorn in jedem Waehler (wie die Abo-Farbe): sie IST der Weg zurueck, ein
-  // eigener Zuruecksetzen-Knopf waere ein zweiter daneben (DESIGN.md).
+  // stehen darunter im Feld, das der Knopf aufklappt (erst beim ersten Oeffnen
+  // gebaut, #2359). "Standardfarbe" steht vorn in jedem Waehler (wie die
+  // Abo-Farbe): sie IST der Weg zurueck, ein eigener Zuruecksetzen-Knopf waere
+  // ein zweiter daneben (DESIGN.md).
   return html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionModuleColors')}</h2>
@@ -70,8 +73,6 @@ export function moduleColorsSection(preferences: AppearancePreferences): Markup 
           const defDark = defaults[id]?.dark || '';
           const lVal = saved?.light || defLight;
           const dVal = saved?.dark || defDark;
-          /** @param {string} def */
-          const options = (def: string) => (def ? [{ value: def, label: t('colorPicker.standard') }, ...familyColorOptions()] : undefined);
           return settingRowTemplate({
             label: t(`nav.${id}`),
             labelId: `module-color-label-${id}`,
@@ -82,17 +83,8 @@ export function moduleColorsSection(preferences: AppearancePreferences): Markup 
               <span class="settings-module-color__dot" data-side="dark" style="--swatch:${dVal}"></span>
               <i data-lucide="chevron-down" class="icon-sm settings-module-color__chevron" aria-hidden="true"></i>
             </button>`,
-            extra: html`<div class="settings-module-color" id="module-color-${id}-panel" role="group" aria-labelledby="module-color-label-${id}" hidden>
-              <div class="settings-module-color__side">
-                <span class="settings-module-color__theme-label" id="module-color-${id}-light-label">${t('settings.moduleColorsLightLabel')}</span>
-                ${foreign(colorPickerHtml({ id: `module-color-${id}-light`, value: lVal, labelledBy: `module-color-${id}-light-label`, options: options(defLight) }))}
-              </div>
-              <div class="settings-module-color__side">
-                <span class="settings-module-color__theme-label" id="module-color-${id}-dark-label">${t('settings.moduleColorsDarkLabel')}</span>
-                ${foreign(colorPickerHtml({ id: `module-color-${id}-dark`, value: dVal, labelledBy: `module-color-${id}-dark-label`, options: options(defDark) }))}
-              </div>
-              <div id="module-color-${id}-warn" class="form-hint" role="status" hidden></div>
-            </div>`,
+            extra: html`<div class="settings-module-color" id="module-color-${id}-panel" role="group" aria-labelledby="module-color-label-${id}"
+                data-light-value="${lVal}" data-dark-value="${dVal}" hidden></div>`,
           });
         })}
       </div>
@@ -108,78 +100,90 @@ export function moduleColorsSection(preferences: AppearancePreferences): Markup 
  * einen Hinweis unterhalb der Zeile, verhindert das Speichern aber nicht.
  * @param {HTMLElement} container
  */
-export function bindModuleColors(container: HTMLElement) {
-  // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.ts, E6) -
-  // eine Verdrahtung fuer alle Waehler im Blatt. Der Wert steht wie zuvor im
-  // versteckten Feld mit der `id`, das `input`/`change` bubbelnd meldet.
-  wireColorPicker(container);
-  const { defaults, surfaces } = moduleColorTokens();
+export function bindModuleColors(container: HTMLElement, tokens: ModuleColorTokens = moduleColorTokens()) {
+  const { defaults, surfaces } = tokens;
   // Alle Zeilen speichern in EINER Reihe: jede Antwort ersetzt das ganze
   // Override-Blatt, eine spaete aeltere naehme sonst die neuere Wahl zurueck.
   // Gelesen wird der Wert erst beim Start, also immer der aktuelle.
   const enqueueSave = oneAfterAnother();
+  const options = (def: string | null) => (def ? [{ value: def, label: t('colorPicker.standard') }, ...familyColorOptions()] : undefined);
 
   for (const id of BUILTIN_COLOR_MODULES) {
     const defLight = defaults[id]?.light ?? null;
     const defDark = defaults[id]?.dark ?? null;
-    const lightInput = /** @type {HTMLInputElement | null} */ (container.querySelector<HTMLInputElement>(`#module-color-${id}-light`));
-    const darkInput  = /** @type {HTMLInputElement | null} */ (container.querySelector<HTMLInputElement>(`#module-color-${id}-dark`));
-    const toggle     = /** @type {HTMLButtonElement | null} */ (container.querySelector<HTMLButtonElement>(`#module-color-${id}-toggle`));
-    const panel      = /** @type {HTMLElement | null} */ (container.querySelector<HTMLElement>(`#module-color-${id}-panel`));
-    const warnEl     = /** @type {HTMLElement | null} */ (container.querySelector<HTMLElement>(`#module-color-${id}-warn`));
-    if (!lightInput || !darkInput) continue;
-    // Narrowed, non-null bindings for the closures below - a closure captures
-    // the outer `const` itself, so TS cannot carry the `if` check's narrowing
-    // into a nested function declaration (it might run later, from anywhere).
-    const light = lightInput;
-    const dark = darkInput;
+    const toggle = container.querySelector<HTMLButtonElement>(`#module-color-${id}-toggle`);
+    const panel = container.querySelector<HTMLElement>(`#module-color-${id}-panel`);
+    if (!toggle || !panel) continue;
 
-    function updateWarn() {
-      if (!warnEl) return;
-      // 4,5:1 fuer Text auf Grund und Karte, 3:1 fuer Icons auf jeder Flaeche.
-      const parts = [];
-      if (!moduleColorReadable(light.value, surfaces.light)) parts.push(t('settings.moduleColorsLowContrastLight'));
-      if (!moduleColorReadable(dark.value, surfaces.dark)) parts.push(t('settings.moduleColorsLowContrastDark'));
-      warnEl.textContent = parts.join(' ');
-      warnEl.hidden = parts.length === 0;
-    }
+    let mounted = false;
+    const mountPanel = () => {
+      if (mounted) return;
+      mounted = true;
+      const lVal = panel.dataset.lightValue || defLight || '';
+      const dVal = panel.dataset.darkValue || defDark || '';
+      draw(panel, html`
+        <div class="settings-module-color__side">
+          <span class="settings-module-color__theme-label" id="module-color-${id}-light-label">${t('settings.moduleColorsLightLabel')}</span>
+          ${foreign(colorPickerHtml({ id: `module-color-${id}-light`, value: lVal, labelledBy: `module-color-${id}-light-label`, options: options(defLight) }))}
+        </div>
+        <div class="settings-module-color__side">
+          <span class="settings-module-color__theme-label" id="module-color-${id}-dark-label">${t('settings.moduleColorsDarkLabel')}</span>
+          ${foreign(colorPickerHtml({ id: `module-color-${id}-dark`, value: dVal, labelledBy: `module-color-${id}-dark-label`, options: options(defDark) }))}
+        </div>
+        <div id="module-color-${id}-warn" class="form-hint" role="status" hidden></div>
+      `);
+      // Kanon: colorPickerHtml()/wireColorPicker() (utils/color-picker.ts, E6).
+      wireColorPicker(panel);
 
-    async function saveColors() {
-      // Nur ein Ton, der vom Token abweicht, wird gespeichert; der andere bleibt
-      // null und folgt dem Token (Uebernahme #2406) - sonst friere die Seite
-      // beim Aendern des hellen Tons den dunklen Standard als Literal ein.
-      /** @param {string} value @param {string|null} def */
-      const own = (value: string, def: string | null) => (def && sameColor(value, def) ? null : value);
-      const lightVal = own(light.value, defLight);
-      const darkVal = own(dark.value, defDark);
-      const entry = lightVal || darkVal ? { light: lightVal, dark: darkVal } : null;
-      try {
-        const saved = await savePreferences({ module_colors: { [id]: entry } });
-        // Die Punkte in der Zeile zeigen, was jetzt gilt.
-        toggle?.querySelector('[data-side="light"]')?.setAttribute('style', `--swatch:${light.value}`);
-        toggle?.querySelector('[data-side="dark"]')?.setAttribute('style', `--swatch:${dark.value}`);
-        // Apply immediately so the sidebar and widgets reflect the new colour.
-        applyModuleColorOverrides(saved?.data?.module_colors);
-        updateWarn();
-        showToast(t('settings.moduleColorsSaved'), 'success');
-      } catch {
-        showToast(t('settings.preferenceSaveFailed'), 'danger');
+      const light = panel.querySelector<HTMLInputElement>(`#module-color-${id}-light`);
+      const dark = panel.querySelector<HTMLInputElement>(`#module-color-${id}-dark`);
+      const warnEl = panel.querySelector<HTMLElement>(`#module-color-${id}-warn`);
+      if (!light || !dark) return;
+
+      function updateWarn() {
+        if (!warnEl) return;
+        // 4,5:1 fuer Text auf Grund und Karte, 3:1 fuer Icons auf jeder Flaeche.
+        const parts = [];
+        if (!moduleColorReadable(light!.value, surfaces.light)) parts.push(t('settings.moduleColorsLowContrastLight'));
+        if (!moduleColorReadable(dark!.value, surfaces.dark)) parts.push(t('settings.moduleColorsLowContrastDark'));
+        warnEl.textContent = parts.join(' ');
+        warnEl.hidden = parts.length === 0;
       }
-    }
 
-    light.addEventListener('change', () => enqueueSave(saveColors));
-    dark.addEventListener('change', () => enqueueSave(saveColors));
+      async function saveColors() {
+        // Nur ein Ton, der vom Token abweicht, wird gespeichert; der andere bleibt
+        // null und folgt dem Token (Uebernahme #2406) - sonst friere die Seite
+        // beim Aendern des hellen Tons den dunklen Standard als Literal ein.
+        const own = (value: string, def: string | null) => (def && sameColor(value, def) ? null : value);
+        const lightVal = own(light!.value, defLight);
+        const darkVal = own(dark!.value, defDark);
+        const entry = lightVal || darkVal ? { light: lightVal, dark: darkVal } : null;
+        try {
+          const saved = await savePreferences({ module_colors: { [id]: entry } });
+          // Die Punkte in der Zeile zeigen, was jetzt gilt.
+          toggle?.querySelector('[data-side="light"]')?.setAttribute('style', `--swatch:${light!.value}`);
+          toggle?.querySelector('[data-side="dark"]')?.setAttribute('style', `--swatch:${dark!.value}`);
+          // Apply immediately so the sidebar and widgets reflect the new colour.
+          applyModuleColorOverrides(saved?.data?.module_colors);
+          updateWarn();
+          showToast(t('settings.moduleColorsSaved'), 'success');
+        } catch {
+          showToast(t('settings.preferenceSaveFailed'), 'danger');
+        }
+      }
 
-    light.addEventListener('input', updateWarn);
-    dark.addEventListener('input', updateWarn);
+      light.addEventListener('change', () => enqueueSave(saveColors));
+      dark.addEventListener('change', () => enqueueSave(saveColors));
+      light.addEventListener('input', updateWarn);
+      dark.addEventListener('input', updateWarn);
+      updateWarn();
+    };
 
-    toggle?.addEventListener('click', () => {
+    toggle.addEventListener('click', () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';
+      if (open) mountPanel();
       toggle.setAttribute('aria-expanded', String(open));
-      if (panel) panel.hidden = !open;
+      panel.hidden = !open;
     });
-
-    // Der Hinweis gilt auch fuer eine schon gespeicherte Farbe.
-    updateWarn();
   }
 }

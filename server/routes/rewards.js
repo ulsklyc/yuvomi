@@ -119,7 +119,8 @@ router.get('/overview', validateRequest(), (req, res) => {
   // angelegte Prämien, Aufgaben mit Punktewert).
   const participantCount = d.prepare(`SELECT COUNT(*) AS n FROM reward_participants p JOIN users u ON u.id = p.user_id WHERE p.enabled = 1 AND ${MEMBER_FILTER}`).get().n;
   const catalogCount = d.prepare('SELECT COUNT(*) AS n FROM reward_catalog WHERE is_active = 1').get().n;
-  const pointedTaskCount = d.prepare('SELECT COUNT(*) AS n FROM tasks WHERE points > 0').get().n;
+  const pointedTaskCount = d.prepare(`SELECT COUNT(*) AS n FROM tasks t WHERE t.points > 0 AND ${taskVisibleWhere(taskReader(req), 't')}`)
+    .get({ me: actingUser(req) }).n;
   res.json({ data: {
     balances, catalog, pendingCount: pending, moneyPendingCount: moneyPending,
     isAdmin: isAdminRequest(req), me: actingUser(req),

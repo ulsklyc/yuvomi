@@ -427,3 +427,23 @@ test('Die Kombobox behaelt ihre Tasten, fuehrt den virtuellen Fokus und haelt ih
     assert.deepEqual(reached, ['Escape'], 'bei geschlossener Liste gehoert Escape wieder dem Dialog');
   });
 });
+
+test('#1506: die Nadel nennt die Notiz, die sie anpinnt oder loest', async () => {
+  await withNotes({ notes: [noteRow({ id: 5, title: 'Einkauf', pinned: 0 }), noteRow({ id: 6, title: 'WLAN', pinned: 1 })] }, async ({ container }) => {
+    assert.equal(at(container, '.note-card[data-id="5"] [data-action="pin"]').getAttribute('aria-label'), 'notes.pinNamed{"name":"Einkauf"}');
+    assert.equal(at(container, '.note-card[data-id="6"] [data-action="pin"]').getAttribute('aria-label'), 'notes.unpinNamed{"name":"WLAN"}');
+  });
+});
+
+test('Zurueck ins Lesen: mit dem Reiter verschwindet der Umschalter, der Fokus geht an den Knopf Bearbeiten', async () => {
+  await withNotes({}, async ({ tap, openDialog, doc }) => {
+    await tap('.note-card[data-id="5"] .note-card__content');
+    const { panel } = await openDialog();
+    const [read, edit] = panel.querySelectorAll('.note-mode-switch button');
+    edit.click();
+    read.focus();
+    read.click();
+    assert.equal(at(panel, '.note-modal').dataset.view, 'read');
+    assert.ok(doc.activeElement === at(panel, '#note-modal-edit'), 'auf dem Reiter fiele er auf <body>');
+  });
+});

@@ -5,8 +5,9 @@
  *          ./common.ts, ./region-options.ts.
  */
 import { html, nothing } from 'lit-html';
-import { setLocale, t } from '/i18n.js';
+import { getSupportedLocales, pickLocale, setLocale, t } from '/i18n.js';
 import { settingRowTemplate } from '/settings/components.ts';
+import { reportSummaryLocale } from '/settings/daily-summary.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, type Markup } from '/utils/lit-draw.ts';
@@ -76,11 +77,13 @@ export function bindLocale(container: HTMLElement, redraw: () => Promise<void>):
     try {
       if (localeSelect.value === 'system') {
         safeStorageRemove('yuvomi-locale');
+        await reportSummaryLocale(pickLocale(navigator.languages || [navigator.language], getSupportedLocales()));
         location.reload();
         return;
       }
       const locale = localeSelect.value;
       await setLocale(locale);
+      void reportSummaryLocale(locale);
       await redraw();
     } catch {
       // Die Sprachdatei kam nicht (offline, und dieses Geraet hat die Sprache

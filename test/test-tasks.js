@@ -4,7 +4,6 @@
  * Ausführen: node test-tasks.js
  */
 
-import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 
 let passed = 0;
@@ -194,31 +193,8 @@ test('Users für Meta-Endpoint abrufbar', () => {
   assert(users[0].avatar_color, 'avatar_color vorhanden');
 });
 
-// #671: In der Detailansicht waren Teilaufgaben reine Anzeige, während dieselbe
-// Teilaufgabe in der Listenkarte einen Schalter hatte. Wer eine anlegte und die
-// Aufgabe danach öffnete, sah sie - und kam nicht mehr an sie heran. Der
-// Klick-Handler des Seiten-Containers greift dort nicht, weil die Detailansicht
-// in den Top-Layer rendert; die Delegation muss also am Knoten selbst hängen.
-test('Teilaufgaben der Detailansicht sind abhakbar, nicht nur lesbar', () => {
-  // Die Detailansicht wohnt seit #918 in der geteilten Komponente - dieselbe,
-  // die die Übersicht und der Kalender öffnen.
-  const source = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
-  const fn = source.match(/function subtaskListNode\([\s\S]*?\n\}/);
-  assert(fn, 'subtaskListNode muss existieren');
-  const body = fn[0];
-  // DIE ZEILE, NICHT DER ANLEGEN-KNOPF DARUNTER. Ein blosses
-  // `createElement('button')` stand hier, bis die Zeile bei `tasks: read` zum
-  // Zustandszeichen wurde (#467): der Ausdruck traf danach den zweiten
-  // `createElement('button')` dieser Funktion - den Hinzufuegen-Knopf - und
-  // blieb gruen, ohne noch etwas ueber die Zeile zu sagen. Jetzt steht die
-  // Weiche selbst da, und mit ihr beide Haelften.
-  assert(/createElement\(nurLesen \? 'span' : 'button'\)/.test(body),
-    'mit Schreibrecht muss die Zeile ein <button> sein, damit Tastatur und Screenreader denselben Weg haben');
-  assert(/addEventListener\('click'/.test(body),
-    'ohne eigenen Listener bleibt die Zeile tot: der Container-Handler erreicht den Top-Layer nicht');
-  assert(/toggleSubtaskStatus\(/.test(body),
-    'der Klick muss denselben Statuswechsel auslösen wie in der Listenkarte');
-});
+// #671: dass Teilaufgaben der Detailansicht abhakbar sind, misst
+// test:task-detail-browser am gezeichneten Blatt.
 
 // --------------------------------------------------------
 // Ergebnis

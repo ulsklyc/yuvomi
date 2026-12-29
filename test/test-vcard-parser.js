@@ -196,3 +196,127 @@ test('parseVCard laesst literale "=" ohne QP-Deklaration unangetastet', () => {
   const c = parseVCard(text);
   assert.equal(c.notes, 'a=C4=B1 bleibt roh');
 });
+
+const cardOf = (/** @type {string[]} */ ...lines) =>
+  ['BEGIN:VCARD', 'VERSION:3.0', ...lines, 'END:VCARD'].join('\r\n');
+
+test('parseVCard liest Properties mit Gruppe (RFC 6350 3.3: item1.EMAIL)', () => {
+  const c = parseVCard(cardOf(
+    'FN:Ada Lovelace',
+    'item1.TEL;TYPE=CELL:111',
+    'item1.X-ABLabel:Handy',
+    'item2.EMAIL;TYPE=INTERNET:ada@example.com',
+    'item3.ADR:;;Hauptstr. 1;Berlin;;10115;Germany',
+    'my-group.NOTE:Notiz',
+    'item4.BDAY:1990-05-23',
+  ));
+  assert.equal(c.phone, '111');
+  assert.equal(c.email, 'ada@example.com');
+  assert.match(c.address ?? '', /Hauptstr\. 1/);
+  assert.equal(c.notes, 'Notiz');
+  assert.equal(c.birthday, '1990-05-23');
+});
+
+test('parseVCard haelt einen Punkt im Wert oder in einem fremden Namen nicht fuer eine Gruppe', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'NOTE:item1.TEL:999', 'X-FOO.BAR.TEL:888'));
+  assert.equal(c.phone, null);
+  assert.equal(c.notes, 'item1.TEL:999');
+});
+
+test('parseVCard liefert alle Nummern und Adressen, die erste als Einzelwert', () => {
+  const c = parseVCard(cardOf(
+    'FN:Ada',
+    'TEL;TYPE=CELL:+49 170 111',
+    'item1.TEL;TYPE=WORK,VOICE:+49 30 222',
+    'TEL:333',
+    'EMAIL;TYPE=INTERNET;TYPE=HOME:ada@example.com',
+    'item2.EMAIL;TYPE=INTERNET:ada@work.example',
+  ));
+  assert.equal(c.phone, '+49 170 111');
+  assert.equal(c.email, 'ada@example.com');
+  assert.deepEqual(c.phones, [
+    { label: 'cell', value: '+49 170 111', isPrimary: true },
+    { label: 'work', value: '+49 30 222', isPrimary: false },
+    { label: 'other', value: '333', isPrimary: false },
+  ]);
+  assert.deepEqual(c.emails, [
+    { label: 'home', value: 'ada@example.com', isPrimary: true },
+    { label: 'other', value: 'ada@work.example', isPrimary: false },
+  ]);
+});
+
+test('parseVCard nimmt einen doppelten Wert einmal und einen leeren gar nicht', () => {
+  const c = parseVCard(cardOf(
+    'FN:Ada', 'TEL;TYPE=home:', 'TEL;TYPE=CELL:+49 170 111', 'TEL;TYPE=WORK:+49170111',
+    'EMAIL:Ada@example.com', 'EMAIL:ada@example.com',
+  ));
+  assert.equal(c.phone, '+49 170 111');
+  assert.deepEqual(c.phones.map((p) => p.value), ['+49 170 111']);
+  assert.deepEqual(c.emails.map((e) => e.value), ['Ada@example.com']);
+});
+
+test('parseVCard bleibt unter den Grenzen, an denen der Server den ganzen Kontakt abweist', () => {
+  const tels = Array.from({ length: 25 }, (_, i) => `TEL:${1000 + i}`);
+  const c = parseVCard(cardOf('FN:Ada', ...tels, `TEL:${'9'.repeat(101)}`));
+  assert.equal(c.phones.length, 20);
+  const long = parseVCard(cardOf('FN:Ada', `TEL;TYPE=${'x'.repeat(80)}:1`, `TEL:${'9'.repeat(101)}`));
+  assert.deepEqual(long.phones, [{ label: 'x'.repeat(50), value: '1', isPrimary: true }]);
+});
+
+test('parseVCard nennt eine Karte ohne FN und N nach Firma, sonst E-Mail', () => {
+  assert.equal(parseVCard(cardOf('ORG:City Grill;Kueche', 'TEL:1')).name, 'City Grill');
+  assert.equal(parseVCard(cardOf('ORG:A\\; B\\, C', 'TEL:1')).name, 'A; B, C');
+  assert.equal(parseVCard(cardOf('item1.EMAIL:info@example.com', 'TEL:1')).name, 'info@example.com');
+  assert.equal(parseVCard(cardOf('TEL:0221 1')).name, null, 'eine Nummer ist kein Name');
+  assert.equal(parseVCard(cardOf('N:;;;;', 'FN:', 'ORG:Firma')).name, 'Firma');
+  assert.equal(parseVCard(cardOf('FN:Ada', 'ORG:Firma')).name, 'Ada', 'FN geht vor');
+  assert.equal(parseVCard(cardOf('NOTE:nur eine Notiz')).name, null, 'leer bleibt ohne Namen');
+});
+
+test('parseVCard: Einzelwert und Liste nennen denselben ersten Wert, ein ungueltiger davor zaehlt nicht', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'EMAIL:kein-at', 'EMAIL:ada@example.com', `TEL:${'9'.repeat(101)}`, 'TEL:111'));
+  assert.equal(c.email, 'ada@example.com');
+  assert.deepEqual(c.emails.map((e) => e.value), ['ada@example.com']);
+  assert.equal(c.phone, '111');
+  assert.deepEqual(c.phones.map((p) => p.value), ['111']);
+  const only = parseVCard(cardOf('FN:Ada', 'EMAIL:kein-at'));
+  assert.equal(only.email, 'kein-at', 'ohne gueltigen Wert bleibt der rohe erste, wie vorher');
+  assert.deepEqual(only.emails, []);
+});
+
+test('parseVCard gibt dem Einzelfeld und dem Ersatznamen nichts, woran der Server den Kontakt abweist', () => {
+  const long = `${'e'.repeat(208)}@x.de`;
+  const c = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, 'EMAIL:ada@example.com'));
+  assert.equal(c.email, 'ada@example.com', 'das Einzelfeld traegt 200 Zeichen, die Liste 255');
+  assert.deepEqual(c.emails.map((e) => e.value), [long, 'ada@example.com']);
+  assert.equal(parseVCard(cardOf(`ORG:${'F'.repeat(300)}`)).name?.length, 200);
+});
+
+test('parseVCard: Hauptadresse ist die, die auch das Einzelfeld fasst; ein zu langer Rohwert kommt nicht hinein', () => {
+  const long = `${'e'.repeat(208)}@x.de`;
+  const c = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, 'EMAIL:ada@example.com'));
+  assert.deepEqual(c.emails.filter((e) => e.isPrimary).map((e) => e.value), ['ada@example.com']);
+  const only = parseVCard(cardOf('FN:Ada', `EMAIL:${long}`, `TEL:${'9'.repeat(101)}`));
+  assert.deepEqual([only.email, only.phone, only.phones], [null, null, []]);
+  assert.deepEqual(only.emails.map((e) => [e.value, e.isPrimary]), [[long, true]], 'die Liste behaelt sie');
+  assert.equal(parseVCard(cardOf('FN:Ada', `EMAIL:${'e'.repeat(300)}`, 'EMAIL:kein-at')).email, 'kein-at');
+});
+
+test('parseVCard halbiert im Ersatznamen kein Zeichen', () => {
+  assert.equal(parseVCard(cardOf(`ORG:${'F'.repeat(199)}\u{1F600}x`)).name, 'F'.repeat(199));
+});
+
+test('parseVCard liest eine Zeile ohne Doppelpunkt nicht mit der naechsten zusammen', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'TEL;TYPE=HOME', 'EMAIL:ada@example.com'));
+  assert.deepEqual([c.phone, c.phones, c.email], [null, [], 'ada@example.com']);
+});
+
+test('parseVCard haelt Nummern auseinander, die sich nur in Buchstaben unterscheiden', () => {
+  const c = parseVCard(cardOf('FN:Ada', 'TEL:1-800-FLOWERS', 'TEL:1-800-TAXI', 'TEL:030 12 ext 3', 'TEL:030 123', 'TEL:(030) 12/3', 'TEL:030.123'));
+  assert.deepEqual(c.phones.map((p) => p.value), ['1-800-FLOWERS', '1-800-TAXI', '030 12 ext 3', '030 123']);
+});
+
+test('parseVCard liest eine grosse Gruppe und einen Typ ohne TYPE= (vCard 2.1), und ORG geht vor EMAIL', () => {
+  const c = parseVCard(cardOf('ITEM1.EMAIL;INTERNET;HOME:info@example.com', 'TEL;CELL;ENCODING=8BIT:111', 'ORG:City Grill'));
+  assert.deepEqual([c.name, c.emails[0].label, c.phones[0].label], ['City Grill', 'home', 'cell']);
+});

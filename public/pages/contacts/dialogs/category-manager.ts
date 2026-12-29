@@ -4,7 +4,7 @@
 
 import '/components/category-manager/index.ts';
 import { api } from '/api.js';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
@@ -31,6 +31,8 @@ export function openContactCategoryManager() {
       }
       renderCategoryFilters();
       renderList();
+      // The contact shown in the pane carries its category's icon too (#1991).
+      state._md?.refresh({ repaint: true });
     } catch (err) {
       // NICHT „meldet der Manager selbst": der quittiert nur seine eigene
       // Mutation, und `_notifyChanged()` kommt erst nach deren Erfolg. Was hier
@@ -50,6 +52,7 @@ export function openContactCategoryManager() {
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/contacts/categories',
+        iconFallback: 'tag',
         groups: [{ key: '', addLabelKey: 'contacts.addCategory' }],
         labelResolver: (item: { label_key?: string; name?: string; key: string }) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
         titleKey: 'contacts.manageCategories',

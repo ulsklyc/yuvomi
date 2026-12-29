@@ -44,6 +44,9 @@ import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, openPage, gotoRoute } from './document-guards-harness.js';
 
+// The page-side `import(path)` is a browser URL; test:db-isolation cannot tell it from a Node import.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
 let harness;
 
 before(async () => {
@@ -306,7 +309,7 @@ for (const device of ['desktop', 'mobile']) {
     try {
       await seedDueReminder(page);
       await page.evaluate(async () => {
-        const { confirmModal } = await import('/components/modal.js');
+        const { confirmModal } = await import('/components/modal/index.js');
         window.__toastProbeConfirm = confirmModal('Toast probe question?', { confirmLabel: 'Ja', cancelLabel: 'Nein' });
       });
       await page.waitForSelector('#confirm-modal-ok');
@@ -373,17 +376,20 @@ for (const device of ['mobile', 'desktop']) {
       // Die echten Bausteine: openModal mit dem Anhangsfeld, das die Aufgaben,
       // das Budget und das Inventar ebenso einbinden.
       await page.evaluate(async () => {
-        const { openModal } = await import('/components/modal.js');
+        const { openModal } = await import('/components/modal/index.js');
         const attach = await import('/components/document-attach.js');
         openModal({
           title: 'Toast probe attach',
           // Hoch wie ein echtes Formular: die Auswahl liegt IM Panel und wird von
           // dessen Rand beschnitten, ein Zwei-Zeilen-Formular schnitte sie ab.
-          content: `<div class="modal-panel__body"><div style="min-height: 520px">${attach.renderDocumentAttachField()}</div></div>
+          content: `<div class="modal-panel__body"><div class="toast-probe-attach" style="min-height: 520px"></div></div>
             <div class="modal-panel__footer"><button class="btn btn--primary" type="button">OK</button></div>`,
           dirtyGuard: false,
         });
         const panel = document.querySelector('#shared-modal-overlay .modal-panel');
+        const drawPath = '/utils/lit-draw.js';
+        const { draw } = await import(drawPath);
+        draw(document.querySelector('.toast-probe-attach'), attach.renderDocumentAttachField());
         attach.bindDocumentAttachField(panel);
       });
       await page.waitForSelector('[data-doc-attach-pick]');
@@ -422,7 +428,7 @@ test('#1160 800x900 - unter einem hohen Popover legt sich der Toast nicht auf di
     await page.setViewport({ width: 800, height: 900, deviceScaleFactor: 1 });
     await seedDueReminder(page);
     await page.evaluate(async () => {
-      const { openDetailView } = await import('/components/detail-view.js');
+      const { openDetailView } = await import('/components/detail-view/index.js');
       const anchor = document.createElement('button');
       anchor.textContent = 'Anker';
       anchor.style.cssText = 'position:fixed;top:40px;left:300px';
@@ -622,7 +628,7 @@ test('#1160 568x320 - nach einem Fehler steht nur der juengste Toast, sichtbar u
     // Nach dem Schliessen bleibt er stehen und bedienbar: ohne `inert = false`
     // in untuck() bliebe ein einmal zurueckgenommener Toast sichtbar, aber sein
     // Knopf reagierte nicht mehr (Review an #1421).
-    await page.evaluate(async () => (await import('/components/modal.js')).closeModal({ force: true }));
+    await page.evaluate(async () => (await import('/components/modal/index.js')).closeModal({ force: true }));
     await page.waitForFunction(() => !document.querySelector('.modal-overlay'), { timeout: 5000 });
     await settleAnimations(page);
     const after = await page.evaluate(() => {

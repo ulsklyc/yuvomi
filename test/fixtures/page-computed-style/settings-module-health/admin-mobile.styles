@@ -1912,7 +1912,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -1933,7 +1933,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -2204,7 +2204,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -2335,7 +2334,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -2451,7 +2449,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -4293,19 +4290,13 @@ main#component-root
                             align-content: center
                             row-gap: 2px
                             column-gap: 2px
-                            div.list-row__name.settings-prevention-type__name
+                            div.settings-prevention-type__name
                               display: flex
                               box-sizing: border-box
                               min-height: auto
-                              overflow-x: hidden
-                              overflow-y: hidden
-                              flex-grow: 1
                               align-items: center
                               row-gap: 8px
                               column-gap: 8px
-                              font-weight: 500
-                              overflow-wrap: anywhere
-                              hyphens: auto
                               i.icon-sm
                                 display: block
                                 box-sizing: border-box
@@ -4313,6 +4304,16 @@ main#component-root
                                 min-height: auto
                                 flex-shrink: 0
                                 font-style: italic
+                              span.list-row__name
+                                display: flow-root
+                                box-sizing: border-box
+                                min-height: auto
+                                overflow-x: hidden
+                                overflow-y: hidden
+                                flex-grow: 1
+                                font-weight: 500
+                                overflow-wrap: anywhere
+                                hyphens: auto
                             div.list-row__meta
                               box-sizing: border-box
                               min-height: auto
@@ -4389,19 +4390,13 @@ main#component-root
                             align-content: center
                             row-gap: 2px
                             column-gap: 2px
-                            div.list-row__name.settings-prevention-type__name
+                            div.settings-prevention-type__name
                               display: flex
                               box-sizing: border-box
                               min-height: auto
-                              overflow-x: hidden
-                              overflow-y: hidden
-                              flex-grow: 1
                               align-items: center
                               row-gap: 8px
                               column-gap: 8px
-                              font-weight: 500
-                              overflow-wrap: anywhere
-                              hyphens: auto
                               i.icon-sm
                                 display: block
                                 box-sizing: border-box
@@ -4409,6 +4404,16 @@ main#component-root
                                 min-height: auto
                                 flex-shrink: 0
                                 font-style: italic
+                              span.list-row__name
+                                display: flow-root
+                                box-sizing: border-box
+                                min-height: auto
+                                overflow-x: hidden
+                                overflow-y: hidden
+                                flex-grow: 1
+                                font-weight: 500
+                                overflow-wrap: anywhere
+                                hyphens: auto
                             div.list-row__meta
                               box-sizing: border-box
                               min-height: auto

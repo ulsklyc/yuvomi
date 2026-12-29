@@ -51,6 +51,19 @@ function icsFetchCase(err) {
 // Müssen vor /:id registriert werden, um Konflikte zu vermeiden.
 // --------------------------------------------------------
 
+/**
+ * The subscription without its address, unless this request manages it. An
+ * administrator manages the shared ones; a private one of somebody else can be
+ * changed and removed by id, but its address stays with its owner.
+ * @param {any} req @param {any} sub
+ */
+function forManager(req, sub) {
+  const manages = sub.created_by === getUserId(req) || (isAdminRequest(req) && icsSubscription.isKnownTo(sub, getUserId(req)));
+  if (req.authScopes == null && manages) return sub;
+  const { url: _url, ...rest } = sub;
+  return rest;
+}
+
 router.get('/subscriptions', validateRequest(), (req, res) => {
   const subs = icsSubscription.getAll(db.get(), getUserId(req));
   // DIE QUELL-URL IST EIN ZUGANGSDATUM, KEIN ANZEIGEFELD. Private
@@ -59,13 +72,13 @@ router.get('/subscriptions', validateRequest(), (req, res) => {
   // entzogen wurde. Sie gehoert deshalb dem, der das Abo VERWALTET, und nicht
   // jedem, der Kalender lesen darf.
   //
-  // Gemessen an den Scopes, nicht an der Anmeldeart: das trifft das
+  // Verwalten heisst wie bei PATCH, DELETE und Abgleich: Ersteller und Admin.
+  // Gemessen auch an den Scopes, nicht an der Anmeldeart: das trifft das
   // Wandtablett (#1208) und ebenso ein gescoptes API-Token mit
   // `calendar:read` - dort lag die Luecke schon vor diesem Ticket. Eine
   // Sitzung traegt `authScopes === null` und sieht die URL wie bisher, sonst
   // liesse sich ein Abo nicht mehr bearbeiten.
-  const data = req.authScopes == null ? subs : subs.map(({ url, ...rest }) => rest);
-  res.json({ data });
+  res.json({ data: subs.map((/** @type {any} */ sub) => forManager(req, sub)) });
 });
 
 router.post('/subscriptions', validateRequest(), async (req, res) => {
@@ -151,7 +164,7 @@ router.patch('/subscriptions/:id', validateRequest(), (req, res) => {
 
     const updated = icsSubscription.update(database, getUserId(req), subId, fields, isAdmin);
     if (!updated) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
-    res.json({ data: updated });
+    res.json({ data: forManager(req, updated) });
   } catch (err) {
     // icsSubscription wirft 'Not authorized.' (englisch) — ohne diese Angleichung
     // schlägt der Vergleich fehl und ein Nicht-Owner erhielte 500 statt 403.
@@ -181,13 +194,14 @@ router.post('/subscriptions/:id/sync', validateRequest(), async (req, res) => {
     const isAdmin = isAdminRequest(req);
     const database = db.get();
     const sub     = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
-    if (!sub) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
+    // A private one of somebody else is not there, as in the list (isKnownTo).
+    if (!sub || (!isAdmin && !icsSubscription.isKnownTo(sub, getUserId(req)))) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
     if (!isAdmin && sub.created_by !== getUserId(req))
       return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
     // Ein Feed, der nicht ausliefert, ist kein Erfolg (#2566): der Knopf sagt
     // den Fall, statt "synchronisiert" zu melden.
     await icsSubscription.sync(subId, { rethrowFetch: true });
-    res.json({ data: icsSubscription.getOne(database, subId) });
+    res.json({ data: forManager(req, icsSubscription.getOne(database, subId)) });
   } catch (err) {
     const fetchCase = icsFetchCase(err);
     if (fetchCase) return res.status(400).json({ error: err.message, code: 400, ...fetchCase });

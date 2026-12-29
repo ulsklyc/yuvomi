@@ -143,6 +143,7 @@ const CATEGORY_COLOR = {
   description: 'One of the curated tones (`categoryColors` of GET /api/v1/contacts/meta); `null` or `""` is neutral.',
 };
 const CATEGORY_NAME = { type: 'string', description: 'The category name; checked by the route after trimming.' };
+const CATEGORY_ICON = { type: ['string', 'null'], description: 'A Lucide icon name of lowercase letters, digits and hyphens, at most 48 characters (checked by the route); left out, `null` or `""` keeps the stored one (on create: `tag`).' };
 
 const QUERY_NOTE = 'A doubled value or a value outside its type is 400.';
 const contactId = () => idParam('id', 'Contact ID, plain decimal digits.');
@@ -204,7 +205,7 @@ export function contactsPaths() {
         summary: 'Create contact category',
         tag: 'Contacts',
         stateChanging: true,
-        requestBody: body({ required: ['name'], properties: { name: CATEGORY_NAME, color: CATEGORY_COLOR } }),
+        requestBody: body({ required: ['name'], properties: { name: CATEGORY_NAME, color: CATEGORY_COLOR, icon: CATEGORY_ICON } }),
       })),
     },
     '/api/v1/contacts/categories/reorder': {
@@ -218,16 +219,17 @@ export function contactsPaths() {
     },
     '/api/v1/contacts/categories/{key}': {
       put: withValidationRefusal(op({
-        summary: 'Rename or recolor contact category',
+        summary: 'Rename, recolor or re-icon contact category',
         tag: 'Contacts',
-        description: 'Takes `name`, `color` or both. `color` alone changes the tone and keeps a translated seed name translated. A body with neither is refused with 400.',
+        description: 'Takes `name`, `color`, `icon` or several. Without `name` a translated seed name stays translated. A body with none of them is refused with 400.',
         params: [stringPathParam('key', 'Category key')],
         stateChanging: true,
         requestBody: body({
-          properties: { name: CATEGORY_NAME, color: CATEGORY_COLOR },
+          properties: { name: CATEGORY_NAME, color: CATEGORY_COLOR, icon: CATEGORY_ICON },
           anyOf: [
             { properties: { name: CATEGORY_NAME }, required: ['name'] },
             { properties: { color: CATEGORY_COLOR }, required: ['color'] },
+            { properties: { icon: CATEGORY_ICON }, required: ['icon'] },
           ],
         }),
       })),

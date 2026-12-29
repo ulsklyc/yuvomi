@@ -13,9 +13,10 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { calState, state } from '../state.ts';
 import type { CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence, CalendarEvent } from '../state.ts';
 import { readOnly } from '../constants.ts';
-import { addDays, getAgendaRange, localDate, newEventDate } from '../dates.ts';
+import { addDays, getAgendaRange, localDate, localTime, newEventDate, timeToMinutes } from '../dates.ts';
+import { agendaSegmentKind } from '../filters-model.ts';
 import { navigateToWasteOccurrence, renderScheduleChip, renderWasteChip } from '../overlays.ts';
-import { dayGroup, dayGroupIsEmpty, eventForChip, renderTaskChip } from '../day-items.ts';
+import { dayGroup, dayGroupIsEmpty, eventForChip, holidayLabelHtml, holidayTitleText, renderTaskRow } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventModal } from '../event-form.ts';
 import { openEventDetail, renderAgendaEvent } from '../detail.ts';
@@ -34,18 +35,40 @@ interface AgendaDayGroup {
   waste: CalendarWasteOccurrence[];
 }
 
-/** Die Zeilen eines Tages ohne Kopf: Nebenebenen, Termine (Farbkante), Aufgaben (Checkbox). */
+/**
+ * Wo eine Terminzeile im Tag steht, in Minuten: ganztaegige und durchlaufende
+ * zuerst, ein vom Vortag laufender ab Mitternacht, sonst zum Beginn.
+ */
+function eventRowMinute(ev: CalendarEvent, date: string): number {
+  const kind = agendaSegmentKind(ev, date);
+  if (kind === 'all-day' || kind === 'middle') return -1;
+  return kind === 'end' ? 0 : timeToMinutes(localTime(ev.start_datetime));
+}
+
+/**
+ * Termine und Aufgaben eines Tages in EINER Folge nach Uhrzeit (#1466),
+ * Aufgaben ohne Uhrzeit zuletzt. Das stabile Sortieren laesst bei Gleichstand
+ * den Termin vorn und innerhalb einer Art die Ladereihenfolge.
+ */
+function dayRowsHtml(date: string, events: CalendarEvent[], tasks: CalendarTask[]): string[] {
+  return [
+    ...events.map((ev) => ({ minute: eventRowMinute(ev, date), html: renderAgendaEvent(ev, date) })),
+    ...tasks.map((tk) => ({ minute: tk.due_time ? timeToMinutes(tk.due_time) : 24 * 60, html: renderTaskRow(tk, date) })),
+  ].sort((a, b) => a.minute - b.minute).map((row) => row.html);
+}
+
+/** Die Zeilen eines Tages ohne Kopf: Nebenebenen, dann Termine (Farbkante) und Aufgaben (Ring). */
 export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }: AgendaDayGroup) {
+  const rows = dayRowsHtml(date, events, tasks);
   return `
     ${holidays.length ? `<div class="agenda-holidays">${holidays.map((h) => `
-      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}">
+      <div class="agenda-holiday" style="--holi-color:${esc(h.color)}"${h.regions ? ` title="${esc(holidayTitleText(h))}"` : ''}>
         <span class="agenda-holiday__dot"></span>
-        <span>${esc(h.name)}</span>
+        ${holidayLabelHtml(h)}
       </div>`).join('')}</div>` : ''}
     ${schedule.length ? `<div class="agenda-holidays">${schedule.map((entry) => renderScheduleChip(entry, 'agenda-holiday')).join('')}</div>` : ''}
     ${waste.length ? `<div class="agenda-holidays">${waste.map((occ) => renderWasteChip(occ, { className: 'agenda-holiday', interactive: true })).join('')}</div>` : ''}
-    ${events.length ? `<div class="row-carrier">${events.map((ev) => renderAgendaEvent(ev, date)).join('')}</div>` : ''}
-    ${tasks.length ? `<div class="agenda-tasks">${tasks.map((tk) => renderTaskChip(tk)).join('')}</div>` : ''}
+    ${rows.length ? `<div class="row-carrier">${rows.join('')}</div>` : ''}
   `;
 }
 
@@ -54,10 +77,10 @@ export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }:
  * von Agenda und Telefon-Monat - dieselbe Zeile oeffnet dasselbe Ziel.
  */
 export function handleDayRowActivation(e: Event, { keyboard = false }: { keyboard?: boolean } = {}) {
-  const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
-  if (taskChip) {
+  const taskRow = (e.target as Element).closest<HTMLElement>('.agenda-task');
+  if (taskRow) {
     if (keyboard) e.preventDefault();
-    openTaskFromCalendar(taskChip.dataset.taskId!);
+    openTaskFromCalendar(taskRow.dataset.taskId!);
     return;
   }
   const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
@@ -94,6 +117,20 @@ export function dropAgendaSelection() {
   md.destroy();
 }
 
+/** Zeichnet den Termin der Auswahl in die Detailspalte. `false`: es gibt ihn nicht. */
+export function showAgendaDetail(id: string, body: HTMLElement): false | undefined {
+  const ev = eventForAgendaMdId(id);
+  delete body.dataset.shownEvent;
+  if (!ev || ev.housekeeping_visit_id) return false;
+  // Die Spalte nennt ihr Vorkommen: faellt die Auswahl auf ein anderes derselben
+  // Serie zurueck, wandert der Fokus nicht auf dessen "Loeschen" mit (keep-place.ts, #3937).
+  body.dataset.shownEvent = `${ev.id}.${ev.start_datetime}`;
+  // Nicht abwarten: die Erinnerungen kommen nach (openEventDetail), die
+  // Spalte gehoert sofort dem Termin.
+  openEventDetail(ev, null, { pane: body });
+  return undefined;
+}
+
 /**
  * Haengt Liste + Detail an die gerade gebaute Agenda. Ein reiner Zahl-Link
  * (`?open=12`, globale Suche) loest der Kalender wie bisher selbst ein
@@ -111,14 +148,7 @@ function mountAgendaDetail(container: HTMLElement) {
     // Die Schwelle von `module-surface` (layout.css): darunter nie eine Spalte.
     splitMedia: '(min-width: 65rem)',
     claimInitial: !(open && /^\d+$/.test(open)),
-    renderDetail: (id, body) => {
-      const ev = eventForAgendaMdId(id);
-      if (!ev || ev.housekeeping_visit_id) return false;
-      // Nicht abwarten: die Erinnerungen kommen nach (openEventDetail), die
-      // Spalte gehoert sofort dem Termin.
-      openEventDetail(ev, null, { pane: body });
-      return undefined;
-    },
+    renderDetail: showAgendaDetail,
     openNarrow: (id, trigger) => {
       const ev = eventForAgendaMdId(id);
       if (ev) openEventDetail(ev, trigger ?? null);
@@ -215,7 +245,7 @@ export function renderAgendaView(container: HTMLElement) {
     : fill.rows(groups, agendaDayHtml));
   fill.start({ onRows: drawRowIcons });
 
-  stagger(container.querySelectorAll<HTMLElement>('.agenda-event'), { host: container });
+  stagger(container.querySelectorAll<HTMLElement>('.agenda-event, .agenda-task'), { host: container });
 
   agenda.addEventListener('click', (e) => {
     if ((e.target as Element).closest('#agenda-empty-cta')) {

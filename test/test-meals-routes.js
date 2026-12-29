@@ -254,6 +254,26 @@ test('POST /apply-plan mit replace_existing: ersetzt Meals im selben Slot', asyn
   assert.equal(rows[0].title, 'Neu');
 });
 
+test('POST /apply-plan mit replace_existing ist atomar: scheitert eine Zuweisung, steht der alte Plan unveraendert', async () => {
+  await createMeal({ date: '2026-04-14', meal_type: 'dinner', title: 'Alt 1' });
+  await createMeal({ date: '2026-04-15', meal_type: 'dinner', title: 'Alt 2' });
+  const plan = () => db.prepare(`SELECT id, title FROM meals WHERE date IN ('2026-04-14', '2026-04-15') ORDER BY id`).all();
+  const before = plan();
+  assert.equal(before.length, 2);
+  // Die zweite Zuweisung scheitert erst beim Schreiben, nach dem Leeren der Slots und nach der ersten.
+  db.exec(`CREATE TEMP TRIGGER plan_breaks BEFORE INSERT ON meals WHEN NEW.title = 'Kaputt' BEGIN SELECT RAISE(ABORT, 'kaputt'); END`);
+  try {
+    const r = await call('POST', '/apply-plan', {
+      replace_existing: true,
+      assignments: [{ date: '2026-04-14', meal_type: 'dinner', title: 'Neu' }, { date: '2026-04-15', meal_type: 'dinner', title: 'Kaputt' }],
+    });
+    assert.equal(r.status, 500);
+  } finally {
+    db.exec('DROP TRIGGER plan_breaks');
+  }
+  assert.deepEqual(plan(), before);
+});
+
 // Die OpenAPI-Beschreibung versprach seit v2.52.0 ein Überspringen belegter
 // Slots ohne replace_existing. Die Route hat nie übersprungen, sie legt
 // dazu; die Beschreibung folgt jetzt dem Code, und diese Tests halten den
@@ -966,6 +986,298 @@ const openNames = (list) => db.prepare(
   "SELECT name FROM shopping_items WHERE list_id = ? AND is_checked = 0 AND name <> '__seed__' ORDER BY id",
 ).all(list).map((r) => r.name);
 
+const openAmounts = (/** @type {any} */ list) => db.prepare(
+  "SELECT quantity FROM shopping_items WHERE list_id = ? AND is_checked = 0 AND name <> '__seed__' ORDER BY id",
+).all(list).map((/** @type {any} */ r) => r.quantity);
+
+test('#2877 eine Mahlzeit erhoeht die Menge des offenen Artikels nach den Regeln eines Transfers', async () => {
+  const cases = [
+    // [on the list, from the meal, afterwards, counted as]
+    ['200 g', '300 g', '500 g', 'updated'],
+    ['2 Stück', '1 Stück', '3 stück', 'updated'],
+    ['2', '1 Stück', '2 + 1 Stück', 'updated'],
+    ['2 + 1 Stück', '3 Stück', '2 + 4 stück', 'updated'],
+    ['etwas', 'etwas', '2 x etwas', 'updated'],
+    [null, '300 g', '300 g', 'updated'],
+    ['200 g', null, '200 g', 'skipped'],
+    [null, null, null, 'skipped'],
+    ['a'.repeat(99), '300 g', 'a'.repeat(99), 'skipped'],
+    // An amount that cannot be read for certain is joined, never added up wrongly.
+    ['1.000 g', '500 g', '1.000 g + 500 g', 'updated'],
+    ['1,000 g', '1,000 g', '2 x 1,000 g', 'updated'],
+    ['1.000 g + 500 g', '500 g', '1.000 g + 1000 g', 'updated'],
+    ['0,250 kg', '0,250 kg', '0.5 kg', 'updated'],
+    ['1 1/2 cup', '1 1/2 cup', '2 x 1 1/2 cup', 'updated'],
+    ['1½ l', '1 l', '1½ l + 1 l', 'updated'],
+    ['2-3', '2-3', '2 x 2-3', 'updated'],
+    ['2 bis 3 Stück', '1 Stück', '2 bis 3 Stück + 1 Stück', 'updated'],
+    ['1 kg 500 g', '1 kg', '1 kg 500 g + 1 kg', 'updated'],
+    ['1 kg und 500 g', '1 kg und 500 g', '2 x 1 kg und 500 g', 'updated'],
+    ['1\u20442 kg', '1\u20442 kg', '2 x 1\u20442 kg', 'updated'],
+    ["1'000 g", '500 g', "1'000 g + 500 g", 'updated'],
+    ['2…3', '2…3', '2 x 2…3', 'updated'],
+    ['2...3', '2...3', '2 x 2...3', 'updated'],
+    ['2 से 3', '2 से 3', '2 x 2 से 3', 'updated'],
+    ['2 x 500 g', '1 x 500 g', '3 x 500 g', 'updated'],
+  ];
+  for (const [i, [present, incoming, expected, counted]] of cases.entries()) {
+    const list = d2List(`2877-${i}`);
+    db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)').run(list, 'Speck', present);
+    const meal = (await createMeal({ date: '2027-05-03', title: `S${i}`, ingredients: [{ name: ' speck ', quantity: incoming }] })).body.data;
+    const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+    assert.deepEqual(openAmounts(list), [expected], `${present} und ${incoming}`);
+    assert.deepEqual([data.transferred, data.updated, data.skipped], [0, Number(counted === 'updated'), Number(counted === 'skipped')]);
+    assert.equal(data.ingredient_ids.length, 1, 'die Zutat gilt als uebernommen');
+    await call('POST', '/shopping/items/undo-transfer', { ids: [], ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+    assert.deepEqual(openAmounts(list), [present], 'das Undo stellt die alte Menge her');
+  }
+});
+
+test('#2877 the same amount from meal after meal keeps growing, also one that is not summed', async () => {
+  const cases = [
+    ['1.000 g', ['1.000 g', '2 x 1.000 g', '3 x 1.000 g', '4 x 1.000 g', '5 x 1.000 g']],
+    ['1/2 TL', ['1/2 TL', '2 x 1/2 TL', '3 x 1/2 TL', '4 x 1/2 TL', '5 x 1/2 TL']],
+    ['etwas', ['etwas', '2 x etwas', '3 x etwas', '4 x etwas', '5 x etwas']],
+    ['2x Dose', ['2x Dose', '4 x Dose', '6 x Dose', '8 x Dose', '10 x Dose']],
+    ['0,5 x Bund', ['0,5 x Bund', '1 x Bund', '1.5 x Bund', '2 x Bund', '2.5 x Bund']],
+    ['1.000 x Blatt', ['1.000 x Blatt', '2 x 1.000 x Blatt', '3 x 1.000 x Blatt', '4 x 1.000 x Blatt', '5 x 1.000 x Blatt']],
+    ['2.5...3', ['2.5...3', '2 x 2.5...3', '3 x 2.5...3', '4 x 2.5...3', '5 x 2.5...3']],
+    ['2 Stück', ['2 Stück', '4 stück', '6 stück', '8 stück', '10 stück']],
+    ['2 x 500 g', ['2 x 500 g', '4 x 500 g', '6 x 500 g', '8 x 500 g', '10 x 500 g']],
+  ];
+  for (const [quantity, steps] of /** @type {[string, string[]][]} */ (cases)) {
+    const list = d2List(`2877-again-${quantity}`);
+    for (const [i, expected] of steps.entries()) {
+      const meal = (await createMeal({ date: '2027-05-04', title: `R${i}`, ingredients: [{ name: 'Hefe', quantity }] })).body.data;
+      await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+      assert.deepEqual(openAmounts(list), [expected], `${quantity}, meal ${i + 1}`);
+    }
+  }
+});
+
+test('#2877 ein abgehakter Artikel behaelt seine Menge, das Undo laesst eine spaetere Aenderung stehen', async () => {
+  const list = d2List('2877-Undo');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity, is_checked) VALUES (?, ?, ?, ?)');
+  const checked = add.run(list, 'Mehl', '1 kg', 1).lastInsertRowid;
+  const open = add.run(list, 'Speck', '200 g', 0).lastInsertRowid;
+  const amount = (/** @type {any} */ id) => db.prepare('SELECT quantity FROM shopping_items WHERE id = ?').get(id)?.quantity;
+  const meal = (await createMeal({
+    date: '2027-05-04', title: 'Undo', ingredients: [{ name: 'Mehl', quantity: '500 g' }, { name: 'Speck', quantity: '100 g' }],
+  })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.equal(data.transferred, 1, 'das gekaufte Mehl wird wieder gebraucht');
+  assert.equal(amount(checked), '1 kg');
+  assert.deepEqual(data.updated_items, [{ id: Number(open), before: '200 g', after: '300 g' }]);
+
+  db.prepare("UPDATE shopping_items SET quantity = '1 kg' WHERE id = ?").run(open);
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+  assert.deepEqual(undo.body.data, { removed: 1, restored: 0 });
+  assert.equal(amount(open), '1 kg', 'was inzwischen jemand eingetragen hat, bleibt');
+});
+
+test('#2877 eine Serie speichern traegt eine uebertragene Zutat nicht ein zweites Mal ein', async () => {
+  const list = d2List('2877-Serie');
+  const meal = (await createMeal({
+    date: '2027-06-07', title: 'Serie', repeat_weekly: true, repeat_until: '2027-06-07', ingredients: [{ name: 'Speck', quantity: '200 g' }],
+  })).body.data;
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  // The meal dialog sends all ingredients with every series save, here with a new title.
+  const saved = await call('PUT', `/${meal.id}?scope=series`, {
+    title: 'Serie 2', ingredients: [{ name: 'Speck', quantity: '200 g' }, { name: 'Ei', quantity: '2' }],
+  });
+  assert.deepEqual(saved.body.data.ingredients.map((/** @type {any} */ i) => [i.name, i.on_shopping_list]), [['Speck', 1], ['Ei', 0]]);
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual([data.transferred, data.updated], [1, 0]);
+  assert.deepEqual(openAmounts(list), ['200 g', '2']);
+});
+
+test('#3814 undo leaves an ingredient marked whose amount somebody changed since; one whose item is gone is open again', async () => {
+  const list = d2List('3814-marks');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)');
+  const [bacon, gone] = ['Speck', 'Mehl'].map((name) => Number(add.run(list, name, '200 g').lastInsertRowid));
+  const plan = async (/** @type {string} */ title) => (await createMeal({
+    date: '2027-05-05', title, ingredients: [{ name: ' speck', quantity: '100 g' }, { name: 'Mehl', quantity: '100 g' }, { name: 'Ei', quantity: '2' }],
+  })).body.data;
+  const [first, second] = [await plan('M1'), await plan('M2')];
+  const one = (await call('POST', `/${first.id}/to-shopping-list`, { listId: list })).body.data;
+  await call('POST', `/${second.id}/to-shopping-list`, { listId: list });
+  db.prepare('DELETE FROM shopping_items WHERE id = ?').run(gone);
+
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: one.added_ids, ingredient_ids: one.ingredient_ids, updated_items: one.updated_items });
+  assert.equal(undo.body.data.restored, 0);
+  const amount = () => db.prepare('SELECT quantity FROM shopping_items WHERE id = ?').get(bacon).quantity;
+  assert.equal(amount(), '400 g');
+  assert.deepEqual(db.prepare('SELECT name, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY id').all(first.id)
+    .map((/** @type {any} */ i) => [i.name, i.on_shopping_list]), [['speck', 1], ['Mehl', 0], ['Ei', 0]]);
+  await call('POST', `/${first.id}/to-shopping-list`, { listId: list });
+  assert.equal(amount(), '400 g', 'the 100 g are not added a second time');
+});
+
+test('#3814 saving a series keeps the ids of its ingredients, so an open undo still finds them', async () => {
+  const list = d2List('3814-series');
+  const meal = (await createMeal({
+    date: '2027-06-08', title: 'Serie', repeat_weekly: true, repeat_until: '2027-06-08',
+    ingredients: [{ name: 'Speck', quantity: '200 g' }, { name: 'Ei', quantity: '2' }, { name: 'Salz' }],
+  })).body.data;
+  const rows = () => db.prepare('SELECT id, name, quantity, on_shopping_list AS marked FROM meal_ingredients WHERE meal_id = ? ORDER BY position, id').all(meal.id)
+    .map((/** @type {any} */ i) => [i.id, i.name, i.quantity, i.marked]);
+  const [bacon, egg, salt] = rows().map((/** @type {any[]} */ i) => i[0]);
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  const save = (/** @type {unknown[]} */ ingredients) => call('PUT', `/${meal.id}?scope=series`, { ingredients });
+
+  // Changed amount, renamed in place, one more at the end.
+  await save([{ name: 'speck', quantity: '300 g' }, { name: 'Eier', quantity: '2' }, { name: 'Salz' }, { name: 'Öl' }]);
+  const oil = rows()[3]?.[0];
+  assert.deepEqual(rows(), [[bacon, 'speck', '300 g', 1], [egg, 'Eier', '2', 0], [salt, 'Salz', null, 1], [oil, 'Öl', null, 0]]);
+
+  await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids });
+  assert.deepEqual(openNames(list), []);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => i[3]), [0, 0, 0, 0], 'nothing stays marked');
+
+  // One taken out: the rest keeps its ids. In a new order the marks stay by name.
+  await save([{ name: 'speck' }, { name: 'Salz' }]);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => i[0]), [bacon, salt]);
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  await save([{ name: 'Salz' }, { name: 'Pfeffer' }, { name: 'speck' }]);
+  assert.deepEqual(rows().map((/** @type {any[]} */ i) => [i[1], i[3]]), [['Salz', 1], ['Pfeffer', 0], ['speck', 1]]);
+});
+
+test('#3856 saving a series in a new order keeps the ids, so an open undo unmarks its ingredients', async () => {
+  const list = d2List('3856-order');
+  const meal = (await createMeal({
+    date: '2027-06-15', title: 'Tausch', repeat_weekly: true, repeat_until: '2027-06-22',
+    ingredients: [{ name: 'Speck', quantity: '200 g' }, { name: 'Ei', quantity: '2' }],
+  })).body.data;
+  const later = (await call('GET', '/?week=2027-06-22')).body.data.find((/** @type {any} */ m) => m.title === 'Tausch');
+  const rows = async (/** @type {string} */ week, /** @type {number} */ id) => (await call('GET', `/?week=${week}`)).body.data
+    .find((/** @type {any} */ m) => m.id === id).ingredients.map((/** @type {any} */ i) => [i.id, i.name, i.on_shopping_list]);
+  const [[bacon], [egg]] = await rows('2027-06-15', meal.id);
+  const [[laterBacon], [laterEgg]] = await rows('2027-06-22', later.id);
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+
+  const saved = await call('PUT', `/${meal.id}?scope=series`, { ingredients: [{ name: 'Ei', quantity: '2' }, { name: 'Speck', quantity: '200 g' }] });
+  assert.deepEqual(saved.body.data.ingredients.map((/** @type {any} */ i) => i.name), ['Ei', 'Speck']);
+  await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids });
+  assert.deepEqual(openNames(list), []);
+  assert.deepEqual(await rows('2027-06-15', meal.id), [[egg, 'Ei', 0], [bacon, 'Speck', 0]]);
+  assert.deepEqual(await rows('2027-06-22', later.id), [[laterEgg, 'Ei', 0], [laterBacon, 'Speck', 0]], 'the other occurrence too');
+
+  // An occurrence made from the series afterwards, and the list in the order of the save.
+  await call('PUT', `/${meal.id}?scope=series`, { repeat_until: '2027-06-29' });
+  const next = (await call('GET', '/?week=2027-06-29')).body.data.find((/** @type {any} */ m) => m.title === 'Tausch');
+  assert.deepEqual(next.ingredients.map((/** @type {any} */ i) => i.name), ['Ei', 'Speck']);
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  assert.deepEqual(openNames(list), ['Ei', 'Speck']);
+});
+
+test('#3856 reorder, rename and remove in one save; an added one stays last', async () => {
+  const meal = (await createMeal({
+    date: '2027-07-06', title: 'Umbau', repeat_weekly: true, repeat_until: '2027-07-06',
+    ingredients: [{ name: 'Mehl' }, { name: 'Milch' }, { name: 'Zucker' }],
+  })).body.data;
+  const [flour, milk, sugar] = meal.ingredients.map((/** @type {any} */ i) => i.id);
+  const save = async (/** @type {unknown[]} */ ingredients) => (await call('PUT', `/${meal.id}?scope=series`, { ingredients })).body.data
+    .ingredients.map((/** @type {any} */ i) => [i.id, i.name]);
+
+  assert.deepEqual(await save([{ name: 'Zucker' }, { name: 'Hafermilch' }]), [[sugar, 'Zucker'], [milk, 'Hafermilch']]);
+  // Reverse, rotate and add at the front in one save keep every existing id.
+  assert.deepEqual(await save([{ name: 'Knoblauch' }, { name: 'Hafermilch' }, { name: 'Zucker' }]).then((r) => r.map((/** @type {any[]} */ i) => i[1])),
+    ['Knoblauch', 'Hafermilch', 'Zucker']);
+  const garlic = (await call('GET', '/?week=2027-07-06')).body.data.find((/** @type {any} */ m) => m.id === meal.id).ingredients[0].id;
+  assert.deepEqual(await save([{ name: 'Zucker' }, { name: 'Knoblauch' }, { name: 'Hafermilch' }]),
+    [[sugar, 'Zucker'], [garlic, 'Knoblauch'], [milk, 'Hafermilch']]);
+  assert.deepEqual(await save([{ name: 'Zucker' }, { name: 'Hafermilch' }]), [[sugar, 'Zucker'], [milk, 'Hafermilch']]);
+  // New at the place of one that stays: a row of its own. The id of the removed one
+  // is not given away, or an open dialog or undo would hit the new one.
+  const [[soy, first], ...rest] = await save([{ name: 'Soja' }, { name: 'Zucker' }]);
+  assert.deepEqual([first, rest], ['Soja', [[sugar, 'Zucker']]]);
+  assert.ok(![flour, milk, sugar, garlic].includes(soy));
+  // Both renamed after that swap: each row stays at its place, not in the order of the ids.
+  await save([{ name: 'Zucker' }, { name: 'Soja' }]);
+  assert.deepEqual(await save([{ name: 'Reis' }, { name: 'Salz' }]), [[sugar, 'Reis'], [soy, 'Salz']]);
+  await save([{ name: 'Soja' }, { name: 'Zucker' }]);
+  assert.ok(!(await save([{ name: 'Zucker' }])).some((/** @type {any[]} */ i) => i[0] === flour));
+  await call('POST', `/${meal.id}/ingredients`, { name: 'Zimt' });
+  const shown = (await call('GET', '/?week=2027-07-06')).body.data.find((/** @type {any} */ m) => m.id === meal.id).ingredients;
+  assert.deepEqual(shown.map((/** @type {any} */ i) => i.name), ['Zucker', 'Zimt']);
+});
+
+test('#3856 two ingredients of one name keep their row and mark when swapped', async () => {
+  const meal = (await createMeal({
+    date: '2027-07-13', title: 'Zweimal', repeat_weekly: true, repeat_until: '2027-07-13',
+    ingredients: [{ name: 'Ei', quantity: '2' }, { name: 'Ei', quantity: '3' }],
+  })).body.data;
+  const [two, three] = meal.ingredients.map((/** @type {any} */ i) => i.id);
+  await call('PATCH', `/ingredients/${two}`, { quantity: '2', on_shopping_list: 1 });
+  const saved = await call('PUT', `/${meal.id}?scope=series`, { ingredients: [{ name: 'Ei', quantity: '3' }, { name: 'Ei', quantity: '2' }] });
+  assert.deepEqual(saved.body.data.ingredients.map((/** @type {any} */ i) => [i.id, i.quantity, i.on_shopping_list]),
+    [[three, '3', 0], [two, '2', 1]]);
+});
+
+test('#3856 the ingredients a recipe meal gets keep the order of the recipe', async () => {
+  const list = d2List('3856-recipe');
+  const meal = (await createMeal({ date: '2027-07-20', title: 'Aus Rezept', recipe_id: D2_RECIPE })).body.data;
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  await call('POST', `/${meal.id}/ingredients`, { name: 'Petersilie' });
+  const shown = (await call('GET', '/?week=2027-07-20')).body.data.find((/** @type {any} */ m) => m.id === meal.id).ingredients;
+  assert.deepEqual(shown.map((/** @type {any} */ i) => [i.name, i.position]), [['Zwiebeln', 0], ['Öl', 1], ['Petersilie', 2]]);
+});
+
+test('#3856 moving a meal and planning it again keep the order of its ingredients', async () => {
+  const meal = (await createMeal({
+    date: '2027-07-27', title: 'Umzug', repeat_weekly: true, repeat_until: '2027-07-27', ingredients: [{ name: 'B' }, { name: 'A' }],
+  })).body.data;
+  await call('PUT', `/${meal.id}?scope=series`, { ingredients: [{ name: 'A' }, { name: 'B' }] });
+  const names = (/** @type {any} */ m) => m.ingredients.map((/** @type {any} */ i) => i.name);
+  const moved = (await call('PUT', `/${meal.id}`, { date: '2027-07-28' })).body.data;
+  assert.deepEqual(names(moved), ['A', 'B']);
+  const planned = await call('POST', '/apply-plan', {
+    assignments: [{ date: '2027-07-29', meal_type: 'lunch', title: 'Umzug', ingredients: moved.ingredients }],
+  });
+  assert.deepEqual(names(planned.body.data[0]), ['A', 'B']);
+});
+
+test('#3856 migration: the ingredients already there keep the order of their ids', () => {
+  const migration = /** @type {any} */ (dbmod.MIGRATIONS.find((/** @type {any} */ m) => m.description.startsWith('meals: ingredients keep their id')));
+  const old = new (/** @type {any} */ (db.constructor))(':memory:');
+  try {
+    dbmod.migrate(old, dbmod.MIGRATIONS.filter((/** @type {any} */ m) => m.version < migration.version));
+    old.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('m','M','x','member')`).run();
+    old.prepare(`INSERT INTO meals (date, meal_type, title, created_by) VALUES ('2027-01-01', 'lunch', 'Alt', 1)`).run();
+    const add = old.prepare('INSERT INTO meal_ingredients (meal_id, name) VALUES (1, ?)');
+    for (const name of ['Zwiebel', 'Apfel', 'Mehl']) add.run(name);
+    dbmod.migrate(old, [migration]);
+    assert.deepEqual(old.prepare('SELECT name FROM meal_ingredients ORDER BY position, id').pluck().all(), ['Zwiebel', 'Apfel', 'Mehl']);
+  } finally { old.close(); }
+});
+
+test('#3814 an amount longer than a field may be typed can go back', async () => {
+  const list = d2List('3814-long');
+  // One transfer joins the amounts of a name without a limit; the next one sums them up and is short again.
+  const long = Array.from({ length: 20 }, (_, i) => `${i + 1} kg`).join(' + ');
+  assert.ok(long.length > 100);
+  db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)').run(list, 'Reis', long);
+  const meal = (await createMeal({ date: '2027-05-06', title: 'Lang', ingredients: [{ name: 'Reis', quantity: '1 kg' }] })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual(data.updated_items.map((/** @type {any} */ i) => [i.before, i.after]), [[long, '211 kg']]);
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: [], ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.deepEqual(openAmounts(list), [long]);
+});
+
+test('#3814 an amount of more or longer parts than a transfer can leave is not taken apart', async () => {
+  const list = d2List('3814-parts');
+  const add = db.prepare('INSERT INTO shopping_items (list_id, name, quantity) VALUES (?, ?, ?)');
+  const parts = (/** @type {number} */ count) => Array.from({ length: count }, () => '1 kg').join(' + ');
+  add.run(list, 'Reis', parts(1000));
+  add.run(list, 'Mehl', parts(1001));
+  add.run(list, 'Salz', `1 ${'k'.repeat(119)}`);
+  const meal = (await createMeal({ date: '2027-05-07', title: 'Teile', ingredients: [{ name: 'Reis', quantity: '1 kg' }, { name: 'Mehl', quantity: '1 kg' }, { name: 'Salz', quantity: '1 g' }] })).body.data;
+  const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
+  assert.deepEqual([data.updated, data.skipped], [1, 2]);
+  assert.deepEqual(openAmounts(list).map((/** @type {string} */ a) => a.length), ['1001 kg'.length, parts(1001).length, 121]);
+});
+
 test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Name normalisiert', async () => {
   const list = d2List('D2-Karte');
   // " öl " ist dieselbe Zutat wie "Öl": SQLites NOCASE kannte das "Ö" nicht.
@@ -975,11 +1287,14 @@ test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Nam
 
   const first = await call('POST', `/${a.id}/to-shopping-list`, { listId: list });
   assert.equal(first.body.data.transferred, 1, 'nur die Zwiebeln, das Öl stand schon da');
-  assert.equal(first.body.data.skipped, 1);
+  assert.equal(first.body.data.updated, 1, 'das Öl bekommt seine Menge (#2877)');
+  assert.equal(first.body.data.skipped, 0);
 
   const second = await call('POST', `/${b.id}/to-shopping-list`, { listId: list });
   assert.equal(second.body.data.transferred, 0, 'die zweite Mahlzeit bringt nichts Neues');
-  assert.equal(second.body.data.skipped, 2);
+  assert.equal(second.body.data.updated, 2);
+  assert.equal(second.body.data.skipped, 0);
+  assert.deepEqual(openAmounts(list), ['4 el', '4'], 'beide Mengen stehen zusammen auf der Liste');
   assert.deepEqual(second.body.data.added_ids, []);
   assert.deepEqual(openNames(list), [' öl ', 'Zwiebeln'], 'keine Dublette auf der Liste');
   assert.equal(
@@ -990,9 +1305,11 @@ test('D2 Mahlzeit-Karte: dieselbe Zutat aus zwei Mahlzeiten steht EINMAL da, Nam
 
   // Das Undo nimmt auch die nur markierten Zutaten zurueck.
   const undo = await call('POST', '/shopping/items/undo-transfer', {
-    ids: second.body.data.added_ids, ingredient_ids: second.body.data.ingredient_ids,
+    ids: second.body.data.added_ids, ingredient_ids: second.body.data.ingredient_ids, updated_items: second.body.data.updated_items,
   });
   assert.equal(undo.status, 200);
+  assert.deepEqual(undo.body.data, { removed: 0, restored: 2 });
+  assert.deepEqual(openAmounts(list), ['2 EL', '2'], 'das Undo nimmt nur die Mengen der zweiten Mahlzeit zurueck');
   assert.equal(
     db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').get(b.id).c, 2,
     'nach dem Undo sind die Zutaten der zweiten Mahlzeit wieder offen',
@@ -1033,21 +1350,25 @@ test('D2 "Aus dem Essensplan": Vorschau zaehlt Rezept-Mahlzeiten ohne zu schreib
 
   const preview = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07', preview: true });
   assert.equal(preview.status, 200);
-  assert.deepEqual(preview.body.data, { transferred: 3, added: 2, skipped: 1, meals: 2, preview: true });
+  const { items, ...counts } = preview.body.data;
+  assert.deepEqual(counts, { transferred: 3, added: 2, updated: 1, skipped: 0, meals: 2, preview: true });
+  assert.deepEqual(items.map((/** @type {{ outcome: string }} */ item) => item.outcome).sort(), ['added', 'added', 'updated']);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(m.id).c, 0,
     'die Vorschau kopiert keine Rezeptzutaten');
 
   const before = openNames(list);
   const r = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07' });
   assert.equal(r.body.data.added, 2);
-  assert.equal(r.body.data.skipped, 1);
+  assert.equal(r.body.data.updated, 1);
+  assert.equal(r.body.data.skipped, 0);
   assert.equal(r.body.data.added_ids.length, 2, 'der Import liefert IDs fuer das Rueckgaengig');
   assert.deepEqual(openNames(list), ['ÖL', 'Zwiebeln', 'Milch']);
 
   const undo = await call('POST', '/shopping/items/undo-transfer', {
-    ids: r.body.data.added_ids, ingredient_ids: r.body.data.ingredient_ids,
+    ids: r.body.data.added_ids, ingredient_ids: r.body.data.ingredient_ids, updated_items: r.body.data.updated_items,
   });
   assert.equal(undo.body.data.removed, 2);
+  assert.deepEqual(openAmounts(list), [null], 'das Öl hat wieder keine Menge');
   assert.deepEqual(openNames(list), before, 'das Undo stellt die Liste wieder her');
   assert.equal(
     db.prepare(`SELECT COUNT(*) c FROM meal_ingredients mi JOIN meals ml ON ml.id = mi.meal_id
@@ -1056,4 +1377,62 @@ test('D2 "Aus dem Essensplan": Vorschau zaehlt Rezept-Mahlzeiten ohne zu schreib
   );
   const again = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07' });
   assert.equal(again.body.data.added, 2, 'derselbe Import geht nach dem Undo erneut');
+});
+
+test('#3792 part 2: meal and week transfers skip usual ingredients without marking them or materializing only-usual recipes', async () => {
+  const list = d2List('D2-Usual-Liste');
+  const mark = db.prepare("INSERT INTO shopping_usual_ingredients (ingredient_key, name) VALUES ('öl', 'Öl')").run().lastInsertRowid;
+  try {
+    const onlyOilRecipe = db.prepare("INSERT INTO recipes (title, created_by) VALUES ('Nur Öl', ?)").run(U).lastInsertRowid;
+    db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, 'ÖL', '1 EL', 'Sonstiges')").run(onlyOilRecipe);
+    const onlyOilMeal = (await createMeal({ date: '2027-04-05', title: 'Nur Öl', recipe_id: onlyOilRecipe })).body.data;
+    const mixedMeal = (await createMeal({ date: '2027-04-06', title: 'Salat', ingredients: [{ name: 'Salat', quantity: '1' }, { name: 'öl', quantity: '2 EL' }] })).body.data;
+
+    const single = await call('POST', `/${onlyOilMeal.id}/to-shopping-list`, { listId: list });
+    assert.equal(single.status, 200);
+    assert.equal(single.body.data.transferred, 0);
+    assert.equal(single.body.data.usual_skipped, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(onlyOilMeal.id).c, 0);
+
+    const week = await call('POST', '/week-to-shopping-list', { listId: list, week: '2027-04-05' });
+    assert.equal(week.status, 200);
+    assert.equal(week.body.data.transferred, 1);
+    assert.equal(week.body.data.usual_skipped, 1, 'one name in two meals counts once, like the added ones');
+    assert.deepEqual(openNames(list), ['Salat']);
+    assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal.id), ['öl']);
+  } finally {
+    db.prepare('DELETE FROM shopping_usual_ingredients WHERE id = ?').run(mark);
+  }
+});
+
+test('#4102: a meal of a series does not move onto a day its series fills; the answer says why', async () => {
+  const first = (await createMeal({ date: '2027-05-01', title: 'Pizza', repeat_weekly: true })).body.data;
+  const series = first.recurrence_template_id;
+  assert.ok(series, 'precondition: a weekly meal');
+  const days = () => db.prepare('SELECT date FROM meals WHERE recurrence_template_id = ? ORDER BY date').pluck().all(series);
+  const skipped = () => db.prepare('SELECT date FROM meal_recurrence_exceptions WHERE template_id = ? ORDER BY date').pluck().all(series);
+  const refused = async (/** @type {string} */ what) => {
+    const res = await call('PUT', `/${first.id}`, { date: '2027-05-08' });
+    assert.deepEqual([res.status, res.body.reason], [409, 'meals_series_day_taken'], what);
+    assert.deepEqual(skipped(), [], `${what}: a refused move skips no day of the series`);
+  };
+
+  // Nobody has opened the next week: its meal has no row yet and would be swallowed.
+  await refused('week not opened');
+  assert.deepEqual(days(), ['2027-05-01']);
+  await call('GET', '/?week=2027-05-08');
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08'], 'precondition: the next meal exists');
+  await refused('week opened');
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08']);
+
+  // Any other day is free, the own day stays saveable, and the way back too.
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-01', title: 'Pizza Funghi' })).status, 200);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-09' })).status, 200);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-01' })).status, 200);
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08']);
+  // A day of the series whose meal was removed is free again.
+  const next = db.prepare("SELECT id FROM meals WHERE recurrence_template_id = ? AND date = '2027-05-08'").pluck().get(series);
+  assert.equal((await call('DELETE', `/${next}`)).status, 204);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-08' })).status, 200);
+  assert.deepEqual(days(), ['2027-05-08']);
 });

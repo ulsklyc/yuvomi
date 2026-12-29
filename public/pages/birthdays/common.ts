@@ -2,15 +2,17 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import type { BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
+import type { Birthday, BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
 import { t } from '/i18n.js';
 import { dateText, daysFromTodayText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, imageSource } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.ts';
-import { isNavModuleReadOnly } from '/permissions.ts';
+import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
+import { state } from './state.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
+import { isBirthdayKind, normalizeYearlyDayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
 
 /**
  * Darf dieser Nutzer Geburtstage schreiben?
@@ -32,6 +34,18 @@ export function readOnly() {
   return isNavModuleReadOnly('birthdays');
 }
 
+/**
+ * Darf ich DIESEN Geburtstag aendern? Ohne `calendar_edit_others` nur, was ich
+ * angelegt habe, und meinen eigenen Geburtstag - dieselbe Regel wie am Server
+ * (`refuseForeignBirthday`). Ein fremder steht als Leseansicht da, wie bei
+ * `calendar: read`.
+ */
+export function mayChangeBirthday(birthday: Pick<Birthday, 'created_by' | 'family_user_id'> | null | undefined) {
+  if (readOnly() || !birthday) return false;
+  const mine = (id: number | null | undefined) => id != null && Number(id) === Number(state._userId);
+  return canChangeRecord('calendar', mine(birthday.created_by) || mine(birthday.family_user_id));
+}
+
 /** The body of a dialog drawn by lit-html (`openModal({ mount })`). */
 export function dialogBody(markup: Markup) {
   return (body: HTMLElement) => draw(body, markup);
@@ -51,12 +65,38 @@ export const CAKE_SVG = html`<svg class="birthday-cake" viewBox="0 0 24 24" fill
 // Wochentag an jedem Eintrag).
 const WEEKDAY_WITHIN_DAYS = 14;
 
+export function kindLabel(kind: unknown): string {
+  switch (normalizeYearlyDayKind(kind)) {
+    case 'anniversary':
+      return t('birthdays.kindAnniversary');
+    case 'memorial':
+      return t('birthdays.kindMemorial');
+    case 'other':
+      return t('birthdays.kindOther');
+    default:
+      return t('birthdays.kindBirthday');
+  }
+}
+
+export function kindIcon(kind: unknown): string {
+  return yearlyDayIcon(kind);
+}
+
+export function dateLabelForKind(kind: unknown): string {
+  return isBirthdayKind(kind) ? t('birthdays.birthDateLabel') : t('birthdays.dateLabel');
+}
+
+export function yearCountLabel(birthday: Pick<BirthdayAgeFields, 'kind' | 'next_age'>): string {
+  if (birthday.next_age == null) return '';
+  if (isBirthdayKind(birthday.kind)) return t('birthdays.turnsAge', { age: birthday.next_age });
+  return birthday.next_age > 0 ? t('birthdays.yearsCount', { count: birthday.next_age }) : '';
+}
+
 export function ageMeta(birthday: BirthdayAgeFields) {
   const near = Number.isFinite(birthday.days_until) && birthday.days_until! < WEEKDAY_WITHIN_DAYS;
   const date = dateText(birthday.next_birthday, { weekday: near });
-  return birthday.next_age != null
-    ? `${date} · ${t('birthdays.turnsAge', { age: birthday.next_age })}`
-    : date;
+  const count = yearCountLabel(birthday);
+  return count ? `${date} · ${count}` : date;
 }
 
 // Countdown im einheitlichen Wort-Register (kein „5d"-Kürzel): Heute / Morgen

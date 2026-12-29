@@ -4,8 +4,10 @@
  */
 
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
 import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
+import { ingredientMatchKey } from '../../../public/shared/ingredient-match-key.ts';
 import {
   pathId,
   bodyId,
@@ -113,6 +115,53 @@ export function registerCatalogRoutes(router: any) {
     // Der Fremdschluessel steht auf SET NULL: bezahlte Preise bleiben stehen,
     // sie verlieren nur ihren Laden. Was einmal bezahlt wurde, bleibt wahr.
     db.get().prepare('DELETE FROM shopping_stores WHERE id = ?').run(id);
+    res.status(204).end();
+  });
+
+  // GET /api/v1/shopping/usual-ingredients  -> { data: UsualIngredient[] }
+  // Household-wide ingredient names kept off shopping lists by default (#3792).
+  router.get('/usual-ingredients', validateRequest(), (_req: any, res: any) => {
+    const rows = db.get().prepare(
+      'SELECT id, ingredient_key, name, created_by, created_at FROM shopping_usual_ingredients ORDER BY name COLLATE NOCASE ASC, id ASC'
+    ).all();
+    res.json({ data: rows });
+  });
+
+  // POST /api/v1/shopping/usual-ingredients  Body: { name }
+  // Idempotent on the normalised key: marking an already-marked name returns 200.
+  router.post('/usual-ingredients', validateRequest(), (req: any, res: any) => {
+    const vName = str(req.body.name, 'name', { max: MAX_SHORT });
+    const errors = collectErrors([vName]);
+    if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+
+    const key = ingredientMatchKey(vName.value);
+    if (!key) return res.status(400).json({ error: 'name is required.', code: 400 });
+
+    const database = db.get();
+    const { created, row } = withTx(database, () => {
+      const existing = database.prepare(
+        'SELECT id, ingredient_key, name, created_by, created_at FROM shopping_usual_ingredients WHERE ingredient_key = ?'
+      ).get(key);
+      if (existing) return { created: false, row: existing };
+      const info = database.prepare(
+        'INSERT INTO shopping_usual_ingredients (ingredient_key, name, created_by) VALUES (?, ?, ?)'
+      ).run(key, vName.value, req.authUserId || req.session?.userId || null);
+      const inserted = database.prepare(
+        'SELECT id, ingredient_key, name, created_by, created_at FROM shopping_usual_ingredients WHERE id = ?'
+      ).get(info.lastInsertRowid);
+      return { created: true, row: inserted };
+    }, { immediate: true });
+    res.status(created ? 201 : 200).json({ data: row });
+  });
+
+  // DELETE /api/v1/shopping/usual-ingredients/:id
+  router.delete('/usual-ingredients/:id', validateRequest(), (req: any, res: any) => {
+    const id = pathId(req);
+    if (!id || id < 1) return res.status(404).json({ error: 'Usual ingredient not found.', code: 404, reason: 'shopping_usual_ingredient_not_found' });
+    const info = db.get().prepare('DELETE FROM shopping_usual_ingredients WHERE id = ?').run(id);
+    if (!info.changes) {
+      return res.status(404).json({ error: 'Usual ingredient not found.', code: 404, reason: 'shopping_usual_ingredient_not_found' });
+    }
     res.status(204).end();
   });
 

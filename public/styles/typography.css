@@ -18,7 +18,7 @@
  * Siehe Typo-Konsistenz-Plan Phase 2.
  * ========================================================================== */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------------------------
  * Hero / Begrüßung — eine Instanz pro Screen, feste Produkt-Skala
@@ -35,11 +35,8 @@
 /* --------------------------------------------------------------------------
  * Seitentitel — Large Title (34px), mobil wie Desktop
  *
- * Hier stand „feste 22px mobil, 28px Desktop". Das waren die Werte vor dem
- * HIG-Rollout; beide Tokens tragen seither 2.125rem, und der Desktop-Token
- * existiert nur noch, damit die Stufe benannt bleibt (tokens.css: „Large Title
- * bleibt stabil"). Ein Kommentar, der zwei Groessen nennt, wo eine steht, laesst
- * die naechste Suche im falschen Stylesheet anfangen.
+ * Beide Tokens (--type-page-title-mobile, -desktop) tragen 2.125rem; der
+ * Desktop-Token existiert, damit die Stufe benannt bleibt.
  * ------------------------------------------------------------------------ */
 .u-page-title {
   font-size: var(--type-page-title-mobile);
@@ -238,12 +235,10 @@
 .day-header__name,
 .meal-slot__type-label,
 .week-gutter-label {
-  /* `.documents-folder-browser__title` stand hier und war die falsche Antwort
-   * auf die Bedeutungsfrage, die der Kommentar oben stellt: "Ordner
-   * durchsuchen" NENNT, was folgt, statt es zu wiederholen - nach der
-   * Kopf-Abgrenzungs-Regel also eine Ueberschrift in Satzschreibung. Dazu war
-   * es eine Verbphrase, und die las in Versal mit Tracking als Anweisung
-   * (Critique 2026-08-13). Sie ist jetzt ein echtes <h2>. */
+  /* Nicht `.documents-folder-browser__title`: "Ordner durchsuchen" NENNT, was
+   * folgt, statt es zu wiederholen - nach der Kopf-Abgrenzungs-Regel also eine
+   * Ueberschrift (<h2>) in Satzschreibung. Als Verbphrase liest es sich in
+   * Versal mit Tracking wie eine Anweisung (Critique 2026-08-13). */
   font-size: var(--text-xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
@@ -306,11 +301,9 @@
 .settings-status-summary__title,
 .settings-provider__name,
 .settings-sync-info__name,
-/* Dashboard-Widget-Titel eine Stufe über den Zeilen-Titeln (17px vs. 15px, die
- * Dichte-Variante darunter): gibt jedem Widget innere Hierarchie zwischen Name
- * und Inhalt (Critique P3). Hier stand „16px vs. 14px" - die Zahlen der Skala
- * VOR der Apple-Umstellung, während die Regel darunter längst --type-card-title
- * liest. */
+/* Dashboard-Widget-Titel eine Stufe über den Zeilen-Titeln (17px semibold vs.
+ * 16px medium, Rolle Zeilentitel): gibt jedem Widget innere Hierarchie zwischen
+ * Name und Inhalt (Critique P3). */
 /* Gesundheit: der Titel eines Diagramms ("Blutdruck") und der Kopf der
  * letzten Messungen sind Untertitel unter dem Abschnitt - Headline, nicht 18
  * (ausserhalb der Skala) und nicht 14 sekundaer (R24, G5-Gesundheit-P2-2/P3-2). */
@@ -506,6 +499,7 @@
 /* Kueche (R24): die Metazeile des Vorrats (Menge, Status, MHD, Ort) und die
    Zutatenzahl der Rezeptkachel unter dem Essensplan */
 .pantry-row__meta,
+.pantry-step__option-meta,
 .recipe-sidebar__card-meta,
 /* Kalender, Kontakte, Geburtstage */
 .agenda-event__meta,
@@ -597,7 +591,6 @@
 .waste-widget-more,
 .pantry-widget-more,
 .health-widget__status,
-.countdown-item__days,
 .schedule-widget-row__shift,
 .fasting-widget__remaining,
 .nutrition-widget__value,
@@ -611,7 +604,8 @@
 .weather-place__meta,
 .backfill-moved__meta,
 .backfill-moved__change,
-.dms-account-meta {
+.dms-account-meta,
+.task-templates__meta {
   font-size: var(--type-caption);
   font-weight: var(--font-weight-regular);
 }
@@ -699,19 +693,26 @@
 .note-md-ol { list-style: decimal; }
 .note-md-ul li,
 .note-md-ol li { margin-block: var(--space-0h); }
+/* A nested list belongs to its item: no block gap of its own. */
+li > .note-md-ul,
+li > .note-md-ol { margin-block: 0; }
 
 /* Checkliste: eigene Box statt Listenpunkt */
 .note-md-checklist {
   list-style: none;
   padding-inline-start: 0;
 }
+/* Box | text; a nested list stands below, in the text column, so each level
+ * starts where the words of its parent start. */
 .note-md-check {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
 }
+.note-md-check > .note-md-ul,
+.note-md-check > .note-md-ol { grid-column: 2; }
 .note-md-box {
-  flex: 0 0 auto;
   position: relative;
   top: 0.15em;
   width: 1em;
@@ -754,22 +755,24 @@ button.note-md-box:focus-visible {
 }
 
 /* Der Text tritt weich zurueck statt hart zu springen; das line-through selbst
- * ist nicht animierbar und bleibt der Schnitt im Moment des Hakens. */
-.note-md-check > span:last-child {
+ * ist nicht animierbar und bleibt der Schnitt im Moment des Hakens. Nur das
+ * EIGENE Kaestchen und der EIGENE Text (`>`): die Punkte darunter haben ihren
+ * eigenen Zustand (#3794). */
+.note-md-check > .note-md-box + span {
   transition: opacity var(--transition-fast);
 }
-.note-md-check.is-checked > span:last-child {
+.note-md-check.is-checked > .note-md-box + span {
   text-decoration: line-through;
   opacity: 0.65;
 }
-.note-md-check.is-checked .note-md-box {
+.note-md-check.is-checked > .note-md-box {
   background: var(--color-success);
   border-color: var(--color-success);
   /* Die Quittung des Tipps (#704) startet der Handler (acknowledgeCheck in
    * utils/tactile.ts), nicht diese Zustandsregel: hier lief sie bei jedem Zeichnen
    * einer Notiz an jedem schon gesetzten Haken (R18, Guard test:motion). */
 }
-.note-md-check.is-checked .note-md-box::after {
+.note-md-check.is-checked > .note-md-box::after {
   content: '';
   position: absolute;
   inset-inline-start: 0.3em;
@@ -803,6 +806,23 @@ button.note-md-box:focus-visible {
   font-size: var(--text-sm);
 }
 
+/* Code block: the lines wrap instead of scrolling, so the preview of a card can
+ * count and cut them, and a phone shows them whole. */
+.note-md-pre {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.note-md-pre code {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
 .note-md-link {
   color: inherit;
   text-decoration: underline;
@@ -822,4 +842,4 @@ button.note-md-box:focus-visible {
 .note-item__content > :first-child { margin-top: 0; }
 .note-card__content > :last-child,
 .note-item__content > :last-child { margin-bottom: 0; }
-} /* @layer legacy */
+} /* @layer components */

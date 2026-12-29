@@ -1,6 +1,6 @@
 /**
  * Test: an ICS feed stays empty for a member whose module is `none` (#2615)
- * Purpose: the six subscription addresses outside `/api/v1` resolved their
+ * Purpose: the seven subscription addresses outside `/api/v1` resolved their
  *          token to the owner and delivered, without ever asking the
  *          member's module permission. A member with `calendar: none` kept
  *          receiving every household event through the personal feed,
@@ -27,6 +27,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 
 import { startTestServer } from './server-ready.js';
 
@@ -130,6 +131,8 @@ const wasteType = Number(db.prepare(`
 `).get(OTHER).id);
 db.prepare('INSERT INTO waste_one_off_pickups (type_id, date, created_by) VALUES (?, ?, ?)')
   .run(wasteType, dateKey(5), OTHER);
+db.prepare("INSERT INTO meals (date, meal_type, title, created_by) VALUES (?, 'dinner', 'Feed stew', ?)")
+  .run(dateKey(4), OTHER);
 const shiftType = Number(db.prepare(`
   INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color)
   VALUES ('Early', 'E', '06:00', '14:00', '#6C3AED') RETURNING id
@@ -151,6 +154,7 @@ const FEEDS = [
       .run(userId, dateKey(2), shiftType),
   },
   { feed: 'waste', column: 'waste_feed_token', module: 'waste', seed: () => {} },
+  { feed: 'meals', column: 'meal_feed_token', module: 'meals', seed: () => {} },
 ];
 
 /** A subscriber of `feed` with own data, and a feed that delivers events. */
@@ -270,6 +274,74 @@ for (const spec of FEEDS) {
       assert.ok(hasEvent(await fetchFeed(spec.feed, member.token)), 'a member next to it lost the feed');
     });
   }
+}
+
+// --------------------------------------------------------------------------
+// 3c. ENDING THE OWN ADDRESS NEEDS NO MORE THAN READING (#4101)
+//
+// Whoever lost write access after subscribing must still be able to revoke a
+// link they passed on. Only the DELETE of the own feed is lowered: issuing a
+// new link, the options of a feed and every other write of the module stay at
+// `write`, `none` stays closed, and a token's scopes are measured as before.
+// --------------------------------------------------------------------------
+/** @type {Record<string, { path: string, neighbours: Array<[string, string]> }>} */
+const MANAGE = {
+  calendar: { path: '/calendar/feed', neighbours: [['PUT', '/calendar/feed'], ['DELETE', '/calendar/999999']] },
+  birthdays: { path: '/birthdays/feed', neighbours: [['DELETE', '/birthdays/999999']] },
+  'inventory-deadlines': { path: '/inventory/deadlines-feed', neighbours: [['DELETE', '/inventory/items/999999']] },
+  cycle: { path: '/health/cycle/feed', neighbours: [['DELETE', '/health/cycle/periods/999999']] },
+  schedule: { path: '/schedule/feed', neighbours: [['DELETE', '/schedule/overrides/2026-01-01']] },
+  waste: { path: '/waste/feed', neighbours: [['PUT', '/waste/feed/types'], ['DELETE', '/waste/types/999999']] },
+  meals: { path: '/meals/feed', neighbours: [['DELETE', '/meals/999999']] },
+};
+
+/** A caller with a token of `userId`: without scopes it carries the member's own rights. */
+function caller(/** @type {number} */ userId, /** @type {string[] | null} */ scopes = null) {
+  counter += 1;
+  const token = `yuvomi_feed_end_token_${counter}_${'x'.repeat(20)}`;
+  db.prepare('INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, scopes) VALUES (?, ?, ?, ?, ?)')
+    .run(`t${counter}`, crypto.createHash('sha256').update(token).digest('hex'), `yuvomi_${counter}`, userId, scopes && JSON.stringify(scopes));
+  return async (/** @type {string} */ method, /** @type {string} */ path) => {
+    requests += 1;
+    const res = await fetch(`${BASE}/api/v1${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Forwarded-For': `10.9.${Math.floor(requests / 250)}.${requests % 250}` },
+      body: method === 'PUT' ? '{}' : undefined,
+    });
+    const body = await res.json().catch(() => null);
+    return { status: res.status, reason: body?.reason };
+  };
+}
+
+for (const spec of FEEDS) {
+  const { path, neighbours } = MANAGE[spec.feed];
+  test(`${path}: a member with ${spec.module} read ends the own address, and nothing else`, async () => {
+    const reader = await subscriber(spec);
+    const other = await subscriber(spec);
+    const call = caller(reader.id);
+    setModuleAccess('user', reader.id, spec.module, 'read');
+    for (const [method, target] of [['POST', `${path}/regenerate`], ['POST', path], ['PUT', path], ['PATCH', path], ['DELETE', `${path}/x`], ['DELETE', `${path}X`], ...neighbours]) {
+      const refused = await call(method, target);
+      assert.deepEqual([refused.status, refused.reason], [403, 'module_read_only'], `${method} ${target}`);
+    }
+    assert.ok(hasEvent(await fetchFeed(spec.feed, reader.token)), 'a refused call ended the address');
+
+    assert.equal((await call('DELETE', path)).status, 200);
+    assert.equal((await fetchFeed(spec.feed, reader.token)).status, 404, 'the ended address still answers');
+    assert.ok(hasEvent(await fetchFeed(spec.feed, other.token)), 'the address of another member was ended');
+  });
+
+  test(`${path}: without ${spec.module}, or with a token that is limited to modules, ending stays refused`, async () => {
+    const s = await subscriber(spec);
+    for (const scopes of [[`${spec.module}:read`], [`${spec.module}:write`]]) {
+      assert.equal((await caller(s.id, scopes)('DELETE', path)).status, 403, scopes[0]);
+    }
+    setModuleAccess('user', s.id, spec.module, 'none');
+    const denied = await caller(s.id)('DELETE', path);
+    assert.deepEqual([denied.status, denied.reason], [403, 'module_access_denied']);
+    clearModuleAccess('user', s.id, spec.module);
+    assert.ok(hasEvent(await fetchFeed(spec.feed, s.token)), 'a refused call ended the address');
+  });
 }
 
 // --------------------------------------------------------------------------

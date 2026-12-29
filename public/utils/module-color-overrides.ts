@@ -173,33 +173,44 @@ export function surfaceColors(maps: ThemeMaps): { light: string[]; dark: string[
  * @returns
  */
 export function readThemeDeclarations(doc: Document = document): ThemeMaps {
-  const out: TokenRule[] = [];
-  /**
-   * @param list
-   * @param conditions
-   */
+  const maps: ThemeMaps = { light: new Map(), dark: new Map() };
   const walk = (list: CSSRuleList, conditions: string[]): void => {
-    for (const rule of Array.from(list)) {
-      const anyRule = rule as CSSRule & { selectorText?: string; style?: CSSStyleDeclaration; cssRules?: CSSRuleList; conditionText?: string };
-      if (typeof anyRule.selectorText === 'string' && anyRule.style) {
-        const style = anyRule.style;
-        const decls = Array.from(style).filter((p) => p.startsWith('--'))
-          .map((p) => [p, style.getPropertyValue(p).trim()] as [string, string]);
-        out.push({ selector: anyRule.selectorText.trim(), conditions, decls });
+    for (let i = 0; i < list.length; i++) {
+      const anyRule = list[i] as CSSRule & { selectorText?: string; style?: CSSStyleDeclaration; cssRules?: CSSRuleList; conditionText?: string };
+      const rawSelector = anyRule.selectorText;
+      if (typeof rawSelector === 'string' && anyRule.style && (rawSelector.includes(':root') || rawSelector.includes('[data-theme'))) {
+        const selector = rawSelector.trim();
+        const target = selector === ':root' && conditions.length === 0 ? maps.light
+          : selector === DARK_SELECTOR && conditions.every((c) => c === 'screen') ? maps.dark
+            : null;
+        if (target) {
+          const style = anyRule.style;
+          for (let j = 0; j < style.length; j++) {
+            const prop = style[j];
+            if (prop.startsWith('--')) target.set(prop, style.getPropertyValue(prop).trim());
+          }
+        }
       }
+      const hasCond = typeof anyRule.conditionText === 'string';
+      const cond = hasCond ? anyRule.conditionText!.trim() : '';
+      // themeDeclarations() only accepts unconditional :root or screen-only [data-theme="dark"];
+      // skip @media/@supports/@container blocks that can never match before touching their cssRules.
+      if (hasCond && cond !== 'screen') continue;
       if (anyRule.cssRules) {
-        const cond = typeof anyRule.conditionText === 'string' ? [anyRule.conditionText.trim()] : [];
-        walk(anyRule.cssRules, [...conditions, ...cond]);
+        walk(anyRule.cssRules, hasCond ? [...conditions, cond] : conditions);
       }
     }
   };
   // Ohne Stylesheets (Test-DOM, Dokument im Aufbau) gibt es keine Standardwerte:
   // die Waehler starten dann leer, statt dass die Seite mit einem Fehler abbricht.
-  for (const sheet of Array.from(doc?.styleSheets ?? [])) {
+  const sheets = doc?.styleSheets;
+  if (!sheets) return maps;
+  for (let i = 0; i < sheets.length; i++) {
+    const sheet = sheets[i];
     if ((sheet.ownerNode as Element | null)?.id === 'module-color-overrides') continue;
     try { walk(sheet.cssRules, []); } catch { /* fremdes Stylesheet: nicht lesbar */ }
   }
-  return themeDeclarations(out);
+  return maps;
 }
 
 // WCAG relative luminance and contrast ratio for the contrast check (#1115).

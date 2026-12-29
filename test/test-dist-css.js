@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readStylesheet } from '../scripts/build/css-parts.ts';
+import { contentVersion } from '../scripts/build/file-versions.ts';
 import { DIST, requireDist } from './dist-build.js';
 import { readFileSync } from './read-source.js';
 
@@ -69,4 +70,16 @@ test('jedes Blatt in dist/styles/ behaelt jede Deklaration und jede @supports-Be
   assert.ok(total > 5000, `nur ${total} Deklarationen gezaehlt - der Leser greift nicht`);
   assert.deepEqual(lost, [], 'der Minifier hat diese Deklarationen entfernt');
   assert.deepEqual(changed, [], 'der Minifier hat diese @supports-Bedingungen geaendert');
+});
+
+test('every @import of a built sheet names the version of the file it imports', () => {
+  requireDist();
+  let seen = 0;
+  for (const sheet of readdirSync(`${DIST}styles`).filter((f) => f.endsWith('.css'))) {
+    for (const [, url, file, version] of readFileSync(`${DIST}styles/${sheet}`, 'utf8').matchAll(/@import\s*(?:url\()?["']?((\/styles\/[\w.-]+\.css)(?:\?v=([\w-]+))?)/g)) {
+      seen += 1;
+      assert.equal(version, contentVersion(readFileSync(`${DIST}${file.slice(1)}`)), `${sheet}: ${url}`);
+    }
+  }
+  assert.ok(seen >= 6, `only ${seen} imports found`);
 });

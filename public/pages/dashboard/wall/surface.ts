@@ -13,6 +13,8 @@ import type { WallData, WallFit } from './program.ts';
 import { weatherDayLabel, weatherDescText, weatherIcon, weatherMotionKey, weatherTodayRange, weatherToneKey, weatherUnitSymbol } from '../weather.ts';
 import type { WeatherData } from '../weather.ts';
 import { draw, foreign } from '../markup.ts';
+import { wallMenuOpen, wireWallTickOff } from './tick-off.ts';
+import type { WallPerson } from './tick-off.ts';
 
 /* DIE WAND HAELT DEN EINEN HISTORY-MARKER (#1559). Zurueck beendete sie nicht:
  * es gab keinen Eintrag und keinen `popstate`-Handler, in der installierten App
@@ -72,17 +74,20 @@ export function releaseWallMarker() {
  * Einpassen stand zuerst als lose Zeile in `rebuildDashboard`, und kein Test
  * merkte, wenn sie fehlte.
  */
-export function rebuildWall(container: Element, shell: HTMLElement, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false }: { data: WallData | null; weather: WeatherData | null | undefined; failed?: boolean; updatedAt?: Date | null; rerender: () => void; signal: AbortSignal; fit: WallFit; screensaverEnabled?: boolean; isDisplay?: boolean }) {
+export function rebuildWall(container: Element, shell: HTMLElement, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false, people = [], refresh = async () => {} }: { data: WallData | null; weather: WeatherData | null | undefined; failed?: boolean; updatedAt?: Date | null; rerender: () => void; signal: AbortSignal; fit: WallFit; screensaverEnabled?: boolean; isDisplay?: boolean; people?: WallPerson[]; refresh?: () => Promise<void> }) {
   // Der stille Neuaufbau (Minutentakt, Timer) nimmt den Fokus mit, statt ihn
   // auf <body> fallen zu lassen - dasselbe Paar wie in rebuildDashboard.
   const doc = globalThis.document;
   const { key: keepFocus } = captureRebuildFocus(shell, doc?.activeElement, doc?.body);
-  draw(shell, renderWallSurface(data, weather, { failed, updatedAt, screensaverEnabled, isDisplay }));
+  const tickOff = people.length > 0;
+  draw(shell, renderWallSurface(data, weather, { failed, updatedAt, screensaverEnabled, isDisplay, tickOff }));
   wireWallSurface(container, rerender, signal);
+  const wall = container.querySelector<HTMLElement>('.wall');
+  if (wall) wireWallTickOff(container as HTMLElement, wall, { people, refresh, signal });
   restoreFocusAfterRebuild(container, [keepFocus, takeWallFocusIntent('enter') ? '#wall-surface' : null]);
   // Die Titel unter den Gesichtern folgen dem Platz: nach jedem Aufbau von der
   // obersten Stufe hinab.
-  return fit.show(shell, data, { isDisplay });
+  return fit.show(shell, data, { isDisplay, tickOff });
 }
 
 /**
@@ -159,7 +164,7 @@ function renderWallError() {
  * sollte, keinen Timer startet, weckt der erste Zeiger auf eine schlafende
  * Wand dort nur (wall-timer.ts).
  */
-export function renderWallSurface(data: WallData | null, weather: WeatherData | null | undefined, { failed = false, loading = false, updatedAt = null, now = new Date(), screensaverEnabled = false, isDisplay = false }: { failed?: boolean; loading?: boolean; updatedAt?: Date | null; now?: Date; screensaverEnabled?: boolean; isDisplay?: boolean } = {}) {
+export function renderWallSurface(data: WallData | null, weather: WeatherData | null | undefined, { failed = false, loading = false, updatedAt = null, now = new Date(), screensaverEnabled = false, isDisplay = false, tickOff = false }: { failed?: boolean; loading?: boolean; updatedAt?: Date | null; now?: Date; screensaverEnabled?: boolean; isDisplay?: boolean; tickOff?: boolean } = {}) {
   // Der Kuechentimer (#844). Er wird auch im Lade- und Fehlerzustand gebaut: er
   // haengt an nichts, was geladen werden koennte, und ein laufender Timer, der
   // beim naechsten Netzfehler verschwaende, waere schlimmer als gar keiner.
@@ -179,11 +184,11 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
   } else if (loading) {
     main = html`<div class="wall__loading" aria-hidden="true"></div>`;
   } else {
-    const who = renderWallWho(data, model!);
+    const who = renderWallWho(data, model!, undefined, { tickOff });
     const wallWeather = renderWallWeather(weather);
     const aside = who !== nothing || wallWeather !== nothing;
     main = html`
-      ${renderWallProgram(model!)}
+      ${renderWallProgram(model!, { tickOff })}
       ${aside ? html`<div class="wall__aside">${who}${wallWeather}</div>` : nothing}`;
   }
 
@@ -216,7 +221,8 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
 }
 
 /**
- * Verdrahtet die einzige Interaktion der Flaeche: den Ausstieg.
+ * Verdrahtet, was jede Wand kann: Wecken, Timer, Ausstieg. Das Abhaken am
+ * gekoppelten Display steht in wall/tick-off.ts.
  *
  * Drei Wege hinaus, und alle sind derselbe: der Knopf, die Escape-Taste und
  * seit #1559 Zurueck (`wireWallExit`).
@@ -283,7 +289,7 @@ export function wireWallExit(container: HTMLElement, rerender: () => void, signa
     if ((event.target as Element).closest('#wall-exit')) leave();
   }, { signal });
   window.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (event.key === 'Escape') leave();
+    if (event.key === 'Escape' && !wallMenuOpen()) leave();
   }, { signal });
   // Der dritte Weg hinaus: Zurueck (#1559). Er schliesst die Wand wie ein
   // Dialog - `handleBackNavigation` ruft `leave`, der Router navigiert nicht.

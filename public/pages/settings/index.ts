@@ -12,12 +12,12 @@ import { getLocale } from '/i18n.js';
 import {
   SETTINGS_STORAGE_KEY,
   filterSettingsDomains,
-  findSettingsLeaf,
-  movedSettingsUrl,
+  findSettingsLeaf, movedSettingsUrl,
   readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry, type SettingsUser,
 } from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell/index.ts';
 import { navigate } from '/shell/navigation.ts';
+import { SETTINGS_NOTICE_MARK } from '/utils/account-storage.ts';
 
 const SETTINGS_ROOT = '/settings';
 const ACCOUNT_LEAF = '/settings/personal/account';
@@ -97,7 +97,7 @@ export async function render(container: HTMLElement, { user }: { user?: Settings
     // Direct call of a sheet: role guard + persistence.
     const leaf = findSettingsLeaf(path, currentUser);
     if (!leaf) {
-      sessionStorage.setItem('yuvomi:settings:notice', 'accessRedirected');
+      sessionStorage.setItem(SETTINGS_NOTICE_MARK, 'accessRedirected');
       await redirectTo(ACCOUNT_LEAF);
       return;
     }

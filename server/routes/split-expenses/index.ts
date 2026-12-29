@@ -18,6 +18,7 @@ import { registerBalanceRoutes } from './balances.ts';
 import { registerActivityRoutes } from './activity.ts';
 import { registerRecurringRoutes } from './recurring.ts';
 import { registerSearchRoutes } from './search.ts';
+import { registerExportRoutes } from './export.ts';
 
 const router = express.Router();
 
@@ -27,5 +28,6 @@ registerBalanceRoutes(router);
 registerActivityRoutes(router);
 registerRecurringRoutes(router);
 registerSearchRoutes(router);
+registerExportRoutes(router);
 
 export default router;

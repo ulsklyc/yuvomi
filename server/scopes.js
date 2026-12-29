@@ -185,6 +185,15 @@ function moduleForPath(path) {
  *     beides beim Routen ignoriert (GHSA-cvwj). Mahlzeit -> Einkauf faellt
  *     NICHT darunter: jene Route kippt `on_shopping_list` im Essensplan.
  *
+ *   - `own-feed-end` (#4101): DELETE on the seven personal calendar addresses.
+ *     Each route clears the token on the caller's OWN users row, so a member
+ *     who lost write access can still revoke a link they passed on. Ending
+ *     only: `/regenerate` issues a new link and stays at `write`, and so do the
+ *     options under the same path (`PUT /calendar/feed`). Exact paths without
+ *     folding, as above. Sessions only: a token limited to modules keeps its 403,
+ *     here with `read` and from the routes with `write`
+ *     (`refuseScopedCredential`).
+ *
  * `pattern`/`flags` sind die Teile eines RegExp als Text, damit die Kopie im
  * Client vergleichbar bleibt; `methods: null` heisst jede Methode.
  */
@@ -215,6 +224,13 @@ const READ_LEVEL_WRITES = Object.freeze([
     flags: 'i',
     methods: Object.freeze(['POST']),
     axes: Object.freeze(['session', 'token']),
+  }),
+  Object.freeze({
+    id: 'own-feed-end',
+    pattern: '^\\/(?:birthdays\\/feed|calendar\\/feed|health\\/cycle\\/feed|inventory\\/deadlines-feed|meals\\/feed|schedule\\/feed|waste\\/feed)$',
+    flags: '',
+    methods: Object.freeze(['DELETE']),
+    axes: Object.freeze(['session']),
   }),
 ]);
 

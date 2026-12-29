@@ -17,7 +17,7 @@ import { noteShownEntry } from './scroll-ports.ts';
 // --------------------------------------------------------
 
 // showToast lebt in utils/toast-show.ts (Frist mit Pause, Ansage trotz
-// Erfolgs-Zaehler); window.yuvomi.showToast unten reicht sie weiter.
+// Erfolgs-Zaehler); public/router.ts reicht sie als window.yuvomi.showToast weiter.
 
 // --------------------------------------------------------
 // Event-Listener

@@ -1,0 +1,420 @@
+/* Part of shopping.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Einkaufsartikel
+ * -------------------------------------------------------- */
+/* Geometrie, Trennlinie, Hover und Zielhöhe kommen aus .list-row. Hier bleibt
+ * nur, was den Einkauf unterscheidet. */
+.shopping-item {
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+  /* KOMPAKTE ZEILE, NUR HIER (#1039). .list-row traegt 8px Block-Polster
+   * (--space-2) UND min-height: --target-lg (48px) - beides zusammen ergab
+   * gemessen 64px Zeilenhoehe, weil .item-check selbst schon 48px hoch ist
+   * (--target-base auf Touch): 48px Bedienelement plus 8px Polster oben und
+   * unten. Das Polster ist damit redundant zur Zielgroesse, die das
+   * Bedienelement schon traegt - NUR im Einkauf, wo die Zeile ein eigenes
+   * 48px-Element enthaelt. Die uebrigen sechs .list-row-Nutzer (Vorrat,
+   * Rezepte, Aufgaben, Kontakte, Geburtstage, Budget) tragen kein derart
+   * hohes Bedienelement in der Zeile und wuerden das Polster ersatzlos
+   * verlieren - deshalb bleibt list-row.css unveraendert und die Abweichung
+   * steht hier, wo sie hingehoert.
+   *
+   * Mehrzeilige Namen/Metazeilen wachsen unveraendert: ohne feste Hoehe
+   * bestimmt weiterhin der Inhalt, nur das UNTERE/OBERE Polster einer
+   * einzeiligen Zeile faellt weg. */
+  padding-block: 0;
+}
+
+/* KEIN WISCH-CHEVRON IN DER EINKAUFSLISTE (Re-Critique 2026-09-28, A4 P2-5).
+ * Die geteilte Zeile (.swipe-row::after, layout.css) malt ein ">" an den
+ * Rand - in iOS heisst das "tippe fuer Detail", hier hiess es "wische", und
+ * Tippen hakt ab. Oma Ingrid tippte auf ein Versprechen, das es nicht gibt.
+ * Die Geste lehrt der vorhandene Nudge (`swipe-row--hint`, einmal je Liste).
+ * Mit dem Pfeil geht auch die Polster-Reserve, die hier fuer ihn stand. */
+.swipe-row:has(> .shopping-item)::after {
+  content: none;
+}
+
+/* ABGEHAKT TRITT ÜBER DIE TEXTFARBEN ZURÜCK, NICHT ÜBER DIE DECKUNG DER ZEILE.
+ *
+ * Eine Deckung drückt Name und Menge unter die Lesbarkeit: bei 0.45 waren es
+ * 1,99:1 (light) und 2,51:1 (dark) (#1230). Die Zeile trägt den Zustand deshalb
+ * so: Name secondary mit Durchstrich, Metazeile und Etiketten tertiary - 4.5:1
+ * und mehr in beiden Themes, gleich mit und ohne reduzierte Bewegung. Der
+ * Vollton-Grün der Checkbox bleibt BEWUSST - er trägt das weiße Häkchen
+ * (--color-ink-on-vivid), eine Tönung würde dessen Kontrast brechen. Guard:
+ * test-frontend-audit.js, "die abgehakte Einkaufszeile nimmt sich ueber
+ * Textfarben zurueck". */
+
+/* Checkbox */
+.item-check {
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Der sichtbare Wechsel liegt am ::before (Rahmen + Fläche), das seine eigene,
+   * benannte Transition trägt. Hier bleibt nur die Farbe. */
+  transition: color var(--transition-fast);
+  position: relative;
+}
+
+.item-check::before {
+  content: '';
+  position: absolute;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-sm);
+  /* DIESELBE RUHE WIE DER ABHAKKREIS (R20, .check-ring in list-row.css):
+   * 2px in --color-text-tertiary. Mit der Kartenkante --color-border stand
+   * das Kaestchen bei 1,32:1 hell / 1,47:1 dunkel - das meistgetippte
+   * Bedienelement des Moduls war das blasseste. */
+  border: 2px solid var(--color-text-tertiary);
+  background: var(--color-surface);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+/* Modulton an der EINLADUNG (Hover des leeren Kastens) - dieselbe Geste wie
+ * .task-status-btn:hover::after in tasks.css; der Einkauf war der eine
+ * Abhakmoment ohne sie (Signaturelement-Runde 2026-08-31). Grün bleibt die
+ * BESTÄTIGUNG: „erledigt" spricht app-weit --color-success, der Modulton
+ * lädt nur ein. */
+.item-check:not(.item-check--static):hover::before {
+  border-color: var(--module-accent, var(--color-accent));
+}
+
+/* KEINE ANIMATION AN `--checked` (R18). Die Quittung des Hakens startet der
+ * Handler (`acknowledgeCheck`, utils/tactile.ts): an der Zustandsklasse lief sie bei
+ * jedem Neuzeichnen auf jeder laengst abgehakten Zeile - beim Anlegen, Loeschen
+ * und Aufklappen einer Gruppe. Guard: test:motion. */
+
+.item-check--checked::before {
+  background-color: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.item-check__icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  color: var(--color-ink-on-vivid);
+  display: none;
+  position: relative;
+  z-index: 1;
+}
+
+.item-check--checked .item-check__icon { display: block; }
+
+/* DAS ZEICHEN STATT DES KNOPFS (#1265 P4, Bauart `.task-status-btn--static`).
+ * Bei `shopping: read` bleibt der Kasten stehen, weil er die Auskunft traegt -
+ * abgehakt oder offen -, aber nichts an ihm lockt zum Tippen: neutraler Zeiger,
+ * kein Hover-Rahmen (den nimmt die Hover-Regel oben per `:not()` aus, keine
+ * Gegenregel hier). Den Pop beim Zeichnen gibt es seit R18 an keinem Haken
+ * mehr: die Quittung startet der Handler, und das Zeichen hat keinen. */
+.item-check.item-check--static {
+  cursor: default;
+}
+
+/* Die Zeile hakt bei `read` nicht ab - also auch kein Zeiger, der es verspricht. */
+.shopping-item.shopping-item--static {
+  cursor: default;
+}
+
+/* Textspalte, Name und Menge kommen aus .list-row__main / __name / __meta
+ * (styles/list-row.css).
+ *
+ * Entfallen ist dabei die Ellipse auf dem Artikelnamen
+ * (`white-space: nowrap; text-overflow: ellipsis`): sie war die Ursache des
+ * P0 aus Critique 2026-07-30 - bei 320px stand der Name in 56px Lesebreite
+ * gegen 176px Bedarf, lesbar blieben vier Zeichen („Broc…", „Cherr…"), und das
+ * in genau der Situation, für die diese Liste gebaut ist. Der geteilte Name
+ * bricht stattdessen um, wie es das MHD im Vorrat schon tat. */
+/* Der Wechsel auf die gedaempfte Farbe blendet (R16, Bewegung): Name und
+ * Metazeile sprangen beim Abhaken ohne Uebergang um, waehrend der Kreis
+ * daneben poppt. Nur `color` - der Durchstrich selbst ist nicht animierbar. */
+.shopping-item .list-row__name,
+.shopping-item .item-meta {
+  transition: color var(--transition-fast);
+}
+
+.shopping-item--checked .list-row__name {
+  text-decoration: line-through;
+  color: var(--color-text-secondary);
+}
+
+/* MENGE UND ETIKETTEN STEHEN IN EINER ZEILE, nicht übereinander.
+ *
+ * Die gespiegelten VTODO-Etiketten (#586) standen als `.list-row__tags` auf
+ * einer DRITTEN Zeile unter Name und Menge. Gemessen bei 390x844: eine Zeile
+ * mit Etiketten 90,9px gegen 64px ohne - das war die ganze Streuung des
+ * Einkaufs (27,9px), und sie hing nicht an der Länge der Artikelnamen, wie die
+ * Inventur vermuten liess. Die Namen der Demo-Daten passen alle („Bananen",
+ * „Vollmilch": 158 von 158px).
+ *
+ * Die Aufgabenzeile hat denselben Fall am selben Tag anders herum gelöst - dort
+ * standen die Etiketten schon in der Metazeile und liessen sie umbrechen. Beide
+ * tragen jetzt EINES davon und fassen den Rest als „+N" zusammen. */
+/* DIE MENGE STEHT IN DER NAMENSZEILE (R18, 2026-10-07).
+ *
+ * Name ueber Menge waren zwei Textzeilen in einer 48px-Zeile: 21 + 2 + 18px
+ * Text auf 48px, die Unterlaengen der Menge sassen auf der Haarlinie. Jetzt ist
+ * die Textspalte eine Flex-Zeile, die umbrechen DARF: der Name waechst und
+ * schiebt Etikett und Menge an die rechte Kante der Spalte, wo die Mengen als
+ * Spalte tabellarischer Ziffern untereinander stehen.
+ *
+ * DER NAME WIRD DABEI NICHT WIEDER GEKAPPT (P0 "Broc...", Critique
+ * 2026-07-30): passen Name und Menge nicht nebeneinander, faellt die MENGE in
+ * die zweite Zeile - der heutige Stand als Rueckfall -, und ein Name, der
+ * allein zu lang ist, bricht weiter um (`overflow-wrap` aus .list-row__name).
+ * Flexbox bricht nach der hypothetischen Breite um, also nach der vollen
+ * Namenslaenge: der Name schrumpft nie, solange die Menge noch ausweichen kann. */
+.shopping-item .list-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-0h);
+}
+
+.shopping-item .list-row__meta {
+  flex: 0 1 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  /* 4px, nicht 8: zwischen Text und einer Pille mit eigener Fläche liest sich
+   * der Abstand optisch als das Doppelte (dieselbe Messung wie an
+   * `.task-card__meta`). */
+  gap: var(--space-1);
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Tabellenziffern nur für die Menge: der geteilte Meta-Slot trägt in den
+ * Geschwistertabs auch Text (MHD, Lagerort), dort wären sie falsch - und seit
+ * die Etiketten daneben stehen, wären sie auch hier auf der ganzen Zeile
+ * falsch. */
+.shopping-item__quantity {
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* DAS ETIKETT IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - dieselbe Regel und
+ * dieselbe Schwelle wie am Etikett der Aufgabenzeile, weil es dieselbe Spalte
+ * in derselben Grammatik ist.
+ *
+ * GEMESSEN bei 390px: die Textspalte hat 158px. Menge („250 g") und ein
+ * Etikett („Wocheneinkauf") sind zusammen breiter, und was dann kappt, ist das
+ * Etikett - eine Angabe, die aus einer fremden CalDAV-Liste gespiegelt ist und
+ * hier nichts steuert. Ab 420px Trägerbreite steht es. */
+.shopping-item .list-row__tag {
+  display: none;
+}
+
+@container list-rows (min-width: 420px) {
+  .shopping-item .list-row__tag {
+    display: inline-flex;
+  }
+}
+
+/* Die beiden Zeilenaktionen (Details, Löschen) nutzen seit dem Audit die
+ * geteilte .row-action-Grammatik aus layout.css: 48px über --target-lg,
+ * dauerhaft sichtbare Tertiär-Tinte, Danger-Hover über .row-action--danger.
+ * Die früheren .item-details/.item-delete-Regeln waren eine Kopie derselben
+ * Geometrie in eigener Größe - Einkaufen war der letzte der sieben Nutzer
+ * dieser Komponente, der sie nicht verwendete (Critique 2026-07-29). */
+
+/* Detail-Indikatoren (Link/Notiz) inline hinter dem Namen — dezent. */
+.item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  color: var(--module-accent, var(--color-text-secondary));
+  vertical-align: middle;
+}
+
+.item-meta__icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/* Erledigt ist ein Zustand, kein deaktivierter Knopf: die Zeile laesst sich
+ * weiter antippen (wieder aufmachen), also greift die WCAG-Ausnahme fuer
+ * Deaktiviertes nicht. Gedaempft bleibt sie ueber tertiary. */
+.shopping-item--checked .item-meta {
+  color: var(--color-text-tertiary);
+}
+
+/* Klickbare Link-Vorschau im Detail-Drawer. */
+/* Den Takt des Bearbeiten-Dialogs setzt `.form-stack` (layout.css, EIN
+ * FELDTAKT IM DIALOG): seit R24 steht dort neben Feldern, Paar und Listenzeile
+ * auch "Weitere Angaben", und mit Margen je Feld klebte dessen Kante an der
+ * Kategorie (0px gemessen). Die Marge der Listenzeile (#1700) ist damit weg. */
+
+.item-details__link-wrap:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.item-details__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  /* Fallback auf --color-accent: `--color-primary` gab es nie, und eine
+   * var()-Kette mit undefiniertem Endglied ist als Ganzes ungueltig - der Link
+   * haette dann die Textfarbe geerbt statt den Akzent (Audit 2026-08-08). */
+  color: var(--module-accent, var(--color-accent));
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.item-details__link:hover { text-decoration: underline; }
+
+.item-details__last-purchased {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+
+/* --------------------------------------------------------
+ * Swipe-Wrapper - Shopping-spezifische Styles
+ * -------------------------------------------------------- */
+
+/* Kein Margin mehr am shopping-item selbst (übernimmt swipe-row).
+ *
+ * KEIN border-radius mehr: den trägt jetzt die Gruppe (.row-carrier, --radius-lg, mit
+ * overflow: hidden), und die klippt die Swipe-Fläche mit. Ein eigener Radius auf
+ * der Zeile war der letzte Rest des Karten-Paradigmas im Einkauf und hätte
+ * innerhalb der Gruppenfläche als doppelte Rundung gelesen. */
+/* KEIN `will-change: transform` an der Zeile: das Compositor-Versprechen haengt
+ * an der Geste (.swipe-row--armed, layout/recurrence-and-swipe.css). Dauerhaft
+ * gesetzt bekaeme jede Einkaufszeile eine eigene Ebene, ohne dass ein Finger die
+ * Liste beruehrt (Audit 2026-08-08, P2-1). */
+.swipe-row .shopping-item {
+  margin-bottom: 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* Welche Rolle hinter welcher Kante liegt, steht am Aufruf von wireSwipeRows
+ * in pages/shopping.js - und die Kanten sind logisch, nicht links und rechts. */
+/* Das Touch-Feedback während der Geste trägt jetzt die geteilte Bühne
+ * (.swipe-row--swiping, layout/recurrence-and-swipe.css), zusammen mit der
+ * Trägerfläche, die das Reveal-Panel verdeckt. */
+
+/* Schutz für einen Löschen-Knopf IN der Zeile, den heute keine Zeile trägt: wo
+ * Swipe übernimmt, bliebe er ausgeblendet. Das Löschen steht im Mehr-Menü
+ * (views/item-row.ts); dessen Einträge sind keine .row-action, die Regel trifft
+ * sie nicht.
+ *
+ * Das Kriterium ist die ZEIGER-Fähigkeit, nicht die Viewport-Breite: in einem
+ * schmalen Desktop-Fenster mit Maus gibt es kein Swipe als Ersatz (Critique
+ * 2026-07-30). */
+@media (hover: none) {
+  .shopping-item .row-action[data-action="delete-item"] {
+    display: none;
+  }
+}
+
+/* Der Leerzustand ohne Liste hängt in #list-content, das selbst nicht gekappt
+ * ist - er zentrierte deshalb über die volle Content-Breite, während der
+ * Vorrats-Leerzustand in seiner 720er-Lesespalte sitzt: 250px Unterschied
+ * zwischen zwei Tabs desselben Objekttyps (Critique-Nachlauf 2026-07-30). Mit
+ * derselben Kappung folgt die Mitte dem Zwei-Maße-System: Checklisten schmal,
+ * Kartenraster und Wochenboard breit. */
+#list-content > .empty-state {
+  max-width: var(--content-max-width-narrow);
+}
+
+/* Der No-Lists-Zustand nutzt die geteilte .empty-state-Grammatik
+ * (layout/states-and-grid.css) und setzt wie die drei Geschwister-Tabs OBEN an;
+ * das regelt dort `flex: 0 0 auto`, für alle Konsumenten gleich. */
+
+/* Kategorie-Manager: seit Audit F-15 die geteilte Komponente
+ * <yuvomi-category-manager> (Styles global in category-manager.css). */
+
+/* KEINE EIGENE REGEL FÜR DIE KOMPAKTE HÖHE: am Finger stehen über der Liste nur
+ * Küchen-Leiste und Chip-Leiste, die Eingabezeile ist dort eingeklappt (oben).
+ * Mit einem eigenen Listenkopf als weiterer Zeile blieben im Querformat 27px
+ * Scrollport. Ein neuer Kopf über der Liste bringt das zurück (Chrome-Regel,
+ * DESIGN.md). */
+
+/* --------------------------------------------------------
+ * Summenzeile: Ausstehend, Gekauft und Gesamt (#1003)
+ * Ruhige Einzelzeile am Ende der Artikelliste
+ * -------------------------------------------------------- */
+.shopping-price-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  /* Die Paare trennt allein der Abstand, das Vierfache dessen zwischen Name und
+   * Wert: ein Trennpunkt blieb beim Umbruch am Zeilenrand stehen (#3277). */
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  margin-block: var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-price-summary__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shopping-price-summary__label {
+  color: var(--color-text-tertiary);
+}
+
+.shopping-price-summary__value {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Strukturtrenner wie `.contact-item__meta-sep`: eine Stufe leiser ueber die
+ * Token-Rolle, nie ueber `opacity` - die Deckung multipliziert den Kontrast
+ * herunter (DESIGN.md, Zuruecknahme-Regel). */
+.shopping-item__dot {
+  color: var(--color-text-tertiary);
+  user-select: none;
+}
+
+/* Menge und Zeilenpreis als EIN Glied der Metazeile (#1003). Die Gruppe ist
+ * das letzte Glied: ihre rechte Kante ist die der Spalte, das Etikett steht
+ * davor (im Markup steht sie zuerst - so liest der Screenreader "Name, Menge,
+ * Preis, Etikett"). Das `order` sitzt an der Gruppe, nicht an der Menge darin:
+ * dort schob es die Menge hinter den Preis ("· 1,29 € 2"). Schrift und Farbe
+ * erbt sie von der Metazeile, wie vorher die Menge allein. */
+.shopping-item__subtotal-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  order: 1;
+}
+
+.shopping-item__quantity,
+.shopping-item__price {
+  font-size: inherit;
+  color: inherit;
+  line-height: 1;
+}
+
+.shopping-item__price--estimated {
+  font-style: italic;
+  color: var(--color-text-tertiary);
+}
+}

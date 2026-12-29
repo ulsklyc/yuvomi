@@ -589,7 +589,7 @@
             <div class="detail-view">
               <div class="detail-view__rows">
                 <div class="detail-row detail-row--text">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="tag">
                   </i>
                   <div class="detail-row__text">
                     <span class="detail-row__label">
@@ -663,9 +663,11 @@
             <section class="cat-group" data-group>
               <ul class="cat-list">
                 <li class="cat-row" data-key="doctor">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-success);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="stethoscope">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Arzt" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--color-success);" title="Symbol und Farbe für Arzt" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="stethoscope">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Arzt
@@ -732,12 +734,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--color-success)">
                     </div>
+                    <button aria-label="Symbol für Arzt wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Arzt wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="stethoscope">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="school">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-warning);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="graduation-cap">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Schule/Kita" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--color-warning);" title="Symbol und Farbe für Schule/Kita" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="graduation-cap">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Schule/Kita
@@ -804,12 +815,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--color-warning)">
                     </div>
+                    <button aria-label="Symbol für Schule/Kita wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Schule/Kita wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="graduation-cap">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="authority">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-accent);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="landmark">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Behörde" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--color-accent);" title="Symbol und Farbe für Behörde" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="landmark">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Behörde
@@ -876,12 +896,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--color-accent)">
                     </div>
+                    <button aria-label="Symbol für Behörde wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Behörde wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="landmark">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="insurance">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--module-budget);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="shield">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Versicherung" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--module-budget);" title="Symbol und Farbe für Versicherung" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="shield">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Versicherung
@@ -948,12 +977,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--module-budget)">
                     </div>
+                    <button aria-label="Symbol für Versicherung wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Versicherung wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="shield">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="craftsman">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--module-meals);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="wrench">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Handwerker" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--module-meals);" title="Symbol und Farbe für Handwerker" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="wrench">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Handwerker
@@ -1020,12 +1058,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--module-meals)">
                     </div>
+                    <button aria-label="Symbol für Handwerker wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Handwerker wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="wrench">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="emergency">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-danger);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="siren">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Notfall" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--color-danger);" title="Symbol und Farbe für Notfall" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="siren">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Notfall
@@ -1092,12 +1139,21 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--color-danger)">
                     </div>
+                    <button aria-label="Symbol für Notfall wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Notfall wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="siren">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
                 <li class="cat-row" data-key="misc">
-                  <button aria-expanded="false" aria-label="Farbe" class="cat-row__mark vivid-mark" data-action="color" style="--seal-accent: var(--color-text-secondary);" title="Farbe" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="tag">
-                    </i>
+                  <button aria-expanded="false" aria-label="Symbol und Farbe für Sonstiges" class="cat-row__mark cat-row__mark--wide vivid-mark" data-action="color" style="--seal-accent: var(--color-text-secondary);" title="Symbol und Farbe für Sonstiges" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="tag">
+                      </i>
+                    </span>
                   </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Sonstiges
@@ -1164,10 +1220,23 @@
                       </div>
                       <input class="cat-row__color-value" type="hidden" value="var(--color-text-secondary)">
                     </div>
+                    <button aria-label="Symbol für Sonstiges wählen" class="btn btn--secondary cat-row__icon-choose" data-action="icon" title="Symbol für Sonstiges wählen" type="button">
+                      <span data-icon-slot>
+                        <i aria-hidden="true" class="icon-md" data-lucide="tag">
+                        </i>
+                      </span>
+                      Symbol wählen
+                    </button>
                   </div>
                 </li>
               </ul>
               <form autocomplete="off" class="cat-add-form" data-group novalidate>
+                <button aria-label="Symbol für den neuen Eintrag wählen" class="btn btn--ghost btn--icon cat-row__icon-button" data-action="add-icon" title="Symbol für den neuen Eintrag wählen" type="button">
+                  <span data-icon-slot>
+                    <i aria-hidden="true" class="icon-md" data-lucide="tag">
+                    </i>
+                  </span>
+                </button>
                 <input :value aria-label="Neue Kategorie" class="form-input" maxlength="60" placeholder="Neue Kategorie" type="text">
                 <button class="btn btn--primary" type="submit">
                   + Kategorie

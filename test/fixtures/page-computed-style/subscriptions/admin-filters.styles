@@ -4314,7 +4314,6 @@ dialog#shared-modal-overlay.modal-overlay
           box-sizing: border-box
           min-width: auto
           min-height: auto
-          margin-bottom: 16px
           flex-direction: column
           row-gap: 4px
           column-gap: 4px
@@ -4445,7 +4444,6 @@ dialog#shared-modal-overlay.modal-overlay
           box-sizing: border-box
           min-width: auto
           min-height: auto
-          margin-bottom: 16px
           flex-direction: column
           row-gap: 4px
           column-gap: 4px

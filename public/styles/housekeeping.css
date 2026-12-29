@@ -13,8 +13,7 @@
  * 1fr-Grid-Spalte). */
 
 /* DIE HOEHE KOMMT AUS `.btn` (R24, G0-Shell-P3-2): `--target-lg` am Finger,
- * `--target-md` am Zeiger. Hier stand `--target-lg` fest - "Auschecken" mass
- * am Desktop 48 neben 40er Knoepfen in jedem anderen Modul. */
+ * `--target-md` am Zeiger, wie jeder Knopf der App. */
 .housekeeping-check-small {
   display: inline-flex;
   align-items: center;
@@ -53,11 +52,9 @@
 
 /* Schrumpfen, Scrollen und die Zeilenposition kommen aus der Shell
  * (.page-toolbar__bar, Werkzeugzeilen-Regel 2026-08-27); hier steht nur, was
- * diese Leiste von anderen unterscheidet. `flex: 1` und
- * `justify-content: flex-end` sind mit der Bar-Zeile entfallen: beide waren
- * Titelzeilen-Logik (rechtsbuendig neben dem Titel), und `flex: 1` setzte die
- * flex-basis der Bar-Zeile auf 0 zurueck - die Leiste blieb damit auf dem
- * Desktop in der Titelzeile haengen (mobil 3 von 4 Tabs sichtbar). */
+ * diese Leiste von anderen unterscheidet. Kein `flex: 1`: es setzte die
+ * flex-basis der Bar-Zeile auf 0 zurueck, und die Leiste bliebe auf dem Desktop
+ * in der Titelzeile haengen. */
 .housekeeping-tabs {
   display: flex;
   align-items: center;
@@ -110,19 +107,14 @@
   container: housekeeping-page / inline-size;
 }
 
-/* Hier standen die vier Kennzahlkacheln der Besuche als Viertelzeile (R10 L10)
- * samt Kompaktstufe unter 480px. Seit R24 (E2) traegt der Reiter die
- * statische Kurzzeile (`metricGlanceHtml({ everywhere })`, panel.css) wie die
- * Berichte - die Kacheln und ihre Regeln sind entfallen. */
+/* Die Kennzahlen der Besuche sind die statische Kurzzeile (`metricGlanceHtml({
+ * everywhere })`, panel.css) wie bei den Berichten; hier steht keine eigene
+ * Regel. */
 
 /* HIG-Karte: randlos auf dem Grouped-Grund, opake Fläche, shadow-sm - dieselbe
  * Bauart wie das Dashboard-Widget und .metric-card. Die Kante bleibt als
  * transparenter Träger stehen, damit Zustände (Auswahl, Hover) sie einfärben
  * können, ohne das Layout zu verschieben. */
-/* `.housekeeping-task` stand hier mit in der Reihe und ist herausgenommen: sie
- * ist keine Karte mehr, sondern eine Zeile in einer Liste (siehe unten).
- * `.housekeeping-metric` ist seit Block 2 die geteilte .metric-card
- * (panel.css) - die KPI-Reihe ist eine .metric-grid wie im Budget. */
 .housekeeping-card,
 .housekeeping-worker-strip {
   background-color: var(--color-surface);
@@ -454,17 +446,13 @@
 
 } /* @layer pages */
 
-/* THE FIELD RULES STAY IN `@layer legacy` (phase 4, housekeeping PR 2).
+/* THE FIELD RULES STAND IN `@layer components`, NOT IN `pages`.
  * They hit element types (input, select), so also shared controls from
- * layout.css, which still stands in `legacy`: the colour picker
- * (`.color-picker .color-picker__native`) and the state of a disabled
- * select (`.form-input:disabled`). There specificity wins today; in `pages`
- * the field rule would win over each of them (colour picker visible and
- * wide, disabled select looking open). Measured with the computed-style
- * golden master (admin-edit-worker). They move along once layout.css gets
- * its layer.
- * TODO(phase 4, D2): move this block into `pages` once layout.css leaves `legacy`. */
-@layer legacy {
+ * layout.css. In `pages` they would beat 28 rules of those controls whatever
+ * the specificity (37 pairs): focus, error, disabled, the date fields and the
+ * colour picker (`.color-picker .color-picker__native`). In the same layer
+ * specificity decides, and the state of the control wins. */
+@layer components {
 .housekeeping-field input,
 .housekeeping-field textarea,
 .housekeeping-field select {
@@ -477,6 +465,11 @@
   font: inherit;
   font-size: var(--text-base);
   padding: 0 var(--space-3);
+}
+
+/* The date field keeps the room of its calendar button (datepicker.css, #4110). */
+.housekeeping-field .ydp__input {
+  padding-right: var(--space-10);
 }
 
 /* Das Zeichen der Auswahl wie am Feldkanon (select.form-input, layout.css). */
@@ -509,7 +502,7 @@
   padding: 0;
   border: 0;
 }
-} /* @layer legacy */
+} /* @layer components */
 
 @layer pages {
 
@@ -667,18 +660,14 @@
  * Stylesheet lädt später - ein `border: none` hier hätte sie gelöscht. Gemessen
  * im Dokument als `border-top-width: 0px` über alle Zeilen (der Budget-Plan lag
  * genau so daneben). */
-/* DIE ZEILE IST EINE `.list-row` (Critique 2026-09-26, A3 P1-1): Kreis |
- * Titel + Meta | Aktionen, Geometrie aus list-row.css. Vorher stand hier ein
- * Grid `56px 1fr` mit DREI Kindern - die Aktionen brachen in eine dritte Zeile
- * unter den Kreis, und die Zeile mass mobil 161px. Ohne Kreis (`read`) rueckt
- * der Text an die Kante, eine reservierte Spalte gibt es nicht mehr.
+/* DIE ZEILE IST EINE `.list-row` (Critique 2026-09-26, A3 P1-1): Kreis | Titel
+ * + Meta, Geometrie aus list-row.css. Ohne Kreis (`read`) rueckt der Text an
+ * die Kante, eine reservierte Spalte gibt es nicht.
  *
- * Der Platz fuer den Titel ist mobil das Mass der Zeile: 334px Inhalt minus
- * Kreis und zwei Aktionen liessen 162px, und „Bettwaesche wechseln" brach um.
- * Kreis und Aktionen tragen ihre Luft deshalb IN ihrer 48px-Flaeche und
- * reichen mit ihr in die Zeilenpolsterung hinein (der Ring steht damit auf der
- * Inhaltskante); der Zeilenabstand faellt auf 4px, sichtbar bleiben zwischen
- * Ring und Titel 16px. */
+ * Der Platz fuer den Titel ist mobil das Mass der Zeile. Der Kreis traegt seine
+ * Luft deshalb IN seiner 48px-Flaeche und reicht mit ihr in die
+ * Zeilenpolsterung hinein (der Ring steht damit auf der Inhaltskante); der
+ * Zeilenabstand ist 4px, sichtbar bleiben zwischen Ring und Titel 16px. */
 .housekeeping-task {
   gap: var(--space-1);
 }
@@ -694,23 +683,20 @@
   }
 }
 
-/* KEINE ZEILENWAESCHE FUER „FAELLIG" (Re-Critique 2026-09-27, A3 P2-3 /
- * R10 L10). Hier stand je Zustand eine 8-%-Toenung der ganzen Zeile - und
- * dazu der Zustand als Farbwort im Meta (`.housekeeping-task__status`, unten).
- * Zwei Kanaele fuer eine Aussage, und die Aufgaben sagen dieselbe mit einem:
+/* KEINE ZEILENWAESCHE FUER „FAELLIG" (Re-Critique 2026-09-27, A3 P2-3 / R10
+ * L10): EIN Kanal fuer eine Aussage, wie bei den Aufgaben.
  * `.due-date--overdue/--today` ist Tinte am Wort, die Zeile bleibt ruhig. Die
- * Klassen `--today/--overdue` bleiben am Markup - sie faerben das Wort. */
+ * Klassen `--today/--overdue` am Markup faerben das Wort. */
 
-/* DER KREIS: ein LEERER Ring in 48px Trefferflaeche. Der gefuellte Kreis mit
- * Haken las sich an jeder Zeile wie „schon erledigt" (A3, Persona Oma Ingrid) -
- * er heisst aber „jetzt erledigen". Der Haken erscheint erst als Einladung
+/* DER KREIS: ein LEERER Ring in 48px Trefferflaeche. Ein gefuellter Kreis mit
+ * Haken liest sich an jeder Zeile wie „schon erledigt" (A3, Persona Oma Ingrid)
+ * - er heisst aber „jetzt erledigen". Der Haken erscheint erst als Einladung
  * unter Zeiger und Fokus.
  *
  * DER RING IST DER DER AUFGABEN (`.check-ring`, list-row.css): 20px in
- * `--color-text-tertiary`, unter dem Zeiger im Modulton. Hier stand er als
- * eigene Fassung - 24px und in Ruhe schon gruen, also mit der Farbe, die
- * app-weit „erledigt" heisst (Critique 2026-10-05, R16). Hier bleibt, was die
- * Zeile betrifft: Trefferflaeche, Stellung und der Haken als Einladung. */
+ * `--color-text-tertiary`, unter dem Zeiger im Modulton; Gruen heisst app-weit
+ * „erledigt". Hier steht, was die Zeile betrifft: Trefferflaeche, Stellung und
+ * der Haken als Einladung. */
 .housekeeping-task__check {
   position: relative;
   flex-shrink: 0;
@@ -832,9 +818,8 @@
 }
 
 /* Die Besuchszeile ist EINE Zeile fuer Uebersicht, Berichte und Protokoll
- * (visitRowHtml(), R10 L10): Datum als Name, Person im Meta. Der Avatar in
- * Zeilengroesse (`.housekeeping-avatar--row`) ist damit entfallen - zehnmal
- * dasselbe Gesicht untereinander sagte nichts, was das Meta nicht sagt. */
+ * (visitRow(), R10 L10): Datum als Name, Person im Meta. Ohne Avatar -
+ * zehnmal dasselbe Gesicht untereinander sagt nichts, was das Meta nicht sagt. */
 
 /* Seit R18/D6 traegt jede Besuchszeile nur noch den Mehr-Knopf (kein
  * Aktionstraeger mehr); er rueckt wie ueberall per 48px-Flaeche an die Kante. */
@@ -1008,24 +993,11 @@
 
 /* DIE BESUCHSZEILE IST EINE `.list-row`.
  *
- * Sie war der teuerste Eigenbau der App: 130,9px bei 390x844, für ein Datum,
- * eine Zeile Text und einen Bearbeiten-Knopf. Der Grund stand nicht in ihrer
- * Polsterung, sondern in ZWEI Regeln, die sich gegenseitig aufaddierten - das
- * Zweispalten-Grid fiel mobil auf `1fr` zurück, und die Aktionszone darunter
- * trug einen beschrifteten `btn--secondary` in voller Zeilenbreite. Aus einer
- * Zeile wurden damit zwei Blöcke übereinander.
- *
  * DIE AKTIONSZONE HAT EINE FORM, und das ist `.row-action`: 48px, Icon,
- * `aria-label`, immer sichtbar (list-row.css, § Bedienzone). Einkauf, Vorrat,
- * Rezepte, Budget und die Darlehensraten tragen sie alle. Hier stand
- * stattdessen ein Knopf mit sichtbarem Label und einem eigenen 17px-SVG-Mass -
- * ein hartkodierter Wert, für den es `icon-md` gibt.
- *
- * Der Wegfall des Labels ist KEIN Verlust an Auskunft: das `aria-label` nennt
- * jetzt zusätzlich das Datum der Zeile, auf die sich das Bearbeiten bezieht -
- * vorher hiessen alle fünf Knöpfe gleich, und ein Screenreader las
- * fünfmal „Besuch bearbeiten" ohne zu sagen, welchen.
- */
+ * `aria-label`, immer sichtbar (list-row.css, § Bedienzone), wie in Einkauf,
+ * Vorrat, Rezepten, Budget und den Darlehensraten. Das `aria-label` des
+ * Mehr-Knopfs nennt das Datum der Zeile - ohne das läse ein Screenreader
+ * fünfmal dasselbe, ohne zu sagen, welcher Besuch gemeint ist. */
 .housekeeping-staff-log-row + .housekeeping-staff-log-row {
   border-top: 1px solid var(--color-border-subtle);
 }
@@ -1090,11 +1062,9 @@
 }
 
 @media (max-width: 767px) {
-  /* Der Kopf hatte hier `flex-direction: column`, die Tabs `flex: none`. Beides
-   * ist mit der Shell-Regel entfallen (layout.css, „Tab-Leiste im Modulkopf"):
-   * eine `.page-toolbar` bleibt in Zeilenrichtung, und die Leiste bekommt ihre
-   * eigene, scrollende Zeile von der Shell. Die Spaltenrichtung war die Hälfte
-   * eines gemessenen 79px-Überlaufs (uk 129px, vi 117px). */
+  /* Zeilenrichtung des Kopfes und die eigene, scrollende Zeile der Leiste
+   * kommen von der Shell (layout.css, „Tab-Leiste im Modulkopf"); hier steht
+   * dazu keine eigene Regel. */
 
   /* Stat-Kacheln bleiben mehrspaltig (kompakte Bento-Dichte statt vier
    * vollbreiter Einzelwert-Karten, Audit F5). Nur die Formular-Raster fallen

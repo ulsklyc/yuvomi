@@ -35,6 +35,7 @@ import { SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
 import { readFileSync } from './read-source.js';
+import { SETTLE_QUIET_MS, waitSettled } from './page-golden.js';
 
 // The loader imports the page files by a computed path; test:db-isolation cannot
 // follow it and asks for DB_PATH, though no page file reaches server/db.js.
@@ -211,4 +212,19 @@ test('no master names the address of the test server', () => {
     }
   }
   assert.deepEqual(found, [], 'a port of one run in a master: normalise it (test/page-golden.js) or stub the answer');
+});
+
+test('settled: the quiet window starts when the last request ended, not at the last DOM change before it (#3213)', async () => {
+  // A loading state stands for longer than the quiet window, two chained requests answer,
+  // and the page draws a little after the second answer.
+  const start = performance.now();
+  const at = () => performance.now() - start;
+  const first = 2 * SETTLE_QUIET_MS;
+  const second = first + SETTLE_QUIET_MS / 3;
+  const drawn = second + 2 * SETTLE_QUIET_MS / 3;
+  const page = /** @type {import('puppeteer').Page} */ (/** @type {unknown} */ ({
+    evaluate: async () => ({ quietFor: at() >= drawn ? at() - drawn : at(), transitions: 0, animations: [] }),
+  }));
+  await waitSettled(page, () => (at() < first || (at() > first + 50 && at() < second) ? ['GET /api/v1/health/activities'] : []));
+  assert.ok(at() >= drawn, `settled after ${Math.round(at())} ms, the page drew at ${drawn} ms`);
 });

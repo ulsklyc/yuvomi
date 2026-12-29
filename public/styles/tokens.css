@@ -37,7 +37,7 @@
 
 /* popover-polyfill first: @oddbird/popover-polyfill adopts its UA-like defaults in that layer
    (browsers without native popovers); named first, every app layer beats them. */
-@layer popover-polyfill, tokens, reset, base, layout, components, legacy, pages, utilities, extensions;
+@layer popover-polyfill, tokens, reset, base, components, pages, utilities, extensions;
 
 /* THE LIST OF THE PARTS of this sheet (styles/tokens/), in cascade order. The build joins them into one
    file (scripts/build/css-parts.ts). No rule goes here: put it into the part it belongs to. */

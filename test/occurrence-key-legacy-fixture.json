@@ -786,7 +786,7 @@
         "DTEND;TZID=Europe/Berlin:20340701T023000",
         "RRULE:FREQ=DAILY",
         "EXDATE;TZID=Europe/Berlin:20350324T013000",
-        "EXDATE;TZID=Europe/Berlin:20351028T023000"
+        "EXDATE;TZID=Europe/Berlin:20351028T013000"
       ]
     ],
     "UID:event-3@yuvomi": [
@@ -794,7 +794,7 @@
         "DTSTART;TZID=Europe/Berlin:20350110T013000",
         "DTEND;TZID=Europe/Berlin:20350110T023000",
         "RRULE:FREQ=DAILY",
-        "EXDATE;TZID=Europe/Berlin:20350325T003000"
+        "EXDATE;TZID=Europe/Berlin:20350325T013000"
       ],
       [
         "RECURRENCE-ID;TZID=Europe/Berlin:20351026T013000",

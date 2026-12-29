@@ -1,5 +1,6 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/changelog 200
+# GET /api/v1/changelog?releases=0 200
 # GET /api/v1/dashboard 200
 # GET /api/v1/modules 200
 # GET /api/v1/notes 200
@@ -1217,7 +1218,7 @@
             <div class="note-card note-card--pinned" data-id="14" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note g öffnen" class="note-card__open" data-action="open" data-id="14" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="14">
+              <button aria-label="goldkiwi note g nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="14">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1277,7 +1278,7 @@
             <div class="note-card note-card--pinned" data-id="13" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note f öffnen" class="note-card__open" data-action="open" data-id="13" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="13">
+              <button aria-label="goldkiwi note f nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="13">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1337,7 +1338,7 @@
             <div class="note-card note-card--pinned" data-id="12" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note e öffnen" class="note-card__open" data-action="open" data-id="12" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="12">
+              <button aria-label="goldkiwi note e nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="12">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1397,7 +1398,7 @@
             <div class="note-card note-card--pinned" data-id="11" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note d öffnen" class="note-card__open" data-action="open" data-id="11" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="11">
+              <button aria-label="goldkiwi note d nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="11">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1457,7 +1458,7 @@
             <div class="note-card note-card--pinned" data-id="10" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note c öffnen" class="note-card__open" data-action="open" data-id="10" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="10">
+              <button aria-label="goldkiwi note c nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="10">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1517,7 +1518,7 @@
             <div class="note-card note-card--pinned" data-id="9" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note b öffnen" class="note-card__open" data-action="open" data-id="9" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="9">
+              <button aria-label="goldkiwi note b nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="9">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1577,7 +1578,7 @@
             <div class="note-card note-card--pinned" data-id="8" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note a öffnen" class="note-card__open" data-action="open" data-id="8" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="8">
+              <button aria-label="goldkiwi note a nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="8">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1653,7 +1654,7 @@
             <div class="note-card note-card--pinned" data-id="5" style="--note-color: #FFEB3B;">
               <button aria-label="note.child.all mxnotechild öffnen" class="note-card__open" data-action="open" data-id="5" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="5">
+              <button aria-label="note.child.all mxnotechild nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="5">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1713,7 +1714,7 @@
             <div class="note-card note-card--pinned" data-id="3" style="--note-color: #FFEB3B;">
               <button aria-label="note.member.all mxnotemember öffnen" class="note-card__open" data-action="open" data-id="3" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="3">
+              <button aria-label="note.member.all mxnotemember nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="3">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1773,7 +1774,7 @@
             <div class="note-card note-card--pinned" data-id="2" style="--note-color: #FFEB3B;">
               <button aria-label="note.admin.private mxnoteadmin öffnen" class="note-card__open" data-action="open" data-id="2" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="2">
+              <button aria-label="note.admin.private mxnoteadmin nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="2">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1845,7 +1846,7 @@
             <div class="note-card note-card--pinned" data-id="1" style="--note-color: #FFEB3B;">
               <button aria-label="note.admin.all mxnoteadmin öffnen" class="note-card__open" data-action="open" data-id="1" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="1">
+              <button aria-label="note.admin.all mxnoteadmin nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="1">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1905,7 +1906,7 @@
             <div class="note-card note-card--pinned" data-id="17" style="--note-color: #FFEB3B;">
               <button aria-label="golden.note.stale öffnen" class="note-card__open" data-action="open" data-id="17" type="button">
               </button>
-              <button aria-label="Anpinnen aufheben" class="note-card__pin" data-action="pin" data-id="17">
+              <button aria-label="golden.note.stale nicht mehr anpinnen" class="note-card__pin" data-action="pin" data-id="17">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -1968,7 +1969,7 @@
             <div class="note-card" data-id="15" style="--note-color: #FFEB3B;">
               <button aria-label="goldkiwi note unpinned öffnen" class="note-card__open" data-action="open" data-id="15" type="button">
               </button>
-              <button aria-label="Anpinnen" class="note-card__pin" data-action="pin" data-id="15">
+              <button aria-label="goldkiwi note unpinned anpinnen" class="note-card__pin" data-action="pin" data-id="15">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>
@@ -2028,7 +2029,7 @@
             <div class="note-card" data-id="7" style="--note-color: #FFEB3B;">
               <button aria-label="golden.note.tagged öffnen" class="note-card__open" data-action="open" data-id="7" type="button">
               </button>
-              <button aria-label="Anpinnen" class="note-card__pin" data-action="pin" data-id="7">
+              <button aria-label="golden.note.tagged anpinnen" class="note-card__pin" data-action="pin" data-id="7">
                 <svg aria-hidden="true" class="lucide lucide-pin" data-lucide="pin" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 17v5">
                   </path>

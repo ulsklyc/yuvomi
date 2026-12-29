@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css
  */
 
-@layer legacy {
+@layer reset {
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -17,19 +17,13 @@
  * Ein modales `<dialog>` zentriert der Browser NICHT ueber `position`, sondern
  * allein ueber den Aussenabstand: sein UA-Blatt setzt `inset: 0` (alle vier
  * Kanten) und ueberlaesst `margin: auto` die Mitte. Der Stern oben ist eine
- * Autoren-Regel und schlaegt das UA-Blatt - `margin: 0` liess damit JEDEN
- * nativen Dialog in der linken oberen Ecke kleben, festgenagelt an `inset: 0`.
+ * Autoren-Regel und schlaegt das UA-Blatt - mit `margin: 0` klebt JEDER native
+ * Dialog in der linken oberen Ecke, festgenagelt an `inset: 0`.
  *
- * Betroffen war nicht eine Stelle, sondern jede: die Symbolauswahl
- * (components/icon-picker.ts - Schnellzugriffe, Kalender, Schichtplan,
- * Abfallarten) und der Zuschnitt-Dialog fuers Profilbild (utils/avatar-crop.ts).
- * Beide bringen eigene Regeln mit, keine der beiden setzte einen Abstand, und
- * beide erbten deshalb dieselbe Ecke. Genau deshalb wird das hier zurueckgeholt
- * und nicht in den zwei Stylesheets einzeln nachgetragen: die naechste
- * `<dialog>`-Verwendung braucht dann keinen dritten Nachtrag.
- *
- * `auto` ist woertlich der UA-Wert, den der Reset entfernt hat - das stellt das
- * Standardverhalten wieder her, statt eine eigene Zentrierung zu erfinden. */
+ * Sie steht hier und nicht in den Stylesheets der Dialoge (Symbolauswahl in
+ * components/icon-picker.ts, Zuschnitt in utils/avatar-crop.ts), damit die
+ * naechste `<dialog>`-Verwendung keinen Nachtrag braucht. `auto` ist woertlich
+ * der UA-Wert, keine eigene Zentrierung. */
 dialog {
   margin: auto;
 }
@@ -49,6 +43,35 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   height: 100%;
+}
+
+/* LARGER TEXT PER MEMBER (#2886). The type scale is in rem, so raising the root
+ * raises every text role at once, and the unitless line heights follow. A
+ * percentage, so the browser's font size setting and page zoom still multiply
+ * in. Spacing, targets and @media breakpoints are px or initial-value rem and
+ * stay. Set by theme-init.js and utils/large-text.ts.
+ *
+ * The large titles keep their size (34px and 22px, here in rem of a 20px root):
+ * scaled with the rest, a module name was cut to "Kale..." at 320px. */
+html[data-large-text] {
+  font-size: var(--root-size-large);
+  --type-hero-mobile: var(--type-page-title-large);
+  --type-hero-desktop: var(--type-page-title-large);
+  --type-page-title-mobile: var(--type-page-title-large);
+  --type-page-title-desktop: var(--type-page-title-large);
+  --type-toolbar-title: var(--type-toolbar-title-large);
+
+  /* "10 AM" is 45px wide at this size: in the 44px hour column of a phone it
+   * ran 5px over the screen edge. */
+  --cal-gutter-width-compact: 52px;
+}
+
+/* The names and the count badge in the tab bar keep their size too (11px and
+ * 12px, in rem of a 20px root), as in iOS: scaled, "Übersicht" was split into
+ * two lines at 375px, and the badge is a fixed 18px circle. */
+html[data-large-text] .nav-bottom {
+  --type-micro: var(--type-micro-large);
+  --text-xs: var(--text-xs-large);
 }
 
 /* KOREANISCH BRICHT AN DER WORTGRENZE, NICHT ZWISCHEN ZWEI SILBEN (#1607).
@@ -96,31 +119,181 @@ img, svg, video {
 
 /* `hidden` HEISST WEG - UEBERALL (D13, Critique R21).
  *
- * Das UA-Blatt traegt `[hidden] { display: none }` auf der untersten Ebene,
- * und JEDE Autorenregel mit `display` schlaegt es. Bis hier hielt das eine
- * Rettungsregel je Klasse zusammen (`.x[hidden] { display: none }`, rund 60
- * Stueck, test:hidden-cascade) - und die naechste Klasse ohne Rettung stand
- * wieder sichtbar da: zuletzt der Glyph der Dokument-Vorschau als
- * 3x32-px-Splitter neben jedem Bild, weil `.document-thumb__glyph` ein
- * `inline-flex` traegt und die Stelle das Attribut per `setAttribute` setzt.
+ * Das UA-Blatt traegt `[hidden] { display: none }` auf der untersten Ebene, und
+ * JEDE Autorenregel mit `display` schlaegt es. Diese eine Regel gilt fuer alle
+ * Klassen, statt einer Rettungsregel je Klasse (`.x[hidden] { display: none
+ * }`), die bei der naechsten Klasse fehlt.
  *
  * `!important` ist hier der Sinn der Regel und kein Notbehelf: nur so gewinnt
  * sie gegen jede Klasse, gleich welcher Spezifitaet und Reihenfolge. Was sie
  * schlagen koennte - ein `display` ungleich `none` mit `!important` - verbietet
  * test:hidden-cascade. Ausgenommen ist `hidden="until-found"`: das Element
  * bleibt fuer die Seitensuche im Fluss (content-visibility), dafuer ist es da.
- * Die einzelnen Rettungsregeln der Modulblaetter (55, dazu die fuer img, svg
- * und video) sind seit R21 S9a entfernt - sie doppelten diese Regel nur; eine
- * neue haelt test:hidden-cascade auf, die mit `!important` die Sperrklinke in
- * test:frontend-audit. */
+ * Eine neue Rettungsregel haelt test:hidden-cascade auf, eine mit `!important`
+ * die Sperrklinke in test:frontend-audit. */
 [hidden]:not([hidden="until-found"]) {
   display: none !important;
 }
 
+/* `color: inherit` ist hier die WICHTIGSTE Zeile, und sie hat gefehlt: `a` und
+ * `input, textarea, select` erben ihre Farbe direkt darunter, `button` als
+ * einziges der vier tat es nicht. Ohne sie nimmt ein Button die UA-Farbe
+ * `buttontext`, also Schwarz - in BEIDEN Themes. Im Light faellt das nicht auf,
+ * im Dark stand ein schwarzes Icon auf #0A0A0C: 1.06:1 (gemessen an
+ * #cal-prev/#cal-next, #budget-prev/#budget-next, #rail-toggle).
+ *
+ * Sichtbar wurde es nur an Knöpfen OHNE Variantenklasse: `.btn--primary`,
+ * `--secondary` und `--ghost` setzen alle eine Farbe, `.btn--icon` allein nicht.
+ * Deshalb ist der Ort hier und nicht bei `.btn` - der Reset hat `font`, `border`
+ * und `background` zurückgesetzt und `color` bei genau dem Element vergessen,
+ * das es am nötigsten hat. `inherit` statt eines festen Tokens, weil ein Button
+ * auf farbigem Grund die Farbe seiner Flaeche braucht, nicht die des Bodys.
+ * Guard: Sonde 14 in test-document-guards.js. */
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+/* Fokus-Styles (Accessibility)
+ *
+ * Die einzige Basisregel. Sie liest die Tokens aus tokens.css §7b; wer den Ring
+ * anders will, überschreibt dort `--focus-ring-color`, statt hier eine zweite
+ * Spezifikation danebenzustellen - genau so entstanden die sechs, die es vorher
+ * gab (Critique P1, 2026-07-30). */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-xs);
+}
+
+/* Reduzierte Bewegung (Barrierefreiheit)
+ *
+ * BEWEGUNG FAELLT WEG, UEBERBLENDEN BLEIBT (Re-Critique 2026-09-27, C5). Hier
+ * stand `transition-duration: 0s !important` fuer jedes Element - auch fuer
+ * die Opacity-Blenden, die als bewegungsfreier Ersatz fuer einen Slide gebaut
+ * sind (Mehr-Blatt, Such-Overlay in layout.css). Sie liefen nie, aus der
+ * Blende wurde ein harter Schnitt. Apple ersetzt Bewegung durch Ueberblenden.
+ *
+ * Die Sperre gilt weiter fuer alles; eine Ersatz-Blende meldet sich per
+ * `--motion-fade` ab. Die Variable steht auf JEDEM Element auf 0s, damit ein
+ * Kind die Abmeldung seines Elternteils nicht erbt (sonst liefe dessen
+ * Transform-Transition wieder). Wer sich abmeldet, darf nur Opacity
+ * uebergehen lassen - das haelt test:motion-computed. Die Abmeldungen stehen
+ * unten gesammelt, damit es EINE Liste der erlaubten Blenden gibt. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    --motion-fade: 0s;
+    --motion-blend: 0s;
+    animation-duration: var(--motion-blend) !important;
+    animation-delay: 0s !important;
+    transition-duration: var(--motion-fade) !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Ersatz-Blenden (die Opacity-Transition steht in layout.css). Modal und
+   * eigene native Dialoge blenden per Web Animations (modal.js `_fade`,
+   * utils/dialog-surface.ts) - eine CSS-Transition griffe dort nicht, siehe
+   * den Block fuer reduzierte Bewegung am Modal in layout.css. */
+  .more-sheet,
+  .more-sheet[aria-hidden="false"],
+  .more-backdrop,
+  .more-backdrop--visible,
+  .search-overlay,
+  .popover-menu,
+  .page-toolbar--fold-row > * {
+    --motion-fade: var(--duration-sm);
+  }
+
+  /* Dasselbe fuer ANIMATIONEN, die nur blenden (R20, Re-Critique 2026-10-17
+   * a6 P3): der Titel eines gedeckelten Kopfes setzt sich beim Ein- und
+   * Ausklappen per `page-title-settle` (reine Deckkraft, layout.css) - unter
+   * reduzierter Bewegung schlug er sonst hart um. Nur Elemente, deren
+   * einzige Animation eine Blende ist, stehen hier: die Dauer gilt jeder
+   * Animation des Elements. */
+  .page-toolbar--capped > .page-toolbar__title {
+    --motion-blend: var(--duration-sm);
+  }
+
+  /* Der Zeitraum-Wisch (R21, D2): kein Zug, aber der neue Zeitraum blendet ein
+   * (`period-swipe-fade`, layout.css) - reine Deckkraft, keine Wegstrecke. */
+  .period-swipe-in--fade {
+    --motion-blend: var(--duration-sm);
+  }
+
+  /* STATUSBEWEGUNG BLEIBT (Critique R21, D12). Ein Spinner sagt "es laeuft
+   * noch"; stand er still, sah ein laufender Vorgang wie ein haengender aus -
+   * die Sperre oben setzte ihn auf 0s. Er dreht auf der Stelle, ohne
+   * Wegstrecke, und behaelt deshalb sein Tempo - ueber dieselbe Abmeldung wie
+   * die Blenden oben, nur mit dem Tempo der Drehung. Nur reine
+   * Statusdrehungen (`status-spin`) stehen hier. */
+  .btn--loading::after,
+  .auth-spinner,
+  .document-viewer__spinner {
+    --motion-blend: var(--spin-period);
+  }
+}
+
+/* WAS DER ZEIGER TUT, TUT DER FINGER ANDERS (Critique R21, a4). "Datei hier
+ * ablegen" stand auch auf dem Telefon, wo nichts abzulegen ist - dort tippt
+ * man. Zwei Fassungen desselben Satzes, die eine fuer Zeigergeraete, die andere
+ * fuer Touch; das Kriterium ist `hover: none` wie bei den Zielgroessen, nicht
+ * die Breite. `display: none` nimmt die jeweils andere auch aus dem
+ * Barrierebaum, gelesen wird nur die, die zu sehen ist. */
+.u-touch-only {
+  display: none;
+}
+
+@media (hover: none) {
+  .u-pointer-only {
+    display: none;
+  }
+
+  .u-touch-only {
+    display: inline;
+  }
+}
+
+/* Versteckte, aber zugängliche Elemente */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+} /* @layer reset */
+
+@layer components {
 /* OHNE POPOVER-API BLEIBT EIN POPOVER ZU (#2107).
  *
  * Jedes Menue, das am `popover`-Attribut haengt (`.popover-menu` und die
- * Werkzeugmenues, das Kontextmenue der Dokumente, die Tooltips der
+ * Werkzeugmenues, die Tooltips der
  * Notizkategorien, das Kalenderblatt des Datumsfelds), verlaesst sich fuer
  * den geschlossenen Zustand auf das UA-Blatt: `[popover] { display: none }`.
  * Ein Browser ohne die API (Chrome < 114, Firefox < 125, Safari < 17) hat
@@ -237,11 +410,6 @@ img, svg, video {
     background-color: var(--toast-bg);
   }
 
-  :root .month-day__holiday,
-  :root .allday-holiday {
-    background: var(--holi-color);
-  }
-
   /* Flaechen, die Inhalt verdecken. */
   :root .search-overlay {
     background-color: var(--color-bg);
@@ -269,192 +437,42 @@ img, svg, video {
     border-color: var(--color-accent);
   }
 
-  :root .dashboard .note-item {
-    background-color: var(--color-fill-well);
-    box-shadow: inset 0 0 0 1.5px var(--note-color, var(--module-notes));
-  }
-
   /* Die offene Checkbox einer Notiz-Checkliste. */
   :root .note-md-box {
     border: 1px solid var(--color-border-control);
   }
 }
-
-/* `color: inherit` ist hier die WICHTIGSTE Zeile, und sie hat gefehlt: `a` und
- * `input, textarea, select` erben ihre Farbe direkt darunter, `button` als
- * einziges der vier tat es nicht. Ohne sie nimmt ein Button die UA-Farbe
- * `buttontext`, also Schwarz - in BEIDEN Themes. Im Light faellt das nicht auf,
- * im Dark stand ein schwarzes Icon auf #0A0A0C: 1.06:1 (gemessen an
- * #cal-prev/#cal-next, #budget-prev/#budget-next, #rail-toggle).
- *
- * Sichtbar wurde es nur an Knöpfen OHNE Variantenklasse: `.btn--primary`,
- * `--secondary` und `--ghost` setzen alle eine Farbe, `.btn--icon` allein nicht.
- * Deshalb ist der Ort hier und nicht bei `.btn` - der Reset hat `font`, `border`
- * und `background` zurückgesetzt und `color` bei genau dem Element vergessen,
- * das es am nötigsten hat. `inherit` statt eines festen Tokens, weil ein Button
- * auf farbigem Grund die Farbe seiner Flaeche braucht, nicht die des Bodys.
- * Guard: Sonde 14 in test-document-guards.js. */
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  border: none;
-  background: none;
-}
-
-input, textarea, select {
-  font: inherit;
-  color: inherit;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-ul, ol {
-  list-style: none;
-}
-
-h1, h2, h3, h4, h5, h6 {
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-tight);
-}
-
-/* Fokus-Styles (Accessibility)
- *
- * Die einzige Basisregel. Sie liest die Tokens aus tokens.css §7b; wer den Ring
- * anders will, überschreibt dort `--focus-ring-color`, statt hier eine zweite
- * Spezifikation danebenzustellen - genau so entstanden die sechs, die es vorher
- * gab (Critique P1, 2026-07-30). */
-:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-xs);
-}
-
-/* Reduzierte Bewegung (Barrierefreiheit)
- *
- * BEWEGUNG FAELLT WEG, UEBERBLENDEN BLEIBT (Re-Critique 2026-09-27, C5). Hier
- * stand `transition-duration: 0s !important` fuer jedes Element - auch fuer
- * die Opacity-Blenden, die als bewegungsfreier Ersatz fuer einen Slide gebaut
- * sind (Mehr-Blatt, Such-Overlay in layout.css). Sie liefen nie, aus der
- * Blende wurde ein harter Schnitt. Apple ersetzt Bewegung durch Ueberblenden.
- *
- * Die Sperre gilt weiter fuer alles; eine Ersatz-Blende meldet sich per
- * `--motion-fade` ab. Die Variable steht auf JEDEM Element auf 0s, damit ein
- * Kind die Abmeldung seines Elternteils nicht erbt (sonst liefe dessen
- * Transform-Transition wieder). Wer sich abmeldet, darf nur Opacity
- * uebergehen lassen - das haelt test:motion, Punkt 7. Die Abmeldungen stehen
- * unten gesammelt, damit es EINE Liste der erlaubten Blenden gibt. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    --motion-fade: 0s;
-    --motion-blend: 0s;
-    animation-duration: var(--motion-blend) !important;
-    animation-delay: 0s !important;
-    transition-duration: var(--motion-fade) !important;
-    scroll-behavior: auto !important;
-  }
-
-  /* Ersatz-Blenden (die Opacity-Transition steht in layout.css). Modal und
-   * eigene native Dialoge blenden per Web Animations (modal.js `_fade`,
-   * utils/dialog-surface.ts) - eine CSS-Transition griffe dort nicht, siehe
-   * den Block fuer reduzierte Bewegung am Modal in layout.css. */
-  .more-sheet,
-  .more-sheet[aria-hidden="false"],
-  .more-backdrop,
-  .more-backdrop--visible,
-  .search-overlay,
-  .popover-menu,
-  .page-toolbar--fold-row > * {
-    --motion-fade: var(--duration-sm);
-  }
-
-  /* Dasselbe fuer ANIMATIONEN, die nur blenden (R20, Re-Critique 2026-10-17
-   * a6 P3): der Titel eines gedeckelten Kopfes setzt sich beim Ein- und
-   * Ausklappen per `page-title-settle` (reine Deckkraft, layout.css) - unter
-   * reduzierter Bewegung schlug er sonst hart um. Nur Elemente, deren
-   * einzige Animation eine Blende ist, stehen hier: die Dauer gilt jeder
-   * Animation des Elements. */
-  .page-toolbar--capped > .page-toolbar__title {
-    --motion-blend: var(--duration-sm);
-  }
-
-  /* Der Zeitraum-Wisch (R21, D2): kein Zug, aber der neue Zeitraum blendet ein
-   * (`period-swipe-fade`, layout.css) - reine Deckkraft, keine Wegstrecke. */
-  .period-swipe-in--fade {
-    --motion-blend: var(--duration-sm);
-  }
-
-  /* STATUSBEWEGUNG BLEIBT (Critique R21, D12). Ein Spinner sagt "es laeuft
-   * noch"; stand er still, sah ein laufender Vorgang wie ein haengender aus -
-   * die Sperre oben setzte ihn auf 0s. Er dreht auf der Stelle, ohne
-   * Wegstrecke, und behaelt deshalb sein Tempo - ueber dieselbe Abmeldung wie
-   * die Blenden oben, nur mit dem Tempo der Drehung. Nur reine
-   * Statusdrehungen (`status-spin`) stehen hier. */
-  .btn--loading::after,
-  .auth-spinner,
-  .document-viewer__spinner {
-    --motion-blend: var(--spin-period);
-  }
-}
-
-/* WAS DER ZEIGER TUT, TUT DER FINGER ANDERS (Critique R21, a4). "Datei hier
- * ablegen" stand auch auf dem Telefon, wo nichts abzulegen ist - dort tippt
- * man. Zwei Fassungen desselben Satzes, die eine fuer Zeigergeraete, die andere
- * fuer Touch; das Kriterium ist `hover: none` wie bei den Zielgroessen, nicht
- * die Breite. `display: none` nimmt die jeweils andere auch aus dem
- * Barrierebaum, gelesen wird nur die, die zu sehen ist. */
-.u-touch-only {
-  display: none;
-}
-
-@media (hover: none) {
-  .u-pointer-only {
-    display: none;
-  }
-
-  .u-touch-only {
-    display: inline;
-  }
-}
-
-/* Versteckte, aber zugängliche Elemente */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-} /* @layer legacy */
+} /* @layer components */
 
 /* DIE RUECKFAELLE DER SEITENBLAETTER IN `@layer pages` (Phase 4, Dokumente PR 2b,
  * Geteilte Ausgaben PR 2, Aufgaben PR 2b, Kontakte PR 2, Notizen PR 2, Budget PR 2c,
  * Schichtplan PR 2c).
  * Ein Rueckfall schlaegt seine Quelle ueber die Spezifitaet (`:root` davor) - das
  * geht nur in derselben Schicht: steht das Seitenblatt in `pages`, gewaenne seine
- * Regel gegen jeden Rueckfall aus `legacy`, und `color-mix()` mit `var()` fiele
+ * Regel gegen jeden Rueckfall aus `components`, und `color-mix()` mit `var()` fiele
  * erst beim Berechnen weg (durchsichtig), der Popover-Zwilling verloere gegen
  * die geschlossene Grundregel (offen, aber unsichtbar). Darum stehen sie hier,
  * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
  * test:old-browser-fallbacks prueft die Schicht mit. */
 @layer pages {
-@supports not selector(:popover-open) {
-  .documents-context-menu.\:popover-open {
-    display: flex;
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-}
-
 @supports not (color: color-mix(in srgb, red, red)) {
+  :root .month-day__holiday,
+  :root .allday-holiday {
+    background: var(--holi-color);
+  }
+
+  :root .dashboard .note-item {
+    background-color: var(--color-fill-well);
+    box-shadow: inset 0 0 0 1.5px var(--note-color, var(--module-notes));
+  }
+
+  /* Its source drops the shadow under the pointer (glass.css). */
+  @media (hover: hover) {
+    :root .dashboard .note-item:hover {
+      box-shadow: none;
+    }
+  }
+
   :root .dms-result__open {
     background: var(--color-text-secondary);
   }

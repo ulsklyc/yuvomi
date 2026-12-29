@@ -1,7 +1,9 @@
 import { t, formatTime } from '/i18n.js';
+import { compareMealsByTime, mealTime, MEAL_DEFAULT_TIMES } from '/shared/meal-time.ts';
 import { hasEventIcon, eventIconHtml } from '/utils/event-icon.ts';
 import { html, nothing } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
+import { routineDueText } from '/utils/task-fields.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { nowFields, zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { childDefaultWidgetConfig } from '/utils/dashboard-widgets.ts';
@@ -104,21 +106,17 @@ export function buildTodayHighlights(data: OverviewData | null | undefined) {
   };
 }
 
-// Nominale Slot-Zeiten der Mahlzeiten: Mahlzeiten tragen keine Uhrzeit, brauchen
-// im chronologischen Tagesprogramm aber einen Platz. Die Werte ordnen nur ein,
-// sie behaupten keine Essenszeit - deshalb erscheinen sie nie als Label.
-export const MEAL_SORT_TIME = { breakfast: '08:00', lunch: '12:30', snack: '15:30', dinner: '18:30' };
-
-// Die Slots im Tagesverlauf, aus denselben nominalen Zeiten: der Snack (15:30)
-// liegt zwischen Mittag und Abend.
-const MEAL_DAY_ORDER: readonly MealType[] = Object.freeze(
-  (Object.keys(MEAL_SORT_TIME) as MealType[]).sort((a, b) => MEAL_SORT_TIME[a].localeCompare(MEAL_SORT_TIME[b])),
-);
+// Die Slots im Tagesverlauf, nach ihren Vorgabezeiten (shared/meal-time.ts):
+// der Snack (15:30) liegt zwischen Mittag und Abend.
+const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 
 // Pick the meal relevant to the current time of day (matches greeting thresholds:
-// morning → breakfast, afternoon → lunch, evening → dinner). If the target meal
-// is not planned, fall back to the next planned meal later today - in day order,
-// snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
+// morning → from the first, afternoon → from noon, evening → from 18:00), by the
+// real start of each meal (#2676). A meal without an own time counts for its period,
+// but no longer than until one with an own time starts; one with an own time counts
+// until its end, and as the last one of the day as long as its slot lasts. Of two
+// with own times that overlap, the one that started later counts (#4067).
+// Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
   const list: OverviewMeal[] = Array.isArray(meals)
@@ -127,14 +125,24 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
       ? order.map((type) => (meals[type] ? { ...meals[type], meal_type: type } : null)).filter(Boolean) as OverviewMeal[]
       : [];
 
-  const h = nowFields().hour;
+  const { hour: h, minute } = nowFields();
   const targetType: MealType = h < 12 ? 'breakfast' : h < 18 ? 'lunch' : 'dinner';
+  const now = h * 60 + minute;
+  const periodEnd = (start: number) => (start < 12 * 60 ? 12 : start < 18 * 60 ? 18 : 24) * 60;
 
-  for (let i = order.indexOf(targetType); i < order.length; i++) {
-    const found = list.find((m) => m.meal_type === order[i]);
-    if (found) return { meal: found, mealType: order[i] };
-  }
-  return { meal: null, mealType: targetType };
+  const day = list.filter((m) => m.meal_type in MEAL_DEFAULT_TIMES).sort(compareMealsByTime);
+  const ownStarts = day.filter((m) => mealTime(m).own).map((m) => mealTime(m).startMinute);
+  const until = (m: OverviewMeal) => {
+    const { own, startMinute, endMinute } = mealTime(m);
+    return own ? endMinute : Math.min(periodEnd(startMinute), ...ownStarts.filter((start) => start > startMinute));
+  };
+  const slotLasts = (m: OverviewMeal) =>
+    now < periodEnd(Math.max(mealTime(m).startMinute, mealTime({ meal_type: m.meal_type }).startMinute));
+  const running = day.filter((m) => mealTime(m).own && mealTime(m).startMinute <= now && mealTime(m).endMinute > now);
+  const latestStart = Math.max(...running.map((m) => mealTime(m).startMinute));
+  const found = running.find((m) => mealTime(m).startMinute === latestStart)
+    ?? day.find((m) => until(m) > now) ?? day.findLast(slotLasts);
+  return found ? { meal: found, mealType: found.meal_type } : { meal: null, mealType: targetType };
 }
 
 /* WER SCHAUT (R20, Kinder-Standards). Die Seite setzt das in `render()`; die
@@ -188,7 +196,8 @@ export function todayEventRow(event: OverviewEvent, span: EventSpan): TodayRow {
     who: event.assigned_users?.[0] ?? null,
     // ALLE Zugewiesenen, nicht nur das eine Gesicht der Zeile (#1828): die
     // Wand zaehlt den Termin bei jeder Person (rowPeopleIds).
-    people: event.assigned_users ?? [],
+    // An imported occurrence of a birthday names its people without assigning them (#4030).
+    people: [...(event.assigned_users ?? []), ...(event.birthday_person_ids ?? []).map((id) => ({ id }) as OverviewMember)],
     // Das am Termin gewaehlte Icon (#1829). `icon` bleibt das Zeichen des
     // Moduls; wer das eigene zeigt, fragt hasEventIcon().
     eventIcon: event.icon ?? null,
@@ -221,12 +230,14 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
     const tasks = Array.isArray(data?.urgentTasks) ? data.urgentTasks : Array.isArray(data?.tasks) ? data.tasks : [];
     for (const task of tasks) {
       if (!task.due_date || task.due_date > todayKey) continue;
-      const overdue = task.due_date < todayKey;
+      // A routine whose day has passed is waiting, never overdue (#1713).
+      const waiting = Boolean(task.is_routine) && task.due_date < todayKey;
+      const overdue = !waiting && task.due_date < todayKey;
       // Faelligkeit ist zonenlose Wanduhrzeit des Haushalts: Stempel, kein Date
       // (#1534). `new Date(stempel)` las die Ziffern in der Zone des GERAETS,
       // und `formatTime` rechnete den Zeitpunkt danach in die Haushaltszone -
       // auf einem Geraet in New York stand an „bis 18:00" in Berlin „bis 00:00".
-      const dueTime = !overdue && task.due_time ? String(task.due_time).slice(0, 5) : null;
+      const dueTime = !overdue && !waiting && task.due_time ? String(task.due_time).slice(0, 5) : null;
       const dueValid = dueTime && /^\d{2}:\d{2}$/.test(dueTime);
       const othersOnly = taskForOthersOnly(task, viewer);
       const baseKey = overdue ? '00:00' : dueValid ? dueTime : '00:02';
@@ -236,7 +247,7 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
         // '~' sortiert hinter jede Uhrzeit: fremde Aufgaben eines Kindes am Ende.
         sortKey: othersOnly ? `~${baseKey}` : baseKey,
         othersOnly,
-        timeLabel: overdue ? t('dashboard.overdue') : dueValid ? t('dashboard.todayUntil', { time: formatTime(`${task.due_date}T${dueTime}`) }) : '',
+        timeLabel: waiting ? (routineDueText(task.due_date)?.label ?? '') : overdue ? t('dashboard.overdue') : dueValid ? t('dashboard.todayUntil', { time: formatTime(`${task.due_date}T${dueTime}`) }) : '',
         overdue,
         title: task.title,
         // Begonnenes sagt es in der Unterzeile, nicht mit einem weiteren Zeichen
@@ -255,11 +266,14 @@ export function buildTodayProgram(data: OverviewData | null | undefined, { inclu
   }
 
   if (includeMeals && highlights.meal) {
+    const time = mealTime(highlights.meal);
     rows.push({
       kind: 'meal',
       objectId: highlights.meal.id ?? null,
-      sortKey: MEAL_SORT_TIME[highlights.mealType] ?? MEAL_SORT_TIME.dinner,
-      timeLabel: '',
+      sortKey: time.start,
+      // Only an own time is a time somebody planned (#2676); a default only orders.
+      timeLabel: time.own ? formatTime(time.start) : '',
+      ...(time.own ? { wallTimeEnd: formatTime(time.end) } : {}),
       title: highlights.meal.title,
       sub: MEAL_LABELS()[highlights.mealType] ?? t('dashboard.todayDinner'),
       icon: MEAL_ICONS[highlights.mealType] ?? 'utensils',

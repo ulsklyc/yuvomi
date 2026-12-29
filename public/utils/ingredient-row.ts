@@ -47,8 +47,11 @@ export function ingredientRowHTML({
 
   return `
     <div class="ingredient-row" data-ing-id="${id ?? ''}">
+      <span class="form-label ingredient-row__label ingredient-row__label--name" aria-hidden="true">${t('meals.ingredientNamePlaceholder')}</span>
+      <span class="form-label ingredient-row__label ingredient-row__label--qty" aria-hidden="true">${t('meals.ingredientQtyPlaceholder')}</span>
+      <span class="form-label ingredient-row__label ingredient-row__label--cat" aria-hidden="true">${t('meals.ingredientCategoryLabel')}</span>
       <input type="text" class="form-input ingredient-row__name" placeholder="${t('meals.ingredientNamePlaceholder')}" value="${esc(name)}">
-      <input type="text" class="form-input ingredient-row__qty" placeholder="${t('meals.ingredientQtyPlaceholder')}" value="${esc(quantity)}">
+      <input type="text" class="form-input ingredient-row__qty" placeholder="${t('meals.ingredientQtyExample')}" value="${esc(quantity)}">
       <select class="form-input ingredient-row__cat" aria-label="${t('meals.ingredientCategoryLabel')}">${catOptions}</select>
       ${rowActionHtml({
         icon: 'x',
@@ -60,4 +63,19 @@ export function ingredientRowHTML({
       })}
     </div>
   `;
+}
+
+/**
+ * Names the fields of every row after its place in the list ("Zutat 2", "Menge, Zutat 2"):
+ * the visible labels stand once, above the first row (shared-widgets.css), and six rows read
+ * as six times "Menge" (#1507).
+ * Call it after every change of the rows, the numbers move up when a row goes.
+ */
+export function numberIngredientRows(list: ParentNode | null | undefined): void {
+  list?.querySelectorAll('.ingredient-row').forEach((row, i) => {
+    const place = `${t('meals.ingredientNamePlaceholder')} ${i + 1}`;
+    row.querySelector('.ingredient-row__name')?.setAttribute('aria-label', place);
+    row.querySelector('.ingredient-row__qty')?.setAttribute('aria-label', `${t('meals.ingredientQtyPlaceholder')}, ${place}`);
+    row.querySelector('.ingredient-row__cat')?.setAttribute('aria-label', `${t('meals.ingredientCategoryLabel')}, ${place}`);
+  });
 }
