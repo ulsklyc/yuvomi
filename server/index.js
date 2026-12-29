@@ -88,6 +88,7 @@ import familyRouter from './routes/family.js';
 import availabilityRouter from './routes/availability.js';
 import personAvatarsRouter from './routes/people.js';
 import { isPersonAvatarRead, inlineAvatarUrls } from './services/person-avatar.js';
+import { connectedAccountFields } from './services/connected-account-fields.ts';
 // ZWEI IMPORTZEILEN FUER EINE DATEI, ABSICHTLICH. `test:openapi-coverage`
 // findet die Routen eines Routers, indem es hier Namen auf Dateien abbildet -
 // und seine Muster kennen den reinen Default-Import und den reinen
@@ -767,6 +768,10 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   res.json = (body) => json(inlineAvatarUrls(body, lookup));
   return next();
 });
+// Fields that name the server of a connected account go to callers who may write
+// the module of the row (services/connected-account-fields.ts). Behind the
+// idempotency like the avatars above: a replay gives the answer of the first time.
+app.use('/api/v1', connectedAccountFields);
 // Behind everything that can refuse or replay a write, and right before the
 // routers: the receipt needs the handler to run in the same tick (#2994).
 app.use('/api/v1', liveReceipt);

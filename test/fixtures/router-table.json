@@ -114,6 +114,7 @@
  "USE /api/v1 csrfMiddleware",
  "USE /api/v1 idempotencyMiddleware",
  "USE /api/v1 inlineAvatarsForTokens",
+ "USE /api/v1 connectedAccountFields",
  "USE /api/v1 liveReceipt",
  "ROUTER /api/v1/dashboard router",
  "GET /api/v1/dashboard/versions [validateRequestMiddleware, <anonymous>]",

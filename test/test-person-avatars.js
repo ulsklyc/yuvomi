@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
+import { registerAnswerRowCases } from './answer-row-cases.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'person-avatars',
@@ -352,4 +353,22 @@ test('ein Token bekommt bei einer Wiederholung (Idempotency-Key) die erste Antwo
   const replay = await post();
   assert.equal(replay.status, 201);
   assert.equal(await replay.text(), firstBody, 'die Wiederholung ist die erste Antwort');
+});
+
+/** @type {ReturnType<typeof as>} */
+let wall;
+test('answer rows: pairs a display of their own', async () => {
+  const display = await admin('POST', '/displays', { display_name: 'Rows' });
+  const issued = await admin('POST', `/displays/${display.body.data.id}/pairing-code`, {});
+  const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: issued.body.data.code }),
+  });
+  assert.equal(paired.status, 201);
+  wall = as({ cookie: cookieHeader(paired.headers.get('set-cookie')), csrfToken: '' });
+});
+registerAnswerRowCases({
+  base: BASE, db, admin, display: () => wall,
+  signIn: async (username, password) => as(await login(username, password)),
 });

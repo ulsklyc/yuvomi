@@ -132,7 +132,7 @@ export const shoppingSchemas = {
       external_uid: { type: ['string', 'null'] },
       external_source: { type: 'string', description: '`local`, or `caldav` on an item mirrored from a CalDAV list.' },
       external_account_id: { type: ['integer', 'null'] },
-      external_object_url: { type: ['string', 'null'] },
+      external_object_url: { type: ['string', 'null'], description: 'Address of the entry on its CalDAV list. Null unless the caller may write shopping.' },
       outbound_dirty: { type: 'integer' },
       outbound_attempts: { type: 'integer' },
       outbound_move: { type: 'integer' },
