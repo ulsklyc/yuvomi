@@ -17,6 +17,7 @@ import { register } from 'node:module';
 import { matchesComplex } from './fake-dom.js';
 import { DESKTOP, elementOf, parseHtml, sheet, stylesheet, token } from './css-cascade.js';
 import { stage, settle } from './overview-harness/stage.js';
+import { BAD_CONNECT_IDS, CONNECT_ID } from './connect-ids.js';
 import { readFileSync } from './read-source.js';
 import { generatePairingCode, normalizePairingCode } from '../server/services/display-accounts.js';
 
@@ -69,7 +70,7 @@ const HEALTHY = ({ path }) => {
 };
 
 /** Baut Buehne und Netz, ruft `draw(container)` und liefert, womit ein Fall die Seite bedient. */
-async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { search = '', answer = /** @type {Answer} */ (() => undefined), local = /** @type {[string, string][]} */ ([]) } = {}) {
+async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { search = '', answer = /** @type {Answer} */ (() => undefined), local = /** @type {[string, string][]} */ ([]), prepare = /** @type {(s: ReturnType<typeof stage>) => void} */ (() => {}) } = {}) {
   /** @type {Asked[]} */
   const asked = [];
   /** @type {string[]} */
@@ -91,6 +92,7 @@ async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { s
   registerNavigation(/** @type {any} */ ({ navigate: async (/** @type {string} */ path) => { navigated.push(path); } }));
   /** @type {any} */ (s.doc).cookie = '';
   s.window.location.search = search;
+  prepare(s);
   const container = s.doc.createElement('div');
   s.doc.body.append(container);
   try {
@@ -108,7 +110,7 @@ async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { s
     return el;
   };
   return {
-    $, asked, container, navigated, doc: s.doc, restore: s.restore,
+    $, asked, container, navigated, doc: s.doc, window: s.window, restore: s.restore,
     /** Der Fokus steht auf `el`. Verglichen wird die Identitaet: ein Fehlschlag druckte sonst den ganzen Baum. */
     hasFocus: (/** @type {FakeElement} */ el, /** @type {string} */ why = `der Fokus steht auf #${el.id}`) => assert.ok(s.doc.activeElement === el, `${why} (er steht auf ${s.doc.activeElement?.id || s.doc.activeElement?.tagName})`),
     /** Alle Anfragen, die etwas schreiben (ohne die Vorpruefung des Links). */
@@ -581,6 +583,115 @@ test('/login: nur die Absage "Passwort-Anmeldung abgeschaltet" zeichnet neu, jed
       assert.ok(visible(page.$('#form-error')));
     });
   }
+});
+
+// ------------------------------- /login mit einer Verbindungsanfrage (#4166)
+
+const SSO_START = '/api/v1/auth/oidc/start';
+const ssoLinks = (/** @type {Page} */ page) => page.container.querySelectorAll('a').map((a) => a.getAttribute('href')).filter((href) => href?.startsWith(SSO_START));
+const addressOf = (/** @type {Page} */ page) => { const { pathname, search } = /** @type {any} */ (page.window).location; return `${pathname}${search}`; };
+/** Jede Anmeldung gelingt; `/auth/login` fragt mit `totp` zuerst nach dem zweiten Faktor. */
+const signsIn = ({ totp = false } = {}) => (/** @type {Asked} */ { path }) => {
+  if (path.endsWith('/auth/login')) return { body: totp ? { twoFactorRequired: true, recoveryAvailable: true } : { user: { id: 7 } } };
+  if (path.endsWith('/auth/2fa/verify')) return { body: { user: { id: 7 } } };
+  if (path.endsWith('/auth/passkeys/config')) return { body: { data: { enabled: true, login_enabled: true } } };
+  if (path.endsWith('/auth/passkeys/login/options')) return { body: { data: { challenge: 'AP_6AQID' } } };
+  if (path.endsWith('/auth/passkeys/login/verify')) return { body: totp ? { twoFactorRequired: true } : { user: { id: 7 } } };
+  return undefined;
+};
+const onLoginPage = (/** @type {ReturnType<typeof stage>} */ s) => { s.window.location.pathname = '/login'; };
+/** Ein Browser mit Passkeys: der Schluessel antwortet sofort. */
+const withPasskeys = (/** @type {ReturnType<typeof stage>} */ s) => {
+  onLoginPage(s);
+  const bytes = new Uint8Array([0, 255, 250, 1, 2, 3]).buffer;
+  /** @type {any} */ (s.window).isSecureContext = true;
+  const credential = { id: 'AP_6AQID', rawId: bytes, type: 'public-key', getClientExtensionResults: () => ({}),
+    response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: bytes } };
+  Object.assign(globalThis.navigator, { credentials: { get: async () => credential } });
+  /** @type {any} */ (globalThis).PublicKeyCredential = class {};
+};
+const noPasskeys = () => { delete (/** @type {any} */ (globalThis)).PublicKeyCredential; };
+const code = async (/** @type {Page} */ page) => { page.fill({ '#two-factor-code': '123456' }); await page.submit(); };
+
+/** Mit Id zur Anfrage, ohne und mit einer verfaelschten wie immer zur Startseite. @type {[string, string, string, string][]} */
+const RETURNS = [
+  ['mit Id', `?connect=${CONNECT_ID}`, `/connect?request=${CONNECT_ID}`, `/login?connect=${CONNECT_ID}`],
+  ['ohne Id', '', '/', '/login'],
+  ['zweimal dieselbe Id', `?connect=${CONNECT_ID}&connect=${CONNECT_ID}`, '/', '/login'],
+  ...BAD_CONNECT_IDS.map(([why, bad]) => /** @type {[string, string, string, string]} */ ([why, `?connect=${encodeURIComponent(bad)}`, '/', '/login'])),
+];
+
+test('/login: Passwort und zweiter Faktor enden bei der Verbindungsanfrage, ohne gueltige Id auf der Startseite', async () => {
+  for (const [why, search, target, signInPage] of RETURNS) {
+    await on(login, { search, answer: signsIn(), prepare: onLoginPage }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+      await page.submit();
+      assert.deepEqual(page.navigated, [target], `Passwort: ${why}`);
+    });
+    await on(login, { search, answer: signsIn({ totp: true }), prepare: onLoginPage }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+      await page.submit();
+      assert.deepEqual(page.navigated, [], 'der Code fehlt noch');
+      assert.equal(page.$('#two-factor-form a').getAttribute('href'), signInPage, `Abbruch: ${why}`);
+      await code(page);
+      assert.deepEqual(page.navigated, [target], `zweiter Faktor: ${why}`);
+    });
+  }
+});
+
+test('/login: ein Passkey endet bei der Verbindungsanfrage, auch mit zweitem Faktor', async () => {
+  for (const [why, search, target] of RETURNS.slice(0, 4)) {
+    for (const totp of [false, true]) {
+      try {
+        await on(login, { search, answer: signsIn({ totp }), prepare: withPasskeys }, async (page) => {
+          page.$('#passkey-login').click();
+          await settle();
+          if (totp) await code(page);
+          assert.deepEqual(page.navigated, [target], `${why}, zweiter Faktor: ${totp}`);
+        });
+      } finally { noPasskeys(); }
+    }
+  }
+});
+
+test('/login: der SSO-Knopf nimmt die Id mit, in beiden Fassungen der Seite', async () => {
+  for (const [why, search] of RETURNS) {
+    const href = why === 'mit Id' ? `${SSO_START}?connect=${CONNECT_ID}` : SSO_START;
+    for (const answer of [ssoOnly, bothWays]) {
+      await on(login, { search, answer }, (page) => assert.deepEqual(ssoLinks(page), [href], why));
+    }
+  }
+});
+
+test('/login nach dem SSO-Rueckweg: der Code-Schritt behaelt die Id in der Adresse, die Marke geht', async () => {
+  for (const [why, search, target, signInPage] of RETURNS) {
+    await on(login, { search: `?two_factor=1${search.replace('?', '&')}`, answer: signsIn(), prepare: onLoginPage }, async (page) => {
+      assert.equal(addressOf(page), signInPage, `Neuladen zeigt die Anmeldung mit derselben Id: ${why}`);
+      assert.equal(page.$('#two-factor-form a').getAttribute('href'), signInPage, why);
+      await code(page);
+      assert.deepEqual(page.navigated, [target], why);
+    });
+  }
+  await on(login, { search: `?error=oidc_failed&connect=${CONNECT_ID}`, answer: bothWays, prepare: onLoginPage }, (page) => {
+    assert.equal(page.$('#form-error').textContent, 'login.ssoError');
+    assert.deepEqual(ssoLinks(page), [`${SSO_START}?connect=${CONNECT_ID}`], 'der zweite Versuch nimmt sie wieder mit');
+  });
+});
+
+test('/login: das Neuzeichnen nach "Passwort-Anmeldung abgeschaltet" verliert die Id nicht', async () => {
+  let known = false;
+  await on(login, {
+    search: `?connect=${CONNECT_ID}`, prepare: onLoginPage,
+    answer: (r) => {
+      if (r.path.endsWith('/auth/login')) { known = true; return { status: 403, body: { error: 'x', code: 403, reason: 'password_login_disabled' } }; }
+      return known ? ssoOnly(r) : undefined;
+    },
+  }, async (page) => {
+    page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+    await page.submit();
+    page.$('#sso-only-block');
+    assert.deepEqual(ssoLinks(page), [`${SSO_START}?connect=${CONNECT_ID}`]);
+  });
 });
 
 // ------------------------------------------------------------------ /join
