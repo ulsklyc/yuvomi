@@ -81,6 +81,32 @@ export function pkce() {
   return { verifier, challenge: crypto.createHash('sha256').update(verifier).digest('base64url') };
 }
 
+/** What a browser sends when it opens a page. */
+export const PAGE = { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+
+/**
+ * Runs `meanwhile` while the answer of a person waits for the library to store
+ * the grant, the one wait between the two checks of `decideRequest()`.
+ * @param {any} provider @param {() => void} meanwhile @param {() => Promise<any>} run
+ */
+export async function duringTheAnswer(provider, meanwhile, run) {
+  const { save } = provider.Grant.prototype;
+  let ran = 0;
+  provider.Grant.prototype.save = async function held(/** @type {unknown[]} */ ...args) {
+    const id = await save.apply(this, args);
+    ran += 1;
+    meanwhile();
+    return id;
+  };
+  try {
+    const result = await run();
+    if (ran !== 1) throw new Error(`the wait was reached ${ran} times`);
+    return result;
+  } finally {
+    provider.Grant.prototype.save = save;
+  }
+}
+
 /**
  * Holds a method of the library back until it was called twice, so that both
  * callers have read before the first of them writes.
@@ -129,25 +155,28 @@ export async function startOAuthApp(oauth) {
   /**
    * Open /oauth/authorize as an app would send the person there.
    * @param {ReturnType<typeof createBrowser>} browser
-   * @param {{ clientId: string, redirectUri: string, challenge: string, extra?: Record<string, string> }} request
+   * @param {{ clientId: string, redirectUri: string, challenge: string, extra?: Record<string, string>, headers?: Record<string, string> }} request
    */
-  async function open(browser, { clientId, redirectUri, challenge, extra = {} }) {
+  async function open(browser, { clientId, redirectUri, challenge, extra = {}, headers = {} }) {
     const query = new URLSearchParams({
       response_type: 'code', client_id: clientId, redirect_uri: redirectUri, state: 'st',
       code_challenge: challenge, code_challenge_method: 'S256', resource: RESOURCE,
       scope: 'tasks:write shopping:read', ...extra,
     });
-    const answer = browser.keep(await send(port, 'GET', `/oauth/authorize?${query}`, { headers: browser.headers() }));
-    const id = answer.headers.location?.match(/^\/connect\?request=([\w-]+)$/)?.[1] ?? null;
+    const answer = browser.keep(await send(port, 'GET', `/oauth/authorize?${query}`, { headers: { ...browser.headers(), ...headers } }));
+    const id = answer.headers.location?.match(/^\/connect\?request=(?!error-)([\w-]+)$/)?.[1] ?? null;
     return { answer, id };
   }
   /** @param {ReturnType<typeof createBrowser>} browser @param {string | null} id */
   const read = async (browser, id) => (await send(port, 'POST', '/page/read', { headers: browser.headers(), json: { id } })).json.request;
   /** @param {ReturnType<typeof createBrowser>} browser @param {unknown} decision */
   const decide = async (browser, decision) => (await send(port, 'POST', '/page/decide', { headers: browser.headers(), json: decision })).json;
-  /** Follow the resume address; what the app gets back. @param {ReturnType<typeof createBrowser>} browser @param {string} path */
-  async function resume(browser, path) {
-    const answer = browser.keep(await send(port, 'GET', path, { headers: browser.headers() }));
+  /**
+   * Follow the resume address; what the app gets back.
+   * @param {ReturnType<typeof createBrowser>} browser @param {string} path @param {Record<string, string>} [headers]
+   */
+  async function resume(browser, path, headers = {}) {
+    const answer = browser.keep(await send(port, 'GET', path, { headers: { ...browser.headers(), ...headers } }));
     const back = answer.headers.location ? new URL(answer.headers.location, ORIGIN) : null;
     return { answer, back, code: back?.searchParams.get('code') ?? null, error: back?.searchParams.get('error') ?? null };
   }

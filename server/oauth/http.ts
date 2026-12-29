@@ -22,6 +22,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as db from '../db.js';
 import { aiConnectionsEnabled } from '../authorize/index.ts';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
+import { errorPage, wantsPage } from './own-page.ts';
 import { DISCOVERY, ROUTES, createProviderCache, mcpResource, publicOrigin } from './provider.ts';
 import { createRequestService } from './requests.ts';
 import type { OAuthDatabase } from './revoke.ts';
@@ -110,6 +111,11 @@ export function createOAuthServer({ connection }: { connection: () => OAuthDatab
     if (path === ROUTES.authorization) {
       const rewritten = authorizationQuery(query);
       if (rewritten === null) {
+        if (wantsPage(req)) {
+          res.writeHead(303, { Location: errorPage('error-bad-request') });
+          res.end();
+          return;
+        }
         res.status(400).json({ error: 'invalid_request', error_description: 'The request is too long or names a response_mode other than query.' });
         return;
       }

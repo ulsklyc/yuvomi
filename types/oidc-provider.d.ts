@@ -11,6 +11,8 @@ declare module 'oidc-provider' {
     clientSecret?: string;
     clientAuthMethod: string;
     redirectUris: string[];
+    /** Set by the library on an app that identifies itself with a document. */
+    clientIdMetadataDocument?: boolean;
     grantTypeAllowed(type: string): boolean;
     compareClientSecret(actual: string): boolean | Promise<boolean>;
   }
@@ -26,23 +28,31 @@ declare module 'oidc-provider' {
     uid: string;
     exp: number;
     params: Record<string, unknown>;
+    prompt: { details?: { app?: { name: string; host: string | null } } };
+    result?: { error?: string; consent?: { grantId?: string } };
     consumed?: number;
   }
 
   export interface OidcContext {
     path: string;
     type: string;
+    status: number;
     body: any;
+    req: IncomingMessage;
+    redirect(address: string): void;
+    remove(header: string): void;
     oidc?: {
       route?: string;
+      params?: Record<string, unknown>;
       result?: { consent?: { grantId?: string } };
-      entities: { Grant?: OidcGrant };
+      entities: { Grant?: OidcGrant; Interaction?: OidcInteraction };
       client?: OidcClient;
     };
   }
 
   interface Listeners {
     server_error: (ctx: OidcContext, error: Error & { code?: unknown }) => void;
+    'authorization.error': (ctx: OidcContext, error: Error) => void;
     error: (error: Error & { code?: unknown }, ctx?: OidcContext) => void;
   }
 
@@ -74,7 +84,11 @@ declare module 'oidc-provider' {
       description: string,
       check: (ctx: OidcContext) => boolean,
     ) => unknown;
-    Prompt: new (options: { name: string; requestable: boolean }, ...checks: unknown[]) => unknown;
+    Prompt: new (
+      options: { name: string; requestable: boolean },
+      details: (ctx: OidcContext) => Record<string, unknown>,
+      ...checks: unknown[]
+    ) => unknown;
   };
 
   export default Provider;

@@ -115,6 +115,7 @@ import notificationsRouter from './routes/notifications.js';
 import healthRouter from './routes/health.js';
 import rewardsRouter from './routes/rewards.js';
 import permissionsRouter from './routes/permissions.js';
+import oauthRouter from './routes/oauth.ts';
 import changelogRouter from './routes/changelog.js';
 import systemRouter from './routes/system.js';
 import mcpRouter from './mcp/server.js';
@@ -829,6 +830,7 @@ app.use('/api/v1/schedule/preferences', schedulePreferencesRouter);
 app.use('/api/v1/schedule/extras', scheduleExtrasRouter);
 app.use('/api/v1/schedule', scheduleRouter);
 app.use('/api/v1/permissions', permissionsRouter);
+app.use('/api/v1/oauth', oauthRouter);
 
 // --------------------------------------------------------
 // Health-Check (für Docker)

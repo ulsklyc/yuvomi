@@ -1893,6 +1893,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten (die `.js`-Namen sind der Schlue
 | `waste.js` Entsorgung | Flaeche | `dashboard` + Spalten (`.page-columns`) |
 | `housekeeping.js` Haushaltshilfe | Flaeche | `dashboard` + Spalten (`.page-columns`); die Uebersicht fuehrt zwei gleiche Karten |
 | `birthdays.js` Geburtstage | Liste + Detail | `reading` + `list-detail` |
+| `connect.js` KI-App verbinden | Lesemass | `form`: eine Anfrage, ihre Bereiche und zwei Antworten; ohne Modul und ohne Platz in der Navigation (#4196) |
 | `contacts.js` Kontakte | Liste + Detail | `reading` + `list-detail` |
 | `tasks.js` Aufgaben | Liste + Detail | `full` + `list-detail` in Liste und Verlauf (#1550: neben dem Eintrag seine Aufgabe); Kanban ist Flaeche, bleibt aber ab der Schwelle in der Hoehenkette (`#task-list` scrollt, R24 S13) |
 | `recipes.js` Rezepte | Liste + Detail | `reading` + `list-detail` |
