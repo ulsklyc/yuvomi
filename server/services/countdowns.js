@@ -481,6 +481,9 @@ function documentCountdowns(d, { userId, todayKey, graceDays }) {
       AND x.expires_at IS NOT NULL
       AND x.expires_at >= @floor
       AND ${visibleWhere('documents', 'x', '@me')}
+    -- Id order as before the index of migration 330; the + keeps the order from
+    -- choosing the plan.
+    ORDER BY +x.id
   `).all({ floor, me: userId });
 
   const out = [];

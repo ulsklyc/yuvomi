@@ -694,12 +694,10 @@ test('403 ohne reason bei einem Schreibzugriff: derselbe Satz, nach dem CSRF-Wie
 
 // Wer einen Grund nennt, sagt mehr als "das darfst du nicht" - und eine Seite
 // liest ihn (Anmeldung, Zwei-Faktor, Kalender-Anhang, Ordner loeschen) oder
-// der Satz selbst ist die Auskunft (Display-Konto, Recht in einem zweiten
-// Modul). Der allgemeine Satz wuerde sie verschlucken. Welche das sind, haelt
-// die Liste REASONS_WITHOUT_SENTENCE weiter unten.
+// der Satz selbst ist die Auskunft (Display-Konto). Der allgemeine Satz wuerde
+// sie verschlucken. Welche das sind, haelt die Liste REASONS_WITHOUT_SENTENCE weiter unten.
 test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind', async () => {
   for (const [reason, serverText] of [
-    ['cross_module_access', 'Write access to the shopping list is required.'],
     ['display_account', 'A paired display cannot use the account routes.'],
     ['password_login_disabled', 'Password login is disabled.'],
     ['required', 'Two-factor authentication is required for this household.'],
@@ -722,13 +720,18 @@ test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind',
   }
 });
 
-test('#1669: ein Grund, hinter dem nur "das darfst du nicht" steht, traegt den Satz der App statt des englischen', async () => {
-  for (const reason of ['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
-    'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']) {
+test('#1669: ein Grund ohne eigene Auskunft traegt den Satz der App statt des englischen', async () => {
+  for (const [reason, key] of [
+    ...['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
+      'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']
+      .map((name) => [name, 'common.errorNoPermission']),
+    // Das Recht fehlt in einem der beteiligten Module.
+    ['cross_module_access', 'common.errorCrossModuleAccess'],
+  ]) {
     setup();
     _mockFetch = () => mockResponse(403, { error: 'Server sentence.', code: 403, reason });
-    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === 'common.errorNoPermission'
-      && err.data.error === 'common.errorNoPermission' && err.data.reason === reason, reason);
+    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === key
+      && err.data.error === key && err.data.reason === reason, reason);
   }
 });
 
@@ -890,9 +893,6 @@ const REASONS_READ_BY_A_PAGE = new Map([
 ]);
 
 const REASONS_WITHOUT_SENTENCE = new Set([
-  // Je Aufruf ein anderes Modul und ein anderes Recht - ein Satz fuer alle
-  // braeuchte den Modulnamen aus der Antwort.
-  'cross_module_access',
   // Anmeldung und Einrichtung: die Seiten sagen ihren eigenen Satz nach dem Status.
   'account_cannot_sign_in', 'setup_completed', 'required',
   'browser_session_required', 'json_required',

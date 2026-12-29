@@ -1,8 +1,8 @@
 /**
  * Module: Admin Notices
  * Purpose: Push notifications sent to the household's admins about system
- *   events (currently: a failed scheduled backup), as opposed to notices
- *   sent to a task/event/reminder's own recipients.
+ *   events (a failed scheduled backup, a refused calendar sign-in), as
+ *   opposed to notices sent to a task/event/reminder's own recipients.
  * Dependencies: server/services/push.js, server/services/household-members.js
  */
 
