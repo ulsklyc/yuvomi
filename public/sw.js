@@ -856,7 +856,11 @@ function isHashedBuildFile(url) {
  */
 function isAppRouteNavigation(request) {
   if (request.mode !== 'navigate') return false;
-  const { pathname } = new URL(request.url);
+  return isAppPath(new URL(request.url).pathname);
+}
+
+/** @param {string} pathname */
+function isAppPath(pathname) {
   if (pathname.startsWith('/feed/') || pathname === '/mcp' || pathname.startsWith('/mcp/')) return false;
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return false;
   return !/\.[a-z0-9]+$/i.test(pathname);
@@ -1074,11 +1078,13 @@ const OPEN_PAGE_ANSWER_MS = 500;
 const OPEN_PAGE_WAKE_MS = 10_000;
 
 /**
- * A window of the app, not a frame in it or a tab with a file from the server.
+ * A window of the app, not a frame in it or a tab with something else from the server:
+ * a file, `/docs`, offline.html. Those have no router and never answer.
  * @param {WindowClient} client
  */
 const isAppWindow = (client) => 'focus' in client
-  && client.frameType !== 'nested' && !new URL(client.url).pathname.startsWith('/api/');
+  && client.frameType !== 'nested' && !client.url.startsWith(`${self.location.origin}/api/`)
+  && isAppPath(new URL(client.url).pathname);
 
 /**
  * Hands the address to an open window, which asks before it leaves unsaved input

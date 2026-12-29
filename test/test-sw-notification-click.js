@@ -199,19 +199,20 @@ test('a silent window that wakes up is loaded only if it says that nobody is sig
   }
 });
 
-test('a tab with a file and a frame are not the app: the tap goes to the app window, or to a new one', async () => {
-  const preview = () => makeWindow({ answers: false, url: 'https://app.test/api/v1/documents/7/preview' });
+test('a tab without the app and a frame are not asked: the tap goes to the app window, or to a new one', async () => {
+  const tabs = () => ['/api/v1/documents/7/preview', '/docs', '/offline.html']
+    .map((path) => makeWindow({ answers: false, url: `https://app.test${path}` }));
   const frame = () => makeWindow({ answers: false, frameType: 'nested' });
   const app = makeWindow({ answers: true });
-  const withApp = loadSw({ windows: [preview(), frame(), app] });
+  const withApp = loadSw({ windows: [...tabs(), frame(), app] });
   await withApp.tap('/tasks').done;
   assert.equal(app.focused, 1);
   assert.deepEqual(withApp.opened, []);
 
-  const others = [preview(), frame()];
+  const others = [...tabs(), frame()];
   const without = loadSw({ windows: others });
   await without.tap('/tasks').done;
-  assert.deepEqual(others.map((win) => win.messages), [[], []]);
+  assert.deepEqual(others.map((win) => win.messages), others.map(() => []));
   assert.deepEqual(without.opened, ['/tasks']);
 });
 
