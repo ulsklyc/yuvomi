@@ -97,11 +97,11 @@ export type MealModalOptions =
   | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number; fromSlot?: boolean }
   | { mode: 'edit'; date?: string; mealType?: string; meal: Meal; recipeId?: undefined; fromSlot?: undefined };
 
-/** The open meal dialog: its options and touch/load flags for fields written per-instance. */
+/** The open meal dialog: its options, and what the save compares with. */
 type MealModalState = MealModalOptions & {
   cookTouched: boolean;
-  reminderTouched: boolean;
-  initialReminder: MealReminder | null;
+  /** `undefined`: there is one, and it is not loaded (yet). */
+  initialReminder: MealReminder | null | undefined;
 };
 
 export interface MealsPageState {

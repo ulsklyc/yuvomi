@@ -14,15 +14,13 @@ const calls = [];
 };
 
 const { saveMealReminder } = await import('../public/pages/meals/dialogs/meal-reminder.ts');
-const { state } = await import('../public/pages/meals/state.ts');
 
 const stored = { id: 1, remind_at: '2026-12-24T08:00:00', note: 'Thaw the beef' };
 const form = (over = {}) => ({ enabled: true, remindAt: '2026-12-24T08:00:00', note: 'Thaw the beef', ...over });
 /** @param {typeof stored | null} initialReminder @param {any} value */
 const save = async (initialReminder, value) => {
   calls.length = 0;
-  state.modal = /** @type {any} */ ({ mode: 'edit', initialReminder });
-  const has = await saveMealReminder(7, value);
+  const has = await saveMealReminder(7, { ...value, stored: initialReminder });
   return { has, calls: calls.map(([method]) => method) };
 };
 
@@ -41,11 +39,10 @@ test('a changed time or note is written, switching off deletes, nothing stays no
 // The server moves the reminder with the meal and keeps what was delivered; a
 // POST of the same shifted moment would replace that row and send it again.
 test('a reminder the server moved along with its meal is not written again', async () => {
-  state.modal = /** @type {any} */ ({ mode: 'edit', initialReminder: stored });
   calls.length = 0;
-  await saveMealReminder(7, /** @type {any} */ (form({ remindAt: '2026-12-21T08:00:00' })), -3);
+  await saveMealReminder(7, /** @type {any} */ (form({ stored, remindAt: '2026-12-21T08:00:00' })), -3);
   assert.equal(calls.length, 0);
-  await saveMealReminder(7, /** @type {any} */ (form({ remindAt: '2026-12-22T08:00:00' })), -3);
+  await saveMealReminder(7, /** @type {any} */ (form({ stored, remindAt: '2026-12-22T08:00:00' })), -3);
   assert.deepEqual(calls.map(([method]) => method), ['post']);
 });
 

@@ -167,23 +167,13 @@ function attachReminderListeners(panel: HTMLElement, reminderFields: ReminderFie
   const fields = panel.querySelector<HTMLElement>('#meal-reminder-fields');
   const dateEl = panel.querySelector<HTMLInputElement>('#meal-reminder-date');
   const timeEl = panel.querySelector<HTMLInputElement>('#meal-reminder-time');
-  const noteEl = panel.querySelector<HTMLInputElement>('#meal-reminder-note');
   if (!toggle || !fields) return;
 
-  const markTouched = () => {
-    if (state.modal) state.modal.reminderTouched = true;
-  };
-
   toggle.addEventListener('change', () => {
-    markTouched();
     fields.hidden = !toggle.checked;
     if (toggle.checked) applyDefault(panel, reminderFields);
   });
 
-  for (const el of [dateEl, timeEl, noteEl]) {
-    el?.addEventListener('change', markTouched);
-    el?.addEventListener('input', markTouched);
-  }
   const markChosen = () => { reminderFields.chosen = true; };
   for (const el of [dateEl, timeEl]) {
     el?.addEventListener('change', markChosen);
@@ -237,13 +227,16 @@ export function wireMealReminder(panel: HTMLElement, meal: Meal | null | undefin
   // The week answer says whether there is one to load (`has_reminder`).
   if (!meal?.has_reminder || reminderAccess() === 'none') return;
 
+  // Until it is here nobody can change it, and a save leaves it alone.
   const opened = state.modal;
+  opened!.initialReminder = undefined;
+  const toggle = panel.querySelector<HTMLInputElement>('#meal-reminder-toggle');
+  if (toggle) toggle.disabled = true;
   api.get(`/reminders?entity_type=meal&entity_id=${meal.id}`)
     .then((res) => {
       if (state.modal !== opened) return;
       const reminder: MealReminder | null = res?.data ?? null;
       state.modal!.initialReminder = reminder;
-      if (state.modal!.reminderTouched) return;
       const slot = panel.querySelector<HTMLElement>('#meal-reminder-slot');
       if (!slot) return;
       if (!reminder && reminderAccess() === 'read') return;
@@ -271,6 +264,8 @@ interface MealReminderFormValue {
   remindAt: string | null;
   dateInvalid: boolean;
   timeInvalid: boolean;
+  /** The stored reminder these fields were read against; `undefined`: not loaded (yet). */
+  stored: MealReminder | null | undefined;
 }
 
 export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue {
@@ -287,17 +282,19 @@ export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue 
   const dateInvalid = enabled && (!date || !isDateInputValid(dateRaw));
   const timeInvalid = enabled && !time;
   const remindAt = enabled && !dateInvalid && !timeInvalid ? mealReminderToUtc(date, time) : null;
-  return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid };
+  return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid, stored: state.modal?.initialReminder };
 }
 
 /**
  * Writes only what differs from the stored reminder: a POST replaces the row, so
  * saving an unchanged one would send a delivered reminder a second time.
+ * It compares with what was stored when the form was read: the dialog may close,
+ * or the stored one arrive, while the meal is being saved.
  * `movedDays`: how far this save moved the meal; the server moved the reminder.
  */
 export async function saveMealReminder(mealId: number, value: MealReminderFormValue, movedDays = 0): Promise<boolean> {
   if (reminderAccess() !== 'write') return false;
-  const stored = state.modal?.initialReminder ?? null;
+  const { stored } = value;
 
   if (value.enabled && value.remindAt) {
     if (stored && movedRemindAt(stored.remind_at, movedDays)?.slice(0, 16) === value.remindAt.slice(0, 16) && (stored.note ?? null) === value.note) return true;

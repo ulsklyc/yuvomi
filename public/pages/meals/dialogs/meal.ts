@@ -57,7 +57,6 @@ function initialModalState(opts: MealModalOptions) {
   return {
     ...opts,
     cookTouched: false,
-    reminderTouched: false,
     initialReminder: null,
   };
 }
