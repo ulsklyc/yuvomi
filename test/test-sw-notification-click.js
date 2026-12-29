@@ -15,7 +15,7 @@
  * InvalidAccessError a real browser throws (#4054 review) - a stand-in that allowed any
  * number of calls could not see a fix that calls openWindow() after focus() by mistake.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
@@ -28,6 +28,11 @@ const SRC = renderServiceWorker(readFileSync(new URL('../public/sw.js', import.m
   revision: 'sw-notification-click-test',
 });
 
+// The port of a window that never answers would keep this process alive.
+/** @type {MessagePort[]} */
+const ports = [];
+after(() => ports.forEach((port) => port.close()));
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** @param {{ windows: any[] }} options */
@@ -36,6 +41,8 @@ function loadSw({ windows }) {
   const handlers = {};
   /** @type {Array<() => void>} */
   const deadlines = [];
+  /** @type {number[]} */
+  const waits = [];
   /** @type {string[]} */
   const opened = [];
   // A real notification tap grants exactly one window-interaction-consuming call; focus()
@@ -69,7 +76,7 @@ function loadSw({ windows }) {
     console,
     URL,
     MessageChannel,
-    setTimeout: (/** @type {() => void} */ fn) => deadlines.push(fn),
+    setTimeout: (/** @type {() => void} */ fn, /** @type {number} */ ms) => { waits.push(ms); return deadlines.push(fn); },
     clearTimeout: (/** @type {number} */ id) => { deadlines[id - 1] = () => {}; },
   };
   sandbox.globalThis = sandbox;
@@ -77,6 +84,7 @@ function loadSw({ windows }) {
 
   return {
     opened,
+    waits,
     passDeadline: () => deadlines.forEach((fn) => fn()),
     /** @param {string} url */
     tap(url) {
@@ -92,25 +100,39 @@ function loadSw({ windows }) {
 
 let lastId = 0;
 
-/** @param {{ answers: boolean, takesOver?: boolean, gone?: boolean }} options `gone`: closed during the wait */
-function makeWindow({ answers, takesOver = true, gone = false }) {
+/**
+ * @param {{ answers: boolean, takesOver?: boolean, gone?: boolean, controlled?: boolean, url?: string, frameType?: string }} options
+ *   `gone`: closed during the wait; `answers: false`: silent until `wake()`
+ */
+function makeWindow({ answers, takesOver = true, gone = false, controlled = true, url = 'https://app.test/', frameType = 'top-level' }) {
+  /** @type {MessagePort[]} */
+  const waiting = [];
   const win = {
     id: `window-${lastId += 1}`,
     gone,
+    url,
+    frameType,
     focused: 0,
     /** @type {any[]} */
     messages: [],
     /** @type {string[]} */
     loaded: [],
     focus() { win.focused += 1; },
-    async navigate(/** @type {string} */ url) {
-      if (gone) throw new TypeError('the window is closed');
-      win.loaded.push(url);
+    async navigate(/** @type {string} */ to) {
+      if (gone || !controlled) throw new TypeError('This service worker is not the client\'s active service worker.');
+      win.loaded.push(to);
     },
     postMessage(/** @type {any} */ data, /** @type {MessagePort[]} */ [port]) {
       win.messages.push({ ...data });
-      if (answers) port.postMessage({ ok: takesOver });
-      port.close();
+      waiting.push(port);
+      ports.push(port);
+      if (answers) win.wake();
+    },
+    wake() {
+      for (const port of waiting.splice(0)) {
+        port.postMessage({ ok: takesOver });
+        port.close();
+      }
     },
   };
   return win;
@@ -121,7 +143,6 @@ test('an open window gets the address and is not loaded again', async () => {
   const sw = loadSw({ windows: [win] });
   const tap = sw.tap('/calendar');
   await tap.done;
-  sw.passDeadline();
   assert.equal(tap.closed, true);
   assert.equal(win.focused, 1);
   assert.deepEqual(win.messages, [{ type: 'OPEN_PAGE', url: '/calendar' }]);
@@ -136,10 +157,13 @@ test('a window that does not answer by the deadline is left focused, not loaded 
   await settle();
   assert.deepEqual(win.loaded, []);
   assert.equal(win.focused, 0, 'focus() spends the tap, so it waits until the window is known to be there');
+  assert.ok(sw.waits[0] < 1000, 'Firefox lets a tap bring a window to the front for one second');
   sw.passDeadline();
-  await tap.done;
+  await settle();
   assert.equal(win.focused, 1);
   assert.deepEqual(win.messages, [{ type: 'OPEN_PAGE', url: '/tasks' }]);
+  sw.passDeadline();
+  await tap.done;
   assert.deepEqual(win.loaded, [], 'a load would throw away an unsaved form a frozen tab had no time to ask about');
   // Not openWindow() either: the queued OPEN_PAGE message is what the window
   // answers itself once it wakes up (answerPushTaps() in public/reminders.ts).
@@ -153,6 +177,44 @@ test('a window with nobody signed in says so, and is loaded without the wait', a
   assert.equal(win.focused, 1);
   assert.deepEqual(win.loaded, ['/tasks'], 'the deadline never passed in this case');
   assert.deepEqual(sw.opened, []);
+});
+
+test('a silent window that wakes up is loaded only if it says that nobody is signed in there', async () => {
+  for (const [takesOver, loaded] of /** @type {[boolean, string[]][]} */ ([[true, []], [false, ['/tasks']]])) {
+    const win = makeWindow({ answers: false, takesOver });
+    const sw = loadSw({ windows: [win] });
+    const tap = sw.tap('/tasks');
+    await settle();
+    sw.passDeadline();
+    await settle();
+    assert.equal(win.focused, 1);
+    win.wake();
+    await tap.done;
+    assert.deepEqual(win.loaded, loaded);
+    assert.deepEqual(sw.opened, []);
+  }
+});
+
+test('a tab with a file and a frame are not the app: the tap goes to the app window, or to a new one', async () => {
+  const preview = () => makeWindow({ answers: false, url: 'https://app.test/api/v1/documents/7/preview' });
+  const frame = () => makeWindow({ answers: false, frameType: 'nested' });
+  const app = makeWindow({ answers: true });
+  const withApp = loadSw({ windows: [preview(), frame(), app] });
+  await withApp.tap('/tasks').done;
+  assert.equal(app.focused, 1);
+  assert.deepEqual(withApp.opened, []);
+
+  const others = [preview(), frame()];
+  const without = loadSw({ windows: others });
+  await without.tap('/tasks').done;
+  assert.deepEqual(others.map((win) => win.messages), [[], []]);
+  assert.deepEqual(without.opened, ['/tasks']);
+});
+
+test('a signed-out window the worker may not load is no dead end: it asks for a new one', async () => {
+  const sw = loadSw({ windows: [makeWindow({ answers: true, takesOver: false, controlled: false })] });
+  // Chromium refuses it, because focus() was the one call of this tap; other browsers allow it.
+  await assert.rejects(sw.tap('/tasks').done, { name: 'InvalidAccessError' });
 });
 
 test('a window closed during the wait does not swallow the tap', async () => {
