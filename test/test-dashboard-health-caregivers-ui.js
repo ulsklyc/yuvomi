@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { elementOf, PHONE, sheet } from './css-cascade.js';
 
 const store = new Map();
 globalThis.sessionStorage = /** @type {Storage} */ ({
@@ -114,6 +115,22 @@ test('Health tile escapes untrusted names safely', () => {
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /&lt;img/);
   assert.match(html, /&lt;script&gt;/);
+});
+
+test('a long name is cut and never pushes the number of open doses out of the row', () => {
+  const caredFor = [{ ...MIA, displayName: 'Maximiliane-Alexandra Schwarzenberger-Hohenfels' }];
+  const css = sheet('dashboard.css');
+  for (const [block, markup] of /** @type {const} */ ([
+    ['health-widget', markupOf(healthTile.renderHealthWidget({ hasMeds: false, caredFor }, '1x1'))],
+    ['metric-card', markupOf(metricsTile.renderMetricTiles({ housekeeping: { configured: true, visitsThisMonth: 2, unpaidAmount: 0 }, health: { hasMeds: false, dosesTotal: 0, lowStockCount: 0, caredFor } }, 'EUR'))],
+  ])) {
+    const value = (/** @type {string} */ part, /** @type {string} */ prop) =>
+      css.value(elementOf(markup, `.${block}__care-${part}`), prop, { env: PHONE });
+    assert.equal(value('name', 'overflow'), 'hidden', block);
+    assert.equal(value('name', 'text-overflow'), 'ellipsis', block);
+    assert.equal(value('name', 'max-width'), '55%', block);
+    assert.equal(value('count', 'flex-shrink'), '0', block);
+  }
 });
 
 test('Health metric tile keeps own count separate and links cared-for rows without nested anchors', () => {

@@ -518,12 +518,18 @@
 
 .health-widget__care-name,
 .metric-card__care-name {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
+/* A long name is cut, the number of open doses never is. */
 .health-widget__care-count,
 .metric-card__care-count {
+  flex-shrink: 0;
   color: var(--color-text-secondary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
