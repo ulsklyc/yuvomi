@@ -1313,6 +1313,146 @@ test('Laeden (#2825): kennt das Geraet einen Laden nicht, laesst Speichern und Z
   });
 });
 
+test('Laden-Filter (#2825): ein zurueckgeholter Artikel ohne Laden steht sofort in der gefilterten Liste', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT, SALZ],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...SALZ, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    await page.tap('[data-shop-filter="10"]');
+    assert.deepEqual(rowIds(c), [5], 'Reichweite: der Filter blendet Salz aus');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(rowIds(c), [5, 7]);
+  });
+});
+
+test('Laeden (#2825): ein Laden, den ein anderes Geraet auf einer anderen Liste vergab, ist nach dem Listenwechsel da', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) },
+  }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    const before = asked();
+    await page.shop.switchList(2, c);
+    await page.quiet();
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden hat seinen Filter');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/, 'die Zeile nennt ihn');
+    await page.tap('[data-group-mode="shop"]');
+    assert.equal(c.querySelector('.shopping-item[data-item-id="8"]')?.closest('.list-group')?.getAttribute('data-shop-group'), 'store:30');
+    assert.equal(asked(), before + 1, 'einmal nachgefragt');
+
+    await page.shop.switchList(1, c);
+    await page.quiet();
+    assert.equal(asked(), before + 1, 'bekannte Laeden kosten keine Anfrage');
+  });
+});
+
+test('Laeden (#2825): meldet der Feed einen Artikel mit neuem Laden, laedt die offene Liste die Laeden genau einmal nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {any[]} */
+  const items = [{ ...BEIM_BAECKER }];
+  await withShopping({ items, answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) } }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    items[0].planned_store_id = 30;
+    const before = asked();
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'));
+    assert.equal(asked(), before + 1);
+
+    // Der Laden faellt anderswo weg: der Plan geht, und die Auswahl vergisst ihn.
+    stores.pop();
+    items[0].planned_store_id = null;
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.deepEqual(page.state.stores.map((/** @type {any} */ st) => st.id), [10]);
+  });
+});
+
+test('Listenwechsel (#2825): die Zeilen warten nicht auf die Laeden, und eine gescheiterte Ladenanfrage holt der Feed nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  let fails = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => {
+      await hold;
+      if (fails) throw new Error('kein Netz');
+      return { data: structuredClone(stores) };
+    } },
+  }, async (page) => {
+    const c = page.container;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    fails = true;
+    page.shop.switchList(2, c);
+    await until(() => rowIds(c).includes(8), 'die Zeilen stehen, bevor die Laeden antworten');
+    release();
+    await page.quiet();
+    assert.ok(!c.querySelector('[data-shop-filter="30"]'), 'Reichweite: die Ladenanfrage ist gescheitert');
+
+    fails = false;
+    await page.shop.refreshFromFeed(c, 2, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden steht, obwohl sich kein Artikel bewegt hat');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/);
+  });
+});
+
+test('Liste loeschen (#2825): das Rueckgaengig wartet nicht auf die Laeden der Nachbarliste', async () => {
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => { await hold; return { data: [{ id: 10, name: 'Bäcker' }] }; } },
+  }, async (page) => {
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.tap('[data-action="delete-list"]');
+      await until(() => rowIds(page.container).includes(8), 'die Nachbarliste steht');
+      await until(() => page.undos.length === 1, 'das Loeschen ist vorgemerkt, bevor die Laeden antworten');
+    } finally {
+      release();
+    }
+  });
+});
+
+test('Listenwechsel: ein ueberholter Wechsel nimmt dem juengeren die Fehlerkarte nicht weg', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  let broken = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    answers: {
+      '/shopping/1/items': () => { if (broken) throw new Error('kein Netz'); return { data: [{ ...BEIM_BAECKER }], list: listRow(), categories: [], version: 1 }; },
+      '/shopping/2/items': async () => { await held; return { data: [], list: listRow({ id: 2 }), categories: [], version: 1 }; },
+    },
+  }, async (page) => {
+    const c = page.container;
+    const slow = page.shop.switchList(2, c);
+    broken = true;
+    await page.shop.switchList(1, c);
+    assert.ok(page.state.itemsError, 'Reichweite: der juengere Wechsel ist gescheitert');
+    release();
+    await slow;
+    assert.ok(page.state.itemsError, 'der Fehler steht noch');
+  });
+});
+
 test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
   await withShopping({
     items: [BEIM_BAECKER],

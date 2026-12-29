@@ -91,12 +91,10 @@ export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[])
   };
 }
 
-/** Nennt der frische Stand einen unbekannten Laden, oder hat sich ein Plan bewegt? */
-function storesOutdated(previous: ShoppingItem[], fresh: ShoppingItem[]) {
-  const known = new Set(state.stores.map((st) => st.id));
+/** Hat sich der Plan eines Artikels bewegt? Einen unbekannten Laden holt schon `loadItems`. */
+function planMoved(previous: ShoppingItem[], fresh: ShoppingItem[]) {
   const planBefore = new Map(previous.map((i) => [i.id, i.planned_store_id ?? null]));
-  return fresh.some((i) => (i.planned_store_id != null && !known.has(i.planned_store_id))
-    || (planBefore.has(i.id) && planBefore.get(i.id) !== (i.planned_store_id ?? null)));
+  return fresh.some((i) => planBefore.has(i.id) && planBefore.get(i.id) !== (i.planned_store_id ?? null));
 }
 
 /**
@@ -119,6 +117,7 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
   const active        = listId != null && listId === state.activeListId;
   const previous      = state.items;
   const previousLists = state.lists;
+  const previousStores = state.stores;
   // BEIDE Antworten abwarten, nicht nur bis zur ersten Ablehnung. `loadLists`
   // faengt selbst und vermerkt in `state.listsError`; brach `Promise.all` mit
   // dem Scheitern von `loadItems` ab, waehrend `loadLists` noch unterwegs war,
@@ -138,9 +137,9 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     state.listsError = null;
     state.lists = previousLists;
   }
-  // Ein Laden, den ein anderes Geraet angelegt oder geloescht hat (#2825):
-  // ohne seine Zeile fehlten Label, Chip und Gruppe.
-  if (active && !itemsFailed && storesOutdated(previous, state.items)) await loadStores({ keepOnError: true });
+  // Ein Laden, den ein anderes Geraet geloescht hat (#2825), nimmt seinen Plan
+  // mit. Hat `loadItems` die Laeden eben schon geholt, ist das erledigt.
+  if (active && !itemsFailed && state.stores === previousStores && planMoved(previous, state.items)) await loadStores({ keepOnError: true });
   if (signal.aborted) return;
   // Was `loadItems` in `state.items` eingetragen hat, kommt auf den Schirm -
   // auch wenn die Listenzeile daneben gescheitert ist. Kehrte die Auffrischung
@@ -176,7 +175,8 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     return;
   }
   const plan = liveRefreshPlan(previous, state.items);
-  if (plan.rebuild) {
+  // Frische Laeden aendern Label, Chip und Gruppe, auch wenn sich kein Artikel bewegt hat.
+  if (plan.rebuild || state.stores !== previousStores) {
     updateItemsList(container);
     return;
   }
