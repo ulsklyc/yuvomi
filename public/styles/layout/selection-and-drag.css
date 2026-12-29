@@ -69,7 +69,7 @@
 
 .select-circle:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: calc(var(--focus-ring-offset) * -1);
+  outline-offset: var(--focus-ring-offset-inset);
 }
 
 .select-circle--on::after {
