@@ -567,6 +567,7 @@ test('/preferences kommt offline als Abzug mit Modulen, Reihenfolge und Zone', a
       weather_location: 'Musterstadt',
       dashboard_widgets: [{ id: 'tasks', visible: true, filter: 'mine' }], dashboard_follows_default: false,
       dashboard_today_glance: { show: true },
+      meal_type_times: { dinner: '17:30' },
     },
   };
   const env = loadSw({ withSession: true, fetchImpl: async () => new MockResponse(JSON.stringify(prefs), { status: 200 }) });
@@ -585,6 +586,7 @@ test('/preferences kommt offline als Abzug mit Modulen, Reihenfolge und Zone', a
   assert.deepEqual(body.data.dashboard_widgets, [{ id: 'tasks', visible: true, filter: 'mine' }]);
   assert.equal(body.data.dashboard_follows_default, false);
   assert.deepEqual(body.data.dashboard_today_glance, { show: true });
+  assert.deepEqual(body.data.meal_type_times, { dinner: '17:30' }, 'offline steht die Mahlzeit zur Zeit des Haushalts (#2676)');
 });
 
 test('CLEAR_API_CACHE nimmt den Sitzungsabzug mit', async () => {

@@ -722,6 +722,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     options: [
       'settings.mealTypesLabel',
       'settings.mealTypeNamesLabel',
+      'settings.mealTypeTimesLabel',
       { key: 'settings.recipeProvidersTitle', terms: ['Mealie', 'Tandoor'] },
     ],
     adminOnly: true,

@@ -320,6 +320,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
+const { setHouseholdMealTimes } = await import('../public/shared/meal-time.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 // Das Stylesheet der Uebersicht als Kaskade (test/css-cascade.js):
@@ -2617,3 +2618,66 @@ test('#2676: die Zeile an der Wand bleibt bis zum Ende der Mahlzeit und bis zur 
   assert.deepEqual(wallMealsAt(berlinClock('15:44'), meals), [SUPPE, APFEL]);
   assert.deepEqual(wallMealsAt(berlinClock('15:45'), meals), [APFEL]);
 }));
+
+/* Haushaltszeiten der Slots (#2676): eine Mahlzeit ohne eigene Zeit beginnt zur
+ * Zeit des Haushalts. Sie beendet die vorige wie eine eigene Zeit, ihr Zeitraum
+ * bleibt der des eingebauten Slots. */
+const withHouseholdTimes = (/** @type {Record<string, string>} */ times, /** @type {() => void} */ fn) => () => {
+  setHouseholdMealTimes(times);
+  try { fn(); } finally { setHouseholdMealTimes({}); }
+};
+
+for (const [times, clock, expected] of /** @type {[Record<string, string>, string, string | null][]} */ ([
+  [{ dinner: '17:30' }, '17:20', 'Lunch'],
+  [{ dinner: '17:30' }, '17:30', 'Dinner'],
+  [{ dinner: '17:30' }, '23:00', 'Dinner'],
+  [{ lunch: '11:30' }, '11:20', 'Breakfast'],
+  [{ lunch: '11:30' }, '11:45', 'Lunch'],
+  [{ lunch: '11:30' }, '12:10', 'Lunch'],
+  [{}, '17:40', 'Lunch'],
+  [{ snack: '10:00' }, '10:15', 'Snack'],
+  [{ snack: '10:00' }, '12:45', 'Lunch'],
+  [{ breakfast: '12:15' }, '12:20', 'Breakfast'],
+  [{ breakfast: '12:15' }, '12:40', 'Lunch'],
+  [{ snack: '10:00' }, '17:59', 'Lunch'],
+  [{ lunch: '18:10' }, '18:10', 'Lunch'],
+  [{ lunch: '18:10' }, '18:35', 'Dinner'],
+])) {
+  test(`#2676: die Haushaltszeit beendet die vorige Mahlzeit (${JSON.stringify(times)}, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', withHouseholdTimes(times, () => {
+    const todayMeals = [{ id: 1, meal_type: 'breakfast', title: 'Breakfast' }, { id: 2, meal_type: 'lunch', title: 'Lunch' }, { id: 3, meal_type: 'dinner', title: 'Dinner' }, ...(times.snack ? [{ id: 4, meal_type: 'snack', title: 'Snack' }] : [])];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title ?? null, expected);
+  })));
+}
+
+/* Eine verschobene Mahlzeit, die eine spaetere schon abgeloest hat, kommt nicht zurueck. */
+for (const [times, types, clock, expected] of /** @type {[Record<string, string>, string[], string, string | null][]} */ ([
+  [{ dinner: '17:00', snack: '17:45' }, ['lunch', 'dinner', 'snack'], '17:44', 'dinner'],
+  [{ dinner: '17:00', snack: '17:45' }, ['lunch', 'dinner', 'snack'], '17:59', 'snack'],
+  [{ dinner: '17:00', snack: '17:45' }, ['lunch', 'dinner', 'snack'], '18:00', null],
+  [{ dinner: '17:00', snack: '17:45' }, ['lunch', 'dinner', 'snack'], '23:59', null],
+  [{ snack: '10:00', breakfast: '11:00' }, ['breakfast', 'snack'], '11:59', 'breakfast'],
+  [{ snack: '10:00', breakfast: '11:00' }, ['breakfast', 'snack'], '12:00', null],
+])) {
+  test(`#2676: eine abgeloeste verschobene Mahlzeit kommt nicht zurueck (${JSON.stringify(times)}, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', withHouseholdTimes(times, () => {
+    const todayMeals = types.map((type, i) => ({ id: i + 1, meal_type: type, title: type }));
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title ?? null, expected);
+  })));
+}
+
+test('#2676: Leiste und Heute-Blatt stellen eine Mahlzeit ohne eigene Zeit auf die Haushaltszeit, die eigene Dauer bleibt', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', withHouseholdTimes({ dinner: '17:30' }, () => {
+  const data = { todayMeals: [...plannedMeals(['dinner']), { ...timedLunch, id: 75, start_time: null, duration_minutes: 45, meal_type: 'dinner' }], upcomingEvents: [], familyEvents: [], urgentTasks: [], users: [] };
+  const items = (mealTimeline(data, { includeMeals: true })).lanes.flatMap((/** @type {any} */ lane) => lane.items);
+  const [plain, long] = [74, 75].map((id) => items.find((/** @type {any} */ item) => item.id === id));
+  assert.deepEqual([plain.start, plain.point], [1050, true]);
+  assert.match(plain.timeLabel, /17:30|5:30/);
+  assert.deepEqual([long.start, long.end, long.point], [1050, 1095, false], '17:30 bis 18:15');
+  const only = { includeTasks: false, includeCalendar: false, now: new Date() };
+  const [row] = /** @type {any} */ (dash.buildTodayProgram(/** @type {any} */ ({ todayMeals: plannedMeals(['dinner']) }), only)).rows;
+  assert.deepEqual([row.sortKey, row.timeLabel], ['17:30', ''], 'sortiert nach der Haushaltszeit, genannt wird nur eine eigene');
+})));
+
+test('#2676: an der Wand weicht das Mittagessen dem Abendessen zur Haushaltszeit', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', withHouseholdTimes({ dinner: '17:30' }, () => {
+  const meals = plannedMeals(['lunch', 'dinner']);
+  assert.deepEqual(wallMealsAt(berlinClock('17:29'), meals), [SUPPE, AUFLAUF]);
+  assert.deepEqual(wallMealsAt(berlinClock('17:30'), meals), [AUFLAUF]);
+})));

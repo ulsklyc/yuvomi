@@ -57,6 +57,7 @@ import {
   MAX_DEFAULT_REMINDERS,
   MAX_MEAL_TYPE_NAME,
   MAX_TASK_POINTS,
+  MEAL_TYPE_TIME_RE,
   MIN_CALENDAR_DURATION,
   MODULE_ORDER_RE,
   isModuleColorKey,
@@ -81,6 +82,7 @@ import {
   parseHiddenModules,
   parseHolidayExtraRegions,
   parseMealTypeNames,
+  parseMealTypeTimes,
   validateHolidayExtraRegions,
   parseMobileNavOrder,
   parseModuleColors,
@@ -394,6 +396,30 @@ const ENTRIES: readonly Entry[] = [
       // an empty object is the way back to the built-in words.
       const names = parseMealTypeNames(JSON.stringify(input));
       ctx.set('meal_type_names', Object.keys(names).length ? JSON.stringify(names) : '');
+      return null;
+    },
+  },
+  {
+    // The times of the four slots (#2676) - the same shape and the same write
+    // right as the names above; a slot left out keeps its built-in time.
+    field: 'meal_type_times',
+    storage: ['meal_type_times'],
+    scope: 'household',
+    write: 'member',
+    read: (ctx) => parseMealTypeTimes(ctx.get('meal_type_times')),
+    apply(input, ctx) {
+      if (input === null) { ctx.set('meal_type_times', ''); return null; }
+      if (typeof input !== 'object' || Array.isArray(input)) return invalid('meal_type_times must be an object.');
+      // `null` or `""` for a slot is the way back to its built-in time; anything
+      // else must be a time, also under a slot that does not exist.
+      for (const [slot, value] of Object.entries(input as Record<string, unknown>)) {
+        if (value === null || value === '') continue;
+        if (typeof value !== 'string' || !MEAL_TYPE_TIME_RE.test(value)) {
+          return invalid(`meal_type_times.${slot} must be a time HH:MM (00:00 to 23:59).`);
+        }
+      }
+      const times = parseMealTypeTimes(JSON.stringify(input));
+      ctx.set('meal_type_times', Object.keys(times).length ? JSON.stringify(times) : '');
       return null;
     },
   },
@@ -1308,7 +1334,7 @@ const ANSWER_ORDER = [
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
   'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
-  'contact_name_order',
+  'contact_name_order', 'meal_type_times',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));

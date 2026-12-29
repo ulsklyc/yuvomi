@@ -115,7 +115,10 @@ const MEAL_DAY_ORDER = Object.keys(MEAL_DEFAULT_TIMES) as MealType[];
 // real start of each meal (#2676). A meal without an own time counts for its period,
 // but no longer than until one with an own time starts; one with an own time counts
 // until its end, and as the last one of the day as long as its slot lasts. Of two
-// with own times that overlap, the one that started later counts (#4067).
+// with own times that overlap, the one that started later counts (#4067). A meal moved
+// by a slot time of the household ends the meal before like an own time; it counts for
+// the period of its time and of its built-in slot, until the next meal starts, and does
+// not come back once that one has started.
 // Snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
 function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
@@ -131,17 +134,23 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
   const periodEnd = (start: number) => (start < 12 * 60 ? 12 : start < 18 * 60 ? 18 : 24) * 60;
 
   const day = list.filter((m) => m.meal_type in MEAL_DEFAULT_TIMES).sort(compareMealsByTime);
-  const ownStarts = day.filter((m) => mealTime(m).own).map((m) => mealTime(m).startMinute);
+  const builtInStart = (m: OverviewMeal) => mealTime({ meal_type: m.meal_type }, MEAL_DEFAULT_TIMES).startMinute;
+  const moved = (m: OverviewMeal) => !mealTime(m).own && mealTime(m).startMinute !== builtInStart(m);
+  const starts = day.map((m) => mealTime(m).startMinute);
+  const setStarts = day.filter((m) => mealTime(m).own || moved(m)).map((m) => mealTime(m).startMinute);
   const until = (m: OverviewMeal) => {
     const { own, startMinute, endMinute } = mealTime(m);
-    return own ? endMinute : Math.min(periodEnd(startMinute), ...ownStarts.filter((start) => start > startMinute));
+    if (own) return endMinute;
+    if (moved(m)) return Math.min(Math.max(periodEnd(startMinute), periodEnd(builtInStart(m))), ...starts.filter((start) => start > startMinute));
+    return Math.min(periodEnd(startMinute), ...setStarts.filter((start) => start > startMinute));
   };
-  const slotLasts = (m: OverviewMeal) =>
-    now < periodEnd(Math.max(mealTime(m).startMinute, mealTime({ meal_type: m.meal_type }).startMinute));
+  const slotLasts = (m: OverviewMeal) => now < periodEnd(Math.max(mealTime(m).startMinute, builtInStart(m)));
+  // A moved meal that a later one has already taken over from does not come back.
+  const superseded = (m: OverviewMeal) => moved(m) && starts.some((start) => start > mealTime(m).startMinute && start <= now);
   const running = day.filter((m) => mealTime(m).own && mealTime(m).startMinute <= now && mealTime(m).endMinute > now);
   const latestStart = Math.max(...running.map((m) => mealTime(m).startMinute));
   const found = running.find((m) => mealTime(m).startMinute === latestStart)
-    ?? day.find((m) => until(m) > now) ?? day.findLast(slotLasts);
+    ?? day.find((m) => until(m) > now) ?? day.findLast((m) => slotLasts(m) && !superseded(m));
   return found ? { meal: found, mealType: found.meal_type } : { meal: null, mealType: targetType };
 }
 

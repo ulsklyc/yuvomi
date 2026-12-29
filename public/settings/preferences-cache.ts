@@ -30,6 +30,7 @@ export type HolidayExtraRegion = {
 export type Preferences = {
   visible_meal_types?: string[];
   meal_type_names?: Record<string, string>;
+  meal_type_times?: Record<string, string>;
   currency?: string;
   date_format?: string;
   time_format?: string;

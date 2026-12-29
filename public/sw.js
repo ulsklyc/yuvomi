@@ -88,6 +88,8 @@ const PREFERENCES_SNAPSHOT_FIELDS = [
   // die Standardansicht an, die nie im Cache lag.
   'dashboard_widgets', 'dashboard_widgets_default', 'dashboard_follows_default',
   'dashboard_today_glance', 'dashboard_today_glance_default',
+  // Die Zeit, zu der die Uebersicht eine Mahlzeit in den Tag stellt (#2676).
+  'meal_type_times',
 ];
 
 function pickFields(source, fields) {

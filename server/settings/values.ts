@@ -9,6 +9,7 @@
  */
 
 import { isWidgetId } from '../services/module-capabilities.js';
+import { TIME_PATTERN } from '../utils/datetime-pattern.js';
 import { getSupportedLocales, isRegionTag } from '../utils/i18n.js';
 
 export const VALID_MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -43,6 +44,25 @@ export function parseMealTypeNames(raw: string | null): Record<string, string> {
   for (const type of VALID_MEAL_TYPES) {
     const value = typeof source[type] === 'string' ? (source[type] as string).trim() : '';
     if (value) out[type] = value.slice(0, MAX_MEAL_TYPE_NAME);
+  }
+  return out;
+}
+
+/* The household's start time `HH:MM` per slot (#2676), JSON like the names
+ * above; a slot without one keeps its built-in time (public/shared/meal-time.ts). */
+export const MEAL_TYPE_TIME_RE = new RegExp(TIME_PATTERN);
+
+/** Stored times as an object - unknown slots and values that are no time fall away. */
+export function parseMealTypeTimes(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return {}; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const source = parsed as Record<string, unknown>;
+  const out: Record<string, string> = {};
+  for (const type of VALID_MEAL_TYPES) {
+    const value = source[type];
+    if (typeof value === 'string' && MEAL_TYPE_TIME_RE.test(value)) out[type] = value;
   }
   return out;
 }

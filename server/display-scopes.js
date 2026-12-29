@@ -209,6 +209,8 @@ export const DISPLAY_PREFERENCE_KEYS = Object.freeze([
   'timezone', 'timezone_effective',
   'disabled_modules', 'hidden_modules', 'module_order', 'mobile_nav_order',
   'dashboard_widgets', 'dashboard_today_glance',
+  // Wo die Wand eine geplante Mahlzeit in den Tag stellt (#2676).
+  'meal_type_times',
   'tasks_subtasks_expanded', 'tasks_show_creator',
   'holiday_show_public', 'holiday_show_school', 'holiday_public_color', 'holiday_school_color',
   'screensaver_enabled', 'display_device_settings',

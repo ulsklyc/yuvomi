@@ -28,7 +28,8 @@ import type { Database, RowReader } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL } from './meal-cook.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
-import { compareMealsByTime } from '../../public/shared/meal-time.ts';
+import { mealTime, MEAL_DEFAULT_TIMES } from '../../public/shared/meal-time.ts';
+import { parseMealTypeTimes } from '../settings/values.ts';
 
 type MealRow = Record<string, unknown>;
 
@@ -106,9 +107,14 @@ export function mealsOverviewSlice(
         -- A unique last key: a day may hold several meals of one type.
         m.id ASC
     `).all(today, typeList.param) as MealRow[];
-    // With an own start time on the day, the day follows the real times (#2676).
-    // The sort is stable: meals of the same time keep the order above.
-    return rows.some((m) => m.start_time) ? rows.sort(compareMealsByTime) : rows;
+    // With an own start time on the day, the day follows the real times (#2676),
+    // a meal without one at the household time of its slot. The sort is stable:
+    // meals of the same time keep the order above.
+    if (!rows.some((m) => m.start_time)) return rows;
+    const timesRow = db.prepare('SELECT value FROM sync_config WHERE key = ?').get('meal_type_times') as { value: string } | undefined;
+    const defaults = { ...MEAL_DEFAULT_TIMES, ...parseMealTypeTimes(timesRow?.value ?? null) };
+    const start = (m: MealRow) => mealTime(m, defaults).startMinute;
+    return rows.sort((a, b) => start(a) - start(b));
   }, MEALS_BLOCK_FAILED.todayMeals);
 
   return { todayMeals };
