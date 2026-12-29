@@ -5541,6 +5541,9 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     await clicks[0]();
     await settle();
     nodeAssert.equal(typeof opened?.onChanged, 'function', 'Reichweite: das Blatt bekommt ein onChanged');
+    const sheet = /** @type {any} */ (opened);
+    nodeAssert.equal(sheet?.user?.id, 1, 'und den angemeldeten Menschen: an ihm haengt, wessen Kommentare es sind (#918)');
+    nodeAssert.equal(sheet?.container, container);
 
     // Aufgabe 5 ist im Blatt erledigt: der Server nennt sie nicht mehr. Und
     // Aufgabe 6 hat im Blatt einen Countdown bekommen (Review zu #2314).
