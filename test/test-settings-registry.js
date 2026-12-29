@@ -79,6 +79,7 @@ const { baseUrl: BASE } = await startTestServer({
     OPENWEATHER_API_KEY: '', OPENWEATHER_CITY: '', OPENWEATHER_UNITS: '',
     MS_CLIENT_ID: '', MS_CLIENT_SECRET: '', MS_REDIRECT_URI: '',
     GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', GOOGLE_REDIRECT_URI: '',
+    BASE_URL: '', // ai_apps_visible
   },
 });
 
@@ -820,12 +821,12 @@ test('order: for every two neighbours in the check order, the first one\'s refus
   assert.deepEqual(mismatches, []);
 });
 
-test('the empty-patch answer is the GET answer without weather_source and screensaver_enabled', async () => {
+test('the empty-patch answer is the GET answer without what only the route adds', async () => {
   for (const role of ['admin', 'member']) {
     restore();
     const got = await http('GET', '/api/v1/preferences', { headers: HEADERS[role] });
     const put = await http('PUT', '/api/v1/preferences', { headers: HEADERS[role], body: {} });
-    const { weather_source: _ws, screensaver_enabled: _se, ...rest } = got.body.data;
+    const { weather_source: _ws, screensaver_enabled: _se, ai_apps_visible: _ai, ...rest } = got.body.data;
     assert.deepEqual(put.body.data, rest, role);
   }
 });
@@ -1067,7 +1068,7 @@ test('health_prevention_notify_caregivers: a failing sync is only logged, the pa
 // --------------------------------------------------------------------------
 
 /** GET fields the route builds itself (they need a service or the request). */
-const ROUTE_VIEWS = ['weather_source', 'screensaver_enabled', 'display_device_settings'];
+const ROUTE_VIEWS = ['weather_source', 'screensaver_enabled', 'ai_apps_visible', 'display_device_settings'];
 
 /** Every field of a GET answer, over every recorded state and role. */
 const GET_FIELDS = [...new Set(Object.values(EXPECTED.get).flatMap((byRole) => Object.values(byRole)
@@ -1217,7 +1218,7 @@ test('registry: readSettings and readSetting answer what GET answered on the rec
     for (const role of ['admin', 'member']) {
       restore();
       applySeed(GET_STATES[state].seed, role);
-      const { weather_source: _ws, screensaver_enabled: _se, ...recorded } = EXPECTED.get[state][role].body.data;
+      const { weather_source: _ws, screensaver_enabled: _se, ai_apps_visible: _ai, ...recorded } = EXPECTED.get[state][role].body.data;
       assert.deepEqual(readSettings(db, USER_IDS[role]), recorded, `${state} ${role}`);
       for (const [field, value] of Object.entries(recorded)) {
         assert.deepEqual(readSetting(db, field, USER_IDS[role]), value, `${state} ${role} ${field}`);

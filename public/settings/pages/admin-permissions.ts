@@ -195,8 +195,21 @@ const capabilitiesForModule = (moduleKey: string) => shownCapabilities(state.cat
 /** Capabilities that belong to no module. */
 const generalCapabilities = () => shownCapabilities(state.catalog).filter((item) => !item.module);
 const capabilityLabel = (item: PermissionCapability) => t(item.labelKey);
+const subjectIsChild = () => (state.mode === 'role'
+  ? state.subjectId === 'child'
+  : state.catalog?.members.find((m) => String(m.id) === String(state.subjectId))?.family_role === 'child');
+/**
+ * A CHILD NEEDS `ai_connect` OF ITS OWN (server/authorize/ai-access.ts): the server does not read
+ * the role profile for it. So the sheet offers a child no "inherit", and the profile "Child" shows
+ * the right as closed. A value stored there stays in the draft and goes back unharmed.
+ */
+const ownRightOnly = (item: PermissionCapability) => item.key === 'ai_connect' && subjectIsChild();
 /** What a right allows, where its name does not say enough. */
-const capabilityHint = (item: PermissionCapability) => (item.key === 'ai_connect' ? t('settings.permCapabilityAiConnectHint') : '');
+function capabilityHint(item: PermissionCapability) {
+  if (item.key !== 'ai_connect') return '';
+  const own = !ownRightOnly(item) ? '' : t(state.mode === 'role' ? 'settings.aiApps.childRole' : 'settings.aiApps.childOwn');
+  return [t('settings.permCapabilityAiConnectHint'), t('settings.aiApps.minimumAge'), own].filter(Boolean).join(' ');
+}
 
 // Effektiver Modul-Zugriff (Draft ?? geerbt ?? Standard 'write').
 function effectiveModuleAccess(moduleKey: string) {
@@ -216,6 +229,7 @@ function effectiveWidgetAccess(w: PermissionWidget) {
 }
 
 function effectiveCapabilityAccess(item: PermissionCapability) {
+  if (ownRightOnly(item)) return (state.mode === 'user' && state.draft.capabilities[item.key]) || 'none';
   return resolveCapabilityAccess(item, {
     mode: state.mode,
     draft: state.draft.capabilities[item.key],
@@ -244,12 +258,12 @@ function widgetOptions(): AccessOption[] {
   return base;
 }
 
-function capabilityOptions(): AccessOption[] {
+function capabilityOptions(item: PermissionCapability): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permCapabilityBlocked') },
     { value: 'allow', label: t('settings.permCapabilityAllowed') },
   ];
-  if (state.mode === 'user') return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
+  if (state.mode === 'user' && !ownRightOnly(item)) return [{ value: 'inherit', label: t('settings.permInherit') }, ...base];
   return base;
 }
 
@@ -318,7 +332,8 @@ function widgetRow(w: PermissionWidget) {
 
 function capabilityRow(item: PermissionCapability) {
   const label = capabilityLabel(item);
-  const current = state.draft.capabilities[item.key]
+  const own = ownRightOnly(item);
+  const current = own ? effectiveCapabilityAccess(item) : state.draft.capabilities[item.key]
     ?? (state.mode === 'user' ? 'inherit' : effectiveCapabilityAccess(item));
   const group = `capability:${item.key}`;
   const hint = capabilityHint(item);
@@ -328,7 +343,7 @@ function capabilityRow(item: PermissionCapability) {
     labelFor: domId(group),
     description: hint,
     descriptionId,
-    control: accessSelect({ group, label, current, options: capabilityOptions(), describedBy: descriptionId }),
+    control: accessSelect({ group, label, current, options: capabilityOptions(item), disabled: own && state.mode === 'role', describedBy: descriptionId }),
     className: 'perm-row perm-row--capability',
   });
 }
@@ -706,7 +721,11 @@ function syncSelect(container: HTMLElement, group: string | undefined) {
   if (value !== undefined) { select.value = value; return; }
   // Ohne eigenen Eintrag steht, was die Zeile beim Zeichnen zeigt: erben
   // (Mitglied) bzw. die Vorgabe der Rolle.
-  if (state.mode === 'user') { select.value = 'inherit'; return; }
+  if (state.mode === 'user') {
+    // A row without "inherit" shows what no own value means.
+    select.value = [...select.options].some((option) => option.value === 'inherit') ? 'inherit' : 'none';
+    return;
+  }
   if (type === 'module') select.value = 'write';
   else if (type === 'widget') select.value = 'allow';
   else {
