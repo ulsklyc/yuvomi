@@ -24,7 +24,10 @@
  * Schluessel zum Konto, und wer sie umschreibt, holt sich per Reset oder SSO
  * mehr als das Modul. Die Scope-Grenze darf hier nicht an der Rolle des
  * Token-Inhabers vorbei. Alle anderen Felder bleiben fuer jeden mit
- * Schreibrecht auf Kontakte editierbar. Ein Schreibweg ohne handelnde Person
+ * Schreibrecht auf Kontakte editierbar. Am Kontakt eines Administrators genuegt
+ * auch ein ungescoptes Token nicht: dort fragt PUT /contacts/:id zusaetzlich
+ * `appoint` (`appointRefusalNow` in server/middleware/gate-now.js), und das
+ * verlangt eine Browser-Sitzung. Ein Schreibweg ohne handelnde Person
  * (der CardDAV-Sync) erfuellt nichts davon und laesst die Adressen stehen.
  *
  * Ein angemeldetes Geraet hat keinen vollen Zugriff, auch wenn sein Credential

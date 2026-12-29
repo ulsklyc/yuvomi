@@ -169,12 +169,18 @@ test('sendTest reports failure reason without throwing', async () => {
 import express from 'express';
 import { buildRouter as buildEmailRouter } from '../server/routes/email.js';
 import { createErrorHandler } from '../server/middleware/error-handler.js';
+import { resolveRequestModuleAccess } from '../server/authorize/index.ts';
 
 function makeRouteApp(db, svc, { userEmail = 'admin@test', authRole = 'admin' } = {}) {
   const app = express();
   app.use(express.json());
   // Stub the auth context the global middleware (requireAuth) would normally set.
-  app.use((req, _res, next) => { req.authUserId = 1; req.authRole = authRole; next(); });
+  app.use((req, _res, next) => {
+    Object.assign(req, { authUserId: 1, authRole, authMethod: 'session', authScopes: null });
+    // As requireAuth does; the account is neither a guest nor a display.
+    req.sessionModuleAccess = resolveRequestModuleAccess(/** @type {any} */ ({ prepare: () => ({ get: () => undefined }) }), req);
+    next();
+  });
   // At its real prefix, with the central error handler: validateRequest()
   // finds its operation by the mount and hands its 400 on (#2810).
   app.use('/api/v1/email', buildEmailRouter({

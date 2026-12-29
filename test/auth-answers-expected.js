@@ -242,7 +242,7 @@ export const EXPECTED = {
   "2fa disable": {"status":200,"body":{"data":{"enabled":false,"pending":false,"recovery_remaining":0,"required":false}}},
   "2fa status off": {"status":200,"body":{"data":{"enabled":false,"pending":false,"recovery_remaining":0,"required":false}}},
   "2fa setup anonymous": {"status":401,"body":{"error":"Not authenticated.","code":401}},
-  "2fa setup token": {"status":200,"body":{"data":{"secret":"<secret>","uri":"<secret>","qr":"<secret>"}}},
+  "2fa setup token": {"status":403,"body":{"error":"Only a signed-in browser session can set up two-factor authentication.","code":403,"reason":"browser_session_required"}},
   "devices empty": {"status":200,"body":{"data":[]}},
   "device token": {"status":403,"body":{"error":"A signed-in device can only be added from a sign-in.","code":403,"reason":"session_required"}},
   "device token invalid": {"status":403,"body":{"error":"A signed-in device can only be added from a sign-in.","code":403,"reason":"session_required"}},

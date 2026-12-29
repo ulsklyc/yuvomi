@@ -28,7 +28,7 @@ import {
   completeHomeAssistantLogin,
   HOMEASSISTANT_PROVIDER_KEY,
 } from '../../services/homeassistant-auth.js';
-import { sendNotAuthenticated } from '../../middleware/require-admin.js';
+import { requireAppointForAdmin, sendNotAuthenticated } from '../../middleware/require-admin.js';
 import { gateRefusalNow, RefusedNowError } from '../../middleware/gate-now.js';
 import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -237,7 +237,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * Löst die Verknüpfung des eigenen Kontos (#832).
    * Response: { ok: true }
    */
-  targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+  targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, requireAppointForAdmin, validateRequest(), (req: any, res: any) => {
     const result = unlinkOidcAccount(db.get(), req.authUserId, {
       userAgent: req.get('User-Agent'), fingerprint: req.get('X-Push-Subscription-Fingerprint'),
       exceptSid: req.sessionID,

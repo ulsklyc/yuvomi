@@ -25,7 +25,7 @@ import {
   moduleAccessVerdict,
   requestAsOfNow,
 } from '../authorize/index.ts';
-import { isAdminRequest, refuseAdmin, sendNotAuthenticated } from './require-admin.js';
+import { isAdminRequest, mayAppoint, refuseAdmin, refuseAppoint, sendNotAuthenticated } from './require-admin.js';
 
 /**
  * The module gate's refusal for a verdict, or null when it lets through.
@@ -100,4 +100,30 @@ export function gateRefusalNow(database, req, { admin = false } = {}) {
 export function assertGatesNow(database, req, options) {
   const respond = gateRefusalNow(database, req, options);
   if (respond) throw new RefusedNowError(respond);
+}
+
+/**
+ * Does this write to an account need a browser sign-in (`appoint` in
+ * server/authorize/modules.ts), and does the request lack it? `null` if it may
+ * go on, else the answer.
+ *
+ * Asked in the transaction of the write, with the role the account has THERE:
+ * the account can become an administrator while a password is hashed. The caller
+ * says what really changes - a field sent back unchanged is no change:
+ *   - `becomesAdmin`: the write leaves the account with the admin role;
+ *   - `signInChanges`: password, SSO only, SSO binding or an email address (reset
+ *     links and the SSO match go by it) differ from what is stored.
+ * An administrator whose role the same request takes away still counts as one.
+ * @param {any} database
+ * @param {any} req
+ * @param {{ userId?: number | null, becomesAdmin?: boolean, signInChanges?: boolean }} change
+ *   `userId` is null for an account that does not exist yet
+ * @returns {((res: any) => unknown) | null}
+ */
+export function appointRefusalNow(database, req, { userId = null, becomesAdmin = false, signInChanges = false }) {
+  const isAdmin = userId != null
+    && database.prepare('SELECT role FROM users WHERE id = ?').get(userId)?.role === 'admin';
+  const appoints = isAdmin ? signInChanges : becomesAdmin;
+  if (!appoints || mayAppoint(req)) return null;
+  return (res) => refuseAppoint(req, res);
 }

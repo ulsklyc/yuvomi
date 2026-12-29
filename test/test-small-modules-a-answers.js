@@ -46,6 +46,7 @@ import zlib from 'node:zlib';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { buildRouter: buildNotificationsRouter } = await import('../server/routes/notifications.js');
 const { default: modulesRouter } = await import('../server/routes/modules.js');
@@ -164,6 +165,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.session = { userId: id, role: req.authRole };
   const scopes = req.get('x-scopes');
   if (scopes) req.authScopes = JSON.parse(scopes);
+  resolveRequestModuleAccess(dbmod.get(), req);
   next();
 });
 // The order of server/index.js.

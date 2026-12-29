@@ -1593,7 +1593,7 @@ A backup carries the encryption of the installation that wrote it, so a new inst
 Instead, restore with the old installation's key as the **backup key**:
 
 - **Settings → Household → Backup and restore:** upload the file. When it does not open with this installation's key, the dialog asks for the backup key - enter the old installation's `DB_ENCRYPTION_KEY` and restore again.
-- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL.
+- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL. The request needs a signed-in browser session with its CSRF token; an API token gets 403 with reason `browser_session_required`. For a script, use the CLI.
 - **CLI:** pass the key on stdin, never as an argument (it would show up in the process list):
 
   ```bash

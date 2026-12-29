@@ -3242,6 +3242,7 @@ describe('Contacts API - Multi-Value Fields', () => {
 });
 
 describe('pruneRemovedContacts: server-side contact deletions', () => {
+  /** @type {any} */
   let db;
   const ABOOK = 'https://dav.example.com/abook/';
 
@@ -3256,7 +3257,8 @@ describe('pruneRemovedContacts: server-side contact deletions', () => {
         carddav_account_id      INTEGER,
         carddav_uid             TEXT,
         carddav_addressbook_url TEXT,
-        carddav_origin          TEXT CHECK (carddav_origin IN ('remote', 'merged'))
+        carddav_origin          TEXT CHECK (carddav_origin IN ('remote', 'merged')),
+        family_user_id          INTEGER
       );
     `);
   }
@@ -3279,6 +3281,25 @@ describe('pruneRemovedContacts: server-side contact deletions', () => {
 
     assert.deepStrictEqual(result, { deleted: 1, decoupled: 0 });
     assert.deepStrictEqual(names(), ['Bleibt']);
+  });
+
+  it('keeps the contact of an account and only decouples it, an unlinked one goes', () => {
+    setup();
+    addContact('Bleibt', 'uid-1', 'remote');
+    addContact('Mitglied', 'uid-2', 'remote');
+    addContact('Ohne Konto', 'uid-3', 'remote');
+    db.prepare("UPDATE contacts SET family_user_id = 7 WHERE carddav_uid = 'uid-2'").run();
+
+    const result = pruneRemovedContacts(db, 1, ABOOK, new Set(['uid-1']));
+
+    assert.deepStrictEqual(result, { deleted: 1, decoupled: 1 });
+    assert.deepStrictEqual(names(), ['Bleibt', 'Mitglied']);
+    assert.deepStrictEqual({ ...db.prepare(`
+      SELECT family_user_id, carddav_account_id, carddav_uid, carddav_addressbook_url, carddav_origin
+      FROM contacts WHERE name = 'Mitglied'
+    `).get() }, {
+      family_user_id: 7, carddav_account_id: null, carddav_uid: null, carddav_addressbook_url: null, carddav_origin: null,
+    });
   });
 
   it('only decouples an adopted contact instead of deleting it (no data loss)', () => {
