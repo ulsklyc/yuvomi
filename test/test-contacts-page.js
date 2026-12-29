@@ -248,6 +248,21 @@ test('Auswahlmodus: das Menue tritt ab und bekommt beim Verlassen den Fokus - er
   });
 });
 
+test('Auswahlmodus: Loeschen nennt die Zahl, sieht anders aus als sein Nachbar und fragt vorher', async () => {
+  await withContacts({ width: 390, split: false }, async ({ container, doc, tap, asked }) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="bulk-pill-layer"></div>');
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    await tap('.select-circle:not([disabled])');
+    const layer = at(doc.body, '#bulk-pill-layer');
+    const remove = at(layer, '.list-bulkbar__action--danger');
+    assert.equal(at(remove, '.list-bulkbar__action-count').textContent, '1');
+    remove.click();
+    assert.ok(at(layer, '.list-bulkbar').classList.contains('list-bulkbar--confirming'));
+    assert.equal(at(layer, '.list-bulkbar__subject').textContent, 'contacts.bulkDeleteConfirm{"count":1}');
+    assert.deepEqual(asked.filter((/** @type {string} */ path) => path.startsWith('DELETE')), [], 'geloescht ist noch nichts');
+  });
+});
+
 test('Loeschen: der Kontakt eines Ehemaligen bietet es ueberall an, der eines aktiven Mitglieds nirgends (#3402)', async () => {
   const contacts = [
     contactRow({ id: 1, name: 'Aktiv', category: 'family', family_user_id: 11, family_active: 1 }),

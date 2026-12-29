@@ -21,6 +21,7 @@ import { stage } from './overview-harness/stage.js';
 import { mountKitchenSearchTrailing, renderKitchenTabsBar } from '../public/utils/kitchen-tabs.ts';
 import { ingredientRowHTML } from '../public/utils/ingredient-row.ts';
 import { swapPage } from '../public/utils/view-transition.ts';
+import { todayKey } from '../public/shared/date.ts';
 
 const KITCHEN = ['meals', 'pantry', 'recipes', 'shopping'];
 const ALL = await masters(() => true);
@@ -238,7 +239,7 @@ const LANE = { '/meals': [16, 80], '/recipes': [96, 60], '/shopping': [156, 90],
 /**
  * Die Kuechen-Leiste auf einer Buehne mit Lage und Beobachtern, die der Fall selbst ausloest.
  * @param {{ width?: number }} options
- * @param {(k: { doc: any, port: any, tapped: string[], observers: any[], sizes: any[], show: (route: string, from?: string | null) => Promise<any>, pillAt: () => string }) => unknown} fn
+ * @param {(k: { doc: any, port: any, tapped: string[], asked: string[], observers: any[], sizes: any[], show: (route: string, from?: string | null) => Promise<any>, pillAt: () => string }) => unknown} fn
  */
 async function withKitchen({ width = 390 }, fn) {
   /** @type {any[]} */
@@ -255,16 +256,18 @@ async function withKitchen({ width = 390 }, fn) {
   };
   /** @type {string[]} */
   const tapped = [];
+  /** @type {string[]} */
+  const asked = [];
   const s = stage({ width, media: { pointer: 'coarse', hover: 'none' },
     rect: (el) => (LANE[el.dataset?.tabId] ? { left: LANE[el.dataset.tabId][0], top: 0, width: LANE[el.dataset.tabId][1], height: 48 } : null),
     // Eine angenommene Navigation, deren Seite noch laedt.
     yuvomi: { navigate: (/** @type {string} */ route) => { tapped.push(route); return new Promise(() => {}); } },
-    globals: { MutationObserver: observer(observers), ResizeObserver: observer(sizes), __apiStub: { get: async () => ({ data: { shopping: { open: 4 } } }) } } });
+    globals: { MutationObserver: observer(observers), ResizeObserver: observer(sizes), __apiStub: { get: async (/** @type {string} */ path) => { asked.push(path); return { data: { shopping: { open: 4 }, pantry: { attention: 2 } } }; } } } });
   for (const [name, side] of /** @type {const} */ ([['offsetLeft', 'left'], ['offsetTop', 'top']])) Object.defineProperty(FakeElement.prototype, name, { configurable: true, get() { return this.getBoundingClientRect()[side]; } });
   try {
     s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"></main>');
     const port = /** @type {any} */ (s.doc.querySelector('#main-content'));
-    await fn({ doc: s.doc, port, tapped, observers, sizes,
+    await fn({ doc: s.doc, port, tapped, asked, observers, sizes,
       async show(route, from = null) {
         let bar;
         await swapPage(() => {
@@ -303,6 +306,22 @@ test('Kueche D1: Auswahl, Zahlen und Kapsel wechseln erst mit dem Inhalt - nicht
     for (const o of observers) o.fire(bar);
     assert.deepEqual(doc.animations, [], 'im Tausch gleitet die Kapsel noch - sie stuende erst nach dem Inhalt am Ziel');
     assert.equal(port.querySelectorAll('.seg-indicator').length, 1, 'eine Kapsel, nie mehr');
+  });
+});
+
+test('Kueche: die Zahl ersetzt nie den Namen des Reiters, zaehlt nur Offenes und fragt mit dem Tag des Haushalts', async () => {
+  await withKitchen({}, async ({ asked, show }) => {
+    const bar = await show('/meals');
+    const tab = (/** @type {string} */ route) => one(bar, `[data-tab-id="${route}"]`);
+    const badge = (/** @type {string} */ route) => one(tab(route), '.sub-tab__badge');
+    for (let i = 0; i < 100 && !badge('/pantry').textContent; i += 1) await new Promise((r) => { setTimeout(r, 10); });
+    assert.equal(asked[0], `/kitchen/summary?today=${todayKey()}`, 'der Server rechnet sonst in UTC');
+    for (const [route, name, state] of [['/shopping', 'nav.shopping', 'nav.shoppingOpen{"count":4}'], ['/pantry', 'nav.pantry', 'nav.pantryAttention{"count":2}']]) {
+      assert.equal(tab(route).getAttribute('aria-label'), `${name}: ${state}`);
+      assert.equal(badge(route).getAttribute('aria-hidden'), 'true', 'der Name nennt sie schon');
+    }
+    // Rezepte und Mahlzeiten waeren Bestand oder Abwesenheit, nichts, das wartet.
+    for (const route of ['/meals', '/recipes']) assert.equal(badge(route).textContent, '', route);
   });
 });
 
