@@ -912,6 +912,20 @@ function symptomLogs(start, tage, jeder, wuerfel) {
   return out;
 }
 
+/**
+ * Date.parse liest den 30. Februar als 2. Maerz: der Zyklus davor reicht dann
+ * ueber den Start des naechsten hinaus, der 1. Maerz liegt in zweien. Welcher
+ * gewinnt, sieht die Schmerzkachel nur am laufenden Zyklus, der staerkste
+ * Schmerztag nur an einem abgeschlossenen - deshalb zwei Bestaende.
+ * @param {Wuerfel} w
+ * @param {string[]} danach
+ * @returns {[Periode[], SymptomLog[]]}
+ */
+const ueberschneidend = (w, danach) => [
+  ['2026-01-05', '2026-02-02', '2026-02-30', '2026-03-01', ...danach].map((start_date, i) => ({ id: i, start_date, end_date: null })),
+  [...symptomLogs('2026-01-05', 110, 1, w), { log_date: '2026-03-01', symptoms: SYMPTOM_VALUES.map((key) => ({ key, intensity: 3 })), feelings: ['sad'] }],
+];
+
 /** @type {Record<string, (w: Wuerfel) => [Periode[], SymptomLog[]]>} */
 const BESTAENDE = {
   leer: () => [[], []],
@@ -926,10 +940,8 @@ const BESTAENDE = {
   'zwei Perioden mit demselben Start': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 9, start_date: '2026-02-02', end_date: '2026-02-05' }], symptomLogs('2026-01-05', 80, 1, w)],
   'ungueltige Daten': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 8, start_date: 'kaputt', end_date: null }, { id: 9, start_date: '2026-04-10', end_date: '2026-04-01' }],
     [...symptomLogs('2026-01-05', 80, 1, w), { log_date: /** @type {any} */ (null), symptoms: [{ key: 'cramps' }] }, { log_date: '2026-02-30', symptoms: [{ key: 'cramps' }] }, { log_date: '2026-01-07', symptoms: 7 }, /** @type {any} */ (null)]],
-  // Date.parse liest den 30. Februar als 2. Maerz: der Zyklus davor reicht dann
-  // ueber den Start des naechsten hinaus, der 1. Maerz liegt in zweien.
-  'ueberschneidende Zyklen': (w) => [['2026-01-05', '2026-02-02', '2026-02-30', '2026-03-01'].map((start_date, i) => ({ id: i, start_date, end_date: null })),
-    [...symptomLogs('2026-01-05', 110, 1, w), { log_date: '2026-03-01', symptoms: SYMPTOM_VALUES.map((key) => ({ key, intensity: 3 })), feelings: ['sad'] }]],
+  'ueberschneidende Zyklen, der juengere laeuft noch': (w) => ueberschneidend(w, []),
+  'ueberschneidende Zyklen': (w) => ueberschneidend(w, ['2026-03-29']),
   'drei Jahre taeglich': (w) => [periodenMit('2023-05-02', Array.from({ length: 38 }, () => 25 + w(8))), symptomLogs('2023-05-02', 1096, 1, w)],
 };
 
