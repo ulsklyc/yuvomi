@@ -338,9 +338,49 @@ test('mit einer Album-Id liest /photos die Zeitleiste des Albums, nicht die auf 
     const ids = r.body.data.photos.map((/** @type {any} */ p) => p.id).sort();
     assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the non-image entry is left out, not just the broken id check');
     const photo = (/** @type {string} */ id) => r.body.data.photos.find((/** @type {any} */ p) => p.id === id);
-    assert.deepEqual(photo(IMAGE_A), { id: IMAGE_A, takenAt: '2026-02-01T05:00:00.000Z', city: 'Pune', country: 'India' },
+    assert.deepEqual(photo(IMAGE_A), { id: IMAGE_A, takenAt: '2026-02-01T05:00:00.000Z', takenOn: '2026-02-01', city: 'Pune', country: 'India' },
       'the clock time of the place, like localDateTime of the library search');
     assert.deepEqual([photo(IMAGE_B).city, photo(IMAGE_B).country], [null, null]);
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('the library search names the day at the place of the photo, and none where Immich only gives UTC (#4117)', async () => {
+  const immich = await fakeImmich((res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify([
+      { id: IMAGE_A, localDateTime: '2026-01-31T23:30:00.000Z', fileCreatedAt: '2026-01-31T22:30:00.000Z' },
+      { id: IMAGE_B, fileCreatedAt: '2026-01-31T23:30:00.000Z' },
+      { id: NOT_AN_IMAGE, localDateTime: 'yesterday' },
+    ]));
+  });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret' })).status, 200);
+    const { photos } = (await call('GET', '/photos')).body.data;
+    assert.deepEqual(photos.map((/** @type {any} */ p) => [p.takenAt, p.takenOn]), [
+      ['2026-01-31T23:30:00.000Z', '2026-01-31'],
+      ['2026-01-31T23:30:00.000Z', null],
+      ['yesterday', null],
+    ]);
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('a month without offsets names no day: its times are UTC (#4117)', async () => {
+  const immich = await fakeImmich((res, req) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify((req.url ?? '').startsWith('/api/timeline/buckets')
+      ? [{ timeBucket: TIME_BUCKET, count: 1 }]
+      : { id: [IMAGE_A], isImage: [true], fileCreatedAt: ['2026-01-31T23:30:00.000'] }));
+  });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    const [photo] = (await call('GET', '/photos')).body.data.photos;
+    assert.deepEqual([photo.takenAt, photo.takenOn], ['2026-01-31T23:30:00.000Z', null]);
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();

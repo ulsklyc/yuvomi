@@ -18,7 +18,7 @@ import {
   providerConnectionStatus, redrawSheet, savesAtOnce, statusLine, syncButton, type ApiError, type User,
 } from './common.ts';
 
-type GoogleStatus = {
+export type GoogleStatus = {
   configured?: boolean;
   connected?: boolean;
   needsReauth?: boolean;
@@ -56,7 +56,8 @@ function googleFailed(err: unknown) {
   showToast((err as ApiError)?.data?.reason === GOOGLE_REAUTH_REASON ? t('settings.outlookReauthRequired') : errorSentence(err), 'danger');
 }
 
-export function googleProvider(status: GoogleStatus | null | undefined, user: User): HTMLElement {
+/** @param onRefused told once the card stands in its refused state, for the notice at the top of the sheet (#4115). */
+export function googleProvider(status: GoogleStatus | null | undefined, user: User, onRefused: (status: GoogleStatus) => void): HTMLElement {
   const admin = isAdmin(user);
   // Google hat das Token abgelehnt (#2019): derselbe Text wie bei Outlook statt
   // "Verbunden", denn ohne neues OAuth synchronisiert hier nichts mehr.
@@ -74,7 +75,11 @@ export function googleProvider(status: GoogleStatus | null | undefined, user: Us
     // Nur wenn die Karte wirklich neu steht: sonst zeigt der Aufrufer den
     // ursprünglichen Fehler, statt still auf einer veralteten Karte zu bleiben.
     if (!fresh?.needsReauth) return false;
-    card.replaceWith(googleProvider(fresh, user));
+    // Two requests can be refused at once; the second finds the card already replaced.
+    if (card.parentNode) {
+      card.replaceWith(googleProvider(fresh, user, onRefused));
+      onRefused(fresh);
+    }
     return true;
   };
   const googleCall: GoogleCall = async (request) => {
