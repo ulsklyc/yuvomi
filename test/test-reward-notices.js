@@ -174,6 +174,58 @@ test('einmal: gleichzeitige Entscheidungen und dieselbe nach "Rueckgaengig"', as
   assert.deepEqual(pushed.map((n) => n.payload.body), ['emma: Deine Auszahlung wurde abgelehnt.']);
 });
 
+// #4131: both notices carry one tag, and a browser replaces a standing one silently without `renotify`.
+test('a changed outcome alerts again, the first one does not ask for it', async () => {
+  const row = await request(emma.call);
+  reset();
+  await decide(admin, row.id, 'fulfill');
+  await decide(admin, row.id, 'reopen');
+  await decide(admin, row.id, 'reject');
+  assert.deepEqual(pushed.map((n) => [n.payload.tag, n.payload.renotify]), [
+    [`reward-decision-${row.id}`, undefined],
+    [`reward-decision-${row.id}`, true],
+  ]);
+});
+
+/** Holds back every push until `release()`; `sent` are the bodies in the order in which they started. */
+function slowPush() {
+  /** @type {string[]} */
+  const sent = [];
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  pushService.sendPushToUser = async (/** @type {any} */ _db, /** @type {number} */ _userId, /** @type {any} */ payload) => { sent.push(payload.body); await gate; return 1; };
+  return { sent, release };
+}
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const APPROVED = 'emma: Deine Auszahlung wurde freigegeben.';
+const REJECTED = 'emma: Deine Auszahlung wurde abgelehnt.';
+
+for (const { after, expected } of [
+  { after: ['reopen', 'reject'], expected: [APPROVED, REJECTED] },
+  { after: ['reopen', 'reject', 'reopen', 'fulfill'], expected: [APPROVED] },
+  { after: ['reopen', 'reject', 'reopen'], expected: [APPROVED] },
+]) {
+  test(`while "approved" is still being sent, ${after.join(' and ')}: the last notice is the outcome that stands`, async () => {
+    const row = await request(emma.call);
+    const { sent, release } = slowPush();
+    try {
+      for (const action of ['fulfill', ...after]) {
+        const res = await admin('PATCH', `/rewards/redemptions/${row.id}`, { action });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        await tick();
+      }
+      assert.deepEqual(sent, [APPROVED], 'nothing overtakes the first send');
+    } finally {
+      release();
+    }
+    await settle();
+    await tick();
+    await settle();
+    assert.deepEqual(sent, expected);
+  });
+}
+
 test('ein Kind ohne Zugriff auf das Modul bekommt nichts', async () => {
   const row = await request(admin, { kind: 'deposit', amount: '2.00', user_id: leo.id });
   const denied = await admin('PUT', `/permissions/user/${leo.id}`, { modules: { rewards: 'none' } });

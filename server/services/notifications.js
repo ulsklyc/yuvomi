@@ -926,7 +926,7 @@ export async function processDueNotifications(activeDb, {
  *
  * @param {any} activeDb
  * @param {number} userId
- * @param {{ module: string, payload: Record<string, string> }} message
+ * @param {{ module: string, payload: Record<string, string | boolean> }} message
  */
 export async function sendPersonalNotice(activeDb, userId, { module, payload }) {
   if (householdDisabledModules(activeDb).has(module)) return;
