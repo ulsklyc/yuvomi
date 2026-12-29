@@ -13,6 +13,7 @@
  * Darstellung von `.split-view__detail`); `resize()` schaltet sie um und meldet
  * es dem ResizeObserver des Bausteins. `opened` sammelt, was openModal() bekam,
  * `sheets` jede Leseansicht (openDetailView, mit `pane` in der Spalte),
+ * `updates` ihre nachgetragenen Zeilen,
  * `fieldErrors` jede Meldung am Feld, `toasts` jeden Toast, `faded` jede Leiste
  * mit Scroll-Fade. Ein Modal mit `content` (das Filterblatt) steht sofort als
  * `#shared-modal-overlay .modal-panel` am Dokument; einen Dialog mit `mount`
@@ -160,6 +161,8 @@ export async function renderContacts({
   const opened = [];
   /** @type {any[]} */
   const sheets = [];
+  /** @type {any[][]} */
+  const updates = [];
   /** @type {Array<[unknown, string]>} */
   const fieldErrors = [];
   /** @type {Array<[string, string]>} */
@@ -180,6 +183,7 @@ export async function renderContacts({
     },
     __closeModal: () => { s.doc.querySelector('#shared-modal-overlay')?.remove(); return true; },
     __openDetailView: (/** @type {unknown} */ opts) => { sheets.push(opts); },
+    __updateDetailView: (/** @type {any[]} */ sections) => { updates.push(sections); },
     __reportFieldError: (/** @type {unknown} */ el, /** @type {string} */ message) => { fieldErrors.push([el, message]); },
     __scrollFadeStub: (/** @type {unknown} */ el) => { faded.push(el); },
     __undoStub: (/** @type {{ commit: (o: { keepalive?: boolean }) => Promise<void> }} */ opts) => { undos.push(opts); },
@@ -209,7 +213,7 @@ export async function renderContacts({
     return { page, rendering };
   });
   return {
-    container, doc: s.doc, asked, bodies, opened, sheets, fieldErrors, toasts, faded, stage: s, state: pageState,
+    container, doc: s.doc, asked, bodies, opened, sheets, updates, fieldErrors, toasts, faded, stage: s, state: pageState,
     rendering, contacts: page.__test,
     /** Laesst ein gehaltenes GET /contacts antworten. */
     async load() { release(); await settle(40); },

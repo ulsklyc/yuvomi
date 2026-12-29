@@ -746,10 +746,6 @@ textarea.form-input {
 /* Nur am echten Zeiger (R18): auf Touch klebte die Toenung nach dem Tipp an
  * der Zeile. Den Druck quittiert der Press-Baustein in list-row.css. */
 @media (hover: hover) {
-  .tasks-page .task-card:hover {
-    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
-  }
-
   .shopping-page .shopping-item:hover {
     background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
     border-radius: var(--radius-sm);

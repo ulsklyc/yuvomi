@@ -324,6 +324,10 @@ export function mountEmptyState(target: Element | null, opts?: EmptyStateOptions
  *      Ursache ohne eigenen Satz. Der Statuscode wandert in die aufklappbaren
  *      Details - fuer den Selbsthoster da, fuer alle anderen kein Raetsel.
  *
+ * DIE AUSNAHME VON 1 UND 2 (#3347): Wer auf das Modul keinen Zugriff hat, sieht
+ * nur diesen Satz. Ein Wiederholen gelingt dort nie, und "HTTP 403" hilft
+ * niemandem - der Weg weiter ist die Navigation, die neben der Karte steht.
+ *
  * Die einzige Stelle der Datei mit `t()`: der Satz zur Ursache und das Wort
  * "Technische Details" gehoeren dem Fehlerzustand, nicht dem Aufrufer.
  *
@@ -346,6 +350,12 @@ export function mountLoadError(target: Element | null, opts: LoadErrorOptions = 
   const box = loadErrorEl(opts);
   target.replaceChildren(box);
   if (window.lucide) window.lucide.createIcons({ el: box });
+  // Ohne Knopf hat die Karte kein Fokusziel. Ging der Fokus mit dem Knopf der
+  // vorigen Karte verloren, bekommt ihn die Seitenwurzel - dasselbe Ziel wie
+  // nach einer Navigation (utils/router-navigate.ts).
+  if (isModuleDenied(opts.error) && (!document.activeElement || document.activeElement === document.body)) {
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }
   return box;
 }
 
@@ -355,6 +365,7 @@ export function mountLoadError(target: Element | null, opts: LoadErrorOptions = 
  * `mountLoadError`.
  */
 export function loadErrorEl({ title, description, error, retryLabel, onRetry, attrs }: LoadErrorOptions = {}): HTMLDivElement {
+  if (isModuleDenied(error)) return emptyStateEl({ variant: 'error', title, description: t('common.errorModuleNoAccess') });
   const detail = errorDetail(error);
   const label = retryLabel || t('common.retry');
   return emptyStateEl({
@@ -578,6 +589,12 @@ function errorDetail(error: unknown): string | null {
   }
   if (error instanceof Error && error.message) return `${error.name}: ${error.message}`;
   return null;
+}
+
+/** Die Absage "kein Zugriff auf dieses Modul": Wiederholen aendert an ihr nichts (#3347). */
+function isModuleDenied(error: unknown): boolean {
+  const err = error as { status?: unknown; data?: { reason?: unknown } | null } | null | undefined;
+  return err?.status === 403 && err.data?.reason === 'module_access_denied';
 }
 
 /**

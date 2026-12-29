@@ -75,6 +75,52 @@ test('loadErrorHTML verdrahtet ueber attrs und lehnt onRetry ab', () => {
   assert.throws(() => loadErrorHTML({ title: 'x', onRetry: () => {} }), TypeError);
 });
 
+// #3347: ein Mitglied ohne Zugriff auf das Modul. Wiederholen aendert daran nichts,
+// und "HTTP 403" ist fuer das Mitglied ein Raetsel.
+const noAccess = () => ({ status: 403, message: 'common.errorModuleNoAccess', data: { error: 'common.errorModuleNoAccess', code: 403, reason: 'module_access_denied' } });
+
+test('#3347: kein Zugriff auf das Modul zeigt nur den Satz - ohne Wiederholen, ohne HTTP 403', () => {
+  for (const html of [mount({ error: noAccess() }), loadErrorHTML({ title: 'x', error: noAccess(), attrs: { 'data-action': 'retry-overview' } })]) {
+    assert.match(html, /role="alert"/);
+    assert.match(html, /<p class="empty-state__description">common\.errorModuleNoAccess<\/p>/);
+    assert.doesNotMatch(html, /<button|common\.retry|retry-overview/, 'ein Wiederholen, das nie gelingen kann');
+    assert.doesNotMatch(html, /<details|HTTP 403/, 'der Statuscode steht noch da');
+  }
+});
+
+test('#3347: jede andere Absage behaelt Wiederholen und Statuscode', () => {
+  for (const error of [{ status: 403, data: { code: 403 } }, { status: 403, data: { reason: 'csrf_invalid' } }, { status: 404, data: { reason: 'module_access_denied' } }]) {
+    const html = mount({ error });
+    assert.match(html, /<button[^>]*empty-state__cta/);
+    assert.match(html, new RegExp(`<pre>HTTP ${error.status}</pre>`));
+  }
+});
+
+test('#3347: faellt der Wiederholen-Knopf mit dem Fokus weg, geht der Fokus in den Seiteninhalt', async () => {
+  await withStage({}, async ({ doc }) => {
+    setOnline(true);
+    const main = /** @type {any} */ (doc.createElement('main'));
+    main.setAttribute('id', 'main-content');
+    main.setAttribute('tabindex', '-1');
+    main.insertAdjacentHTML('beforeend', '<div id="host"></div>');
+    const outside = /** @type {any} */ (doc.createElement('button'));
+    doc.body.append(main, outside);
+    const host = main.querySelector('#host');
+    /** @type {(error: any) => unknown} */
+    const draw = (error) => mountLoadError(host, { title: 'x', error, onRetry: () => draw(noAccess()) });
+    draw({ status: 500 });
+    const retry = host.querySelector('.empty-state__cta');
+    retry.focus();
+    retry.click();
+    assert.equal(host.querySelector('.empty-state__cta'), null);
+    assert.equal(doc.activeElement, main, 'der Fokus haengt im Leeren');
+
+    outside.focus();
+    draw(noAccess());
+    assert.equal(doc.activeElement, outside, 'ein Fokus ausserhalb der Karte bleibt, wo er ist');
+  });
+});
+
 // Kein Toast zusaetzlich zum Fehlerzustand: die Stellen, die bis R19 beides
 // taten. Am Quelltext, weil die Seiten im Node-Test nicht laufen - der Lauf im
 // Browser steht im Handoff der Runde.
