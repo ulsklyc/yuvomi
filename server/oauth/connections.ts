@@ -9,9 +9,10 @@
  *
  * ONLY WHAT CAN STILL ACT (`openConnections()`, for the list, the count and the
  * question whether a person has one): not ended, not over (365 days, or 90
- * without use), and with a code or token that can be used. A consent whose app
- * never fetched its token has none of these after a minute. Ending by id reaches
- * every row that was not ended before.
+ * without use), and with a code or token that can be used. NOT LISTED THEREFORE:
+ * a consent whose way back to the app was not opened yet has no code so far, and
+ * one whose app never fetched its token has none that works after a minute.
+ * Ending reaches these rows all the same: by id, and all of them at once.
  *
  * Dependencies: revoke.ts, lifetimes.ts, clients.ts, access.ts, requests.ts,
  * services/household-members.js, server/authorize/; never server/db.js

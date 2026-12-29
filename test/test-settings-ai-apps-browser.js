@@ -119,7 +119,9 @@ test('disconnecting asks, takes the row away and moves the focus on', async () =
   await openPersonal();
   sheet.answer('DELETE /oauth/connections/11', { data: { id: 11 } });
   await press('[data-ai-disconnect="11"]');
-  assert.ok((await hands.answered(false)).includes(HOSTILE), 'the question names the app');
+  const question = await hands.answered(false);
+  assert.ok(question.includes(HOSTILE), 'the question names the app');
+  assert.ok(question.includes(`claude.example - ${await text('disconnectDetail')}`), `and where it comes from: ${question}`);
   assert.deepEqual(sheet.takeWrites(), []);
   await press('[data-ai-disconnect="11"]');
   await hands.answered(true);
@@ -130,7 +132,7 @@ test('disconnecting asks, takes the row away and moves the focus on', async () =
   // Ended on another device meanwhile: what was asked for is true.
   sheet.answer('DELETE /oauth/connections/12', refusal('ai_connection_not_found', 404), 404);
   await press('[data-ai-disconnect="12"]');
-  await hands.answered(true);
+  assert.ok((await hands.answered(true)).includes(`${await text('registeredByHand')} · hand.example - `));
   await sheet.says('#ai-apps-own', await text('ownEmpty'));
   assert.equal(await focused(), 'ai-apps-own-title');
 });
@@ -142,6 +144,21 @@ test('a connection that could not be ended stays and says so', async () => {
   await hands.answered(true);
   await hands.failedToast();
   assert.equal((await sheet.see('[data-ai-disconnect="11"]'))?.disabled, false);
+
+  // A 404 that does not speak of the connection ended nothing.
+  sheet.answer('DELETE /oauth/connections/11', refusal(undefined, 404), 404);
+  await press('[data-ai-disconnect="11"]');
+  await hands.answered(true);
+  await hands.failedToast();
+  assert.equal((await sheet.see('[data-ai-disconnect="11"]'))?.disabled, false);
+});
+
+test('every disconnect button says where its app comes from', async () => {
+  await openPersonal({}, { role: 'admin' });
+  const label = async (/** @type {number} */ id) => (await sheet.see(`[data-ai-disconnect="${id}"]`))?.attrs['aria-label'];
+  assert.equal(await label(11), `${await text('disconnectNamed', { app: HOSTILE })} (claude.example)`);
+  assert.equal(await label(12), `${await text('disconnectNamed', { app: 'By hand' })} (${await text('registeredByHand')} · hand.example)`);
+  assert.equal(await label(21), `${await text('disconnectNamedOther', { app: 'ChatGPT', name: 'Omar' })} (chatgpt.example)`);
 });
 
 test('a paused household says so without the reason, and ending still works', async () => {
@@ -170,10 +187,9 @@ test('the household list names person and app; only an administrator can end the
 
   await openPersonal({}, { role: 'admin' });
   assert.equal((await sheet.see('#ai-apps-permissions-link'))?.attrs.href, '/settings/admin/permissions');
-  assert.equal((await sheet.see('[data-ai-disconnect="21"]'))?.attrs['aria-label'], await text('disconnectNamedOther', { app: 'ChatGPT', name: 'Omar' }));
   sheet.answer('DELETE /oauth/connections/21', { data: { id: 21 } });
   await press('[data-ai-disconnect="21"]');
-  await hands.answered(true);
+  assert.ok((await hands.answered(true)).includes('chatgpt.example · Omar - '), 'the question names the person');
   await sheet.until('the list is gone', () => !document.querySelector('#ai-apps-others'));
   assert.equal(await focused(), 'ai-apps-own-title');
 });
@@ -262,6 +278,55 @@ test('without waiting connections there is no question, and a switch that was no
   assert.equal(await sheet.see('dialog[open]'), null);
 });
 
+test('a list that cannot be read does not undo the switch, and can be asked for again', async () => {
+  await openAdmin({ status: { enabled: false } });
+  hands.savesAs();
+  sheet.answer('GET /oauth/clients', refusal(), 500);
+  await press('#ai-apps-switch');
+  await sheet.until('the card says so', () => document.querySelector('#ai-apps-registered .settings-retry-state'));
+  assert.deepEqual(await hands.saved(), { ai_connect_enabled: true });
+  assert.equal((await sheet.see('#ai-apps-switch'))?.checked, true);
+  assert.deepEqual((await sheet.takeToasts()).filter(([type]) => type === 'danger'), [], 'the switch did not fail');
+  assert.ok(!(await sheet.see('#ai-apps-registered'))?.text.includes(await text('clientsOff')));
+
+  const again = '#ai-apps-registered .settings-retry-state__button';
+  await press(again);
+  await sheet.until('the way back has the focus again', (sel) => document.activeElement === document.querySelector(sel), again);
+  sheet.answer('GET /oauth/clients', { data: [CLIENT] });
+  await press(again);
+  await sheet.until('the list stands', () => document.querySelector('#ai-apps-clients-list [data-ai-app="1"]'));
+  assert.equal(await sheet.see(again), null);
+  assert.equal(await focused(), 'ai-apps-clients-title');
+});
+
+test('revoking: gone before counts as done, a switch turned off elsewhere does not', async () => {
+  await openAdmin({ clients: [CLIENT, { ...CLIENT, id: 2, client_id: 'client-2', name: 'Second' }], status: { active_connections: 2 } });
+  sheet.answer('DELETE /oauth/clients/2', refusal('ai_client_not_found', 404), 404);
+  await press('[data-ai-revoke="2"]');
+  await hands.answered(true);
+  assert.deepEqual(await sheet.toast(), ['success', await text('clientRevokeDone', { app: 'Second' })]);
+  await sheet.until('it stands apart', () => document.querySelector('#ai-apps-clients-revoked [data-ai-app="2"]'));
+
+  // Any other failure keeps the row and the button.
+  sheet.answer('DELETE /oauth/clients/1', refusal(), 500);
+  await press('[data-ai-revoke="1"]');
+  await hands.answered(true);
+  await hands.failedToast();
+  await hands.usable('[data-ai-revoke="1"]');
+  await sheet.until('the button has the focus again', () => /** @type {HTMLElement | null} */ (document.activeElement)?.dataset.aiRevoke === '1');
+
+  sheet.answer('DELETE /oauth/clients/1', refusal(undefined, 404), 404);
+  sheet.answer('GET /oauth/status', { data: { enabled: false, blocked_reason: null, active_connections: 2 } });
+  await press('[data-ai-revoke="1"]');
+  await hands.answered(true);
+  await hands.failedToast();
+  await sheet.until('the switch says off', () => /** @type {any} */ (document.querySelector('#ai-apps-switch')).checked === false);
+  assert.equal((await sheet.see('#ai-apps-count'))?.text, await text('waiting', { count: 2 }));
+  assert.ok((await sheet.see('#ai-apps-registered'))?.text.includes(await text('clientsOff')));
+  assert.equal(await sheet.see('#ai-apps-clients-revoked'), null);
+  await sheet.until('the focus stays in the card', () => document.activeElement?.id === 'ai-apps-clients-title');
+});
+
 test('an unsuitable BASE_URL is named, and the switch asks nothing', async () => {
   for (const [reason, key] of [['base_url_missing', 'blockedMissing'], ['base_url_not_https', 'blockedHttp'], ['base_url_not_origin', 'blockedOrigin']]) {
     await openAdmin({ status: { enabled: false, blocked_reason: reason, active_connections: 1 } });
@@ -324,6 +389,15 @@ test('an app is registered once, its secret shown once', async () => {
   assert.equal(await focused(), 'ai-apps-client-id');
   assert.deepEqual([(await sheet.see('#ai-apps-client-name'))?.value, (await texts('#ai-apps-clients-list .settings-member__name'))], ['', ['My app']]);
   assert.equal(await sheet.page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes('made-up-secret')), false);
+
+  // A second app that could not be registered leaves the secret of the first.
+  sheet.answer('POST /oauth/clients', refusal(), 500);
+  await sheet.fill('#ai-apps-client-name', 'Second');
+  await sheet.fill('#ai-apps-client-redirects', 'https://app.example/cb');
+  await sheet.submit('#ai-apps-client-form');
+  await sheet.until('the form says it', () => !/** @type {any} */ (document.querySelector('#ai-apps-client-error')).hidden);
+  assert.equal((await sheet.see('#ai-apps-client-secret'))?.value, 'made-up-secret');
+  sheet.takeWrites();
 
   // Left and opened again: the secret is gone.
   await openAdmin({ clients: [CLIENT] });

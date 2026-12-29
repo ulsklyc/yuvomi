@@ -12,10 +12,11 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { beginModalOpen, confirmModal } from '/components/modal/index.ts';
 import { appRowTemplate, copyFieldTemplate, focusAfterRow, refreshAiAppsVisible, wireCopyFields } from '/settings/ai-apps.ts';
-import { settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
+import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { savePreferences } from '/settings/preferences-cache.ts';
 import { dateText } from '/utils/date-format.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -28,6 +29,8 @@ type Status = { enabled: boolean; blocked_reason: string | null; active_connecti
 type Client = {
   id: number; client_id: string; name: string; redirect_uris: string[]; auth_method: string; created_at: string; revoked_at: string | null;
 };
+/** 'off': behind the switch, the server has no list. 'failed': there is one, but it could not be read. */
+type ClientList = Client[] | 'off' | 'failed';
 type Created = { id: number; client_id: string; client_secret: string | null };
 
 const BLOCKED: Record<string, string> = {
@@ -111,11 +114,12 @@ const createdOutput = (created: Created): Markup => html`
       <p class="form-hint" id="ai-apps-client-secret-hint">${t('settings.aiApps.clientSecretHint')}</p></div>` : nothing}
   </div>`;
 
-const clientsCard = (clients: Client[] | null): Markup => html`
+const clientsCard = (clients: ClientList, retry: () => Promise<void>): Markup => html`
   <div class="settings-card">
     <h3 class="settings-card__title" id="ai-apps-clients-title">${t('settings.aiApps.clientsTitle')}</h3>
-    <p class="settings-card-description">${t(clients ? 'settings.aiApps.clientsHint' : 'settings.aiApps.clientsOff')}</p>
-    ${clients ? html`
+    <p class="settings-card-description">${t(clients === 'off' ? 'settings.aiApps.clientsOff' : 'settings.aiApps.clientsHint')}</p>
+    ${clients === 'failed' ? createRetryState({ message: t('settings.loadError'), onRetry: retry }) : nothing}
+    ${Array.isArray(clients) ? html`
       <div id="ai-apps-clients">${clientLists(clients)}</div>
       <form id="ai-apps-client-form" class="settings-form" autocomplete="off" novalidate>
         <div class="row-carrier settings-group">
@@ -148,10 +152,18 @@ const clientsCard = (clients: Client[] | null): Markup => html`
   </div>`;
 
 const readStatus = async (): Promise<Status> => (await api.get('/oauth/status')).data;
-/** Behind the switch: while AI apps cannot connect here, the server has no list. */
-const readClients = async (status: Status): Promise<Client[] | null> => (works(status) ? (await api.get('/oauth/clients')).data : null);
+const readClients = async (status: Status): Promise<ClientList> => {
+  if (!works(status)) return 'off';
+  try {
+    return (await api.get('/oauth/clients')).data;
+  } catch {
+    return 'failed';
+  }
+};
 
-function wireClients(host: HTMLElement, clients: Client[], refreshCount: () => Promise<void>) {
+/** Wires the card; the answer draws a newly read list and leaves the form and a shown secret alone. */
+function wireClients(host: HTMLElement, list: Client[], refreshCount: () => Promise<void>, reload: () => Promise<void>): (next: Client[]) => void {
+  let clients = list;
   const form = host.querySelector<HTMLFormElement>('#ai-apps-client-form')!;
   const listHost = host.querySelector<HTMLElement>('#ai-apps-clients')!;
   const output = host.querySelector<HTMLElement>('#ai-apps-client-output')!;
@@ -171,12 +183,12 @@ function wireClients(host: HTMLElement, clients: Client[], refreshCount: () => P
       reportFieldError(redirects, t('settings.aiApps.clientRedirectsInvalid'));
       return;
     }
-    output.replaceChildren();
     submit.disabled = true;
     const body = { name: name.value.trim(), redirect_uris: lines, auth_method: auth.value };
     try {
       const { data: created } = await api.post('/oauth/clients', body) as { data: Created };
       if (!form.isConnected) return;
+      // Only now: a request that failed leaves the secret of the app before it standing.
       clients.unshift({ ...body, id: created.id, client_id: created.client_id, created_at: new Date().toISOString(), revoked_at: null });
       draw(listHost, clientLists(clients));
       form.reset();
@@ -206,9 +218,17 @@ function wireClients(host: HTMLElement, clients: Client[], refreshCount: () => P
     try {
       await api.delete(`/oauth/clients/${client.id}`);
     } catch (err) {
-      if ((err as { status?: number } | null)?.status !== 404) {
+      // Revoked somewhere else meanwhile: that is what was asked for. Any other 404 is the switch,
+      // turned off elsewhere: nothing was revoked, and the sheet has to say how things stand.
+      if ((err as { data?: { reason?: string } } | null)?.data?.reason !== 'ai_client_not_found') {
         button.disabled = false;
         showToast(errorSentence(err), 'danger');
+        await reload();
+        // The card went off and took the button along: its heading is the nearest place left.
+        if (host.isConnected && document.activeElement === document.body && !host.querySelector(`[data-ai-revoke="${client.id}"]`)) {
+          focusAfterRow(null, 0, host.querySelector<HTMLElement>('#ai-apps-clients-title'));
+        }
+        refocusAfterRender();
         return;
       }
     }
@@ -221,73 +241,111 @@ function wireClients(host: HTMLElement, clients: Client[], refreshCount: () => P
     draw(listHost, clientLists(clients));
     focusAfterRow(listHost.querySelector('#ai-apps-clients-list'), at, host.querySelector<HTMLElement>('#ai-apps-clients-title'));
   });
+
+  return (next) => {
+    clients = next;
+    draw(listHost, clientLists(clients));
+  };
 }
 
 export async function render(container: HTMLElement) {
   let status = await readStatus();
-  const clients = await readClients(status);
-  draw(container, html`<div id="ai-apps-household">${household(status)}</div><section class="settings-section" id="ai-apps-registered"></section>`);
+  const first = await readClients(status);
+  draw(container, html`<div id="ai-apps-household"></div><section class="settings-section" id="ai-apps-registered"></section>`);
   wireCopyFields(container, {
     'ai-apps-client-id': { toast: 'settings.aiApps.copied', label: 'settings.aiApps.clientId' },
     'ai-apps-client-secret': { toast: 'settings.aiApps.copied', label: 'settings.aiApps.clientAuth' },
   });
+  const top = container.querySelector<HTMLElement>('#ai-apps-household')!;
   const registered = container.querySelector<HTMLElement>('#ai-apps-registered')!;
-  const input = container.querySelector<HTMLInputElement>('#ai-apps-switch')!;
-  const count = container.querySelector<HTMLElement>('#ai-apps-count')!;
+  /** Set while the card shows its list and form. */
+  let updateList: ((next: Client[]) => void) | null = null;
+
+  const showCount = () => { top.querySelector('#ai-apps-count')!.textContent = statusLine(status); };
   const refreshCount = async () => {
     status = await readStatus().catch(() => status);
-    count.textContent = statusLine(status);
+    showCount();
   };
-  const drawClients = (list: Client[] | null) => {
-    draw(registered, clientsCard(list));
-    if (list) wireClients(registered, list, refreshCount);
+  const drawClients = (list: ClientList) => {
+    draw(registered, clientsCard(list, retryClients));
+    updateList = Array.isArray(list) ? wireClients(registered, list, refreshCount, reload) : null;
   };
-  drawClients(clients);
-
-  input.addEventListener('change', async () => {
-    const next = input.checked;
-    input.disabled = true;
-    const wish = beginModalOpen();
+  const retryClients = async () => {
+    drawClients(await readClients(status));
+    const again = registered.querySelector<HTMLElement>('.settings-retry-state__button');
+    focusAfterRow(null, 0, again ?? registered.querySelector<HTMLElement>('#ai-apps-clients-title'));
+  };
+  /** Reads the state again after a refusal, so that the switch and the card say what is true. */
+  const reload = async () => {
+    let next: Status;
     try {
-      // How many come back counts now, not when the sheet was opened.
-      if (next) status = await readStatus();
-      const asks = next && !status.blocked_reason && status.active_connections > 0;
-      // Left the sheet or opened another dialog meanwhile: nothing is switched on unasked.
-      if (asks && (wish.aborted || !await confirmModal(t('settings.aiApps.resumeTitle'), {
-        confirmLabel: t('settings.aiApps.resumeConfirm'), detail: t('settings.aiApps.resumeDetail', { count: status.active_connections }),
-      }))) {
-        input.checked = false;
-        return;
+      next = await readStatus();
+    } catch {
+      return;
+    }
+    const list = await readClients(next);
+    if (!container.isConnected) return;
+    const same = next.enabled === status.enabled && next.blocked_reason === status.blocked_reason;
+    status = next;
+    if (same) showCount(); else drawHousehold();
+    if (!updateList) drawClients(list);
+    else if (Array.isArray(list)) updateList(list);
+    // A list that could not be read again leaves the one on the sheet, and a secret beside it.
+    else if (list === 'off') drawClients(list);
+  };
+
+  const drawHousehold = () => {
+    draw(top, household(status));
+    const input = top.querySelector<HTMLInputElement>('#ai-apps-switch')!;
+    input.addEventListener('change', async () => {
+      const next = input.checked;
+      input.disabled = true;
+      const wish = beginModalOpen();
+      try {
+        // How many come back counts now, not when the sheet was opened.
+        if (next) status = await readStatus();
+        const asks = next && !status.blocked_reason && status.active_connections > 0;
+        // Left the sheet or opened another dialog meanwhile: nothing is switched on unasked.
+        if (asks && (wish.aborted || !await confirmModal(t('settings.aiApps.resumeTitle'), {
+          confirmLabel: t('settings.aiApps.resumeConfirm'), detail: t('settings.aiApps.resumeDetail', { count: status.active_connections }),
+        }))) {
+          input.checked = false;
+          return;
+        }
+        await savePreferences({ ai_connect_enabled: next });
+        status = { ...status, enabled: next };
+        showCount();
+        void refreshAiAppsVisible();
+        // The switch is saved. A list that cannot be read is said in its card (readClients never throws).
+        drawClients(await readClients(status));
+      } catch (err) {
+        input.checked = status.enabled;
+        showToast(errorSentence(err), 'danger');
+      } finally {
+        input.disabled = false;
+        if (input.isConnected && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
       }
-      await savePreferences({ ai_connect_enabled: next });
-      status = { ...status, enabled: next };
-      count.textContent = statusLine(status);
-      void refreshAiAppsVisible();
-      drawClients(await readClients(status));
-    } catch (err) {
-      input.checked = status.enabled;
-      showToast(errorSentence(err), 'danger');
-    } finally {
-      input.disabled = false;
-      if (input.isConnected && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
-    }
-  });
+    });
 
-  const endAll = container.querySelector<HTMLButtonElement>('#ai-apps-end-all')!;
-  endAll.addEventListener('click', async () => {
-    if (endAll.disabled || !await confirmModal(t('settings.aiApps.endAllTitle'), {
-      danger: true, confirmLabel: t('settings.disconnect'), detail: t('settings.aiApps.endAllDetail'),
-    })) return;
-    endAll.disabled = true;
-    try {
-      await api.delete('/oauth/connections');
-      showToast(t('settings.aiApps.endAllDone'), 'success');
-      await Promise.all([refreshCount(), refreshAiAppsVisible()]);
-    } catch (err) {
-      showToast(errorSentence(err), 'danger');
-    } finally {
-      endAll.disabled = false;
-      if (endAll.isConnected && document.activeElement === document.body) endAll.focus({ preventScroll: true });
-    }
-  });
+    const endAll = top.querySelector<HTMLButtonElement>('#ai-apps-end-all')!;
+    endAll.addEventListener('click', async () => {
+      if (endAll.disabled || !await confirmModal(t('settings.aiApps.endAllTitle'), {
+        danger: true, confirmLabel: t('settings.disconnect'), detail: t('settings.aiApps.endAllDetail'),
+      })) return;
+      endAll.disabled = true;
+      try {
+        await api.delete('/oauth/connections');
+        showToast(t('settings.aiApps.endAllDone'), 'success');
+        await Promise.all([refreshCount(), refreshAiAppsVisible()]);
+      } catch (err) {
+        showToast(errorSentence(err), 'danger');
+      } finally {
+        endAll.disabled = false;
+        if (endAll.isConnected && document.activeElement === document.body) endAll.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  drawHousehold();
+  drawClients(first);
 }

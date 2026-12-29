@@ -42,6 +42,10 @@ const disconnectAction = (id: number, label: string) => foreign(rowActionHtml({
   icon: 'unplug', label, attrs: { 'data-ai-disconnect': id },
 }));
 
+/** Where an app comes from: the name is its own claim, so the button and the question say this too. */
+const originOf = (app: AiApp, redirectHost = ''): string => app.host
+  ?? [t('settings.aiApps.registeredByHand'), redirectHost].filter(Boolean).join(' · ');
+
 const ownRow = (connection: OwnConnection) => appRowTemplate({
   id: connection.id,
   app: connection.app,
@@ -56,7 +60,7 @@ const ownRow = (connection: OwnConnection) => appRowTemplate({
         : t('settings.devicesNeverUsed'),
     ].join(' · '),
   ],
-  action: disconnectAction(connection.id, t('settings.aiApps.disconnectNamed', { app: connection.app.name })),
+  action: disconnectAction(connection.id, `${t('settings.aiApps.disconnectNamed', { app: connection.app.name })} (${originOf(connection.app, connection.redirect_host)})`),
 });
 
 /** Only an administrator gets the id, and with it the button. */
@@ -65,7 +69,7 @@ const otherRow = (connection: OtherConnection) => appRowTemplate({
   app: connection.app,
   facts: [connection.person.name],
   action: connection.id === undefined ? nothing : disconnectAction(connection.id,
-    t('settings.aiApps.disconnectNamedOther', { app: connection.app.name, name: connection.person.name })),
+    `${t('settings.aiApps.disconnectNamedOther', { app: connection.app.name, name: connection.person.name })} (${originOf(connection.app)})`),
 });
 
 const banner = (data: Connections): Markup => {
@@ -121,11 +125,13 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-ai-disconnect]');
     if (!button || button.disabled) return;
     const id = Number(button.dataset.aiDisconnect);
-    const isOwn = data.own.some((entry) => entry.id === id);
-    const connection = [...data.own, ...data.others].find((entry) => entry.id === id);
+    const own = data.own.find((entry) => entry.id === id);
+    const other = data.others.find((entry) => entry.id === id);
+    const connection = own ?? other;
     if (!connection) return;
+    const which = [originOf(connection.app, own?.redirect_host), other?.person.name].filter(Boolean).join(' · ');
     const confirmed = await confirmModal(t('settings.disconnectAccountConfirmTitle', { name: connection.app.name }), {
-      danger: true, confirmLabel: t('settings.disconnect'), detail: t('settings.aiApps.disconnectDetail'),
+      danger: true, confirmLabel: t('settings.disconnect'), detail: `${which} - ${t('settings.aiApps.disconnectDetail')}`,
     });
     if (!confirmed) return;
     button.disabled = true;
@@ -133,13 +139,13 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
       await api.delete(`/oauth/connections/${id}`);
     } catch (err) {
       // Ended somewhere else meanwhile: that is what was asked for.
-      if ((err as { status?: number } | null)?.status !== 404) {
+      if ((err as { data?: { reason?: string } } | null)?.data?.reason !== 'ai_connection_not_found') {
         button.disabled = false;
         showToast(errorSentence(err), 'danger');
         return;
       }
     }
-    const listId = isOwn ? '#ai-apps-own' : '#ai-apps-others';
+    const listId = own ? '#ai-apps-own' : '#ai-apps-others';
     const at = [...host.querySelectorAll(`${listId} .ai-app`)].findIndex((row) => row.getAttribute('data-ai-app') === String(id));
     data.own = data.own.filter((entry) => entry.id !== id);
     data.others = data.others.filter((entry) => entry.id !== id);
@@ -147,7 +153,7 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
     void refreshAiAppsVisible();
     if (!host.isConnected) return;
     draw(host, lists(data));
-    focusAfterRow(host.querySelector(listId), at, host.querySelector<HTMLElement>(isOwn ? '#ai-apps-own-title' : '#ai-apps-others-title')
+    focusAfterRow(host.querySelector(listId), at, host.querySelector<HTMLElement>(own ? '#ai-apps-own-title' : '#ai-apps-others-title')
       ?? host.querySelector<HTMLElement>('#ai-apps-own-title'));
   });
 }
