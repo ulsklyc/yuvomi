@@ -1127,21 +1127,14 @@ unit among the products with a frozen copy of the key; when none exists yet the 
 carried and is counted in the same log line. The entry is a frozen JS step that reads only the
 tables of v222 and v253.
 
-### Recipe Ingredient Pantry Matches (migration v222, #1314) - unread since v288
-The table of stage 1 of #1314: one ingredient of one recipe meant one batch. **Nothing reads or
-writes it since v288** (#1448, step 4): its rows were carried over to Pantry Product Matches, and the
-table stays for one release so that the previous version, started again on this database, still
-finds its matches (the answer on #1448). A later migration drops it. Its cascades still run (a
-deleted recipe or batch removes its rows), and what a previous version writes into it after v288 is
-not carried over again.
-
-| Column | Type | Constraint |
-|--------|------|-----------|
-| recipe_id | INTEGER | FK → Recipes (CASCADE delete), NOT NULL, part of the primary key |
-| ingredient_key | TEXT | NOT NULL, part of the primary key - the normalised ingredient name |
-| pantry_item_id | INTEGER | FK → Pantry Items (CASCADE delete), NOT NULL |
-| confirmed_by | INTEGER | nullable, FK → Users (SET NULL) |
-| created_at / updated_at | TEXT | NOT NULL, ISO 8601 |
+### Recipe Ingredient Pantry Matches (migration v222, #1314) - dropped in v331
+The table of stage 1 of #1314: one ingredient of one recipe meant one batch (`recipe_id`,
+`ingredient_key`, `pantry_item_id`). **Nothing read or wrote it since v288** (#1448, step 4): its
+rows were carried over to Pantry Product Matches, and the table stayed for one release (2.101) so
+that the previous version, started again on the database, still found its matches (the answer on
+#1448). Migration v331 drops it with its index and trigger. A version before 2.101 started again on
+the database under `DB_ALLOW_NEWER_SCHEMA` no longer finds the table; its way back is the backup from
+before the update (installation.md, "Going back").
 
 ### Recipe Provider Accounts (migration v118, v119, v134, v255)
 Connections to a self-hosted recipe provider instance ([Mealie](https://mealie.io) or [Tandoor](https://tandoor.dev))
@@ -5641,7 +5634,7 @@ often-but-mildly logged one — something a plain occurrence count can't show.
 **A per-symptom cycle-day pattern view** (`symptomCyclePattern()`) answers a third question neither
 of the above can: not "how often" or "how severe," but "which cycle day does this symptom
 reliably land on." It reuses `symptomFrequencyByPhase()`'s cycle-boundary reconstruction, factored
-out into a shared internal `reconstructCycles()` helper (and a shared `classifyDayPhase()` for the
+out into a shared internal `reconstructCycles()` helper (and a shared `phaseOnDay()` for the
 three-bucket classification) rather than a third copy of the same math. For up to the six most
 recent cycles it returns each cycle's actual length, which cycle-day(s) the symptom occurred on
 (1-indexed from that cycle's own start, so cycles of different lengths line up), and a per-day
@@ -7598,7 +7591,7 @@ modules/
 | `name` | | Display name shown in navigation and Settings. |
 | `version` | | Semver string, displayed in Settings. |
 | `description` | | Short description shown in Settings. |
-| `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. |
+| `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. The module colours a household chose (`--module-*`) stay above it as well (#3072). |
 | `settings.entry` | | Relative `.js` file exporting `render(container, { section, user, query, app })`; adds a sheet under Settings → Modules. The module `style` is not loaded there. |
 | `settings.sections` | with `settings` | Non-empty array of `mine` and/or `household`, no duplicates, no default. `mine` is shown to members with access to the module, `household` only to administrators. Visibility only; the module API enforces permissions. |
 | `settings.labelKey` | | i18n key for the sheet title; falls back to the navigation label. |

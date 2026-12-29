@@ -4,6 +4,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
+import { cycleReader } from '/shared/health-cycle/symptoms.ts';
 import { PHASE } from '/shared/health-cycle/vocabulary.ts';
 import type { CycleState, HealthMember } from '../types.ts';
 
@@ -154,6 +155,14 @@ export function isOwnCycleView() {
 
 export function cycleSettings(): CycleSettingsValues {
   return (isOwnCycleView() && cycle.settings) ? cycle.settings : {};
+}
+
+/**
+ * Der Leser des jetzigen Stands (cycleReader()). renderCycleShell() holt ihn EINMAL und
+ * reicht ihn allen Teilen weiter; nie aufheben, der naechste Stand rechnet neu.
+ */
+export function currentCycleReader() {
+  return cycleReader(cycle.logs, cycle.periods, cycleSettings());
 }
 
 // --------------------------------------------------------
