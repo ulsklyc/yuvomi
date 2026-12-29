@@ -1387,7 +1387,7 @@ test('#4163: ein frisch geladener Statusfilter zeigt eine begonnene Aufgabe', ()
 test('#4163: "Filter zuruecksetzen" fuehrt zum neuen Standard, nicht zu "Offen" allein', async () => {
   baseState({ filters: { status: ['done'], priority: ['high'], assigned_to: [], category: [], tags: [] } });
   const { container } = mountSheet();
-  await tasks.resetTaskFilters(container);
+  await tasks.resetTaskFilters(/** @type {any} */ (container));
   assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress']);
   assert.equal(tasks.activeFilterCount(), 0);
 });
