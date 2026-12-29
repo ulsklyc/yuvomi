@@ -72,6 +72,8 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['FASTING_SUBJECT_FORBIDDEN', 'common.errorNoPermission'],
   ['FASTING_ACK_FORBIDDEN', 'common.errorNoPermission'],
   ['FASTING_SETTINGS_FORBIDDEN', 'common.errorNoPermission'],
+  // Das Recht fehlt in einem beteiligten Modul; welches, sagt nur der Servertext (#1669).
+  ['cross_module_access', 'common.errorCrossModuleAccess'],
 ]);
 
 /**
