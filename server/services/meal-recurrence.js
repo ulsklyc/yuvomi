@@ -72,7 +72,8 @@ function pendingOccurrences(conn, from, to) {
 
 /**
  * The stored part of a series behind its new end goes: the meals after it and the
- * skipped days. A meal that stays may stand for a week behind the end (#4101).
+ * skipped days. A meal moved there from a week in front of the end goes for good:
+ * its week stays skipped. A meal that stays may stand for a week behind the end (#4101).
  * On a day of the series that no other meal stands for it takes that day over:
  * otherwise a longer series would leave the week it stood for empty. Anywhere
  * else it keeps its week and is not planned twice. Runs in the caller's transaction.
@@ -86,6 +87,7 @@ function cutSeriesAfter(conn, templateId, end) {
   conn.prepare(`
     UPDATE meals SET recurrence_date = date
     WHERE recurrence_template_id = ? AND recurrence_date > ?
+      AND date >= (SELECT start_date FROM meal_recurrence_templates t WHERE t.id = meals.recurrence_template_id)
       AND (julianday(recurrence_date) - julianday(date)) % 7 = 0
       AND NOT EXISTS (
         SELECT 1 FROM meals other

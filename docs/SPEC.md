@@ -940,7 +940,7 @@ misc category") — the route had drifted to defaulting to the *first* category 
 | recipe_url | TEXT | nullable, URL to recipe |
 | recipe_id | INTEGER | FK → Recipes (ON DELETE SET NULL), nullable |
 | recurrence_template_id | INTEGER | FK → Meal Recurrence Templates (ON DELETE SET NULL), nullable |
-| recurrence_date | TEXT | nullable - the day the series planned this meal for (migration 328, #4101); a move changes `date` only. Partial UNIQUE index (recurrence_template_id, recurrence_date). It carries the UID of the feed entry; rows from before start with the day they were on |
+| recurrence_date | TEXT | nullable - the day the series planned this meal for (migration 328, #4101); a move changes `date` only, and only an earlier end of the series can set it anew (`cutSeriesAfter()`). Partial UNIQUE index (recurrence_template_id, recurrence_date). It carries the UID of the feed entry; rows from before start with the day they were on |
 | cook_user_id | INTEGER | FK → Users (ON DELETE SET NULL), nullable - the member who cooks this meal; NULL means nobody is set (migration 235, #1679) |
 | start_time | TEXT | nullable - own start time `HH:MM` in household time (migration 319, #2676); NULL means the default of the meal type (`public/shared/meal-time.ts`) |
 | duration_minutes | INTEGER | nullable, 1-1440 - own duration (migration 319, #2676); NULL means 30 |

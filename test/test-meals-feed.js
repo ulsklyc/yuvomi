@@ -412,6 +412,24 @@ test('#4101: a week that stood on another week\'s day and moves on does not take
   assert.deepEqual([uids[compact(dateKey(1))], uids[compact(dateKey(15))], uids[compact(dateKey(23))]], [first, third, second]);
 });
 
+test('#4101: a week moved to before the start of the series is not planned twice either', async () => {
+  const { meal, first, second, third } = await threeWeeks('Bao');
+  assert.equal(await move(15, -6), 200); // the weekday of the series, a week before it began
+  for (const offset of [8, 15]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(offset) })).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ '-6': third, 1: first, 8: second }), `end on day ${offset}`);
+  }
+});
+
+test('#4101: an earlier end takes a week moved behind it for good', async () => {
+  const { meal, first } = await threeWeeks('Mochi');
+  assert.equal(await move(8, 10), 200);
+  for (const offset of [8, 9]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(offset) })).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ 1: first }), `end on day ${offset}`);
+  }
+});
+
 test('#4101: a restored backup gives the same entries', async () => {
   const { first, second, third } = await threeWeeks('Backup');
   assert.equal(await move(8, 10), 200);
