@@ -1284,30 +1284,33 @@ test('jeder Fokusring hat die eine Breite und einen der beiden Abstaende', () =>
   // Sechs Spezifikationen standen nebeneinander; beim Durchtabben sprangen Farbe und Abstand.
   const width = token('--focus-ring-width');
   const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
-  let rings = 0;
+  let [rings, after] = [0, 0];
   const wrong = new Set();
   /** @type {Map<string, string[]>} */
   const rulesOf = new Map();
   const asked = new Set();
   for (const { m, css, els } of drawing('button, a[href], input, select, textarea, summary, [tabindex="0"]')) {
-    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^outline/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::/.test(s));
+    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^outline/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::(?!after)/.test(s));
     rulesOf.set(m.sheet, selectors);
     for (const el of els) {
       const state = live(new Map([[el, new Set(['focus', 'focus-visible'])]]));
       // Wen dieselben Ringregeln treffen, der hat denselben Ring: die Kaskade antwortet einmal je Satz.
-      const key = [m.sheet, ...selectors.flatMap((s, i) => (matchesComplex(s, el, /** @type {any} */ (state)) ? [i] : []))].join();
+      const key = [m.sheet, ...selectors.flatMap((s, i) => (matchesComplex(s.replace('::after', ''), el, /** @type {any} */ (state)) ? [i] : []))].join();
       if (asked.has(key)) continue;
       asked.add(key);
-      const read = (/** @type {string} */ prop) => val(css, el, prop, WIDE, { state });
-      const outline = read('outline');
-      if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
-      rings += 1;
-      if (!outline.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} ${outline}`);
-      const offset = read('outline-offset');
-      if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+      // Tag im Monatsraster, Haken an der Wand und Mitgliedszeile zeichnen ihren Ring am `::after`.
+      for (const pseudo of [undefined, 'after']) {
+        const read = (/** @type {string} */ prop) => val(css, el, prop, WIDE, { state, pseudo });
+        const outline = read('outline');
+        if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
+        if (pseudo) after += 1; else rings += 1;
+        if (!outline.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} ${outline}`);
+        const offset = read('outline-offset');
+        if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+      }
     }
   }
-  assert.ok(rings >= 40, `Reichweite: ${rings} Ringe`);
+  assert.ok(rings >= 40 && after >= 2, `Reichweite: ${rings} Ringe, ${after} am ::after`);
   assert.deepEqual([...wrong].sort(), []);
 });
 
