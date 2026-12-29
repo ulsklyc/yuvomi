@@ -96,7 +96,8 @@ export async function reviveTickedItem(container: HTMLElement, item: ShoppingIte
     // Den Haken traegt die Absicht bzw. die Bestaetigung von eben - die
     // Antwort hier kann ihn nicht besser kennen.
     Object.assign(current, antwort.data, { is_checked: current.is_checked });
-    if ('category' in changes) shopHooks.updateItemsList!(container);
+    // Ein neuer Plan kommt vom Filter: die Zeile war bis eben ausgeblendet und hat keinen Knoten.
+    if ('category' in changes || 'planned_store_id' in changes) shopHooks.updateItemsList!(container);
     else shopHooks.refreshItemName!(container, current);
   }
   return true;

@@ -1313,6 +1313,69 @@ test('Laeden (#2825): kennt das Geraet einen Laden nicht, laesst Speichern und Z
   });
 });
 
+test('Laden-Filter (#2825): ein zurueckgeholter Artikel ohne Laden steht sofort in der gefilterten Liste', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT, SALZ],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...SALZ, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    await page.tap('[data-shop-filter="10"]');
+    assert.deepEqual(rowIds(c), [5], 'Reichweite: der Filter blendet Salz aus');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(rowIds(c), [5, 7]);
+  });
+});
+
+test('Laeden (#2825): ein Laden, den ein anderes Geraet auf einer anderen Liste vergab, ist nach dem Listenwechsel da', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) },
+  }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    const before = asked();
+    await page.shop.switchList(2, c);
+    await page.quiet();
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden hat seinen Filter');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/, 'die Zeile nennt ihn');
+    await page.tap('[data-group-mode="shop"]');
+    assert.equal(c.querySelector('.shopping-item[data-item-id="8"]')?.closest('.list-group')?.getAttribute('data-shop-group'), 'store:30');
+    assert.equal(asked(), before + 1, 'einmal nachgefragt');
+
+    await page.shop.switchList(1, c);
+    await page.quiet();
+    assert.equal(asked(), before + 1, 'bekannte Laeden kosten keine Anfrage');
+  });
+});
+
+test('Laeden (#2825): meldet der Feed einen Artikel mit neuem Laden, laedt die offene Liste die Laeden genau einmal nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {any[]} */
+  const items = [{ ...BEIM_BAECKER }];
+  await withShopping({ items, answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) } }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    items[0].planned_store_id = 30;
+    const before = asked();
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'));
+    assert.equal(asked(), before + 1);
+
+    // Der Laden faellt anderswo weg: der Plan geht, und die Auswahl vergisst ihn.
+    stores.pop();
+    items[0].planned_store_id = null;
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.deepEqual(page.state.stores.map((/** @type {any} */ st) => st.id), [10]);
+  });
+});
+
 test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
   await withShopping({
     items: [BEIM_BAECKER],

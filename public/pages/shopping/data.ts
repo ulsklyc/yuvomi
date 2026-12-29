@@ -283,6 +283,14 @@ export async function loadItems(listId: number | null, { prefetched = null }: { 
   } finally {
     endLoad(startedAt);
   }
+  // Ein Laden, den ein anderes Geraet angelegt hat (#2825): ohne seine Zeile
+  // fehlten Label, Chip und Gruppe. Hier, weil jeder Weg zu frischen Artikeln
+  // hier durchgeht - auch der Listenwechsel, fuer den der Feed nichts nachlaedt.
+  // Nach `endLoad`: die Ladeordnung gehoert den Artikeln, nicht den Laeden.
+  const known = new Set(state.stores.map((st) => st.id));
+  if (state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id))) {
+    await loadStores({ keepOnError: true });
+  }
 }
 
 export async function switchList(listId: number, container: HTMLElement) {
