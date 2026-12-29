@@ -2791,6 +2791,7 @@
         "feedExportRegenerateConfirmDetail": "I dispositivi e i servizi con il vecchio link non ricevono più aggiornamenti e, a seconda dell'app, mostrano l'ultimo stato o nulla finché non vi si inserisce il nuovo indirizzo.",
         "feedExportDisableConfirm": "Disattivare il feed? Le iscrizioni esistenti non riceveranno più aggiornamenti.",
         "feedExportDisableConfirmDetail": "Il link smette subito di funzionare. Riattivarlo più tardi genera un nuovo indirizzo che ogni iscritto dovrà inserire a mano.",
+        "feedEndReaderConfirmDetail": "Il link smette subito di funzionare. Hai accesso in sola lettura, quindi non potrai riattivarlo da solo.",
         "feedExportHint": "Chiunque conosca questo link può leggere i tuoi eventi visibili. Condividilo solo con i tuoi dispositivi.",
         "feedExportShowAssignees": "Mostra le persone assegnate nel titolo",
         "feedExportShowAssigneesHint": "Aggiunge i membri della famiglia assegnati al titolo di ogni evento esportato da questo feed, ad es. «Festa in piscina (Mamma, Papà)». Ha effetto immediato sulle iscrizioni esistenti.",

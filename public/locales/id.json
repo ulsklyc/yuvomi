@@ -2876,6 +2876,7 @@
         "feedExportRegenerateConfirmDetail": "Perangkat dan layanan dengan tautan lama tidak menerima pembaruan lagi dan, tergantung aplikasinya, tetap menampilkan keadaan terakhir atau tidak menampilkan apa pun sampai alamat baru dimasukkan.",
         "feedExportDisableConfirm": "Nonaktifkan umpan? Langganan yang ada tidak akan menerima pembaruan lagi.",
         "feedExportDisableConfirmDetail": "Tautannya langsung berhenti mengirim apa pun. Menyalakannya nanti membuat alamat baru yang harus dimasukkan manual oleh setiap pelanggan.",
+        "feedEndReaderConfirmDetail": "Tautannya langsung berhenti mengirim apa pun. Anda hanya memiliki akses baca, jadi Anda tidak dapat menyalakannya kembali sendiri.",
         "feedExportHint": "Siapa pun yang mengetahui tautan ini dapat membaca acara Anda yang terlihat. Bagikan hanya dengan perangkat Anda sendiri.",
         "feedExportShowAssignees": "Tampilkan orang yang ditugaskan di judul",
         "feedExportShowAssigneesHint": "Menambahkan anggota keluarga yang ditugaskan ke judul setiap acara yang diekspor umpan ini, mis. “Pesta kolam (Ibu, Ayah)”. Langsung berlaku untuk langganan yang ada.",

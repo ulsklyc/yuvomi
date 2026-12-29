@@ -2791,6 +2791,7 @@
         "feedExportRegenerateConfirmDetail": "Les appareils et services utilisant l'ancien lien ne reçoivent plus de mises à jour et, selon l'application, gardent leur dernier état ou n'affichent rien jusqu'à la saisie de la nouvelle adresse.",
         "feedExportDisableConfirm": "Désactiver le flux ? Les abonnements existants ne recevront plus de mises à jour.",
         "feedExportDisableConfirmDetail": "Le lien ne renvoie plus rien, immédiatement. Le réactiver plus tard crée une nouvelle adresse que chaque abonné devra saisir à la main.",
+        "feedEndReaderConfirmDetail": "Le lien ne renvoie plus rien, immédiatement. Vous avez un accès en lecture seule et ne pourrez pas le réactiver vous-même.",
         "feedExportHint": "Toute personne connaissant ce lien peut lire vos événements visibles. Ne le partagez qu'avec vos propres appareils.",
         "feedExportShowAssignees": "Afficher les personnes assignées dans le titre",
         "feedExportShowAssigneesHint": "Ajoute les membres de la famille assignés au titre de chaque événement exporté par ce flux, p. ex. « Fête à la piscine (Maman, Papa) ». Prend effet immédiatement pour les abonnements existants.",

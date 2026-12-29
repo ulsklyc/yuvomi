@@ -2791,6 +2791,7 @@
         "feedExportRegenerateConfirmDetail": "Eski bağlantıyı kullanan cihaz ve hizmetler artık güncelleme almaz ve uygulamaya göre ya son durumu gösterir ya da hiçbir şey, yeni adres oraya girilene kadar.",
         "feedExportDisableConfirm": "Akış devre dışı bırakılsın mı? Mevcut abonelikler artık güncelleme almayacak.",
         "feedExportDisableConfirmDetail": "Bağlantı anında hiçbir şey döndürmez olur. Sonradan açmak yeni bir adres oluşturur ve tüm aboneler bunu elle girmek zorunda kalır.",
+        "feedEndReaderConfirmDetail": "Bağlantı anında hiçbir şey döndürmez olur. Salt okunur erişiminiz var, bu yüzden onu kendiniz yeniden açamazsınız.",
         "feedExportHint": "Bu bağlantıyı bilen herkes görünür etkinliklerinizi okuyabilir. Yalnızca kendi cihazlarınızla paylaşın.",
         "feedExportShowAssignees": "Atanan kişileri başlıkta göster",
         "feedExportShowAssigneesHint": "Atanan aile üyelerini bu akışın dışa aktardığı her etkinliğin başlığına ekler, ör. “Havuz partisi (Anne, Baba)”. Mevcut aboneliklerde hemen etkili olur.",

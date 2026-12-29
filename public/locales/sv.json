@@ -2791,6 +2791,7 @@
         "feedExportRegenerateConfirmDetail": "Enheter och tjänster med den gamla länken får inga uppdateringar längre och visar, beroende på app, sitt senaste läge eller ingenting tills den nya adressen angetts där.",
         "feedExportDisableConfirm": "Inaktivera flödet? Befintliga prenumerationer slutar få uppdateringar.",
         "feedExportDisableConfirmDetail": "Länken levererar ingenting från och med nu. Att slå på den senare skapar en ny adress som varje prenumerant måste ange för hand.",
+        "feedEndReaderConfirmDetail": "Länken levererar ingenting från och med nu. Du har skrivskyddad åtkomst och kan inte slå på den igen själv.",
         "feedExportHint": "Den som känner till denna länk kan läsa dina synliga händelser. Dela den endast med dina egna enheter.",
         "feedExportShowAssignees": "Visa tilldelade personer i titeln",
         "feedExportShowAssigneesHint": "Lägger till de tilldelade familjemedlemmarna i titeln på varje händelse som detta flöde exporterar, t.ex. ”Poolfest (Mamma, Pappa)”. Får effekt direkt för befintliga prenumerationer.",

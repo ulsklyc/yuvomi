@@ -2913,6 +2913,7 @@
         "feedExportRegenerateConfirmDetail": "Geräte und Dienste mit dem alten Link erhalten keine Aktualisierungen mehr und zeigen je nach App weiter ihren letzten Stand oder gar nichts, bis dort die neue Adresse eingetragen ist.",
         "feedExportDisableConfirm": "Feed deaktivieren? Bestehende Abos erhalten keine Updates mehr.",
         "feedExportDisableConfirmDetail": "Der Link liefert sofort nichts mehr. Späteres Einschalten erzeugt eine neue Adresse, die alle Abonnenten von Hand nachtragen müssen.",
+        "feedEndReaderConfirmDetail": "Der Link liefert sofort nichts mehr. Du hast nur Lesezugriff und kannst ihn nicht selbst wieder einschalten.",
         "feedExportHint": "Wer diesen Link kennt, kann deine sichtbaren Termine lesen. Teile ihn nur mit deinen eigenen Geräten.",
         "feedExportShowAssignees": "Zugewiesene Personen im Titel anzeigen",
         "feedExportShowAssigneesHint": "Ergänzt die zugewiesenen Familienmitglieder im Titel jedes Termins, den dieser Feed exportiert - z. B. „Poolparty (Mama, Papa)\". Wirkt sofort auf bestehende Abos.",
