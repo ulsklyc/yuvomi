@@ -1099,3 +1099,151 @@ test('Enter on an empty day of the month hands the focus to its hint, not to the
     assert.match(/** @type {any} */ (page.doc.activeElement)?.textContent ?? '', /Schwimmen/, 'with an entry the entry');
   });
 });
+
+// --------------------------------------------------------
+// Leseansicht eines Termins
+// --------------------------------------------------------
+
+/** Tippt den Termin an und wartet, bis seine Leseansicht steht. @param {Page} page @param {number} [id] */
+const openEvent = async (page, id = 1) => {
+  page.at(`#cal-body [data-id="${id}"]`).click();
+  await until(() => page.details.length > 0, 'the detail view');
+  return page.details.at(-1);
+};
+/** @param {any[]} sections @param {string} icon */
+const rowOf = (sections, icon) => sections.find((row) => row?.icon === icon);
+
+test('the detail view of an event: when and who in the head, its rows name series, reminders, visibility and a free name', async () => {
+  const series = { ...SWIM, recurrence_rule: 'FREQ=WEEKLY', tzid: 'Europe/Berlin', assigned_users: PEOPLE, visibility: 'private' };
+  /** @type {any[]} */
+  const rules = [];
+  const globals = {
+    __recurrenceRow: (/** @type {any[]} */ ...args) => { rules.push(args); return { icon: 'repeat', label: 'series', value: args[0] ?? '' }; },
+    __assignedRow: (/** @type {any[]} */ ...args) => ({ icon: 'user', label: args[1], value: args[2] }),
+  };
+  await withCalendar({ view: 'week', width: DESKTOP, events: [series], globals }, async (page) => {
+    const view = await openEvent(page);
+    assert.equal(view.head.subtitleLabel, 'calendar.detailWhen', 'a screen reader still hears "when"');
+    assert.match(view.head.subtitle, /09:00.*10:00/);
+    assert.ok(view.head.dot, 'a dot in the colour of the event');
+    assert.equal(view.accentColor, undefined, 'and no stripe beside it');
+    assert.deepEqual(view.head.people, PEOPLE);
+    assert.equal(view.sections.some((/** @type {any} */ row) => row?.label === 'calendar.detailWhen'), false, 'the time is not said twice');
+    assert.equal(rowOf(view.sections, 'repeat').value, 'FREQ=WEEKLY');
+    assert.deepEqual(rules[0], ['FREQ=WEEKLY', { seriesZone: 'Europe/Berlin', seriesStart: series.start_datetime }]);
+    assert.ok(rowOf(view.sections, 'users'), 'who sees it');
+    assert.equal(rowOf(view.sections, 'user'), undefined, 'people with an account stand in the head');
+  });
+  await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, assigned_name: 'Oma' }], globals }, async (page) => {
+    const view = await openEvent(page);
+    assert.deepEqual([rowOf(view.sections, 'user').label, rowOf(view.sections, 'user').value], ['calendar.assignedLabel', 'Oma']);
+  });
+});
+
+test('the place: its row carries map and copy as actions, the text stays text, a meeting link has no map (#1110, #2535)', async () => {
+  for (const [location, ids] of /** @type {[string | null, string[] | undefined][]} */ ([
+    ['Marktplatz 1', ['detail-open-map', 'detail-copy-address']],
+    ['https://meet.example.org/abc', ['detail-copy-address']],
+    ['  ', undefined],
+    [null, undefined],
+  ])) {
+    await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, location }] }, async (page) => {
+      const view = await openEvent(page);
+      const row = rowOf(view.sections, 'map-pin');
+      assert.deepEqual(row.action?.map((/** @type {any} */ a) => a.id), ids, String(location));
+      assert.equal(row.value, location ?? '');
+      assert.equal(row.node ?? row.href, undefined, 'free text is no link');
+      assert.equal(view.actions.some((/** @type {any} */ a) => /map|address/.test(a.id)), false, 'not in the footer');
+      const map = row.action?.find((/** @type {any} */ a) => a.id === 'detail-open-map');
+      if (!map) return;
+      const opened = /** @type {string[]} */ ([]);
+      const before = window.open;
+      window.open = /** @type {any} */ ((/** @type {string} */ href) => { opened.push(href); });
+      try { map.onClick(); } finally { window.open = before; }
+      assert.equal(opened.length, 1, 'the action opens the map');
+      assert.match(decodeURIComponent(opened[0]), /Marktplatz(?: |\+)1/);
+    });
+  }
+});
+
+test('the detail view opens before the reminders are there and gets their row later; the form waits for them', async () => {
+  /** @type {() => void} */
+  let arrive = () => {};
+  const late = new Promise((resolve) => { arrive = () => resolve({ data: [{ remind_at: new Date(`${TODAY}T08:45:00`).toISOString() }] }); });
+  await withCalendar({ view: 'week', width: DESKTOP, events: [SWIM] }, async (page) => {
+    const api = /** @type {any} */ (globalThis).__apiStub;
+    const get = api.get;
+    api.get = (/** @type {string} */ path) => (path.startsWith('/reminders/all') ? (page.asked.push(path), late) : get(path));
+    const view = await openEvent(page);
+    assert.ok(page.asked.some((path) => path.startsWith('/reminders/all?entity_type=event&entity_id=1')), 'they are on their way');
+    assert.equal(rowOf(view.sections, 'bell').value, '');
+    assert.deepEqual(page.updates, []);
+    let ready = false;
+    view.edit.ready.then(() => { ready = true; });
+    const form = view.edit.standalone();
+    await page.quiet();
+    assert.deepEqual([ready, page.opened.length], [false, 0], 'a form without them would delete them on saving');
+    arrive();
+    await form;
+    assert.equal(ready, true);
+    assert.equal(page.opened.length, 1, 'the form follows');
+    assert.equal(page.doc.querySelectorAll('.modal-panel .js-reminder-remove').length, 1, 'with its reminder');
+    await until(() => page.updates.length > 0, 'the row of the reminder');
+    assert.equal(rowOf(page.updates[0], 'bell').value, 'reminders.offset15min');
+  });
+});
+
+test('deleting an event stands back at the start of the footer; the sync targets are asked for by the form only', async () => {
+  await withCalendar({ view: 'week', width: DESKTOP, events: [SWIM] }, async (page) => {
+    const view = await openEvent(page);
+    await page.quiet();
+    const remove = view.actions.find((/** @type {any} */ a) => a.id === 'detail-delete');
+    assert.deepEqual([remove.variant, remove.align], ['danger-outline', 'start']);
+    const targets = () => page.asked.filter((path) => path.includes('targets')).length;
+    assert.equal(targets(), 0, 'looking costs no round trip');
+    const panel = page.doc.createElement('div');
+    page.doc.body.append(panel);
+    view.edit.mount(panel, panel);
+    await page.quiet();
+    assert.ok(panel.querySelector('#modal-start-date'), 'the form stands in the pane it was given');
+    assert.ok(targets() > 0, 'the form asks');
+  });
+});
+
+test('every action of the footer closes the detail view without the question about unsaved changes', async () => {
+  const ics = { ...SWIM, external_source: 'ics', user_modified: 1 };
+  // A number of its own for the one deleted: the page keeps it hidden while it can be undone.
+  for (const [id, over] of /** @type {[string, any][]} */ ([['detail-delete', { ...SWIM, id: 88 }], ['detail-ics-reset', ics], ['detail-duplicate', SWIM]])) {
+    await withCalendar({ view: 'week', width: DESKTOP, events: [over], globals: { __confirmOverModal: () => true, __confirmModal: () => true } }, async (page) => {
+      const view = await openEvent(page, over.id);
+      /** @type {unknown[]} */
+      const closed = [];
+      await view.actions.find((/** @type {any} */ a) => a.id === id).onClick({ close: async (/** @type {unknown} */ how) => { closed.push(how); } });
+      assert.deepEqual(closed, [{ force: true }], id);
+      await page.quiet();
+    });
+  }
+});
+
+test('a task in the calendar opens over it, for the person who is signed in (#918)', async () => {
+  for (const [creator, may] of /** @type {[number, boolean][]} */ ([[1, true], [2, false]])) {
+    const row = { ...BINS, category: 'household', created_by: creator, locked: 1, subtasks: [], tags: [] };
+    const answers = { '/tasks/7': { data: row }, '/tasks/meta/options': { users: PEOPLE, categories: [{ key: 'household', label: 'Haushalt' }], tags: [] } };
+    await withCalendar({ view: 'week', width: DESKTOP, tasks: [BINS], modules: { tasks: 'write' }, answers }, async (page) => {
+      Object.defineProperty(page.doc, 'styleSheets', { configurable: true, value: [{ href: '/styles/tasks.css' }] });
+      page.at('.allday-row .cal-task-chip').click();
+      await until(() => page.details.length > 0, 'the task');
+      assert.equal(page.details[0].title, 'Tonne raus');
+      assert.equal(Boolean(page.details[0].edit), may, `a locked task, made by person ${creator}`);
+      assert.deepEqual(page.visited, [], 'the calendar stays');
+    });
+  }
+});
+
+test('a visit of the household help goes to its module, not into a detail view', async () => {
+  await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, housekeeping_visit_id: 31 }] }, async (page) => {
+    page.at('#cal-body [data-id="1"]').click();
+    await page.quiet();
+    assert.deepEqual([page.visited, page.details.length], [['/housekeeping?editVisit=31'], 0]);
+  });
+});

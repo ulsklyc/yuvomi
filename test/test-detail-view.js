@@ -1,42 +1,25 @@
 /**
- * Test: Detail-/Vorschauansicht für Termine und Aufgaben
+ * Test: Leseansicht vor dem Formular - was keine Seite zeichnet
  *
- * Deckt ab:
- *  - detail-view.ts exportiert openDetailView und baut DOM ohne innerHTML
- *  - Präsentationsweiche: Popover nur bei Breakpoint UND Anker
- *  - modal.js trägt die drei Bausteine des Pane-Wechsels (initialFocus,
- *    refreshDirtySnapshot, mountFooter) - ohne sie bricht der Wechsel in der
- *    Bedienung, nicht im Test
- *  - calendar.js und tasks.js öffnen auf allen Einstiegen die Detailansicht und
- *    nicht mehr direkt das Formular; neue Einträge bleiben davon ausgenommen
- *  - showEventPopup und .event-popup sind rückstandslos entfernt
- *  - describeRRule beschreibt die Wiederholung im Klartext
- *  - neue i18n-Keys in ALLEN Locales vorhanden und nicht leer
- *  - detail-view.css deckt Popover-Variante und prefers-reduced-motion ab
+ * WARUM: die Ansicht selbst (Blatt, Popover, Spalte, Wechsel ins Formular) misst test:detail-view-browser; welche
+ * Seite sie womit oeffnet, messen die Suiten der Seiten am gerufenen openDetailView() (test-calendar-page.js,
+ * test-tasks-page.js, test-contacts-page.js, test-dashboard.js), die Werte ihrer Regeln test:control-cascade und die
+ * Wiederholung im Klartext test-rrule-ui.js. Hier bleibt der Rest:
+ *  - fmtLocation, withPrimaryEdit und externalHref als Funktionen, ohne Loader
+ *  - die Regeln am Text: detail-view.css nur aus Tokens und logischen Seiten, kein Farbstreifen im blossen Modulton
+ *  - Ansicht und Stil im Precache und der Stil an der gebauten Huelle, ihre Schluessel in jeder Locale
+ *
+ * Ausfuehren: npm run test:detail-view
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { isPrecachedSource, readDist } from './dist-build.js';
+import { pageSourceFiles } from './page-files.js';
 import { readFile, readFileSync } from './read-source.js';
 
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-
-const detailCss  = () => read('public/styles/detail-view.css');
-const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
-// Since phase 4, B3 the focus helpers live here.
-const dialogFocusTs = () => read('public/components/dialog-focus.ts');
-const calendarJs = async () => pageSource('calendar');
-const tasksJs    = () => pageSource('tasks');
-const dashboardJs  = () => overviewBuildSource();
-const contactsJs = () => pageSource('contacts');
-const rruleJs    = () => read('public/rrule-ui.ts');
-
-// Die neuen Keys, gruppiert nach ihrem Namensraum in den Locale-Dateien.
-// `common` steht bewusst nicht dabei: Der Kopf-Button nutzt mit `common.back`
-// einen Bestandskey, die Ansicht braucht dort nichts Neues.
+// Die Schluessel der Leseansicht, gruppiert nach ihrem Namensraum in den Locale-Dateien.
 const NEW_KEYS = {
   calendar:  ['detailWhen', 'detailCalendar', 'openInMap'],
   reminders: ['sectionTitlePlural'],
@@ -48,207 +31,8 @@ const NEW_KEYS = {
 const REMOVED_KEYS = { calendar: ['popupEdit'], tasks: ['swipeEdit'] };
 
 // --------------------------------------------------------
-// Komponente
+// Funktionen
 // --------------------------------------------------------
-
-test('„Abbrechen" wirkt auch in einem nachträglich gebauten Formular (#738)', async () => {
-  const src = await modalPart('dialog');
-  const open = src.slice(src.indexOf('export function openModal'), src.indexOf('function _handleOf('));
-  assert.ok(open.startsWith('export function openModal'));
-
-  // Der Anlassfall: Das Bearbeiten-Formular entsteht erst beim Klick auf
-  // „Bearbeiten" (switchToForm → edit.mount, siehe Test oben). Wer die
-  // Abbrechen-Knöpfe beim Öffnen des Modals einzeln verdrahtet, erreicht dieses
-  // Formular nie - sein „Abbrechen" tat sichtbar nichts.
-  assert.doesNotMatch(
-    open,
-    /querySelectorAll\(\s*'\[data-action="close-modal"\]'\s*\)[\s\S]{0,120}addEventListener/,
-    'einmaliges Verdrahten je Knoten erreicht kein später gebautes Formular'
-  );
-  assert.match(
-    open,
-    /addEventListener\('click',[\s\S]{0,200}closest\('\[data-action="close-modal"\]'\)/,
-    'die Abbrechen-Knöpfe müssen delegiert am Overlay hängen'
-  );
-});
-
-test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async () => {
-  // Die zweite Hälfte des Nachweises: Der delegierte Listener oben hilft nur,
-  // wenn die nachgeladenen Formulare wirklich data-action="close-modal" tragen.
-  // Ohne diese Kopplung liefe der Guard über eine leere Menge. Den Einkauf misst
-  // test:shopping-page an seinen gezeichneten Dialogen.
-  for (const [name, src] of [
-    ['tasks.js', await tasksJs()],
-    ['recipes.js', pageSource('recipes')],
-  ]) {
-    assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
-  }
-});
-
-test('im Sheet steht Bearbeiten als Hauptaktion unten, Löschen zurückgenommen am Anfang (Critique 2026-09-24)', async () => {
-  // Die Reihenfolge der Knöpfe misst test:detail-view-browser.
-  // Löschen steht am ANFANG - logisch, damit RTL es nicht an das Ende schiebt.
-  const css = await detailCss();
-  assert.match(css, /\.detail-view__action--start \{\s*margin-inline-end: auto;/, 'Löschen muss am Anfang stehen, auch in RTL');
-  // Der Kalender: sein Löschen bleibt zurückgenommen.
-  const cal = await calendarJs();
-  const detail = cal.slice(cal.indexOf('async function openEventDetail('), cal.indexOf('async function loadReminderForEvent('));
-  assert.match(detail, /id: 'detail-delete',[\s\S]{0,80}variant: 'danger-outline',[\s\S]{0,40}align: 'start'/,
-    'Löschen bleibt destruktiv gestylt und am Anfang, nicht an der Primärposition');
-});
-
-// --------------------------------------------------------
-// modal.js: das Fundament
-// --------------------------------------------------------
-
-test('der Dialog hat die Bausteine des Pane-Wechsels', async () => {
-  assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
-  assert.match(await modalPart('footer'), /export function mountFooter\(/);
-  assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
-  assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
-});
-
-test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
-  const src = await modalPart('dialog');
-  assert.match(
-    src,
-    /initialFocus\s*=\s*'first-field'/,
-    "Default bleibt 'first-field', damit bestehende Modals unverändert öffnen",
-  );
-  assert.match(await modalPart('focus-trap'), /if \(initialFocus === 'none'\) return;/, "'none' unterdrückt den Autofokus");
-});
-
-test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
-  const src = await dialogFocusTs();
-  const fn = src.slice(src.indexOf('export function focusFirstField'));
-  assert.match(fn, /\(pointer: coarse\)/, 'auf Fingergeräten kein Feldfokus');
-  assert.match(fn, /modal-panel__title/, 'stattdessen der Panel-Kopf');
-});
-
-test('mountFooter räumt eine bereits gehobene Fußzeile weg', async () => {
-  const src = await modalPart('footer');
-  const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export function updateHeaderAction'));
-  assert.match(fn, /modal-panel__footer/, 'sucht die Fußzeile im Body');
-  assert.match(fn, /setAttribute\('form'/, 'verankert Submit-Buttons am Formular (#543)');
-  assert.match(fn, /\.remove\(\)/, 'entfernt die Fußzeile der vorigen Ansicht');
-});
-
-// --------------------------------------------------------
-// Kalender
-// --------------------------------------------------------
-
-test('das alte Termin-Popup ist rückstandslos entfernt', async () => {
-  const js = await calendarJs();
-  const css = await read('public/styles/calendar.css');
-  assert.doesNotMatch(js, /showEventPopup/, 'showEventPopup ist weg');
-  assert.doesNotMatch(js, /event-popup/, 'keine .event-popup-Klassen mehr im Modul');
-  assert.doesNotMatch(css, /\.event-popup/, 'kein .event-popup-Block mehr im CSS');
-});
-
-test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
-  const src = await calendarJs();
-  // Seit R10 (L5) mit der Detailspalte der Agenda als drittem Ort - derselbe Einstieg.
-  // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
-  assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
-  assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
-  assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\/index\.ts'/);
-
-  // Kein Aufrufpfad darf an der Detailansicht vorbei ins Formular führen; der
-  // Anlege-Pfad und der Popover-Rückfall sind die benannten Ausnahmen.
-  const editCalls = [...src.matchAll(/openEventModal\(\{[^}]*mode:\s*'edit'/g)];
-  assert.equal(
-    editCalls.length,
-    1,
-    "nur der Desktop-Popover-Rückfall darf noch direkt ins Bearbeiten-Formular führen",
-  );
-  assert.match(src, /standalone:\s*async\s*\(\)\s*=>\s*\{[\s\S]*?openEventModal\(/, 'und zwar als edit.standalone');
-});
-
-test('das Formular wartet auf die Erinnerungen, die Leseansicht nicht', async () => {
-  const src = await calendarJs();
-  const fn = src.slice(src.indexOf('async function openEventDetail'), src.indexOf('async function loadReminderForEvent'));
-
-  // Die Leseansicht erscheint sofort: Der Ladeaufruf darf das Öffnen nicht mehr
-  // blockieren, sonst ist der Antipp-Moment wieder einen Roundtrip lang stumm.
-  const load = fn.indexOf('loadReminderForEvent(');
-  const open = fn.indexOf('openDetailView(');
-  assert.ok(load > -1 && open > -1, 'beide Aufrufe müssen existieren');
-  assert.doesNotMatch(
-    fn.slice(load, open),
-    /await\s+loadReminderForEvent/,
-    'kein await zwischen Laden und Öffnen - der Tap muss sofort etwas zeigen',
-  );
-
-  // Das Formular dagegen MUSS sie haben: saveEvent liest die Erinnerungen aus
-  // den Formularzeilen und löscht die des Termins, wenn es keine findet.
-  // Seit R22-F zusammen mit dem Formular-Zustand ueber einer fremden Seite.
-  assert.match(fn, /const formReady = Promise\.all\(\[remindersReady, formReadyExtra\]\);/, 'das Formular wartet auf die Erinnerungen');
-  assert.match(fn, /ready:\s*formReady/, 'der Wechsel ins Formular wartet auf die Erinnerungen');
-  assert.match(fn, /standalone:\s*async[\s\S]*?await formReady/, 'der Desktop-Weg ebenso');
-  assert.match(fn, /view\.update\(/, 'die Erinnerungszeile wird nachgetragen');
-});
-
-test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
-  const src = await calendarJs();
-  assert.match(src, /openEventModal\(\{ mode: 'create'[,}]/, 'der Anlege-Pfad bleibt unangetastet');
-});
-
-test('die Termin-Verdrahtung ist zweigeteilt', async () => {
-  const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null, assign \}: \{[^}]*\}\)/);
-  assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
-  assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
-
-  // Die Sync-Ziele braucht nur das Formular: ein Roundtrip je Nachschauen wäre
-  // verschenkt.
-  const wire = src.slice(src.indexOf('function wireEventForm'));
-  assert.match(wire, /loadSyncTargets\(/, 'loadSyncTargets läuft im Formular-Mount');
-});
-
-test('die Termin-Detailansicht zeigt, was das alte Popup verschwieg', async () => {
-  const src = await calendarJs();
-  const fn = src.slice(src.indexOf('function renderEventDetail'), src.indexOf('async function openEventDetail'));
-  assert.match(fn, /recurrenceRow\(ev\.recurrence_rule[,)]/, 'Wiederholung im Klartext');
-  assert.match(fn, /reminderSummary\(/, 'Erinnerungen im Klartext');
-  assert.match(fn, /visibilityRow\(ev\.visibility\)/, 'Sichtbarkeit');
-  // Seit R18 stehen WANN und WER im Kopf (eventDetailHead); die geteilte Zeile
-  // bleibt fuer den frei eingetragenen Namen ohne Konto.
-  assert.match(fn, /ev\.assigned_users\?\.length \? null : assignedRow\(\[\], t\('calendar\.assignedLabel'\), ev\.assigned_name \|\| ''\)/,
-    'ein freier Name ohne Konto bleibt eine Zeile');
-  assert.doesNotMatch(fn, /calendar\.detailWhen/, 'die Wann-Zeile ist in den Kopf gewandert');
-  const head = src.slice(src.indexOf('function eventDetailHead'), src.indexOf('function eventMapUrl'));
-  assert.match(head, /dot: resolveEventBackground\(ev\)/, 'Farbpunkt statt Farbstreifen');
-  assert.match(head, /subtitle: eventWhenRelative\(ev\)/, 'die Zeit in Worten');
-  assert.match(head, /subtitleLabel: t\('calendar\.detailWhen'\)/, 'Screenreader hoeren weiter "Wann"');
-  assert.match(head, /people: ev\.assigned_users \?\? \[\]/, 'Personen als Avatare');
-  const open = src.slice(src.indexOf('async function openEventDetail'));
-  assert.match(open, /head: eventDetailHead\(ev\),/);
-  assert.doesNotMatch(open.slice(0, open.indexOf('sections: renderEventDetail')), /accentColor:/, 'kein frei stehender Farbstreifen mehr');
-});
-
-test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als Link auf dem Text (#1110)', async () => {
-  const src = await calendarJs();
-  const fn = src.slice(src.indexOf('function mapRowAction'), src.indexOf('function renderEventDetail'));
-  // Die Aktion hängt an der Karten-URL, und die entsteht nur aus einem Ortstext,
-  // der nach fmtLocation etwas übrig lässt. Kodierung und Leerfall misst
-  // test:calendar, das Aufräumen der Test gleich darunter.
-  assert.match(fn, /if \(!location\) return null;/, 'nur mit Ort gibt es Aktionen');
-  assert.match(fn, /\.\.\.\(eventMapUrl\(ev\.location\)\s*\? \[\{ id: 'detail-open-map'/,
-    'die Karte nur, wo es eine Karten-URL gibt - ein Besprechungslink bekommt keine (#2535)');
-  assert.match(fn, /id: 'detail-open-map'/);
-  assert.match(fn, /label: t\('calendar\.openInMap'\)/);
-  assert.match(fn, /onClick: \(\) => openInMaps\(location\)/,
-    'geoeffnet wird ueber utils/maps.ts - test:maps-address misst Ziel und Fenster (#2535)');
-  assert.match(fn, /id: 'detail-copy-address'.*onClick: \(\) => copyAddress\(locationToCopy\(ev\.location\)\)/);
-
-  // R10 L6 (A2 P3): die Aktion ist Folgeaktion der Ort-Zeile, nicht dritte
-  // Fusszeilen-Aktion - der Fuss blieb sonst dreireihig. Der Wert bleibt
-  // reiner Text: Freitext wie "Zoom" ist keine Adresse.
-  const detail = src.slice(src.indexOf('function renderEventDetail'), src.indexOf('async function openEventDetail'));
-  assert.match(detail, /\{ icon: 'map-pin', label: t\('calendar\.locationLabel'\), value: ev\.location \? fmtLocation\(ev\.location\) : '', action: mapRowAction\(ev\) \}/);
-  const open = src.slice(src.indexOf('async function openEventDetail'), src.indexOf('async function loadReminderForEvent'));
-  assert.doesNotMatch(open, /detail-open-map|eventMapUrl\(/, 'die Karte steht nicht mehr in der Fusszeile');
-});
 
 test('die Kartensuche räumt den Ortstext über das ECHTE fmtLocation auf (#1110)', async () => {
   // test:calendar läuft mit dem Browser-Loader, und der ersetzt `/utils/html.js`
@@ -262,450 +46,7 @@ test('die Kartensuche räumt den Ortstext über das ECHTE fmtLocation auf (#1110
   assert.equal(fmtLocation('\\n'), '', 'nur ein escapter Umbruch: nichts zu suchen, also keine Aktion');
   assert.equal(fmtLocation(' , ; '), '', 'nur Trenner: ebenso');
 
-  // Und eventMapUrl benutzt genau diese Funktion, bevor es kodiert.
-  const src = await calendarJs();
-  const fn = src.slice(src.indexOf('function eventMapUrl'), src.indexOf('function renderEventDetail'));
-  assert.match(fn, /return mapsLink\(location\)\?\.href \?\? '';/);
-  const maps = await readFile(new URL('../public/utils/maps.ts', import.meta.url), 'utf8');
-  assert.match(maps, /encodeURIComponent\(fmtLocation\(address \?\? ''\)\.trim\(\)\)/);
-});
-
-test('die Weiterleitung für Haushaltshilfe-Besuche greift vor der Detailansicht', async () => {
-  const src = await calendarJs();
-  const fn = src.slice(src.indexOf('async function openEventDetail'));
-  const guard = fn.indexOf('housekeeping_visit_id');
-  const open = fn.indexOf('openDetailView(');
-  assert.ok(guard > -1 && guard < open, 'sonst führte der Weg über die Detailansicht ins Leere');
-});
-
-// --------------------------------------------------------
-// Aufgaben
-// --------------------------------------------------------
-
-test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async () => {
-  const src = await tasksJs();
-  // Nur Aufrufe zählen, nicht die Definition darüber.
-  // Die Zahl steht hier als BUCHFÜHRUNG, nicht als Obergrenze: ein neuer
-  // Einstieg soll diesen Test rot machen, damit jemand entscheidet, wohin er
-  // führt. Beim Verlauf (#791) hat er genau das getan.
-  //
-  // Liste + Detail (2026-09-26): Listenzeile und Deep-Link laufen unter
-  // der Schwelle ueber EINEN Weg (`openTaskSheet`, zugleich `openNarrow` des
-  // Bausteins); ab der Schwelle zeichnet `renderTaskPane` dieselbe Ansicht in
-  // die Detailspalte - mit `{ pane }`, also nicht als Sheet.
-  //
-  // Verlauf in Liste + Detail (#1550): ein Verlaufseintrag hat keinen eigenen
-  // Aufruf mehr, er geht durch denselben Baustein (`openHistoryEntry` ->
-  // `taskMd.open`, darunter `openTaskSheet`) - daher einer weniger.
-  const detailCalls = [...src.matchAll(/^\s+(?:taskHooks\.)?openTaskView!?\(task, reminder, container\);$/gm)];
-  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Deep-Link/Verlauf)');
-  assert.match(src, /function openHistoryEntry\(id[^,]*, trigger[^,]*, container[^)]*\) \{\n  if \((?:taskState\.)?taskMd\) (?:taskState\.)?taskMd\.open\(id, trigger\);\n  else (?:taskHooks\.)?openTaskSheet!?\(id, container\);/,
-    'der Verlauf fuehrt ueber den Baustein bzw. openTaskSheet in dieselbe Ansicht');
-  assert.match(src, /openTaskView\(task, reminder, container, \{ pane: body \}\)/,
-    'die Detailspalte zeigt dieselbe Leseansicht, nicht eine eigene');
-
-  // Two calls open the form directly: the FAB for a new task, and "Edit" in the
-  // row menu, which names the form (#3736). The definition carries defaults
-  // (`= {}`) and does not count.
-  const modalCalls = [...src.matchAll(/^\s+openTaskModal\(\{.*\}, container\);$/gm)];
-  assert.equal(modalCalls.length, 2, 'only creating and "Edit" in the row menu open the form directly');
-  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'creating passes no task');
-});
-
-test('die Wisch-Geste heißt Ansehen, nicht Bearbeiten', async () => {
-  const src = await tasksJs();
-  assert.match(src, /tasks\.swipeView/, 'neuer Schlüssel');
-  assert.doesNotMatch(src, /tasks\.swipeEdit/, 'der alte ist ersetzt, nicht umgedeutet');
-});
-
-test('die Aufgaben-Verdrahtung ist zweigeteilt und behält die Tag-Reihenfolge', async () => {
-  const src = await tasksJs();
-  assert.match(src, /function wireTaskForm\(panel(?:: \w+)?, \{ task = null, container = null, onChanged = \(\) => loadTasks\(container\) \}/);
-
-  // modalTags ist ein Working-Set, das renderTagChips direkt nach dem Rendern
-  // liest - es muss VOR renderModalContent gesetzt werden. Der Mount-Block
-  // steht seit #918 in dieser Datei und nicht mehr in der Ansicht: das Formular
-  // gehört dem Modul, die Leseansicht bekommt es gereicht.
-  const mountStart = src.indexOf('mount: (panel, pane) =>');
-  const mount = src.slice(mountStart, src.indexOf('wireTaskForm(panel, { task, container });', mountStart));
-  assert.ok(mount.length > 0, 'der Mount-Block muss auffindbar sein');
-  const tags = mount.indexOf('modalTags =');
-  const render = mount.indexOf('renderModalContent(');
-  assert.ok(tags > -1 && render > -1 && tags < render, 'modalTags wird vor dem Rendern gesetzt');
-});
-
-
-test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
-  // Was nur eine Ansicht wissen kann, kommt im Aufruf und nicht aus einem
-  // Seiten-State: test:task-detail-browser oeffnet sie ganz ohne Seite. Hier
-  // steht, dass die zwei Ansichten, die vorher eine kleinere Fassung bauten
-  // oder wegnavigierten, genau diese oeffnen.
-  const dash = await dashboardJs();
-  assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh(?: as [^}]+)? \}\)/,
-    'die Uebersicht oeffnet die geteilte Ansicht');
-  assert.doesNotMatch(dash, /openTaskQuickAction/,
-    'das Zwei-Knopf-Kaertchen ist ersetzt, nicht daneben stehen geblieben');
-
-  // DER BETRACHTER REIST MIT. Ohne ihn faellt `mine` bei jedem Kommentar auf
-  // false und eine gesperrte Aufgabe (#830) sieht fuer ihre eigene Autorin
-  // gesperrt aus: die Ansicht boete weniger an, als erlaubt ist, und zwar
-  // still. Er kommt aus dem Router-Argument der Seite, nicht aus einem Global.
-  const cal = await calendarJs();
-  assert.match(cal, /user: state\.user,/, 'der Kalender reicht den Betrachter durch');
-  assert.doesNotMatch(cal, /navigate\(`\/tasks\?open=/,
-    'ein Aufgaben-Chip wirft den Nutzer nicht mehr aus dem Kalender');
-  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId!\)/,
-    'er oeffnet die Aufgabe an Ort und Stelle');
-});
-
-test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)', async () => {
-  // DIE UEBERSICHT NENNT IHR OBJEKT ANDERS. Eine Cockpit-Zeile kann jedes
-  // Modul meinen und traegt `data-object-kind`/`data-object-id`; ein Selektor
-  // nur auf `data-task-id` findet dort nichts, und der Streifen sagte fuenf
-  // Sekunden lang „geloescht", waehrend die Zeile klickbar stehen blieb. Dass
-  // das Loeschen beide Schreibweisen ausblendet, misst test:task-detail-browser.
-  // Die Uebersicht muss diese Namen wirklich vergeben.
-  const dash = await dashboardJs();
-  // Seit 2c eine lit-html-Vorlage: der Wert ist gebunden, nicht maskiert.
-  assert.match(dash, /data-object-kind=\$\{objectKind\} data-object-id=/,
-    'die Cockpit-Zeile benennt ihr Objekt');
-  assert.match(dash, /const objectKind = [^;]*\brow\.kind\b/, 'die Art kommt aus der Zeile');
-  assert.match(dash, /class="list-row task-item" data-task-id=/, 'die Widget-Zeile nennt ihre Aufgabe');
-});
-
-test('wer die Aufgabe von aussen oeffnet, bekommt ihr Blatt (#918)', async () => {
-  // DER ROUTER HAELT GENAU EIN SEITEN-BLATT (loadPageStyle in shell/router/page-style.ts). Auf
-  // der Uebersicht ist das dashboard.css, im Kalender calendar.css - tasks.css
-  // ist dort NICHT geladen, und von dort kommt das Aussehen der Leseansicht
-  // UND des Formulars. Gemessen ohne dieses Blatt: ein Etikett mit
-  // `border-radius: 0px` statt `9999px`, eine Autorenzeile mit Gewicht 400.
-  const src = await tasksJs();
-  assert.match(src, /function ensureTaskStyles\(\)/, 'der Einstieg von aussen stellt das Blatt sicher');
-  const fn = src.slice(src.indexOf('function ensureTaskStyles()'),
-                       src.indexOf('export async function openTaskById('));
-  assert.match(fn, /link\.onload/, 'und WARTET darauf - sonst steht der Inhalt einmal roh da');
-  assert.match(fn, /link\.onerror/, 'ein fehlendes Blatt darf die Aufgabe nicht verschlucken');
-  assert.match(src, /ensureTaskStyles\(\),/,
-    'der Aufruf haengt im selben await wie das Laden der Aufgabe');
-
-  // Die Gegenprobe zur Regel - die Klassen der Ansicht kommen wirklich aus
-  // diesem Blatt - misst test:task-detail-finish an den gezeichneten Zeilen.
-});
-test('derselbe Loeschbefehl verhaelt sich auf beiden Wegen gleich (#918)', async () => {
-  const src = await tasksJs();
-  // Der Container hat ZWEI Zwecke: eine Liste nachladen (die die Uebersicht
-  // nicht hat) und die Zeile beim Loeschen ausblenden (die sie sehr wohl hat).
-  // Wurde er wegen des ersten auf null gesetzt, fiel das zweite mit weg, und
-  // Loeschen ueber das Formular liess die Zeile den ganzen Streifen lang stehen.
-  const block = src.slice(src.indexOf('export async function openTaskById('));
-  assert.match(block, /wireTaskForm\(panel, \{ task, container, onChanged \}\)/,
-    'das von aussen gemountete Formular bekommt seinen Container');
-  assert.doesNotMatch(block, /container: null/,
-    'ein genullter Container nimmt dem Loeschen sein optimistisches Ausblenden');
-});
-
-test('ohne Auswahl wird kein Bearbeiten angeboten (#918)', async () => {
-  const src = await tasksJs();
-  const block = src.slice(src.indexOf('export async function openTaskById('));
-  // Scheitert /tasks/meta/options, ist die Kategorienliste leer. Ein Formular
-  // darauf schickte eine leere Kategorie an einen Server, der sie ablehnt -
-  // nachdem wartende Datei-Uploads schon durch sind.
-  assert.match(block, /const canOfferEdit = state\.categories\.length > 0/,
-    'die Bedingung fuer ein brauchbares Formular ist benannt');
-  assert.match(block, /edit: !canOfferEdit \? null :/,
-    'ohne sie faellt der Bearbeiten-Knopf weg statt in einen Fehler zu fuehren');
-});
-// Status, Fuss, Kopf und Zeilen der Aufgaben-Leseansicht: test:task-detail-finish (was bei welchem
-// Status herauskommt) und test:task-detail-browser (was ein Tipp tut).
-
-/* DETAILANSICHTEN MIT KOPF (Critique R18, 2026-10-07): den Kopf selbst misst
- * test:detail-view-browser am gezeichneten Blatt, hier steht die Rolle des Titels. */
-test('R18: das Popover traegt den Titel in derselben Rolle wie Blatt und Spalte', async () => {
-  // Popover, Blatt und Spalte tragen den Titel in Title 3.
-  const typo = await read('public/styles/typography.css');
-  const { eachRule } = await import('./css-rules.js');
-  const role = [...eachRule(typo)].filter((r) => r.selector.split(',').some((s) => s.trim() === '.detail-popover__title'));
-  assert.equal(role.length, 1, 'das Popover hat genau EINE Rolle in der Rollenschicht');
-  assert.match(role[0].body, /font-size:\s*var\(--type-section-title\)/, 'derselbe Termin trug im Popover 17px und im Blatt 20px');
-  assert.doesNotMatch(await detailCss(), /\.detail-popover__title \{[^}]*font-size/, 'die Groesse steht in der Rollenschicht, nicht am Bauteil');
-});
-
-// Die Zeilen, die beide Module wortgleich bauten, wohnen jetzt an einer Stelle.
-// Ohne diesen Test verlöre die Umstellung ihre Absicherung: Die Modul-Tests oben
-// prüfen nur noch den Aufruf, nicht mehr Icon und Beschriftung.
-test('die geteilten Zeilen tragen Icon und Beschriftung', async () => {
-  const rrule = await rruleJs();
-  const repeat = rrule.slice(rrule.indexOf('export function recurrenceRow'));
-  assert.match(repeat, /icon: 'repeat'/, 'Wiederholungs-Icon');
-  assert.match(repeat, /rrule\.labelRepeat/, 'Beschriftung der Wiederholungszeile');
-  assert.match(repeat, /describeRRule\(rule[),]/, 'Klartext aus describeRRule');
-});
-
-/**
- * Fußzeilen-Aktionen schließen ohne Verwerfen-Frage.
- *
- * Dieselbe Regel wie in test-frontend-audit.js (#625, Geburtstage 2931a76b),
- * hier aber für die Schreibweise, die erst mit dieser Komponente entstand: Die
- * Aktion bekommt ihr Schließen als blankes `close` hereingereicht, also greift
- * dort weder `closeModal(` noch `closeDetailView(`. Ein ungebundenes `close(`
- * im globalen Audit spräche auf jeden Popover- und Stream-Aufruf an, deshalb
- * steht die Prüfung hier, bei der Komponente, die den Alias vergibt.
- *
- * Warum das überhaupt beißt: `switchToDetail` versteckt das Formular nur
- * (`hidden`), es bleibt im DOM und zählt weiter in den Dirty-Check. Nach
- * „Bearbeiten → tippen → Zurück" fragt eine Fußzeilen-Aktion ohne `force` also
- * nach dem Verwerfen von Feldern, über die der Nutzer mit dem Löschen bzw. dem
- * bereits abgeschickten Schreibvorgang längst entschieden hat - zwei
- * Rückfragen für eine Entscheidung.
- */
-test('Fußzeilen-Aktionen schließen die Detailansicht mit force', async () => {
-  // Anker ist die Destrukturierung, nicht der Name: `close` allein trägt in
-  // calendar.js auch ein fremder Icon-Dialog mit eigener lokaler close().
-  const HANDLER = /onClick:\s*(async\s*)?\(\s*\{[^}]*\bclose\b[^}]*\}\s*\)\s*=>/;
-  const CLOSE_CALL = /(?<![.\w])close\s*\(/;
-  const WINDOW = 16;
-  const violations = [];
-
-  // Jede Seite, die die Komponente nutzt, gehört hierher - die Regel gilt für
-  // den Alias, nicht für eine Auswahl von Dateien.
-  const pages = [
-    ['calendar.js', await calendarJs()],
-    ['tasks.js',    await tasksJs()],
-    ['contacts', await contactsJs()],
-  ];
-  for (const [name, src] of pages) {
-    const lines = src.split('\n');
-    lines.forEach((line, index) => {
-      if (!HANDLER.test(line)) return;
-      const indent = line.search(/\S/);
-
-      for (let offset = 0; offset <= WINDOW; offset += 1) {
-        const candidate = lines[index + offset];
-        if (candidate === undefined) break;
-        // Handler-Ende: schließende Klammer auf Höhe der Verdrahtung. Beim
-        // einzeiligen Handler prüft nur offset 0, dort steht alles.
-        if (offset > 0 && /^\s*\}/.test(candidate) && candidate.search(/\S/) <= indent) break;
-        if (!CLOSE_CALL.test(candidate) || /force/.test(candidate)) continue;
-        violations.push(`${name}:${index + offset + 1}: ${candidate.trim()}`);
-      }
-    });
-  }
-
-  assert.deepEqual(violations, [],
-    'close() einer Fußzeilen-Aktion braucht { force: true } - siehe closeDetailView');
-});
-
-// --------------------------------------------------------
-// Kontakte
-// --------------------------------------------------------
-
-test('beide Kontakt-Einstiege führen in die Leseansicht', async () => {
-  const src = await contactsJs();
-
-  // Listenzeile und Deep-Link (?open=<id> aus der globalen Suche) landeten
-  // beide direkt im Formular - genau der Fall, den die Komponente ablöst.
-  assert.match(src, /if \(c\) openContactDetail\(c\)/, 'Antippen in der Liste');
-  // Den Deep-Link loest seit R4 der Liste-+-Detail-Baustein ein (EIN Leser fuer
-  // `?open=`): in der Spalte waehlt er aus, darunter ruft er `openNarrow` - und
-  // der ist derselbe Weg wie das Antippen, also die Leseansicht.
-  const mount = src.slice(src.indexOf('mountMasterDetail({'));
-  const opts = mount.slice(0, mount.indexOf('\n    });'));
-  assert.match(opts, /deepLinkNarrow:\s*true/, 'Deep-Link ?open=<id> auch unter der Schwelle');
-  assert.match(opts, /openNarrow:\s*\(id\)\s*=>\s*openContactById\(id\)/, 'Deep-Link ?open=<id> in die Leseansicht');
-
-  // Die Neuanlage bleibt im Formular: dort ist Tippen die Absicht.
-  assert.match(src, /openContactModal\(\{ mode: 'create'/, 'Neuanlage weiterhin direkt ins Formular');
-});
-
-test('der Wechsel ins Formular wartet auf die nachgeladenen Mehrfachwerte', async () => {
-  const src = await contactsJs();
-
-  // Die Listen-API führt weder Zweitnummern noch Adressen. buildContactForm
-  // liest sie aus contact.phones/emails und fällt ohne sie auf den
-  // Legacy-Einzelwert zurück - ein Formular, das vor der Antwort entsteht,
-  // schriebe beim Speichern genau eine Nummer und verlöre alle weiteren.
-  const fn = src.slice(src.indexOf('function openContactDetail'));
-  const body = fn.slice(0, fn.indexOf('\n}\n'));
-  assert.match(body, /const ready = fetchFullContact\(/, 'Einzelabruf als ready-Promise');
-  assert.match(body, /\bready,/, 'ready wird an edit übergeben');
-  assert.match(body, /mount: \(panel(?:: HTMLElement)?, pane(?:: HTMLElement)?\)/, 'Formular entsteht erst beim Wechsel');
-  assert.match(body, /buildContactForm\(\{ mode: 'edit', contact: full \}\)/,
-    'das Formular bekommt den nachgeladenen Kontakt, nicht den Listeneintrag');
-});
-
-test('die Leseansicht führt alle Nummern, Mails und Adressen', async () => {
-  const src = await contactsJs();
-  const fn = src.slice(src.indexOf('function renderContactDetail'));
-  const body = fn.slice(0, fn.indexOf('\n}\n'));
-
-  // Der Kern des Gewinns: die Liste zeigt je einen Legacy-Einzelwert, ein
-  // Kontakt mit Dienst- und Mobilnummer bot bisher nur eine zum Antippen an.
-  for (const [group, legacy] of [['phones', 'phone'], ['emails', 'email'], ['addresses', 'address']]) {
-    assert.ok(body.includes(`contact.${group}?.length`),
-      `${group} muss als Mehrfachwert gelesen werden`);
-    assert.ok(body.includes(`contact.${legacy}`),
-      `${legacy} bleibt der Rückfall, solange der Einzelabruf noch läuft`);
-  }
-
-  // CardDAV-Felder, die das Formular nicht führt und die App bisher nirgends zeigte.
-  for (const field of ['organization', 'job_title', 'website', 'nickname']) {
-    assert.ok(body.includes(`contact.${field}`), `${field} gehört in die Leseansicht`);
-  }
-});
-
-test('Kontaktdaten kommen als Text ins DOM, nie als Markup', async () => {
-  const src = await contactsJs();
-  const fn = src.slice(src.indexOf('function contactLinksNode'));
-  const body = fn.slice(0, fn.indexOf('\n}\n'));
-
-  // Namen und Notizen kommen ungeprüft aus CardDAV. textContent kann sie nicht
-  // als HTML interpretieren; ein insertAdjacentHTML an dieser Stelle könnte es.
-  assert.match(body, /\.textContent = /, 'Werte über textContent setzen');
-  assert.doesNotMatch(body, /insertAdjacentHTML|innerHTML/, 'kein Markup-Pfad für Kontaktdaten');
-});
-
-test('alle Locales tragen die neuen Kontakt-Schlüssel', async () => {
-  const dir = new URL('../public/locales/', import.meta.url);
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
-  assert.ok(files.length >= 23, `erwartet mindestens 23 Locales, gefunden ${files.length}`);
-
-  for (const file of files) {
-    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
-    for (const key of ['organizationLabel', 'websiteLabel', 'nicknameLabel']) {
-      assert.ok(json.contacts?.[key], `${file}: contacts.${key} fehlt oder ist leer`);
-      // Der erste Versuch setzte sie versehentlich in den shopping-Block: der
-      // Anker `notesLabel` steht in beiden Namensräumen, und die Schlüssel-
-      // parität blieb dabei grün, weil alle 23 Dateien denselben Fehler trugen.
-      assert.ok(!json.shopping?.[key], `${file}: contacts.${key} liegt im falschen Block (shopping)`);
-    }
-  }
-});
-
-// --------------------------------------------------------
-// Wiederholung im Klartext
-// --------------------------------------------------------
-
-test('describeRRule beschreibt Rhythmus, Tage und Ende', async () => {
-  const src = await rruleJs();
-  assert.match(src, /export function describeRRule\(/);
-  const fn = src.slice(src.indexOf('export function describeRRule'));
-  assert.match(fn, /if \(!p\.freq\) return '';/, 'ohne Regel keine Zeile');
-  assert.match(fn, /p\.freq === 'WEEKLY' && p\.byday\.length/, 'Wochentage nur bei WEEKLY');
-  assert.match(fn, /rrule\.summaryCount/, 'COUNT wird benannt');
-  assert.match(fn, /rrule\.summaryUntil/, 'UNTIL wird benannt');
-  assert.match(fn, /·/, 'die Endebedingung bekommt einen Trenner');
-});
-
-// --------------------------------------------------------
-// CSS
-// --------------------------------------------------------
-
-test('detail-view.css deckt beide Präsentationen und Bewegungsreduktion ab', async () => {
-  const css = await detailCss();
-  assert.match(css, /\.detail-view\s*\{/);
-  assert.match(css, /\.detail-row\s*\{/);
-  assert.match(css, /\.detail-view__accent\s*\{/);
-  assert.match(css, /\.detail-popover\s*\{/, 'Popover-Variante');
-  assert.match(css, /prefers-reduced-motion/, 'Bewegungsreduktion');
-  assert.match(css, /\.modal-panel--resizing/, 'Höhenübergang des Sheets');
-});
-
-test('detail-view.css nutzt ausschließlich Tokens', async () => {
-  const css = await detailCss();
-  const body = css.replace(/\/\*[\s\S]*?\*\//g, '') // Kommentare erklären Werte, sie setzen keine
-    // Eine Bruchstelle kann kein Token sein (var() gilt in @media nicht); seit
-    // R14 traegt die Datei die mobile Fussregel der Aufgaben-Detailansicht.
-    // Geprueft werden die Deklarationen, nicht die Praeambel.
-    .replace(/@media[^{]*\{/g, '@media {');
-  assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/, 'kein rohes Hex');
-  assert.doesNotMatch(body, /:\s*-?\d+(\.\d+)?(px|rem|em)\b/, 'keine rohen Längen');
-  assert.doesNotMatch(body, /rgba?\(/, 'keine rohen Farben');
-});
-
-test('die Detailansicht ist in der Shell eingebunden', async () => {
-  const html = await read('public/index.html');
-  assert.match(html, /styles\/detail-view\.css/, 'geteilte Komponenten-CSS gehört in die Shell');
-});
-
-test('Komponente und Stil liegen im Precache', () => {
-  // Seit dem Build: gelesen am Artefakt (dist/sw.js + Chunk-Karte), nicht an einer Hand-Liste.
-  assert.ok(isPrecachedSource('/components/detail-view/index.ts'), 'sonst fehlt sie offline');
-  assert.ok(isPrecachedSource('/styles/detail-view.css'));
-});
-
-// --------------------------------------------------------
-// i18n
-// --------------------------------------------------------
-
-test('alle Locales tragen die neuen Schlüssel (nicht leer)', async () => {
-  const dir = new URL('../public/locales/', import.meta.url);
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
-  assert.ok(files.length >= 20, 'der volle Locale-Satz wird erwartet');
-
-  for (const file of files) {
-    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
-    for (const [group, keys] of Object.entries(NEW_KEYS)) {
-      for (const key of keys) {
-        const value = json[group]?.[key];
-        assert.equal(typeof value, 'string', `${file}: ${group}.${key} muss ein String sein`);
-        assert.ok(value.trim().length > 0, `${file}: ${group}.${key} darf nicht leer sein`);
-      }
-    }
-  }
-});
-
-test('die Zähl-Variante trägt in jeder Locale ihren Platzhalter', async () => {
-  const dir = new URL('../public/locales/', import.meta.url);
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
-  for (const file of files) {
-    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
-    assert.match(json.rrule.summaryCount, /\{\{count\}\}/, `${file}: {{count}} fehlt`);
-    assert.match(json.rrule.summaryCount_one, /\{\{count\}\}/, `${file}: _one braucht denselben Platzhalter`);
-    assert.match(json.rrule.summaryUntil, /\{\{date\}\}/, `${file}: {{date}} fehlt`);
-  }
-});
-
-test('die abgelösten Schlüssel sind überall entfernt', async () => {
-  const dir = new URL('../public/locales/', import.meta.url);
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
-  for (const file of files) {
-    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
-    for (const [group, keys] of Object.entries(REMOVED_KEYS)) {
-      for (const key of keys) {
-        assert.equal(json[group]?.[key], undefined, `${file}: ${group}.${key} ist abgelöst und muss weg`);
-      }
-    }
-  }
-});
-
-// R19 (Critique 2026-10-16): Inventar-Detail mobil - Label ueber dem Wert,
-// 45px je Feld (565px fuer zwoelf Zeilen). Die Info-Listen-Form stellt Label
-// und Wert einer Textzeile schmal in EINE Zeile (371px); opt-in je Leseansicht.
-test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
-  const css = await read('public/styles/detail-view.css');
-  const inv = pageSource('inventory');
-  assert.match(inv, /rowLayout: 'inline',/, 'das Inventar waehlt die Form');
-  const { eachRule } = await import('./css-rules.js');
-  const inline = [...eachRule(css)].filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
-    && r.selector.includes('.detail-view--inline-rows .detail-row--text:not(.detail-row--multiline)'));
-  const text = inline.find((r) => r.selector.trim().endsWith('> .detail-row__text'));
-  assert.match(text?.body ?? '', /flex-flow:\s*row wrap/, 'eine Zeile, ein langer Wert bricht unter das Label');
-  assert.ok(inline.some((r) => r.selector.trim().endsWith('.detail-row__value') && /text-align:\s*end/.test(r.body)), 'der Wert am Ende');
-});
-
-// R19 (Critique 2026-10-16, Heuristik 3): "Aufgabe bearbeiten" hatte mobil vier
-// Auswege - Zurueck, x, Abbrechen, Papierkorb. Im Formular einer Leseansicht
-// ist Abbrechen jetzt der eine Rueckweg in die Leseansicht, der Kopfknopf
-// "Zurueck" faellt dann weg; und der Countdown liegt ausgeschaltet hinter
-// "Weitere Einstellungen" wie Wiederholung und Erinnerung.
-test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf traegt kein zweites Zurueck', async () => {
-  // Den Rueckweg selbst misst test:detail-view-browser.
-  const tasks = pageSource('tasks');
-  assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
-  // 2c: the form is a lit template, its empty branch `nothing` instead of ''.
-  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownField\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
-  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownField\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
-  assert.match(tasks, /countdown \? t\('dashboard\.countdownTitle'\) : null,/, 'und die Zeile des Aufklappers nennt ihn');
+  // Dass die Karten-Adresse der Leseansicht hierdurch laeuft: test-calendar-page.js und test-maps-address.js.
 });
 
 // R19 (Critique 2026-10-16, "Bearbeiten: mal gefuellt primaer, mal umrandet
@@ -733,35 +74,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
     [['archive', 'ghost'], ['edit', 'secondary'], ['finish', 'primary'], ['other', 'secondary']]);
   assert.deepEqual(withPrimaryEdit([{ id: 'archive', variant: 'ghost' }], { id: 'edit' }, { keepPrimary: true }).map((a) => [a.id, a.variant]),
     [['archive', 'ghost'], ['edit', 'primary']], 'ohne eigenen Primaerknopf wird Bearbeiten primaer');
-  // Den Fuss von Blatt, Popover und Spalte misst test:detail-view-browser.
-  for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = pageSource(page);
-    assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
-  }
-  // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE
-  // Reihe - Loeschen tritt zu Starten und Archivieren ins Mehr-Menue (dort
-  // weiter destruktiv gefaerbt), Bearbeiten steht als Stift vor dem vollen
-  // Erledigen (Ulas 2026-10-16).
-  // Welche Eintraege das Menue traegt und in welcher Reihenfolge: test:task-detail-browser.
-  const css = await detailCss();
-  assert.doesNotMatch(css, /#task-detail-finish > \.btn__label/, 'Erledigen mobil wieder als voller Knopf');
-  assert.match(css, /\.detail-view__footer:has\(> \.task-detail__more\) > #detail-view-edit > \.btn__label \{/, 'Bearbeiten mobil als Stift ohne Wort');
-  // Die Rezeptspalte folgt derselben Regel: test-recipes-page.js, am gezeichneten Fuss.
-});
-
-// Re-Critique 2026-10-17 (A4 P3): im Inventar stand der 2px-Streifen im
-// Modulton 16px unter der Haarlinie der Kopfzeile - eine Doppellinie, die
-// nichts sagte (das Modul nennt der Kopf der Seite). Ein Streifen traegt eine
-// Aussage (Marken-, Kalenderfarbe), nie nur den Modulton - wie seit R18 bei
-// Geburtstagen und Terminen.
-test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', async () => {
-  const dir = new URL('../public/pages/', import.meta.url);
-  const hits = [];
-  for (const file of pageSourceFiles()) {
-    const src = readFileSync(new URL(file, dir), 'utf8');
-    for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
-  }
-  assert.deepEqual(hits, []);
+  // Den Fuss von Blatt, Popover und Spalte misst test:detail-view-browser, den Stift am Telefon test:control-cascade.
 });
 
 /* Fremde Adressen als Link: nur http(s) wird zum href. Die Website eines
@@ -782,63 +95,106 @@ test('externalHref laesst nur http(s) als Linkziel durch', async () => {
   assert.equal(externalHref(null), '');
 });
 
-test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
-  const contacts = await pageSource('contacts');
-  assert.match(contacts, /externalHref\(contact\.website\)/, 'contacts.js: Website');
-  assert.doesNotMatch(contacts, /href: contact\.website\b/, 'contacts.js: roher Wert als href');
-  // Den Rezept-Link misst test-recipes-page.js, auch mit einer Adresse, die keine Web-Adresse ist.
-  const meals = pageSource('meals');
-  assert.match(meals, /externalHref\(meal\.recipe_url\)/, 'meals.js: Rezept-Knopf der Mahlzeitkarte');
-  assert.doesNotMatch(meals, /href="\$\{esc\(meal\.recipe_url\)\}"/, 'meals.js: roher Wert als href');
+// --------------------------------------------------------
+// Regeln am Text
+// --------------------------------------------------------
+
+test('detail-view.css nutzt ausschließlich Tokens und logische Seiten', async () => {
+  const css = await readFile(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '') // Kommentare erklären Werte, sie setzen keine
+    // Eine Bruchstelle kann kein Token sein (var() gilt in @media nicht); seit
+    // R14 traegt die Datei die mobile Fussregel der Aufgaben-Detailansicht.
+    // Geprueft werden die Deklarationen, nicht die Praeambel.
+    .replace(/@media[^{]*\{/g, '@media {');
+  assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/, 'kein rohes Hex');
+  assert.doesNotMatch(body, /:\s*-?\d+(\.\d+)?(px|rem|em)\b/, 'keine rohen Längen');
+  assert.doesNotMatch(body, /rgba?\(/, 'keine rohen Farben');
+  // Loeschen steht am Anfang des Fusses (margin-inline-end: auto): physisch geschrieben kippte es in RTL ans Ende.
+  // Die Kaskade (css-cascade.js) rechnet in LTR und sieht den Unterschied nicht.
+  assert.doesNotMatch(body, /(?:margin|padding|border)-(?:left|right)\b|[;{\s](?:left|right)\s*:|text-align:\s*(?:left|right)/, 'nur logische Seiten');
 });
 
-/* R24 S13 (Uebergabe S9): das Popover ist ein Behaelter, kein Steuerelement.
- * Es nimmt beim Oeffnen den Fokus (tabIndex -1, popover.focus()), und Chrome
- * gab ihm nach einem Mausklick auf eine Mahlzeitkarte den violetten
- * Fokusring (`:focus-visible` true - der Klick fokussierte nichts, die Karte
- * haengt an SortableJS), am Termin nicht. Derselbe Fall wie der Dialogtitel
- * (`.modal-panel__title[tabindex="-1"]:focus`): ein Ring um eine Karte
- * verspraeche eine Bedienung, die es nicht gibt. Tab fuehrt in die Knoepfe,
- * die ihren Ring tragen. */
-test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wie Termin', async () => {
-  const { readFileSync } = await import('./read-source.js');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8'))];
-  const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');
-  assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
-  assert.match(quiet.body, /outline:\s*none/);
+// Re-Critique 2026-10-17 (A4 P3): im Inventar stand der 2px-Streifen im
+// Modulton 16px unter der Haarlinie der Kopfzeile - eine Doppellinie, die
+// nichts sagte (das Modul nennt der Kopf der Seite). Ein Streifen traegt eine
+// Aussage (Marken-, Kalenderfarbe), nie nur den Modulton - wie seit R18 bei
+// Geburtstagen und Terminen.
+test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', async () => {
+  const dir = new URL('../public/pages/', import.meta.url);
+  const hits = [];
+  for (const file of pageSourceFiles()) {
+    const src = readFileSync(new URL(file, dir), 'utf8');
+    for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
+  }
+  assert.deepEqual(hits, []);
 });
 
-test('detail-row__actions keeps multiple actions grouped and end-aligned whether they share a line or wrap (#3947)', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(await detailCss())].filter((r) => !r.at.length);
-  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
+// --------------------------------------------------------
+// Build und Locales
+// --------------------------------------------------------
 
-  const group = bySelector('.detail-row__actions');
-  assert.ok(group, '.detail-row__actions rule is missing');
-  assert.match(group.body, /display:\s*flex/);
-  assert.match(group.body, /flex-wrap:\s*wrap/);
-  assert.match(group.body, /justify-content:\s*flex-end/);
-  assert.match(group.body, /margin-inline-start:\s*auto/);
-  assert.match(group.body, /max-width:\s*100%/);
-  assert.match(group.body, /min-width:\s*0/);
-  assert.match(group.body, /flex-shrink:\s*0/);
-  assert.match(group.body, /margin-block-start:\s*calc\(-1 \* var\(--space-1\)\)/);
-  assert.match(group.body, /gap:\s*var\(--space-\w+\)/);
+test('der Stil haengt an der gebauten Huelle, er und die Komponente liegen im Precache', () => {
+  // Seit dem Build: gelesen am Artefakt (dist/sw.js + Chunk-Karte), nicht an einer Hand-Liste.
+  assert.ok(isPrecachedSource('/components/detail-view/index.ts'), 'sonst fehlt sie offline');
+  assert.ok(isPrecachedSource('/styles/detail-view.css'));
+  // Die Leseansicht oeffnet auf jeder Seite; ein Blatt am Precache allein laedt niemand.
+  assert.match(readDist('index.html'), /<link rel="stylesheet" href="\/styles\/detail-view\.css/);
+});
 
-  const groupedButton = bySelector('.detail-row__actions > .detail-row__action');
-  assert.ok(groupedButton, '.detail-row__actions > .detail-row__action reset is missing');
-  assert.match(groupedButton.body, /margin-inline-start:\s*0/);
-  assert.match(groupedButton.body, /margin-block-start:\s*0/);
+test('alle Locales tragen die neuen Schlüssel (nicht leer)', async () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 20, 'der volle Locale-Satz wird erwartet');
 
-  assert.equal(bySelector('.detail-row__action + .detail-row__action'), undefined, 'old sibling margin reset should be removed');
+  for (const file of files) {
+    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
+    for (const [group, keys] of Object.entries(NEW_KEYS)) {
+      for (const key of keys) {
+        const value = json[group]?.[key];
+        assert.equal(typeof value, 'string', `${file}: ${group}.${key} muss ein String sein`);
+        assert.ok(value.trim().length > 0, `${file}: ${group}.${key} darf nicht leer sein`);
+      }
+    }
+  }
+});
 
-  for (const sel of ['.detail-row:has(> .detail-row__action)', '.detail-row:has(> .detail-row__actions)']) {
-    const wrap = bySelector(sel);
-    assert.ok(wrap, `${sel} wrap rule is missing`);
-    assert.match(wrap.body, /flex-wrap:\s*wrap/);
-    const text = bySelector(`${sel} > .detail-row__text`);
-    assert.ok(text, `${sel} > .detail-row__text rule is missing`);
-    assert.match(text.body, /flex:\s*1 1 8rem/);
+test('alle Locales tragen die neuen Kontakt-Schlüssel', async () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 23, `erwartet mindestens 23 Locales, gefunden ${files.length}`);
+
+  for (const file of files) {
+    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
+    for (const key of ['organizationLabel', 'websiteLabel', 'nicknameLabel']) {
+      assert.ok(json.contacts?.[key], `${file}: contacts.${key} fehlt oder ist leer`);
+      // Der erste Versuch setzte sie versehentlich in den shopping-Block: der
+      // Anker `notesLabel` steht in beiden Namensräumen, und die Schlüssel-
+      // parität blieb dabei grün, weil alle 23 Dateien denselben Fehler trugen.
+      assert.ok(!json.shopping?.[key], `${file}: contacts.${key} liegt im falschen Block (shopping)`);
+    }
+  }
+});
+
+test('die Zähl-Variante trägt in jeder Locale ihren Platzhalter', async () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+  for (const file of files) {
+    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
+    assert.match(json.rrule.summaryCount, /\{\{count\}\}/, `${file}: {{count}} fehlt`);
+    assert.match(json.rrule.summaryCount_one, /\{\{count\}\}/, `${file}: _one braucht denselben Platzhalter`);
+    assert.match(json.rrule.summaryUntil, /\{\{date\}\}/, `${file}: {{date}} fehlt`);
+  }
+});
+
+test('die abgelösten Schlüssel sind überall entfernt', async () => {
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+  for (const file of files) {
+    const json = JSON.parse(await readFile(new URL(file, dir), 'utf8'));
+    for (const [group, keys] of Object.entries(REMOVED_KEYS)) {
+      for (const key of keys) {
+        assert.equal(json[group]?.[key], undefined, `${file}: ${group}.${key} ist abgelöst und muss weg`);
+      }
+    }
   }
 });

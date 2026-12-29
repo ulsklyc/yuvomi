@@ -413,7 +413,8 @@ const STUBS = {
     // eine, die auch bei diesem Status herauskommt.
     export const openDetailView = (options) => {
       globalThis.__openDetailView?.(options);
-      return { update: () => true, isOpen: () => true };
+      // Wer sehen will, was ein Aufrufer NACHTRAEGT, setzt globalThis.__updateDetailView.
+      return { update: (sections) => { globalThis.__updateDetailView?.(sections, options); return true; }, isOpen: () => true };
     };
     export const closeDetailView = () => {};
     // R21 D7: Sprung aus der Leseansicht in ein anderes Modul - hier nur Merker.

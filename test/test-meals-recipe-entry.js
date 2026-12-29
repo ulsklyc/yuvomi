@@ -487,6 +487,9 @@ test('#936: die Karte fuehrt ins eigene Rezept; ist das Rezeptmodul aus, bleibt 
   await withMeals({ meals, yuvomi: { isModuleDisabled: (/** @type {string} */ name) => name === 'recipes' } }, (page) => {
     assert.deepEqual(links(page), ['https://example.org/lachs'], '/recipes leitete auf die Startseite');
   });
+  await withMeals({ meals: [mealRow({ id: 1, recipe_url: 'javascript:alert(1)' })] }, (page) => {
+    assert.deepEqual(links(page), [], 'eine Adresse, die keine Web-Adresse ist, wird kein Link');
+  });
 });
 
 test('#936: ein schlichter Klick bleibt in der App, ein Klick mit Zusatztaste oder Mitteltaste gehoert dem Browser', async () => {
