@@ -552,7 +552,8 @@ function renderPath(path, pathParams = {}) {
  * side effect": the meal plan, birthdays and the budget derive rows while
  * reading and are exactly what an assistant should read. Three classes are on
  * it, because a tool with `readOnlyHint` may run without asking:
- *   1. sign-in and connection flows, which belong into a browser,
+ *   1. sign-in and connection flows, which belong into a browser (with the
+ *      status route of the SSO link),
  *   2. answers that carry a credential (a masked or absent one does not count),
  *   3. the whole database.
  * An export of one module is none of them: module rights and scopes decide there.
@@ -1092,7 +1093,14 @@ const OPENAPI_TOOLS = [
     },
     handler: (/** @type {{ requestHeaders?: object }} */ ctx, /** @type {any} */ args) => {
       const path = readablePath(resolveOpenApiOperation(args), jsonObjectArg(args.path_params, 'path_params'));
-      return internalApiRequest(ctx, 'GET', path, { query: jsonObjectArg(args.query, 'query') });
+      const query = jsonObjectArg(args.query, 'query');
+      // The one switch that turns a GET into a write: `refresh` replaces the
+      // stored calendar selection of an account with what its server answers,
+      // and a calendar missing there for a moment loses its sync setting.
+      if (Object.hasOwn(query, 'refresh')) {
+        throw new ToolError('read_api_operation does not take "refresh": it stores what the other server answers. Leave it out to read the stored list, or use call_api_operation.');
+      }
+      return internalApiRequest(ctx, 'GET', path, { query });
     },
   },
   {

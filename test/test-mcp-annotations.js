@@ -224,6 +224,23 @@ test('read_api_operation holds the deny list for the resolved path, in every spe
   await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id: '../../../mcp' } }, /only reads operations under \/api\/v1/);
 });
 
+test('read_api_operation refuses `refresh`, which makes a GET store what the other server answers', async () => {
+  const { paths } = /** @type {{ paths: Record<string, any> }} */ (buildOpenApiSpec(null, 'test'));
+  const refreshing = Object.keys(paths)
+    .filter((path) => (paths[path].get?.parameters ?? []).some((/** @type {any} */ p) => p.in === 'query' && p.name === 'refresh'));
+  assert.ok(refreshing.length >= 3, 'the refreshing routes are found');
+  for (const path of refreshing) {
+    const target = { method: 'GET', path, path_params: { id: '1' } };
+    for (const query of [{ refresh: true }, { refresh: 'true' }, { refresh: ['true'] }, '{"refresh":true}']) {
+      await assertRefused({ ...target, query }, /does not take "refresh"/);
+    }
+    // The stored list stays readable.
+    requests = [];
+    assert.equal((await read(target)).result.isError, false, path);
+    assert.equal(requests.length, 1, path);
+  }
+});
+
 // ── What stays readable ──────────────────────────────────────────────────────
 
 test('read_api_operation passes an allowed GET on, with the credentials and the query', async () => {
