@@ -831,6 +831,15 @@ app.get('/health', (req, res, next) => {
 });
 
 // --------------------------------------------------------
+// /.well-known ohne eigenen Handler: 404 statt App-Shell (#4165). Ein Client,
+// der dort Metadaten sucht, läse aus der Shell mit 200 eine kaputte Antwort.
+// Handler für einzelne Adressen gehören DAVOR.
+// --------------------------------------------------------
+app.use('/.well-known', (_req, res) => {
+  res.status(404).json({ error: 'Not found.', code: 404 });
+});
+
+// --------------------------------------------------------
 // Rate-Limiter für SPA-Fallback (verhindert Dateisystem-Hammering)
 // --------------------------------------------------------
 const spaLimiter = rateLimit({

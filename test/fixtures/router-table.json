@@ -93,8 +93,11 @@
  "USE /mcp requireAuth",
  "USE /mcp trackAdmittedWrite",
  "ROUTER /mcp router",
+ "USE /mcp <anonymous>",
+ "USE /mcp <anonymous>",
  "POST /mcp [<anonymous>]",
- "GET /mcp [<anonymous>]",
+ "GET /mcp [methodNotAllowed]",
+ "DELETE /mcp [methodNotAllowed]",
  "USE /mcp <anonymous>",
  "ROUTER /api/v1/displays router",
  "POST /api/v1/displays/pair [<anonymous>, validateRequestMiddleware, <anonymous>]",
@@ -923,6 +926,7 @@
  "GET /api/v1/permissions/user/:userId [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/permissions/user/:userId [validateRequestMiddleware, <anonymous>]",
  "GET /health [<anonymous>]",
+ "USE /.well-known <anonymous>",
  "GET /{*path} [<anonymous>, <anonymous>]",
  "USE / errorHandler"
 ]
