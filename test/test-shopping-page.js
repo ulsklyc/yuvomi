@@ -1376,6 +1376,62 @@ test('Laeden (#2825): meldet der Feed einen Artikel mit neuem Laden, laedt die o
   });
 });
 
+test('Listenwechsel (#2825): die Zeilen warten nicht auf die Laeden, und eine gescheiterte Ladenanfrage holt der Feed nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  let fails = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => {
+      await hold;
+      if (fails) throw new Error('kein Netz');
+      return { data: structuredClone(stores) };
+    } },
+  }, async (page) => {
+    const c = page.container;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    fails = true;
+    page.shop.switchList(2, c);
+    await until(() => rowIds(c).includes(8), 'die Zeilen stehen, bevor die Laeden antworten');
+    release();
+    await page.quiet();
+    assert.ok(!c.querySelector('[data-shop-filter="30"]'), 'Reichweite: die Ladenanfrage ist gescheitert');
+
+    fails = false;
+    await page.shop.refreshFromFeed(c, 2, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden steht, obwohl sich kein Artikel bewegt hat');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/);
+  });
+});
+
+test('Listenwechsel: ein ueberholter Wechsel nimmt dem juengeren die Fehlerkarte nicht weg', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  let broken = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    answers: {
+      '/shopping/1/items': () => { if (broken) throw new Error('kein Netz'); return { data: [{ ...BEIM_BAECKER }], list: listRow(), categories: [], version: 1 }; },
+      '/shopping/2/items': async () => { await held; return { data: [], list: listRow({ id: 2 }), categories: [], version: 1 }; },
+    },
+  }, async (page) => {
+    const c = page.container;
+    const slow = page.shop.switchList(2, c);
+    broken = true;
+    await page.shop.switchList(1, c);
+    assert.ok(page.state.itemsError, 'Reichweite: der juengere Wechsel ist gescheitert');
+    release();
+    await slow;
+    assert.ok(page.state.itemsError, 'der Fehler steht noch');
+  });
+});
+
 test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
   await withShopping({
     items: [BEIM_BAECKER],

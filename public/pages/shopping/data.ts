@@ -207,7 +207,21 @@ function dropItemsPrefetch(prefetched: any) {
   prefetched.response.then(done, done);
 }
 
-export async function loadItems(listId: number | null, { prefetched = null }: { prefetched?: ReturnType<typeof prefetchItems> } = {}) {
+/**
+ * Holt die Laeden nach, wenn ein Artikel einen nennt, den dieses Geraet nicht
+ * kennt (#2825, auf einem anderen angelegt): ohne seine Zeile fehlten Label,
+ * Chip und Gruppe. Sagt, ob frische Laeden da sind.
+ */
+async function loadUnknownStores() {
+  const before = state.stores;
+  const known = new Set(before.map((st) => st.id));
+  if (!state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id))) return false;
+  await loadStores({ keepOnError: true });
+  return state.stores !== before;
+}
+
+/** `storesLater`: der Aufrufer zeichnet zuerst und holt unbekannte Laeden selbst nach. */
+export async function loadItems(listId: number | null, { prefetched = null, storesLater = false }: { prefetched?: ReturnType<typeof prefetchItems>; storesLater?: boolean } = {}) {
   const own = prefetched?.listId === listId ? prefetched : null;
   const startedAt = own ? own.startedAt : beginLoad();
   // try/finally um den ganzen Rundlauf: die Ladeordnung schliesst ihn ab, ob
@@ -283,14 +297,9 @@ export async function loadItems(listId: number | null, { prefetched = null }: { 
   } finally {
     endLoad(startedAt);
   }
-  // Ein Laden, den ein anderes Geraet angelegt hat (#2825): ohne seine Zeile
-  // fehlten Label, Chip und Gruppe. Hier, weil jeder Weg zu frischen Artikeln
-  // hier durchgeht - auch der Listenwechsel, fuer den der Feed nichts nachlaedt.
-  // Nach `endLoad`: die Ladeordnung gehoert den Artikeln, nicht den Laeden.
-  const known = new Set(state.stores.map((st) => st.id));
-  if (state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id))) {
-    await loadStores({ keepOnError: true });
-  }
+  // Hier, weil jeder Weg zu frischen Artikeln hier durchgeht. Nach `endLoad`:
+  // die Ladeordnung gehoert den Artikeln, nicht den Laeden.
+  if (!storesLater) await loadUnknownStores();
 }
 
 export async function switchList(listId: number, container: HTMLElement) {
@@ -313,10 +322,13 @@ export async function switchList(listId: number, container: HTMLElement) {
   // Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt (CSS), meldet
   // Screenreadern „busy" — bis renderListContent den neuen Inhalt setzt.
   container.querySelector<HTMLElement>('#list-content')?.setAttribute('aria-busy', 'true');
+  // Inzwischen weitergewechselt: Fehlerstand und Zeichnen gehoeren dem juengeren Wechsel.
   try {
-    await loadItems(listId);
+    await loadItems(listId, { storesLater: true });
+    if (state.activeListId !== listId) return;
     state.itemsError = null;
   } catch (err) {
+    if (state.activeListId !== listId) return;
     console.error('[Shopping] loadItems Fehler:', err);
     clearItems();
     state.activeList = state.lists.find((l) => l.id === listId) ?? null;
@@ -324,6 +336,11 @@ export async function switchList(listId: number, container: HTMLElement) {
   }
   renderListContent(container);
   shopHooks.wireListContentEvents!(container);
+  // Erst die Zeilen, dann ein unbekannter Laden: eine Nebenanfrage haelt den Zettel nicht auf.
+  if (await loadUnknownStores() && container.isConnected
+    && state.activeListId === listId && shopState._itemsListId === listId) {
+    shopHooks.updateItemsList!(container);
+  }
 }
 /**
  * Die Daten des Seitenaufbaus: Kategorien, Laeden samt Waehrung und Listen

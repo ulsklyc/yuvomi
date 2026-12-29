@@ -175,7 +175,8 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     return;
   }
   const plan = liveRefreshPlan(previous, state.items);
-  if (plan.rebuild) {
+  // Frische Laeden aendern Label, Chip und Gruppe, auch wenn sich kein Artikel bewegt hat.
+  if (plan.rebuild || state.stores !== previousStores) {
     updateItemsList(container);
     return;
   }
