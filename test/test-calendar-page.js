@@ -921,6 +921,126 @@ test('changing into the agenda draws the days in sight first, redrawing it and a
   }, (page) => assert.deepEqual([days(page), pending(page)], [6, 0], 'a jump needs its row at once'));
 });
 
+/** Frames that come only when the case lets them: `held.on` keeps them, `next()` draws one. */
+function heldFrames() {
+  /** @type {(() => void)[]} */
+  const waiting = [];
+  return {
+    on: false,
+    requestAnimationFrame(/** @type {() => void} */ fn) { if (!this.on) return setTimeout(fn, 0); waiting.push(fn); return 0; },
+    async next(/** @type {Page} */ page) { for (const fn of waiting.splice(0)) fn(); await page.quiet(); },
+  };
+}
+
+/** A desktop wide enough for the agenda's detail column. */
+const SPLIT = {
+  width: WIDE, events: [SWIM],
+  computed: (/** @type {any} */ el) => (el.classList.contains('split-view__detail') ? { display: 'block' } : {}),
+  rect: () => ({ left: 0, top: 0, width: 300, height: 40 }),
+};
+
+test('a change of view draws one part per frame: title, view, detail column, sidebar (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    const upNext = () => page.at('#cal-sidebar').querySelector('.cal-upnext') !== null;
+    const seen = () => ({
+      title: label(page) !== before, view: page.container.querySelector('#agenda-view') !== null,
+      detail: page.container.querySelector('[data-md-id].is-selected') !== null, sidebar: !upNext(),
+    });
+    assert.ok(upNext(), 'reach: only the agenda has no "up next" in the sidebar');
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => seen().title, 'the title');
+    assert.deepEqual(seen(), { title: true, view: false, detail: false, sidebar: false });
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: false, sidebar: false });
+    assert.equal(page.at('[data-md-empty]').hidden, true, '"pick an entry" does not flash before one is picked');
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: true, sidebar: false });
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: true, sidebar: true });
+  });
+  await withCalendar({ ...SPLIT, events: [], view: 'month' }, async (page) => {
+    tab(page, 'agenda').click();
+    await page.quiet();
+    assert.equal(page.at('[data-md-empty]').hidden, false, 'without an entry the column says so');
+  });
+});
+
+test('a second change of view while the first is drawn: the last one stands, nothing of the first comes late (#2358)', async () => {
+  for (const frames of [0, 1, 2]) {
+    const held = heldFrames();
+    await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+      const before = label(page);
+      held.on = true;
+      tab(page, 'agenda').click();
+      await until(() => label(page) !== before, 'the title of the agenda');
+      for (let i = 0; i < frames; i += 1) await held.next(page);
+      assert.equal(page.container.querySelector('#agenda-view') !== null, frames > 0, 'reach');
+      const shown = page.details.length;
+      const body = /** @type {any} */ (page.at('#cal-body'));
+      const redraw = body.replaceChildren;
+      let draws = 0;
+      body.replaceChildren = function count(/** @type {unknown[]} */ ...nodes) { if (this.children.length) draws += 1; return redraw.apply(this, nodes); };
+      tab(page, 'week').click();
+      held.on = false;
+      await held.next(page);
+      await page.quiet();
+      assert.deepEqual([page.state.view, page.calState._agendaMd, page.details.length], ['week', null, shown], `after ${frames} frames`);
+      assert.equal(draws, 1, 'the first change does not draw the view of the second, whose data may still be on the way');
+      assert.ok(page.container.querySelector('.week-view') && !page.container.querySelector('#agenda-view'));
+      assert.ok(page.at('#cal-sidebar').querySelector('.cal-upnext'), 'the sidebar is the one of the week');
+      assert.match(label(page), /weekNumberLabel/);
+    });
+  }
+});
+
+test('a row chosen before the detail column has its frame opens in the column (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => label(page) !== before, 'the title');
+    await held.next(page);
+    tab(page, 'agenda').focus();
+    page.at('.agenda-event[data-id="1"]').click();
+    await page.quiet();
+    assert.ok(page.at('.split-view__detail').contains(page.details.at(-1)?.pane), 'beside the list, not over the page');
+    await held.next(page);
+    await held.next(page);
+    assert.equal(page.calState._agendaMd.selectedId()?.startsWith('1'), true, 'the late frame changes nothing');
+  });
+});
+
+test('the period keeps room for the widest title of all views, as far as the row has it (#2358)', async () => {
+  // A character is 10px wide; the row holds 36 + 1 + arrows 88 + title + tabs + filter.
+  const rect = (/** @type {number} */ inner) => (/** @type {FakeElement} */ el) => {
+    const box = (/** @type {number} */ width) => ({ left: 0, top: 0, width, height: 40 });
+    if (el.id === 'cal-toolbar') return box(inner);
+    if (el.classList.contains('page-toolbar__center')) return box(88 + 10 * (el.querySelector('#cal-label')?.textContent.length ?? 0));
+    if (el.classList.contains('page-toolbar__period-title')) return box(10 * el.textContent.length);
+    if (el.classList.contains('cal-toolbar__views')) return box(300);
+    return box(0);
+  };
+  const room = (/** @type {Page} */ page) => /** @type {any} */ (page.at('.page-toolbar__center')).style.getPropertyValue('--period-room');
+  /** @type {Set<string>} */
+  const wide = new Set();
+  for (const view of ['month', 'week', 'day', 'agenda']) {
+    await withCalendar({ view, width: DESKTOP, rect: rect(5000) }, async (page) => {
+      wide.add(room(page));
+      const before = room(page);
+      tab(page, view === 'month' ? 'day' : 'month').click();
+      await page.quiet();
+      assert.equal(room(page), before, 'a change of view leaves it');
+    });
+  }
+  assert.equal(wide.size, 1, `the same room in every view: ${[...wide]}`);
+  assert.match([...wide][0], /^\d+px$/);
+  await withCalendar({ view: 'month', width: PHONE, rect: rect(390) }, (page) => assert.equal(room(page), '', 'only where the head is one row'));
+});
+
 // --------------------------------------------------------
 // Sprungziele
 // --------------------------------------------------------

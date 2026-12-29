@@ -13,6 +13,7 @@ import { wireTablist } from '/utils/tablist.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
+import { afterNextPaint } from '/utils/row-fill.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -25,7 +26,7 @@ import { scheduleOwnerName } from './overlays.ts';
 import { reloadForView } from './data.ts';
 import { openLocalCalendarsModal } from './local-calendars.ts';
 import { openCalendarFilters } from './filters-sheet.ts';
-import { ONE_ROW_MEDIA, updateLabel, viewMenuLabel } from './period-title.ts';
+import { ONE_ROW_MEDIA, updateLabel, viewMenuLabel, widestPeriodTitle } from './period-title.ts';
 import { closeCalendarSearch, onCalendarSearchInput } from './search.ts';
 import { goToday, navigate } from './navigation.ts';
 import { renderView, viewSwapDirection } from './views/dispatch.ts';
@@ -386,10 +387,13 @@ export function renderToolbar() {
       // Frame Vorlauf, danach laeuft sie im Compositor weiter.
       await afterGlideStart();
       await reloadForView();
-      await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => {
-        updateLabel();
-        renderView();
-      }, { direction });
+      // One part per frame (#2358): the title, then the view, then what stands
+      // beside it (renderView `staged`). Together they held the old picture.
+      updateLabel();
+      await afterNextPaint();
+      // Another view was chosen meanwhile: that change draws.
+      if (state.view !== view) return;
+      await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => renderView({ staged: true }), { direction });
     },
   } as Parameters<typeof wireTablist>[1]);
   // Die Ansichtswahl gleitet wie jede Segment-Leiste (D8). Der Kopf wird bei
@@ -420,6 +424,8 @@ const SEARCH_MIN_PX = 152;
 export function syncToolbarFit(bar: HTMLElement) {
   if (!bar?.isConnected) return;
   const wide = window.matchMedia?.(ONE_ROW_MEDIA).matches;
+  const period = bar.querySelector<HTMLElement>('.page-toolbar__center');
+  period?.style?.removeProperty('--period-room'); // measured is the need, not the room it was given
   if (!wide) {
     bar.classList.remove('cal-toolbar--one-row', 'cal-toolbar--compact', 'page-toolbar--status-icon');
     return;
@@ -456,6 +462,22 @@ export function syncToolbarFit(bar: HTMLElement) {
   bar.classList.toggle('cal-toolbar--one-row', full || compact || compactIcon);
   bar.classList.toggle('cal-toolbar--compact', compact || compactIcon);
   bar.classList.toggle('page-toolbar--status-icon', compactIcon || (statusSave > 0 && !full && !compact && rowNeed > inner));
+  if (full) keepPeriodRoom(bar, period, inner - rowNeed - barRest - SEARCH_MIN_PX);
+  else if (compact) keepPeriodRoom(bar, period, inner - rowNeed + manageFree - barRest - searchIconWidth(bar));
+}
+
+/**
+ * WHAT STANDS BEHIND THE PERIOD STANDS STILL ACROSS THE VIEWS TOO (#2358). The titles
+ * differ in width, and each change of view moved the view tabs from under the pointer.
+ * The period slot keeps room for the widest title, as far as the one row has it to
+ * spare: it never costs the row, nor the search field.
+ */
+function keepPeriodRoom(bar: HTMLElement, period: HTMLElement | null, spare: number) {
+  const lbl = bar.querySelector<HTMLElement>('#cal-label');
+  if (!period?.style || !lbl) return;
+  const more = Math.min(spare, widestPeriodTitle(lbl) - lbl.getBoundingClientRect().width);
+  if (more > 0) period.style.setProperty('--period-room', `${Math.ceil(period.getBoundingClientRect().width + more)}px`);
+  else if (spare >= 0) period.style.setProperty('--period-room', `${Math.ceil(period.getBoundingClientRect().width)}px`);
 }
 
 /** Breite der Zeichen-Form des Status (Zielgroesse am Zeiger, --target-md). */
