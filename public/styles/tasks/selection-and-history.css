@@ -181,7 +181,7 @@
 
 .history-row:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: calc(var(--focus-ring-offset) * -1);
+  outline-offset: var(--focus-ring-offset-inset);
   border-radius: var(--radius-xs);
 }
 
