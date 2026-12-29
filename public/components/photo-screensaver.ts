@@ -27,6 +27,8 @@ const SLIDE_MS = 20_000;
 // A small batch goes round until this many slides (ten minutes) have passed: for an album, one
 // request here can be many requests to Immich, and one of five photos would ask every 100 seconds.
 const SLIDES_PER_BATCH = 30;
+// This many photos in a row that cannot be loaded take the screensaver down.
+const MAX_FAILED_PHOTOS = 3;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 type Photo = { id: string; takenAt?: string | null; takenOn?: string | null; city?: string | null; country?: string | null };
@@ -159,12 +161,22 @@ async function start(byHand = false): Promise<boolean> {
     if (isScreensaverCoverOn()) overlay.classList.add('photo-screensaver--cover');
     const image = document.createElement('img');
     image.alt = '';
-    // A refused image - an administrator switched this display off while the
-    // screensaver was showing (#1766) - or one Immich no longer has: take the
-    // overlay down instead of leaving a black screen with only the text
-    // moving over it, and knock again after the next idle period.
+    // One photo Immich has no image for is skipped: the next one follows at once.
+    // Several in a row are refused images - an administrator switched this
+    // display off while the screensaver was showing (#1766) - or an Immich that
+    // is down: take the overlay down instead of leaving a black screen with only
+    // the text moving over it, and knock again after the next idle period.
+    let failed = 0;
     image.onerror = () => {
       if (currentRun !== run) return;
+      failed += 1;
+      if (failed < MAX_FAILED_PHOTOS) {
+        // With its own full time: a slide that runs out in between would cut off
+        // a request that waits for a silent Immich, and its failure with it.
+        startSlides();
+        show();
+        return;
+      }
       stop();
       scheduleIdle();
     };
@@ -219,7 +231,10 @@ async function start(byHand = false): Promise<boolean> {
       shown += 1;
       if (!loading && shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) void loadNextBatch();
       image.classList.remove('photo-screensaver__visible');
-      image.onload = () => image.classList.add('photo-screensaver__visible');
+      image.onload = () => {
+        failed = 0;
+        image.classList.add('photo-screensaver__visible');
+      };
       image.src = `/api/v1/screensaver/photos/${encodeURIComponent(photo.id)}`;
       label.textContent = caption(photo);
       // Move the only persistent text so the screensaver itself has no fixed
@@ -229,12 +244,11 @@ async function start(byHand = false): Promise<boolean> {
       // caption, so the two never meet and no text stays in one place.
       if (clock) clock.dataset.position = String((index + 2) % 4);
     };
-    show();
     // THE NIGHT IS OVER, OR THIS DEVICE WAS SET OTHERWISE MEANWHILE (#2590, an
     // administrator changes a paired display from afar): the screensaver ends
     // here instead of standing until somebody touches it. One started by hand
     // ends only with a night it has seen; by day it was asked for.
-    slideTimer = setInterval(() => {
+    const change = () => {
       const nightEnded = night && !isNightHours();
       if (byHand ? isScreensaverNightOnly() && nightEnded : !mayRunUnattended()) {
         stop();
@@ -242,7 +256,13 @@ async function start(byHand = false): Promise<boolean> {
         return;
       }
       show();
-    }, SLIDE_MS);
+    };
+    const startSlides = () => {
+      clearInterval(slideTimer);
+      slideTimer = setInterval(change, SLIDE_MS);
+    };
+    show();
+    startSlides();
     return true;
   } catch {
     // Screensaver is optional; knock again after one more idle period, without
