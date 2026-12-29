@@ -349,29 +349,51 @@ function isRecipeNode(node) {
   return isRecipeTypeValue(type);
 }
 
+/** The name of a `Recipe` node as the title of a draft, '' without one. @param {Record<string, any>} node */
+const recipeTitle = (node) => markupToText(clip(node.name, MAX_LINE_CHARS)).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+
 /**
- * Recursively find the first schema.org `Recipe` node inside parsed JSON-LD
- * blocks, walking arrays, `@graph` and `mainEntity`.
+ * Every schema.org `Recipe` node inside parsed JSON-LD blocks, in the order of
+ * the document, walking arrays, `@graph` and `mainEntity`.
  * @param {unknown} value
  * @param {number} [depth]
- * @returns {Record<string, any> | null}
+ * @returns {Generator<Record<string, any>>}
  */
-export function findRecipeNode(value, depth = 0) {
-  if (depth > MAX_WALK_DEPTH || !value || typeof value !== 'object') return null;
+function* recipeNodes(value, depth = 0) {
+  if (depth > MAX_WALK_DEPTH || !value || typeof value !== 'object') return;
   if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findRecipeNode(item, depth + 1);
-      if (found) return found;
-    }
-    return null;
+    for (const item of value) yield* recipeNodes(item, depth + 1);
+    return;
   }
   const obj = /** @type {Record<string, any>} */ (value);
-  if (isRecipeNode(obj)) return obj;
-  for (const key of ['@graph', 'mainEntity']) {
-    const found = findRecipeNode(obj[key], depth + 1);
-    if (found) return found;
+  if (isRecipeNode(obj)) {
+    yield obj;
+    return;
   }
-  return null;
+  for (const key of ['@graph', 'mainEntity']) yield* recipeNodes(obj[key], depth + 1);
+}
+
+/**
+ * The first `Recipe` node with a name. A node before it that only refers to
+ * another one (`{ "@type": "Recipe", "@id": "..." }`) decides which: the one
+ * with that `@id`, if the document holds it.
+ * @param {unknown} value
+ * @returns {Record<string, any> | null}
+ */
+export function findRecipeNode(value) {
+  let first = null;
+  let wanted = null;
+  for (const node of recipeNodes(value)) {
+    const id = typeof node['@id'] === 'string' ? node['@id'] : null;
+    if (first && id !== wanted) continue;
+    if (recipeTitle(node)) {
+      if (wanted === null || id === wanted) return node;
+      first = node;
+    } else if (!first) {
+      wanted ??= id;
+    }
+  }
+  return first;
 }
 
 /**
@@ -582,14 +604,11 @@ export function parseRecipeFromHtml(html, sourceUrl, pageUrl = sourceUrl) {
   const node = findRecipeNode(blocks);
   if (!node) return null;
 
-  const title = markupToText(clip(node.name, MAX_LINE_CHARS)).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
-  if (!title) return null;
-
   const preparation = readInstructions(node.recipeInstructions);
   const ingredients = readIngredients(node.recipeIngredient);
   const cleanUrl = String(sourceUrl || '').trim().slice(0, MAX_TEXT);
   return {
-    title,
+    title: recipeTitle(node),
     preparation: preparation.text,
     notes: null,
     recipe_url: cleanUrl,
@@ -619,6 +638,8 @@ export async function fetchHtmlPage(url, {
   onPageUrl,
 } = {}) {
   const guardedLookup = connectLookup ?? createImportLookup({ allowPrivate, lookup });
+  // Asked besides the error: a body cut off by the limit may only say ECONNRESET.
+  const signal = AbortSignal.timeout(timeoutMs);
   let res;
   try {
     res = await safeRequest(url, {
@@ -629,14 +650,14 @@ export async function fetchHtmlPage(url, {
       lookup: guardedLookup,
       // A fresh connection per hop: a pooled socket would skip the lookup.
       agents: FRESH_CONNECTIONS,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       maxRedirects,
     });
   } catch (err) {
     if (err instanceof BlockedAddressError) {
       throw new RecipeUrlImportError('This address cannot be fetched.', 400, 'recipes_import_blocked');
     }
-    if (isTimeoutError(err)) {
+    if (isTimeoutError(err) || signal.aborted) {
       throw new RecipeUrlImportError('The website took too long to respond.', 504, 'recipes_import_timeout');
     }
     throw new RecipeUrlImportError('The website could not be reached.', 502, 'recipes_import_unreachable');
@@ -676,7 +697,7 @@ export async function fetchHtmlPage(url, {
     return decodeHtmlBuffer(buf, headerCharset(contentType));
   } catch (err) {
     if (err instanceof RecipeUrlImportError) throw err;
-    if (isTimeoutError(err)) {
+    if (isTimeoutError(err) || signal.aborted) {
       throw new RecipeUrlImportError('The website took too long to respond.', 504, 'recipes_import_timeout');
     }
     throw new RecipeUrlImportError('The website could not be reached.', 502, 'recipes_import_unreachable');

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { confirmOverModal } from '/components/modal/index.ts';
+import { confirmOverModal, whenModalClosed } from '/components/modal/index.ts';
 import type { DialogHandle } from '/components/modal/index.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
@@ -90,11 +90,20 @@ function ingredientRows(ingList: HTMLElement): string {
   return rows.length ? JSON.stringify(rows) : '';
 }
 
+/**
+ * One lock for saving and importing: while one runs, neither starts. A half-filled form would be
+ * stored while the page loads, and an import that ends frees no save button that still waits.
+ */
+export function lockRecipeForm(panel: HTMLElement, busy: boolean) {
+  for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('#recipe-save, #recipe-import-btn, #recipe-import-url')) {
+    control.disabled = busy;
+  }
+}
+
 export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDialog: () => DialogHandle, picture: Picture) {
   const find = <T extends HTMLElement>(id: string) => panel.querySelector<T>(`#${id}`)!;
   const urlInput = find<HTMLInputElement>('recipe-import-url');
   const btn = find<HTMLButtonElement>('recipe-import-btn');
-  const saveBtn = find<HTMLButtonElement>('recipe-save');
   const titleInput = find<HTMLInputElement>('recipe-title');
   const preparationInput = find<HTMLTextAreaElement>('recipe-preparation');
   const linkInput = find<HTMLInputElement>('recipe-url');
@@ -104,8 +113,6 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
 
   const say = (line: HTMLElement, text: string) => { line.textContent = text; line.hidden = !text; };
   const clearFeedback = () => { for (const line of lines) say(line, ''); status.classList.remove('form-hint--success'); };
-  /** Saving waits too: a half-filled form would be stored while the page loads. */
-  const setBusy = (busy: boolean) => { for (const control of [btn, urlInput, saveBtn]) control.disabled = busy; };
 
   const current = (): ImportFields => ({
     title: titleInput.value.trim(),
@@ -138,7 +145,7 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
   }
 
   const runImport = async () => {
-    if (readOnly()) return;
+    if (readOnly() || btn.disabled) return;
     clearFeedback();
     const validUrl = normalizeClientImportUrl(urlInput.value);
     if (!validUrl) {
@@ -147,21 +154,30 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
       return;
     }
     const owner = recipesMod._container;
-    const gone = () => !getDialog().isOpen() || !stillShown(owner);
-    setBusy(true);
+    const gone = () => getDialog().signal.aborted || !stillShown(owner);
+    /** Under "Discard changes?" the form is parked: the answer waits until it is back, or gone. */
+    const formIsBack = async () => {
+      while (!gone() && !getDialog().isOpen()) {
+        await whenModalClosed();
+        // The question is gone a moment before the form is the open dialog again.
+        await new Promise((resolve) => { setTimeout(resolve); });
+      }
+      return !gone();
+    };
+    lockRecipeForm(panel, true);
     say(status, t('recipes.importLoading'));
     let draft: RecipeDraft;
     try {
       draft = (await api.post('/recipes/from-url', { url: validUrl })).data;
     } catch (err) {
-      if (gone()) return;
+      if (!await formIsBack()) return;
       clearFeedback();
       say(error, errorSentence(err, 'recipes.importErrorUnreachable'));
       return;
     } finally {
-      setBusy(false);
+      lockRecipeForm(panel, false);
     }
-    if (gone()) return;
+    if (!await formIsBack()) return;
     clearFeedback();
     const offered: ImportFields = {
       title: draft.title,

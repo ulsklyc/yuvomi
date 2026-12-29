@@ -987,6 +987,99 @@ test('#1890: a page that held more than a recipe takes says so next to the form'
   }
 });
 
+test('#1890: no import starts while the recipe is saved, so nothing frees the save button for a second one', async () => {
+  for (const fails of [false, true]) {
+    /** @type {(value?: unknown) => void} */
+    let answer = () => {};
+    const saved = new Promise((resolve) => { answer = resolve; });
+    await withRecipes({ answers: {
+      'POST /recipes/from-url': { data: draft() },
+      'POST /recipes': () => saved.then(() => {
+        if (fails) throw new Error('offline');
+        return { data: recipeRow(99, 'Suppe') };
+      }),
+    } }, async ({ openDialog, tap, asked }) => {
+      const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+      openRecipeModal('create');
+      const { panel } = await openDialog();
+      at(panel, '#recipe-title').value = 'Suppe';
+      at(panel, '#recipe-import-url').value = 'https://example.com/r';
+      await tap('#recipe-save', panel);
+      const locked = () => ['#recipe-save', '#recipe-import-btn', '#recipe-import-url'].map((id) => at(panel, id).disabled === true);
+      assert.deepEqual(locked(), [true, true, true]);
+      await tap('#recipe-import-btn', panel);
+      assert.deepEqual(locked(), [true, true, true], 'still saving');
+      assert.deepEqual(asked.filter((/** @type {string} */ a) => a.startsWith('POST ')), ['POST /recipes']);
+      answer();
+      await settle();
+      if (fails) assert.deepEqual(locked(), [false, false, false], 'after an error the form can be used again');
+    });
+  }
+});
+
+/**
+ * An import whose answer arrives while the form is parked under "Discard changes?".
+ * @param {{ typed?: string, discard?: boolean, fails?: boolean }} options
+ */
+async function answerUnderQuestion({ typed = '', discard = false, fails = false }) {
+  const globals = /** @type {any} */ (globalThis);
+  /** @type {(value?: unknown) => void} */
+  let answer = () => {};
+  const page = new Promise((resolve) => { answer = resolve; });
+  /** @type {any} */
+  let seen;
+  await withRecipes({ answers: { 'POST /recipes/from-url': () => page.then(() => {
+    if (fails) throw new Error('offline');
+    return { data: draft() };
+  }) } }, async ({ openDialog, tap, confirms }) => {
+    // The handle of the real dialog: parked it is not the open one, its signal stands until it closes.
+    const life = new AbortController();
+    let parked = false;
+    /** @type {(value?: unknown) => void} */
+    let questionGone = () => {};
+    const { __openModal: open, __whenModalClosed: closed } = globals;
+    globals.__openModal = (/** @type {unknown} */ opts) => {
+      open(opts);
+      return { signal: life.signal, close: async () => true, isOpen: () => !parked && !life.signal.aborted };
+    };
+    globals.__whenModalClosed = () => new Promise((resolve) => { questionGone = resolve; });
+    try {
+      const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+      openRecipeModal('create');
+      const { panel } = await openDialog();
+      at(panel, '#recipe-title').value = typed;
+      at(panel, '#recipe-import-url').value = 'https://example.com/r';
+      await tap('#recipe-import-btn', panel);
+      parked = true;
+      answer();
+      await settle();
+      const asked = confirms.length;
+      if (discard) life.abort();
+      parked = false;
+      questionGone();
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      await settle();
+      seen = {
+        askedWhileParked: asked, asked: confirms.length, title: at(panel, '#recipe-title').value,
+        status: at(panel, '#recipe-import-status').textContent, error: at(panel, '#recipe-import-error').hidden === false,
+      };
+    } finally {
+      globals.__openModal = open;
+      globals.__whenModalClosed = closed;
+    }
+  });
+  return seen;
+}
+
+test('#1890: an answer that arrives under "Discard changes?" waits for the form', async () => {
+  const done = { askedWhileParked: 0, asked: 0, title: 'Lasagne', status: 'recipes.importSuccess', error: false };
+  assert.deepEqual(await answerUnderQuestion({}), done);
+  assert.deepEqual(await answerUnderQuestion({ typed: 'Omas Lasagne' }), { ...done, asked: 1 }, 'its own question comes after the first one');
+  assert.deepEqual(await answerUnderQuestion({ fails: true }), { ...done, title: '', status: '', error: true }, 'an error is said as well');
+  const { title, asked } = await answerUnderQuestion({ typed: 'Omas Lasagne', discard: true });
+  assert.deepEqual({ title, asked }, { title: 'Omas Lasagne', asked: 0 }, 'discarded: nothing is asked or written any more');
+});
+
 // ── Nährwerte je Portion und „Als gegessen erfassen" (#1327) ────────────────
 
 const LOG = '[data-action="log-eaten"]';
