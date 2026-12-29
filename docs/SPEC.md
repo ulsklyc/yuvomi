@@ -795,6 +795,7 @@ decision (remembered until the server restarts).
 | price_cents | INTEGER | Optional price in whole minor units of the household currency (migration v193, #1003) |
 | estimated_price_cents | INTEGER | Read-only, computed, nullable (#1003): the `price_cents` of the newest row in Shopping Purchases whose `item_name` equals the item name (`COLLATE NOCASE`), newest `purchased_at`/`id` first; `NULL` without a purchase. Not stored; every item answer carries it |
 | store_id | INTEGER | FK → Shopping Stores, nullable, ON DELETE SET NULL (migration v193, #1003) |
+| planned_store_id | INTEGER | FK → Shopping Stores, nullable, ON DELETE SET NULL (migration v333, #2825) - where the household plans to buy the item. An intention, not a purchase: it is never copied into `store_id` or Shopping Purchases |
 | external_uid / external_source / external_account_id / external_object_url / outbound_dirty / outbound_attempts | TEXT / INTEGER | CalDAV mirror and outbound state, as on [Tasks](#tasks) |
 | outbound_move / outbound_move_attempts / outbound_move_since / outbound_move_by | INTEGER / TEXT | A pending move of a mirrored item to another reminder list (#1700, #1911): flag, refused attempts, when it began, and who moved it (FK → Users, SET NULL). Five refusals, or seven days waiting for a switched-off source list, return the item and leave a `shopping_move_returned` notice |
 | seen_on_server | INTEGER | NOT NULL DEFAULT 0 (migration v266, #1839) - 1 once an inbound CalDAV or iCloud run has found the item's object on the server. Set only by the inbound prune, never by an upload (an answered PUT is no proof); a booked upload sets it back to 0. The prune deletes only seen rows whose object is gone; a row never seen whose UID this installation made for it (the current pattern with its installation id) goes back to local, keeps its target and is uploaded again under the same UID; any other unseen row stays. Existing rows start at 0 |
@@ -885,7 +886,7 @@ shopping routes, the meal-plan and recipe imports, housekeeping, MCP, the CalDAV
 counts without knowing about it; `GET /api/v1/shopping/versions` reads this table and nothing
 else. The update trigger carries a `WHEN` that compares the columns a client shows (`list_id`,
 `name`, `quantity`, `category`, `is_checked`, `notes`, `url`, `sort_order`, `price_cents`,
-`store_id`; `IS NOT`, so NULL equals NULL): bookkeeping does not count - not the `outbound_dirty`
+`store_id`, `planned_store_id` since migration v333; `IS NOT`, so NULL equals NULL): bookkeeping does not count - not the `outbound_dirty`
 flag the CalDAV push sets after an own tap and clears after the upload (two steps no receipt could
 cover, so an own tap on a mirrored list would have cost a reload), not the second UPDATE
 `trg_shopping_items_updated_at` runs after every change (which doubled every step), and not the
@@ -904,7 +905,8 @@ gone. Deviates from the entity-table rule (no `id`, no timestamps) as a key/valu
 `POST /shopping/{listId}/duplicate` copies a list's items into a brand-new list in one transaction.
 Body: `{ name, resetChecked?, keepQuantities?, keepNotes? }`, all three flags default to `true`.
 
-Category assignment and the manual per-category `sort_order` are **always** carried over verbatim —
+Category assignment, the manual per-category `sort_order` and the planned shop `planned_store_id` (#2825,
+an intention rather than a fact about a purchase) are **always** carried over verbatim —
 that is the entire point of duplicating a list, not something to make optional. `sort_order` is
 copied explicitly rather than left to the `AFTER INSERT` trigger (which would append every copied row
 to the end of its category and destroy the order being preserved).
@@ -5222,6 +5224,35 @@ It fits all supported widget sizes and is a web/PWA widget, not a native OS widg
 | visibility | TEXT | `private` \| `family`, default `private` |
 | created_at / updated_at | TEXT | ISO 8601, default now (updated_at via trigger) |
 
+**`health_changes`** - the order in which vitals and activities were written and removed (migration
+v332, #1002), read by the change feed of `GET /health/vitals` and `GET /health/activities`
+(`updated_since`, `cursor`). Written by triggers only, so bulk changes and cascades are covered too.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| seq | INTEGER | PRIMARY KEY AUTOINCREMENT - the position a cursor names |
+| kind | TEXT | NOT NULL, CHECK IN ('vital', 'activity') |
+| row_id | INTEGER | NOT NULL - the vital or activity; no FK, the entry outlives the row |
+| removed | INTEGER | NOT NULL, default 0 - 1 for a row that was deleted or taken out of sharing |
+| user_id | INTEGER | nullable - only on a removal: whose row it was; no FK |
+| visibility | TEXT | nullable - only on a removal: the visibility the row had |
+| changed_at | TEXT | NOT NULL, ISO 8601, default now |
+
+An existing row has one entry with `removed` = 0, renewed on every change. A removal holds no health
+values. Removals are kept 90 days (`FEED_RETENTION_DAYS`) and dropped at the next deletion of a vital
+or activity or the next feed request after that, not by a timer. Until then the id of a deleted
+account stays in `user_id`, so that everyone who could read its rows learns that they are gone.
+Account ids are never given out twice (`users.id` is AUTOINCREMENT), so no later account matches it.
+
+**`health_feed_state`** - one row (`id` = 1) for the change feed, written on first use.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY, CHECK (id = 1) |
+| epoch | TEXT | NOT NULL - new after every restored backup, which makes older cursors answer 410 |
+| secret | TEXT | NOT NULL - the key that seals the cursors; it opens nothing without a session or token |
+| restored_at | TEXT | nullable, ISO 8601 - the last restore |
+
 **`health_care_grants`** — who may record for whom (#584). Directed and explicit; never derived from
 `family_role`, so an upgrade grants nobody anything until an admin says so.
 
@@ -5776,7 +5807,13 @@ Medication reminders reuse the existing push/notification-channel layer (no dedi
 table): `server/services/medication-scheduler.js` turns due schedule slots into `pending` logs and
 fans out to the person the medication belongs to and to every caregiver granted for them in
 `health_care_grants` (D#1041); a caregiver's copy carries the person's display name in front of the
-medication, the person's own copy does not. **A dose is personal, whatever the medication's
+medication, the person's own copy does not. On the Overview (`GET /api/v1/dashboard`), a caregiver
+also receives `health.caredFor`: one entry per active cared-for household member with at least one
+open dose today (computed by the same per-person helper, including private medications and keeping
+the viewer's own counts separate), omitted on wall tablets and `audience=household`, hidden when the
+Health module is disallowed or when the Health tile's "Only mine" option (`options.scope: 'mine'`)
+is enabled (#1951). Each row in the Health tile, metric tile, and Today sheet links to
+`/health/meds?person=<id>`, which selects that person only when present in the loaded member list. **A dose is personal, whatever the medication's
 visibility (#2602, #2598, decided 08.11.2026):** it goes out by Web Push and to the notification
 channels the recipient owns, never to a household channel (Gotify, ntfy, webhook, email shared by
 the household), the same rule as every other health reminder (`HOUSEHOLD_CHANNEL_POLICY`,
@@ -6530,7 +6567,7 @@ Tasks, Calendar, Shopping and Meals (covered by the cockpit) as well as Budget, 
 
 Skeleton loading instead of spinners (the skeleton mirrors the default-visible widgets at their correct grid-spanning sizes to prevent layout shift). Clicking any widget navigates to that module.
 
-**Immich photo screensaver (v2.3.0 · #693):** a dashboard left on a wall tablet burns itself into the panel, so after a period without input (five minutes by default, chosen per device since #885, today under Settings → Account → This device) an overlay takes over the screen and rotates a photo every 20 seconds until the next touch, pointer, key or scroll. The dismissing gesture belongs to the overlay and does not reach the control underneath it. The caption (date, city, country) moves between the four corners so the protection introduces no fixed bright area of its own. Since #1766 each device can also show the current time (on by default, `formatTime` in the household's zone, ticking on the full minute, in the corner diagonally opposite the caption and moving with it) and switch the photo from `object-fit: contain` to `cover` (off by default); both are `localStorage` flags in `utils/screensaver-idle.ts` (`yuvomi-screensaver-clock` = `0` when off, `yuvomi-screensaver-cover` = `1` when on, the default as no key), read at every start, so neither needs `theme-init.js`. Since #1901 the screensaver dims during this device's night hours (see the wall mode above), with or without wall mode and on any page: photo, clock and caption at half brightness (`filter: brightness`, since the photo's opacity is its cross-fade), checked at every photo, so a screensaver that is already showing dims at 22:00 and comes back at 06:00 within one photo, gliding over two seconds unless reduced motion is set. It still starts at night - it is what keeps a static wall from burning in. Since #2590 the delay also offers **"Never"** (stored as `0`; anything but written-out digits still means the default) and a device can start it **only during its night hours** (`yuvomi-screensaver-night-only` = `1`): by day the idle timer knocks again after each idle period and starts nothing, and a screensaver that is running when the night ends leaves at the next photo change. Both only bind the idle timer; the start button in the wall footer works at any hour.
+**Immich photo screensaver (v2.3.0 · #693):** a dashboard left on a wall tablet burns itself into the panel, so after a period without input (five minutes by default, chosen per device since #885, today under Settings → Account → This device) an overlay takes over the screen and rotates a photo every 20 seconds until the next touch, pointer, key or scroll. Once every photo of the random batch has been shown, it requests the next one (#3865), but never before 30 slides (ten minutes): a smaller batch goes round until then, since with an album one request can be many requests to Immich. The current batch goes on while the request runs. Without an answer, or with an empty one, the current batch runs for another round. A start that gets no photos tries again after the next idle period, ten minutes later at the earliest. The dismissing gesture belongs to the overlay and does not reach the control underneath it. The caption (date, city, country) moves between the four corners so the protection introduces no fixed bright area of its own. Since #1766 each device can also show the current time (on by default, `formatTime` in the household's zone, ticking on the full minute, in the corner diagonally opposite the caption and moving with it) and switch the photo from `object-fit: contain` to `cover` (off by default); both are `localStorage` flags in `utils/screensaver-idle.ts` (`yuvomi-screensaver-clock` = `0` when off, `yuvomi-screensaver-cover` = `1` when on, the default as no key), read at every start, so neither needs `theme-init.js`. Since #1901 the screensaver dims during this device's night hours (see the wall mode above), with or without wall mode and on any page: photo, clock and caption at half brightness (`filter: brightness`, since the photo's opacity is its cross-fade), checked at every photo, so a screensaver that is already showing dims at 22:00 and comes back at 06:00 within one photo, gliding over two seconds unless reduced motion is set. It still starts at night - it is what keeps a static wall from burning in. Since #2590 the delay also offers **"Never"** (stored as `0`; anything but written-out digits still means the default) and a device can start it **only during its night hours** (`yuvomi-screensaver-night-only` = `1`): by day the idle timer knocks again after each idle period and starts nothing, and a screensaver that is running when the night ends leaves at the next photo change. Both only bind the idle timer; the start button in the wall footer works at any hour.
 
 The credentials never reach the browser: `GET /api/v1/screensaver/photos` returns only asset ids plus that caption metadata, and `GET /api/v1/screensaver/photos/:id` proxies Immich's `preview` thumbnail — deliberately not `fullsize`, which would additionally require `asset.download`. Both refuse an id that is not a UUID before building an outgoing request, and the proxy rejects a response that is not `image/*`. Configuration lives in `sync_config` (`immich_url`, `immich_api_key`, `immich_screensaver_album_id`) behind admin-only routes with a connection test and a preview; `IMMICH_URL`, `IMMICH_API_KEY` and `IMMICH_SCREENSAVER_ALBUM_ID` set the same values and win over the database, as everywhere else. The server's address goes through the same check as the WebDAV backup target (`homeTargetLookup()`, switch `IMMICH_ALLOW_PRIVATE_NETWORK`, default `true`), and a redirect is followed only on the same origin or from `http` to `https` on the same host, since the API key travels in its own header. Without a URL and key the feature reports itself disabled and the overlay never starts. Split-expense guests are refused by the household guard like every other module route.
 
@@ -6871,6 +6908,8 @@ soon" (#596).
 **Week as day blocks (#1757).** The view "Blocks" (between Week and People, key `b`) shows the seven days of the week, in the household's week start, as one block each on one screen without an hour axis: two columns, four from 40rem of module width, the seventh filling the rest of the last row. A block lists holidays, schedule shifts, waste pickups, events and tasks (entries without a time first, then by time; a timed event shows its start), with the calendar's filters applied. A block that cannot hold everything shows whole entries only and "+N more", which opens the day view. The day name opens the day view, "+" and a double click on free space start a new event on that day. The period label is the date span.
 
 **Swiping between periods (2026-09-24).** On a touch screen a horizontal swipe over the month, week, blocks or day view moves one period forward or back (`public/utils/period-swipe.ts`, wired on `#cal-body`); the agenda and the search results have no neighbouring period and take no swipe. The gesture uses the list-swipe thresholds (80px, 12px direction lock, haptic at the threshold): a mainly vertical drag scrolls and ends the gesture for that touch, a touch starting within 20px of the screen edge belongs to the system back gesture, and an open dialog takes the gesture from the surface below. The time direction follows the reading direction (in `ar`/`fa` a swipe to the right moves forward). The content follows the finger and the new period slides in from the side it came from; with `prefers-reduced-motion` it does neither. `#cal-body` carries `touch-action: pan-y pinch-zoom`. The arrow buttons remain the path for mouse and keyboard.
+
+**Folding the phone month (#3576).** Below the phone month stands the list of the chosen day. Dragging a finger up the list by 48px folds the month to the week of that day; pulling down by 48px opens it again, but only when the finger went down with the list at its top, so scrolling back to the first event leaves the grid alone. One drag changes it at most once, and a mainly sideways drag never does. A wheel folds by scrolling (12px down, back at the top opens), and the button beside the date does both.
 
 **The arrows say what they do (2026-09-24).** The back and forward buttons are named after their step - "Previous month", "Next week", "Next 3 days" (the phone's three-day week), "Next 30 days" (agenda), "Previous week" in the collapsed phone month - as accessible name and tooltip; they used to be "Back"/"Forward" in every view, and "Forward" in the agenda silently moved thirty days. The agenda's period label names its span ("24.09. - 24.10.2026", the range `getAgendaRange()` loads) instead of only its start ("From 24.09.2026").
 

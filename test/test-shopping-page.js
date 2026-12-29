@@ -1210,6 +1210,125 @@ test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategor
   });
 });
 
+// --------------------------------------------------------------------------
+// Geplanter Laden (#2825): Leiste, Dialog und Schnellfeld auf der gezeichneten Seite
+// --------------------------------------------------------------------------
+
+const LAEDEN = { '/shopping/stores': { data: [{ id: 10, name: 'Bäcker' }, { id: 20, name: 'Markt' }] } };
+const BEIM_BAECKER = itemRow({ id: 5, name: 'Brot', category: 'Backwaren', planned_store_id: 10, price_cents: 200 });
+const AM_MARKT = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', planned_store_id: 20, price_cents: 300 });
+
+/** Die Ids der gezeichneten Zeilen. @param {any} c */
+const rowIds = (c) => [...c.querySelectorAll('.shopping-item[data-item-id]')].map((/** @type {any} */ el) => Number(el.getAttribute('data-item-id'))).sort();
+
+test('Laden-Filter (#2825): zeigt nur dessen Zeilen und Summe, plant neue Artikel dafuer und oeffnet sich fuer einen Treffer', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT, SALZ],
+    answers: LAEDEN,
+    write: (m, path, body) => (m === 'POST' ? { data: itemRow({ id: 30, .../** @type {any} */ (body) }) } : { data: { ...SALZ, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    const total = () => String(c.querySelector('[data-summary="total"]')?.textContent);
+    assert.match(total(), /5[.,]00/);
+    await page.tap('[data-shop-filter="10"]');
+    assert.deepEqual(rowIds(c), [5]);
+    assert.match(total(), /2[.,]00/, 'die Summe folgt dem Filter');
+
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    input.value = 'Brezel';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.equal(/** @type {any} */ (sent(page.bodies, 'POST', '/shopping/1/items')[0]).planned_store_id, 10);
+
+    input.value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.equal(/** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]).planned_store_id, 10, 'ein zurueckgeholter Artikel ohne Plan bekommt den des Filters');
+
+    page.shop.revealHighlightedItem(c, 6);
+    assert.ok(rowIds(c).includes(6), 'der Treffer steht trotz Filter');
+  });
+});
+
+test('Nach Laden (#2825): der Umschalter gruppiert, der Dialog haelt Plan und Kaufladen getrennt und sortiert neu', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT],
+    answers: LAEDEN,
+    write: (m, path, body) => (m === 'PATCH' ? { data: { ...AM_MARKT, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const groupOf = () => c.querySelector('.shopping-item[data-item-id="6"]')?.closest('.list-group')?.getAttribute('data-shop-group');
+    /** @type {any[]} */
+    const sortables = [];
+    /** @type {any} */ (globalThis).__sortableCalls = sortables;
+    await page.tap('[data-group-mode="shop"]');
+    delete (/** @type {any} */ (globalThis).__sortableCalls);
+    assert.equal(sortables.length, 0, 'keine Laden-Gruppe wird ziehbar');
+    assert.equal(groupOf(), 'store:20');
+    assert.ok(c.querySelector('.item-shop-group .list-row__drag')?.hasAttribute('disabled'), 'in der Laden-Ansicht wird nicht gezogen');
+    await page.tap('[data-shop-toggle="store:20"]');
+    assert.equal(c.querySelector('[data-shop-toggle="store:20"]')?.getAttribute('aria-expanded'), 'false');
+
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => {
+      /** @type {any} */ (p.querySelector('#item-details-planned-store')).value = 'bäcker';
+      /** @type {any} */ (p.querySelector('#item-details-store')).value = 'Markt';
+    });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/6').at(-1));
+    assert.equal(body.planned_store_id, 10);
+    assert.equal(body.store_id, 20);
+    assert.equal(groupOf(), 'store:10', 'die Zeile steht bei ihrem neuen Laden');
+  });
+});
+
+test('Laeden (#2825): kennt das Geraet einen Laden nicht, laesst Speichern und Zurueckholen Plan und Kaufladen stehen', async () => {
+  const FREMD = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', planned_store_id: 77, store_id: 78 });
+  const FREMD_AB = { ...SALZ, planned_store_id: 77 };
+  await withShopping({
+    items: [BEIM_BAECKER, FREMD, FREMD_AB],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...(path.endsWith('/7') ? FREMD_AB : FREMD), .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-qty')).value = '2'; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/6').at(-1));
+    assert.equal(body.quantity, '2');
+    assert.ok(!('planned_store_id' in body), 'der unbekannte Plan wird nicht geleert');
+    assert.ok(!('store_id' in body), 'der unbekannte Kaufladen auch nicht');
+
+    await page.tap('[data-shop-filter="10"]');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    const back = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]);
+    assert.ok(back, 'Reichweite: Salz kommt zurueck');
+    assert.ok(!('planned_store_id' in back), 'der Filter ueberschreibt keinen Plan, den er nicht kennt');
+  });
+});
+
+test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...BEIM_BAECKER, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    page.menu('shopping-item-menu-5');
+    await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-planned-store')).value = ''; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/5').at(-1));
+    assert.equal(body.planned_store_id, null);
+  });
+});
+
 test('R22-F F2.1: ein Suchtreffer kommt an, auch wenn seine Zeile noch nicht gezeichnet ist', async () => {
   const { beginRowFill } = await import('../public/utils/row-fill.ts');
   await withShopping({}, async ({ doc, shop }) => {

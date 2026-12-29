@@ -10,7 +10,7 @@ import { expandIn } from '/utils/collapse.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
-import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { readHealthPerson, readHealthPersonParam } from '/utils/health-person.ts';
 import { vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -24,7 +24,7 @@ import { beginLoad, visibleRows } from '../undo-delete.ts';
 import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
 import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
 import { refreshHealthFab } from '../fab.ts';
-import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adoptSessionPerson, chosenPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
 import { medsWithPlansPath, splitMedPlans, wirePrn, withoutPendingSchedules } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
@@ -50,16 +50,15 @@ async function mountOverview() {
     // gezeigte Person nur, wenn noch keine feststeht und auch die eigene nicht
     // bekannt ist (loadHealthMembers). Sonst haengt loadOverview() nicht an ihr -
     // die Person steht dann hier schon fest, und beide laufen gleichzeitig.
-    // Steht in der Sitzung eine fremde Person und kennt die Uebersicht ihre
+    // Nennt die Adresse (`?person=`) oder die Sitzung eine fremde Person und
+    // kennt die Uebersicht ihre
     // Mitglieder noch nicht, erst die Liste: nur gegen sie laesst sich die
     // Person pruefen (pickHealthPerson), bevor ihre Daten geladen werden.
-    const stored = readHealthPerson(overview.meId);
-    const unchecked = stored != null && stored !== overview.meId && !overview.members.length;
-    const person = unchecked
-      ? null
-      : (overview.members.length
-        ? pickHealthPerson({ members: overview.members, meId: overview.meId, stored })
-        : overview.meId);
+    const named = [readHealthPersonParam(globalThis.location?.search), readHealthPerson(overview.meId)];
+    const unchecked = named.some((id) => id != null && id !== overview.meId);
+    const person = overview.members.length
+      ? chosenPerson(overview)
+      : (unchecked ? null : overview.meId);
     if (person) {
       overview.personId = person;
       await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead)]);

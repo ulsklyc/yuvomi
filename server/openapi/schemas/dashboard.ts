@@ -514,6 +514,41 @@ export const dashboardSchemas = {
     },
     required: ['items', 'todayItems', 'total', 'expiredCount', 'todayCount'],
   },
+  DashboardHealthNextDose: {
+    type: ['object', 'null'],
+    properties: {
+      name: { type: 'string' },
+      time: { type: 'string' },
+    },
+    required: ['name', 'time'],
+  },
+  DashboardHealthCaredFor: {
+    type: 'object',
+    properties: {
+      userId: { type: 'integer' },
+      displayName: { type: 'string' },
+      openCount: { type: 'integer', minimum: 1 },
+      nextDose: { $ref: '#/components/schemas/DashboardHealthNextDose' },
+    },
+    required: ['userId', 'displayName', 'openCount', 'nextDose'],
+  },
+  DashboardHealth: {
+    type: 'object',
+    properties: {
+      hasMeds: { type: 'boolean' },
+      dosesTotal: { type: 'integer' },
+      dosesTaken: { type: 'integer' },
+      dosesSkipped: { type: 'integer' },
+      nextDose: { $ref: '#/components/schemas/DashboardHealthNextDose' },
+      lowStockCount: { type: 'integer' },
+      caredFor: {
+        type: 'array',
+        description: 'Household members with an active care grant for the caller who have at least one open dose today. Empty when the caller has no grant, the module is denied, or audience=household.',
+        items: { $ref: '#/components/schemas/DashboardHealthCaredFor' },
+      },
+    },
+    required: ['hasMeds', 'dosesTotal', 'dosesTaken', 'dosesSkipped', 'nextDose', 'lowStockCount'],
+  },
   LiveVersionsResponse: {
     type: 'object',
     properties: {
@@ -533,7 +568,7 @@ export const dashboardSchemas = {
   },
   DashboardResponse: {
     type: 'object',
-    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `health` and `fasting`): they are no part of this contract, and a client ignores what it does not know. Of `budget` only the `topExpense*` fields are part of it.',
+    description: 'Every field listed here stays in the response without access to its module, in its empty form; only `shoppingTile` comes and goes. Depending on module access the response can carry further fields that are not listed here (at the moment `fasting`): they are no part of this contract, and a client ignores what it does not know. Of `budget` only the `topExpense*` fields are part of it.',
     additionalProperties: true,
     properties: {
       users: { type: 'array', items: { $ref: '#/components/schemas/DashboardUser' } },
@@ -565,6 +600,7 @@ export const dashboardSchemas = {
       budget: { $ref: '#/components/schemas/DashboardBudgetTile' },
       splitBalance: { $ref: '#/components/schemas/DashboardSplitBalance' },
       rewards: { $ref: '#/components/schemas/DashboardRewards' },
+      health: { $ref: '#/components/schemas/DashboardHealth' },
       nutrition: { $ref: '#/components/schemas/DashboardNutrition' },
       housekeeping: { $ref: '#/components/schemas/DashboardHousekeeping' },
       wastePickups: { type: 'array', items: { $ref: '#/components/schemas/DashboardWastePickup' } },

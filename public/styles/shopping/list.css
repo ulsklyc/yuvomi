@@ -1,0 +1,248 @@
+/* Part of shopping.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Artikel-Liste (scrollbar)
+ * -------------------------------------------------------- */
+/* Bottom-Padding hält die letzte Zeile frei vom FAB, der sonst den untersten
+ * Artikel überdeckt. Gleiche Formel wie --budget-fab-clearance und
+ * --rw-fab-clearance, damit die Freiräume app-weit gleich groß sind. */
+/* Scroller, Lesemaß, FAB-Auslauf und Gruppen-Abstand kommen aus .list-scroller
+ * (styles/list-row.css); die Klasse steht im Markup neben .items-list.
+ *
+ * Weggefallen ist dabei das eigene `padding: 0 var(--space-4)`: #list-content
+ * trägt schon --page-inline-pad, und das Eigenpolster addierte sich darauf.
+ * Genau das war der Grund, warum der Einkauf bei x=268 begann, während Kopf,
+ * Rezepte und Vorrat bei x=252 beginnen - auf allen fünf Viewports (Critique
+ * 2026-07-30). Die Content-Spalte darf pro Ahnenkette genau einmal gesetzt
+ * werden, das ist der Canonical-Page-Head-Vertrag aus DESIGN.md. */
+
+/* --------------------------------------------------------
+ * Kategorie-Gruppen
+ * -------------------------------------------------------- */
+/* KEINE reservierte FAB-Gasse: ein `padding-inline-end` von 76px an jeder
+ * Kategoriegruppe liess dem Namen bei 320px 56px von 176px Bedarf, rund vier
+ * Zeichen („Broc…", „Cherr…") - 24% der Viewportbreite für einen Knopf in der
+ * Ecke (Critique 2026-07-30, P0).
+ *
+ * Der Knopf braucht hier keinen Platz in der Zeile: unter 1024px sitzt er in der
+ * Nav-Kapsel, und deren Zone ist der Nachlauf am Ende des Scrollports
+ * (`--nav-tail` an .page-scrollport, layout/mobile-frame.css), ab 1024px dockt er
+ * in den Kopf an (shell/router/fab-dock.ts). Das gilt für alle vier Tabs. */
+
+/* Der Abstand zwischen den Gruppen kommt aus dem gap von .list-scroller. */
+
+/* Einspaltig ist der Einkauf eine breitenbegrenzte Lesespalte statt links
+ * auslaufender Vollbreite; ab 60rem Seitenbreite stehen zwei Spalten auf voller
+ * Breite (unten, `.items-lanes`).
+ *
+ * LINKSBÜNDIG, nicht zentriert (Critique 2026-07-29): der Canonical-Page-Head-
+ * Vertrag (#577) verlangt EINE Alignment-Linie. Die Lesespalte darf schmaler
+ * sein als die Content-Spalte, muss aber an derselben Kante beginnen - zentriert
+ * sprang der Inhalt beim Durchklicken der vier Tabs (218px bei 1440px, damals
+ * noch einspaltig).
+ *
+ * Die Kappung sitzt an .quick-add (oben) und an .list-group (list-row.css), ohne
+ * Viewport-Breakpoint: unter 720px ist sie ein No-op, darüber verhält sich der
+ * Tab bis zu den zwei Spalten wie der Vorrat. */
+/* Die Chip-Leiste ist nicht aufs Lesemass gekappt: sie steht im __center-Slot
+ * des Kuechenkopfs, und der endet an der Kuechen-Leiste - die Primaeraktion
+ * steht in allen vier Tabs an derselben Stelle (Re-Critique 2026-09-27, D3). Wer
+ * sie wieder kappt, muss ihr eigenes Randpolster einrechnen (#758). */
+
+/* Engerer Gruppen-Rhythmus, NUR im Einkauf (#1039). Die geteilten Werte
+ * (--space-5 zwischen Gruppen, --space-2 zwischen Kopf und Fläche, beide in
+ * list-row.css/.list-scroller bzw. .list-group) bleiben die App-weite Regel -
+ * Vorrat und Rezepte teilen dieselbe Grammatik und sollen sich nicht mitändern.
+ * Der Einkauf hat mit dem neuen Auf-/Zuklappen (unten) und den kompakten Zeilen
+ * jetzt so viele Gruppen sichtbar, dass der grosszuegige Standardabstand
+ * unverhaeltnismaessig viel Flaeche zwischen kurzen Kategorien verschenkt. */
+.shopping-page .list-scroller {
+  gap: var(--space-3);
+}
+
+/* DIE ERSTE GRUPPE STEHT NICHT AN DER KANTE (R22 D15). Am Finger begann der
+ * Kopf „Obst & Gemuese" 0px unter der Haarlinie des Kuechenkopfs (121 ->
+ * 121) - halb verdeckt, waehrend Vorrat, Rezepte und Aufgaben 12-16px Luft
+ * lassen. Dieselbe Stufe wie der Gruppenabstand dieser Seite. Mit Zeiger und
+ * bei offener Schnellzeile steht diese darueber und bringt ihre Luft mit
+ * (`.quick-add`, unten --space-3). */
+@media (hover: none) {
+  .shopping-page:not(.shopping-page--adding) .list-scroller {
+    padding-block-start: var(--space-3);
+  }
+}
+
+.shopping-page .list-group {
+  gap: var(--space-1);
+}
+
+/* DER KOPF VON „ABGEHAKT" IST EIN VOLLES ZIEL (#1816, DESIGN.md: --target-base).
+ * Der geteilte Gruppenkopf ist so hoch wie seine Schrift, 24px, und im engen
+ * Rhythmus dieser Seite (12px darueber, 4px darunter) ist kein Platz, die
+ * Treffflaeche unsichtbar zu vergroessern, ohne in die Zeilen der Nachbarn zu
+ * reichen - ein Tipp an den Rand einer Zeile klappte dann eine Gruppe zu.
+ * Dieser Kopf waechst deshalb selbst. Der Raum, den er dabei gewinnt, steht
+ * ueber ihm: der Abschnitt ist keine weitere Kategorie, sondern das Ende der
+ * Liste, und rueckt von ihr ab. */
+.shopping-page .item-ticked .list-group__toggle {
+  min-height: var(--target-base);
+}
+
+/* ZWEI SPALTEN AM DESKTOP (Re-Critique 2026-09-27, A4 P1 / R10 L4).
+ *
+ * Gemessen bei 1440x900: die Liste stand auf dem Lesemass 252-972, rechts
+ * davon 436px leere Buehne, und 23 Artikel brauchten 1576px Scrollhoehe - im
+ * Tab, den man am Desktop fuer den Wocheneinkauf offen hat. Ab einer
+ * Einkaufsflaeche von 60rem (1280er-Laptop mit Seitenleiste: 1060px; ein
+ * 1200er-Fenster: 980px) stehen die Kategorien deshalb in zwei Spalten, und
+ * die Liste endet an derselben Kante wie Essensplan und Rezepte - die
+ * Kuechen-Tabs teilen eine Fluchtlinie (252 bis 1408 bei 1440).
+ *
+ * DICHT GEPACKT OHNE NATIVES MASONRY (Re-Critique 2026-09-27, R11 H5). Bis R11
+ * war die Basis ein Grid mit zwei Spalten, Masonry nur hinter `@supports`.
+ * Chrome und Firefox kennen beides nicht: eine kurze Kategorie endete dort mit
+ * Luft unter sich, weil ihre Zeile so hoch war wie die Nachbarin (gemessen bei
+ * 1440x900: 208px unter einer kurzen Kategorie). Jetzt ist die Basis Multicol - dieselbe
+ * Rezeptur wie im Leitfaden fuer Masonry-Ersatz: `columns` auf einer Huelle
+ * ohne feste Hoehe (`.items-lanes`, shopping.js), `break-inside: avoid` je
+ * Kategorie. Natives Masonry bleibt der Fortschritt hinter `@supports`.
+ *
+ * WAS MULTICOL KOSTET, KOSTET MASONRY AUCH: klappt eine Kategorie zu, kann die
+ * naechste in die andere Spalte wandern - Masonry legt ebenso jede Gruppe in
+ * die gerade kuerzere Bahn. Die Lesefolge folgt der sichtbaren Spalte (erst
+ * links hinab, dann rechts), die Tastatur mit ihr, weil das DOM dieselbe
+ * Reihenfolge hat.
+ *
+ * DIE ABFRAGE MISST DIE SEITE, NICHT DEN VIEWPORT - dieselbe Regel wie der
+ * Liste-+-Detail-Baustein (layout.css, module-surface): neben der
+ * ausgeklappten Seitenleiste ist ein 1200er-Fenster 980px breit. */
+.shopping-page {
+  container: shopping-surface / inline-size;
+}
+
+/* Schmal traegt die Huelle nichts: die Gruppen stehen wie bisher direkt im
+ * Raster des Scrollers und erben dessen Abstand. */
+.items-lanes {
+  display: contents;
+}
+
+/* Lange Listen rechnen nur, was in Sicht ist (Critique R21 S8; dieselbe Regel
+ * wie die Agenda in calendar.css) - NUR in der einen Spalte. Ab 60rem verteilen
+ * Spalten bzw. Masonry die Kategorien nach ihrer Hoehe, und Platzhalterhoehen
+ * liessen Gruppen beim Scrollen die Spalte wechseln (derselbe Grund, aus dem
+ * die Notizen ohne die Regel bleiben). */
+@container shopping-surface (width < 60rem) {
+  @supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+    .shopping-page .items-lanes > .list-group + .list-group {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 125px;
+      overflow-clip-margin: var(--space-2);
+    }
+  }
+}
+
+/* UND IN DER KATEGORIE ERST AB ZEILE 20 (Critique R22, D4/D22): die erste
+ * Kategorie steht oben ganz, und am Desktop (Spalten) gilt die Gruppenregel
+ * gar nicht - 150 Artikel rechneten dort jede Zeile. Die ersten 19 Zeilen einer
+ * Kategorie stehen immer; der Rest haelt seine Content-Box (48px in jeder
+ * Breite gemessen, 390 bis 1920 - die Haarlinie ist der Rand der Zeile). Weil
+ * der Platzhalter die echte Hoehe IST, wechselt in den Spalten keine Kategorie
+ * beim Scrollen die Spalte; deshalb gilt diese Regel auch ab 60rem. Die Zeile
+ * ist selbst `overflow: hidden` (Wischbuehne). */
+/* Dieselbe Content-Box traegt der Platzhalter einer Zeile, die beim ersten
+ * Aufbau erst nach dem Bild kommt (Critique R22-F, F2.1; utils/row-fill.ts,
+ * list-row.css) - ohne @supports, er gilt in jedem Browser. */
+.shopping-page .items-lanes > .list-group .row-carrier {
+  --row-pending-size: 48px;
+}
+
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+  .shopping-page .items-lanes > .list-group .row-carrier > .swipe-row:nth-child(n+20) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 48px;
+  }
+}
+
+@container shopping-surface (min-width: 60rem) {
+  /* Die Kategorie kappt weiter ueber `--page-measure` (list-row.css) - hier
+   * ist das Mass die Spalte selbst, wie im Liste-+-Detail-Baustein. */
+  .shopping-page .items-list {
+    --page-measure: 100%;
+  }
+
+  .shopping-page .items-lanes {
+    display: block;
+    columns: 2;
+    column-gap: var(--space-5);
+  }
+
+  .shopping-page .items-lanes > .list-group {
+    break-inside: avoid;
+    margin-block-end: var(--space-3);
+  }
+
+  /* Der eingefrorene Spaltenumbruch (shopping.js, freezeLanes; R23 D13): die
+   * zweite Spalte beginnt dort, wo sie beim Laden begann, und der Ausgleich
+   * schiebt beim Abhaken keine Kategorie mehr hinueber. */
+  .shopping-page .items-lanes.is-frozen > .list-group[data-lane-break] {
+    break-before: column;
+  }
+
+  /* IN DEN SPALTEN RECHNET NUR, WAS IN SICHT IST - MIT DER ECHTEN HOEHE
+   * (Critique R22-F, F2.2). Die Gruppenregel der einen Spalte (oben) fehlt
+   * hier, weil ein geschaetzter Platzhalter Kategorien beim Scrollen die Spalte
+   * wechseln liess. So rechnete jede Aenderung die ganzen Spalten neu: gemessen
+   * am Laptop bei 4x CPU 26 ms je kleinem Anlass, 35-46 ms je Happen beim
+   * Aufbau, 370-400 ms der Wechsel in den Einkauf.
+   *
+   * Jetzt merkt sich jede Kategorie ihre GEZEICHNETE Hoehe (`auto`, die Zahl
+   * dahinter gilt nie: sie ist vor dem Aufschieben schon einmal ganz gelegt),
+   * und aufgeschoben wird erst, wenn die Huelle `is-sized` traegt - shopping.js
+   * setzt das nach dem ersten gezeichneten Bild jedes Aufbaus. Gemessen: Lage
+   * und Spalte jeder Kategorie unveraendert, auch ueber den ganzen Bildlauf,
+   * und 13 statt 26 ms je kleinem Anlass. */
+  .shopping-page .items-lanes > .list-group {
+    contain-intrinsic-size: auto none auto 125px;
+  }
+
+  @supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+    .shopping-page .items-lanes.is-sized > .list-group + .list-group {
+      content-visibility: auto;
+      overflow-clip-margin: var(--space-2);
+    }
+  }
+
+  /* Die Eingabezeile endet mit der ersten Spalte statt mitten in der zweiten. */
+  .shopping-page .quick-add {
+    max-width: calc((100% - var(--space-5)) / 2);
+  }
+
+  @supports (grid-template-rows: masonry) {
+    .shopping-page .items-lanes {
+      display: grid;
+      columns: auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: masonry;
+      gap: var(--space-3) var(--space-5);
+      align-items: start;
+    }
+
+    .shopping-page .items-lanes > .list-group {
+      margin-block-end: 0;
+    }
+  }
+
+  @supports (display: grid-lanes) {
+    .shopping-page .items-lanes {
+      display: grid-lanes;
+      columns: auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-5);
+    }
+
+    .shopping-page .items-lanes > .list-group {
+      margin-block-end: 0;
+    }
+  }
+}
+}

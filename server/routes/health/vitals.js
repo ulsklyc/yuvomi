@@ -15,6 +15,7 @@ import {
   viewerId, pathId, applyUpdate, badRequest,
   resolveOwner, wallClockInput,
 } from './helpers.js';
+import { answerFeed, wantsFeed } from './change-feed.js';
 import { careAwareClause, writableClause } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_TYPE } from '../../services/health-fields.js';
@@ -69,7 +70,9 @@ export function listVitals(viewer, { user_id, type, from, to, latest }) {
 }
 
 // GET /vitals?user_id=&type=&from=&to=&latest=
+// GET /vitals?user_id=&updated_since=|cursor=&limit=  (change feed, #1002)
 router.get('/vitals', validateRequest(), (req, res) => {
+  if (wantsFeed(req)) return answerFeed(req, res, 'vital');
   res.json(listVitals(viewerId(req), req.query));
 });
 
