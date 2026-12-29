@@ -280,9 +280,10 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * validierten sub und richtet die Session ein.
    */
   targetRouter.get('/oidc/callback', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
-    // Die Verbindungsanfrage des Laufs (#4166). Bis die Sitzung gelesen ist, gibt
-    // es keine; danach traegt sie JEDES Ziel dieser Route, auch das im catch.
-    let connect: string | null = null;
+    // Die Verbindungsanfrage des Laufs (#4166): JEDES Ziel dieser Route traegt sie,
+    // auch das im catch. Gelesen vor der Konfiguration, denn die kann fehlen oder
+    // werfen; verbraucht wird der Lauf erst danach.
+    const connect = readConnectId(req.session.oidc?.connect);
     const backToSignIn = (error: string) => res.redirect(signInPath({ error }, connect));
     try {
       const config = await getOidcConfig();
@@ -291,7 +292,6 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // Einmalig konsumieren — verhindert Wiederverwendung von state/nonce/verifier
       const stored = req.session.oidc;
       delete req.session.oidc;
-      connect = readConnectId(stored?.connect);
 
       if (!stored?.state) {
         log.warn('OIDC callback: kein Session-State (abgelaufen oder nicht initiiert)');

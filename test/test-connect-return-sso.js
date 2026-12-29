@@ -15,11 +15,14 @@ import { BAD_CONNECT_IDS, CONNECT_ID, OTHER_CONNECT_ID } from './connect-ids.js'
 
 for (const name of ['AUTH_ALLOW_PASSWORD_LOGIN', 'OIDC_ALLOW_SIGNUP', 'OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM', 'HOMEASSISTANT_URL']) delete process.env[name];
 
-/** What the provider answers next; `fails` lets the exchange of the code fail. */
-let idp = { sub: '', fails: false };
+/** What the provider answers next; `fails` lets the exchange of the code fail, `unreachable` the discovery. */
+let idp = { sub: '', fails: false, unreachable: false };
 mock.module('openid-client', {
   namedExports: {
-    discovery: async () => ({ issuer: 'https://idp.example/' }),
+    discovery: async () => {
+      if (idp.unreachable) throw new Error('fetch failed');
+      return { issuer: 'https://idp.example/' };
+    },
     ClientSecretBasic: () => () => {},
     randomState: () => 'test-state',
     randomNonce: () => 'test-nonce',
@@ -48,6 +51,7 @@ const { baseUrl } = await startTestServer({
 const db = (await import('../server/db.js')).get();
 const twoFactor = await import('../server/services/two-factor.js');
 const { generateCode } = await import('../server/utils/totp.js');
+const { resetClient } = await import('../server/services/oidc.js');
 
 /** @param {string} method @param {string} path @param {{ cookie?: string, csrf?: string, body?: unknown }} [options] */
 async function call(method, path, { cookie = '', csrf = '', body } = {}) {
@@ -108,7 +112,7 @@ async function quiet(run) {
   try { return await run(); } finally { console.error = error; console.warn = warn; }
 }
 
-test.beforeEach(() => { idp = { sub: plain.sub, fails: false }; delete process.env.OIDC_ALLOW_SIGNUP; });
+test.beforeEach(() => { idp = { sub: plain.sub, fails: false, unreachable: false }; delete process.env.OIDC_ALLOW_SIGNUP; });
 
 test('SSO ends at the request, without an id on the start page', async () => {
   const cookie = await start(`?connect=${CONNECT_ID}`);
@@ -164,7 +168,7 @@ test('every refusal of the callback keeps the id for the next try', async () => 
   ];
   for (const [error, arrange] of refusals) {
     for (const connect of [CONNECT_ID, null]) {
-      idp = { sub: plain.sub, fails: false };
+      idp = { sub: plain.sub, fails: false, unreachable: false };
       delete process.env.OIDC_ALLOW_SIGNUP;
       const cookie = await start(connect ? `?connect=${connect}` : '');
       arrange(cookie);
@@ -172,6 +176,27 @@ test('every refusal of the callback keeps the id for the next try', async () => 
       assert.equal(refused.location, `/login?error=${error}${connect ? `&connect=${connect}` : ''}`);
       // Used up with the run: a second way back finds neither the state nor the id.
       assert.equal((await quiet(() => back(cookie))).location, '/login?error=oidc_state_mismatch');
+    }
+  }
+});
+
+test('a callback that finds no usable SSO configuration keeps the id, and the run', async (t) => {
+  const issuer = process.env.OIDC_ISSUER;
+  t.after(() => { process.env.OIDC_ISSUER = issuer; resetClient(); });
+  /** @type {[string, string, () => void][]} */
+  const cases = [
+    ['SSO switched off since the start', 'oidc_not_configured', () => { delete process.env.OIDC_ISSUER; }],
+    ['a restart, and the discovery fails', 'oidc_failed', () => { resetClient(); idp.unreachable = true; }],
+  ];
+  for (const [why, error, arrange] of cases) {
+    for (const connect of [CONNECT_ID, null]) {
+      const cookie = await start(connect ? `?connect=${connect}` : '');
+      arrange();
+      assert.equal((await quiet(() => back(cookie))).location, `/login?error=${error}${connect ? `&connect=${connect}` : ''}`, why);
+      // Only read, not used up: with the configuration back, the same run still completes.
+      process.env.OIDC_ISSUER = issuer;
+      idp.unreachable = false;
+      assert.equal((await back(cookie)).location, connect ? `/connect?request=${connect}` : '/', why);
     }
   }
 });
