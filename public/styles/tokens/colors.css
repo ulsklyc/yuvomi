@@ -126,7 +126,7 @@
    * Titel bleiben secondary, Badges, Prioritaets-Chips und Initialen voll -
    * sie tragen die Aussage des Zustands. Alle Werte sind Aliase: die
    * Dark-Bloecke setzen die Stufen darunter, das Muster zieht mit. Guard:
-   * test-frontend-audit.js, "zurueckgenommene Karten und Zeilen". */
+   * test-drawn-contrast-states.js, "ein zurueckgenommener Zustand". */
   --color-surface-receded: var(--color-surface-2);
   --color-border-receded:  var(--color-border-subtle);
   --color-text-receded:    var(--color-text-tertiary);   /* 5,39 / 7,71:1 auf --color-surface-receded */

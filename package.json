@@ -463,7 +463,7 @@
     "test:view-transition-cascade": "node --loader ./test/test-browser-loader.mjs --test test/test-view-transition-cascade.js",
     "test:motion-pages": "node --loader ./test/test-browser-loader.mjs --test test/test-motion-pages.js",
     "test:shell-motion": "node --loader ./test/test-browser-loader.mjs --test test/test-shell-motion.js",
-    "test:drawn-contrast": "node --loader ./test/test-browser-loader.mjs --test test/test-drawn-contrast.js",
+    "test:drawn-contrast": "node --loader ./test/test-browser-loader.mjs --test test/test-drawn-contrast.js test/test-drawn-contrast-states.js",
     "test:material": "node --loader ./test/test-browser-loader.mjs --test test/test-material.js",
     "test:mobile-chrome": "node --loader ./test/test-browser-loader.mjs --test test/test-mobile-chrome.js",
     "test:frontend-audit": "node --test test/test-frontend-audit.js",
