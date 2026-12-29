@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Calendar: a marker takes only its own thin line in the week view, not a normal event's full row** (#4172).
+  Switching overlapping all-day events to "Show as marker" now also shortens the all-day row - the extra
+  room around each band was only its tap target (unchanged, still 24px), which no longer pads out the row.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added
