@@ -732,6 +732,29 @@ test('"Edit" in the row menu opens the form, the title keeps opening the read vi
   }
 });
 
+test('Brettkarte und Wisch am Zeilenende fuehren in die Leseansicht, nicht ins Formular', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    for (const [viewMode, tap] of /** @type {[string, (page: any) => unknown][]} */ ([
+      ['kanban', (page) => one(page.container, '.kanban-card[data-task-id="7"] .kanban-card__title').click()],
+      ['list', (page) => page.tasks.wireSwipeGestures(page.container).trailing.run(one(page.container, '.swipe-row[data-swipe-id="7"]'))],
+    ])) {
+      const task = taskRow({ id: 7, title: 'Giessen' });
+      await withTasks({ local: [['yuvomi-tasks-view', viewMode]], tasks: [task], answers: { '/tasks/7': { data: task } } }, async (page) => {
+        views.length = 0;
+        await tap(page);
+        await until(() => views.length > 0);
+        assert.deepEqual([views.map((view) => view.title), page.opened.length], [['Giessen'], 0], viewMode);
+      });
+    }
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
   const g = /** @type {any} */ (globalThis);
   const views = [];

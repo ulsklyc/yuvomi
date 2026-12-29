@@ -292,6 +292,7 @@ test('nach dem Wechsel ins Formular: am Finger der Titel (keine Tastatur), am Ze
   }
 });
 
+// Dass die Knoepfe ihr Formular behalten (Attribut `form`, #543): test:modal-utils.
 test('mountFooter: der Fuss des Formulars loest den der Leseansicht ab', async () => {
   const { mountFooter } = await import('../public/components/modal/footer.ts');
   const panel = /** @type {any} */ (parseHtml(`<div class="modal-panel"><div class="modal-panel__body"><form id="f"><p>x</p><div class="modal-panel__footer" id="new"></div></form></div>

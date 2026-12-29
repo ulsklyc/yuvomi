@@ -2741,6 +2741,7 @@ test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', () =
     assert.ok(row, 'Vorbedingung: die Zeilen stehen');
     assert.deepEqual([...master(page).root.querySelectorAll('.settings-module-status')].map((el) => el.textContent.trim()), [], `${page}: alles eingeschaltet, kein Wort`);
   }
+  // Das Wort fuer die Abweichung selbst: test-settings-module-lists-browser.js.
 });
 
 /**
@@ -3259,7 +3260,7 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
 // der Wortmarke - Chrome-Rauschen. Die Version steht, wo man sie sucht: im
 // Blatt "Neuigkeiten" (aktuelle Version) und im Blatt "System".
 test('R14: die Versionsnummer steht im Blatt System, nicht unter der Wortmarke', () => {
-  // Dass die Neuigkeiten sie nennen: test:changelog-dialog-browser am geoeffneten Dialog.
+  // Dass die Neuigkeiten sie nennen, zeigt nur der gezeichnete Dialog: test:page-golden (shell/admin-changelog).
   const version = first('settings-admin-system', '.settings-info-value').el.textContent.trim();
   assert.match(version, /^v\d+\.\d+\.\d+$/);
   const { el: brand } = first('shell', '.nav-sidebar');
@@ -4028,7 +4029,8 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
 // nicht als gestapelte Felder unter Etiketten in einer Karte. Umgestellt:
 // Kueche (Schritt 5) und E-Mail (SMTP). Die Liste waechst je umgestelltem Blatt.
 test('R19: die Einstellungen sprechen den Zeilen-Dialekt - Zeilen in einem Traeger statt gestapelter Felder', () => {
-  // In jedem Zustand jedes Blatts, Dialoge eingeschlossen. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
+  // In jedem GEZEICHNETEN Zustand, ohne den Kopf mit Bild (Mitglied bearbeiten). Kein Abzug zeichnet die Zeilen von
+  // modules-install und die Dialoge fuer Passkeys und Zwei-Faktor, die noch gestapelte Felder tragen.
   const stacked = drawing('.form-group', (m) => m.page.startsWith('settings'))
     .flatMap(({ m, els }) => els.filter((el) => !el.closest('.settings-profile-editor')).map((el) => `${m.page}/${m.state} ${nameOf(el)}`));
   assert.deepEqual(stacked, []);
