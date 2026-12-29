@@ -86,6 +86,55 @@ test('a currency column that is not the one of the amount: leaving it out brings
   assert.deepEqual(entries().map((/** @type {any} */ e) => e.title), ['Shop', 'Bar', 'Hotel']);
 });
 
+const setCurrency = (/** @type {string | null} */ code) => (code
+  ? db.prepare("INSERT INTO sync_config (key, value) VALUES ('currency', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(code)
+  : db.prepare("DELETE FROM sync_config WHERE key = 'currency'").run());
+
+test('after a change of the household currency a file that names none adds nothing again (#4017)', async () => {
+  const text = 'Date;Text;Amount\n2026-12-13;Shop;-10,00\n2026-12-13;Shop;-10,00\n2026-12-14;Bar;-5,00\n';
+  const read = (/** @type {string} */ content, /** @type {string} */ currency) => {
+    const table = readTable(content);
+    return mapRows(table, assignColumn(table, guessMapping(table), 'amount', 2), () => null, currency).rows;
+  };
+  const counts = async (/** @type {object} */ body) => {
+    const { data } = (await send(body)).body;
+    return [data.imported, data.skipped.length];
+  };
+  const own = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES (?, 'checking', ?, ?)");
+  try {
+    setCurrency('EUR');
+    const shared = account('no currency of its own');
+    assert.deepEqual(await counts({ rows: read(text, 'EUR') }), [3, 0]);
+    setCurrency('CHF');
+    assert.deepEqual(await counts({ rows: read(text, 'CHF') }), [0, 3]);
+    assert.deepEqual(await counts({ rows: read(`${text}2026-12-13;Shop;-10,00\n`, 'CHF') }), [1, 3], 'a third equal payment is a new one');
+    assert.deepEqual(await counts({ account_id: shared, rows: read(text, 'CHF') }), [0, 3], 'an account without a currency follows the household');
+
+    // The same line in another currency is another booking.
+    const dollars = own.run('dollars', 'USD', A).lastInsertRowid;
+    assert.deepEqual(await counts({ account_id: dollars, rows: read(text, 'USD') }), [3, 0]);
+    // The row names its currency: so did the one that is stored, and it was another one.
+    db.exec('DELETE FROM budget_entries');
+    const named = (/** @type {string} */ code) => read(`Date;Text;Amount;Currency\n2026-12-13;Shop;-10,00;${code}\n2026-12-14;Bar;-5,00;${code}\n`, code);
+    assert.deepEqual(await counts({ rows: named('EUR') }), [2, 0]);
+    assert.deepEqual(await counts({ rows: named('CHF') }), [2, 0]);
+  } finally {
+    setCurrency(null);
+  }
+});
+
+test('an entry booked in the currency of its account is not taken for one of the household (#4017)', async () => {
+  const euros = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('euros', 'checking', 'EUR', ?)").run(A).lastInsertRowid;
+  const line = (/** @type {string} */ currency) => row({ key: JSON.stringify([currency, '2026-03-01', 'Coffee', '-4.5']), names_currency: false });
+  try {
+    await send({ account_id: euros, rows: [line('EUR')] });
+    setCurrency('CHF');
+    assert.equal((await send({ rows: [line('CHF')] })).body.data.imported, 1);
+  } finally {
+    setCurrency(null);
+  }
+});
+
 test('a row that cannot be written is reported, the others are written', async () => {
   const res = await send({ rows: [
     row(), row({ line: 3, date: '2026-02-30', key: 'k2' }), row({ line: 4, category: 'Private', key: 'k3' }),
