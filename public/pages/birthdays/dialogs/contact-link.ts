@@ -80,11 +80,9 @@ export function applyContactLinkOptions(
     .sort((a, b) => String(a.name).localeCompare(String(b.name), getLocale(), { sensitivity: 'base' }));
   swapFieldsKeepingDirtyBase(panel, () => {
     const group = select.closest<HTMLElement>('#bd-contact-group');
-    if (!linkable.length && !current) {
-      if (group) group.hidden = true;
-      return;
-    }
-    if (group) group.hidden = false;
+    // Nothing to link hides the field. The rows below still run: a contact chosen
+    // for another kind of day would be sent from the hidden field (#4107).
+    if (group) group.hidden = !linkable.length && !current;
     // Die Wahl bleibt, solange es sie noch gibt - nach einer Absage (409,
     // Kontakt weg) faellt sie auf "Keiner".
     const keep = select.value;

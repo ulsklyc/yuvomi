@@ -41,8 +41,8 @@
  *   - SQLite's own clock: column defaults and the `trg_*_updated_at`
  *     triggers stamp `strftime(..., 'now')`, which no JavaScript fake
  *     reaches. After seeding, `settleSqliteClock()` rewrites every text
- *     value within two days of SQLite's real "now" to FROZEN_NOW minus two
- *     days plus `rowid` seconds, in the value's own format (insert order is
+ *     value stamped since the process started to FROZEN_NOW minus two days
+ *     plus `rowid` seconds, in the value's own format (insert order is
  *     kept, no two rows of a table tie on `ORDER BY updated_at`). The update
  *     triggers are dropped for that one statement batch and recreated from
  *     their stored SQL. A value in an unknown format fails the suite instead
@@ -73,7 +73,7 @@ import { ROLES } from './visibility-matrix-seed.js';
 import { GOLDEN_TOKEN, INFIX_TOKEN } from './overview-golden-seed.js';
 // Server, seed, clock and the SQLite settle pass live in test/golden-server.js,
 // shared with test:page-golden (the markup the pages draw from these answers).
-import { startGoldenServer } from './golden-server.js';
+import { settleSqliteClock, startGoldenServer } from './golden-server.js';
 
 const FIXTURE_DIR = new URL('./fixtures/overview-golden/', import.meta.url);
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
@@ -81,7 +81,7 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 // The golden server runs on ':memory:' as well; set here, test:db-isolation
 // reads it in the suite that loads server/db.js.
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
-const { http, authHeaders, optionsQuery, settledCells, seen429 } = await startGoldenServer({ name: 'overview-golden' });
+const { db, http, authHeaders, optionsQuery, settledCells, seen429 } = await startGoldenServer({ name: 'overview-golden' });
 
 // --------------------------------------------------------------------------
 // Roles, forms, queries
@@ -169,6 +169,22 @@ test('setup: no 429, no block error, every SQLite clock stamp settled', (t) => {
   assert.deepEqual(blockErrors, [], 'no dashboard block fell back to its empty form through an error');
   assert.ok(settledCells > 0, 'the settle pass found the stamps it exists for');
   t.diagnostic(`settled cells: ${settledCells}, ${answers.size} answers read in ${measureMs} ms`);
+});
+
+test('the settle pass moves only what SQLite stamped: a fixed day of the seed stays when the real calendar reaches it', () => {
+  const copy = new db.constructor(':memory:');
+  try {
+    copy.exec(`CREATE TABLE t (id INTEGER PRIMARY KEY, fixed TEXT, fixed_at TEXT,
+      day TEXT DEFAULT (strftime('%Y-%m-%d', 'now')), at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`);
+    const add = copy.prepare("INSERT INTO t (fixed, fixed_at) VALUES (date('now', ?), strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?))");
+    for (const days of ['-1 day', '+0 days', '+1 day', '+2 days']) add.run(days, days === '+0 days' ? '+1 hour' : days);
+    const read = () => copy.prepare('SELECT fixed, fixed_at FROM t ORDER BY id').all();
+    const before = read();
+    assert.equal(settleSqliteClock(copy), 8, 'the two stamps of each row');
+    assert.deepEqual(read(), before);
+    const settled = '2026-03-09'; // FROZEN_NOW minus two days
+    for (const row of copy.prepare('SELECT day, at FROM t').all()) assert.deepEqual([row.day, row.at.slice(0, 10)], [settled, settled]);
+  } finally { copy.close(); }
 });
 
 test('the fixture directory holds exactly one file per role and form', () => {
