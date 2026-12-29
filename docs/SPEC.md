@@ -3500,6 +3500,52 @@ It ends after 90 days without use, the same number as a session, and with the sa
 
 This is a table of its own and not `display_pairing_codes`: that route asks no purpose when it redeems, so a personal code there would create a display device. Signing out, every act that ends a person's sessions and removing the account also end open codes.
 
+### AI App Connections (#4175)
+Four tables of the OAuth server (`server/oauth/`, migration 335); how it works is under [OAuth server for AI apps](#oauth-server-for-ai-apps). Tokens, codes, client secrets and the ids of running requests stand here only as SHA-256.
+
+**`oauth_clients`** - apps an administrator registered by hand. An app that identifies itself with a Client ID Metadata Document has no row.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT |
+| client_id | TEXT | NOT NULL UNIQUE, generated |
+| name | TEXT | NOT NULL |
+| secret_hash | TEXT | SHA-256; NULL exactly when the auth method is `none` (CHECK) |
+| redirect_uris | TEXT | NOT NULL, JSON array of exact addresses (https, or http to `localhost`, `127.0.0.1`, `[::1]`) |
+| token_endpoint_auth_method | TEXT | NOT NULL, `none`, `client_secret_basic` or `client_secret_post` |
+| created_by | INTEGER | FK → Users (SET NULL) |
+| created_at | TEXT | ISO 8601 NOT NULL |
+| revoked_at | TEXT | ISO 8601, nullable |
+
+**`oauth_connections`** - one consent of a person to an app.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT |
+| user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL |
+| client_id | TEXT | NOT NULL - `oauth_clients.client_id` or the address of a document, so no FK |
+| client_name | TEXT | NOT NULL - what the app called itself at the consent |
+| redirect_host | TEXT | NOT NULL |
+| scopes | TEXT | NOT NULL, JSON array; never NULL, which means full access for an API token |
+| grant_hash | TEXT | NOT NULL UNIQUE, SHA-256 of the grant id |
+| created_at | TEXT | ISO 8601 NOT NULL - the consent; everything ends 365 days later |
+| last_used_at | TEXT | ISO 8601, nullable - set by every new access token; NULL until the app came for its first |
+| revoked_at | TEXT | ISO 8601, nullable - final |
+
+**`oauth_records`** - codes, tokens, grants, running requests and used assertions of the protocol library. PRIMARY KEY (kind, id_hash).
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| kind | TEXT | NOT NULL, `AuthorizationCode`, `AccessToken`, `RefreshToken`, `Grant`, `Interaction` or `ReplayDetection` |
+| id_hash | TEXT | NOT NULL, SHA-256 of the token, code or cookie value |
+| payload | TEXT | NOT NULL, JSON without that value |
+| grant_hash | TEXT | nullable |
+| connection_id | INTEGER | FK → oauth_connections (CASCADE delete), nullable |
+| consumed_at | INTEGER | Unix seconds, nullable - set once by a conditional UPDATE |
+| expires_at | INTEGER | Unix seconds, NOT NULL |
+
+**`oauth_signing_key`** - one row (`id` = 1): `private_jwk` (ES256) and `created_at`, written on first use.
+
 ### Display Accounts (migration v215, #1208, decided in #913)
 
 A wall tablet gets an account only a **paired device** can use. A display is a `users` row of its own
@@ -7907,6 +7953,20 @@ A stateless [Model Context Protocol](https://modelcontextprotocol.io) endpoint i
 - **Role/member module permissions apply here too (#823).** Scopes and [access permissions](#access-permissions-migration-v74) are two independent limits and both must agree: a member configured with `tasks: none` is refused `list_tasks` and `create_task` no matter what the token's scopes say, and a member on `tasks: read` may list but not create. A scope can only narrow what the member already has — issuing a token can never widen it. `tools/list` hides what the account may not call, so an agent is never offered a tool its next request would refuse. **Split-expense guest accounts** reach no core tool at all, mirroring the `/api/v1` guard that confines them to `/split-expenses`. Until this fix the core tools ran in-process against SQLite and never met the `/api/v1` middleware, so MCP answered a request that REST denied for the same person — the rule itself now lives in `server/authorize/modules.ts` (`moduleAccessVerdict`) and both surfaces call it rather than each spelling it out.
 - Binary responses through the bridge (e.g. document/backup downloads) are inlined as base64 up to **5 MiB**; larger downloads are rejected and should use the dedicated streaming REST route directly.
 - **Optional:** `MCP_INTERNAL_BASE_URL` overrides the base URL the loopback calls back into - used by the bridge and, since #2616, by the three writing core tools; it defaults to `BASE_URL`, otherwise to `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset or `0.0.0.0`, `[::1]` for `::`), and is only needed when neither reaches the app. `BASE_URL` is often the public address behind a reverse proxy: if the process cannot reach it, those tools answer that they cannot reach the API and name this variable, instead of failing with an internal error.
+
+### OAuth server for AI apps
+
+The authorization server of #4175 (`server/oauth/`, on the package `oidc-provider`). An app such as Claude or ChatGPT gets a token of its own after a person agreed, instead of a copied API token. **Not finished:** the consent page `/connect` and the administration of apps and connections do not exist yet, and `/mcp` does not accept these tokens (`401`, as on `/api/v1`).
+
+- **Off means absent.** Every address first asks `aiConnectionsEnabled()` (household switch `ai_connect_enabled` and a `BASE_URL` that is an https origin without a path). Otherwise the answer is the `404` of an unknown address, and the package is not loaded.
+- **Addresses**, in exactly this spelling: `/.well-known/oauth-protected-resource` (also with `/mcp` behind it), `/.well-known/oauth-authorization-server`, `/oauth/authorize` and `/oauth/authorize/<id>`, `/oauth/token`, `/oauth/revoke`, `/oauth/jwks`. Everything else under `/oauth` is a JSON `404`. 120 requests a minute per sender, `Cache-Control: no-store`, `503` during a restore for reading ones as well, because they write. Addresses in answers come from `BASE_URL`, never from `Host` or `X-Forwarded-*`.
+- **Apps:** Client ID Metadata Documents, or a row in `oauth_clients`. No dynamic registration. The document and the keys it names are fetched over https from a public name only: no IP address, no internal name, no name that resolves inside, no redirect, 64 KB each, five seconds at most (the library gives up after 2.5). There is no setting to allow a private target.
+- **Asked every time.** `/oauth/authorize` always leads to `/connect?request=<id>`, bound to the browser by a signed cookie. `readRequest()` and `decideRequest()` (`server/oauth/http.ts`) are what that page will call. The library keeps no session, so a second person in the same browser never gets the code of the first.
+- **What is granted:** asked for, and chosen by the person, and in `AI_SCOPE_MODULES`, and within the module rights of the person at that moment. Scopes are `<module>:read` and `<module>:write`; unknown ones are dropped; an app that names no module asks to read all four. The only resource is `<BASE_URL>/mcp`. `mayUseAiConnection()` is asked at the answer, at the exchange and at every refresh.
+- **Tokens:** opaque. PKCE with S256 for every app. An access token lives 3600 seconds, a code 60. An app whose registration lists `refresh_token` gets one, whether it asks for `offline_access` or not; one without a secret gets a new one at every refresh, one with a secret or a signed assertion keeps its own. A code or refresh token used twice at the same moment works once; used again later, it ends the connection.
+- **End of a connection:** 365 days after the consent, after 90 days without a new access token, by revoking a token at `/oauth/revoke`, by revoking the app, by deactivating or deleting the account (reactivating does not bring it back), and by restoring a backup. `revokeConnections()` (`server/oauth/revoke.ts`) is the one place that does it.
+- **Restore:** the restored file may know connections as open that were ended since. `server/db/restore.ts` revokes all of them and empties `oauth_records` in the staged copy, before the swap; if that fails, the restore stops and the old database stays. This holds for the app and for `scripts/restore-backup.js`, not for a database file copied into place by hand.
+- **Log:** the name of an error and of the route, never an address, a token or a message.
 
 ---
 
