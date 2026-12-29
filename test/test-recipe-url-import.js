@@ -780,6 +780,12 @@ test('#4150: servings are taken where the page names one whole number of them', 
     [0, null], ['0', null], [100, null], ['100 servings', null], [-4, null], ['-4', null], [4.5, null], [null, null], [undefined, null], ['', null], [true, null], [{}, null],
     // A number of something else, alone or behind a bare number that repeats it, and two that differ.
     ['1 loaf', null], ['12 cookies', null], [['24', '24 cookies'], null], [['4 servings', '6 servings'], null], [['4', '6'], null], [['4', '4-6 servings'], null],
+    [['4', '6 servings'], null], [['6 servings', '4'], null],
+    // The point of a decimal is no separator, the one of a sentence is.
+    ['.5 servings', null], ['0.5 servings', null], ['Serves .5', null], ['Serves 4.', 4], ['Serves: 4', 4],
+    // A unit given as a code (UN/CEFACT) or in a form that is not read is a unit; C62 is "one".
+    [{ value: 4, unitCode: 'KGM' }, null], [{ value: 4, unitCode: 'KGM', unitText: 'servings' }, null], [{ value: 4, unitText: ['kg'] }, null],
+    [{ value: 4, unitCode: 'C62' }, 4], [{ value: 4, unitCode: 'C62', unitText: 'servings' }, 4], [{ value: 4 }, 4], [{ value: 4, unitCode: '', unitText: null }, 4],
   ];
   for (const [recipeYield, servings] of cases) assert.equal(draftOf({ recipeYield }).servings, servings, JSON.stringify(recipeYield));
 });
@@ -810,8 +816,8 @@ test('#4150: nutrition of one portion is taken value by value, each with its uni
 test('#4150: nutrition whose reference is not clearly one portion stays out', () => {
   const read = (/** @type {unknown} */ servingSize) => draftOf({ nutrition: { calories: '240 kcal', servingSize } }).nutrition.energy_kcal;
   for (const one of [1, '1', '1 serving', 'per serving', 'pro Portion', '1 Portion', '1 serving (250 g)', '1 person']) assert.equal(read(one), 240, String(one));
-  for (const other of [undefined, null, '', '100 g', '250 ml', '1 cup', '1 slice', '2 servings', '1/2 serving', '1-2 servings', 'whole recipe', 4, {}]) {
-    assert.equal(read(other), null, String(other));
+  for (const other of [undefined, null, '', '100 g', '250 ml', '1 cup', '1 slice', '2 servings', '1/2 serving', '1-2 servings', '.1 serving', 'whole recipe', 4, {}, { value: 1, unitCode: 'GRM' }]) {
+    assert.equal(read(other), null, JSON.stringify(other));
   }
   for (const nutrition of [undefined, null, 'low', [], 7]) assert.deepEqual(draftOf({ nutrition }).nutrition, NO_NUTRITION, JSON.stringify(nutrition));
 });

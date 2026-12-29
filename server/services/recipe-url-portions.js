@@ -36,6 +36,16 @@ function plainText(value) {
 }
 
 /**
+ * The unit of a `QuantitativeValue`. A code (UN/CEFACT) counts as a word of its own, "C62" is "one";
+ * a unit in a form that is not read stays unknown and is never dropped.
+ * @param {Record<string, unknown>} quantity
+ */
+function unitOf({ unitText, unitCode }) {
+  return [unitText, unitCode === 'C62' ? '' : unitCode]
+    .map((unit) => (unit === undefined || unit === null || unit === '' ? '' : plainText(unit) || '?')).join(' ');
+}
+
+/**
  * One statement of an amount: a string, a number, or a `QuantitativeValue`.
  * `count` is its number when it is the only one and every word is known;
  * `servings` says whether it speaks of servings, `numbers` lists all digits.
@@ -43,9 +53,9 @@ function plainText(value) {
  */
 function readAmount(entry) {
   const quantity = entry && typeof entry === 'object' && !Array.isArray(entry) ? /** @type {Record<string, unknown>} */ (entry) : null;
-  const text = quantity ? `${plainText(quantity.value)} ${plainText(quantity.unitText)}`.trim() : plainText(entry);
-  // "Portion(en)" is one word.
-  const words = text.replace(/(\p{L})\((\p{L}+)\)/gu, '$1$2').split(/[\s:.]+/).filter(Boolean);
+  const text = quantity ? `${plainText(quantity.value)} ${unitOf(quantity)}`.trim() : plainText(entry);
+  // "Portion(en)" is one word; a point before a digit belongs to the number (".5" is no 5).
+  const words = text.replace(/(\p{L})\((\p{L}+)\)/gu, '$1$2').split(/(?:[\s:]|\.(?!\d))+/).filter(Boolean);
   const numbers = words.filter((word) => /^\d+$/.test(word));
   const clear = words.every((word) => /^\d+$/.test(word) || SERVING_WORDS.has(word) || FILLER_WORDS.has(word));
   return {
@@ -59,6 +69,7 @@ function readAmount(entry) {
 /**
  * `recipeYield` as whole servings from 1 to 99, else null. A bare number counts
  * as servings, unless another entry says it counts something else ("24", "24 cookies").
+ * Two different numbers ("4", "6 servings") leave it open.
  * @param {unknown} raw
  * @returns {number | null}
  */
@@ -67,11 +78,10 @@ export function readServings(raw) {
   const unclear = amounts.filter((amount) => amount.count === null);
   if (unclear.some((amount) => amount.servings)) return null;
   const counted = amounts.filter((amount) => amount.count !== null);
-  const named = counted.filter((amount) => amount.servings);
-  const counts = new Set((named.length ? named : counted).map((amount) => amount.count));
+  const counts = new Set(counted.map((amount) => amount.count));
   if (counts.size !== 1) return null;
   const [count] = counts;
-  if (!named.length && unclear.some((amount) => amount.numbers.includes(Number(count)))) return null;
+  if (!counted.some((amount) => amount.servings) && unclear.some((amount) => amount.numbers.includes(Number(count)))) return null;
   return servingsFrom(count);
 }
 
