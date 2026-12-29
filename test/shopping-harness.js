@@ -49,7 +49,7 @@ export const itemRow = (over = {}) => ({
   id: 1, list_id: 1, name: 'Milch', quantity: null, category: 'Sonstiges', is_checked: 0, added_from_meal: null,
   created_at: STAMP, updated_at: STAMP, external_uid: null, external_source: 'local',
   external_account_id: null, notes: null, url: null, external_object_url: null, outbound_dirty: 0,
-  outbound_attempts: 0, sort_order: 0, price_cents: null, estimated_price_cents: null, store_id: null, outbound_move: 0,
+  outbound_attempts: 0, sort_order: 0, price_cents: null, estimated_price_cents: null, store_id: null, planned_store_id: null, outbound_move: 0,
   outbound_move_attempts: 0, outbound_move_since: null, outbound_move_by: null, seen_on_server: 0,
   tags: [], ...over,
 });
