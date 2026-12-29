@@ -738,6 +738,17 @@ test('switches and chips filter the view, in the sidebar and in the sheet alike'
   }
 });
 
+test('the drop zone of the event form has one line for the pointer and one for the finger (Critique R21)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    page.at('.page-fab, #fab-new-event').click();
+    await until(() => page.doc.querySelector('#modal-title') !== null, 'the form');
+    const title = /** @type {FakeElement} */ (page.doc.querySelector('.modal-panel .document-dropzone__title'));
+    assert.deepEqual(title.children.map((el) => [el.className, el.textContent]), [
+      ['u-pointer-only', 'documents.dropzoneTitle'], ['u-touch-only', 'documents.dropzoneTitleTouch'],
+    ]);
+  });
+});
+
 test('managing calendars is a list of rows; a row and "+" open a sheet with the one colour picker over it (R24 E6)', async () => {
   const { dialogInitialFocus } = await import(/** @type {any} */ ('/components/modal/index.ts'));
   let over = 0;

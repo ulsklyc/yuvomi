@@ -439,6 +439,11 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         await zug();
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
+      // Die Art der Aktivitaet ist eine Pflicht-AUSWAHL: der Dialog nennt sie, die Regel suchte Tippfelder.
+      health.openActivityModal(null);
+      await zug();
+      const art = String(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus);
+      assert.equal(formular(opened).panel.querySelector(art)?.tagName, 'SELECT', `Aktivitaet: ${art}`);
     });
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
