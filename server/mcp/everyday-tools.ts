@@ -21,10 +21,15 @@ import * as v from '../api/formats.ts';
 import type { Database } from '../authorize/index.ts';
 import { visibleWhere } from '../authorize/index.ts';
 import { isAiScopeModule } from '../scopes.js';
-import { isOccurrenceKey } from '../services/calendar-events.js';
+import { isOccurrenceKey, occurrenceClock } from '../services/calendar-events.js';
+import {
+  baseOccurrenceFor, CalendarOccurrenceError, linkedOccurrenceChild, resolveOccurrence,
+} from '../services/calendar-occurrence-overrides.js';
+import { comparableEventTime } from '../services/event-interval.ts';
+import { ownEventReminderMarks } from '../services/reminder-flags.js';
 import { TASK_PRIORITIES } from '../services/task-fields.js';
 import { VALID_MEAL_TYPES } from '../settings/values.ts';
-import { hasExplicitZone, householdTimeZone, shiftDateKey, storedToWall } from '../utils/timezone.js';
+import { householdTimeZone, hasExplicitZone, shiftDateKey } from '../utils/timezone.js';
 
 type Args = Record<string, any>;
 type Row = Record<string, any>;
@@ -90,8 +95,8 @@ const EVENT_CLEARED: Args = { end_datetime: null, location: null, description: n
  */
 function visibleEvent(db: Database, id: number, userId: number | null): Row | undefined {
   return db.prepare(`
-    SELECT e.id, e.start_datetime, e.end_datetime, e.all_day, e.recurrence_rule,
-           e.recurrence_parent_id, e.recurrence_id
+    SELECT e.id, e.start_datetime, e.end_datetime, e.all_day, e.tzid,
+           e.recurrence_rule, e.recurrence_parent_id, e.recurrence_id
     FROM calendar_events e
     WHERE e.id = @id
       AND ${visibleWhere('ics_subscriptions', 'e', '@me')}
@@ -105,6 +110,27 @@ function seriesIdOf(row: Row | undefined): number | null {
   if (row.recurrence_parent_id != null) return Number(row.recurrence_parent_id);
   return row.recurrence_rule ? Number(row.id) : null;
 }
+
+/**
+ * The caller's reminders of one record, as text to compare. The routes store the
+ * new time of a task, of a single event and of a synced series without moving
+ * `remind_at` (the dialog of the app does that itself), and for a series of the
+ * household they do move it. So it is measured, not assumed. Empty means there is none. Dismissed ones count as gone, as in the app.
+ */
+function ownReminders(db: Database, type: 'task' | 'event', id: number, userId: number | null): string {
+  const rows = db.prepare(`
+    SELECT id, remind_at FROM reminders
+    WHERE entity_type = ? AND entity_id = ? AND created_by = ? AND dismissed = 0
+    ORDER BY id
+  `).all(type, id, userId) as Row[];
+  return rows.map((row) => `${row.id} ${row.remind_at}`).join();
+}
+
+/** Said only when it is true: the time changed, and the reminder of the caller still fires at the old one. */
+const remindersNote = (moved: boolean, before: string, now: string): Row => (
+  moved && before !== '' && before === now ? { reminders_unchanged: true } : {});
+
+const taskDue = (row: Row | undefined): string => `${row?.due_date ?? ''} ${row?.due_time ?? ''}`;
 
 // Overwrites what was there, so a client should ask. The same call twice ends
 // in the same state. The change may sync to a connected account.
@@ -169,8 +195,14 @@ function taskAndShoppingTools(deps: ToolDeps, { requiredId, changedFields }: Inp
       due_time: args.due_time,
       tags: args.tags,
     }, TASK_CLEARED);
+    const { db, actor: { userId } } = ctx;
+    const dueBefore = taskDue(db.prepare('SELECT due_date, due_time FROM tasks WHERE id = ?').get(id) as Row | undefined);
+    const remindersBefore = ownReminders(db, 'task', id, userId);
     const data = await internalApiRequest(ctx, 'PUT', `/api/v1/tasks/${id}`, { payload });
-    return pickFields(data?.data, TASK_FIELDS);
+    return {
+      ...pickFields(data?.data, TASK_FIELDS),
+      ...remindersNote(taskDue(data?.data) !== dueBefore, remindersBefore, ownReminders(db, 'task', id, userId)),
+    };
   }
 
   async function completeTask(ctx: ToolContext, args: Args) {
@@ -193,7 +225,7 @@ function taskAndShoppingTools(deps: ToolDeps, { requiredId, changedFields }: Inp
       name: 'update_task',
       title: 'Update task',
       annotations: CHANGES,
-      description: 'Change fields of an existing task. A field left out stays as it is, null clears it. Clearing the due date also removes the reminders of the task, those of other members included. Use complete_task to tick it off.',
+      description: 'Change fields of an existing task. A field left out stays as it is, null clears it. Clearing the due date also removes the reminders of the task, those of other members included. Otherwise reminders may stay behind when the due date or time changes: reminders_unchanged true in the answer means that the reminder of the user still fires at the old time, so tell them. Use complete_task to tick it off.',
       scope: { module: 'tasks', access: 'write' },
       inputSchema: {
         type: 'object',
@@ -215,7 +247,7 @@ function taskAndShoppingTools(deps: ToolDeps, { requiredId, changedFields }: Inp
       name: 'complete_task',
       title: 'Complete task',
       annotations: TICKS,
-      description: 'Tick a task off as done. For a repeating task this creates the next one; next_due_date says when it is due.',
+      description: 'Tick a task off as done. For a repeating task this creates the next one; next_due_date says when it is due. next_due_date null does not mean that there is no next task: a repeated call answers it too, although the next task exists.',
       scope: { module: 'tasks', access: 'write' },
       inputSchema: {
         type: 'object',
@@ -254,8 +286,8 @@ function taskAndShoppingTools(deps: ToolDeps, { requiredId, changedFields }: Inp
 function assertSeriesDaysKept(ToolError: ToolDeps['ToolError'], db: Database, series: Row, body: Args) {
   const zone = householdTimeZone(db);
   const allDay = body.all_day ?? Boolean(series.all_day);
-  const storedDay = (value: string): string => (hasExplicitZone(value)
-    ? storedToWall(value, zone, zone)?.date : null) ?? value.slice(0, 10);
+  // Of the row as it is, not as it will be: an all-day row is shown on the day it is written with.
+  const storedDay = (value: string): string => comparableEventTime(value, Boolean(series.all_day), zone)!.slice(0, 10);
   const sentDay = (field: string): string | null => (body[field] == null ? null
     : v.datetime(body[field], field, true, { to: 'wall', zone, allDay }).value?.slice(0, 10) ?? null);
 
@@ -274,8 +306,78 @@ function assertSeriesDaysKept(ToolError: ToolDeps['ToolError'], db: Database, se
   }
 }
 
+/** Does this change write the start of the event, by the caller or by `withUntouchedTimes`? */
+const writesTimes = (body: Args, now: Row): boolean => Boolean(body.start_datetime || body.end_datetime)
+  || (body.all_day !== undefined && body.all_day !== Boolean(now.all_day));
+
+/**
+ * A SERIES WHOSE STORED DAY IS NOT THE DAY THE HOUSEHOLD SEES. Stored Friday
+ * 00:30Z, seen Thursday 19:30 in New York: its rule counts from Friday. Written
+ * as Thursday's wall time, "every Friday" really is on Friday, and what hangs on
+ * an occurrence lands on its neighbour. Only a plain daily or weekly rule with
+ * nothing hanging on it can take the step.
+ */
+function assertRuleKeepsItsDays(ToolError: ToolDeps['ToolError'], db: Database, series: Row, body: Args) {
+  const zone = householdTimeZone(db);
+  const allDay = body.all_day ?? Boolean(series.all_day);
+  if (!writesTimes(body, series) || !hasExplicitZone(series.start_datetime)) return;
+  // A timed series with a zone of its own is still counted in that zone afterwards.
+  if (series.tzid && !series.all_day && !allDay) return;
+  const seen = comparableEventTime(series.start_datetime, Boolean(series.all_day), zone)!.slice(0, 10);
+  // `zone as any`, here and below: the JS default `null` narrows the parameter to null.
+  if (occurrenceClock(series, zone as any).seriesStart === seen) return;
+  const plain = /^(RRULE:)?FREQ=(DAILY|WEEKLY)(;(INTERVAL|COUNT)=\d+)*$/i.test(String(series.recurrence_rule).trim());
+  const changedOccurrence = db.prepare(`
+    SELECT 1 FROM calendar_event_exceptions WHERE event_id = @id
+    UNION ALL SELECT 1 FROM calendar_events WHERE recurrence_parent_id = @id LIMIT 1
+  `).get({ id: series.id });
+  if (plain && !changedOccurrence) return;
+  throw new ToolError('Nothing was changed: the times of this whole series cannot be changed here, its occurrences would move to another day. Tell the user. Title, location and description, and a single occurrence, can still be changed.');
+}
+
+/** One occurrence as it is now, moved or not. Undefined where the route refuses the key; it says why. */
+function occurrenceNow(db: Database, master: Row, recurrenceId: string): Row | undefined {
+  const zone = householdTimeZone(db);
+  try {
+    const child = linkedOccurrenceChild(db, master, recurrenceId, zone);
+    return child ? resolveOccurrence(db, child) : baseOccurrenceFor(master, recurrenceId, zone as any, { ambiguous: 'reject' });
+  } catch (err) {
+    if (err instanceof CalendarOccurrenceError) return undefined;
+    throw err;
+  }
+}
+
+/**
+ * START AND END GO TOGETHER WHERE THE STORED ONE CARRIES A ZONE. The routes
+ * store what is sent as household wall time without a zone and leave the other
+ * as it is. For a synced event or an old series that is an instant (`Z`), and a
+ * series with one of each is read by two clocks: the length then depends on the
+ * zone of the server. So the untouched one is sent along, as the household sees
+ * it. The same for a change of `all_day`, which otherwise keeps the UTC day.
+ */
+function withUntouchedTimes(body: Args, now: Row, zone: string): Args {
+  if (!writesTimes(body, now)) return body;
+  const times: Args = {};
+  for (const field of ['start_datetime', 'end_datetime']) {
+    if (body[field] !== undefined || !hasExplicitZone(now[field])) continue;
+    const seen = comparableEventTime(now[field], Boolean(now.all_day), zone);
+    times[field] = body.all_day ? seen?.slice(0, 10) : seen;
+  }
+  return { ...body, ...times };
+}
+
+type EventTarget = {
+  path: string,
+  /** The marker of a series for the answer. */
+  series: Row,
+  /** The event, series or occurrence before the change; missing where the route will refuse. */
+  now?: Row,
+  /** The row its reminders hang on; missing where the caller has none for it. */
+  reminderOwner?: number,
+};
+
 /** Which route an event change goes to, decided from the stored row and never from what the caller believes. */
-function eventTarget(ToolError: ToolDeps['ToolError'], ctx: ToolContext, args: Args, id: number, body: Args): { path: string, series: Row } {
+function eventTarget(ToolError: ToolDeps['ToolError'], ctx: ToolContext, args: Args, id: number, body: Args): EventTarget {
   const row = visibleEvent(ctx.db, id, ctx.actor.userId);
   const applyTo = args.apply_to ?? null;
   if (applyTo !== null && applyTo !== 'occurrence' && applyTo !== 'series') {
@@ -293,18 +395,23 @@ function eventTarget(ToolError: ToolDeps['ToolError'], ctx: ToolContext, args: A
     if (applyTo !== null || recurrenceId !== null) {
       throw new ToolError('This event is not part of a series. Leave out apply_to and recurrence_id.');
     }
-    return { path: `/api/v1/calendar/${id}`, series: {} };
+    return { path: `/api/v1/calendar/${id}`, series: {}, now: row, reminderOwner: id };
   }
   if (applyTo === null) {
     throw new ToolError('This event belongs to a series, nothing was changed. Ask which one is meant, then pass apply_to: "occurrence" with the recurrence_id of that occurrence (from list_upcoming_events), or "series" for all of them.');
   }
+  const master = visibleEvent(ctx.db, seriesId, ctx.actor.userId);
   if (applyTo === 'series') {
     if (recurrenceId !== null) {
       throw new ToolError('recurrence_id names one occurrence, apply_to "series" means all of them. Pass only one of the two.');
     }
-    const master = visibleEvent(ctx.db, seriesId, ctx.actor.userId);
-    if (master) assertSeriesDaysKept(ToolError, ctx.db, master, body);
-    return { path: `/api/v1/calendar/${seriesId}`, series: { is_recurring: true, series_id: seriesId } };
+    if (master) {
+      assertSeriesDaysKept(ToolError, ctx.db, master, body);
+      assertRuleKeepsItsDays(ToolError, ctx.db, master, body);
+    }
+    return {
+      path: `/api/v1/calendar/${seriesId}`, series: { is_recurring: true, series_id: seriesId }, now: master, reminderOwner: seriesId,
+    };
   }
   // A moved occurrence is a row of its own and knows which one it is.
   const own = row.recurrence_parent_id != null ? row.recurrence_id : null;
@@ -315,9 +422,15 @@ function eventTarget(ToolError: ToolDeps['ToolError'], ctx: ToolContext, args: A
   if (occurrence === null) {
     throw new ToolError('recurrence_id is required for one occurrence. list_upcoming_events returns it.');
   }
+  const now = master && occurrenceNow(ctx.db, master, occurrence);
+  // A reminder of the series belongs to one of its occurrences only, as a rule the first.
+  const reminderOwner = Number(now?.reminder_owner_id ?? seriesId);
+  const reminded = ownEventReminderMarks(ctx.db, [reminderOwner], ctx.actor.userId).has(reminderOwner, occurrence);
   return {
     path: `/api/v1/calendar/${seriesId}/occurrences/${encodeURIComponent(occurrence)}`,
     series: { is_recurring: true, series_id: seriesId, recurrence_id: occurrence },
+    now,
+    reminderOwner: reminded ? reminderOwner : undefined,
   };
 }
 
@@ -338,9 +451,18 @@ function eventTools(deps: ToolDeps, { requiredId, changedFields }: InputChecks):
     if (payload.all_day !== undefined && typeof payload.all_day !== 'boolean') {
       throw new ToolError('all_day must be true or false.');
     }
-    const { path, series } = eventTarget(ToolError, ctx, args, id, payload);
-    const data = await internalApiRequest(ctx, 'PUT', path, { payload });
-    return { ...pickFields(data?.data, EVENT_FIELDS), ...series };
+    const { path, series, now, reminderOwner } = eventTarget(ToolError, ctx, args, id, payload);
+    const { db, actor: { userId } } = ctx;
+    const zone = householdTimeZone(db);
+    const reminders = () => (reminderOwner === undefined ? '' : ownReminders(db, 'event', reminderOwner, userId));
+    const remindersBefore = reminders();
+    const data = await internalApiRequest(ctx, 'PUT', path, { payload: now ? withUntouchedTimes(payload, now, zone) : payload });
+    const start = (event: Row | undefined) => comparableEventTime(event?.start_datetime, Boolean(event?.all_day), zone);
+    return {
+      ...pickFields(data?.data, EVENT_FIELDS),
+      ...series,
+      ...remindersNote(start(now) !== start(data?.data), remindersBefore, reminders()),
+    };
   }
 
   return [
@@ -348,7 +470,7 @@ function eventTools(deps: ToolDeps, { requiredId, changedFields }: InputChecks):
       name: 'update_event',
       title: 'Update calendar event',
       annotations: CHANGES,
-      description: 'Change fields of an existing calendar event. A field left out stays as it is, null clears it. To move an event, send start and end together: the end does not follow the start. An event of a series (is_recurring in list_upcoming_events) needs apply_to; if it is not clear whether one occurrence or the whole series is meant, ask first.',
+      description: 'Change fields of an existing calendar event. A field left out stays as it is, null clears it. To move an event, send start and end together: the end does not follow the start. An event of a series (is_recurring in list_upcoming_events) needs apply_to; if it is not clear whether one occurrence or the whole series is meant, ask first. A synced series may refuse the change of a single occurrence: then tell the user, and never fall back to "series". An event of a subscribed calendar no longer receives updates from its feed once it is changed here. Reminders may stay behind when the start changes: reminders_unchanged true in the answer means that the reminder of the user still fires at the old time, so tell them.',
       scope: { module: 'calendar', access: 'write' },
       inputSchema: {
         type: 'object',

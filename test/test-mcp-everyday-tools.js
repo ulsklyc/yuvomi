@@ -20,7 +20,8 @@ const { baseUrl, server } = await startTestServer({
 });
 process.env.MCP_INTERNAL_BASE_URL = baseUrl;
 const { get } = await import('../server/db.js');
-const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
+const { hasExplicitZone, shiftDateKey, todayKey, utcToWall } = await import('../server/utils/timezone.js');
+const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 const db = get();
 
 const SECRET = 'SECRET-TEXT';
@@ -57,7 +58,8 @@ const member = tokenFor(MEMBER);
 async function rpc(token, method, params = {}) {
   const res = await fetch(`${baseUrl}/mcp`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    // An address of its own: the limiter counts per address, and the loopback calls of the tools share the budget of 127.0.0.1.
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Forwarded-For': '192.0.2.1' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
   assert.equal(res.status, 200);
@@ -271,6 +273,168 @@ test('update_event refuses what cannot be cleared, an empty text and a choice th
   await refused('update_event', { event_id: id, title: 'X', apply_to: 'series' }, /not part of a series/);
   await refused('update_event', { event_id: id, title: 'X', apply_to: 'occurrence', recurrence_id: day(2) }, /not part of a series/);
   assert.deepEqual(allEvents(), before);
+});
+
+// ── Events stored as an instant ──────────────────────────────────────────────
+// A synced event, and an old row of a series, carries `Z`. The routes write what
+// is sent as household wall time without a zone, so both ends have to go along.
+
+/** @param {string} zone @param {() => Promise<void>} run */
+async function inHousehold(zone, run) {
+  const before = db.prepare("SELECT value FROM sync_config WHERE key = 'household_timezone'").get();
+  const set = db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('household_timezone', ?)");
+  set.run(zone);
+  try { await run(); } finally {
+    if (before) set.run(before.value);
+    else db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+}
+/** What the household's clock shows. @param {string} value @param {string} zone */
+function shown(value, zone) {
+  const wall = hasExplicitZone(value) ? utcToWall(value, zone) : null;
+  return wall ? `${wall.date}T${wall.time.slice(0, 5)}` : value;
+}
+/** The three things update_event can change: an event alone, a whole series, one occurrence (never the first). */
+const TARGETS = ['single', 'series', 'occurrence'];
+/** @param {string} target @param {Record<string, any>} fields */
+async function seedTarget(target, fields) {
+  const id = target === 'single' ? seedEvent(fields) : seedSeries(fields);
+  if (target !== 'occurrence') return { id, choice: target === 'series' ? { apply_to: 'series' } : {}, picked: (/** @type {any[]} */ list) => list[0] };
+  const { recurrence_id } = (await occurrencesOf(id))[2];
+  return { id, choice: { apply_to: 'occurrence', recurrence_id }, picked: (/** @type {any[]} */ list) => list.find((o) => o.recurrence_id === recurrence_id) };
+}
+
+for (const target of TARGETS) {
+  test(`only the start or only the end of an event stored as an instant: the other one stays (${target})`, () => inHousehold('Europe/Berlin', async () => {
+    for (const [field, time] of [['end_datetime', 'T12:00'], ['start_datetime', 'T07:15']]) {
+      const { id, choice, picked } = await seedTarget(target, { start_datetime: `${day(2)}T08:00:00Z`, end_datetime: `${day(2)}T09:00:00Z` });
+      const before = picked(await occurrencesOf(id));
+      const date = shown(before.start_datetime, 'Europe/Berlin').slice(0, 10);
+      await call('update_event', { event_id: id, ...choice, [field]: `${date}${time}` });
+
+      const list = await occurrencesOf(id);
+      const now = picked(list);
+      const expected = { start_datetime: shown(before.start_datetime, 'Europe/Berlin'), end_datetime: shown(before.end_datetime, 'Europe/Berlin'), [field]: `${date}${time}` };
+      assert.deepEqual([shown(now.start_datetime, 'Europe/Berlin'), shown(now.end_datetime, 'Europe/Berlin')], [expected.start_datetime, expected.end_datetime], field);
+      assert.equal(hasExplicitZone(now.start_datetime), hasExplicitZone(now.end_datetime), 'start and end are stored in the same form');
+      if (target !== 'series') continue;
+      assert.equal(list.length, 5);
+      assert.deepEqual([...new Set(list.map((o) => `${shown(o.start_datetime, 'Europe/Berlin').slice(10)} ${shown(o.end_datetime, 'Europe/Berlin').slice(10)}`))],
+        [`${expected.start_datetime.slice(10)} ${expected.end_datetime.slice(10)}`]);
+    }
+  }));
+
+  test(`an event stored as an instant becomes all-day on the day the household sees (${target})`, () => inHousehold('America/New_York', async () => {
+    const { id, choice, picked } = await seedTarget(target, { start_datetime: `${day(4)}T00:30:00Z`, end_datetime: `${day(4)}T01:30:00Z` });
+    const date = shown(picked(await occurrencesOf(id)).start_datetime, 'America/New_York').slice(0, 10);
+    await call('update_event', { event_id: id, ...choice, all_day: true });
+    const now = (await occurrencesOf(id)).find((o) => o.all_day && o.start_datetime.slice(0, 10) === date);
+    assert.ok(now, `nothing all-day on ${date}: ${JSON.stringify(await occurrencesOf(id))}`);
+    assert.equal(now.end_datetime.slice(0, 10), date);
+  }));
+}
+
+test('the first day of an all-day series stored as an instant is the day the app shows', () => inHousehold('America/New_York', async () => {
+  const series = seedSeries({ all_day: 1, start_datetime: `${day(2)}T00:00:00Z`, end_datetime: null });
+  assert.equal((await occurrencesOf(series))[0].start_datetime.slice(0, 10), day(2));
+  await refused('update_event', { event_id: series, apply_to: 'series', start_datetime: day(1) }, new RegExp(`first occurrence, on ${day(2)}`));
+  await call('update_event', { event_id: series, apply_to: 'series', start_datetime: day(2) });
+  assert.equal((await occurrencesOf(series))[0].start_datetime.slice(0, 10), day(2));
+}));
+
+test('a series whose rule counts from another day than the household sees keeps its times', () => inHousehold('America/New_York', async () => {
+  // Friday 00:30Z is Thursday evening in New York.
+  let friday = 3;
+  while (new Date(`${day(friday)}T12:00:00Z`).getUTCDay() !== 5) friday++;
+  const times = { start_datetime: `${day(friday)}T00:30:00Z`, end_datetime: `${day(friday)}T01:30:00Z` };
+  const later = { end_datetime: `${day(friday - 1)}T23:00` };
+  const byDay = seedSeries({ ...times, recurrence_rule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=4' });
+  const withException = seedSeries(times);
+  const third = (await occurrencesOf(withException))[2];
+  await call('update_event', { event_id: withException, apply_to: 'occurrence', recurrence_id: third.recurrence_id, title: 'Moved' });
+
+  const before = allEvents();
+  for (const event_id of [byDay, withException]) {
+    for (const change of [later, { all_day: true }, { start_datetime: `${day(friday - 1)}T18:00` }]) {
+      await refused('update_event', { event_id, apply_to: 'series', ...change }, /Nothing was changed.*another day/);
+    }
+  }
+  assert.deepEqual(allEvents(), before);
+  await call('update_event', { event_id: byDay, apply_to: 'series', title: 'Renamed' });
+  assert.equal(row('calendar_events', byDay).start_datetime, times.start_datetime);
+
+  // With a zone of its own the series is counted in that zone, before and after.
+  const zoned = seedSeries({ ...times, external_source: 'google', tzid: 'America/New_York', recurrence_rule: 'FREQ=WEEKLY;BYDAY=TH;COUNT=4' });
+  const starts = () => expandRecurringEvents([row('calendar_events', zoned)], day(0), day(60), null, { householdZone: 'America/New_York' })
+    .map((/** @type {any} */ o) => shown(o.start_datetime, 'America/New_York'));
+  const startsBefore = starts();
+  assert.equal(startsBefore.length, 4);
+  await call('update_event', { event_id: zoned, apply_to: 'series', ...later });
+  assert.deepEqual(starts(), startsBefore);
+}));
+
+test('a moved record says that the reminder of the caller stayed where it was', async () => {
+  const start = { start_datetime: `${day(2)}T12:00`, end_datetime: `${day(2)}T13:00` };
+  /** @param {string} type @param {number} id */
+  const own = (type, id) => db.prepare('SELECT remind_at FROM reminders WHERE entity_type = ? AND entity_id = ? AND created_by = ?').all(type, id, OWNER);
+
+  // A synced series; for one of the household the route itself moves the reminder.
+  for (const [choice, id, stays] of /** @type {[object, number, boolean][]} */ ([
+    [{}, seedEvent(), true],
+    [{ apply_to: 'series' }, seedSeries({ external_source: 'google' }), true],
+    [{ apply_to: 'series' }, seedSeries(), false],
+  ])) {
+        const before = own('event', id);
+    assert.equal(before.length, 1);
+    assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, title: 'X', end_datetime: `${day(2)}T11:30` })));
+    assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, start_datetime: `${day(2)}T10:00` })), 'the same time again');
+    assert.equal((await call('update_event', { event_id: id, ...choice, ...start })).reminders_unchanged, stays ? true : undefined);
+    assert.equal(own('event', id)[0].remind_at, `${day(2)}T0${stays ? 6 : 8}:00:00`);
+    db.prepare("DELETE FROM reminders WHERE entity_type = 'event' AND entity_id = ?").run(id);
+    assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, start_datetime: `${day(2)}T09:00` })), 'no reminder');
+  }
+
+  // The reminder of a series belongs to its first occurrence, not to the third.
+  const series = seedSeries();
+  const [first, , third] = await occurrencesOf(series);
+  for (const [occurrence, expected] of [[first, true], [third, undefined]]) {
+    const date = occurrence.start_datetime.slice(0, 10);
+    const answer = await call('update_event', { event_id: series, apply_to: 'occurrence', recurrence_id: occurrence.recurrence_id, start_datetime: `${date}T12:00`, end_datetime: `${date}T13:00` });
+    assert.equal(answer.reminders_unchanged, expected);
+  }
+
+  const task = seedTask();
+  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: day(4) })));
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(task, `${day(4)}T06:00:00`, OWNER);
+  const before = own('task', task);
+  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, title: 'X', due_date: day(4) })));
+  assert.equal((await call('update_task', { task_id: task, due_date: day(5) })).reminders_unchanged, true);
+  assert.equal((await call('update_task', { task_id: task, due_time: '18:00' })).reminders_unchanged, true);
+  assert.deepEqual(own('task', task), before, 'the route leaves the reminder alone');
+  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: null })));
+  assert.deepEqual(own('task', task), []);
+});
+
+test('an occurrence with a reminder of its own takes it along and says nothing', async () => {
+  const series = seedSeries();
+  const { recurrence_id, start_datetime } = (await occurrencesOf(series))[2];
+  const date = start_datetime.slice(0, 10);
+  const { id: child } = await call('update_event', { event_id: series, apply_to: 'occurrence', recurrence_id, title: 'Own' });
+  db.prepare("UPDATE calendar_events SET overridden_fields = '[\"title\",\"reminders\"]' WHERE id = ?").run(child);
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, ?, ?)").run(child, `${date}T06:00:00`, OWNER);
+  const answer = await call('update_event', { event_id: child, apply_to: 'occurrence', start_datetime: `${date}T12:00`, end_datetime: `${date}T13:00` });
+  assert.ok(!('reminders_unchanged' in answer));
+  assert.equal(db.prepare('SELECT remind_at FROM reminders WHERE entity_id = ? AND created_by = ?').get(child, OWNER).remind_at, `${date}T08:00:00`);
+});
+
+test('the descriptions name what a model cannot see for itself', async () => {
+  const { tools } = await rpc(owner, 'tools/list');
+  /** @param {string} name */
+  const text = (name) => tools.find((/** @type {any} */ tool) => tool.name === name).description;
+  for (const name of ['update_event', 'update_task']) assert.match(text(name), /reminders may stay behind.*reminders_unchanged/i);
+  for (const name of ['list_upcoming_events', 'update_event']) assert.match(text(name), /synced series may refuse.*tell the user.*never/i);
+  assert.match(text('update_event'), /subscribed calendar.*no longer/i);
+  assert.match(text('complete_task'), /next_due_date null.*not mean/i);
 });
 
 // ── Tasks ────────────────────────────────────────────────────────────────────

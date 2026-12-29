@@ -1002,7 +1002,7 @@ const CORE_TOOLS = [
     name: 'list_upcoming_events',
     title: 'List upcoming events',
     annotations: READS,
-    description: 'List upcoming calendar events from today onward. An event with is_recurring true is one occurrence of a series: every occurrence has its own recurrence_id, and series_id is shared by all of them. An event without is_recurring stands alone. Pass id and recurrence_id on to update_event to change just that occurrence.',
+    description: 'List upcoming calendar events from today onward. An event with is_recurring true is one occurrence of a series: every occurrence has its own recurrence_id, and series_id is shared by all of them. An event without is_recurring stands alone. Pass id and recurrence_id on to update_event to change just that occurrence. A synced series may refuse that: then tell the user, and never change the whole series instead.',
     scope: { module: 'calendar', access: 'read' },
     inputSchema: {
       type: 'object',

@@ -501,7 +501,7 @@
     "test:notifications": "node scripts/with-env.mjs DB_PATH=:memory: node test/test-notifications.js",
     "test:mcp": "node --test test/test-mcp.js",
     "test:mcp-annotations": "node --test test/test-mcp-annotations.js",
-    "test:mcp-everyday-tools": "node --test test/test-mcp-everyday-tools.js",
+    "test:mcp-everyday-tools": "node scripts/with-env.mjs TZ=UTC node --test test/test-mcp-everyday-tools.js && node scripts/with-env.mjs TZ=America/Los_Angeles node --test test/test-mcp-everyday-tools.js",
     "test:mcp-path-params-write": "node --test test/test-mcp-path-params-write.js",
     "test:mcp-router-permissions": "node --test test/test-mcp-router-permissions.js",
     "test:mcp-transport": "node --test test/test-mcp-transport.js",
