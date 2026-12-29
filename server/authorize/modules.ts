@@ -28,6 +28,7 @@ export type PermissionRequest = {
   authMethod?: string;
   authUserId?: number | null;
   authDeviceId?: number | null;
+  authActsAsMember?: boolean;
   // tokenAllows() (scopes.js) takes undefined like null; its JSDoc says `string[]|null`,
   // hence the two casts below.
   authScopes?: readonly string[] | null;
@@ -314,24 +315,45 @@ export function clientPermissions(
 export function requestHasCapability(database: Database, req: PermissionRequest | null | undefined, key: string): boolean {
   if (!req) return false;
   // The admin rule on the request's role; no actor is built here (manage.ts).
-  if (managesHousehold(req.authRole)) return true;
+  if (managesHousehold(requestRole(req))) return true;
   const id = req.authUserId ?? req.session?.userId;
   if (id == null) return false;
   return userHasCapability(database, id, key, {
     isDisplay: req.authMethod === 'display',
-    actingAsMember: req.authDeviceId != null,
+    actingAsMember: requestActsAsMember(req),
   });
 }
 
 /**
+ * Does this request act as a member, whatever role its account has (#4174)? Yes
+ * with the marker `authActsAsMember`, which requireAuth sets for a signed-in
+ * device. A device id without the marker counts as well: the answer that takes
+ * rights away is the safe one. Every place that resolves a role for a request
+ * asks here; `authDeviceId` itself answers only what is about the device.
+ * A wall display is not meant: `authMethod === 'display'` has its own rule.
+ */
+export function requestActsAsMember(
+  req: Pick<PermissionRequest, 'authActsAsMember' | 'authDeviceId'> | null | undefined,
+): boolean {
+  return Boolean(req?.authActsAsMember) || req?.authDeviceId != null;
+}
+
+/** The role that counts in this request: `authRole`, but never `admin` when it acts as a member. */
+export function requestRole(
+  req: Pick<PermissionRequest, 'authRole' | 'authActsAsMember' | 'authDeviceId'>,
+): string | null | undefined {
+  return managesHousehold(req.authRole) && requestActsAsMember(req) ? 'member' : req.authRole;
+}
+
+/**
  * Die Rolle, mit der ein Konto in DIESER Anfrage aufgeloest wird. Ein Admin ist
- * auf einem angemeldeten Geraet ein Mitglied (server/auth.js, `requireAuth`) -
+ * auf einem angemeldeten Geraet ein Mitglied (`requestActsAsMember()`) -
  * auch dort, wo eine Regel die Zeile aus `users` liest statt `req.authRole`.
  * Sonst behielte ein verlorenes Telefon ueber die Rechte-Aufloesung, was ihm
  * `isAdminRequest()` eben genommen hat.
  */
 export function userForRequest<User extends object>(req: PermissionRequest | null | undefined, user: User): User {
-  return req?.authDeviceId != null && user ? { ...user, role: 'member' } : user;
+  return requestActsAsMember(req) && user ? { ...user, role: 'member' } : user;
 }
 
 /**

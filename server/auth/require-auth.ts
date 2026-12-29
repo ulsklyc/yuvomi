@@ -162,6 +162,9 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
       // Ein verlorenes Telefon erreicht so keine Haushaltsverwaltung. Spaetere
       // Admin-Funktionen in der App oeffnen das mit erneuter Anmeldung, nicht hier.
       req.authDeviceId = apiToken.kind === 'device' ? apiToken.id : null;
+      // The marker every later role question of this request reads (#4174); the
+      // role alone is not enough, requestAsOfNow() re-reads it from `users`.
+      req.authActsAsMember = apiToken.kind === 'device';
       req.authRole = apiToken.kind === 'device' ? 'member' : apiToken.role;
       // null = kein Scoping (voller rollenbasierter Zugriff, Legacy-Token).
       req.authScopes = parseScopes(apiToken.scopes);
