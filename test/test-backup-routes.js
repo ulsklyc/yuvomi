@@ -82,12 +82,16 @@ const davBase = await new Promise((r) => davServer.listen(0, '127.0.0.1', () => 
 }));
 
 // ── App mit injizierter Auth (actor zur Request-Zeit gelesen) ───────────────────
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 let actor = { id: 1, role: 'admin' };
 const app = express();
 app.use((req, _res, next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
+  req.authMethod = 'session';
   req.session = { userId: actor.id, role: actor.role };
+  // As requireAuth does; the accounts are neither guests nor displays.
+  req.sessionModuleAccess = resolveRequestModuleAccess(/** @type {any} */ ({ prepare: () => ({ get: () => undefined }) }), req);
   next();
 });
 app.use(express.json());

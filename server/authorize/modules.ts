@@ -188,7 +188,7 @@ export function moduleAccessVerdict(
   return MODULE_ACCESS_ALLOW;
 }
 
-type Action = 'read' | 'write' | 'manage' | 'administer' | 'receive';
+type Action = 'read' | 'write' | 'manage' | 'administer' | 'appoint' | 'receive';
 type Verdict = Readonly<{ allowed: boolean; reason: string | null }>;
 type Resource = { module: string } | { household: true };
 
@@ -200,6 +200,7 @@ const MODULE_READ_ONLY: Verdict = Object.freeze({ allowed: false, reason: 'modul
 const GUEST: Verdict = Object.freeze({ allowed: false, reason: 'guest' });
 const ADMIN_REQUIRED: Verdict = Object.freeze({ allowed: false, reason: 'admin_required' });
 const DEVICE_CREDENTIAL: Verdict = Object.freeze({ allowed: false, reason: 'device_credential' });
+const BROWSER_SESSION: Verdict = Object.freeze({ allowed: false, reason: 'browser_session_required' });
 
 /**
  * May this actor read, write or receive from this module? The ONE answer to the
@@ -238,15 +239,23 @@ const DEVICE_CREDENTIAL: Verdict = Object.freeze({ allowed: false, reason: 'devi
  * gate of the settings routes asks it (requireAdmin); a rule about the data of a
  * module (someone else's locked task, a paid visit) stays with 'manage'.
  *
- * 'manage' and 'administer' on a module, any other action on the household and any other
- * resource throw, so nobody uses them silently.
+ * 'appoint' on `{ household: true }` is 'administer' plus one condition: the
+ * actor is a person signed in with a browser session (`kind: 'session'`). A token
+ * is a full access to the DATA, but what it could reach here would outlive its
+ * revocation: an administrator account, the sign-in of one, the mail server its
+ * reset links travel over, the whole database put back, the database key. An
+ * administrator with any other credential gets `browser_session_required`.
+ *
+ * 'manage', 'administer' and 'appoint' on a module, any other action on the household and
+ * any other resource throw, so nobody uses them silently.
  */
 export function authorize(actor: Actor | null, action: Action, resource: Resource): Verdict {
-  if (action === 'manage' || action === 'administer') {
+  if (action === 'manage' || action === 'administer' || action === 'appoint') {
     if ((resource as { household?: unknown } | null)?.household !== true) notImplemented(action, resource);
     if (actor == null) return NO_ACTOR;
-    if (managesHousehold(actor.role)) return action === 'administer' && actor.scopes != null ? SCOPE : ALLOWED;
-    return actor.deviceId != null ? DEVICE_CREDENTIAL : ADMIN_REQUIRED;
+    if (!managesHousehold(actor.role)) return actor.deviceId != null ? DEVICE_CREDENTIAL : ADMIN_REQUIRED;
+    if (action !== 'manage' && actor.scopes != null) return SCOPE;
+    return action === 'appoint' && actor.kind !== 'session' ? BROWSER_SESSION : ALLOWED;
   }
   const key = (resource as { module?: unknown } | null)?.module;
   if (typeof key !== 'string') notImplemented(action, resource);

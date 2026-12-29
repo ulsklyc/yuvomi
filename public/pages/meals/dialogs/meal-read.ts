@@ -4,6 +4,7 @@
  */
 
 import { t, formatTime, formatUnit } from '/i18n.js';
+import { api } from '/api.js';
 import { mealTime } from '/shared/meal-time.ts';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
@@ -14,12 +15,13 @@ import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/de
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { state, mealsHooks } from '../state.ts';
 import { MEAL_TYPES } from '../common.ts';
-import { mealCanTransfer, readOnly } from '../access.ts';
+import { mealCanTransfer, readOnly, reminderAccess } from '../access.ts';
 import { mealCook } from '../cook.ts';
 import { transferMeal } from '../meal-actions.ts';
 import { recipeIngredientsOf } from './meal-form.ts';
+import { formatMealReminderText } from './meal-reminder.ts';
 import { readRowTemplate } from './read-rows.ts';
-import type { Meal } from '../types.ts';
+import type { Meal, MealReminder } from '../types.ts';
 
 // --------------------------------------------------------
 // Modal
@@ -43,7 +45,7 @@ import type { Meal } from '../types.ts';
  * Serie kennt nur diesen einen Rhythmus (`repeat_weekly` in
  * server/routes/meals.js); kommt ein zweiter dazu, braucht er sein eigenes Wort.
  */
-export function mealRead(meal: Meal): Markup {
+export function mealRead(meal: Meal, reminder: MealReminder | null = null): Markup {
   const typeLabel = MEAL_TYPES().find((mt) => mt.key === meal.meal_type)?.label ?? '';
   // Ohne eigene Zutaten gelten die des Rezepts (recipeIngredientsOf, R23 D13).
   const ownOrRecipe = meal.ingredients?.length ? meal.ingredients : recipeIngredientsOf(meal);
@@ -79,6 +81,7 @@ export function mealRead(meal: Meal): Markup {
         ${linkRow}
         ${readRowTemplate({ icon: 'repeat-2', label: t('meals.recurrenceBadge'), value: meal.recurrence_template_id ? t('meals.recurrenceWeekly') : '' })}
         ${readRowTemplate({ icon: 'calendar-range', label: t('meals.recurrenceUntilLabel'), value: meal.recurrence_template_id && meal.recurrence_end_date ? dateText(meal.recurrence_end_date) : '' })}
+        ${reminder ? readRowTemplate({ icon: 'bell', label: t('reminders.sectionTitle'), value: formatMealReminderText(reminder) }) : nothing}
       </div>
     </div>`;
 }
@@ -97,6 +100,15 @@ export function mealRead(meal: Meal): Markup {
 export function openMealReadModal(meal: Meal, anchor: HTMLElement | null = null) {
   const body = document.createElement('div');
   draw(body, mealRead(meal));
+  if (meal.has_reminder && reminderAccess() !== 'none') {
+    api.get(`/reminders?entity_type=meal&entity_id=${meal.id}`)
+      .then((res) => {
+        const reminder: MealReminder | null = res?.data ?? null;
+        if (!reminder || !body.isConnected) return;
+        draw(body, mealRead(meal, reminder));
+      })
+      .catch(() => {});
+  }
   const ro = readOnly();
   const leave = (next: () => unknown) => async ({ close }: { close?: (opts: { force: boolean }) => unknown } = {}) => {
     await (close ?? closeDetailView)({ force: true });

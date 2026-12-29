@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { withMeals, mealRow, settle } from './meals-harness.js';
 import { markupOf } from './lit-markup.js';
 
+/** The browser path: the loader of the suite answers it. @type {string} */
+const I18N = '/i18n.js';
 const MONDAY = '2026-10-05';
 /** @typedef {{ field: (selector: string) => any, type: (key: string) => void }} Dialog */
 const plain = mealRow({ id: 1, date: MONDAY, start_time: null, duration_minutes: null });
@@ -136,4 +138,59 @@ test('the read view names start and duration of an own time only', async () => {
     assert.match(html, /45\s*min/i);
     assert.doesNotMatch(markupOf(mealRead(/** @type {any} */ (plain))), /meals\.startTimeLabel|meals\.durationReadLabel/);
   });
+});
+
+// The time a new reminder starts with (#1702)
+
+/** What the reminder fields show once it is switched on, as `day HH:MM`. */
+async function reminderDefault(/** @type {any} */ meal, /** @type {string} */ now, /** @type {(dialog: any) => void} */ act = () => {}) {
+  let shown = '';
+  await withMeals({ meals: meal ? [meal] : [], now }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    const { parseDateInput, parseTimeInput } = await import(I18N);
+    mealsHooks.openMealModal?.(meal
+      ? { mode: 'edit', meal, date: meal.date, mealType: 'lunch' }
+      : { mode: 'create', date: MONDAY, mealType: 'lunch' });
+    const { panel } = page.openDialog();
+    const field = (/** @type {string} */ id) => /** @type {any} */ (panel.querySelector(id));
+    const set = (/** @type {string} */ id, /** @type {string} */ value) => {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const remind = (/** @type {boolean} */ on) => {
+      field('#meal-reminder-toggle').checked = on;
+      field('#meal-reminder-toggle').dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    act({ set, remind, before: () => remind(true) });
+    // Switching on fills the fields afresh: a reminder already on is read as it stands.
+    if (!field('#meal-reminder-toggle').checked) remind(true);
+    shown = `${parseDateInput(field('#meal-reminder-date').value)} ${parseTimeInput(field('#meal-reminder-time').value)}`;
+  });
+  return shown;
+}
+
+// The household of the harness is in Berlin (UTC+2 on these days).
+const EARLY = '2026-10-04T06:00:00Z';
+
+test('a new reminder starts at the own time of the meal, without one at 09:00', async () => {
+  assert.equal(await reminderDefault(own, EARLY), `${MONDAY} 14:00`);
+  assert.equal(await reminderDefault(plain, EARLY), `${MONDAY} 09:00`);
+  assert.equal(await reminderDefault(null, EARLY), `${MONDAY} 09:00`);
+});
+
+test('an untouched reminder follows the time and the day of the meal, a chosen one keeps its time', async () => {
+  assert.equal(await reminderDefault(null, EARLY, ({ set, before }) => { before(); set('#modal-start-time', '19:00'); }), `${MONDAY} 19:00`);
+  assert.equal(await reminderDefault(own, EARLY, ({ set, before }) => { before(); set('#modal-date', '2026-10-07'); }), '2026-10-07 14:00');
+  assert.equal(await reminderDefault(own, EARLY, ({ set, before, remind }) => {
+    before(); set('#meal-reminder-time', '07:30'); set('#modal-start-time', '19:00'); remind(false);
+  }), `${MONDAY} 07:30`);
+});
+
+test('a new reminder never starts in the past: the next quarter hour of the household instead', async () => {
+  assert.equal(await reminderDefault(plain, `${MONDAY}T13:07:00Z`), `${MONDAY} 15:15`);
+  assert.equal(await reminderDefault(own, `${MONDAY}T12:00:00Z`), `${MONDAY} 14:15`, 'now itself is no longer ahead');
+  assert.equal(await reminderDefault(own, `${MONDAY}T11:59:00Z`), `${MONDAY} 14:00`);
+  // 23:50 in the household, 21:50 in UTC: the next quarter hour is tomorrow.
+  assert.equal(await reminderDefault(own, `${MONDAY}T21:50:00Z`), '2026-10-06 00:00');
+  assert.equal(await reminderDefault(own, '2026-10-20T22:30:00Z'), '2026-10-21 00:45', 'a meal long past');
 });

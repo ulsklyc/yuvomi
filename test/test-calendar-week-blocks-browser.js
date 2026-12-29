@@ -216,8 +216,14 @@ const DAY = STATE.cursor;
 for (const [name, width, phone] of /** @type {const} */ ([['wide', 1440, false], ['phone', 390, true]])) {
   for (const which of /** @type {const} */ (['renderWeekView', 'renderDayView'])) {
     test(`${name}, ${which}: a marker is a thin band with 24px to hit`, async () => {
-      const { bars } = await allDayRow(which, width, phone,
-        [allDay(1, '2026-12-22', '2026-12-25', 1), allDay(2, DAY, '2026-12-24', 1), allDay(3, DAY, DAY, 1), allDay(4, DAY, DAY)]);
+      const events = [allDay(1, '2026-12-22', '2026-12-25', 1), allDay(2, DAY, '2026-12-24', 1), allDay(3, DAY, DAY, 1), allDay(4, DAY, DAY)];
+      if (phone && which === 'renderWeekView') {
+        // Folded, a day shows one entry, and a marker only where it has nothing else (#4098).
+        const folded = await allDayRow(which, width, phone, events);
+        assert.deepEqual(folded.bars.map((bar) => bar.id), ['4', '1', '1'], JSON.stringify(folded));
+        for (const bar of folded.bars) assert.ok(bar.hit >= 23.75, `${bar.hit}px to hit: ${JSON.stringify(folded)}`);
+      }
+      const { bars } = await allDayRow(which, width, phone, events, true);
       const markers = bars.filter((bar) => bar.marker);
       const plain = bars.filter((bar) => !bar.marker);
       assert.equal(markers.length, 3, JSON.stringify(bars));

@@ -26,6 +26,7 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { appointRefusalNow } from '../middleware/gate-now.js';
 import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { categoryIconName } from '../services/icon-name.js';
@@ -953,7 +954,20 @@ router.put('/:id', validateRequest(), (req, res) => {
   }
 
   // Update contact and multi-value fields in a transaction
-  withTx(db.get(), () => {
+  const refusedNow = withTx(db.get(), () => {
+    // Die Adressen eines Administrators fuehren zu einem Administratorkonto:
+    // nur mit Browser-Anmeldung (`appoint`).
+    if (contact.family_user_id) {
+      const storedEmails = db.get()
+        .prepare('SELECT value FROM contact_emails WHERE contact_id = ?')
+        .all(id).map((/** @type {any} */ r) => r.value);
+      const refused = appointRefusalNow(db.get(), req, {
+        userId: contact.family_user_id,
+        signInChanges: bodyChangesContactEmails(contact, storedEmails, req.body),
+      });
+      if (refused) return refused;
+    }
+
     // DAS FOTO IN DERSELBEN TRANSAKTION (Review zu #2128): es stand hinter dem
     // COMMIT, also konnte der Kontakt gespeichert sein und sein Bild nicht -
     // oder das alte Bild stehen bleiben, obwohl der Aufrufer `null` geschickt
@@ -1053,7 +1067,9 @@ router.put('/:id', validateRequest(), (req, res) => {
         );
       }
     }
+    return null;
   });
+  if (refusedNow) return refusedNow(res);
 
   res.json({ data: readContact(req, id) });
 });

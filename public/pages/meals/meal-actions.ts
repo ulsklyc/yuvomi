@@ -14,7 +14,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { state, mealsState, mealsHooks } from './state.ts';
-import { readOnly } from './access.ts';
+import { readOnly, reminderAccess } from './access.ts';
 import { loadWeek } from './data.ts';
 import type { Meal, Recipe } from './types.ts';
 
@@ -24,6 +24,8 @@ interface MealMoves {
   tail: Promise<unknown>;
   latest: number;
   pending: number;
+  /** A move to another day was saved, and the server moved the reminder with it. */
+  otherDay: boolean;
 }
 
 export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: string, { replaceMeals = [] }: { replaceMeals?: Meal[] } = {}) {
@@ -67,7 +69,7 @@ export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: st
  * @param {string} targetType
  * @param {{ rerender?: () => void }} [opts]  nur fuer Tests
  */
-const _mealMoves = new Map<number, MealMoves>(); // mealId -> { confirmed, tail, latest, pending }
+const _mealMoves = new Map<number, MealMoves>(); // mealId -> its moves under way
 
 export async function moveMeal(
   mealId: number,
@@ -87,6 +89,7 @@ export async function moveMeal(
       tail: Promise.resolve(),
       latest: 0,
       pending: 0,
+      otherDay: false,
     };
     _mealMoves.set(mealId, moves);
   }
@@ -103,6 +106,7 @@ export async function moveMeal(
   moves.tail = request.catch(() => {});
   try {
     await request;
+    if (moves.confirmed?.date !== targetDate) moves.otherDay = true;
     moves.confirmed = { date: targetDate, meal_type: targetType };
     if (!meal) rerender();
   } catch (err) {
@@ -113,8 +117,29 @@ export async function moveMeal(
     rerender();
     showToast(errorSentence(err), 'danger');
   } finally {
+    if (moves.otherDay && moves.latest === turn) await refreshBell(mealId, moves, turn, rerender);
     moves.pending -= 1;
     if (moves.pending === 0) _mealMoves.delete(mealId);
+  }
+}
+
+/**
+ * The bell after a drag (#1702): a dismissed reminder that a move puts back into
+ * the future is active again, and card and dialog go by `has_reminder`. The last
+ * move of a card asks, also when it failed itself. The move is saved either way,
+ * so a failed answer only leaves the bell as it was.
+ */
+async function refreshBell(mealId: number, moves: MealMoves, turn: number, rerender: () => void) {
+  if (reminderAccess() === 'none') return;
+  try {
+    const res = await api.get(`/reminders?entity_type=meal&entity_id=${mealId}`);
+    const meal = state.meals.find((m) => m.id === mealId);
+    const has = Boolean(res?.data);
+    if (!meal || moves.latest !== turn || Boolean(meal.has_reminder) === has) return;
+    meal.has_reminder = has;
+    rerender();
+  } catch (err) {
+    console.error('[Meals] refreshBell error:', err);
   }
 }
 

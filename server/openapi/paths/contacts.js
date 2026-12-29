@@ -355,6 +355,8 @@ const CAT_GONE_404 = '`contacts_category_not_found` (404, the category does not 
 const CAT_EXISTS = '`category_exists` (409, a category with this name already exists)';
 const EMAIL_PROTECTED = '`contact_email_protected` (403, the contact is a household member and only that member or an admin, '
   + 'signed in or with a full-access token, may change its email addresses)';
+const ADMIN_EMAIL = '`browser_session_required` (403, the contact belongs to an administrator and a full-access API token changes its email addresses; '
+  + 'that needs a signed-in browser session)';
 const FAMILY_MEMBER = '`family_member_contact` (403, the contact is a household member and cannot be deleted from the contact list)';
 const CASE_REASONS = {
   '/api/v1/contacts/categories': { post: CAT_EXISTS },
@@ -367,7 +369,7 @@ const CASE_REASONS = {
   '/api/v1/contacts/import': { post: `per entry in \`failed\` of the 201 answer, the cases of POST /api/v1/contacts: ${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}` },
   '/api/v1/contacts/{id}': {
     get: CONTACT_GONE,
-    put: `${CONTACT_GONE}, ${EMAIL_PROTECTED}, ${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}`,
+    put: `${CONTACT_GONE}, ${EMAIL_PROTECTED}, ${ADMIN_EMAIL}, ${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}`,
     delete: `${CONTACT_GONE}, ${FAMILY_MEMBER}`,
   },
   '/api/v1/contacts/{id}/vcard': { get: CONTACT_GONE },

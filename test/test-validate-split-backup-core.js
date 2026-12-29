@@ -53,6 +53,7 @@ import express from 'express';
 import { pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { default: backupRouter } = await import('../server/routes/backup.js');
 const { default: systemRouter } = await import('../server/routes/system.js');
@@ -98,6 +99,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authMethod = 'session';
   req.authScopes = null;
   req.session = { userId: actor.id, role: actor.role };
+  resolveRequestModuleAccess(dbmod.get(), req);
   req.sessionModuleAccess = null;
   next();
 });

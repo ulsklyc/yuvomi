@@ -10,7 +10,9 @@ import { withTx } from '../db/tx.ts';
 import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } from '../api/formats.ts';
 import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
-import { mayWriteModule } from '../authorize/index.ts';
+import { moveMealReminders } from '../services/meal-reminders.js';
+import { asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
+import { tokenAllows } from '../scopes.js';
 import {
   handOverToShoppingList,
   handoverTooLarge,
@@ -413,10 +415,30 @@ router.get('/', validateRequest(), (req, res) => {
     for (const m of fromRecipe) recipeCountMap[m.id] = byRecipe[m.recipe_id] ?? 0;
   }
 
+  const reminderSet = new Set();
+  const userId = req.authUserId || req.session?.userId;
+  const showReminders = mealIds.length > 0
+    && Boolean(userId)
+    && !asksHouseholdAudience(req.query)
+    && !deniedModules(req.sessionModuleAccess).has('calendar')
+    && tokenAllows(req.authScopes, 'calendar', 'read');
+  if (showReminders) {
+    const mealList = sqlInList(mealIds);
+    const reminderRows = db.get().prepare(`
+      SELECT DISTINCT entity_id FROM reminders
+      WHERE entity_type = 'meal'
+        AND created_by = ?
+        AND dismissed = 0
+        AND entity_id IN (${mealList.sql})
+    `).all(userId, mealList.param);
+    for (const row of reminderRows) reminderSet.add(row.entity_id);
+  }
+
   const result = meals.map((m) => ({
     ...m,
     ingredients: ingredientMap[m.id] || [],
     recipe_ingredient_count: recipeCountMap[m.id] ?? 0,
+    has_reminder: reminderSet.has(m.id),
   }));
 
   res.json({ data: result, weekStart: from, weekEnd: to });
@@ -783,30 +805,33 @@ router.put('/:id', validateRequest(), (req, res) => {
     `).run(meal.recurrence_template_id, meal.recurrence_date ?? meal.date, req.authUserId || req.session.userId);
   }
 
-  db.get().prepare(`
-    UPDATE meals
-    SET date       = COALESCE(?, date),
-        meal_type  = COALESCE(?, meal_type),
-        title      = COALESCE(?, title),
-        notes      = ?,
-        recipe_url = ?,
-        recipe_id  = ?,
-        cook_user_id = ?,
-        start_time = ?,
-        duration_minutes = ?
-    WHERE id = ?
-  `).run(
-    req.body.date      ?? null,
-    req.body.meal_type ?? null,
-    req.body.title?.trim() ?? null,
-    req.body.notes       !== undefined ? (req.body.notes || null)       : meal.notes,
-    req.body.recipe_url  !== undefined ? (req.body.recipe_url || null)  : meal.recipe_url,
-    req.body.recipe_id   !== undefined ? (req.body.recipe_id || null)   : meal.recipe_id,
-    vCook.given ? vCook.value : meal.cook_user_id,
-    req.body.start_time       !== undefined ? (req.body.start_time || null) : meal.start_time,
-    req.body.duration_minutes !== undefined ? req.body.duration_minutes     : meal.duration_minutes,
-    id
-  );
+  withTx(db.get(), () => {
+    db.get().prepare(`
+      UPDATE meals
+      SET date       = COALESCE(?, date),
+          meal_type  = COALESCE(?, meal_type),
+          title      = COALESCE(?, title),
+          notes      = ?,
+          recipe_url = ?,
+          recipe_id  = ?,
+          cook_user_id = ?,
+          start_time = ?,
+          duration_minutes = ?
+      WHERE id = ?
+    `).run(
+      req.body.date      ?? null,
+      req.body.meal_type ?? null,
+      req.body.title?.trim() ?? null,
+      req.body.notes       !== undefined ? (req.body.notes || null)       : meal.notes,
+      req.body.recipe_url  !== undefined ? (req.body.recipe_url || null)  : meal.recipe_url,
+      req.body.recipe_id   !== undefined ? (req.body.recipe_id || null)   : meal.recipe_id,
+      vCook.given ? vCook.value : meal.cook_user_id,
+      req.body.start_time       !== undefined ? (req.body.start_time || null) : meal.start_time,
+      req.body.duration_minutes !== undefined ? req.body.duration_minutes     : meal.duration_minutes,
+      id
+    );
+    if (req.body.date) moveMealReminders(db.get(), id, meal.date, req.body.date);
+  });
 
   res.json({ data: loadMealWithIngredients(id) });
 });

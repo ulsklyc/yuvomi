@@ -42,6 +42,7 @@ interface Reminder {
   cycle_owner_name?: string | null;
   assigned_from?: number | null;
   prevention_subject_name?: string | null;
+  note?: string | null;
   move_notice?: { reason: string; item_name: string; back_list_name: string; target_list_name: string } | null;
 }
 
@@ -50,6 +51,10 @@ let _pollTimer: ReturnType<typeof setInterval> | null = null;
  * stellt dieselbe Zeile auf den naechsten Durchgang (#3813); die id allein hielte den
  * fuer schon gezeigt. */
 const _shown = new Map<number, string>();
+/** What tells one showing of a reminder from the next. A meal reminder moved within the
+ * past keeps its row under another time and was told already; moved ahead, or set anew,
+ * it is a new row (server/services/meal-reminders.js), so its id says enough (#1702). */
+const showing = (r: Reminder) => (r.entity_type === 'meal' ? 'shown' : r.remind_at ?? '');
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -270,6 +275,7 @@ const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
   // den Namen des Moduls statt "Erinnerung" (`toastTitleKey`). Das Ziel setzt
   // der Server (`target_url`, die Liste, auf die der Artikel zurueckging).
   shopping_move_returned:  { accent: 'var(--module-shopping)',  icon: 'shopping-cart', labelKey: 'nav.shopping', toastTitleKey: 'nav.shopping', sentence: true, url: '/shopping' },
+  meal:                    { accent: 'var(--module-meals)',     icon: 'utensils',      labelKey: 'nav.meals',    url: '/meals' },
 };
 
 function reminderTargetUrl(reminder: Reminder): string | null {
@@ -300,7 +306,7 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => _shown.get(r.id) !== (r.remind_at ?? ''));
+  const newOnes = reminders.filter((r) => _shown.get(r.id) !== showing(r));
   if (!newOnes.length) return;
 
   let deferred = false;
@@ -314,7 +320,7 @@ function processReminders(reminders: Reminder[]) {
     // Aufruf. Wer sich das Ungezeigte merkt, zeigt es nie wieder - die
     // Erinnerung war für diese Sitzung verbraucht, ohne je erschienen zu sein.
     if (!showReminderToast(reminder)) { deferred = true; return; }
-    _shown.set(reminder.id, reminder.remind_at ?? '');
+    _shown.set(reminder.id, showing(reminder));
     const labelKey = REMINDER_ORIGINS[reminder.entity_type]?.labelKey;
     showBrowserNotification(
       labelKey ? t(labelKey) : t('reminders.toastTitle'),
@@ -401,8 +407,13 @@ function moveReturnedBody(reminder: Reminder): string | null {
   });
 }
 
+function mealReminderBody(reminder: Reminder): string | null {
+  if (reminder.entity_type !== 'meal' || !reminder.note) return null;
+  return reminder.entity_title ? `${reminder.entity_title} - ${reminder.note}` : reminder.note;
+}
+
 function reminderBody(reminder: Reminder): string {
-  return moveReturnedBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
+  return moveReturnedBody(reminder) ?? mealReminderBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
 }
 
 /**

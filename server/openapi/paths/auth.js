@@ -156,6 +156,7 @@ function authSignInPaths() {
           + 'Not active until confirmed via /auth/2fa/enable. Fails with 409 if two-factor is already enabled.',
         responses: {
           200: { description: 'Secret, otpauth URI and QR code' },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'Two-factor authentication is already enabled' },
         },
       }),
@@ -171,6 +172,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'Recovery codes' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'No pending setup, or already enabled' },
           429: TOO_MANY,
         },
@@ -336,6 +338,7 @@ function authOidcPaths() {
         responses: {
           200: { description: 'The link is removed' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'The account no longer exists' },
           409: { description: 'Not linked, or the account has no password and would lose its only way in' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -650,6 +653,7 @@ function authOwnAccountPaths() {
           200: { description: 'Password changed; the other sessions and signed-in devices of the account are ended, the calling one stays.' },
           400: { description: `A wrong \`current_password\` (\`reason: "wrong_password"\`), a new password shorter than 8 characters, ${SCHEMA_REFUSAL}` },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           429: { description: 'Too many attempts with a wrong `current_password` for this account; free again after 15 minutes at the latest' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -666,6 +670,7 @@ function authOwnAccountPaths() {
           200: { description: 'Successful response' },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'The email address already belongs to another account (`reason: "email_in_use"`)' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -778,6 +783,7 @@ function authUserPaths() {
           200: { description: 'User updated' },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'No member with this ID (`reason: "members_member_not_found"`)' },
           409: { description: 'Username already taken' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -1103,27 +1109,34 @@ const USERNAME_INVALID = '`members_username_invalid` (400, 3-64 letters, numbers
 const USERNAME_TAKEN = '`members_username_taken` (409, another account has this username)';
 const SSO_ONLY_REASONS = '`members_sso_email_required` (400, an account without a password needs an email address), '
   + '`members_sso_email_ambiguous` (400, that email address already belongs to another member)';
+/** @param {string} when */
+const APPOINTS = (when) => `\`browser_session_required\` (403, ${when} needs a signed-in browser session, an API token is refused; a field sent back unchanged is no change)`;
+const ADMIN_SIGN_IN = 'changing the password, SSO only, the Home Assistant binding or the email address of an administrator';
 const CASE_REASONS = {
+  '/api/v1/auth/me/password': { patch: '`browser_session_required` (403, an administrator changes the own password only in a signed-in browser session, an API token is refused)' },
+  '/api/v1/auth/me/profile': { patch: APPOINTS('changing the email address of an administrator') },
   '/api/v1/auth/me/sign-in-changes': { get: '`browser_session_required` (403, only a signed-in browser session can read sign-in changes)' },
   '/api/v1/auth/login': {
     post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance), `json_required` (403, a browser sent a form; it signs in with JSON)',
   },
   '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
+    + '`browser_session_required` (403, only a signed-in browser session can set up two-factor authentication, not an API token), '
     + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
-  '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
+  '/api/v1/auth/2fa/setup': { post: '`browser_session_required` (403, only a signed-in browser session can set up two-factor authentication, not an API token), `already_enabled` (409, two-factor authentication is already turned on)' },
   '/api/v1/auth/oidc/link/start': { post: '`browser_session_required` (403, only a signed-in browser session can link), `oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
-  '/api/v1/auth/oidc/link': { delete: '`oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
+  '/api/v1/auth/oidc/link': { delete: '`browser_session_required` (403, an administrator removes the own link only in a signed-in browser session, an API token is refused), `oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
   '/api/v1/auth/2fa/disable': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/2fa/recovery-codes': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/logout-others': { post: '`browser_session_required` (403, only a signed-in browser session can sign out the other sessions, not an API token)' },
   '/api/v1/auth/setup': { post: '`setup_completed` (403, setup has already been completed)' },
   // #1909: was ein Admin beim Anlegen, Bearbeiten und Einladen eines Mitglieds erreicht.
-  '/api/v1/auth/invites': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}` },
-  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}` },
+  '/api/v1/auth/invites': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${APPOINTS('inviting an administrator')}` },
+  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}, ${APPOINTS('creating an administrator')}` },
   '/api/v1/auth/users/{id}': {
-    patch: '`account_deactivated` (400, a deactivated account cannot become an administrator), '
+    patch: `${APPOINTS(`making a member an administrator, or ${ADMIN_SIGN_IN},`)}, `
+      + '`account_deactivated` (400, a deactivated account cannot become an administrator), '
       + '`members_member_not_found` (404, the member no longer exists), '
       + `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}, `
       + '`members_ha_unlink_no_password` (400, removing the Home Assistant binding would leave an account without a '

@@ -228,7 +228,7 @@ const HIDDEN = [
   { label: 'privates Abo im persoenlichen Budget', type: 'subscription', make: (d, a) => makeSubscription(d, a, 'private'), setup: (d) => setBudgetMode(d, 'personal') },
 ];
 
-const SETTABLE = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date'];
+const SETTABLE = ['task', 'event', 'subscription', 'inventory_item', 'inventory_tracked_date', 'meal'];
 
 // --------------------------------------------------------------------------
 // 0. DER GUARD: jede Herkunft, die ein Mensch setzen kann, hat eine Zielregel
