@@ -433,15 +433,24 @@ test('a reminder counts the years of the day it is for, also across New Year and
   const newYear = eventOf('Moved in', '2016-01-01', 'anniversary');
   const noYear = eventOf('Met', '2000-01-01', 'anniversary', 1);
   const birthday = eventOf('Zoe', '2016-01-01', 'birthday');
-  /** @param {number} id @param {string} at @param {string} [type] */
-  const title = (id, at, type = 'event') => birthdaysService.withYearlyDayCounts(
-    db, [{ entity_type: type, entity_id: id, remind_at: at, entity_title: 'stored' }],
+  /** @param {number} id @param {string} at @param {string} [type] @param {number} [owner] */
+  const title = (id, at, type = 'event', owner = aliceId) => birthdaysService.withYearlyDayCounts(
+    db, [{ entity_type: type, entity_id: id, remind_at: at, entity_title: 'stored', created_by: owner, assigned_from: null }],
   )[0].entity_title;
 
   assert.equal(title(newYear, '2026-12-31T12:00:00.000Z'), 'Anniversary: Moved in (11 years)');
   assert.equal(title(newYear, '2027-01-01T12:00:00.000Z'), 'Anniversary: Moved in (11 years)');
   assert.equal(title(newYear, '2027-01-02T12:00:00.000Z'), 'Anniversary: Moved in (12 years)');
   assert.equal(title(newYear, '2015-12-31T12:00:00.000Z'), 'Anniversary: Moved in');
+  // A lead of a year or more: the reminder of 2026 is for the day in 2027 (#4107).
+  const wedding = eventOf('Wedding', '2016-06-15', 'anniversary');
+  const lead = (/** @type {number} */ amount, /** @type {string} */ unit) => db.prepare("UPDATE birthdays SET reminder_offset = 'custom', reminder_custom_amount = ?, reminder_custom_unit = ? WHERE calendar_event_id = ?").run(amount, unit, wedding);
+  lead(365, 'days');
+  assert.equal(title(wedding, '2026-06-15T12:00:00.000Z'), 'Anniversary: Wedding (11 years)');
+  assert.equal(title(wedding, '2026-06-08T12:00:00.000Z'), 'Anniversary: Wedding (10 years)', 'a reminder somebody set in the calendar, a week before');
+  assert.equal(title(wedding, '2026-06-15T09:00:00.000Z', 'event', aliceId + 1), 'Anniversary: Wedding (10 years)', 'another member, on the day itself');
+  lead(60, 'weeks');
+  assert.equal(title(wedding, '2026-04-21T12:00:00.000Z'), 'Anniversary: Wedding (11 years)');
   assert.equal(title(noYear, '2026-12-31T12:00:00.000Z'), 'stored');
   assert.equal(title(birthday, '2026-12-31T12:00:00.000Z'), 'stored');
   // Another kind of reminder that happens to carry the same number is left alone.

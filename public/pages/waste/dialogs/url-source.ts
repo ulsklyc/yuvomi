@@ -69,9 +69,10 @@ export function openUrlSourceWizard() {
       panel.querySelector('#wurl-save')!.addEventListener('click', async () => {
         errorEl.hidden = true;
         const name = panel.querySelector<HTMLInputElement>('#wurl-name')!.value.trim() || t('waste.importDefaultSourceName');
-        const url = panel.querySelector<HTMLInputElement>('#wurl-url')!.value.trim();
+        const urlField = panel.querySelector<HTMLInputElement>('#wurl-url')!;
+        const url = urlField.value.trim();
         const refreshIntervalMinutes = Number(panel.querySelector<HTMLInputElement>('#wurl-interval')!.value);
-        if (!url) { showError(t('waste.importNoFileError')); return; }
+        if (!url) { showError(t('waste.errorSourceUrlInvalid')); urlField.focus(); return; }
 
         const btn = panel.querySelector<HTMLButtonElement>('#wurl-save')!;
         const stopLoading = btnLoading(btn);
