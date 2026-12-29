@@ -439,6 +439,14 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         await zug();
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
+      // Die Art der Aktivitaet ist eine Pflicht-AUSWAHL: der Dialog nennt sie, die Regel suchte Tippfelder.
+      health.openActivityModal(null);
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, '#activity-type');
+      assert.equal(formular(opened).panel.querySelector('#activity-type')?.tagName, 'SELECT', 'Reichweite: das genannte Feld steht im Dialog');
+      health.openActivityModal(/** @type {Parameters<typeof health.openActivityModal>[0]} */ (/** @type {unknown} */ ({ id: 5, user_id: 1, type: 'walk', performed_at: `${heuteKey()}T08:00` })));
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', 'Aktivitaet bearbeiten: am Finger der Titel');
     });
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
@@ -802,6 +810,29 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
   const zeile = { label: 'A', labelFor: 'x-feld', control: steuer };
   assert.equal(norm(markupOf(formRowsTemplate([formRowTemplate({ ...zeile, control: foreign(steuer) })], { className: 'x-traeger' }))),
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
+});
+
+test('R19: Aktivitaet und Naehrwerte stehen in Formularzeilen, hoechstens die Notiz als Feld; das Medikament schaltet mit Schaltern', async () => {
+  await withHealth({ route: '/health/meds', width: 1280 }, async ({ opened }) => {
+    const gezeichnet = async (/** @type {() => unknown} */ oeffne) => {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, 'Reichweite: der Dialog oeffnet');
+      return formular([{ .../** @type {ModalOpts} */ (opened.at(-1)), onSave: undefined }]).panel;
+    };
+    for (const [name, oeffne] of /** @type {[string, () => unknown][]} */ ([
+      ['activity', () => health.openActivityModal(null)], ['nutrition', () => health.openNutritionModal(null)], ['nutrition-target', () => health.openNutritionTargetModal()],
+    ])) {
+      const panel = await gezeichnet(oeffne);
+      assert.ok(panel.querySelectorAll('.form-rows > .form-row').length >= 2, `${name}: Zeilen im Traeger`);
+      assert.equal(panel.querySelectorAll('.modal-grid').length, 0, `${name}: kein Raster gestapelter Felder`);
+      const felder = panel.querySelectorAll('.form-field').filter((el) => !el.closest('.form-rows'));
+      assert.ok(felder.length <= 1, `${name}: ${felder.length} Felder unter ihrem Etikett`);
+    }
+    const med = await gezeichnet(() => health.openMedModal(null));
+    assert.deepEqual(med.querySelectorAll('input[type="checkbox"]').map((el) => `${el.id} ${el.getAttribute('role')}`).sort(), ['med-active switch', 'med-prn switch']);
+  });
 });
 
 // #3501: the status lines of the area list are about the signed-in account

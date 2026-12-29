@@ -331,6 +331,21 @@ test('renderTaskPane: nur 404/403 heisst „gibt es nicht"; ein Netz- oder Serve
   }
 });
 
+test('renderTaskPane: eine geladene Aufgabe zeichnet in den Koerper der Spalte, nicht als Blatt darueber', async () => {
+  const body = { replaceChildren() {}, insertAdjacentHTML() {} };
+  const g = /** @type {any} */ (globalThis);
+  const views = /** @type {any[]} */ ([]);
+  g.__apiStub = { get: async (/** @type {string} */ path) => ({ data: path === '/tasks/7' ? { id: 7, title: 'Tisch decken', status: 'open', priority: 'none', category: 'household' } : [] }) };
+  g.__openDetailView = (/** @type {any} */ options) => { views.push(options); };
+  try {
+    await tasks.renderTaskPane('7', /** @type {any} */ (body), new AbortController().signal, /** @type {any} */ ({}));
+    assert.deepEqual(views.map((view) => [view.title, view.pane === body]), [['Tisch decken', true]]);
+  } finally {
+    delete g.__apiStub;
+    delete g.__openDetailView;
+  }
+});
+
 // Seiten-Signal fuer den Rueckfall unter ?open= und fuer Wiederholen nach dem
 // Ladefehler, onStale der Spalte, das Warten des Verlaufs und die Kette des
 // Bretts: test:tasks-page misst sie an der gezeichneten Seite.
@@ -452,6 +467,34 @@ test('Status in der Spalte bestaetigt, Nachladen scheitert: die alten Knoepfe ko
     delete globalThis.__apiStub;
     globalThis.document.getElementById = savedGet;
     globalThis.window.yuvomi.showToast = savedToast;
+  }
+});
+
+test('jede Fussaktion der Aufgabe schliesst ohne die Verwerfen-Frage: das versteckte Formular zaehlt sonst mit', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const saved = { close: g.__closeModal, toast: g.window.yuvomi.showToast };
+  const closedModal = /** @type {unknown[]} */ ([]);
+  g.__closeModal = async (/** @type {unknown} */ how) => { closedModal.push(how); };
+  g.window.yuvomi.showToast = () => {};
+  g.__apiStub = { patch: async () => ({ data: {} }), delete: async () => ({}), post: async () => ({ data: {} }), get: async () => ({ data: [] }) };
+  try {
+    for (const id of ['task-detail-finish', 'task-detail-delete', 'task-detail-template']) {
+      /** @type {any} */
+      let options = null;
+      g.__openDetailView = (/** @type {any} */ o) => { options = o; };
+      openTaskDetail({ task: { ...BASIS, status: 'open' }, currentUserId: 2, categories: [{ key: 'household' }], onChanged: async () => {} });
+      const action = options.actions.find((/** @type {any} */ a) => a.id === id);
+      assert.ok(action, `${id} steht im Fuss: ${options.actions.map((/** @type {any} */ a) => a.id)}`);
+      const closed = /** @type {unknown[]} */ ([]);
+      await action.onClick({ button: { id }, close: async (/** @type {unknown} */ how) => { closed.push(how); } });
+      assert.deepEqual(closed, [{ force: true }], id);
+    }
+    assert.deepEqual(closedModal, [{ force: true }], 'das Loeschen raeumt auch einen offenen Dialog ohne Frage ab');
+  } finally {
+    g.__closeModal = saved.close;
+    g.window.yuvomi.showToast = saved.toast;
+    delete g.__apiStub;
+    delete g.__openDetailView;
   }
 });
 

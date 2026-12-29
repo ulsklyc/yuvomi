@@ -1,6 +1,6 @@
 /**
  * Module: Settings > Kalender-Synchronisation (phase 4, R2)
- * Purpose: the sheet and its order: CalDAV accounts, the other providers behind one line, the way
+ * Purpose: the sheet and its order: a warning per refused sign-in, CalDAV accounts, the other providers behind one line, the way
  *          back from OAuth, and the default people for appointments that are already there.
  *          Each part draws itself: public/settings/pages/sync-calendar/.
  * Dependencies: lit-html, /api.js, /settings/components.ts
@@ -8,7 +8,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { draw, elementsOf } from '/utils/lit-draw.ts';
+import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { createDisclosure } from '/settings/components.ts';
 import { appleProvider, APPLE_PROVIDER_ID } from './sync-calendar/apple.ts';
@@ -76,12 +76,29 @@ async function renderMoreProviders(container: HTMLElement, user: User) {
 
   const [providers] = elementsOf(html`<div class="settings-providers"
     >${googleProvider(google, user)}${outlookProvider(outlook?.data, user)}${appleProvider(apple, user)}</div>`);
+  const admin = isAdmin(user);
+  drawReauthBanners(container, [
+    google?.connected && google.needsReauth && reauthBanner(t('settings.googleCalendar'),
+      admin ? html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/google/auth">${t('settings.outlookReconnect')}</a>` : nothing),
+    outlook?.data?.accounts?.some((account: { needsReauth?: boolean }) => account.needsReauth) && reauthBanner(t('settings.outlookCalendar'),
+      admin ? html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/outlook/auth">${t('settings.outlookReconnect')}</a>` : nothing),
+  ]);
+
   host.replaceChildren(createDisclosure({
     id: MORE_PROVIDERS_ID,
     summary: t('settings.moreProviders'),
     expanded: false,
     content: providers,
   }));
+}
+
+/** A refused sign-in stands at the top of the sheet, not only on its card behind "More providers" (#3663). */
+const reauthBanner = (name: string, reconnect: Markup | typeof nothing) => html`<div
+  class="settings-banner settings-banner--error" role="alert"
+  ><p>${name}: ${t('settings.outlookReauthRequired')}</p>${reconnect}</div>`;
+
+function drawReauthBanners(container: HTMLElement, banners: unknown[]) {
+  container.querySelector('#sync-calendar-banner')?.before(...elementsOf(html`${banners.filter(Boolean)}`));
 }
 
 // --------------------------------------------------------------------------

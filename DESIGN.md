@@ -2865,6 +2865,8 @@ Traeger kennen.
 `loadErrorHTML()` fuer Templates) nimmt seinen Satz aus dem Fehler (`loadErrorSentence`:
 Bremse, Serverfehler, offline, keine Verbindung) - die Beschreibung des Aufrufers ist nur der
 Rueckfall. Der Statuscode steht zugeklappt unter "Technische Details", nie als sichtbarer Chip.
+Wer auf das Modul keinen Zugriff hat (403 `module_access_denied`), sieht nur diesen Satz: kein
+Wiederholen, kein Code (#3347).
 Zeigt die Flaeche den Fehler, gibt es keinen Toast daneben. Die Sitzungspruefung beim Start
 hat denselben Zustand als Shell-Fassung (`utils/session-unreachable.ts`, im Lichtfeld des
 Ladebilds auf der Glastafel der Zugangsseiten - kein Text direkt auf dem Feld): nur ein 401 fuehrt zur Anmeldung, alles andere versucht mit wachsendem Abstand
