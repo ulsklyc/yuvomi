@@ -7,9 +7,10 @@ import { todayKey as householdToday, startOfLocalWeekKey, addLocalDays } from '.
 import { loggedPeriodPhase } from './phases.ts';
 import { projectFutureCycles, predictCycle } from './prediction.ts';
 import { sortPeriodsAsc, cycleStats, dayKey, daysBetween, pregnancyInfo } from './stats.ts';
-import { symptomCyclePattern } from './symptoms.ts';
+import { symptomCyclePatterns } from './symptoms.ts';
 import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.ts';
 import type { CyclePrediction } from './prediction.ts';
+import type { SymptomPatternReader } from './symptoms.ts';
 import type { CycleDayLog, CyclePeriod, CyclePhase, CycleSettingsInput } from './vocabulary.ts';
 
 export interface CycleCalendarOptions {
@@ -286,8 +287,9 @@ export function cycleRing(prediction: CyclePrediction | null | undefined): Cycle
  *        hinaus, für deterministische Aufrufe/Tests; Default wie im Rest des
  *        Moduls das echte "heute" (predictCycle()s `nextStart` hängt bei
  *        einer bereits vergangenen letzten Periode ohnehin nicht davon ab).
+ * @param patterns - schon gerechnete Muster DERSELBEN Daten.
  */
-export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PmsWindow | null {
+export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday(), patterns: SymptomPatternReader = symptomCyclePatterns(dayLogs, periods, settings)): PmsWindow | null {
   if (settings.show_pms === 0) return null;
   if (pregnancyInfo(settings, todayKey).active) return null;
 
@@ -296,7 +298,7 @@ export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, pe
 
   const daysBeforeBySymptom = new Map<string, number>();
   for (const key of SYMPTOM_VALUES) {
-    const pattern = symptomCyclePattern(dayLogs, periods, settings, key);
+    const pattern = patterns(key);
     if (pattern.typicalDaysBeforePeriod != null) daysBeforeBySymptom.set(key, pattern.typicalDaysBeforePeriod);
   }
   if (!daysBeforeBySymptom.size) return null;

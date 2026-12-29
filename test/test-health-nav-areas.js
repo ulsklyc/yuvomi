@@ -930,3 +930,31 @@ test('#3501: without the own id the five lines stay empty instead of asking for 
     });
   }
 });
+
+test('Symptom-Muster: jedes Zeichnen des Zyklus rechnet sie genau einmal, und das naechste neu (#2361)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-04-05T10:00:00Z') });
+  const { renderCycleShell } = await import('../public/pages/health/views/cycle.ts');
+  const perioden = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'].map((start, i) => ({ id: i + 1, user_id: 1, start_date: start, end_date: addLocalDays(start, 4) }));
+  // Gezaehlt wird, nicht gestoppt: jede Rechnung liest die Symptome dieses Logs
+  // einmal, und der Aufrufstapel sagt, dass es die Muster-Rechnung war.
+  let rechnungen = 0;
+  const logs = perioden.map((p, i) => ({
+    id: 90 + i, user_id: 1, log_date: addLocalDays(p.start_date, 1),
+    get symptoms() {
+      if (i === 0 && String(new Error().stack).includes('symptomHistory')) rechnungen += 1;
+      return [{ key: 'cramps' }, { key: 'headache' }];
+    },
+  }));
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { '/health/cycle/periods': { data: perioden }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } } }, async ({ container }) => {
+    const zeichnen = async (/** @type {Record<string, unknown>} */ stand) => { health.setViewStateForTest('cycle', stand); rechnungen = 0; renderCycleShell(); await settle(); };
+    await zeichnen({ logs });
+    assert.ok(container.querySelector('[data-likelihood-symptom]'), 'Reichweite: die Auswahl unter dem Kalender steht');
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die Trends zeigen ein Muster');
+    assert.equal(rechnungen, 1, 'PMS-Fenster, Blase, Auswahl und Trends lesen aus derselben Rechnung');
+    await zeichnen({ likelihoodSymptom: 'cramps' });
+    assert.ok(container.querySelector('.cycle-likelihood__sentence'), 'Reichweite: ein Symptom ist gewaehlt');
+    assert.equal(rechnungen, 1, 'auch mit gewaehltem Symptom, und wieder frisch gerechnet');
+    await zeichnen({ logs: [], likelihoodSymptom: null });
+    assert.equal(container.querySelector('[data-likelihood-symptom]'), null, 'kein Rest vom vorigen Stand');
+  });
+});

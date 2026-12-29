@@ -11,15 +11,15 @@ import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY
 import { todayKey } from '/shared/date.ts';
 import { SYMPTOM_TYPES, symptomType, moodType, PHASE, symptomIntensityLabelKey, TYPICAL_CYCLE_RANGE } from '/shared/health-cycle/vocabulary.ts';
 import { cycleStats, MIN_HISTORY_GAPS, cycleLengthTrend, isTypicalCycleLength, sortPeriodsAsc, daysBetween } from '/shared/health-cycle/stats.ts';
-import { symptomFrequencyByPhase, feelingFrequencyByPhase, symptomIntensityTrend, symptomCyclePattern } from '/shared/health-cycle/symptoms.ts';
+import { symptomFrequencyByPhase, feelingFrequencyByPhase, symptomIntensityTrend } from '/shared/health-cycle/symptoms.ts';
 import { bbtSeries } from '/shared/health-cycle/temperature.ts';
 import { periodFlowLoad, heavyBleedingSignal, painSummary } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';
-import { cycle, cycleSettings } from './cycle-model.ts';
-import type { CycleSettingsValues } from './cycle-model.ts';
+import { cycle, cyclePatterns, cycleSettings } from './cycle-model.ts';
 import { advancedSectionTemplate, chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
-import type { CycleDayLogRow, CyclePeriodRow } from '../types.ts';
+import type { SymptomPattern, SymptomPatternReader } from '/shared/health-cycle/symptoms.ts';
+import type { CycleDayLogRow } from '../types.ts';
 
 /** Ein Punkt der einfachen Liniendiagramme: Datum und Wert. */
 interface TrendPoint {
@@ -380,7 +380,7 @@ function symptomIntensityTrendChartMarkup(trend: ReturnType<typeof symptomIntens
  * kein Treffer) bleibt die "kam nicht wieder vor"-Aussage der einzige Fall
  * ohne echtes Muster.
  */
-function symptomCyclePatternSentence(pattern: ReturnType<typeof symptomCyclePattern>, symptomLabel: string) {
+function symptomCyclePatternSentence(pattern: SymptomPattern, symptomLabel: string) {
   if (pattern.totalCount < 2) return '';
   const phaseLabel = pattern.mostCommonPhase ? t(SYMPTOM_PHASE_LABEL_KEYS[pattern.mostCommonPhase]) : null;
   return pattern.typicalDaysBeforePeriod != null
@@ -397,7 +397,7 @@ function symptomCyclePatternSentence(pattern: ReturnType<typeof symptomCyclePatt
  * Umrandung bleibt auch fuer Farbfehlsichtige von der Fuellfarbe unterscheidbar,
  * ausserdem traegt title="" denselben Zyklustag als Text.
  */
-function symptomCyclePatternMarkup(pattern: ReturnType<typeof symptomCyclePattern>, symptomLabel: string) {
+function symptomCyclePatternMarkup(pattern: SymptomPattern, symptomLabel: string) {
   if (pattern.totalCount < 2) return nothing;
   const sentence = symptomCyclePatternSentence(pattern, symptomLabel);
 
@@ -421,7 +421,7 @@ function symptomCyclePatternMarkup(pattern: ReturnType<typeof symptomCyclePatter
     </div>`;
 }
 
-function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], periods: CyclePeriodRow[], settings: CycleSettingsValues) {
+function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], patterns: SymptomPatternReader) {
   const top = freq.slice(0, 8);
   const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => html`
     <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${t(SYMPTOM_PHASE_LABEL_KEYS[key])}</span>`);
@@ -444,7 +444,7 @@ function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDa
     // bereits als EIN Block, siehe dort).
     const trend = symptomIntensityTrend(dayLogs, row.key);
     const trendChart = trend.length >= 2 ? symptomIntensityTrendChartMarkup(trend, label) : nothing;
-    const pattern = symptomCyclePattern(dayLogs, periods, settings, row.key);
+    const pattern = patterns(row.key);
     const patternMarkup = symptomCyclePatternMarkup(pattern, label);
     const detailsInner = [patternMarkup, trendChart].filter((part) => part !== nothing);
     const details = detailsInner.length
@@ -639,10 +639,9 @@ function painSummaryTileMarkup(summary: ReturnType<typeof painSummary>) {
  * Auswahl endlich sichtbar wirksam, auch ohne erst zum Kalender hochzuscrollen.
  * candidates garantiert bereits totalCount>=2, der Satz ist also nie leer.
  */
-export function symptomLikelihoodMarkup() {
-  const settings = cycleSettings();
+export function symptomLikelihoodMarkup(patterns: SymptomPatternReader = cyclePatterns()) {
   const candidates = SYMPTOM_TYPES.filter((s) => {
-    const p = symptomCyclePattern(cycle.logs, cycle.periods, settings, s.value);
+    const p = patterns(s.value);
     return p.totalCount >= MIN_HISTORY_GAPS && p.occurredCount > 0;
   });
   if (!candidates.length) return nothing;
@@ -653,7 +652,7 @@ export function symptomLikelihoodMarkup() {
 
   const selectedType = selected ? symptomType(selected) : null;
   const sentence = selectedType
-    ? symptomCyclePatternSentence(symptomCyclePattern(cycle.logs, cycle.periods, settings, selected!), t(selectedType.labelKey))
+    ? symptomCyclePatternSentence(patterns(selected!), t(selectedType.labelKey))
     : '';
 
   return html`
@@ -664,7 +663,7 @@ export function symptomLikelihoodMarkup() {
     </div>`;
 }
 
-export function cycleTrendsMarkup() {
+export function cycleTrendsMarkup(patterns: SymptomPatternReader = cyclePatterns()) {
   const lengthTrend = cycleLengthTrend(cycle.periods);
   const settings = cycleSettings();
   const symptomFreq = symptomFrequencyByPhase(cycle.logs, cycle.periods, settings);
@@ -692,7 +691,7 @@ export function cycleTrendsMarkup() {
     lengthTrend.length >= 2 ? cycleLengthTrendChartMarkup(lengthTrend) : nothing,
     flowLoadTrend.length >= 2 ? flowLoadTrendChartMarkup(flowLoadTrend) : nothing,
     heavyBleedingHintMarkup(heavySignal),
-    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, cycle.periods, settings) : nothing,
+    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, patterns) : nothing,
     feelingFreq.length ? feelingFrequencyChartMarkup(feelingFreq) : nothing,
     bbt.length >= 2 ? bbtTrendChartMarkup(bbt) : nothing,
   ].filter((section) => section !== nothing);

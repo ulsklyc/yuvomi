@@ -4,6 +4,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
+import { symptomCyclePatterns } from '/shared/health-cycle/symptoms.ts';
 import { PHASE } from '/shared/health-cycle/vocabulary.ts';
 import type { CycleState, HealthMember } from '../types.ts';
 
@@ -154,6 +155,14 @@ export function isOwnCycleView() {
 
 export function cycleSettings(): CycleSettingsValues {
   return (isOwnCycleView() && cycle.settings) ? cycle.settings : {};
+}
+
+/**
+ * Die Symptom-Muster des jetzigen Stands. renderCycleShell() holt sie EINMAL und
+ * reicht sie allen Teilen weiter; nie aufheben, der naechste Stand rechnet neu.
+ */
+export function cyclePatterns() {
+  return symptomCyclePatterns(cycle.logs, cycle.periods, cycleSettings());
 }
 
 // --------------------------------------------------------

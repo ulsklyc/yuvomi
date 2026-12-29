@@ -192,39 +192,93 @@ export function symptomIntensityTrend(dayLogs: readonly CycleDayLog[] | null | u
  * @param settings - cycle_settings-Zeile (für luteal_length).
  */
 export function symptomCyclePattern(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput | undefined = {}, symptomKey: string, maxCycles: number = 6): SymptomPattern {
-  const allCycles = reconstructCycles(periods, settings);
-  if (!allCycles.length) return { cycles: [], occurredCount: 0, totalCount: 0, mostCommonPhase: null, typicalDaysBeforePeriod: null };
+  return symptomCyclePatterns(dayLogs, periods, settings, maxCycles)(symptomKey);
+}
 
+/** Liest das Muster eines Symptoms aus EINER Rechnung (symptomCyclePatterns()). */
+export type SymptomPatternReader = (symptomKey: string) => SymptomPattern;
+
+/** Was ein Symptom in den betrachteten Zyklen hinterlassen hat. */
+interface SymptomOccurrences {
+  byCycle: Map<ReconstructedCycle, number[]>;
+  phaseCounts: Record<DayPhase, number>;
+}
+
+/**
+ * Dieselbe Antwort wie symptomCyclePattern(), aber fuer ALLE Symptome aus einem
+ * Durchlauf: Zyklen, Tagesphasen und die Zuordnung Tages-Log -> Zyklus haengen
+ * nicht am Symptom. Der Zyklus-Tab fragt je Zeichnen rund 60 Muster ab (PMS-
+ * Fenster, Blase, Auswahl unter dem Kalender, Trends); einzeln gerechnet war das
+ * der groesste Posten im langen Frame und wuchs mit jedem Tages-Log (#2361).
+ *
+ * Der Leser gehoert dem Aufrufer und lebt so lange wie dessen Zeichnen. Er merkt
+ * sich die Daten vom ersten Lesen - nie ueber eine Aenderung hinweg aufheben.
+ * Gerechnet wird erst beim ersten Lesen: eine Ansicht ohne Muster zahlt nichts.
+ *
+ * @param settings - cycle_settings-Zeile (für luteal_length).
+ */
+export function symptomCyclePatterns(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput | undefined = {}, maxCycles: number = 6): SymptomPatternReader {
+  let history: ReturnType<typeof symptomHistory> | null = null;
+  const patterns = new Map<string, SymptomPattern>();
+  return (symptomKey) => {
+    let pattern = patterns.get(symptomKey);
+    if (!pattern) {
+      history ??= symptomHistory(dayLogs, periods, settings, maxCycles);
+      pattern = patternFromHistory(history, symptomKey);
+      patterns.set(symptomKey, pattern);
+    }
+    return pattern;
+  };
+}
+
+/** Der Teil der Rechnung, der fuer jedes Symptom derselbe ist. */
+function symptomHistory(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput, maxCycles: number) {
   // Juengster Zyklus zuerst, auf maxCycles gedeckelt.
-  const recent = [...allCycles].reverse().slice(0, maxCycles);
-  // Nach dem CYKLUS-OBJEKT selbst indiziert, nicht nach cycleStart: zwei
-  // Perioden mit identischem Startdatum (entartete, aber vom Schema nicht
-  // ausgeschlossene Eingabe) haetten sonst denselben String-Schluessel und
-  // teilten sich dieselbe occurredOnDays-Liste.
-  const occByCycle = new Map<ReconstructedCycle, number[]>(recent.map((c) => [c, []]));
-  const phaseCounts: Record<DayPhase, number> = { [PHASE.MENSTRUATION]: 0, [PHASE.LUTEAL]: 0, other: 0 };
+  const recent = reconstructCycles(periods, settings).reverse().slice(0, maxCycles).map((cycle) => {
+    const cycleLength = daysBetween(cycle.cycleStart, cycle.nextStart);
+    const phaseByDay = Array.from({ length: cycleLength }, (_, i) => classifyDayPhase(cycle, addLocalDays(cycle.cycleStart, i)));
+    return { cycle, cycleLength, phaseByDay };
+  });
 
+  const occurrences = new Map<string, SymptomOccurrences>();
   for (const log of (dayLogs || [])) {
     if (!log?.log_date) continue;
     const dateKey = dayKey(log.log_date);
-    const cyc = recent.find((c) => daysBetween(c.cycleStart, dateKey) >= 0 && daysBetween(dateKey, c.nextStart) > 0);
+    const cyc = recent.find(({ cycle }) => daysBetween(cycle.cycleStart, dateKey) >= 0 && daysBetween(dateKey, cycle.nextStart) > 0)?.cycle;
     if (!cyc) continue;
-    const hasSymptom = normalizeSymptomEntries(log.symptoms).some((e) => e.key === symptomKey);
-    if (!hasSymptom) continue;
-    occByCycle.get(cyc)!.push(daysBetween(cyc.cycleStart, dateKey) + 1);
-    phaseCounts[classifyDayPhase(cyc, dateKey)] += 1;
+    const entries = normalizeSymptomEntries(log.symptoms);
+    if (!entries.length) continue;
+    const day = daysBetween(cyc.cycleStart, dateKey) + 1;
+    const phase = classifyDayPhase(cyc, dateKey);
+    for (const { key } of entries) {
+      let occ = occurrences.get(key);
+      if (!occ) {
+        occ = { byCycle: new Map(), phaseCounts: { [PHASE.MENSTRUATION]: 0, [PHASE.LUTEAL]: 0, other: 0 } };
+        occurrences.set(key, occ);
+      }
+      // Nach dem CYKLUS-OBJEKT selbst indiziert, nicht nach cycleStart: zwei
+      // Perioden mit identischem Startdatum (entartete, aber vom Schema nicht
+      // ausgeschlossene Eingabe) haetten sonst denselben String-Schluessel und
+      // teilten sich dieselbe occurredOnDays-Liste.
+      const days = occ.byCycle.get(cyc);
+      if (days) days.push(day); else occ.byCycle.set(cyc, [day]);
+      occ.phaseCounts[phase] += 1;
+    }
   }
+  return { recent, occurrences };
+}
 
-  const cycles = recent.map((c) => {
-    const cycleLength = daysBetween(c.cycleStart, c.nextStart);
-    const phaseByDay = Array.from({ length: cycleLength }, (_, i) => classifyDayPhase(c, addLocalDays(c.cycleStart, i)));
-    return {
-      cycleStart: c.cycleStart,
-      cycleLength,
-      occurredOnDays: occByCycle.get(c)!.sort((a, b) => a - b),
-      phaseByDay,
-    };
-  });
+function patternFromHistory({ recent, occurrences }: ReturnType<typeof symptomHistory>, symptomKey: string): SymptomPattern {
+  if (!recent.length) return { cycles: [], occurredCount: 0, totalCount: 0, mostCommonPhase: null, typicalDaysBeforePeriod: null };
+
+  const occ = occurrences.get(symptomKey);
+  const phaseCounts: Record<DayPhase, number> = occ?.phaseCounts ?? { [PHASE.MENSTRUATION]: 0, [PHASE.LUTEAL]: 0, other: 0 };
+  const cycles = recent.map(({ cycle, cycleLength, phaseByDay }) => ({
+    cycleStart: cycle.cycleStart,
+    cycleLength,
+    occurredOnDays: (occ?.byCycle.get(cycle) ?? []).sort((a, b) => a - b),
+    phaseByDay,
+  }));
 
   const occurredCount = cycles.filter((c) => c.occurredOnDays.length > 0).length;
   const maxPhaseCount = Math.max(...Object.values(phaseCounts));
@@ -297,8 +351,10 @@ const MIN_ELIGIBLE_CYCLES_FOR_DAY = 2;
  * bestätigt nur den EISPRUNG DIESES Zyklus, nie den Beginn des nächsten.
  *
  * @param settings - cycle_settings-Zeile.
+ * @param patterns - schon gerechnete Muster DERSELBEN Daten (symptomCyclePatterns()),
+ *        wenn fuer mehrere Symptome gefragt wird.
  */
-export function predictSymptomLikelihood(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput | undefined = {}, symptomKey: string, todayKey: string = householdToday()): SymptomLikelihood {
+export function predictSymptomLikelihood(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput | undefined = {}, symptomKey: string, todayKey: string = householdToday(), patterns: SymptomPatternReader = symptomCyclePatterns(dayLogs, periods, settings)): SymptomLikelihood {
   const asc = sortPeriodsAsc(periods);
   if (!asc.length) return { likelyDates: [], todayCycleDay: 0, isLikelyToday: false, nextLikelyDate: null };
 
@@ -306,7 +362,7 @@ export function predictSymptomLikelihood(dayLogs: readonly CycleDayLog[] | null 
   const lastStart = dayKey(asc[asc.length - 1].start_date);
   const todayCycleDay = daysBetween(lastStart, today) + 1;
 
-  const pattern = symptomCyclePattern(dayLogs, periods, settings, symptomKey);
+  const pattern = patterns(symptomKey);
   if (pattern.totalCount < MIN_HISTORY_GAPS) {
     return { likelyDates: [], todayCycleDay, isLikelyToday: false, nextLikelyDate: null };
   }
