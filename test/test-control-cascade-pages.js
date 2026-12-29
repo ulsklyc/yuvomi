@@ -1076,3 +1076,72 @@ test('der Grund der Seite ist deckend, und die Farbe einer Notiz faerbt ihre Kar
   assert.equal(val(notes, card, 'color', PHONE), token('--color-text-primary'), 'die Schrift rechnet nicht mit der Zettelfarbe');
   assert.match(card.getAttribute('style') ?? '', /--note-color:/, 'sie reist als Variable');
 });
+
+// ------------------------------------------------------------------
+// Leseansichten (components/detail-view/): Popover, Zeilen, Fuss
+// ------------------------------------------------------------------
+
+test('R18, R24: der Titel eines Lese-Popovers traegt die Rolle des Blatts, und die Karte nimmt den Fokus ohne Ring', () => {
+  for (const page of ['calendar', 'meals']) {
+    const { css, el: title } = first(page, '.detail-popover__title');
+    assert.equal(val(css, title, 'font-size', DESKTOP), token('--type-section-title'), page);
+    const card = first(page, '.detail-popover').el;
+    const focused = live(new Map([[card, new Set(['focus', 'focus-visible'])]]));
+    assert.equal(val(css, card, 'outline', DESKTOP, { state: focused }), 'none', `${page}: ein Ring um eine Karte verspraeche eine Bedienung`);
+  }
+});
+
+test('Loeschen steht am Anfang des Fusses, der Rest am Ende', () => {
+  // Dass die Seite logisch geschrieben ist (RTL): test-detail-view.js.
+  assert.deepEqual(offenders('.detail-view__footer .detail-view__action--start', 6, (el, read) => {
+    const end = read(el, 'margin-inline-end', DESKTOP);
+    return end !== 'auto' && String(end);
+  }), []);
+});
+
+test('R19: schmal stehen Label und Wert einer Textzeile des Inventars in einer Zeile, der Wert am Ende', () => {
+  const { css, el: row } = first('inventory', '.detail-view--inline-rows .detail-row--text:not(.detail-row--multiline)');
+  const read = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {Env} */ env) => val(css, /** @type {El} */ (row.querySelector(sel)), prop, env);
+  assert.equal(read('.detail-row__text', 'flex-flow', PHONE), 'row wrap', 'ein langer Wert bricht unter das Label');
+  assert.equal(read('.detail-row__value', 'text-align', PHONE), 'end');
+  assert.notEqual(read('.detail-row__text', 'flex-flow', DESKTOP), 'row wrap');
+});
+
+test('Aufgabe am Telefon: Bearbeiten ist im Fuss ein Stift ohne Wort, Erledigen behaelt seins', () => {
+  const css = appCss();
+  const foot = (/** @type {string} */ id) => elementOf(`<div class="modal-panel"><div class="detail-view__footer"><button class="btn task-detail__more"></button>
+    <button class="btn btn--secondary" id="detail-view-edit"><i></i><span class="btn__label">A</span></button>
+    <button class="btn btn--primary" id="task-detail-finish"><i></i><span class="btn__label">B</span></button></div></div>`, `#${id} .btn__label`);
+  assert.equal(val(css, foot('detail-view-edit'), 'position', PHONE), 'absolute');
+  assert.notEqual(val(css, foot('task-detail-finish'), 'position', PHONE), 'absolute');
+  assert.notEqual(val(css, foot('detail-view-edit'), 'position', DESKTOP), 'absolute');
+});
+
+test('#3947: several actions of a row stay one group at its end, beside the value or below it', () => {
+  const css = appCss();
+  const row = (/** @type {string} */ sel, /** @type {string} */ actions) => elementOf(`<div class="detail-view"><div class="detail-row"><i class="detail-row__icon"></i><div class="detail-row__text"></div>${actions}</div></div>`, sel);
+  const BUTTON = '<button class="btn btn--sm detail-row__action"></button>';
+  const GROUP = `<div class="detail-row__actions">${BUTTON}${BUTTON}</div>`;
+  const read = (/** @type {El} */ el, /** @type {string[]} */ props) => Object.fromEntries(props.map((prop) => [prop, val(css, el, prop, PHONE)]));
+  assert.deepEqual(read(row('.detail-row__actions', GROUP), ['display', 'flex-wrap', 'justify-content', 'margin-inline-start', 'max-width', 'min-width', 'flex-shrink']),
+    { display: 'flex', 'flex-wrap': 'wrap', 'justify-content': 'flex-end', 'margin-inline-start': 'auto', 'max-width': '100%', 'min-width': '0', 'flex-shrink': '0' });
+  assert.ok(len(val(css, row('.detail-row__actions', GROUP), 'gap', PHONE)) > 0);
+  assert.equal(val(css, row('.detail-row__action', BUTTON), 'margin-inline-start', PHONE), 'auto', 'one action alone finds the end itself');
+  for (const nth of ['first', 'last']) {
+    assert.deepEqual(read(row(`.detail-row__action:${nth}-child`, GROUP), ['margin-inline-start', 'margin-block-start']), { 'margin-inline-start': '0', 'margin-block-start': '0' }, `the ${nth} of the group`);
+  }
+  for (const actions of [BUTTON, GROUP]) {
+    assert.equal(val(css, row('.detail-row', actions), 'flex-wrap', PHONE), 'wrap');
+    assert.equal(val(css, row('.detail-row__text', actions), 'flex', PHONE), '1 1 8rem');
+  }
+});
+
+test('ohne Bewegung oeffnet und schliesst eine Leseansicht ohne Uebergang, sonst mit', () => {
+  const css = appCss();
+  const still = { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } };
+  for (const [cls, prop] of [['modal-panel modal-panel--resizing', 'transition'], ['detail-popover', 'animation'], ['detail-pane--enter', 'animation'], ['detail-popover detail-popover--closing', 'animation']]) {
+    const el = elementOf(`<div class="${cls}"></div>`, 'div');
+    assert.equal(val(css, el, prop, still), 'none', cls);
+    assert.notEqual(val(css, el, prop, DESKTOP) ?? 'none', 'none', cls);
+  }
+});

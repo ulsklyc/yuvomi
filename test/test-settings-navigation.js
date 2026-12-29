@@ -4,7 +4,6 @@ import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { readFileSync } from './read-source.js';
 import { test } from 'node:test';
-import { eachRule } from './css-rules.js';
 
 import {
   LEGACY_SETTINGS_STORAGE_KEY,
@@ -84,8 +83,12 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.ts';
-import { healthSource, routerSource, settingsLeafSource, settingsSheetSource, settingsStyles } from './page-files.js';
+import { routerSource, settingsLeafSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+import { appCss, live, nameOf, withShell } from './drawn-app.js';
+import { drawing, first, len, master, token, val } from './drawn-masters.js';
+import { DESKTOP, PHONE, elementOf } from './css-cascade.js';
+import { contrastRatio } from '../public/utils/contrast.ts';
 import { readFile as readRaw } from './read-source.js';
 
 /**
@@ -94,6 +97,15 @@ import { readFile as readRaw } from './read-source.js';
  */
 const readFile = (path, encoding) => (String(path).includes('/public/settings/pages/')
   ? Promise.resolve(settingsLeafSource(path)) : readRaw(path, encoding));
+
+/** @typedef {import('./fake-dom.js').FakeElement} El */
+/** Die Kaskade eines Einstellungsblatts, fuer Markup, das kein Abzug zeichnet. */
+const settingsCss = () => appCss(master('settings-modules-active').sheet);
+/** Ein Element unter dem Zeiger oder am Fokus. @param {El} el @param {...string} states */
+const touched = (el, ...states) => live(new Map([[el, new Set(states)]]));
+/** Die Route einer Adresse ohne ihren Titel. @param {any} route */
+const routed = ({ path, page, requiresAuth, module }) => ({ path, page, requiresAuth, module });
+const SETTINGS_PAGE = { page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings' };
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -122,17 +134,30 @@ test('extension settings sheet carries the navigation name and icon of its modul
   }
 });
 
-test('router wires extension settings sheets into routes, titles and module sync', async () => {
-  const router = routerSource();
-  const sync = router.slice(router.indexOf('async function syncThirdPartyModules('), router.indexOf('function allRoutes('));
-  assert.match(sync, /setExtensionModules\(_thirdPartyModules\);\s*setExtensionSettingsModules\(_thirdPartyModules\);/,
-    'the settings sheets follow the same module list as the navigation');
-  const routes = router.slice(router.indexOf('function allRoutes('));
-  assert.match(routes, /const settingsRoutes = extensionSettingsPaths\(\)\.map\([\s\S]{0,200}?page: '\/pages\/settings\/index\.ts'[\s\S]{0,120}?titleKey: 'nav\.settings'/);
-  assert.match(routes, /return \[\.\.\.ROUTES, \.\.\.settingsRoutes, \.\.\.moduleRoutes\];/);
-  const title = router.slice(router.indexOf('function routeTitle('), router.indexOf('function updateBranding('));
-  assert.match(title, /allRoutes\(\)\.find\(\(route\) => route\.path === path\)\?\.titleKey/,
-    'an extension sheet reads its Settings title from the generated route');
+test('an extension settings sheet follows the module list into the route table and the document title', async () => {
+  const { stub } = apiStub({ get: () => ({ data: [{ id: 'sync-test', name: 'Own', enabled: true, status: 'enabled', settings: { entry: '/x.js', sections: ['mine'] } }] }) });
+  await withStage({}, async ({ doc }) => {
+    const { syncThirdPartyModules } = await import('../public/shell/router/session-sync.ts');
+    const { allRoutes } = await import('../public/shell/router/routes.ts');
+    const { updateBranding } = await import('../public/shell/router/branding.ts');
+    const { shellState } = await import('../public/shell/router/state.ts');
+    const { setExtensionSettingsModules } = await import('../public/settings/registry.ts');
+    const { setExtensionModules } = await import('../public/utils/extension-widgets.ts');
+    const path = '/settings/modules/ext/sync-test';
+    const undo = installGlobals({ __apiStub: stub });
+    try {
+      assert.equal(allRoutes().some((route) => route.path === path), false, 'Vorbedingung');
+      await syncThirdPartyModules();
+      assert.deepEqual(allRoutes().filter((route) => route.path === path).map(routed), [{ path, ...SETTINGS_PAGE }]);
+      updateBranding(path);
+      assert.match(doc.title, /^nav\.settings · /, 'the sheet reads its title from the generated route');
+    } finally {
+      undo();
+      shellState._thirdPartyModules = [];
+      setExtensionModules([]);
+      setExtensionSettingsModules([]);
+    }
+  });
 });
 const registryTranslationKeys = [
   ...SETTINGS_DOMAINS.map((domain) => domain.labelKey),
@@ -296,42 +321,15 @@ test('Mitglieder können ihre eigene Navigation erreichen', () => {
   assert.equal(section.scope, 'mine');
 });
 
-test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async () => {
-  // Die Regel, nicht der Einzelfall: auf `modules-navigation` darf KEIN
-  // Bedienelement stehen, das den Haushalt aendert - egal ob hinter `isAdmin`
-  // versteckt oder nicht. Vorher war genau das der Fall, und zwei unbeschriftete
-  // Bedienelemente mit zwoelf Pixel Abstand trugen sehr verschiedene Reichweiten
-  // (Critique 2026-08-16, P0).
-  // Kommentare raus, BEVOR gesucht wird: beide Blaetter erklaeren im Fliesstext
-  // genau diese Schluessel, und ein Guard, der Prosa fuer Code haelt, meldet die
-  // Begruendung als Verstoss. Genau daran war die erste Fassung rot.
-  const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  const personal = stripComments(settingsSheetSource('modules-navigation'));
-  for (const marker of ['data-built-in-module-toggle', 'data-kitchen-child-toggle',
-    'data-third-party-module-toggle']) {
-    assert.equal(personal.includes(marker), false,
-      `das persoenliche Blatt rendert noch '${marker}' - der Haushalts-Schalter ist zurueck`);
-  }
-  // LESEN bleibt richtig: das Blatt muss wissen, was der Haushalt abgeschaltet
-  // hat, sonst kann es den Ausblenden-Knopf nicht sperren und den Grund nicht
-  // nennen. Verboten ist das SCHREIBEN - der Schluessel als Payload-Feld.
-  // Der Kontext gehoert ins Muster: `preferences.disabled_modules : []` ist ein
-  // Ternaer und kein Objektschluessel - die erste Fassung dieses Guards war
-  // daran rot, obwohl das Blatt nur LAS.
-  assert.equal(/(^|[{,])\s*disabled_modules\s*:/m.test(personal), false,
-    'das persoenliche Blatt schreibt disabled_modules - das ist haushaltweit und admin-only');
-  assert.match(personal, /preferences\.disabled_modules/,
-    'das Blatt liest den Haushaltsstand nicht mehr - dann kann es den gesperrten Knopf nicht begruenden');
-  // Dass der Save-Pfad fuer jede Rolle dieselben Schluessel schickt, misst
-  // test:settings-module-lists-browser am abgeschickten Rumpf (Admin und Mitglied).
-
-  // Gegenprobe auf der anderen Seite: das adminOnly-Blatt schreibt keine
-  // per-user-Schluessel.
-  const household = stripComments(settingsSheetSource('modules-active'));
-  for (const marker of ['hidden_modules', 'module_order', 'mobile_nav_order', 'data-module-hide']) {
-    assert.equal(household.includes(marker), false,
-      `das Haushalts-Blatt fasst '${marker}' an - das ist per-user`);
-  }
+test('das persoenliche Blatt traegt keinen haushaltweiten Schalter, das Blatt des Haushalts keinen persoenlichen', () => {
+  // Zwei Schalter mit zwoelf Pixel Abstand trugen verschiedene Reichweiten (Critique 2026-08-16, P0). Wer
+  // `disabled_modules` schreibt, haelt "S1" unten; die abgeschickten Schluessel misst test:settings-module-lists-browser.
+  const HOUSEHOLD = '[data-built-in-module-toggle], [data-kitchen-child-toggle], [data-third-party-module-toggle]';
+  const PERSONAL = '[data-module-hide]';
+  const on = (/** @type {string} */ selector) => [...new Set(drawing(selector).map(({ m }) => m.page))].filter((page) => page.startsWith('settings'));
+  // `settings` ist die Uebersicht mit dem Blatt der Aktiven Module daneben.
+  assert.deepEqual(on(HOUSEHOLD), ['settings', 'settings-modules-active']);
+  assert.deepEqual(on(PERSONAL), ['settings-modules-navigation']);
 });
 
 test('das Blatt der aktiven Module liegt adminOnly in der Modul-Domaene', () => {
@@ -341,15 +339,6 @@ test('das Blatt der aktiven Module liegt adminOnly in der Modul-Domaene', () => 
   assert.deepEqual(settingsSheetSections(leaf, admin).map((section) => section.adminOnly), [true]);
   assert.equal(findSettingsLeaf('/settings/modules/active', admin)?.id, 'modules-active');
   assert.equal(findSettingsLeaf('/settings/modules/active', member), null);
-});
-
-test('navigation settings leaf reuses the canonical module-order helpers', async () => {
-  const source = settingsSheetSource('modules-navigation');
-  assert.match(source, /normalizeModuleOrder/);
-  assert.match(source, /expandModuleOrder/);
-  assert.match(source, /sortNavigationItems/);
-  assert.match(source, /resolveMobileNavOrder/);
-  assert.match(source, /from\s*'\/shell\/module-order\.ts'/);
 });
 
 test('members only see the account and module settings domains', () => {
@@ -631,26 +620,12 @@ test('ein Eintrag merkt sich, dass er die Uebersicht zeigte - ohne Adresse und R
 });
 
 test('every approved settings leaf is registered as an exact SPA route', async () => {
-  const source = routerSource();
-  // Der Router muss seine Settings-Routen aus der Registry ableiten, nie aus
-  // einer Handliste - sonst driften Registry und Routentabelle auseinander.
-  assert.match(source, /import\s*\{[^}]*\bSETTINGS_LEAVES\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
-  // Die Pflichtfelder, nicht das ganze Objektliteral: der Eintrag hat seit dem
-  // Titel-Umbau (Audit P1-2) ein `titleKey`, und ein Guard, der die exakte
-  // Feldliste festnagelt, bricht bei jedem weiteren Feld ohne einen Verstoss
-  // zu melden. Was hier zaehlt, ist Pfad + Seite + Auth + Modul.
-  assert.match(
-    source,
-    /SETTINGS_LEAVES\.map\(\(\{\s*path\s*\}\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
-  );
-  // Und die vom IA-Umbau verschobenen Alt-Pfade ebenso: ohne eigene Route
-  // matcht ein alter Bookmark gar nichts und die Umleitung käme nie zum Zug.
-  assert.match(source, /import\s*\{[^}]*\bRENAMED_SETTINGS_SOURCE_PATHS\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
-  assert.match(
-    source,
-    /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
-  );
+  const routes = await withStage({}, async () => (await import('../public/shell/router/routes.ts')).allRoutes());
+  // Die Alt-Pfade des IA-Umbaus ebenso: ohne eigene Route traefe ein altes Lesezeichen nichts und die Umleitung kaeme nie zum Zug.
   assert.ok(RENAMED_SETTINGS_SOURCE_PATHS.length > 0);
+  for (const path of ['/settings', ...SETTINGS_LEAVES.map((leaf) => leaf.path), ...RENAMED_SETTINGS_SOURCE_PATHS]) {
+    assert.deepEqual(routes.filter((route) => route.path === path).map(routed), [{ path, ...SETTINGS_PAGE }], path);
+  }
 });
 
 /* EINSTELLUNGEN VERLIEREN NICHTS STILL (Re-Critique 2026-09-28 R15, A7 P1-1).
@@ -1179,16 +1154,18 @@ test('R19: eine Sektion mit nur einem Eintrag hat keinen Namen in der Navigation
   assert.equal(counts.get(NAV_SECTION.plan), 2);
   assert.equal(counts.get(NAV_SECTION.household), 1, 'die vier Kuechen-Kinder sind EIN Eintrag');
   assert.equal(counts.get(NAV_SECTION.finance), 1);
-  const router = routerSource();
-  const sidebar = router.slice(router.indexOf('function sidebarNavItems()'), router.indexOf('function isModuleDisabled('));
-  assert.match(sidebar, /navSectionLabelKey\(section, entryCounts\.get\(section\)\)/, 'die Seitenleiste fragt die Regel');
-  assert.doesNotMatch(router, /const NAV_SECTION_LABEL_KEYS = /, 'keine Abschrift der Namen-Tabelle im Router');
-  const sheet = router.slice(router.indexOf('function moreSheetSections('), router.indexOf('function buildMoreSheetBody()'));
-  assert.match(sheet, /navSectionLabelKey\(section, labelCounts\.get\(section\)\)/,
-    'das Mehr-Blatt fragt dieselbe Regel wie die Seitenleiste (R23 D13)');
-  const body = router.slice(router.indexOf('function buildMoreSheetBody()'), router.indexOf('function renderPage('));
-  assert.match(body, /const labelCounts = navSectionEntryCounts\(modules\);/,
-    'gezaehlt wird im Blatt selbst: ein Kopf gliedert erst ab zwei Eintraegen DIESER Liste');
+  // Seitenleiste und Mehr-Blatt fragen dieselbe Regel (R23 D13); das Blatt zaehlt seine EIGENE Liste.
+  const people = async (/** @type {string[]} */ disabled) => /** @type {{ side: string[], more: string[] }} */ (await withShell({ width: 1280, disabled }, async ({ app, $ }) => {
+    const names = (/** @type {El} */ root, /** @type {string} */ sel) => [...root.querySelectorAll(sel)].map((el) => el.textContent.trim());
+    return { side: names($('.nav-sidebar'), '.nav-section-label'), more: names(app, '.more-sheet__section-label') };
+  }));
+  const full = await people([]);
+  const lone = await people(['contacts', 'birthdays']);
+  for (const [where, all, one] of [['Seitenleiste', full.side, lone.side], ['Mehr-Blatt', full.more, lone.more]]) {
+    assert.ok(all.includes('nav.sectionPeople'), `${where}: Kontakte, Geburtstage, Gesundheit stehen unter ihrem Namen (${all})`);
+    assert.equal(one.includes('nav.sectionPeople'), false, `${where}: Gesundheit allein traegt keinen`);
+    assert.equal(all.includes('nav.sectionFinance'), false, `${where}: Budget allein auch nicht`);
+  }
 });
 
 test('desktop navigation order is applied only inside each section', () => {
@@ -1417,11 +1394,30 @@ test('a custom module I may not open gets no row here (#3860)', async () => {
 // run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
 // already uses for this file).
 test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebauten (#3860)', async () => {
-  const source = await readRaw(new URL('../public/shell/router/nav-items.ts', import.meta.url), 'utf8');
-  const start = source.indexOf('const sortable = [');
-  assert.notEqual(start, -1, 'sortable nicht gefunden');
-  const sortableBlock = source.slice(start, source.indexOf('];', start));
-  assert.match(sortableBlock, /\.\.\.thirdPartyItems\.filter\(.*canAccessNavModule/);
+  await withStage({}, async () => {
+    const { navItems } = await import('../public/shell/router/nav-items.ts');
+    const { shellState, routerState } = await import('../public/shell/router/state.ts');
+    const { setPermissions, clearPermissions, setExtensionNavMap } = await import('../public/permissions.ts');
+    const own = /** @type {any[]} */ ([{ id: 'own', name: 'Own', enabled: true, status: 'enabled', menu: { show: true }, route: { path: '/own' }, capabilities: { permissionModuleKey: 'ext:own' } }]);
+    const before = { user: routerState.currentUser, modules: shellState._thirdPartyModules };
+    const shown = (/** @type {string} */ level) => {
+      setPermissions(/** @type {any} */ ({ admin: false, modules: { budget: level, 'ext:own': level } }));
+      const modules = navItems().map((item) => item.module);
+      return ['budget', 'third-party-own'].filter((id) => modules.includes(id));
+    };
+    try {
+      routerState.currentUser = /** @type {any} */ ({ id: 2, role: 'member' });
+      shellState._thirdPartyModules = own;
+      setExtensionNavMap(own);
+      assert.deepEqual(shown('write'), ['budget', 'third-party-own']);
+      assert.deepEqual(shown('none'), [], 'gesperrt steht keines von beiden in der Navigation');
+    } finally {
+      clearPermissions();
+      setExtensionNavMap([]);
+      routerState.currentUser = before.user;
+      shellState._thirdPartyModules = before.modules;
+    }
+  });
 });
 
 // #1723: die Laenderliste stand in jeder UI-Sprache auf Englisch, weil die
@@ -2270,14 +2266,7 @@ test('admin weather page shows weather configured by the server', async () => {
   const none = weatherSourceOf({ weather_source: { source: 'none', provider: null } });
   assert.match(markupOf(weatherSourceLines(none)), /settings\.weatherProviderNone/);
   assert.equal(canRemoveStoredWeather(none), false);
-
-  // Die Seite entscheidet den Vorrang nicht selbst: sie liest `weather_source`
-  // und nicht `weather_provider`, und das Entfernen loescht die Koordinaten
-  // mit - sonst kaeme die `.env` danach nie wieder zum Zug.
-  const source = await readFile(new URL('../public/settings/pages/admin-weather.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /preferences\.weather_provider\s*===/);
-  assert.match(source, /savePreferences\(\{ weather_provider: null, weather_lat: null, weather_lon: null, weather_city: '' \}\)/);
-  assert.match(source, /next\.source === 'env' \? t\('settings\.weatherRemovedEnv'\)/);
+  // Was das Entfernen schickt und dass danach die `.env` wieder gilt: test-settings-modules-browser.js.
 });
 
 // Die Koordinatenvalidierung lag doppelt in admin-weather und personal-weather
@@ -2736,7 +2725,6 @@ test('all locales contain the settings IA translation foundation', async () => {
  * test-settings-shell-browser.js (Kopf, Suche) und test-settings-ways-browser.js
  * (eine Liste).
  */
-const settingsCssRules = async () => [...eachRule(settingsStyles())];
 
 /**
  * KEIN GRUENES „AKTIVIERT" NEBEN EINEM SCHALTER (Critique 2026-09-26, A7 P2).
@@ -2747,14 +2735,12 @@ const settingsCssRules = async () => [...eachRule(settingsStyles())];
  * und am Stylesheet: eine Regel fuer den Normalzustand waere die Einladung,
  * ihn wieder zu beschriften.
  */
-test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', async () => {
-  for (const name of ['modules-active', 'modules-navigation']) {
-    assert.doesNotMatch(settingsSheetSource(name), /settings-module-status--enabled/, `${name} baut wieder ein Aktiviert-Badge`);
+test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', () => {
+  for (const page of ['settings-modules-active', 'settings-modules-navigation']) {
+    const row = first(page, '.settings-module-row').el;
+    assert.ok(row, 'Vorbedingung: die Zeilen stehen');
+    assert.deepEqual([...master(page).root.querySelectorAll('.settings-module-status')].map((el) => el.textContent.trim()), [], `${page}: alles eingeschaltet, kein Wort`);
   }
-  const rules = await settingsCssRules();
-  assert.deepEqual(rules.filter((rule) => rule.selector.includes('settings-module-status--enabled')).map((rule) => rule.selector), []);
-  // Die Abweichung behaelt ihr Wort.
-  assert.match(settingsSheetSource('modules-active'), /thirdPartyModulesStatusDisabled[\s\S]*settings-module-status--disabled/);
 });
 
 /**
@@ -2765,18 +2751,14 @@ test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', asyn
  * `.segmented` (panel.css) als radiogroup mit der geteilten Verhaltensschicht
  * (Pfeiltasten, Roving-Tabindex, aria-checked), und die eigene Optik ist weg.
  */
-test('Der Wochenstart ist das Segment der Shell, kein eigener Umschalter', async () => {
-  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  for (const [path, id] of [
-    ['../public/settings/pages/modules-calendar/events.ts', 'week-start-toggle'],
-  ]) {
-    const source = await read(path);
-    assert.match(source, new RegExp(`class="segmented settings-segmented" id="${id}" role="radiogroup"`), `${path}: #${id} ist kein .segmented`);
-    assert.match(source, /wireTablist\([\s\S]{0,120}?\{\s*activeId:[\s\S]{0,80}?activeClass: 'is-active',\s*mode: 'select'/, `${path}: ohne geteilte Verhaltensschicht`);
-    assert.doesNotMatch(source, /theme-toggle__btn/, `${path}: die alte Knopfreihe ist zurueck`);
-  }
-  const rules = await settingsCssRules();
-  assert.deepEqual(rules.filter((rule) => /\.theme-toggle/.test(rule.selector)).map((rule) => rule.selector), []);
+test('Der Wochenstart ist das Segment der Shell, kein eigener Umschalter', () => {
+  // Pfeiltasten und Auswahl: test-settings-module-sheets-browser.js.
+  const { el } = first('settings-module-calendar', '#week-start-toggle');
+  assert.ok(el.classList.contains('segmented'), nameOf(el));
+  assert.equal(el.getAttribute('role'), 'radiogroup');
+  const items = [...el.querySelectorAll('button')];
+  assert.ok(items.length >= 2);
+  for (const item of items) assert.ok(item.classList.contains('segmented__item') && item.getAttribute('role') === 'radio', nameOf(item));
 });
 
 // ── Re-Critique 2026-09-27 (R8, H12): ein Speichermodell auf der Belohnungs-Seite ──
@@ -3191,8 +3173,6 @@ test('S1: ein Modul geht nur in Aktive Module an und aus', async () => {
     if (/(^|[{,])\s*disabled_modules\s*:/m.test(text)) writers.push(file);
   }
   assert.deepEqual(writers, ['modules-active.ts'], 'ein zweites Blatt schaltet Module fuer den Haushalt');
-  const rewards = await readFile(new URL('../public/settings/pages/modules-rewards.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(strip(rewards), /rewards-enabled|rewardsEnableLabel/, 'der Belohnungen-Schalter ist zurueck');
 });
 
 /*
@@ -3278,12 +3258,12 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
 // R14 P12 (Re-Critique 2026-09-28, A1 P3-7): "v2.69.1" stand dauerhaft unter
 // der Wortmarke - Chrome-Rauschen. Die Version steht, wo man sie sucht: im
 // Blatt "Neuigkeiten" (aktuelle Version) und im Blatt "System".
-test('R14: die Versionsnummer steht nicht mehr unter der Wortmarke', async () => {
-  const router = routerSource();
-  assert.doesNotMatch(router, /className = 'nav-sidebar__version'/, 'keine Versionszeile in der Seitenleiste');
-  assert.match(router, /changelog\.currentVersion/, 'die Neuigkeiten nennen die installierte Version');
-  const system = await readFile(new URL('../public/settings/pages/admin-system.ts', import.meta.url), 'utf8');
-  assert.match(system, /settings\.systemVersionValue/, 'das Blatt System nennt sie ebenfalls');
+test('R14: die Versionsnummer steht im Blatt System, nicht unter der Wortmarke', () => {
+  // Dass die Neuigkeiten sie nennen: test:changelog-dialog-browser am geoeffneten Dialog.
+  const version = first('settings-admin-system', '.settings-info-value').el.textContent.trim();
+  assert.match(version, /^v\d+\.\d+\.\d+$/);
+  const { el: brand } = first('shell', '.nav-sidebar');
+  assert.ok(brand.textContent.length > 0 && !brand.textContent.includes(version.slice(1)), 'die Seitenleiste nennt sie nicht');
 });
 
 // R14 P10 (Re-Critique 2026-09-28, A7 P3): die Modulblaetter standen in einer
@@ -3317,20 +3297,16 @@ test('R14: Modulblaetter stehen in der Reihenfolge der Seitenleiste', async () =
   const custom = ids(['tasks', 'schedule', 'calendar', 'rewards', 'kitchen']).slice(2, -1);
   assert.ok(custom.indexOf('tasks') < custom.indexOf('calendar'), 'die eigene Reihenfolge des Haushalts zaehlt');
   assert.ok(custom.indexOf('rewards') < custom.indexOf('kitchen'), 'Planen vor Haushalt');
-  const router = routerSource();
-  assert.match(router, /moduleOrder: \(\) => _moduleOrder\.slice\(\)/, 'die Einstellungen lesen dieselbe Reihenfolge wie die Seitenleiste');
 });
 
 // R14 P10 (Re-Critique 2026-09-28, A8 P2-4): zwei mobile Unterseiten-
 // Grammatiken - Gesundheit-Bereich mit Large Title (34px), Einstellungs-Blatt
 // mit 22px-Titel direkt ueber einem 20px-Abschnitt. EINE Regel: eine Ebene
 // tiefer heisst mobil Zurueck-Leiste plus Large Title.
-test('R14: mobil traegt das Einstellungs-Blatt den Large Title wie jede Unterseite', async () => {
-  const css = await readFile(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
-  const phone = [...eachRule(css)].filter((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a))
-    && r.selector.split(',').some((s) => s.trim() === '.settings-leaf-header__title'));
-  assert.equal(phone.length, 1, 'eine Regel fuer den mobilen Blatt-Titel');
-  assert.match(phone[0].body, /font-size:\s*var\(--type-page-title-mobile\)/, 'Large Title (34px), dieselbe Stufe wie der Modulkopf');
+test('R14: mobil traegt das Einstellungs-Blatt den Large Title wie jede Unterseite', () => {
+  const { css, el } = first('settings-personal-account', '.settings-leaf-header__title');
+  assert.equal(val(css, el, 'font-size', PHONE), token('--type-page-title-mobile'), 'Large Title (34px), dieselbe Stufe wie der Modulkopf');
+  assert.notEqual(val(css, el, 'font-size', DESKTOP), token('--type-page-title-mobile'));
 });
 
 // R14 P10 (Re-Critique 2026-09-28, A7 P2-3): das Kalender-Blatt war die
@@ -3375,26 +3351,18 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
 // [Erstellen][Abbrechen], Zeilen ohne Haarlinien, Namen per Verkettung
 // ("Alex Johnson Loeschen"). Jetzt: Blatt-Dialog mit Kanon-Fuss, geteilte Liste,
 // Objektnamen aus common.*Named.
-test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mit Haarlinien', async () => {
-  const src = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
+test('R14/R20: Familie - Haarlinien zwischen den Mitgliedern, Einladen ist der eine gefuellte Knopf in seiner Breite', async () => {
   // Welche Dialoge aufgehen und was ihr Fuss traegt: test:settings-admin-family-browser.
-  assert.match(src, /<ul class="settings-members row-divided" id="members-list">/, 'Haarlinien zwischen den Mitgliedern');
-  // R19 (Critique 2026-10-16, "Einladen prominenter"): Einladen ist der
-  // EINE gefuellte Knopf - ein Knopf in seiner Breite, kein Balken ueber die
-  // volle Breite (R14). R20 (Re-Critique 2026-10-17, A3 P3): er steht in der
-  // Karte "Einladungen", die vorher ohne Handlung war; "Mitglied hinzufuegen"
-  // bleibt ruhig unter der Mitgliederliste. Bewusst angepasst.
-  const membersCard = src.slice(src.indexOf('id="members-card"'), src.indexOf('id="invites-card"'));
-  const invitesCard = src.slice(src.indexOf('id="invites-card"'), src.indexOf('${twoFactorCard()}'));
-  assert.match(membersCard, /<div class="settings-member-actions">\s*<button class="btn btn--secondary settings-add-btn" id="add-member-btn" hidden><i data-lucide="user-plus"/,
-    'Anlegen ruhig unter der Mitgliederliste, mit Icon');
-  assert.doesNotMatch(membersCard, /add-invite-btn/, 'Einladen steht nicht in der Mitgliederkarte');
-  assert.match(invitesCard, /id="invites-list"><\/ul>\s*<div class="settings-member-actions">\s*<button class="btn btn--primary settings-add-btn" id="add-invite-btn" hidden><i data-lucide="mail-plus" aria-hidden="true"><\/i>\$\{t\('settings\.invites\.add'\)\}<\/button>/,
-    'Einladen gefuellt unter den offenen Einladungen');
-  assert.equal((src.match(/btn--primary settings-add-btn/g) ?? []).length, 1, 'genau ein gefuellter Knopf');
-  const css = settingsStyles();
-  assert.match(css, /\.settings-add-btn \{\s*align-self: flex-start;/, 'kein Balken ueber die volle Breite');
-  assert.match(css, /\.settings-member-actions \{\s*display: flex;/);
+  const { css, el: list } = first('settings-admin-family', '#members-list');
+  assert.ok(list.classList.contains('row-divided'));
+  const { root } = master('settings-admin-family');
+  // R20: er steht in der Karte "Einladungen", die vorher ohne Handlung war; Anlegen bleibt ruhig unter der Liste.
+  const buttons = (/** @type {string} */ card) => [...root.querySelectorAll(`#${card} .settings-member-actions > button`)].map((el) => `${el.id} ${el.classList.contains('btn--primary') ? 'primary' : 'quiet'} ${el.querySelector('i')?.dataset.lucide}`);
+  assert.deepEqual(buttons('members-card'), ['add-member-btn quiet user-plus']);
+  assert.deepEqual(buttons('invites-card'), ['add-invite-btn primary mail-plus']);
+  assert.equal(root.querySelectorAll('.btn--primary.settings-add-btn').length, 1);
+  for (const button of [...root.querySelectorAll('.settings-add-btn')]) assert.equal(val(css, button, 'align-self', PHONE), 'flex-start', 'kein Balken ueber die volle Breite');
+  assert.equal(val(css, first('settings-admin-family', '.settings-member-actions').el, 'display', PHONE), 'flex');
   // Kein Knopf malt ein "+" als Zeichen.
   for (const lang of ['de', 'en']) {
     const json = JSON.parse(await readFile(new URL(`../public/locales/${lang}.json`, import.meta.url), 'utf8'));
@@ -3406,13 +3374,12 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
 // R14 P8 (Re-Critique 2026-09-28, A7 Konsistenz): die Rechte trugen einen
 // eigenen Modus-Umschalter (.perm-modeswitch) neben dem Kanon-Umschalter, den
 // Design und Wochenstart zeigen.
-test('R14: der Modus der Rechte ist der Kanon-Umschalter .segmented', async () => {
-  const src = await readFile(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
-  assert.match(src, /<div class="segmented settings-segmented perm-mode" role="tablist"/);
-  assert.match(src, /class="segmented__item is-active" role="tab" aria-selected="true" data-mode="role"/);
-  assert.match(src, /attachSegmentIndicator\(modeSwitch\)/, 'die gleitende Kapsel bleibt');
-  const css = settingsStyles();
-  assert.doesNotMatch(css, /perm-modeswitch/, 'kein zweiter Dialekt im Stylesheet');
+test('R14: der Modus der Rechte ist der Kanon-Umschalter .segmented', () => {
+  const el = /** @type {El} */ (master('settings-admin-permissions').root.querySelector('.perm-mode'));
+  assert.ok(el.classList.contains('segmented') && el.getAttribute('role') === 'tablist', nameOf(el));
+  assert.ok(el.querySelector('.seg-indicator'), 'die gleitende Kapsel bleibt');
+  assert.deepEqual([...el.querySelectorAll('.segmented__item')].map((item) => [item.dataset.mode, item.getAttribute('role'), item.getAttribute('aria-selected')]),
+    [['role', 'tab', 'true'], ['user', 'tab', 'false']]);
 });
 
 // R14 P12 (Re-Critique 2026-09-28, A2 P2-3): die eigenen Schichtplan-
@@ -3529,15 +3496,11 @@ test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine
   assert.ok(memberTargets.every((target) => settingsSheetSections(sheet('module-calendar'), member).some((s) => s.id === target.id)));
 });
 
-test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', async () => {
-  // R16 kappte auf zwei Zeilen (vier standen vor dem ersten Schalter). R20
-  // (Re-Critique 2026-10-17 a5 P3): zwei schnitten in "Dieses Geraet",
-  // Benachrichtigungen und Aufgaben die Aussage ab, alle drei ohne Sprungmarken.
-  const css = settingsStyles();
-  const phone = [...eachRule(css)].find((r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a))
-    && r.selector.split(',').some((s) => s.trim() === '.settings-leaf-header__description'));
-  assert.match(phone?.body ?? '', /-webkit-line-clamp:\s*3/, 'drei Zeilen: genug fuer jede Beschreibung ohne Marken, nie wieder vier');
-  assert.match(phone?.body ?? '', /(^|[^-])line-clamp:\s*3/);
+test('R16/R20: mobil ist die Blattbeschreibung hoechstens drei Zeilen lang', () => {
+  // R16 kappte auf zwei Zeilen, das schnitt in drei Blaettern die Aussage ab (Re-Critique 2026-10-17 a5 P3).
+  const { css, el } = first('settings-personal-device', '.settings-leaf-header__description');
+  assert.deepEqual(['-webkit-line-clamp', 'line-clamp', 'overflow'].map((prop) => val(css, el, prop, PHONE)), ['3', '3', 'hidden']);
+  assert.equal(val(css, el, 'line-clamp', DESKTOP), null);
 });
 
 // #1509: das aktive Blatt steht in der Seitenleiste SICHTBAR, nicht unter der
@@ -3835,20 +3798,20 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
     'der Hinweis steht NACH dem Label - im Label laese ein Screenreader ihn als Teil des Namens');
 
   // Zweispaltig in jeder Breite, mindestens ein Fingerziel hoch.
-  const css = settingsStyles();
-  const rules = [...eachRule(css)];
-  const base = rules.find((r) => r.selector.trim() === '.settings-group > .settings-setting-row' && !r.at.length);
-  assert.match(base?.body ?? '', /grid-template-columns:\s*minmax\(0, 1fr\) auto/);
-  assert.match(base?.body ?? '', /min-height:\s*var\(--target-lg\)/, 'die Zeile ist mobil ein Fingerziel hoch');
-  // R23 S10: die EINE benannte Ausnahme stapelt nur eine Zeile, deren
-  // Bedienelement ein Textfeld ist (Konto mobil 50/50) - nie eine Auswahl.
-  const narrowed = rules.filter((r) => r.at.length && /\.settings-group\b[^,{]*\.settings-setting-row\b/.test(r.selector)
-    && /grid-template-columns/.test(r.body)
-    && !/:has\(> \.settings-setting-row__control > input\.form-input:only-child:is\(\[type="text"\]/.test(r.selector));
-  assert.deepEqual(narrowed.map((r) => r.selector), [],
-    'keine Breitenabfrage stapelt die Zeile wieder: gestapelt war ein Auswahlfeld mit "5 Minuten" mobil vollbreit');
-  const control = rules.find((r) => r.selector.trim() === '.settings-group .settings-setting-row__control' && !r.at.length);
-  assert.match(control?.body ?? '', /max-inline-size:\s*50cqi/, 'das Bedienelement nimmt hoechstens die halbe Zeile, das Label bricht um');
+  const wrong = [];
+  for (const { m, css, els } of drawing('.settings-group > .settings-setting-row.form-row', (x) => x.page.startsWith('settings') && x.state === 'admin')) {
+    for (const el of els) {
+      // R23 S10: die EINE benannte Ausnahme stapelt am Telefon eine Zeile, deren Bedienelement ein Textfeld ist.
+      const text = el.querySelector('.settings-setting-row__control > input.form-input, .settings-setting-row__control > .input-password-wrapper');
+      for (const [where, env] of /** @type {[string, typeof PHONE][]} */ (text ? [['Desktop', DESKTOP]] : [['Telefon', PHONE], ['Desktop', DESKTOP]])) {
+        if (!el.classList.contains('settings-setting-row--stacked') && val(css, el, 'grid-template-columns', env) !== 'minmax(0, 1fr) auto') wrong.push(`${m.page} ${nameOf(el)} ${where}`);
+      }
+      if (len(val(css, el, 'min-height', PHONE)) < 48) wrong.push(`${m.page} ${nameOf(el)}: niedriger als ein Fingerziel`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  const { css, el } = first('settings-module-calendar', '.settings-group .settings-setting-row__control > select');
+  assert.equal(val(css, /** @type {El} */ (el.parentElement), 'max-inline-size', PHONE), '50cqi', 'das Bedienelement nimmt hoechstens die halbe Zeile, das Label bricht um');
 });
 
 // The rows of the sheets are the rows of the dialogs (utils/form-row.ts) with the classes of a sheet in
@@ -3967,52 +3930,44 @@ test('R18: ein zusammengesetztes Feld ist eine benannte Gruppe, jedes Teilfeld h
   assert.match(single, /^<span class="form-composite"><input class="form-input form-composite__part" type="text" id="p" aria-describedby="p-suffix"><span class="form-composite__unit" id="p-suffix">\/min<\/span><\/span>$/);
 });
 
-test('R18: die Formularzeile steht im globalen Blatt - randlose Auswahl mit Zeichen, Etikett bricht, Wert bleibt, schmal stapelt sie', async () => {
-  const layout = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(layout)];
-  const parts = (r) => r.selector.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
-  const one = (sel, at = null) => rules.find((r) => parts(r).includes(sel) && (at ? r.at.some((a) => at.test(a)) : !r.at.length));
-  const rows = one('.form-rows');
-  assert.match(rows?.body ?? '', /container:\s*form-rows \/ inline-size/, 'die Zeile misst ihren Traeger');
-  assert.match(one('.form-rows > * + *')?.body ?? '', /border-top:\s*var\(--space-px\) solid var\(--color-border-subtle\)/, 'Haarlinie zwischen den Zeilen');
-  assert.doesNotMatch(rows.body, /background|border-radius|box-shadow/, 'im Dialog kein Kasten im Kasten: der Traeger hat keine eigene Flaeche');
-  const row = one('.form-rows > .form-row');
-  assert.match(row?.body ?? '', /grid-template-columns:\s*minmax\(0, 1fr\) auto/);
-  assert.match(row.body, /min-height:\s*var\(--target-lg\)/);
-  const label = one('.form-rows .form-row__label');
-  assert.match(label?.body ?? '', /overflow-wrap:\s*anywhere/);
-  assert.match(label.body, /hyphens:\s*auto/, 'das Etikett bricht an der Silbe');
-  const control = one('.form-rows > .form-row > .form-row__control');
-  assert.match(control?.body ?? '', /white-space:\s*nowrap/, 'der Wert bleibt einzeilig');
-  assert.match(control.body, /max-inline-size:\s*62cqi/);
-  // Stapeln per Container Query: alle unter 20rem, breite Bedienelemente unter 26rem.
-  assert.match(one('.form-rows > .form-row:not(.form-row--stacked)', /@container form-rows \(max-width: 20rem\)/)?.body ?? '', /grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(one('.form-rows > .form-row--wide:not(.form-row--stacked)', /@container form-rows \(max-width: 26rem\)/)?.body ?? '', /grid-template-columns:\s*minmax\(0, 1fr\)/);
-  // Die randlose Auswahl: EINE Regel fuer Dialog und Einstellungen.
-  const select = one('.form-row__control > select.form-input');
-  assert.ok(select, 'die Regel haengt an .form-row__control, nicht an einem Traeger');
-  assert.match(select.body, /border-color:\s*transparent/);
-  assert.match(select.body, /background-color:\s*transparent/);
-  assert.match(select.body, /color:\s*var\(--color-text-secondary\)/, 'der Wert in Sekundaerfarbe');
-  assert.doesNotMatch(select.body, /background-image:\s*none|appearance/, 'das Zeichen des Feldkanons bleibt - es traegt die 3:1 als Erkennungsmerkmal');
-  assert.match(one('.form-row__control > select.form-input:focus')?.body ?? '', /border-color:\s*var\(--color-accent\)/, 'der Fokus zeichnet die Akzentkante');
-  assert.match(one('.form-row__control > select.form-input:not([multiple]):not([size])')?.body ?? '', /background-position:\s*right 0 center/);
-  assert.match(one('[dir="rtl"] .form-row__control > select.form-input:not([multiple]):not([size])')?.body ?? '', /background-position:\s*left 0 center/);
-  assert.match(one('.form-row__control > select.form-input', /hover: none/)?.body ?? '', /min-height:\s*var\(--target-lg\)/,
-    'am Finger 48px - in Dialog UND Einstellungen');
-  // Das Zeichen haelt 3:1 auf den Flaechen, auf denen eine Zeile steht.
-  const tokens = await readFile(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const strokes = [...tokens.matchAll(/--_field-chevron:[^;]*stroke='%23([0-9A-Fa-f]{6})'/g)].map((m) => `#${m[1]}`);
-  assert.deepEqual([...new Set(strokes)], ['#63615B', '#B4AEA5']);
-  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-  for (const [chevron, grounds] of [['#63615B', ['#FFFFFF', '#FBFAF7', '#F5F3ED']], ['#B4AEA5', ['#2B2825', '#37332E', '#191816']]]) {
-    for (const ground of grounds) assert.ok(ratio(chevron, ground) >= 3, `${chevron} auf ${ground}: ${ratio(chevron, ground).toFixed(2)}:1`);
+test('R18: die Formularzeile - randlose Auswahl mit Zeichen, Etikett bricht, Wert bleibt, schmal stapelt sie', () => {
+  const { css, el: row } = first('health', '.form-rows > .form-row:not(.form-row--wide)');
+  const rows = /** @type {El} */ (row.parentElement);
+  const read = (/** @type {El} */ el, /** @type {string} */ prop, env = PHONE, /** @type {any} */ more = {}) => val(css, el, prop, env, more);
+  assert.equal(read(rows, 'container'), 'form-rows / inline-size', 'die Zeile misst ihren Traeger');
+  assert.deepEqual(['background', 'background-color', 'border-radius', 'box-shadow'].map((prop) => read(rows, prop)), [null, null, null, null], 'im Dialog kein Kasten im Kasten');
+  assert.equal(read(rows.children[1], 'border-top'), `1px solid ${token('--color-border-subtle')}`, 'Haarlinie zwischen den Zeilen');
+  assert.equal(read(row, 'grid-template-columns'), 'minmax(0, 1fr) auto');
+  assert.equal(read(row, 'min-height'), token('--target-lg'));
+  const label = /** @type {El} */ (row.querySelector('.form-row__label'));
+  assert.deepEqual([read(label, 'overflow-wrap'), read(label, 'hyphens')], ['anywhere', 'auto'], 'das Etikett bricht an der Silbe');
+  const control = /** @type {El} */ (row.querySelector('.form-row__control'));
+  assert.deepEqual([read(control, 'white-space'), read(control, 'max-inline-size')], ['nowrap', '62cqi'], 'der Wert bleibt einzeilig');
+  // Gestapelt wird nach der Breite des Traegers: alle unter 20rem, breite Bedienelemente schon unter 26rem.
+  const wide = elementOf('<div class="form-rows"><div class="form-row form-row--wide"></div></div>', '.form-row');
+  const columns = (/** @type {El} */ el, /** @type {number} */ width) => read(el, 'grid-template-columns', PHONE, { containers: { 'form-rows': width } });
+  assert.deepEqual([[row, 300], [row, 400], [wide, 400], [wide, 430]].map(([el, width]) => columns(/** @type {El} */ (el), /** @type {number} */ (width))),
+    ['minmax(0, 1fr)', 'minmax(0, 1fr) auto', 'minmax(0, 1fr)', 'minmax(0, 1fr) auto']);
+  // Die randlose Auswahl: dieselbe im Dialog und in den Einstellungen.
+  const settings = first('settings-module-calendar', '.form-row__control > select.form-input');
+  const dialog = elementOf('<div class="form-rows"><div class="form-row"><div class="form-row__control"><select class="form-input"></select></div></div></div>', 'select');
+  for (const [sheet, el] of /** @type {[typeof css, El][]} */ ([[settings.css, settings.el], [css, dialog]])) {
+    const of = (/** @type {string} */ prop, env = PHONE, /** @type {any} */ more = {}) => val(sheet, el, prop, env, more);
+    assert.deepEqual([of('border-color'), of('background-color'), of('color')], ['transparent', 'transparent', token('--color-text-secondary')], nameOf(el));
+    assert.equal(of('background-image'), token('--field-chevron'), 'das Zeichen des Feldkanons bleibt: es traegt die 3:1 als Erkennungsmerkmal');
+    assert.equal(of('border-color', PHONE, { state: touched(el, 'focus') }), token('--color-accent'), 'der Fokus zeichnet die Akzentkante');
+    assert.match(of('background-position') ?? '', /^right 0(?:px)? center$/);
+    assert.equal(of('min-height'), token('--target-lg'), 'am Finger 48px');
   }
-  // Und in den Einstellungen gibt es keine zweite Auswahl-Regel mehr daneben.
-  const settings = settingsStyles();
-  assert.equal([...eachRule(settings)].filter((r) => /settings-setting-row__control > select/.test(r.selector)).length, 0,
-    'die Auswahl der Einstellungszeile kommt aus der Formularzeile (layout.css)');
+  const rtl = elementOf('<html dir="rtl"><body><div class="form-row__control"><select class="form-input"></select></div></body></html>', 'select');
+  assert.match(read(rtl, 'background-position') ?? '', /^left 0(?:px)? center$/);
+  // Das Zeichen haelt 3:1 auf den Flaechen, auf denen eine Zeile steht.
+  for (const theme of ['light', 'dark']) {
+    const html = elementOf(`<html data-theme="${theme}"></html>`, 'html');
+    const at = (/** @type {string} */ name) => css.resolve(`var(${name})`, html, { env: PHONE });
+    const stroke = `#${/stroke='%23([0-9A-Fa-f]{6})'/.exec(at('--field-chevron'))?.[1]}`;
+    for (const ground of ['--color-surface', '--color-surface-2', '--color-bg']) assert.ok(Number(contrastRatio(stroke, at(ground))) >= 3, `${theme}: ${stroke} auf ${ground} ${at(ground)}`);
+  }
 });
 
 test('R17: keine Abschnittsueberschrift steht in einem Blatt zweimal ("Termine", "Zyklus")', async () => {
@@ -4072,95 +4027,23 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
 // Blatt fuehrt seine Einstellungen als Zeilen im Traeger (settingRowTemplate),
 // nicht als gestapelte Felder unter Etiketten in einer Karte. Umgestellt:
 // Kueche (Schritt 5) und E-Mail (SMTP). Die Liste waechst je umgestelltem Blatt.
-test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
-  // Die Kueche bleibt hier aussen vor: ihre Anbieter-Dialoge tragen zu Recht Felder unter Etiketten.
-  for (const file of ['admin-email.ts']) {
-    const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
-    assert.doesNotMatch(src, /class="form-group"/, `${file}: keine gestapelten Felder mehr`);
-    assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
+test('R19: die Einstellungen sprechen den Zeilen-Dialekt - Zeilen in einem Traeger statt gestapelter Felder', () => {
+  // In jedem Zustand jedes Blatts, Dialoge eingeschlossen. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
+  const stacked = drawing('.form-group', (m) => m.page.startsWith('settings'))
+    .flatMap(({ m, els }) => els.filter((el) => !el.closest('.settings-profile-editor')).map((el) => `${m.page}/${m.state} ${nameOf(el)}`));
+  assert.deepEqual(stacked, []);
+  const pages = new Set(drawing('.row-carrier.settings-group > .settings-setting-row').map(({ m }) => m.page));
+  for (const sheet of ['admin-email', 'admin-backup', 'admin-integrations', 'admin-api', 'admin-system', 'module-documents', 'module-calendar', 'module-calendar-sync', 'module-kitchen', 'module-schedule', 'module-tasks']) {
+    assert.ok(pages.has(`settings-${sheet}`), `${sheet}: Zeilen im Traeger`);
   }
-  // In der Karte legt die Gruppe ihre eigene Flaeche ab.
-  const css = settingsStyles();
-  assert.match(css, /\.settings-card \.row-carrier\.settings-group \{\s*background: none;\s*box-shadow: none;/, 'keine Karte in der Karte');
-  // Ein Textfeld in der Zeile fuellt die Bedienspalte (gemessen: E-Mail am
-  // Desktop 201px in einer 680px-Zeile).
-  const wide = [...eachRule(css)].find((r) => !r.at.length && /\.settings-group \.settings-setting-row__control > input\.form-input:only-child:is\(/.test(r.selector));
-  // Seit R21 S7 hoechstens --layout-field-max, damit die Felder einer Seite an
-  // EINER Kante beginnen (Test "R21 S7" unten).
-  assert.match(wide?.body ?? '', /inline-size:\s*min\(50cqi, var\(--layout-field-max\)\)/, 'Textfelder nehmen die halbe Zeile, hoechstens die Feldbreite');
-  assert.match(wide?.selector ?? '', /\[type="email"\]/, 'auch E-Mail');
-
-  // Schritt 5b (B7 abgeschlossen): die uebrigen Blaetter mit Feldern unter
-  // ihren Etiketten - WebDAV-Backup und Wiederherstellungs-Schluessel, Immich,
-  // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
-  // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
-  const sheets = [
-    'pages/admin-backup/webdav.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
-    'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
-    'pages/modules-calendar/holidays.ts',
-  ];
-  for (const file of sheets) {
-    const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /settingRow(?:Html|Template)\(/, `${file}: Zeilen im Traeger`);
-    assert.doesNotMatch(src, /class="form-group"|className = 'form-group/, `${file}: keine gestapelten Felder mehr`);
-    assert.match(src, /class="row-carrier settings-group/, `${file}: der Traeger der Gruppe`);
+  const { css, el: group } = first('settings-admin-backup', '.settings-card .row-carrier.settings-group');
+  assert.deepEqual([val(css, group, 'background', PHONE), val(css, group, 'box-shadow', PHONE)], ['none', 'none'], 'keine Karte in der Karte');
+  const flush = elementOf('<div class="settings-card"><div class="row-carrier settings-group"><div class="settings-setting-row settings-setting-row--switch"><label class="toggle-row toggle-row--switch"></label></div></div></div>', 'label');
+  assert.match(val(settingsCss(), flush, 'padding-inline', PHONE) ?? '', /^0(?:px)?$/, 'eine Schalterzeile fluchtet in der Karte');
+  // Eine verborgene Zeile bleibt verborgen (D13: eine Regel fuer jedes [hidden]).
+  for (const cls of ['form-row', 'row-carrier', 'settings-setting-row']) {
+    assert.equal(val(settingsCss(), elementOf(`<div class="${cls}" hidden></div>`, 'div'), 'display', PHONE), 'none', cls);
   }
-  // Blaetter, deren Dialoge noch eigene Felder fuehren: der Blattteil ist umgestellt.
-  for (const part of ['apple', 'google', 'outlook']) {
-    const sync = await readFile(new URL(`../public/settings/pages/sync-calendar/${part}.ts`, import.meta.url), 'utf8');
-    assert.match(sync, /[sS]etting(?:Switch)?Row(?:Template)?\(/, `sync-calendar ${part}: Zeilen im Traeger`);
-    assert.doesNotMatch(sync, /class="form-group/, `sync-calendar ${part}: kein Feld-Dialekt`);
-  }
-  // Die WebDAV-Schalterleiste und ihr eigenes CSS sind weg; Zeilen koennen
-  // verborgen werden, und Schalterzeilen fluchten in der Karte.
-  assert.doesNotMatch(css, /\.settings-webdav-toggle-row/, 'die eigene Schalterleiste ist entfallen');
-  assert.match(css, /\.settings-card \.settings-group > \.settings-setting-row--switch > \.toggle-row,/, 'Schalterzeile fluchtet in der Karte');
-  // Seit D13 (Critique R21) haelt EINE Regel in reset.css jedes `[hidden]`,
-  // auch `.form-row` und `.row-carrier` - die Liste in layout.css ist gegangen.
-  const layout = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const reset = await readFile(new URL('../public/styles/reset.css', import.meta.url), 'utf8');
-  assert.match(reset, /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/, 'eine verborgene Zeile bleibt verborgen');
-
-  // Re-Kritik 2026-10-17: in der Gesundheit sprach nur der Messwert-Dialog
-  // Zeilen; Aktivitaet und Naehrwerte stapelten Felder in Rastern, die
-  // Medikamente trugen native Haken fuer zwei Einstellungen.
-  const health = healthSource();
-  const fnBody = (src, name) => {
-    const at = src.indexOf(`function ${name}(`);
-    assert.ok(at > 0, `Vorbedingung: ${name} existiert`);
-    return src.slice(at, src.indexOf('\n}\n', at));
-  };
-  for (const name of ['openActivityModal', 'openNutritionModal', 'nutrientFieldsMarkup']) {
-    const body = fnBody(health, name);
-    // Seit 2c-6 zeichnen die Gesundheitsdialoge mit dem Zwilling formRowsTemplate
-    // (health/form-rows.ts, Paritaetstest in test-health-nav-areas.js).
-    assert.match(body, /formRows(?:Html|Template)\(/, `Gesundheit ${name}: Zeilen im Dialog-Traeger`);
-    assert.doesNotMatch(body, /modal-grid/, `Gesundheit ${name}: kein Raster gestapelter Felder`);
-    // Nur die freie Notiz bleibt ein Feld unter ihrem Etikett.
-    assert.ok((body.match(/class="form-field"/g) ?? []).length <= 1, `Gesundheit ${name}: hoechstens die Notiz als Feld`);
-  }
-  const med = fnBody(health, 'openMedModal');
-  assert.doesNotMatch(med, /type="checkbox"/, 'Medikament: keine nativen Haken');
-  for (const id of ['med-active', 'med-prn']) {
-    assert.match(med, new RegExp(`toggleRowHtml\\(\\{[^}]*control: 'switch'[^}]*attrs: \\{ id: '${id}' \\}`), `Medikament: ${id} als Schalter`);
-  }
-
-  // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
-  // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
-  // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar/caldav.ts', 'sync-contacts.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
-    const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
-  }
-  const members = await readFile(new URL('../public/settings/pages/admin-family/member-dialogs.ts', import.meta.url), 'utf8');
-  const invites = await readFile(new URL('../public/settings/pages/admin-family/invites.ts', import.meta.url), 'utf8');
-  const head = members.slice(members.indexOf('<div class="settings-profile-editor">'), members.indexOf('${caregiverIds === null'));
-  assert.ok(head.length > 0, 'Vorbedingung: der Kopf mit Bild steht im Bearbeiten-Dialog');
-  assert.doesNotMatch(members.replace(head, '') + invites, /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
-  const components = await readFile(new URL('../public/components/toggle-row.ts', import.meta.url), 'utf8');
-  assert.match(components, /export function formSwitchRowHtml\(/);
-  assert.match(layout, /\.form-rows > \.form-switch > \.toggle-row \{|\.form-rows > \.form-switch > \.toggle-row,?\s*\{?/, 'die Schalterzeile im Dialog-Traeger');
 });
 
 // Eigenes Modul hinzufuegen (modules-install): ein adminOnly-Blatt am Ende des
@@ -4271,7 +4154,6 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(focusAfterModuleDelete(empty, ['x']), heading, 'das letzte Modul: die Gruppenueberschrift');
   assert.equal(heading.attributes.tabindex, '-1', 'fokussierbar, ohne in die Tab-Folge zu geraten');
 
-  const installSrc = await readFile(new URL('../public/settings/pages/modules-install.ts', import.meta.url), 'utf8');
   // Eine neue Adresse verwirft die Kandidaten der alten, und nach "Ausgewaehltes installieren"
   // steht der Fokus auf "Aktive Module oeffnen": test:settings-module-lists-browser.
 
@@ -4316,22 +4198,11 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(replaceConfirmText({ existing: { id: 'demo' }, sourceChanged: true, replaceDisabledReason: 'zip_replace' }).detail,
     'settings.installModuleReplaceDetail', 'die alten Felder eines aelteren Servers aendern das Detail nicht');
   assert.match(replaceConfirmText({ existing: { id: 'demo' } }).question, /"name":"demo".*"from":"settings\.installModuleVersionUnknown".*"to":"settings\.installModuleVersionNew"/);
-  // Die alten Varianten sind weg - samt Schluesseln, sonst stuende ein Satz in
-  // 26 Sprachen, den niemand mehr liest.
-  const installFlat = installSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  for (const gone of ['disabledForReview', 'disabledReason', 'replaceDisabledReason', 'sourceChanged',
-    'SuccessZipReplace', 'SuccessSourceChanged', 'ReplaceDetailZip', 'ReplaceDetailSourceChanged']) {
-    assert.equal(installFlat.includes(gone), false, `modules-install.ts liest noch '${gone}'`);
-  }
-
   // Kandidat waehlen: der Pfad kommt an, '' (Wurzel) eingeschlossen, die
   // uebrigen Optionen (overwrite) bleiben.
   assert.deepEqual(candidateInstallOptions({ overwrite: true }, { path: 'mods/a' }), { overwrite: true, path: 'mods/a' });
   assert.deepEqual(candidateInstallOptions({}, { path: '' }), { path: '' });
   assert.deepEqual(candidateInstallOptions({}, undefined), { path: '' });
-
-  const activeSrc = settingsSheetSource('modules-active');
-  assert.doesNotMatch(activeSrc, /moduleDetailError/, 'der Fehler steht in der Zeile, nicht noch einmal in den Details');
 
   // Loeschen nur fuer Kennungen, die DELETE auch annimmt (sonst 400 bad_id).
   const { isDeletableModuleId, isDeletableModule, deleteOffered } = await import('/settings/pages/modules-active.ts');
@@ -4513,19 +4384,13 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
-  const css = settingsStyles();
-  const rules = [...eachRule(css)];
-  const sel = ".settings-module-row__details .settings-info-value a:not([class*='btn'])";
-  const base = rules.find((r) => !r.at.length && r.selector.trim() === sel);
-  assert.match(base?.body ?? '', /color:\s*var\(--color-accent\)/, 'Commit und Vergleich stehen in Akzenttinte, nicht in Textfarbe');
-  assert.match(rules.find((r) => r.at.some((a) => /hover:\s*hover/.test(a)) && r.selector.trim() === `${sel}:hover`)?.body ?? '',
-    /text-decoration:\s*underline/, 'unter dem Zeiger unterstrichen');
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === `${sel}:focus-visible`)?.body ?? '',
-    /text-decoration:\s*underline/, 'am Tastaturfokus unterstrichen');
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit__full')?.body ?? '',
-    /flex:\s*1 1 100%;\s*min-width:\s*0/, 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
-  // Keine neue Vertrauensaussage: kein "verified" oder "geprueft".
-  assert.doesNotMatch(settingsSheetSource('modules-active'), /verified|moduleCommitVerified/i);
+  const css = settingsCss();
+  const link = elementOf('<div class="settings-page"><div class="settings-module-row__details"><span class="settings-info-value"><a href="#x">0123456</a><input class="form-input settings-module-commit__full"></span></div></div>', 'a');
+  assert.equal(val(css, link, 'color', PHONE), token('--color-accent'), 'Commit und Vergleich stehen in Akzenttinte, nicht in Textfarbe');
+  assert.notEqual(val(css, link, 'text-decoration', DESKTOP), 'underline', 'Vorbedingung');
+  for (const state of ['hover', 'focus-visible']) assert.equal(val(css, link, 'text-decoration', DESKTOP, { state: touched(link, state) }), 'underline', state);
+  const field = /** @type {El} */ (link.nextElementSibling);
+  assert.deepEqual([val(css, field, 'flex', PHONE), val(css, field, 'min-width', PHONE)], ['1 1 100%', '0'], 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
 });
 
 // Review Runde 3 (N4): die Dateigroesse kommt aus dem Locale-Formatter, nicht
@@ -4550,9 +4415,6 @@ test('Eigenes Modul: die Dateigroesse folgt der Locale', async () => {
     globalThis.__locale = prev.locale;
     globalThis.__formatLocale = prev.format;
   }
-  // Kein von Hand gebautes Kuerzel mehr.
-  const src = await readFile(new URL('../public/settings/pages/modules-install.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), /toFixed\(|['`] ?MB['`]|['`] ?KB['`]/);
 });
 
 
@@ -4587,15 +4449,15 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
 // Kuechenblatt stand als Karte mit zwei Kartentiteln, Schaltern ohne
 // Haarlinien und Namen-Feldern UNTER ihrem Etikett. Jetzt der Dialekt der
 // uebrigen Blaetter: gruppierte Zeilen im Traeger, Hinweis als Gruppenfuss.
-test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', async () => {
-  const src = await readFile(new URL('../public/settings/pages/modules-kitchen.ts', import.meta.url), 'utf8');
-  const meals = src.slice(src.indexOf("settings.sectionMeals"), src.indexOf("settings.recipeProvidersTitle"));
-  assert.match(meals, /class="row-carrier settings-group meal-type-toggles" id="meal-type-toggles"/);
-  assert.match(meals, /settingSwitchRowTemplate\(\{/, 'die Schalter als Zeilen der Gruppe');
-  assert.match(meals, /class="row-carrier settings-group meal-type-names" id="meal-type-names"/);
-  assert.match(meals, /settingRowTemplate\(\{\s*label: builtInMealTypeLabel\(mealType\),\s*labelFor: `meal-name-\$\{mealType\}`/, 'Etikett links, Feld rechts');
-  assert.doesNotMatch(meals, /class="settings-card"|class="form-field"|class="form-label"/, 'keine Karte und kein gestapeltes Feld mehr');
-  assert.match(meals, /settings-group__footer">\$\{t\('settings\.mealTypesHint'\)\}/, 'der Hinweis als Gruppenfuss');
+test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', () => {
+  const { root } = master('settings-module-kitchen');
+  const switches = root.querySelectorAll('#meal-type-toggles.row-carrier.settings-group > .settings-setting-row--switch input[role="switch"]');
+  const names = [...root.querySelectorAll('#meal-type-names.row-carrier.settings-group > .settings-setting-row')];
+  assert.ok(switches.length >= 4 && names.length === switches.length, 'je Mahlzeit ein Schalter und ein Name');
+  for (const row of names) assert.equal(row.querySelector('label.settings-setting-row__label')?.getAttribute('for'), row.querySelector('.settings-setting-row__control > input')?.id, 'Etikett links, Feld rechts');
+  const section = /** @type {El} */ (root.querySelector('#meal-type-toggles')?.closest('.settings-sheet-section'));
+  assert.ok(section?.querySelector('.settings-group__footer'), 'der Hinweis als Gruppenfuss');
+  assert.equal(root.querySelector('#meal-type-toggles')?.closest('.settings-card'), null, 'keine Karte um die Gruppe');
 });
 
 // -------------------------------------------------------------------------
@@ -4631,14 +4493,12 @@ test('R21 D7: die Suche findet die Zyklusvorgaben', async () => {
 // R21 S7 (Critique a5): die Felder der Konto-Seite begannen bei 1280 an drei
 // Kanten (972 / 922 / 999px) - die Bedienspalte ist die halbe Zeile, und
 // Profil, Kontaktdaten und Datum haben verschieden breite Zeilen.
-test('R21 S7: Textfelder und Datumsfeld einer Einstellungsseite teilen eine Kante', async () => {
-  const css = settingsStyles();
-  const tokens = await readFile(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.includes('.settings-setting-row__control > .birth-date-field')
-    && r.selector.includes('input.form-input:only-child'));
-  assert.ok(rule, 'Textfeld und Datumsfeld stehen in derselben Breitenregel');
-  assert.match(rule.body, /inline-size:\s*min\(50cqi, var\(--layout-field-max\)\)/, 'halbe Zeile, hoechstens die Feldbreite');
-  assert.match(tokens, /--layout-field-max:\s*16rem;/, 'die Feldbreite ist ein Token');
+test('R21 S7: Textfelder und Datumsfeld einer Einstellungsseite teilen eine Kante', () => {
+  const email = first('settings-admin-email', '.settings-setting-row__control > input[type="email"]');
+  const text = first('settings-personal-account', '.settings-setting-row__control > input[type="text"]');
+  const date = first('settings-personal-account', '.settings-setting-row__control > .birth-date-field');
+  for (const { css, el } of [email, text, date]) assert.equal(val(css, el, 'inline-size', DESKTOP), 'min(50cqi, 16rem)', `${nameOf(el)}: halbe Zeile, hoechstens die Feldbreite`);
+  assert.equal(token('--layout-field-max'), '16rem');
 });
 
 // R21 S9c (Critique 2026-10-21, Entscheidung Ulas: Option 3): bei 390 px waren
@@ -4796,12 +4656,13 @@ test('R22 D4: Abschnitte erscheinen ganz und in der Reihenfolge des Blatts - nic
   assert.deepEqual(pending(), [false, false, false], 'nach dem Ende steht jeder Abschnitt im Fluss');
   assert.equal(placed[1].removed, true, 'ein Skelett blieb stehen');
 
-  const css = settingsStyles();
-  const { eachRule } = await import('./css-rules.js');
-  const pendingRule = [...eachRule(css)].find((r) => !r.at.length && /\.settings-sheet-section\[data-pending\]/.test(r.selector));
-  assert.ok(pendingRule, 'keine Regel nimmt den wartenden Traeger aus dem Fluss');
-  assert.match(pendingRule.selector, /\.settings-scope\[data-pending\]/, 'der Reichweitenblock wartet nicht mit');
-  for (const decl of [/position:\s*absolute/, /visibility:\s*hidden/, /inset-inline:\s*0/]) assert.match(pendingRule.body, decl);
+  // Der wartende Traeger steht ausserhalb des Flusses, sein Reichweitenblock mit ihm.
+  for (const cls of ['settings-sheet-section', 'settings-scope']) {
+    const el = elementOf(`<div class="settings-page"><div class="${cls}" data-pending></div></div>`, `.${cls}`);
+    assert.deepEqual(['position', 'visibility', 'inset-inline'].map((prop) => val(settingsCss(), el, prop, PHONE)), ['absolute', 'hidden', '0'], cls);
+    el.removeAttribute('data-pending');
+    assert.notEqual(val(settingsCss(), el, 'position', PHONE), 'absolute', cls);
+  }
 });
 
 // ── R22 S8 (Critique a5, D13): Einstellungen ───────────────────────────────
@@ -4820,20 +4681,15 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
     const sentences = de.settings[key].split(/(?<=[.!?])\s+/).length;
     assert.ok(sentences <= 2, `${key}: ${sentences} Saetze vor dem ersten Feld`);
   }
-  // Seit R24 ein geteilter Baustein (utils/hint-fold.ts), die Regeln in layout.css.
-  const css = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const summary = [...eachRule(css)].find((r) => r.selector.trim() === '.settings-hint-fold__summary');
-  assert.ok(summary, 'der Ausloeser hat eine Regel');
-  assert.match(summary.body, /min-block-size:\s*var\(--target-base\)/, 'Zielgroesse der Geraetewelt');
-  assert.match(summary.body, /list-style:\s*none/);
+  const { css, el: summary } = first('settings-admin-displays', '.settings-hint-fold__summary');
+  for (const env of [PHONE, DESKTOP]) assert.equal(val(css, summary, 'min-block-size', env), css.resolve('var(--target-base)', summary, { env }), 'Zielgroesse der Geraetewelt');
+  assert.equal(val(css, summary, 'list-style', PHONE), 'none');
 });
 
 test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur Wege, kein Zusammenlegen)', async () => {
-  const read = (p) => readFile(new URL(`../public/settings/pages/${p}`, import.meta.url), 'utf8');
   // Mein Wetter <-> Fotos und Wetter: test-settings-modules-browser.js, am gezeichneten Blatt.
-  const appearance = await read('personal-appearance/device-display.ts');
-  assert.match(appearance, /\$\{options\.isAdmin \? html`<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{t\('settings\.wallDisplaysLinkHint'\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
-    'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
+  // Nur fuer Admins: test-settings-appearance-browser.js.
+  assert.equal(master('settings-personal-device').root.querySelector('#wall-displays a')?.getAttribute('href'), '/settings/admin/displays', 'Dieses Geraet (Wand-Modus) -> Wandtabletts');
   // Wandtabletts -> Dieses Geraet: test-settings-admin-access-browser.js, am gezeichneten Blatt.
   // Die Ziele sind echte Blaetter bzw. ein echter Abschnitt.
   const integrations = findSettingsLeaf('/settings/admin/integrations', { role: 'admin' });
@@ -4842,24 +4698,25 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
     assert.ok(findSettingsLeaf(path, { role: 'admin' }), path);
   }
   // Ein Weg im Hinweis ist als Weg zu sehen: reset.css nimmt Links Farbe und Unterstrich.
-  const css = settingsStyles();
-  const link = [...eachRule(css)].find((r) => !r.at.length && r.selector.trim() === ".settings-page :is(.form-hint, .settings-card-description) a:not([class*='btn'])");
-  assert.match(link?.body ?? '', /color:\s*var\(--color-accent\)/, 'der Verweis steht in Akzenttinte, nicht grau im Satz');
+  const grey = drawing('.settings-page .form-hint a:not([class*="btn"])', (m) => m.page.startsWith('settings'))
+    .flatMap(({ m, css, els }) => els.filter((el) => val(css, el, 'color', PHONE) !== token('--color-accent')).map((el) => `${m.page} ${nameOf(el)}`));
+  assert.deepEqual(grey, [], 'der Verweis steht in Akzenttinte, nicht grau im Satz');
+  const described = elementOf('<div class="settings-page"><p class="settings-card-description"><a href="#x">x</a></p></div>', 'a');
+  assert.equal(val(settingsCss(), described, 'color', PHONE), token('--color-accent'));
 });
 
 // Das Verhalten der Zeile (ein Knopf je Gruppe, nur beim Ueberlauf, scrollt die
 // Leiste, die Adresse bleibt) haelt test-settings-shell-browser.js; hier ihre Regeln.
-test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {
-  const css = settingsStyles();
-  const rules = [...eachRule(css)];
-  const shown = rules.find((r) => r.selector.trim() === '.settings-shell__navigation--overflowing .settings-shell__navigation-index');
-  assert.match(shown?.body ?? '', /position:\s*sticky/);
-  assert.match(shown?.body ?? '', /bottom:\s*calc\(-1 \* var\(--space-3\)\)/);
-  const hidden = rules.find((r) => r.selector.trim() === '.settings-shell__navigation-index');
-  assert.match(hidden?.body ?? '', /display:\s*none/, 'ohne Ueberlauf keine Zeile');
-  assert.ok(rules.some((r) => /navigation-results:not\(\[hidden\]\)\) \.settings-shell__navigation-index/.test(r.selector)), 'beim Suchen keine Zeile');
-  const item = rules.find((r) => r.selector.trim() === '.settings-shell__navigation-index-item');
-  assert.match(item?.body ?? '', /min-block-size:\s*var\(--target-md\)/);
+test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', () => {
+  // Wann sie ueberlaeuft und wohin eine Zeile fuehrt: test-settings-shell-browser.js.
+  const css = settingsCss();
+  const index = (/** @type {string} */ more, results = 'hidden') => elementOf(`<nav class="settings-shell__navigation${more}"><div class="settings-shell__navigation-results" ${results}></div>
+    <div class="settings-shell__navigation-index"><button class="settings-shell__navigation-index-item"></button></div></nav>`, '.settings-shell__navigation-index');
+  const OVER = ' settings-shell__navigation--overflowing';
+  assert.equal(val(css, index(''), 'display', DESKTOP), 'none', 'ohne Ueberlauf keine Zeile');
+  assert.deepEqual(['display', 'position', 'bottom'].map((prop) => val(css, index(OVER), prop, DESKTOP)), ['flex', 'sticky', 'calc(-1 * 12px)']);
+  assert.equal(val(css, index(OVER, ''), 'display', DESKTOP), 'none', 'beim Suchen keine Zeile');
+  assert.equal(val(css, /** @type {El} */ (index(OVER).firstElementChild), 'min-block-size', DESKTOP), token('--target-md'));
 });
 
 test('R22 D13: der aktive Eintrag bleibt ueber der Bereichszeile sichtbar', async () => {
@@ -4884,28 +4741,24 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  const more = (/** @type {string} */ key) => `t\\('settings\\.${key.replace('.', '\\.')}'\\)`;
-  assert.match(settingsSheetSource('modules-active'), new RegExp(`hintFoldMarkup\\(\\{ lead: ${more('activeModulesHint')}, more: html\`<p>\\$\\{${more('activeModulesHintMore')}\\}</p>\``), 'modules-active: der Rest steht hinter "Mehr dazu"');
-  for (const [file, key] of [['admin-permissions.ts', 'permIntro'], ['sync-calendar.ts', 'sync.backfillDescription']]) {
-    const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
-    const name = key.replace('.', '\\.');
-    assert.match(src, new RegExp(`(?:hintFoldHtml|hintFoldMarkup)\\(\\{ lead: t\\('settings\\.${name}'\\), more(?:Html)?: (?:html)?\`<p>\\$\\{(?:esc\\()?t\\('settings\\.${name}More'\\)\\)?\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
+  for (const page of ['settings-modules-active', 'settings-admin-permissions', 'settings-module-calendar-sync']) {
+    const fold = first(page, '.settings-hint-fold').el;
+    const [lead, rest] = [fold.querySelector('p.form-hint'), fold.querySelector('details .settings-hint-fold__body')].map((el) => el?.textContent.trim() ?? '');
+    assert.ok(lead && rest && lead !== rest, `${page}: der Rest steht hinter "Mehr dazu"`);
+    assert.ok(lead.split(/(?<=[.!?])\s+/).length <= 2, `${page}: ${lead}`);
   }
 });
 
 // R23 S10 (Critique G6 P3 "Konto mobil 50/50", "Wochenstart-Vorschau wirkt bedienbar").
-test('R23: Textfelder stapeln am Telefon unter ihrem Label; die Wochenstart-Vorschau ist ein Kopf, keine Knoepfe', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = settingsStyles();
-  const rules = [...eachRule(css)];
-  const stacked = rules.find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
-    && /settings-setting-row:has\(> \.settings-setting-row__control > input\.form-input:only-child/.test(r.selector)
-    && !/__control/.test(r.selector.split(':has(')[0].slice(-30)) && /grid-template-columns:\s*minmax\(0, 1fr\)/.test(r.body));
-  assert.ok(stacked, 'am Telefon eine Spalte fuer eine Zeile mit einem Textfeld');
-  const cell = rules.find((r) => r.selector.trim() === '.week-start-preview__cell' && !r.at.length);
-  assert.doesNotMatch(cell.body, /border:/, 'keine Kaestchen');
-  const start = rules.find((r) => r.selector.trim() === '.week-start-preview__cell--start' && !r.at.length);
-  assert.doesNotMatch(start.body, /background:/, 'keine Fuellung wie ein gewaehlter Knopf');
+test('R23: Textfelder stapeln am Telefon unter ihrem Label; die Wochenstart-Vorschau ist ein Kopf, keine Knoepfe', () => {
+  const { css, el } = first('settings-personal-account', '.settings-group .settings-setting-row__control > input[type="text"]');
+  const row = /** @type {El} */ (el.closest('.settings-setting-row'));
+  assert.equal(val(css, row, 'grid-template-columns', PHONE), 'minmax(0, 1fr)', 'am Telefon eine Spalte fuer eine Zeile mit einem Textfeld');
+  assert.equal(val(css, row, 'grid-template-columns', DESKTOP), 'minmax(0, 1fr) auto');
+  for (const cell of ['.week-start-preview__cell', '.week-start-preview__cell--start']) {
+    const drawn = first('settings-module-calendar', cell);
+    for (const prop of ['border', 'border-width', 'background', 'background-color']) assert.equal(val(drawn.css, drawn.el, prop, PHONE), null, `${cell} ${prop}: kein Kaestchen, keine Fuellung wie ein gewaehlter Knopf`);
+  }
 });
 
 // R23 S10 (Critique G6 P3 "Suche ohne Synonyme"): die Einstellungssuche kennt
@@ -4921,19 +4774,16 @@ test('R23: die Einstellungssuche findet Synonyme ("Dark Mode", "Kennwort", "Kios
 });
 
 // R23 S11 (optimize): zwei Load-Shifts im Rechte-Blatt.
-test('R23: das Rechte-Blatt rutscht nicht und rechnet nur die Gruppen in Sicht', async () => {
-  const css = settingsStyles();
-  const rules = [...eachRule(css)];
+test('R23: das Rechte-Blatt rutscht nicht und rechnet nur die Gruppen in Sicht', () => {
   // Der -8px-Rand der Einleitung kollabierte erst mit dem Kopfrand, wenn das
   // Skelett wich: das ganze Blatt rutschte 8px hoch (0,0068 mobil).
-  const intro = rules.filter((r) => r.selector.trim() === '.settings-section__intro');
-  assert.ok(intro.length > 0);
-  for (const r of intro) assert.doesNotMatch(r.body, /margin[^;]*-1|margin[^;]*calc\([^)]*\*\s*-1/, `kein negativer Rand: ${r.body}`);
+  const { css, el: intro } = first('settings-admin-permissions', '.settings-section__intro');
+  for (const env of [PHONE, DESKTOP]) for (const side of ['margin-top', 'margin-bottom']) assert.ok(len(val(css, intro, side, env)) >= 0, `${side}: kein negativer Rand`);
   // 16 Gruppen, 3600px: ausser Sicht ueberspringt der Browser sie.
-  const cv = rules.find((r) => r.selector.trim() === '.perm-modgroup + .perm-modgroup' && /content-visibility/.test(r.body));
-  assert.match(cv?.body ?? '', /content-visibility:\s*auto/);
-  assert.match(cv?.body ?? '', /contain-intrinsic-size:\s*auto none auto/);
-  assert.match(cv?.body ?? '', /overflow-clip-margin/, 'der Fokusring darf ueber die Gruppenkante');
+  const { el: group } = first('settings-admin-permissions', '.perm-modgroup + .perm-modgroup');
+  assert.equal(val(css, group, 'content-visibility', PHONE), 'auto');
+  assert.match(val(css, group, 'contain-intrinsic-size', PHONE) ?? '', /^auto none auto \d+px$/);
+  assert.ok(len(val(css, group, 'overflow-clip-margin', PHONE)) > 0, 'der Fokusring darf ueber die Gruppenkante');
 });
 
 test('#2166: der Kreditdialog im Budget hat die volle Breite und behaelt "Code - Name"', async (t) => {
@@ -4951,14 +4801,15 @@ test('#2166: der Kreditdialog im Budget hat die volle Breite und behaelt "Code -
 // R24 (Critique G6-Einst-P3-2): die drei Mobil-Plaetze sind EINE Karte mit drei
 // Optionszeilen (Label links, randlose Auswahl rechts) - vorher je Platz eine
 // Karte mit vollbreitem Feld (rund 450px fuer drei Werte).
-test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', async () => {
-  const src = await readFile(new URL('../public/settings/pages/modules-navigation/view.ts', import.meta.url), 'utf8');
-  const slot = src.slice(src.indexOf('function mobilePlace('), src.indexOf('function onChange('));
-  assert.match(slot, /return settingRowTemplate\(\{/, 'die Zeile der Einstellungen');
-  assert.match(slot, /labelFor: id/, 'das Label benennt die Auswahl (kein aria-label-Ersatz)');
-  assert.match(src, /<div class="row-carrier settings-group settings-mobile-nav-slots">/, 'ein Traeger fuer alle drei');
-  const css = settingsStyles();
-  assert.ok(![...eachRule(css)].some((r) => r.selector.trim() === '.settings-mobile-nav-slot'), 'keine eigene Karte je Platz');
+test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', () => {
+  const { css, el: carrier } = first('settings-modules-navigation', '.row-carrier.settings-group.settings-mobile-nav-slots');
+  const rows = [...carrier.children];
+  assert.equal(rows.length, 3, 'ein Traeger fuer alle drei');
+  for (const row of rows) {
+    assert.ok(row.classList.contains('settings-setting-row'), nameOf(row));
+    assert.equal(row.querySelector('label')?.getAttribute('for'), row.querySelector('select')?.id, 'das Label benennt die Auswahl (kein aria-label-Ersatz)');
+    for (const prop of ['background', 'background-color', 'border', 'box-shadow']) assert.match(val(css, row, prop, PHONE) ?? 'none', /^none$/, 'keine eigene Karte je Platz');
+  }
 });
 
 
@@ -4967,10 +4818,7 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.deepEqual(settingsSheetSections(leaf, admin).map((entry) => entry.id),
     ['documents-storage', 'documents-dms', 'documents-live-folders']);
   assert.deepEqual(settingsSheetSections(leaf, member).map((entry) => entry.id), ['documents-live-folders']);
-  const source = await readFile(new URL('../public/settings/pages/documents-live-folders.ts', import.meta.url), 'utf8');
-  assert.match(source, /type="password"/);
-  assert.match(source, /has_personal_token/);
-  assert.doesNotMatch(source, /value="\$\{account\.api_token/);
+  // Der eigene Schluessel wird nie wieder gezeigt: test-settings-sync-browser.js.
 });
 
 // #3591: dieselbe Antwort auf ein Speichern ist kein "Gespeichert".

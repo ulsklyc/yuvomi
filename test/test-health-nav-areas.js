@@ -804,6 +804,29 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
 });
 
+test('R19: Aktivitaet und Naehrwerte stehen in Formularzeilen, hoechstens die Notiz als Feld; das Medikament schaltet mit Schaltern', async () => {
+  await withHealth({ route: '/health/meds', width: 1280 }, async ({ opened }) => {
+    const gezeichnet = async (/** @type {() => unknown} */ oeffne) => {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, 'Reichweite: der Dialog oeffnet');
+      return formular([{ .../** @type {ModalOpts} */ (opened.at(-1)), onSave: undefined }]).panel;
+    };
+    for (const [name, oeffne] of /** @type {[string, () => unknown][]} */ ([
+      ['activity', () => health.openActivityModal(null)], ['nutrition', () => health.openNutritionModal(null)], ['nutrition-target', () => health.openNutritionTargetModal()],
+    ])) {
+      const panel = await gezeichnet(oeffne);
+      assert.ok(panel.querySelectorAll('.form-rows > .form-row').length >= 2, `${name}: Zeilen im Traeger`);
+      assert.equal(panel.querySelectorAll('.modal-grid').length, 0, `${name}: kein Raster gestapelter Felder`);
+      const felder = panel.querySelectorAll('.form-field').filter((el) => !el.closest('.form-rows'));
+      assert.ok(felder.length <= 1, `${name}: ${felder.length} Felder unter ihrem Etikett`);
+    }
+    const med = await gezeichnet(() => health.openMedModal(null));
+    assert.deepEqual(med.querySelectorAll('input[type="checkbox"]').map((el) => `${el.id} ${el.getAttribute('role')}`).sort(), ['med-active switch', 'med-prn switch']);
+  });
+});
+
 // #3501: the status lines of the area list are about the signed-in account
 // --------------------------------------------------------
 /**

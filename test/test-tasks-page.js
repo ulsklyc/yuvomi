@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import { awayPage } from './overview-harness/index.js';
 import { readFileSync } from './read-source.js';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
@@ -1320,4 +1321,97 @@ test('R22-F F2.1: unter 65rem fragt der Aufbau der Liste kein Layout der Details
     await withTasks({ width, computed: (/** @type {any} */ el) => { if (el?.classList?.contains('split-view__detail')) detail += 1; return {}; } }, () => {});
     assert.equal(detail > 0, asks, `${width}px: ${detail} Abfragen`);
   }
+});
+
+// --------------------------------------------------------
+// Eine Aufgabe, von einer anderen Seite geoeffnet (#918)
+// --------------------------------------------------------
+
+const AWAY_TASK = { ...taskRow({ id: 77, title: 'Giessen', category: 'household', tags: ['Balkon', 'Sommer'], created_by: 5 }) };
+/**
+ * openTaskById() ueber einer Seite, die keine Aufgabenliste haelt.
+ * @param {{ categories?: unknown[], onSheet?: (away: ReturnType<typeof awayPage>, link: any) => void }} options
+ * @param {(view: any, page: { away: ReturnType<typeof awayPage>, doc: any, container: FakeEl }) => void | Promise<void>} fn
+ */
+async function openedAway({ categories = [{ key: 'household', label: 'Haushalt' }], onSheet }, fn) {
+  const away = awayPage({
+    get: (path) => {
+      if (path === '/tasks/77') return { data: structuredClone(AWAY_TASK) };
+      if (path === '/tasks/meta/options') return { users: [{ id: 5, display_name: 'Linda' }], categories, tags: [] };
+      return { data: path === '/preferences' ? {} : [] };
+    },
+  });
+  const { openTaskById, __test: tasks } = await import('../public/pages/tasks/index.ts');
+  const before = { ...tasks.state };
+  Object.assign(tasks.state, { users: [], categories: [] });
+  try {
+    const doc = /** @type {any} */ (globalThis.document);
+    doc.body.insertAdjacentHTML('beforeend', '<main><button data-object-kind="task" data-object-id="77"></button><button data-object-kind="event" data-object-id="77"></button></main>');
+    const container = one(doc, 'main');
+    const opening = openTaskById(77, { user: { id: 5, role: 'member' }, container: /** @type {any} */ (container) });
+    await until(() => away.head.some((el) => el.href === '/styles/tasks.css'));
+    await settle(20);
+    const link = away.head.find((el) => el.href === '/styles/tasks.css');
+    assert.ok(link, 'die fremde Seite traegt tasks.css nicht, also holt der Einstieg es');
+    assert.equal(away.details.length, 0, 'und wartet darauf - sonst stuende der Inhalt einmal roh da');
+    if (onSheet) onSheet(away, link);
+    else /** @type {any} */ (link).onload();
+    await opening;
+    assert.equal(away.details.length, 1, 'die Leseansicht geht auf');
+    await fn(away.details[0], { away, doc, container });
+  } finally {
+    Object.assign(tasks.state, before);
+    away.restore();
+  }
+}
+
+test('#918: von aussen geoeffnet holt die Aufgabe ihr Blatt; fehlt es, geht sie trotzdem auf', async () => {
+  await openedAway({}, (view) => {
+    assert.equal(view.title, 'Giessen');
+    assert.ok(view.edit, 'die eigene Aufgabe laesst sich bearbeiten: der Mensch reist mit');
+  });
+  await openedAway({ onSheet: (_, link) => link.onerror() }, (view) => assert.equal(view.title, 'Giessen'));
+});
+
+test('#918: ohne Kategorien kein Bearbeiten - das Formular schickte eine leere Kategorie', async () => {
+  await openedAway({ categories: [] }, (view) => assert.equal(view.edit ?? null, null));
+});
+
+test('#918: das Formular ueber einer fremden Seite traegt die Tags der Aufgabe, und sein Loeschen blendet deren Zeile aus', async () => {
+  await openedAway({}, async (view, { doc, container }) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="panel"><div id="pane"></div></div>');
+    const panel = one(doc, '#panel');
+    view.edit.mount(panel, one(doc, '#pane'));
+    assert.match(one(panel, '#task-tags-chips').textContent, /Balkon[\s\S]*Sommer/);
+    assert.ok(panel.querySelector('[data-action="close-modal"]'), 'Abbrechen geht ueber den Dialog, der es am Overlay hoert (#738)');
+    const [task, event] = container.querySelectorAll('button');
+    one(panel, '[data-action="delete-task"]').click();
+    await until(() => task.style.display === 'none');
+    assert.equal(task.style.display, 'none', 'die Zeile geht mit dem Tipp, nicht erst nach dem Rueckgaengig-Streifen');
+    assert.notEqual(event.style.display, 'none', 'ein Termin mit derselben Nummer bleibt');
+  });
+});
+
+test('R19: der Countdown steht ausgeschaltet hinter "Weitere Angaben", gesetzt im Hauptteil, und der Aufklapper nennt ihn', async () => {
+  await withTasks({}, (page) => {
+    for (const [countdown, tucked] of /** @type {[number, boolean][]} */ ([[0, true], [1, false]])) {
+      const task = taskRow({ countdown, due_date: '2026-10-10' });
+      page.doc.body.insertAdjacentHTML('beforeend', `<div id="form-${countdown}">${litMarkup.markupOf(page.tasks.renderModalContent({ task, users: [], reminder: null }))}</div>`);
+      const form = one(page.doc, `#form-${countdown}`);
+      assert.equal(one(form, '#task-countdown').closest('.task-form__tucked') !== null, tucked, `countdown ${countdown}`);
+      assert.equal(form.querySelectorAll('#task-countdown').length, 1);
+    }
+    const fresh = litMarkup.markupOf(page.tasks.renderModalContent({ task: null, users: [], reminder: null }));
+    assert.match(fresh, /tasks\.startDateLabel[^<]{1,8}dashboard\.countdownTitle/);
+  });
+});
+
+test('der FAB der Aufgaben oeffnet das leere Formular, keine Leseansicht', async () => {
+  await withTasks({}, async (page) => {
+    const before = page.opened.length;
+    one(page.doc, '#fab-new-task').click();
+    await until(() => page.opened.length > before);
+    assert.equal(page.opened.length, before + 1);
+    assert.equal(/** @type {any} */ (page.opened.at(-1)).title, 'tasks.newTask');
+  });
 });

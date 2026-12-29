@@ -30,7 +30,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DESKTOP, PHONE, elementOf } from './css-cascade.js';
+import { DESKTOP, PHONE, elementOf, parseHtml } from './css-cascade.js';
 import { motionCss, runOf } from './css-motion.js';
 import { live } from './drawn-app.js';
 import { pageSource } from './page-files.js';
@@ -100,7 +100,7 @@ function makeEvent(type, props = {}) {
   };
 }
 
-const overlays = [];
+const overlays = /** @type {any[]} */ ([]);
 let reduce = true;
 let stack;
 let stackHome;
@@ -240,6 +240,64 @@ test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des B
     'ohne preventDefault feuert der Browser zusaetzlich cancel - beim zweiten Esc ohne Klick nicht abbrechbar, '
     + 'und der Dialog ginge an der Verwerfen-Rueckfrage vorbei zu');
   assert.equal(overlay.closedVia, 'onClose', 'Esc hat das Modal nicht geschlossen');
+});
+
+test('#738: ein "Abbrechen", das erst nach dem Oeffnen entsteht, schliesst den Dialog wie das Kreuz', async () => {
+  // Das Bearbeiten-Formular einer Leseansicht baut sich beim Klick auf "Bearbeiten": der Dialog hoert am Overlay.
+  await fresh();
+  let closed = 0;
+  const overlay = open({ onClose: () => { closed += 1; } });
+  const button = (/** @type {string} */ action) => Object.assign(Object.create(globalThis.Element.prototype), {
+    closest: (/** @type {string} */ sel) => (sel === `[data-action="${action}"]` ? {} : null),
+  });
+  overlay._fire('click', makeEvent('click', { target: button('save') }));
+  assert.equal(closed, 0, 'ein anderer Knopf nicht');
+  overlay._fire('click', makeEvent('click', { target: button('close-modal') }));
+  assert.equal(closed, 1);
+});
+
+test('ohne Angabe geht der Erstfokus ins erste Feld; "none" plant keinen', async () => {
+  for (const [opts, wanted] of /** @type {[object, number][]} */ ([[{}, 1], [{ initialFocus: 'none' }, 0]])) {
+    await fresh();
+    const field = Object.assign(makeNode('input', { tag: 'INPUT' }), { type: 'text', form: null });
+    const insert = document.body.insertAdjacentHTML;
+    document.body.insertAdjacentHTML = (where, html) => {
+      insert(where, html);
+      const panel = overlays.at(-1)._panel;
+      const plain = panel.querySelector;
+      panel.querySelector = (/** @type {string} */ selector) => (/^input/.test(selector) ? field : plain(selector));
+      panel.querySelectorAll = (/** @type {string} */ selector) => (/^input|, input/.test(selector) ? [field] : []);
+    };
+    let focused = 0;
+    field.focus = () => { focused += 1; };
+    open(opts);
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    assert.equal(focused, wanted, JSON.stringify(opts));
+    await closeModal({ force: true });
+  }
+});
+
+test('nach dem Wechsel ins Formular: am Finger der Titel (keine Tastatur), am Zeiger das erste Feld', async () => {
+  const { focusFirstField } = await import('../public/components/dialog-focus.ts');
+  const before = globalThis.matchMedia;
+  try {
+    for (const [coarse, wanted] of /** @type {[boolean, string][]} */ ([[true, 'H2'], [false, 'INPUT']])) {
+      globalThis.matchMedia = /** @type {any} */ ((/** @type {string} */ query) => ({ matches: query === '(pointer: coarse)' && coarse }));
+      const panel = /** @type {any} */ (parseHtml('<div class="modal-panel"><h2 class="modal-panel__title">T</h2><form><input type="text"></form></div>').children[0]);
+      assert.equal(focusFirstField(panel)?.tagName, wanted, coarse ? 'Finger' : 'Zeiger');
+      assert.equal(panel.querySelector('h2').getAttribute('tabindex'), coarse ? '-1' : null);
+    }
+  } finally {
+    globalThis.matchMedia = before;
+  }
+});
+
+test('mountFooter: der Fuss des Formulars loest den der Leseansicht ab', async () => {
+  const { mountFooter } = await import('../public/components/modal/footer.ts');
+  const panel = /** @type {any} */ (parseHtml(`<div class="modal-panel"><div class="modal-panel__body"><form id="f"><p>x</p><div class="modal-panel__footer" id="new"></div></form></div>
+    <div class="modal-panel__footer" id="old"></div></div>`).children[0]);
+  assert.equal(mountFooter(panel)?.id, 'new');
+  assert.deepEqual(panel.children.map((/** @type {any} */ el) => el.id || el.className), ['modal-panel__body', 'new'], 'ein Fuss, am Panel');
 });
 
 test('Esc waehrend einer IME-Umwandlung bricht die Umwandlung ab, nicht das Formular', async () => {

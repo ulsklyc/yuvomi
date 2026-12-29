@@ -370,6 +370,7 @@ test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufs
 
     await tap('[data-action="add-to-meals"]', pane());
     const { panel } = await openDialog();
+    at(panel, '[data-action="close-modal"]');
     at(panel, '#plan-date').value = '2026-12-24';
     at(panel, '#plan-type').value = 'lunch';
     await tap('#plan-confirm', panel);
@@ -907,6 +908,7 @@ test('#1327: Portionen mit Dezimalkomma, Doppeltipp schreibt einmal, für mich o
     await tap(LOG, pane());
     const { panel } = await openDialog();
     assert.equal(panel.querySelector('#log-person'), null, 'ohne Betreute keine Wahl');
+    at(panel, '[data-action="close-modal"]');
     at(panel, '#log-portions').value = '1,5';
     at(panel, '#log-date').value = '2026-12-01';
     const confirm = at(panel, '#log-confirm');
