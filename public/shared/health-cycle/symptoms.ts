@@ -23,12 +23,13 @@ export interface PhaseFrequency {
 interface SymptomPatternCycle {
   cycleStart: string;
   cycleLength: number;
-  occurredOnDays: number[];
-  phaseByDay: DayPhase[];
+  occurredOnDays: readonly number[];
+  /** Von allen Symptomen EINES Lesers geteilt, siehe symptomCyclePatterns(). */
+  phaseByDay: readonly DayPhase[];
 }
 
 export interface SymptomPattern {
-  cycles: SymptomPatternCycle[];
+  cycles: readonly SymptomPatternCycle[];
   occurredCount: number;
   totalCount: number;
   mostCommonPhase: DayPhase | null;
@@ -214,6 +215,7 @@ interface SymptomOccurrences {
  * Der Leser gehoert dem Aufrufer und lebt so lange wie dessen Zeichnen. Er merkt
  * sich die Daten vom ersten Lesen - nie ueber eine Aenderung hinweg aufheben.
  * Gerechnet wird erst beim ersten Lesen: eine Ansicht ohne Muster zahlt nichts.
+ * Die Antworten teilen sich ihre Listen, deshalb sind sie nur lesbar.
  *
  * @param settings - cycle_settings-Zeile (für luteal_length).
  */

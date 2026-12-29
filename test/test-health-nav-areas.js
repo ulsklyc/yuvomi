@@ -954,7 +954,14 @@ test('Symptom-Muster: jedes Zeichnen des Zyklus rechnet sie genau einmal, und da
     await zeichnen({ likelihoodSymptom: 'cramps' });
     assert.ok(container.querySelector('.cycle-likelihood__sentence'), 'Reichweite: ein Symptom ist gewaehlt');
     assert.equal(rechnungen, 1, 'auch mit gewaehltem Symptom, und wieder frisch gerechnet');
-    await zeichnen({ logs: [], likelihoodSymptom: null });
+    assert.ok(container.querySelector('[data-action="cycle-settings"]'), 'Reichweite: eigene Ansicht, PMS-Fenster und Blase rechnen mit');
+    await zeichnen({ settings: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2026-10-01' } });
+    assert.ok(container.querySelector('.cycle-preg__week'), 'Reichweite: die Schwangerschaft zeichnet ihren eigenen Zweig');
+    assert.equal(rechnungen, 1, 'der Zweig der Schwangerschaft reicht dieselbe Rechnung weiter');
+    await zeichnen({ settings: { enabled: 1 }, personId: 2 });
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die fremde Ansicht zeigt Muster');
+    assert.equal(rechnungen, 1, 'fremde Ansicht');
+    await zeichnen({ logs: [], likelihoodSymptom: null, personId: 1 });
     assert.equal(container.querySelector('[data-likelihood-symptom]'), null, 'kein Rest vom vorigen Stand');
   });
 });

@@ -923,6 +923,8 @@ const BESTAENDE = {
     { log_date: '2026-01-30', symptoms: 'cramps,headache,cramps' },
   ]],
   'zwei Perioden mit demselben Start': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 9, start_date: '2026-02-02', end_date: '2026-02-05' }], symptomLogs('2026-01-05', 80, 1, w)],
+  'ungueltige Daten': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 8, start_date: 'kaputt', end_date: null }, { id: 9, start_date: '2026-04-10', end_date: '2026-04-01' }],
+    [...symptomLogs('2026-01-05', 80, 1, w), { log_date: /** @type {any} */ (null), symptoms: [{ key: 'cramps' }] }, { log_date: '2026-02-30', symptoms: [{ key: 'cramps' }] }, { log_date: '2026-01-07', symptoms: 7 }, /** @type {any} */ (null)]],
   'drei Jahre taeglich': (w) => [periodenMit('2023-05-02', Array.from({ length: 38 }, () => 25 + w(8))), symptomLogs('2023-05-02', 1096, 1, w)],
 };
 

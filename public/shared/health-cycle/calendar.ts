@@ -259,8 +259,8 @@ export function cycleRing(prediction: CyclePrediction | null | undefined): Cycle
  * BEWUSST NUR SYMPTOME, KEINE GEFÜHLE: Tages-Logs tragen zusätzlich
  * `feelings` (Array, dieselben Werte wie MOOD_VALUES) - negative Gefühle
  * ('sad', 'irritable', 'anxious', 'sensitive') wären inhaltlich ein
- * naheliegendes zweites Signal. symptomCyclePattern() prüft `normalize
- * SymptomEntries(log.symptoms)` aber fest verdrahtet gegen EINEN Schlüssel;
+ * naheliegendes zweites Signal. symptomCyclePatterns() liest aber fest
+ * verdrahtet `normalizeSymptomEntries(log.symptoms)`;
  * `feelings` dort einzubeziehen bräuchte entweder einen zweiten Parameter,
  * der eine andere Log-Eigenschaft und ein anderes Matching abfragt (die
  * Funktion ist bereits an mehreren Stellen getestet und referenziert - siehe
