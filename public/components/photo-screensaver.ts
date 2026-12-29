@@ -26,7 +26,7 @@ function idleMs(): number {
 const SLIDE_MS = 20_000;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
-type Photo = { id: string; takenAt?: string | null; city?: string | null; country?: string | null };
+type Photo = { id: string; takenAt?: string | null; takenOn?: string | null; city?: string | null; country?: string | null };
 
 let idleTimer: Timer;
 let slideTimer: Timer;
@@ -97,13 +97,16 @@ function resetIdle(event?: Event): void {
   }
 }
 
+/** The day it was at the place of the photo; only UTC, which names no day, is read in the household's zone (#4117). */
+function takenText({ takenOn, takenAt }: Photo): string {
+  if (takenOn) return dateText(takenOn);
+  const date = new Date(takenAt || '');
+  return Number.isNaN(date.getTime()) ? '' : dateText(date);
+}
+
 function caption(photo: Photo): string {
   const place = [photo.city, photo.country].filter(Boolean).join(', ');
-  if (!photo.takenAt) return place;
-  const date = new Date(photo.takenAt);
-  // Follows the date-format preference like every other date in the app.
-  const formatted = Number.isNaN(date.getTime()) ? '' : dateText(date);
-  return [formatted, place].filter(Boolean).join(' · ');
+  return [takenText(photo), place].filter(Boolean).join(' · ');
 }
 
 // The household's time in the household's format and zone (formatTime), on the
