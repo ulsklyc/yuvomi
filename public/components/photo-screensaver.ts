@@ -24,8 +24,8 @@ function idleMs(): number {
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
-// A small batch goes round until this many slides (ten minutes) have passed. The next one can cost
-// Immich thirty requests and more, and an album of five photos would ask for it every 100 seconds.
+// A small batch goes round until this many slides (ten minutes) have passed: for an album, one
+// request here can be many requests to Immich, and one of five photos would ask every 100 seconds.
 const SLIDES_PER_BATCH = 30;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
@@ -67,10 +67,10 @@ function stop(): void {
   overlay = undefined;
 }
 
-function scheduleIdle(): void {
+function scheduleIdle(atLeast = 0): void {
   clearTimeout(idleTimer);
   const delay = idleMs();
-  if (delay) idleTimer = setTimeout(startUnattended, delay);
+  if (delay) idleTimer = setTimeout(startUnattended, Math.max(delay, atLeast));
 }
 
 // WHAT THE IDLE TIMER MAY DO WITHOUT A HAND ON THE SCREEN (#2590): not on a
@@ -143,8 +143,8 @@ async function start(byHand = false): Promise<boolean> {
     let photos: Photo[] = payload?.data?.photos || [];
     if (!payload?.data?.enabled) return false;
     if (!photos.length) {
-      // Random photos: the next request may find some, an album of mostly videos for one.
-      scheduleIdle();
+      // Random photos: a later request may find some, in an album of mostly videos for one.
+      scheduleIdle(SLIDES_PER_BATCH * SLIDE_MS);
       return false;
     }
 
@@ -192,9 +192,10 @@ async function start(byHand = false): Promise<boolean> {
     };
     markNight();
     // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865), always in full rounds.
-    // Without an answer, or with an empty one, the current batch runs on. `index`
-    // keeps counting across batches: the corners of caption and clock hang on
-    // it, and starting over would hold them in one place with a tiny album.
+    // It is asked for with the last photo and taken over by the next change
+    // after the answer. Until then the current batch goes on, however slow
+    // Immich is: a photo that stands still is what burns in. Without an
+    // answer, or with an empty one, it goes on for another round.
     let shown = 0;
     let loading = false;
     const loadNextBatch = async () => {
@@ -208,17 +209,12 @@ async function start(byHand = false): Promise<boolean> {
       shown = 0;
       loading = false;
     };
-    const show = async () => {
+    const show = () => {
       if (!overlay) return;
       markNight();
-      // A request slower than one slide keeps the current photo up.
-      if (loading) return;
-      if (shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) {
-        await loadNextBatch();
-        if (currentRun !== run) return;
-      }
       const photo = photos[index++ % photos.length];
       shown += 1;
+      if (!loading && shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) void loadNextBatch();
       image.classList.remove('photo-screensaver__visible');
       image.onload = () => image.classList.add('photo-screensaver__visible');
       image.src = `/api/v1/screensaver/photos/${encodeURIComponent(photo.id)}`;
@@ -230,7 +226,7 @@ async function start(byHand = false): Promise<boolean> {
       // caption, so the two never meet and no text stays in one place.
       if (clock) clock.dataset.position = String((index + 2) % 4);
     };
-    void show();
+    show();
     // THE NIGHT IS OVER, OR THIS DEVICE WAS SET OTHERWISE MEANWHILE (#2590, an
     // administrator changes a paired display from afar): the screensaver ends
     // here instead of standing until somebody touches it. One started by hand
@@ -242,7 +238,7 @@ async function start(byHand = false): Promise<boolean> {
         scheduleIdle();
         return;
       }
-      void show();
+      show();
     }, SLIDE_MS);
     return true;
   } catch {

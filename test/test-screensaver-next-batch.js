@@ -1,9 +1,10 @@
 /**
  * Test: the photo screensaver loads a new batch once the current one has been shown (#3865)
- * Purpose: The slide after the last photo of a batch asks /screensaver/photos again and goes on
- *          with the answer. A batch of fewer than 30 photos goes round until ten minutes have passed. A failed or empty answer keeps the current batch for another full
- *          round, a slow one keeps the current photo up, and one that arrives after the
- *          screensaver was closed changes nothing. Caption and clock keep moving across batches.
+ * Purpose: The last photo of a batch asks /screensaver/photos again, and the next slide goes on
+ *          with the answer. A batch of fewer than 30 photos goes round until ten minutes have
+ *          passed. A failed or empty answer keeps the current batch for another full round, a slow
+ *          one holds nothing up, and one that arrives after the screensaver was closed changes
+ *          nothing.
  * Run: npm run test:screensaver-idle
  */
 
@@ -107,23 +108,21 @@ async function slides(count) {
   return shown;
 }
 
-test('the slide after the last photo of a batch goes on with a new one', async () => {
+test('the last photo of a batch asks for a new one, and the next slide goes on with it', async () => {
   await openWith(full('a'));
-  const first = [shownId(), ...await slides(29)];
-  assert.deepEqual(first.sort(), ids('a').sort(), 'every photo is shown once');
+  const first = [shownId(), ...await slides(28)];
   assert.equal(requests.length, 1, 'no new request while the batch is still running');
+  first.push(...await slides(1));
+  assert.deepEqual(first.sort(), ids('a').sort(), 'every photo is shown once');
+  assert.equal(requests.length, 2, 'the last photo asks for the next batch');
+  assert.equal(requests[1].path, '/screensaver/photos');
 
   const last = shownId();
-  await nextSlide();
-  assert.equal(requests.length, 2, 'the slide after the last photo asks for the next batch');
-  assert.equal(requests[1].path, '/screensaver/photos');
-  assert.equal(shownId(), last, 'the last photo stays up until the answer is there');
   requests[1].resolve(full('b'));
   await flush();
-  const second = [shownId(), ...await slides(29)];
+  assert.equal(shownId(), last, 'the answer does not cut the current photo short');
+  const second = await slides(30);
   assert.deepEqual(second.sort(), ids('b').sort(), 'every photo of the new batch is shown once');
-  assert.equal(requests.length, 2);
-  await nextSlide();
   assert.equal(requests.length, 3, 'and the new batch is followed by another');
   gesture();
 });
@@ -131,89 +130,92 @@ test('the slide after the last photo of a batch goes on with a new one', async (
 test('a small batch goes round in full rounds for ten minutes before the next request', async () => {
   for (const [size, rounds] of [[1, 30], [7, 5], [20, 2], [30, 1], [45, 1]]) {
     await openWith(batch(...Array.from({ length: size }, (_, i) => `p${i}`)));
-    const shown = [shownId(), ...await slides(size * rounds - 1)];
+    const shown = [shownId(), ...await slides(size * rounds - 2)];
     assert.equal(requests.length, 1, `${size} photos: asked too early`);
+    shown.push(...await slides(1));
+    assert.equal(requests.length, 2, `${size} photos: not asked with slide ${size * rounds}`);
     for (const id of new Set(shown)) assert.equal(shown.filter((one) => one === id).length, rounds, `${size} photos: ${id}`);
-    await nextSlide();
-    assert.equal(requests.length, 2, `${size} photos: asked after ${size * rounds} slides`);
     gesture();
   }
 });
 
 test('a failed or empty answer keeps the current batch and asks again after another round', async () => {
   await openWith(full('a'));
-  await slides(30);
+  await slides(29);
   assert.equal(requests.length, 2);
   requests[1].reject(new Error('Immich down'));
   await flush();
-  const again = [shownId(), ...await slides(29)];
-  assert.deepEqual(again.sort(), ids('a').sort(), 'the current batch keeps running');
+  const again = await slides(29);
   assert.equal(requests.length, 2, 'no retry before another full round');
-  await nextSlide();
+  again.push(...await slides(1));
+  assert.deepEqual(again.sort(), ids('a').sort(), 'the current batch keeps running');
   assert.equal(requests.length, 3, 'one round later it asks again');
   requests[2].resolve(batch());
   await flush();
-  assert.ok(ids('a').includes(shownId()), 'an empty answer keeps the current batch as well');
+  assert.ok(ids('a').includes((await slides(1))[0]), 'an empty answer keeps the current batch as well');
   gesture();
 });
 
-test('a start that gets no photos knocks again after the next idle period', async () => {
-  gesture();
-  requests.length = 0;
-  mock.timers.tick(IDLE_MS);
-  requests[0].resolve(batch());
-  await flush();
-  assert.equal(overlay(), undefined);
-  mock.timers.tick(IDLE_MS);
-  assert.equal(requests.length, 2, 'without waiting for a touch');
-  requests[1].resolve({ data: { enabled: false, photos: [] } });
-  await flush();
-  mock.timers.tick(IDLE_MS * 3);
-  assert.equal(requests.length, 2, 'not where no Immich is set up');
-  gesture();
-});
-
-test('a slow answer does not stack requests', async () => {
+test('a slow answer holds nothing up and does not stack requests', async () => {
   await openWith(full('a'));
-  await slides(30);
-  assert.equal(requests.length, 2);
-  const waiting = shownId();
-  await slides(3);
+  await slides(29);
+  const place = () => overlay().children.find((/** @type {any} */ node) => node.tag === 'p').dataset.position;
+  for (let i = 0; i < 70; i += 1) {
+    const before = [shownId(), place()];
+    await nextSlide();
+    assert.notEqual(shownId(), before[0], 'the photo stands still while the request is open');
+    assert.notEqual(place(), before[1], 'the caption stands still while the request is open');
+  }
   assert.equal(requests.length, 2, 'no second request while the first is open');
-  assert.equal(shownId(), waiting);
   requests[1].resolve(full('b'));
   await flush();
-  assert.ok(ids('b').includes(shownId()));
+  assert.deepEqual((await slides(30)).sort(), ids('b').sort());
+  gesture();
+});
+
+test('while a request is open the screensaver still ends on a device that was set to never', async () => {
+  await openWith(full('a'));
+  await slides(29);
+  assert.equal(requests.length, 2);
+  /** @type {any} */ (pageRoot.dataset).screensaverIdle = '0';
+  await nextSlide();
+  assert.equal(overlay(), undefined);
+  delete (/** @type {any} */ (pageRoot.dataset).screensaverIdle);
   gesture();
 });
 
 test('an answer that arrives after the screensaver was dismissed changes nothing', async () => {
   await openWith(full('a'));
-  await slides(30);
+  await slides(29);
   assert.equal(requests.length, 2);
+  const image = overlay().children.find((/** @type {any} */ node) => node.tag === 'img');
+  const { src } = image;
   gesture();
   assert.equal(overlay(), undefined, 'dismissed');
   requests[1].resolve(full('late'));
   await flush();
   assert.equal(overlay(), undefined, 'the late batch does not bring it back');
+  assert.equal(image.src, src, 'and no image is asked for any more');
 
   await openWith(batch('n1', 'n2'));
   assert.equal(shownId(), 'n1', 'the next start begins with its own batch');
   gesture();
 });
 
-test('the caption keeps moving from one batch to the next', async () => {
-  await openWith(batch('a1'));
-  const position = () => overlay().children.find((/** @type {any} */ node) => node.tag === 'p').dataset.position;
-  let before = position();
-  for (let i = 1; i <= 61; i += 1) {
-    await nextSlide();
-    if (i % 30 === 0) {
-      requests[i / 30].resolve(batch('a1'));
-      await flush();
-    }
-    assert.notEqual(position(), before, `slide ${i} stayed in its corner`);
-    before = position();
-  }
+test('a start that gets no photos knocks again, ten minutes later at the earliest', async () => {
+  gesture();
+  requests.length = 0;
+  mock.timers.tick(IDLE_MS);
+  requests[0].resolve(batch());
+  await flush();
+  assert.equal(overlay(), undefined);
+  mock.timers.tick(30 * SLIDE_MS - 1);
+  assert.equal(requests.length, 1, 'too early for Immich');
+  mock.timers.tick(1);
+  assert.equal(requests.length, 2, 'without waiting for a touch');
+  requests[1].resolve({ data: { enabled: false, photos: [] } });
+  await flush();
+  mock.timers.tick(IDLE_MS * 5);
+  assert.equal(requests.length, 2, 'not where no Immich is set up');
   gesture();
 });
