@@ -97,7 +97,7 @@ function zustand() {
   waste.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
   waste.setStateForTest({
     types: [TYPE(), TYPE_B()], schedules: [SCHEDULE()], occurrences: [OCCURRENCE()], sources: [SOURCE()],
-    loading: false, error: null,
+    loading: false, loaded: true, error: null,
   });
 }
 
@@ -679,6 +679,22 @@ async function assistentMitVorschau(entscheidungen) {
   await mit({ post: async () => ({ data: VORSCHAU() }) }, () => d.klick('#wiz-preview'));
   return { d, zeilen, fokus };
 }
+
+test('Import uebernehmen sperrt seinen Knopf fuer die Dauer der Anfrage, ein Fehler gibt ihn frei', async () => {
+  zustand();
+  const { d } = await assistentMitVorschau([['papier', [2]]]);
+  /** @type {string[]} */
+  const stand = [];
+  /** @type {any} */
+  const g = globalThis;
+  g.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
+  try {
+    await mit({ post: async () => { stand.push('Anfrage'); throw fehler(500); } }, () => d.klick('#wiz-commit'));
+  } finally {
+    delete g.__btnLoading;
+  }
+  assert.deepEqual(stand, ['gesperrt', 'Anfrage', 'frei']);
+});
 
 test('Import uebernehmen, eine Bezeichnung zeigt auf eine geloeschte Abfallart: der Assistent bleibt, jede Entscheidung bleibt, die Auswahl zeigt den frischen Stand', async () => {
   zustand();

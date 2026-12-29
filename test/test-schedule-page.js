@@ -397,6 +397,10 @@ test('jeder leere Abschnitt der Bibliothek spricht mit dem geteilten Leerzustand
     const section = at(page.container, selector);
     assert.ok(Boolean(section.querySelector('.empty-state')), `${selector}: ein Leerzustand`);
     assert.equal([...section.children].filter((/** @type {any} */ c) => c.tagName === 'P').length, 0, `${selector}: kein nackter Absatz (Scan)`);
+    // R18: EIN voller Leerzustand je Seite. Ausnahmen und Zusatzschichten stehen unter ihm und sprechen kompakt.
+    const compact = !selector.endsWith('--patterns');
+    assert.equal(Boolean(section.querySelector('.empty-state--compact')), compact, `${selector}: kompakt`);
+    assert.equal(Boolean(section.querySelector('.empty-state__title, .empty-state__icon')), !compact, `${selector}: Titel und Zeichen`);
   };
   await withSchedule({ types: [], path: '/schedule/shifts' }, async (page) => {
     assert.ok(Boolean(page.container.querySelector('.schedule-body .empty-state')), 'Schichtarten leer');

@@ -263,7 +263,7 @@ export function openSourceModal(source: WasteSource) {
 async function keepSourceDialogForMissingType(err: unknown, panel: HTMLElement, source: WasteSource, mappingId: number) {
   if (!isSelectedTypeGone(err)) return false;
   showToast(errorSentence(err), 'danger');
-  await reloadAndRender();
+  await reloadAndRender({ warn: false });
   let fresh;
   try {
     fresh = (await api.get(`/waste/sources/${source.id}`)).data;
