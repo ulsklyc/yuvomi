@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A French school-holiday zone stays selected** (#3575). Choosing Zone A, B or C as the region
+  saved no region at all, the calendar showed the holidays of every zone, and the settings came back
+  with Zone C.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

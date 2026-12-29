@@ -1857,6 +1857,20 @@ test('getSubdivisions: maps code/name, falls back to shortName, sorts', async ()
   ]);
 });
 
+test('getSubdivisions: an empty isoCode falls back to the code, so the French zones stay apart (#3575)', async () => {
+  // The answer of OpenHolidays for France, shortened: the regions have an isoCode, the zones an empty one.
+  __setFetchImpl(async () => ({
+    ok: true,
+    json: async () => [
+      { code: 'FR-IF', isoCode: 'FR-IDF', shortName: 'IF', name: [{ language: 'FR', text: 'Île-de-France' }] },
+      { code: 'FR-ZA', isoCode: '', shortName: 'ZA', name: [{ language: 'FR', text: 'Zone A' }] },
+      { code: 'FR-ZB', isoCode: '', shortName: 'ZB', name: [{ language: 'FR', text: 'Zone B' }] },
+      { code: 'FR-ZC', isoCode: '', shortName: 'ZC', name: [{ language: 'FR', text: 'Zone C' }] },
+    ],
+  }));
+  assert.deepEqual((await getSubdivisions('FR', 'fr')).map((s) => s.isoCode), ['FR-IDF', 'FR-ZA', 'FR-ZB', 'FR-ZC']);
+});
+
 // ---- Multiple regions (#3786) -----------------------------------------------
 
 test('getForRange: single region omits region field (zero change)', () => {
