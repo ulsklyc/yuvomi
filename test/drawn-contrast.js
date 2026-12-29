@@ -47,7 +47,7 @@ function paint(css, el, up, env, state, key) {
   if (!inherits(fill)) ground = composite(color(String(fill).replace(/currentcolor/gi, ink)), ground);
   for (const core of cores(read('background-image'))) ground = composite(core, ground);
   const opacity = Number(read('opacity') ?? 1);
-  return { key, ground, ink, alpha: up.alpha * (Number.isFinite(opacity) ? opacity : 1), off: up.off || el.getAttribute('disabled') != null || el.getAttribute('aria-disabled') === 'true', el };
+  return { key, ground, ink, alpha: up.alpha * (Number.isFinite(opacity) ? opacity : 1), off: up.off || isOff(el), el };
 }
 
 /** Ein Ort ohne Seite und Zahl: die eigenen Klassen, sonst die des naechsten Vorfahren mit Klasse. @param {El} el */
@@ -60,6 +60,10 @@ function placeOf(el) {
 
 const START = /** @type {Spot} */ ({ key: '', ground: [255, 255, 255], ink: '#000000', alpha: 1, off: false, el: null });
 const ownText = (/** @type {any} */ el) => (el.childNodes ?? []).some((/** @type {any} */ c) => c.nodeType === 3 && String(c.textContent).trim());
+// Der Wert eines Felds ist Text, steht aber in keinem Textknoten des Abzugs.
+const carriesText = (/** @type {any} */ el) => ownText(el) || el.tag === 'textarea' || el.tag === 'select'
+  || (el.tag === 'input' && !/^(?:checkbox|radio|range|color|hidden|file|image)$/i.test(el.getAttribute('type') ?? 'text'));
+const isOff = (/** @type {any} */ el) => el.getAttribute('disabled') != null || el.getAttribute('aria-disabled') === 'true';
 
 /**
  * Grund und Schrift eines Elements, durch alle Vorfahren gemalt.
@@ -104,7 +108,7 @@ export function weakTexts(theme) {
       const place = `${m.sheet}|${m.env.viewport}|${key}`;
       let spot = memo.get(place);
       if (!spot) memo.set(place, spot = paint(css, el, up, env, state, key));
-      if (!spot.asked && !spot.off && !SILENT.test(el.tag) && ownText(el)) {
+      if (!spot.asked && !spot.off && !SILENT.test(el.tag) && carriesText(el)) {
         spot.asked = true;
         texts += 1;
         const ratio = ratioOf(spot);
@@ -143,6 +147,7 @@ export const OPEN = {
       '.widget__link:hover -> .widget__link', // dashboard: 4.23
     ],
     undrawn: [
+      '.empty-state .empty-state__icon', // 2.27, schmueckendes Zeichen (aria-hidden) ueber dem Titel
       '.settings-module-status--error', // settings.css: 3.65
     ],
   },
@@ -165,7 +170,9 @@ export const OPEN = {
       '.list-row:hover -> .housekeeping-task__status', // housekeeping: 4.44
       '.list-row:hover -> .pantry-badge.pantry-badge--danger', // pantry: 4.44
     ],
-    undrawn: [],
+    undrawn: [
+      '.empty-state .empty-state__icon', // 2.93, schmueckendes Zeichen (aria-hidden) ueber dem Titel
+    ],
   },
 };
 /** @param {Map<string, string>} weak @param {string[]} open */
@@ -217,7 +224,7 @@ export function weakGestures(theme) {
           const spot = spotOf(css, el, env, state);
           const below = (/** @type {El} */ node, /** @type {Spot} */ at) => {
             if (at.off || SILENT.test(node.tag)) return;
-            if (ownText(node)) {
+            if (carriesText(node)) {
               const ratio = ratioOf(at);
               if (ratio != null && ratio + 0.005 < 4.5 && !(ratio >= 3 && isLarge(css, node, env))) weak.set(`${selector} -> ${placeOf(node)}`, `${m.page}: ${ratio.toFixed(2)}`);
             }
@@ -277,7 +284,7 @@ function build(selector, theme) {
   return matchesComplex(selector, at, /** @type {any} */ (state)) ? { el: /** @type {El} */ (at), state } : null;
 }
 
-/** Jeder Selektor, den ein Abzug trifft (Gesten zaehlen als gehalten). */
+/** Jeder Selektor, an dessen Element ein Abzug Text misst (Gesten zaehlen als gehalten); jeden anderen misst weakUndrawn() am gebauten Element. */
 const drawnSelectors = once(() => {
   /** @type {Set<string>} */
   const hit = new Set();
@@ -289,7 +296,7 @@ const drawnSelectors = once(() => {
       if (hit.has(selector)) continue;
       const calm = selector.replace(/:(?:hover|active|focus-visible|focus-within|focus)(?![\w-])/g, '');
       const cls = /\.([\w-]+)/.exec(/** @type {string} */ (calm.split(/[\s>+~]+(?![^(]*\))/).at(-1)).replace(/:[\w-]+\(.*\)/g, ''))?.[1];
-      if (cls && (byClass.get(cls) ?? []).some((el) => matchesComplex(calm.replace(/(^|[\s>+~])(?=[\s>+~]|$)/g, '$1*'), el, /** @type {any} */ (snapshot())))) hit.add(selector);
+      if (cls && (byClass.get(cls) ?? []).some((el) => carriesText(el) && !SILENT.test(el.tag) && !isOff(el) && matchesComplex(calm.replace(/(^|[\s>+~])(?=[\s>+~]|$)/g, '$1*'), el, /** @type {any} */ (snapshot())))) hit.add(selector);
     }
   }
   return hit;
@@ -300,15 +307,18 @@ function once(fn) {
   let got = null;
   return () => (got ??= { value: fn() }).value;
 }
+// `:is(:enabled, :disabled)` und `:not(:disabled)` treffen auch den bedienbaren Knopf.
+const onlyOff = (/** @type {string} */ s) => /:disabled|\[disabled\]|aria-disabled/.test(s.replace(/:is\([^()]*:enabled[^()]*\)/g, '').replace(/:not\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ''));
 /** Die Selektoren der Regeln, die Schrift oder Grund setzen. @param {string} sheet */
 const inkSelectors = (sheet) => [...new Set(appCss(sheet).rules
   .filter((r) => !r.at.some((/** @type {string} */ a) => /print|forced-colors|prefers-contrast/.test(a)) && r.decls.some((/** @type {any} */ d) => /^(?:color|background|background-color)$/.test(d.prop)))
-  .flatMap((r) => r.selectors))].filter((s) => s !== 'html' && !/::|:disabled|\[disabled\]|aria-disabled/.test(s));
+  .flatMap((r) => r.selectors))].filter((s) => s !== 'html' && !s.includes('::') && !onlyOff(s));
 
 /** Zeichen statt Text: 3:1 (WCAG 1.4.11). */
-const GLYPHS = ['.dms-result__open', ':root .dms-result__open', '.rw-own__target-icon', '.selection-pane--confirming .selection-pane__icon'];
+const GLYPHS = ['.dms-result__open', ':root .dms-result__open', '.rw-own__target-icon', '.selection-pane--confirming .selection-pane__icon',
+  '.page-fab', '.page-fab:not(.page-fab--docked)', ':root .page-fab:not(.page-fab--docked)'];
 /** Ihr Grund kommt erst zur Laufzeit (`style` aus `prefersInkText()`, test:contrast). */
-const RUNTIME_GROUND = ['.nav-sidebar__avatar--ink', '.quick-link-face--ink'];
+const RUNTIME_GROUND = ['.nav-sidebar__avatar--ink', '.nav-sidebar__avatar--on-color', '.quick-link-face--ink'];
 
 /** @param {'light' | 'dark'} theme */
 export function weakUndrawn(theme) {
