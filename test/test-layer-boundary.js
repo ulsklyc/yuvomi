@@ -665,9 +665,10 @@ function checkInjectedStyles(code, file, layerOrder) {
         styleVars.add(node.id.name);
         ensure(node.id.name);
       }
-      if (node.init.type === 'Literal' || node.init.type === 'TemplateLiteral' || node.init.type === 'BinaryExpression') {
-        if (!constEnv.has(node.id.name)) constEnv.set(node.id.name, node.init);
-      }
+      // This map is file-wide. A second initializer makes the name ambiguous,
+      // even when one of the two expressions cannot be evaluated as CSS.
+      const readable = ['Literal', 'TemplateLiteral', 'BinaryExpression'].includes(node.init.type);
+      constEnv.set(node.id.name, readable && !constEnv.has(node.id.name) ? node.init : null);
     }
     if (node.type === 'AssignmentExpression' && node.operator === '=') {
       const target = bindingKey(node.left);
@@ -688,6 +689,15 @@ function checkInjectedStyles(code, file, layerOrder) {
   if (styleVars.size === 0) return { seen: 0, shadowSkipped: 0, offenders };
 
   walkAst(ast, (node) => {
+    // Writes through a second name would bypass the checks on the original binding.
+    if (node.type === 'VariableDeclarator' || (node.type === 'AssignmentExpression' && node.operator === '=')) {
+      const source = bindingKey(node.type === 'VariableDeclarator' ? node.init : node.right);
+      const target = node.type === 'VariableDeclarator' ? node.id : node.left;
+      const assignsElement = target.type === 'Identifier' || target.type === 'MemberExpression';
+      if (source && styleVars.has(source) && assignsElement && bindingKey(target) !== source) {
+        offenders.push(`${file}: ${source} has an unverified style alias`);
+      }
+    }
     if (node.type === 'ReturnStatement' && node.argument) {
       const retKey = bindingKey(node.argument);
       if (retKey && styleVars.has(retKey)) ensure(retKey).escaped = true;
@@ -977,6 +987,50 @@ test('layer-boundary self-test: catches createTextNode, concat, innerText, inser
     layers,
   );
   assert.deepEqual(layeredTextNode.offenders, []);
+});
+
+test('layer-boundary self-test: a second name can overwrite a layered style', () => {
+  for (const write of [
+    "const other = s; other.textContent = '.leak {}';",
+    "let other; other = s; other.innerText = '.leak {}';",
+    "const box = {}; box.other = s; box.other.append('.leak {}');",
+    "const box = {}; const key = 'other'; box[key] = s; box[key].textContent = '.leak {}';",
+  ]) {
+    const res = checkInjectedStyles(`
+      const s = document.createElement('style');
+      s.textContent = '@layer components { .a {} }';
+      ${write}
+      document.head.append(s);
+    `, 'alias.js', ['components']);
+    assert.equal(res.offenders.length, 1, write);
+  }
+});
+
+test('layer-boundary self-test: a repeated CSS name cannot stand for the first initializer', () => {
+  const layered = "'@layer components { .a {} }'";
+  const leak = "'.leak {}'";
+  for (const [first, second] of [[layered, leak], [leak, layered], ['getCss()', layered], [layered, 'getCss()']]) {
+    const res = checkInjectedStyles(`
+      function one() { const css = ${first}; }
+      function two() {
+        const css = ${second};
+        const s = document.createElement('style');
+        s.textContent = css;
+        document.head.append(s);
+      }
+    `, 'repeated.js', ['components']);
+    assert.match(res.offenders.join(), /dynamic or missing CSS content/, `${first} then ${second}`);
+  }
+
+  const unique = checkInjectedStyles(`
+    const css = ${layered};
+    const s = document.createElement('style');
+    s.textContent = css;
+    const text = s.textContent;
+    const { innerText } = s;
+    document.head.append(s);
+  `, 'unique.js', ['components']);
+  assert.deepEqual(unique.offenders, []);
 });
 
 test('layer-boundary self-test: a dynamic value stands only inside a @layer block', () => {
