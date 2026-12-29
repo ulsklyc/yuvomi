@@ -1096,8 +1096,9 @@ const OPENAPI_TOOLS = [
       const query = jsonObjectArg(args.query, 'query');
       // The one switch that turns a GET into a write: `refresh` replaces the
       // stored calendar selection of an account with what its server answers,
-      // and a calendar missing there for a moment loses its sync setting.
-      if (Object.hasOwn(query, 'refresh')) {
+      // and a calendar missing there for a moment loses its sync setting. The key is refused in
+      // every spelling, whatever its value.
+      if (Object.keys(query).some((key) => /^refresh(\[|$)/i.test(key))) {
         throw new ToolError('read_api_operation does not take "refresh": it stores what the other server answers. Leave it out to read the stored list, or use call_api_operation.');
       }
       return internalApiRequest(ctx, 'GET', path, { query });

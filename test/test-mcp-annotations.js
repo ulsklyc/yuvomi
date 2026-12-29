@@ -231,7 +231,10 @@ test('read_api_operation refuses `refresh`, which makes a GET store what the oth
   assert.ok(refreshing.length >= 3, 'the refreshing routes are found');
   for (const path of refreshing) {
     const target = { method: 'GET', path, path_params: { id: '1' } };
-    for (const query of [{ refresh: true }, { refresh: 'true' }, { refresh: ['true'] }, '{"refresh":true}']) {
+    for (const query of [
+      { refresh: true }, { refresh: 'true' }, { refresh: 1 }, { refresh: false }, { refresh: null }, { refresh: ['true'] }, { refresh: [] },
+      { 'refresh[]': 'true' }, { 'refresh[0]': 'true' }, { Refresh: 'true' }, { page: 1, refresh: true }, '{"refresh":true}',
+    ]) {
       await assertRefused({ ...target, query }, /does not take "refresh"/);
     }
     // The stored list stays readable.
