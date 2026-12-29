@@ -820,7 +820,9 @@ photos after five minutes without activity; each device can choose its own delay
 Account → This
 device**. The administration page can test the connection and
 open an immediate preview. An optional album UUID limits the selection; otherwise Yuvomi uses the
-whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions.
+whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions, also for an
+album; the user of the key needs access to it. A shared album shows the photos of everyone who
+added some.
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|

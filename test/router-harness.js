@@ -69,6 +69,7 @@ export async function openRouterApp(harness, { device = 'desktop', locale = 'de'
   return {
     page,
     stub: app.stub,
+    stubStyle: app.stubStyle,
     hold: app.hold,
     until,
     arrived,

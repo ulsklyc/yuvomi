@@ -222,7 +222,6 @@ const SHARED_USER_COLUMNS = new Set([
   'pantry_products.created_by',
   'paperless_view_folders.created_by',
   'quick_links.created_by',
-  'recipe_ingredient_pantry_matches.confirmed_by',
   'recipe_provider_accounts.created_by',
   'recipes.created_by',
   'recurring_expenses.created_by',

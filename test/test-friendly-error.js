@@ -46,6 +46,7 @@ test('eine Absage mit bekanntem Grund behaelt ihren genaueren Satz', async () =>
     ['task_locked', 'tasks.errorLocked'],
     ['recipe_mirrored', 'recipes.errorMirrored'],
     ['csrf_invalid', 'common.errorFormExpired'],
+    ['cross_module_access', 'common.errorCrossModuleAccess'],
   ]) {
     assert.equal(REFUSAL_MESSAGES.get(reason), key);
     // So kommt der Fehler aus api.js: message und data.error tragen schon den Satz.
@@ -57,7 +58,7 @@ test('eine Absage mit bekanntem Grund behaelt ihren genaueren Satz', async () =>
 
 test('ein unbekannter Grund reicht nie den Satz des Servers durch', async () => {
   const { unhandledErrorSentence } = await load();
-  for (const reason of ['some_future_reason', 'cross_module_access', '__proto__', 'constructor', 'toString', '', 7, null]) {
+  for (const reason of ['some_future_reason', '__proto__', 'constructor', 'toString', '', 7, null]) {
     const text = 'A sentence this client has never seen.';
     assert.equal(
       unhandledErrorSentence({ status: 403, message: text, data: { error: text, code: 403, reason } }),
@@ -164,7 +165,7 @@ test('errorSentence: Absage, Offline und Restore sagen ihren eigenen Satz', asyn
     assert.equal(errorSentence(answer(403, SERVER_TEXT, reason)), key, reason);
   }
   // Eine Absage ohne Satz zu ihrem Grund: der eine allgemeine Satz der Absage.
-  assert.equal(errorSentence(answer(403, SERVER_TEXT, 'cross_module_access'), 'shopping.duplicateError'), 'common.errorNoPermission');
+  assert.equal(errorSentence(answer(403, SERVER_TEXT, 'display_account'), 'shopping.duplicateError'), 'common.errorNoPermission');
   assert.equal(errorSentence(answer(403, SERVER_TEXT)), 'common.errorNoPermission');
   assert.equal(errorSentence({ status: 0 }), 'common.errorOfflineMutation');
   assert.equal(errorSentence(answer(503, SERVER_TEXT, 'restore_in_progress')), 'common.errorRestoreInProgress');
