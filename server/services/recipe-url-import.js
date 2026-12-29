@@ -13,7 +13,8 @@
  * Dependencies: node:http, node:https, node:net, server/utils/ssrf.js, server/utils/http.js,
  *               server/utils/file-signature.js, server/api/formats.ts,
  *               server/services/recipe-providers/markup-text.js,
- *               server/services/recipe-providers/categorize.js
+ *               server/services/recipe-providers/categorize.js,
+ *               server/services/recipe-url-portions.js
  *               (pure: NEVER imports server/db.js).
  */
 
@@ -34,6 +35,7 @@ import { MAX_PREPARATION, MAX_TEXT, MAX_TITLE, MAX_URL } from '../api/formats.ts
 import { MAX_INGREDIENTS } from '../openapi/array-limits.js';
 import { markupToText, numberedSteps } from './recipe-providers/markup-text.js';
 import { categorizeIngredient } from './recipe-providers/categorize.js';
+import { readNutrition, readServings } from './recipe-url-portions.js';
 
 const MAX_HTML_BYTES = 2 * 1024 * 1024; // 2 MB HTML cap
 const MAX_IMAGE_DATA_URL_LENGTH = 6_990_507; // matches MAX_RECIPE_IMAGE_LENGTH in routes/recipes.js
@@ -597,7 +599,7 @@ export function extractImageUrl(raw, baseUrl, byId = new Map(), depth = 0) {
  * @param {string} html
  * @param {string} sourceUrl
  * @param {string} [pageUrl] where the redirects ended; relative picture addresses count from here
- * @returns {{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_url: string | null, truncated: Array<'preparation' | 'ingredients'> } | null}
+ * @returns {{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, servings: number | null, nutrition: Record<string, number | null>, image_url: string | null, truncated: Array<'preparation' | 'ingredients'> } | null}
  */
 export function parseRecipeFromHtml(html, sourceUrl, pageUrl = sourceUrl) {
   const blocks = extractJsonLdBlocks(html);
@@ -613,6 +615,8 @@ export function parseRecipeFromHtml(html, sourceUrl, pageUrl = sourceUrl) {
     notes: null,
     recipe_url: cleanUrl,
     ingredients: ingredients.list,
+    servings: readServings(node.recipeYield),
+    nutrition: readNutrition(node.nutrition),
     image_url: extractImageUrl(node.image, pageUrl, addressedNodes(blocks)),
     truncated: [
       ...(preparation.cut ? /** @type {const} */ (['preparation']) : []),
@@ -778,7 +782,7 @@ export async function fetchRecipeImage(rawImageUrl, {
  * Never writes to the database.
  * @param {unknown} rawUrl
  * @param {{ allowPrivate?: boolean, lookup?: DnsLookupFn, connectLookup?: Function, fetchImage?: boolean, timeoutMs?: number, maxBytes?: number, maxRedirects?: number }} [opts]
- * @returns {Promise<{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, image_data: string | null, truncated: Array<'preparation' | 'ingredients'> }>}
+ * @returns {Promise<{ title: string, preparation: string | null, notes: null, recipe_url: string, ingredients: Array<{ name: string, quantity: null, category: string }>, servings: number | null, nutrition: Record<string, number | null>, image_data: string | null, truncated: Array<'preparation' | 'ingredients'> }>}
  */
 export async function importRecipeFromUrl(rawUrl, opts = {}) {
   const {
@@ -808,6 +812,8 @@ export async function importRecipeFromUrl(rawUrl, opts = {}) {
     notes: parsed.notes,
     recipe_url: parsed.recipe_url,
     ingredients: parsed.ingredients,
+    servings: parsed.servings,
+    nutrition: parsed.nutrition,
     image_data: imageData,
     truncated: parsed.truncated,
   };

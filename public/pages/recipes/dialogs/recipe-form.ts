@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { t, getNumberFormat } from '/i18n.js';
+import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -23,7 +23,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
-import { appendIngredientRows, lockRecipeForm, recipeImportSection, wireRecipeImport } from './recipe-import.ts';
+import { appendIngredientRows, lockRecipeForm, nutrientText, recipeImportSection, wireRecipeImport } from './recipe-import.ts';
 import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -153,9 +153,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
       // `??`, nicht `||`: eine gespeicherte 0 steht als 0 im Feld (#1327).
       panel.querySelectorAll('[data-nutrition]').forEach((field: HTMLInputElement) => {
         const value = isEdit ? recipe![`nutrition_${field.dataset.nutrition}` as keyof Recipe] as number | null | undefined : null;
-        // Mit dem Trenner der Region, sonst liest `parseAmountInput` unter de
-        // "0.125" als gruppiert und weist es beim naechsten Speichern ab.
-        field.value = value == null ? '' : getNumberFormat({ useGrouping: false, maximumFractionDigits: 20 }).format(value);
+        field.value = nutrientText(value);
       });
 
       /* BILD (#1059, Schritt 2) - dasselbe Vorgehen wie beim Gegenstandsfoto:

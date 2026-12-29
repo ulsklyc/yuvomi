@@ -967,6 +967,51 @@ test('#1890: which fields the question is about, the picture included', async ()
   assert.deepEqual(typedFields(page, page, null), [], 'the same words are no loss');
 });
 
+const NUTRITION = { energy_kcal: 640, fat_g: 22.5, saturated_fat_g: null, carbs_g: null, sugar_g: 0, protein_g: null, salt_g: null, fiber_g: null };
+/** @param {any} panel @returns {Record<string, string>} */
+const portionOf = (panel) => ({
+  servings: at(panel, '#recipe-servings').value,
+  ...Object.fromEntries(['energy_kcal', 'fat_g', 'protein_g', 'sugar_g'].map((key) => [key, at(panel, `[data-nutrition="${key}"]`).value])),
+});
+
+test('#4150: an import fills servings and nutrition, a second one leaves nothing of the first', async () => {
+  await withImport({ drafts: [draft({ servings: 4, nutrition: NUTRITION }), draft({ servings: null, nutrition: null })] }, async ({ panel, run, confirms }) => {
+    await run();
+    const { parseAmountInput } = await import('../public/utils/money.ts');
+    const { fat_g: fat, ...rest } = portionOf(panel);
+    assert.deepEqual(rest, { servings: '4', energy_kcal: '640', protein_g: '', sugar_g: '0' }, 'a 0 is a value, no value is empty');
+    assert.equal(parseAmountInput(fat), 22.5, 'the form reads back what the import wrote');
+    await run();
+    assert.deepEqual(portionOf(panel), { servings: '', energy_kcal: '', fat_g: '', protein_g: '', sugar_g: '' });
+    assert.equal(confirms.length, 0);
+  });
+});
+
+test('#4150: typed servings and nutrition are replaced only after a yes, and kept where the page says nothing', async () => {
+  for (const [selector, field] of [['#recipe-servings', 'servings'], ['[data-nutrition="energy_kcal"]', 'energy_kcal']]) {
+    for (const confirm of [false, true]) {
+      await withImport({ drafts: [draft({ servings: 4, nutrition: NUTRITION })], confirm }, async ({ panel, run, confirms }) => {
+        at(panel, selector).value = '2';
+        await run();
+        assert.equal(confirms.length, 1, field);
+        assert.equal(portionOf(panel)[field], confirm ? (field === 'servings' ? '4' : '640') : '2', `${field} ${confirm}`);
+      });
+    }
+    await withImport({ drafts: [draft({ servings: null, nutrition: null })] }, async ({ panel, run, confirms }) => {
+      at(panel, selector).value = '2';
+      await run();
+      assert.equal(confirms.length, 0, field);
+      assert.equal(portionOf(panel)[field], '2');
+    });
+  }
+  await withImport({ drafts: [draft({ servings: 4, nutrition: NUTRITION })] }, async ({ panel, run, confirms }) => {
+    at(panel, '[data-nutrition="protein_g"]').value = '30';
+    await run();
+    assert.equal(confirms.length, 0, 'the page names no protein');
+    assert.deepEqual([portionOf(panel).protein_g, portionOf(panel).energy_kcal], ['30', '640']);
+  });
+});
+
 test('#1890: an edit after an import counts as typed', async () => {
   await withImport({ drafts: [draft(), draft({ title: 'Curry' })], confirm: false }, async ({ panel, run, form, confirms }) => {
     await run();

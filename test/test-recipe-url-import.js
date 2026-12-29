@@ -375,6 +375,8 @@ test('importRecipeFromUrl fetches HTML + PNG image and returns draft', async () 
         recipeIngredient: ['500 ml vegetable broth', '2 carrots'],
         recipeInstructions: [{ '@type': 'HowToStep', text: 'Simmer for 20 minutes.' }],
         image: '/soup.png',
+        recipeYield: ['4', '4 servings'],
+        nutrition: { servingSize: '1 serving', calories: '180 kcal' },
       })}</script></head><body></body></html>`);
       return;
     }
@@ -393,6 +395,7 @@ test('importRecipeFromUrl fetches HTML + PNG image and returns draft', async () 
     assert.equal(draft.notes, null);
     assert.deepEqual(draft.ingredients.map((i) => i.name), ['500 ml vegetable broth', '2 carrots']);
     assert.equal(draft.ingredients[0].quantity, null);
+    assert.deepEqual([draft.servings, draft.nutrition.energy_kcal, draft.nutrition.fat_g], [4, 180, null]);
     assert.equal(draft.image_data, `data:image/png;base64,${TINY_PNG.toString('base64')}`);
   });
 });
@@ -752,6 +755,73 @@ test('a Recipe that only refers to another node leads to that node', () => {
   assert.equal(title(page(a, ref, b)), 'Side dish', 'a full recipe before the reference stays the one');
   assert.equal(title(page({ '@type': 'Recipe', name: ' ' }, b)), 'Curry', 'one without a name is no recipe to import');
   assert.equal(title(page(ref)), undefined);
+});
+
+// ── Servings and nutrition (#4150) ──────────────────────────────────────────
+
+/** @param {Record<string, unknown>} fields */
+const draftOf = (fields) => {
+  const node = { '@context': 'https://schema.org', '@type': 'Recipe', name: 'Curry', ...fields };
+  return /** @type {any} */ (parseRecipeFromHtml(`<script type="application/ld+json">${JSON.stringify(node)}</script>`, 'https://x.example/r'));
+};
+const NO_NUTRITION = {
+  energy_kcal: null, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: null, salt_g: null, fiber_g: null,
+};
+
+test('#4150: servings are taken where the page names one whole number of them', () => {
+  /** @type {Array<[unknown, number | null]>} */
+  const cases = [
+    [4, 4], ['4', 4], ['4 servings', 4], ['Serves 4', 4], ['Makes 4 servings', 4], ['Servings: 4', 4], ['für 4 Personen', 4],
+    ['4&nbsp;Portionen', 4], ['4 Portion(en)', 4], ['6 personnes', 6], ['4 порции', 4], [['4', '4 servings'], 4], [['6', '24 cookies'], 6],
+    [['4 servings', '1 loaf'], 4], [{ '@type': 'QuantitativeValue', value: 4, unitText: 'servings' }, 4], ['1', 1], ['99', 99],
+    // A text, a range, a fraction, more than one number, out of bounds, nothing.
+    ['a big pot', null], ['four servings', null], ['4-6', null], ['4 - 6 servings', null], ['4 to 6 servings', null], ['4–6 Portionen', null],
+    ['4+ servings', null], ['about 4 servings', null], ['4.5 servings', null], ['4½ servings', null], ['1 1/2 servings', null], ['4 servings of 2', null],
+    [0, null], ['0', null], [100, null], ['100 servings', null], [-4, null], ['-4', null], [4.5, null], [null, null], [undefined, null], ['', null], [true, null], [{}, null],
+    // A number of something else, alone or behind a bare number that repeats it, and two that differ.
+    ['1 loaf', null], ['12 cookies', null], [['24', '24 cookies'], null], [['4 servings', '6 servings'], null], [['4', '6'], null], [['4', '4-6 servings'], null],
+  ];
+  for (const [recipeYield, servings] of cases) assert.equal(draftOf({ recipeYield }).servings, servings, JSON.stringify(recipeYield));
+});
+
+test('#4150: nutrition of one portion is taken value by value, each with its unit', () => {
+  const nutrition = {
+    '@type': 'NutritionInformation', servingSize: '1 serving', calories: '640 kcal', fatContent: '22,5 g', saturatedFatContent: '9 grams',
+    carbohydrateContent: '80g', sugarContent: '500 mg', proteinContent: '0 g', sodiumContent: '800 mg', fiberContent: '0.125 g', cholesterolContent: '30 mg',
+  };
+  assert.deepEqual(draftOf({ nutrition }).nutrition, {
+    energy_kcal: 640, fat_g: 22.5, saturated_fat_g: 9, carbs_g: 80, sugar_g: 0.5, protein_g: 0, salt_g: 2, fiber_g: 0.125,
+  });
+  /** @type {Array<[string, unknown, string, number | null]>} */
+  const cases = [
+    ['calories', '240 calories', 'energy_kcal', 240], ['calories', '240 Kalorien', 'energy_kcal', 240],
+    // No unit, another unit, a range, a limit, words, digits that can be read two ways, out of bounds.
+    ['calories', '240', 'energy_kcal', null], ['calories', 240, 'energy_kcal', null], ['calories', '1000 kJ', 'energy_kcal', null],
+    ['calories', '1004 kJ (240 kcal)', 'energy_kcal', null], ['calories', '200-240 kcal', 'energy_kcal', null], ['calories', '1,200 kcal', 'energy_kcal', null],
+    ['calories', '100001 kcal', 'energy_kcal', null], ['calories', '-5 kcal', 'energy_kcal', null],
+    ['fatContent', '9', 'fat_g', null], ['fatContent', '< 1 g', 'fat_g', null], ['fatContent', 'little', 'fat_g', null], ['fatContent', '9 g 14%', 'fat_g', null],
+    ['fatContent', ['9 g'], 'fat_g', null], ['fatContent', '', 'fat_g', null], ['sodiumContent', '1 kcal', 'salt_g', null], ['sodiumContent', '0.4 g', 'salt_g', 1],
+  ];
+  for (const [field, given, key, value] of cases) {
+    assert.deepEqual(draftOf({ nutrition: { servingSize: '1', [field]: given } }).nutrition, { ...NO_NUTRITION, [key]: value }, JSON.stringify(given));
+  }
+});
+
+test('#4150: nutrition whose reference is not clearly one portion stays out', () => {
+  const read = (/** @type {unknown} */ servingSize) => draftOf({ nutrition: { calories: '240 kcal', servingSize } }).nutrition.energy_kcal;
+  for (const one of [1, '1', '1 serving', 'per serving', 'pro Portion', '1 Portion', '1 serving (250 g)', '1 person']) assert.equal(read(one), 240, String(one));
+  for (const other of [undefined, null, '', '100 g', '250 ml', '1 cup', '1 slice', '2 servings', '1/2 serving', '1-2 servings', 'whole recipe', 4, {}]) {
+    assert.equal(read(other), null, String(other));
+  }
+  for (const nutrition of [undefined, null, 'low', [], 7]) assert.deepEqual(draftOf({ nutrition }).nutrition, NO_NUTRITION, JSON.stringify(nutrition));
+});
+
+test('#4150: hostile servings and nutrition are read in linear time', () => {
+  const long = `${'4 '.repeat(500_000)}servings`;
+  const started = performance.now();
+  const draft = draftOf({ recipeYield: Array(20_000).fill(long.slice(0, 50)).concat(long), nutrition: { servingSize: `1 ${'('.repeat(500_000)}`, calories: `${'1'.repeat(500_000)} kcal` } });
+  assert.deepEqual([draft.servings, draft.nutrition], [null, NO_NUTRITION]);
+  assert.ok(performance.now() - started < 2000);
 });
 
 test('a relative picture address is read against the page the redirects ended on', async () => {
