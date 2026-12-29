@@ -1289,8 +1289,9 @@ test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und g
 // Fokusring, FAB, Zielgroesse (bis 2026-12-29 Regex in test-frontend-audit.js)
 // ------------------------------------------------------------------
 
-test('jeder Fokusring hat die eine Breite und einen der beiden Abstaende', () => {
+test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und einen der beiden Abstaende', () => {
   // Sechs Spezifikationen standen nebeneinander; beim Durchtabben sprangen Farbe und Abstand.
+  // Wer eine andere Farbe braucht, setzt `--focus-ring-color` um (Gefahr, FAB, Konto), nicht den Ring.
   const width = token('--focus-ring-width');
   const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
   let [rings, after] = [0, 0];
@@ -1313,7 +1314,8 @@ test('jeder Fokusring hat die eine Breite und einen der beiden Abstaende', () =>
         const outline = read('outline');
         if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
         if (pseudo) after += 1; else rings += 1;
-        if (!outline.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} ${outline}`);
+        const asks = `${width} solid ${css.resolve('var(--focus-ring-color)', el, { env: WIDE, state })}`;
+        if (outline !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${outline} statt ${asks}`);
         const offset = read('outline-offset');
         if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
       }
@@ -1327,6 +1329,7 @@ test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erre
   const pages = drawing('.page-fab').filter(({ els }) => !els[0].closest('.page-toolbar'));
   assert.ok(pagesOf(pages).length >= 10, `Reichweite: ${pagesOf(pages)}`);
   const wrong = new Set();
+  let moved = 0;
   for (const { m, css, els: [fab] } of pages) {
     const look = () => css.rules.flatMap((r) => r.selectors).filter((s) => /\.page-fab|#[\w-]*fab/.test(s) && matchesComplex(s, fab, /** @type {any} */ (live())));
     for (const env of [PHONE, WIDE]) {
@@ -1336,6 +1339,7 @@ test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erre
     // adoptPageFab() hebt ihn (das Schnellmenue samt Gruppe) in die Shell: was nur in der Seite traf, trifft danach nicht mehr.
     const unit = /** @type {El} */ (fab.closest('.page-fab-group') ?? fab);
     if (unit.closest('.fab-layer')) continue;
+    moved += 1;
     const home = /** @type {El} */ (unit.parentElement);
     const next = home.children[home.children.indexOf(unit) + 1] ?? null;
     const here = look();
@@ -1349,6 +1353,7 @@ test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erre
     layer.remove();
     for (const s of here.filter((x) => !there.includes(x))) wrong.add(`${m.page}: "${s}" trifft ihn nur in der Seite`);
   }
+  assert.ok(moved >= 10, `Reichweite: ${moved} FABs in die Shell gehoben`);
   assert.deepEqual([...wrong], []);
 });
 
@@ -1365,7 +1370,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
     const css = appCss(m.sheet);
     const ports = /** @type {El[]} */ ([...main.querySelectorAll('.page-scrollport')]);
     const inner = ports.filter((p) => !p.querySelector('.page-scrollport'));
-    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.app-page')]);
+    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.app-page, .meals-page, .shopping-page')]);
     const key = `${m.page} ${[main, ...ports, ...roots].map(chain).join('|')}`;
     if (asked.has(key)) continue;
     asked.add(key);
@@ -1388,7 +1393,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
         // Der Fehlerbildschirm von Kalender und Schichtplan steht ohne Liste da.
         if (flow(root, env) !== 'hidden' || root.querySelector('.empty-state[role="alert"]')) continue;
         clipping.add(m.page);
-        if ( !root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
+        if (!root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
       }
     }
     // Ohne Position entkommen `.sr-only`-Kinder dem Clipping: 21 Namen machten #main-content zum zweiten Scroller.
@@ -1397,7 +1402,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
       if (![PHONE, WIDE].some((env) => /auto|scroll/.test(flow(p, env)))) say(p, 'scrollt nirgends');
     }
   }
-  assert.ok(own >= 20 && clipping.size >= 8, `Reichweite: ${own} Scrollports, clippende Seiten: ${[...clipping]}`);
+  assert.ok(own >= 20 && clipping.size >= 8 && clipping.has('meals') && clipping.has('shopping'), `Reichweite: ${own} Scrollports, clippende Seiten: ${[...clipping]}`);
   assert.deepEqual([...wrong].sort(), []);
 });
 

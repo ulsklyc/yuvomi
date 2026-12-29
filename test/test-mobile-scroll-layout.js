@@ -29,12 +29,14 @@ const rect = (/** @type {any} */ left, /** @type {any} */ top, /** @type {any} *
 test('mobile scrolling keeps navigation and fixed layers stable', async () => {
   await withShell({}, ({ doc, $ }) => {
     const [html, main, nav] = [doc.documentElement, $('#main-content'), $('.nav-bottom')];
-    doc.body.insertAdjacentHTML('beforeend', '<div id="page-fab-layer" class="page-fab-layer"><button class="page-fab"></button></div>');
-    const fab = /** @type {any} */ (doc.body.querySelector('.page-fab'));
+    // Wie im Leben: die Shell hat ihn aus der Seite in ihre Ebene gehoben (adoptPageFab).
+    $('#fab-layer').insertAdjacentHTML('beforeend', '<button class="page-fab"></button>');
+    const fab = /** @type {any} */ ($('#fab-layer .page-fab'));
     // `live()` je Blick: ohne Zustand merkt sich die Kaskade ihr Ergebnis und saehe den Klassenwechsel nicht.
     const look = (query = { ...phone, state: live() }) => [
       ...['position', 'display', 'visibility', 'bottom', 'translate', 'transform'].map((prop) => css.value(nav, prop, query)),
-      ...['position', 'display', 'visibility', 'bottom', 'transform'].map((prop) => css.value(fab, prop, query)),
+      // #634: ein Zustand, der ihn beim Lesen ausblendet, nahm der Seite ihre Primaeraktion.
+      ...['position', 'display', 'visibility', 'bottom', 'transform', 'opacity', 'pointer-events', 'scale'].map((prop) => css.value(fab, prop, query)),
     ];
     const before = look();
     assert.notEqual(before[1], 'none', 'Reichweite: die Leiste steht');

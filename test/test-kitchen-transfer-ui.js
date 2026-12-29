@@ -663,8 +663,18 @@ test('no shopping list: every transfer gives the one answer, a warning with a wa
 test('every transfer into the shopping list asks for the target, locks its button, tells the kitchen bar, and can be undone', async () => {
   const { __test: pantry } = await import('../public/pages/pantry/index.ts');
   const stock = /** @type {any} */ ({ id: 41, name: 'Mehl', quantity: 0, min_quantity: 1, unit: 'kg' });
+  const inDialog = async (/** @type {any} */ btn) => {
+    const meal = mahlzeit();
+    meals.state.meals = [meal];
+    const panel = oeffne(() => meals.openMealModal({ mode: 'edit', date: meal.date, mealType: meal.meal_type, meal }), { '#transfer-list-select': String(LISTE.id) });
+    Object.defineProperty(panel.element('#transfer-btn'), 'disabled', { get: () => btn.disabled, set: (v) => { btn.disabled = v; } });
+    await panel.element('#transfer-btn').listeners.click();
+  };
+  /** Der Dialog nennt fehlende Listen selbst und geht nach dem Transfer zu: sein Knopf bleibt gesperrt. */
+  const DIALOG = 'the meal dialog';
   /** @type {[string, (lists: any[]) => void, (btn: any) => Promise<void>][]} */
   const senders = [
+    [DIALOG, (lists) => { meals.state.lists = lists; }, inDialog],
     ['meals', (lists) => { meals.state.lists = lists; }, (btn) => meals.transferMeal(11, btn)],
     ['recipes', (lists) => { recipes.state.lists = lists; }, (btn) => recipes.transferRecipe(rezept, btn)],
     ['pantry', (lists) => { /** @type {any} */ (pantry.state).lists = lists; }, (btn) => pantry.sendToShopping([stock], btn)],
@@ -696,15 +706,17 @@ test('every transfer into the shopping list asks for the target, locks its butto
           },
         };
         setLists(lists);
-        await send(btn);
-        assert.deepEqual([posts, toasts.map((x) => x[0])], [[], ['kitchen.noShoppingLists']], `${name}: without a list the shared answer, and nothing is sent`);
+        if (name !== DIALOG) {
+          await send(btn);
+          assert.deepEqual([posts, toasts.map((x) => x[0])], [[], ['kitchen.noShoppingLists']], `${name}: without a list the shared answer, and nothing is sent`);
+        }
 
         toasts.length = 0;
         lists = [LISTE];
         setLists(lists);
         await send(btn);
         assert.equal(posts.length, 1, name);
-        assert.deepEqual([locked, btn.disabled], [[true], false], `${name}: locked while it runs, then free again`);
+        assert.deepEqual([locked, btn.disabled], [[true], name === DIALOG], `${name}: locked while it runs, then free again`);
         assert.equal(refreshed, 1, `${name}: the number on the shopping tab is asked again`);
         assert.equal(toasts.length, 1, name);
         assert.match(toasts[0][0], /"list":"Wocheneinkauf"/, `${name}: the toast names the target`);
