@@ -308,7 +308,7 @@ function framePage(mode) {
     mode,
     legacyAlias: false,
     header: layout.renderPageHeader({ narrow: true, title: layout.renderPageTitle('T'), bar: '<nav class="page-toolbar__bar"></nav>' }),
-    body: layout.renderPageBody({ content: `${layout.renderMetricBand({ content: 'x' })}<div class="metric-grid" id="by-hand"></div>${layout.renderPageSection({ bleed: true, content: 'y' })}` }),
+    body: layout.renderPageBody({ content: `${layout.renderMetricBand({ content: 'x' })}<div class="metric-grid" id="by-hand"></div><div class="list-group"></div><div class="list-rows"></div><div class="row-carrier"></div>${layout.renderPageSection({ bleed: true, content: 'y' })}` }),
   }));
   return (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {Env} */ env = DESKTOP, /** @type {string | undefined} */ pseudo = undefined) => {
     const el = root.querySelector(sel);
@@ -328,6 +328,8 @@ test('PAGE-002/-004: header, metric band and body of a page share the measure of
     else assert.equal(px(flat(measure), { percent: 2000 }), want, mode);
     // The second one is written by hand, without the class the helper adds, as the budget does.
     for (const band of ['.metric-grid', '#by-hand']) assert.equal(read(band, 'max-width'), measure, `${mode}: ${band} ends with the header`);
+    // The carriers of a list read it too: capped on their own, the header ended beside its list.
+    for (const carrier of ['.list-group', '.list-rows', '.row-carrier']) assert.equal(read(carrier, 'max-width'), measure, `${mode}: ${carrier} ends with the header`);
     // The bar header caps itself through its padding: the measure of ITS page, not the reading width (PAGE-013).
     const pad = String(read('.page-toolbar', 'padding-inline-end'));
     assert.ok(pad.includes(`100% - ${measure} -`), `${mode}: the bar header subtracts ${pad}`);

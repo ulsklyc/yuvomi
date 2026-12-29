@@ -2112,7 +2112,7 @@ ist eine Bedienung fuer die Liste darunter, keine Meldung; ueber „In den Vorra
 zweite Fusszeile, deren Löschen ins Leere griff. `html:has(.modal-overlay | .more-sheet |
 .search-overlay--visible) .bulk-pill-layer { display: none }` (layout.css), generisch statt
 je Aufrufer; sie kehrt mit dem Schliessen zurueck, wenn ihre Teilmenge noch besteht (Guard
-`test:frontend-audit` "die Sammel-Pille steht nie über einem Dialog"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
+`test:control-cascade` "Sammel-Pille: sie tritt vor Dialog, Mehr-Blatt und Suche ab"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
 genau auf "Speichern" des Kalenderdialogs, der Klick verwarf die Erinnerung und speicherte
 nichts. `pointer-events: none` am Toast waere keine Antwort (der Knopf bliebe verdeckt, und
 der Erinnerungs-Toast ist selbst bedienbar); CSS-Ankerpositionierung auch nicht (iOS vor 26
@@ -4317,14 +4317,13 @@ wie eine Marge von 0. Seit der Kopfregel mobil (2026-09-26) traegt dort aber die
 selbst einen Summanden (`--nav-tail`): sie liegt ueber dem Inhalt statt unter ihm.
 
 Pruefebene: **Dokument** (`Sonde 18 - am Scroll-Ende liegt nichts Bedienbares unter dem FAB`,
-test-document-guards.js, beide Geraetewelten) plus **Struktur** (`der FAB weicht der Zeile,
-statt eine Gasse zu reservieren`, test-frontend-audit.js), der die Marge ausdruecklich
-verbietet. Seit 2026-08-20 dazu drei Guards ueber die Rolle: `wer seinen eigenen Scrollport
-mitbringt, markiert ihn` (Kriterium ist die Bauart des Modul-Roots, keine Modulliste),
-`die Scrollport-Rolle sitzt an einer Box mit Ueberlauf` (Gegenrichtung) und `die Pillenzone
-steht nur am markierten Scrollport` (Abwesenheit an `.app-content`). Der letzte ist die Lehre
-aus dem Vorgaenger, den er ersetzt: der forderte die falsche Bauart ausdruecklich ein und
-zementierte damit den Defekt, den er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
+test-document-guards.js, beide Geraetewelten) plus **Kaskade** (`der Nachlauf der Shell haengt
+am innersten Scrollport der Seite, genau einmal, und nie an der Box um ihn herum`,
+test-control-cascade-pages.js): an jeder gezeichneten Seite kommt der Nachlauf am Boden des
+innersten Ports an, an `.app-content` weder als Polster noch als Marge, sobald die Seite einen
+eigenen Port hat, und ein Modul-Root, der clippt, traegt einen markierten Port in sich. Ein
+Vorgaenger forderte die falsche Bauart ausdruecklich ein und zementierte damit den Defekt, den
+er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
 `contact-more-menu__trigger` (64 %) und `row-action--danger` (45 %). **Und sie hatte selbst
 zwei blinde Fassungen** - die erste suchte den Scroller an seinem Namen statt an seinem
 Overflow und meldete Zwischenstaende als Ende, die zweite zaehlte Ziele mit, die der Scrollport

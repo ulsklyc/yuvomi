@@ -89,6 +89,7 @@ test('R23 D13 / R24: der Filter der Aufgaben haelt im Verlauf nur seinen Platz -
     const filter = one(page.container, '#tasks-filter-btn');
     const read = () => [filter.hidden, Boolean(filter.disabled), filter.classList.contains('is-vacant')];
     assert.deepEqual(read(), [false, false, false]);
+    assert.ok(filter.classList.contains('btn--icon') && !filter.querySelector('.page-filter-btn__label'), 'ein Zeichen mit Zaehler, keine Text-Pille');
     one(page.container, '.popover-menu__item[data-action="view-history"]').click();
     await settle(40);
     assert.deepEqual(read(), [false, false, true], 'verschwaende er, schoebe er Segment und Menue');
