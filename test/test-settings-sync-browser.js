@@ -196,6 +196,16 @@ test('reminders: the card shows how the reminder run ended, not the calendar run
   await sheet.until('the card has its new status', (sel, want) => document.querySelector(sel)?.textContent?.includes(want), card, await sheet.t('settings.connected'));
 });
 
+test('reminders: without an answer on the last run the card says so and claims no connection (#4083)', async () => {
+  const card = `${REMINDERS} .caldav-account-item`;
+  await openReminders([ACCOUNT], [TODO]);
+  sheet.answer('GET /calendar/caldav/reminders/status', refusal(undefined, 500), 500);
+  await sheet.open('/settings/modules/tasks?section=sync-reminders', { role: 'admin' });
+  const { text } = await sheet.see(card);
+  assert.ok(text.includes(await sheet.t('settings.diagnosticsUnknown')) && text.includes(await sheet.t('common.errorServer')), text);
+  assert.ok(!text.includes(await sheet.t('settings.connected')) && text.includes(TODO.listName), text);
+});
+
 test('reminders: an account that does not answer says so on its own card; without accounts there is a second try', async () => {
   sheet.answer('GET /calendar/caldav/accounts/3/reminder-lists', remote('ECONNREFUSED'), 502);
   sheet.answer('GET /preferences', { data: PREFERENCES });

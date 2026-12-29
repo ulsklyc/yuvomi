@@ -3062,16 +3062,28 @@ describe('CalDAV: how the last run ended stands at the account, per direction (#
     assert.deepEqual(reminders(d), ['remote_http_status', { status: 503 }]);
   }));
 
-  it('a run that waited while the account got a new sign-in leaves its outcome alone', () => withAccount(async (d) => {
-    const old = async () => {
-      await updateAccount(d, 1, { password: 'new', createClient: answers() });
+  // The answer names the account all the same: a missing entry reads as a success (#4083).
+  for (const [ended, end] of /** @type {const} */ ([['was refused', refuses(refusal(401))], ['went through', answers()]])) {
+    it(`a run that waited while the account got a new sign-in and ${ended} leaves its outcome alone, but is no success`, () => withAccount(async (d) => {
+      const old = async () => {
+        await updateAccount(d, 1, { password: 'new', createClient: answers() });
+        return end();
+      };
+      const failed = [{ id: 1, name: 'Radicale', reason: 'caldav_sync_failed' }];
+      assert.deepEqual((await sync({ createClient: old })).failedAccounts, failed);
+      assert.deepEqual(events(d), [null, null]);
+      d.prepare("UPDATE caldav_accounts SET password = 'p'").run();
+      assert.deepEqual((await syncReminders({ createClient: old })).failedAccounts, failed);
+      assert.deepEqual(reminders(d), [null, null]);
+    }));
+  }
+
+  it('an account deleted while the run waited is not named', () => withAccount(async (d) => {
+    const gone = async () => {
+      d.exec('DELETE FROM caldav_accounts');
       throw refusal(401);
     };
-    assert.deepEqual((await sync({ createClient: old })).failedAccounts, []);
-    assert.deepEqual(events(d), [null, null]);
-    d.prepare("UPDATE caldav_accounts SET password = 'p'").run();
-    assert.deepEqual((await syncReminders({ createClient: old })).failedAccounts, []);
-    assert.deepEqual(reminders(d), [null, null]);
+    assert.deepEqual((await sync({ createClient: gone })).failedAccounts, []);
   }));
 
   it('switching everything off clears it, and so does a sign-in the server accepts', () => withAccount(async (d) => {

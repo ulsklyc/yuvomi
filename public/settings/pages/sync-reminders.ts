@@ -24,6 +24,8 @@ type CaldavAccount = {
   /** How the reminder run ended; the account itself carries the outcome of the calendar run. */
   lastErrorReason?: string | null;
   lastErrorParams?: unknown;
+  /** Why nothing is known about the last run: the request for it failed (#4083). */
+  outcomeError?: unknown;
 };
 
 type ReminderList = {
@@ -208,14 +210,20 @@ function accountCard(account: CaldavAccount, reminderLists: ReminderList[], refr
     }
   };
 
+  const unknown = account.outcomeError !== undefined;
   const summary = createStatusSummary({
     title: account.name,
-    status: account.lastErrorReason ? t('settings.syncPartiallyFailed')
-      : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    status: unknown ? t('settings.diagnosticsUnknown')
+      : account.lastErrorReason ? t('settings.syncPartiallyFailed')
+        : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
     details,
-    tone: account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+    tone: unknown ? 'warning' : account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
   });
-  if (account.lastErrorReason) {
+  if (unknown) {
+    summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
+      loadErrorSentence(account.outcomeError) ?? t('settings.loadError'),
+    ));
+  } else if (account.lastErrorReason) {
     summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
       errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'settings.reminderSyncFailed'),
     ));
@@ -292,14 +300,20 @@ async function loadAccounts(container: HTMLElement) {
   }
 
   // `/caldav/accounts` tells how the calendar run ended; this page shows its own (#3530).
-  // Without an answer it claims no failure.
-  const outcomes: CaldavAccount[] = await api.get('/calendar/caldav/reminders/status')
-    .then((res) => res.data?.accounts ?? [], () => []);
+  // Without an answer the cards say that it is unknown, neither a failure nor a clean run (#4083).
+  let outcomes: CaldavAccount[] = [];
+  let outcomeError: unknown;
+  try {
+    outcomes = (await api.get('/calendar/caldav/reminders/status')).data?.accounts ?? [];
+  } catch (err) {
+    outcomeError = err ?? new Error('no answer');
+  }
   if (overtaken()) return;
   for (const account of accounts) {
     const outcome = outcomes.find(({ id }) => id === account.id);
     account.lastErrorReason = outcome?.lastErrorReason ?? null;
     account.lastErrorParams = outcome?.lastErrorParams;
+    account.outcomeError = outcomeError;
   }
 
   for (const account of accounts) {
