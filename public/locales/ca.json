@@ -6785,6 +6785,15 @@
         "putOutToday": "Per treure avui"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} vol bescanviar una recompensa.",
+        "notifyWithdrawalRequest": "{{name}} vol retirar diners de la setmanada.",
+        "notifyDepositRequest": "{{name}} vol ingressar diners a la setmanada.",
+        "notifyRewardApproved": "{{name}}: s'ha aprovat la teva recompensa.",
+        "notifyRewardRejected": "{{name}}: s'ha rebutjat la teva recompensa.",
+        "notifyWithdrawalApproved": "{{name}}: s'ha aprovat la teva retirada.",
+        "notifyWithdrawalRejected": "{{name}}: s'ha rebutjat la teva retirada.",
+        "notifyDepositApproved": "{{name}}: s'ha aprovat el teu ingrés.",
+        "notifyDepositRejected": "{{name}}: s'ha rebutjat el teu ingrés.",
         "title": "Recompenses",
         "tabPoints": "Punts",
         "tabCatalog": "Recompenses",

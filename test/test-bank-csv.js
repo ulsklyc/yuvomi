@@ -166,6 +166,16 @@ test('the own export: the same booking in two currencies is two bookings', () =>
   assert.notEqual(key('EUR'), key('USD'));
 });
 
+test('a row says whether the file names its currency (#4017)', () => {
+  const named = (/** @type {string} */ text, currency = 'EUR') => {
+    const table = readTable(text);
+    return mapRows(table, assignColumn(table, guessMapping(table), 'amount', 2), none, currency).rows.map((r) => r.names_currency);
+  };
+  assert.deepEqual(named('Date;Text;Amount\n2026-12-13;Shop;-1,00\n2026-12-14;Bar;-1,00 €\n'), [false, true]);
+  assert.deepEqual(named('Date;Text;Amount\n2026-12-13;Shop;-1,00 $\n2026-12-14;Bar;-1,00 USD\n', 'USD'), [false, true], '"$" is every dollar');
+  assert.deepEqual(named('Date;Text;Amount;Currency\n2026-12-13;Shop;-1,00;EUR\n2026-12-14;Bar;-1,00;EUR\n'), [true, true]);
+});
+
 test('an export made before the currency column is still the own export', () => {
   const table = readTable(`${EXPORT_HEADER.slice(0, -1).join(',')}\n2026-01-05,"Rent",-900.00,,,No,Booked,"A"\n`);
   assert.deepEqual(missingChoices(guessMapping(table)), []);

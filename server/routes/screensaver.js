@@ -56,7 +56,12 @@ const MAX_EXTRA_BUCKETS = 20;
 /** One month's answer: about 260 bytes per photo, so some 60,000 photos in a single month. */
 const MAX_BUCKET_BYTES = 16 * 1024 * 1024;
 
-/** @typedef {{ id: string, takenAt: string | null, city: string | null, country: string | null }} Photo */
+/**
+ * `takenOn` is the day of the local time Immich gives, null where it gives none. `takenAt` looks the
+ * same with a local time and with UTC, so the day cannot be read from it (#4117). For a picture
+ * without a date of its own Immich gives the file time in UTC as local, and nothing tells them apart.
+ * @typedef {{ id: string, takenAt: string | null, takenOn: string | null, city: string | null, country: string | null }} Photo
+ */
 
 /** Immich answered, but not with what was asked for. */
 class ImmichStatusError extends Error {
@@ -114,6 +119,9 @@ function localTakenAt(utc, offsetHours) {
   return Number.isNaN(local.getTime()) ? null : local.toISOString();
 }
 
+/** The day of a local clock time, as a key. @param {unknown} local */
+const dayOf = (local) => (typeof local === 'string' && /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(local)?.[0]) || null;
+
 /**
  * The photos of one month, without videos. The answer is parallel arrays, one
  * place per asset. Immich leaves `city` and `country` out where metadata is hidden.
@@ -126,9 +134,11 @@ async function bucketPhotos(cfg, timeBucket) {
   const photos = /** @type {Photo[]} */ ([]);
   (Array.isArray(page?.id) ? page.id : []).forEach((/** @type {unknown} */ id, /** @type {number} */ i) => {
     if (page.isImage?.[i] !== true || typeof id !== 'string' || !UUID_RE.test(id)) return;
+    const takenAt = localTakenAt(page.fileCreatedAt?.[i], page.localOffsetHours?.[i]);
     photos.push({
       id,
-      takenAt: localTakenAt(page.fileCreatedAt?.[i], page.localOffsetHours?.[i]),
+      takenAt,
+      takenOn: Number.isFinite(page.localOffsetHours?.[i]) ? dayOf(takenAt) : null,
       city: page.city?.[i] || null,
       country: page.country?.[i] || null,
     });
@@ -347,6 +357,7 @@ router.get('/photos', validateRequest(), async (_req, res) => {
       .map((asset) => ({
         id: asset.id,
         takenAt: asset.localDateTime || asset.fileCreatedAt || null,
+        takenOn: dayOf(asset.localDateTime),
         city: asset.exifInfo?.city || null,
         country: asset.exifInfo?.country || null,
       }));
