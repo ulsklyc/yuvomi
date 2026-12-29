@@ -61,8 +61,11 @@ declare module 'oidc-provider' {
   }
 
   export const errors: {
+    InvalidClient: new (description?: string) => Error;
+    InvalidClientAuth: new (detail?: string) => Error;
     InvalidGrant: new (detail?: string) => Error;
     InvalidTarget: new (detail?: string) => Error;
+    SessionNotFound: new (description?: string) => Error;
   };
 
   export const interactionPolicy: {

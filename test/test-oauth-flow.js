@@ -20,7 +20,7 @@ process.env.DB_ENCRYPTION_AUTO_KEY = 'false';
 const { get } = await import('../server/db.js');
 const { createOAuthServer } = await import('../server/oauth/http.ts');
 const { createClient } = await import('../server/oauth/clients.ts');
-const { ALL, createBrowser, household, ORIGIN, pkce, RESOURCE, send, startOAuthApp } = await import('./helpers/oauth-app.js');
+const { ALL, bothInside, createBrowser, household, ORIGIN, pkce, RESOURCE, send, startOAuthApp } = await import('./helpers/oauth-app.js');
 
 const db = get();
 const people = household(db);
@@ -171,30 +171,10 @@ test('only what the person may do is granted, and only while they may use AI app
 });
 
 /**
- * Hold every call of `consume()` until two have arrived: both requests have
- * read the row by then, which is the case that matters.
- * @param {'AuthorizationCode' | 'RefreshToken'} kind
- * @param {() => Promise<any>} run
+ * Two requests that have both read the row when the first of them writes.
+ * @param {'AuthorizationCode' | 'RefreshToken'} kind @param {() => Promise<any[]>} run
  */
-async function bothAtOnce(kind, run) {
-  const model = /** @type {any} */ (await oauth.currentProvider())[kind];
-  const original = model.prototype.consume;
-  let waiting = 0;
-  /** @type {() => void} */
-  let release = () => {};
-  const both = new Promise((resolve) => { release = () => resolve(undefined); });
-  model.prototype.consume = async function consume() {
-    waiting += 1;
-    if (waiting === 2) release();
-    await both;
-    return original.call(this);
-  };
-  try {
-    return await run();
-  } finally {
-    model.prototype.consume = original;
-  }
-}
+const bothAtOnce = async (kind, run) => bothInside((await oauth.currentProvider())[kind], 'consume', run);
 
 test('a code at the same moment twice: one token, one refusal; later once more ends everything', async () => {
   const { form } = await app.code({ ...app1, userId: anna });
@@ -211,6 +191,18 @@ test('a code at the same moment twice: one token, one refusal; later once more e
   assert.ok(connectionRow().revoked_at, 'a used code ends the connection');
   assert.equal((await refresh(renewed.json.refresh_token)).status, 400);
   assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS n FROM oauth_records WHERE connection_id = ?').get(connection.id)).n, 0);
+});
+
+test('an answer picked up twice at the same moment gives one code', async () => {
+  const browser = createBrowser();
+  const { id } = await app.open(browser, { ...app1, challenge: pkce().challenge });
+  const { redirectTo } = await app.decide(browser, { id, userId: anna, modules: ALL });
+  const headers = browser.headers();
+  const { Interaction } = /** @type {any} */ (await oauth.currentProvider());
+  const answers = await bothInside(Interaction, 'destroy', () => Promise.all([1, 2].map(() => send(app.port, 'GET', redirectTo, { headers }))));
+  assert.deepEqual(answers.map((/** @type {any} */ a) => a.status).sort(), [303, 400]);
+  assert.equal(answers.find((/** @type {any} */ a) => a.status === 400).json.error, 'invalid_request');
+  assert.ok(new URL(answers.find((/** @type {any} */ a) => a.status === 303).headers.location).searchParams.get('code'));
 });
 
 test('a refresh token at the same moment twice: one token, one refusal; later once more ends everything', async () => {

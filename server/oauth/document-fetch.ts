@@ -11,9 +11,12 @@
  * most five seconds for all of it. There is no setting to allow a private
  * target: an app behind the household's router is registered by hand.
  *
+ * What failed is not asked for again for half a minute (`createFailureMemory()`):
+ * the library itself remembers only what worked, and asks twice per request.
+ *
  * Own connections: a pooled one would skip the lookup and with it the check.
  *
- * Dependencies: server/utils/http.js, server/utils/ssrf.js
+ * Dependencies: adapter.ts (hash), server/utils/http.js, server/utils/ssrf.js
  */
 
 import http from 'node:http';
@@ -21,9 +24,12 @@ import https from 'node:https';
 import { isIP } from 'node:net';
 import { safeRequest } from '../utils/http.js';
 import { createGuardedLookup, isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
+import { hashKey } from './adapter.ts';
 
 export const MAX_DOCUMENT_BYTES = 64 * 1024;
 const TIMEOUT_MS = 5_000;
+const FAILURE_MS = 30_000;
+export const MAX_REMEMBERED_FAILURES = 500;
 
 const guardedLookup = createGuardedLookup();
 const agents = { http: new http.Agent({ keepAlive: false }), https: new https.Agent({ keepAlive: false }) };
@@ -83,5 +89,44 @@ export function createDocumentFetch({
     }
     const empty = answer.status === 204 || answer.status === 205;
     return new Response(empty ? null : Buffer.concat(chunks), { status: answer.status, headers });
+  };
+}
+
+/**
+ * Addresses that failed in the last half minute, the oldest dropped first when
+ * there are too many. Compared as written, not normalised: another spelling of
+ * a good address fails, and must not shut the good one out.
+ */
+export function createFailureMemory() {
+  const until = new Map<string, number>();
+  return {
+    has(address: string): boolean {
+      const key = hashKey(address);
+      const end = until.get(key);
+      if (end !== undefined && end <= Date.now()) until.delete(key);
+      return until.has(key);
+    },
+    add(address: string): void {
+      const key = hashKey(address);
+      until.delete(key);
+      until.set(key, Date.now() + FAILURE_MS);
+      if (until.size > MAX_REMEMBERED_FAILURES) until.delete(until.keys().next().value as string);
+    },
+  };
+}
+
+/** The same fetch, which refuses an address that failed or did not answer 200 a moment ago. */
+export function rememberFailures(fetchDocument: ReturnType<typeof createDocumentFetch>): ReturnType<typeof createDocumentFetch> {
+  const failures = createFailureMemory();
+  return async (address, options) => {
+    if (failures.has(String(address))) throw new Error('This address failed a moment ago.');
+    try {
+      const answer = await fetchDocument(address, options);
+      if (answer.status !== 200) failures.add(String(address));
+      return answer;
+    } catch (error) {
+      failures.add(String(address));
+      throw error;
+    }
   };
 }

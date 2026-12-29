@@ -10,7 +10,7 @@
  * Run: npm run test:oauth-clients
  */
 
-import { test, after } from 'node:test';
+import { test, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -25,9 +25,10 @@ process.env.DB_ENCRYPTION_AUTO_KEY = 'false';
 const { get } = await import('../server/db.js');
 const { createOAuthServer } = await import('../server/oauth/http.ts');
 const { createClient, listClients, revokeClient } = await import('../server/oauth/clients.ts');
-const { createDocumentFetch, MAX_DOCUMENT_BYTES } = await import('../server/oauth/document-fetch.ts');
+const { createDocumentFetch, createFailureMemory, MAX_DOCUMENT_BYTES, MAX_REMEMBERED_FAILURES } = await import('../server/oauth/document-fetch.ts');
 const { createGuardedLookup } = await import('../server/utils/ssrf.js');
-const { createBrowser, household, ORIGIN, pkce, startOAuthApp } = await import('./helpers/oauth-app.js');
+const { removeExpired } = await import('../server/oauth/cleanup.ts');
+const { bothInside, createBrowser, household, ORIGIN, pkce, startOAuthApp } = await import('./helpers/oauth-app.js');
 
 const db = /** @type {any} */ (get());
 const people = household(db);
@@ -67,6 +68,7 @@ const request = async (/** @type {string} */ url, /** @type {any} */ options) =>
 const oauth = createOAuthServer({ connection: () => /** @type {any} */ (get()), fetchDocument: createDocumentFetch({ request: /** @type {any} */ (request) }) });
 const app = await startOAuthApp(oauth);
 after(() => app.close());
+afterEach(() => mock.timers.reset());
 const connectionRow = () => db.prepare('SELECT * FROM oauth_connections ORDER BY id DESC LIMIT 1').get();
 
 test('Claude Code connects with its published document, on whatever port it listens', async () => {
@@ -126,6 +128,122 @@ test('ChatGPT connects with its published document and a signed assertion', asyn
   const renewed = await app.token({ ...refresh, ...assertion({ aud: ORIGIN }) });
   assert.equal(renewed.status, 200, renewed.text);
   assert.equal(renewed.json.refresh_token, answered.json.refresh_token, 'an app that proves who it is keeps it');
+});
+
+/** An app of a stranger that signs with the test key. @param {string} clientId @param {Record<string, unknown>} [change] */
+function signingApp(clientId, change = {}) {
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test', use: 'sig', alg: 'RS256' };
+  const { jwks_uri: _keys, ...document } = chatgpt;
+  internet.set(clientId, { body: { ...document, client_id: clientId, jwks: { keys: [jwk] }, ...change } });
+  return (/** @type {Record<string, unknown>} */ claims = {}) => app.token({
+    grant_type: 'authorization_code', code: 'no-such-code', redirect_uri: chatgpt.redirect_uris[0], code_verifier: 'v'.repeat(43), client_id: clientId,
+    ...assertion({ iss: clientId, sub: clientId, ...claims }),
+  });
+}
+const replayRows = () => db.prepare("SELECT payload, expires_at FROM oauth_records WHERE kind = 'ReplayDetection'").all();
+
+test('a signed assertion from anybody leaves a small row that is gone soon', async () => {
+  db.prepare("DELETE FROM oauth_records WHERE kind = 'ReplayDetection'").run();
+  const clientId = `https://rows.example.net/${'long'.repeat(500)}.json`;
+  const ask = signingApp(clientId);
+  const now = Math.floor(Date.now() / 1000);
+  for (const exp of [32_503_680_000, 1e300, now + 11 * 60]) {
+    const answer = await ask({ exp });
+    assert.equal(answer.status, 401, `exp ${exp}: ${answer.text}`);
+  }
+  assert.equal(replayRows().length, 0, 'one that reaches far ahead leaves nothing');
+
+  // Ten minutes ahead is still accepted: the client counts as known, the code does not.
+  assert.equal((await ask({ exp: now + 600 })).json.error, 'invalid_grant');
+  const [row, ...others] = replayRows();
+  assert.equal(others.length, 0);
+  assert.ok(!row.payload.includes('rows.example.net'), row.payload.slice(0, 200));
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 12 * 60_000 });
+  removeExpired(db);
+  assert.equal(replayRows().length, 0);
+});
+
+test('an assertion counts as long as its row, whatever lifetime is asked for', async () => {
+  const provider = /** @type {any} */ (await oauth.currentProvider());
+  await provider.ReplayDetection.unique('https://far.example.net/c.json', 'far', 32_503_680_000);
+  const longest = Math.max(...replayRows().map((/** @type {any} */ row) => row.expires_at)) - Math.floor(Date.now() / 1000);
+  assert.ok(longest <= 15 * 60, `the longest row lives ${longest} s`);
+  // The longest accepted one, at the last second the clock tolerance leaves it.
+  const clientId = 'https://last-second.example.net/c.json';
+  const ask = signingApp(clientId);
+  const start = Date.now();
+  mock.timers.enable({ apis: ['Date'], now: start });
+  const claims = { jti: 'one', exp: Math.floor(start / 1000) + 600 };
+  assert.equal((await ask(claims)).json.error, 'invalid_grant');
+  mock.timers.setTime(start + 613_000);
+  removeExpired(db);
+  assert.equal((await ask(claims)).status, 401, 'still known');
+  mock.timers.setTime(start + 617_000);
+  removeExpired(db);
+  assert.equal((await ask(claims)).status, 401, 'expired by itself');
+});
+
+test('one assertion in two requests at the same moment counts once', async () => {
+  const ask = signingApp('https://twice.example.net/c.json');
+  const provider = /** @type {any} */ (await oauth.currentProvider());
+  const claims = { jti: 'at-once' };
+  const answers = await bothInside(provider.ReplayDetection, 'save', () => Promise.all([ask(claims), ask(claims)]));
+  assert.deepEqual(answers.map((/** @type {any} */ a) => a.json.error).sort(), ['invalid_client', 'invalid_grant']);
+  assert.equal(answers.find((/** @type {any} */ a) => a.json.error === 'invalid_client').status, 401);
+});
+
+test('nothing is fetched from sector_identifier_uri', async () => {
+  const clientId = 'https://sector.example.net/c.json';
+  internet.set(clientId, { body: { ...claudeCode, client_id: clientId, sector_identifier_uri: 'https://victim.example/list.json' } });
+  const before = asked.length;
+  const { id } = await app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
+  assert.deepEqual(asked.slice(before), [clientId]);
+  assert.ok(id, 'the app itself is fine');
+});
+
+test('a document that failed is not asked for again for half a minute, and the answer tells nothing', async () => {
+  const start = Date.now();
+  mock.timers.enable({ apis: ['Date'], now: start });
+  const answers = new Set();
+  /** @type {[string, { status?: number, body: unknown } | null][]} */
+  const broken = [
+    ['gone', null], ['forbidden', { status: 403, body: 'no' }], ['page', { body: '<html>' }], ['list', { body: [] }],
+    ['other', { body: { ...claudeCode, client_id: 'https://other.example/c.json' } }],
+    ['schema', { body: { ...claudeCode, client_id: 'https://schema.example.net/c.json', response_types: ['a very odd one'] } }],
+    ['scheme', { body: { ...claudeCode, client_id: 'https://scheme.example.net/c.json', redirect_uris: ['odd://callback'] } }],
+  ];
+  for (const [name, page] of broken) {
+    const clientId = `https://${name}.example.net/c.json`;
+    if (page) internet.set(clientId, page);
+    const open = async () => {
+      const { answer } = await app.open(createBrowser(), { clientId, redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
+      assert.equal(answer.status, 400, name);
+      const { error, error_description: description } = answer.json;
+      answers.add(`${error}: ${description}`);
+    };
+    const count = () => asked.filter((url) => url === clientId).length;
+    await open();
+    assert.equal(count(), 1, `${name}: once for one request`);
+    await open();
+    assert.equal((await app.token({ grant_type: 'refresh_token', refresh_token: 'x', client_id: clientId })).status, 400);
+    assert.equal(count(), 1, `${name}: not again for the next ones`);
+    mock.timers.setTime(Date.now() + 31_000);
+    await open();
+    assert.equal(count(), 2, `${name}: again after half a minute`);
+  }
+  assert.equal(answers.size, 1, [...answers].join('\n'));
+  internet.set('https://CLAUDE.ai/oauth/claude-code-client-metadata', { body: claudeCode });
+  // Another spelling of a good address fails alone and does not shut the good one out.
+  const { id: wrong } = await app.open(createBrowser(), { clientId: 'https://CLAUDE.ai/oauth/claude-code-client-metadata', redirectUri: 'http://localhost/callback', challenge: pkce().challenge });
+  assert.equal(wrong, null);
+  assert.ok((await app.open(createBrowser(), { clientId: claudeCode.client_id, redirectUri: 'http://localhost/callback', challenge: pkce().challenge })).id);
+});
+
+test('the memory of failed addresses is bounded', () => {
+  const failures = createFailureMemory();
+  for (let i = 0; i <= MAX_REMEMBERED_FAILURES; i += 1) failures.add(`https://${i}.example.net/`);
+  assert.equal(failures.has('https://0.example.net/'), false, 'the oldest went');
+  assert.equal(failures.has('https://1.example.net/'), true);
 });
 
 test('a document that names another address, a secret or a foreign scheme is refused', async () => {
@@ -274,6 +392,7 @@ test('a redirect, an oversized document and oversized keys all fail', async () =
   assert.notEqual(refused.status, 200);
   assert.ok(refused.status < 500, String(refused.status));
   internet.set(jwksUri, { body: { keys: [jwk] } });
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 31_000 }); // failed keys are remembered as well
   assert.equal((await app.token({ ...form, ...assertion(own) })).status, 200, 'the same keys without the padding work');
 });
 

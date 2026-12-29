@@ -4,9 +4,9 @@
  *          exactly this spelling; it knows more (a logout form, a second
  *          discovery document) and matches them in any letter case.
  *
- * ORDER, per request: rate limit, then the switch (`aiConnectionsEnabled()`;
- * off answers 404 like an unknown address and loads nothing), then the restore
- * gate, then the library. The gate is the one for GETs that write: opening
+ * ORDER, per request: the switch (`aiConnectionsEnabled()`; off takes the way of
+ * an unknown address, loads nothing and shows in no header), then the rate
+ * limit, then the restore gate, then the library. The gate is the one for GETs that write: opening
  * /oauth/authorize writes a row, and so does the first request of all (the key).
  *
  * ADDRESSES COME FROM BASE_URL, NEVER FROM THE REQUEST: the library builds its
@@ -135,7 +135,7 @@ export function createOAuthServer({ connection, fetchDocument }: {
   function oauthHandler(req: Request, res: Response, next: Next) {
     const path = req.originalUrl.split('?')[0];
     const methods = methodsOf(path);
-    if (!methods) {
+    if (!methods || !aiConnectionsEnabled(connection())) {
       if (path.toLowerCase().startsWith('/.well-known')) next();
       else notFound(res);
       return;
@@ -143,7 +143,6 @@ export function createOAuthServer({ connection, fetchDocument }: {
     limiter(req as never, res as never, (limited?: unknown) => {
       if (limited) return next(limited);
       res.setHeader('Cache-Control', 'no-store');
-      if (!aiConnectionsEnabled(connection())) return notFound(res);
       if (!methods.includes(String(req.method))) {
         res.setHeader('Allow', methods.join(', '));
         return res.status(405).json({ error: 'Method not allowed.', code: 405 });

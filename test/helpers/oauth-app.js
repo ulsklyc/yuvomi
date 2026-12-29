@@ -82,6 +82,30 @@ export function pkce() {
 }
 
 /**
+ * Holds a method of the library back until it was called twice, so that both
+ * callers have read before the first of them writes.
+ * @param {any} model @param {string} method @param {() => Promise<any[]>} run
+ */
+export async function bothInside(model, method, run) {
+  const original = model.prototype[method];
+  let waiting = 0;
+  /** @type {() => void} */
+  let release = () => {};
+  const both = new Promise((resolve) => { release = () => resolve(undefined); });
+  model.prototype[method] = async function held(/** @type {unknown[]} */ ...args) {
+    waiting += 1;
+    if (waiting === 2) release();
+    await both;
+    return original.apply(this, args);
+  };
+  try {
+    return await run();
+  } finally {
+    model.prototype[method] = original;
+  }
+}
+
+/**
  * @param {ReturnType<typeof import('../../server/oauth/http.ts').createOAuthServer>} oauth
  */
 export async function startOAuthApp(oauth) {

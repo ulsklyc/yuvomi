@@ -56,8 +56,13 @@ beforeEach(() => { process.env.BASE_URL = ORIGIN; people.setSwitch(true); setRes
 
 // Runs first: afterwards the library is loaded and stays so.
 test('switched off, plain http or a path in BASE_URL: 404 like any unknown address, and no library', async () => {
-  const unknown = await send(port, 'GET', '/.well-known/nothing-here');
-  assert.equal(unknown.status, 404);
+  /** Everything but the clock. @param {import('node:http').IncomingHttpHeaders} headers */
+  const comparable = ({ date: _date, ...headers }) => headers;
+  const unknown = async (/** @type {string} */ method, /** @type {string} */ path) => {
+    const answer = await send(port, method, path.startsWith('/oauth') ? '/oauth/nothing-here' : '/.well-known/nothing-here');
+    assert.equal(answer.status, 404);
+    return answer;
+  };
   /** @type {[string, boolean, string | undefined][]} */
   const cases = [
     ['switched off', false, ORIGIN], ['http', true, 'http://home.example.org'], ['a path', true, `${ORIGIN}/yuvomi`],
@@ -69,7 +74,9 @@ test('switched off, plain http or a path in BASE_URL: 404 like any unknown addre
     for (const [method, path] of ADDRESSES) {
       const answer = await send(port, method, path);
       assert.equal(answer.status, 404, `${name}: ${method} ${path}`);
-      assert.equal(answer.text, unknown.text);
+      const other = await unknown(method, path);
+      assert.equal(answer.text, other.text);
+      assert.deepEqual(comparable(answer.headers), comparable(other.headers), `${name}: ${method} ${path}`);
     }
   }
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM oauth_signing_key').get().n, 0);

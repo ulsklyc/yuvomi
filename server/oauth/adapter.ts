@@ -16,6 +16,13 @@
  * time one hits the row; the other gets `invalid_grant`. The library calls the
  * adapter with `await`, so it reads and writes in two steps - the check has to
  * be in the statement. The methods here are synchronous, like the driver.
+ * The same holds for the two other things that count once: a signed assertion
+ * is only ever inserted, and an answered request is only picked up by the
+ * DELETE that hits its row.
+ *
+ * ANYBODY CAN WRITE A ROW for a used assertion, with an app description and a
+ * key of their own. So it lives `REPLAY_SECONDS` at most and holds nothing the
+ * sender chose.
  *
  * A CONNECTION THAT ENDED ends everything below it: codes, tokens and grants
  * are only found and only written while their connection is alive.
@@ -27,7 +34,7 @@
 import { createHash } from 'node:crypto';
 import { withTx } from '../db/tx.ts';
 import { revokeConnections, type OAuthDatabase } from './revoke.ts';
-import { epochSeconds, withinLifetime, UNATTACHED_GRANT_SECONDS } from './lifetimes.ts';
+import { epochSeconds, withinLifetime, REPLAY_SECONDS, UNATTACHED_GRANT_SECONDS } from './lifetimes.ts';
 
 export type Payload = Record<string, unknown>;
 type ConnectionRow = { id: number; created_at: string; last_used_at: string | null };
@@ -70,9 +77,9 @@ function clientMetadata(database: OAuthDatabase, clientId: string): Payload | un
 
 /**
  * @param connection the open database, read per call
- * @param refused builds the error for a code or token that no longer works
+ * @param refused builds the error for a record of this kind that no longer works
  */
-export function createAdapter(connection: () => OAuthDatabase, refused: () => Error) {
+export function createAdapter(connection: () => OAuthDatabase, refused: (kind: string) => Error) {
   return class Adapter {
     kind: string;
 
@@ -83,12 +90,21 @@ export function createAdapter(connection: () => OAuthDatabase, refused: () => Er
     upsert(id: string, payload: Payload, expiresIn: number): void {
       if (!STORED.has(this.kind)) return;
       const database = connection();
+      if (this.kind === 'ReplayDetection') {
+        const { jti: _id, iss: _sender, ...times } = payload;
+        const added = database.prepare(`
+          INSERT INTO oauth_records (kind, id_hash, payload, expires_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT(kind, id_hash) DO NOTHING
+        `).run(this.kind, hashKey(id), JSON.stringify(times), epochSeconds() + Math.min(expiresIn, REPLAY_SECONDS)) as { changes: number | bigint };
+        if (Number(added.changes) !== 1) throw refused(this.kind);
+        return;
+      }
       const { jti: _key, returnTo: _address, ...rest } = payload;
       const grantHash = this.kind === 'Grant' ? hashKey(id)
         : typeof payload.grantId === 'string' ? hashKey(payload.grantId) : null;
       withTx(database, () => {
         const parent = grantHash === null ? undefined : liveConnection(database, grantHash);
-        if (GRANT_BOUND.has(this.kind) && !parent) throw refused();
+        if (GRANT_BOUND.has(this.kind) && !parent) throw refused(this.kind);
         const ttl = this.kind === 'Grant' && !parent ? UNATTACHED_GRANT_SECONDS : expiresIn;
         database.prepare(`
           INSERT INTO oauth_records (kind, id_hash, payload, grant_hash, connection_id, expires_at)
@@ -125,7 +141,7 @@ export function createAdapter(connection: () => OAuthDatabase, refused: () => Er
       const hit = connection().prepare(`
         UPDATE oauth_records SET consumed_at = ? WHERE kind = ? AND id_hash = ? AND consumed_at IS NULL
       `).run(epochSeconds(), this.kind, hashKey(id)) as { changes: number | bigint };
-      if (Number(hit.changes) !== 1) throw refused();
+      if (Number(hit.changes) !== 1) throw refused(this.kind);
     }
 
     destroy(id: string): void {
@@ -133,7 +149,9 @@ export function createAdapter(connection: () => OAuthDatabase, refused: () => Er
         revokeConnections(connection(), { grantHash: hashKey(id) });
         return;
       }
-      connection().prepare('DELETE FROM oauth_records WHERE kind = ? AND id_hash = ?').run(this.kind, hashKey(id));
+      const hit = connection().prepare('DELETE FROM oauth_records WHERE kind = ? AND id_hash = ?')
+        .run(this.kind, hashKey(id)) as { changes: number | bigint };
+      if (this.kind === 'Interaction' && Number(hit.changes) !== 1) throw refused(this.kind);
     }
 
     revokeByGrantId(grantId: string): void {

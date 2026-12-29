@@ -20,6 +20,11 @@
  * mentions `offline_access`. An app without a secret gets a new refresh token
  * each time (reuse is then a sign of theft); one with a secret keeps its own.
  *
+ * WHAT A STRANGER CAN CAUSE: anybody may name an address as `client_id`. The
+ * only things fetched are that document and the keys it names, what failed is
+ * not asked for again for half a minute, and the answer is one fixed sentence,
+ * so that nobody can look at foreign addresses through this server.
+ *
  * NOTHING SECRET IN THE LOG: only the name and code of an error and the name
  * of the route, never a message or an address of a request.
  *
@@ -32,10 +37,10 @@ import { mayUseAiConnection } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
 import { createAdapter, hashKey } from './adapter.ts';
 import { isAllowedRedirectUri } from './clients.ts';
-import { createDocumentFetch, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
+import { createDocumentFetch, createFailureMemory, rememberFailures, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
 import { cookieKey, signingKey } from './keys.ts';
 import {
-  ACCESS_TOKEN_SECONDS, CODE_SECONDS, CONNECTION_SECONDS, REQUEST_SECONDS, epochSeconds,
+  ACCESS_TOKEN_SECONDS, ASSERTION_SECONDS, CLOCK_TOLERANCE_SECONDS, CODE_SECONDS, CONNECTION_SECONDS, REQUEST_SECONDS, epochSeconds,
 } from './lifetimes.ts';
 import type { OAuthDatabase } from './revoke.ts';
 import { MODULE_SCOPES } from './scopes.ts';
@@ -79,13 +84,24 @@ async function buildProvider({ connection, fetchDocument = createDocumentFetch()
   };
 
   const provider = new Library(origin, {
-    adapter: createAdapter(connection, () => new errors.InvalidGrant('no longer valid')),
+    adapter: createAdapter(connection, (kind) => {
+      if (kind === 'ReplayDetection') return new errors.InvalidClientAuth('client assertion tokens must only be used once');
+      if (kind === 'Interaction') return new errors.SessionNotFound('interaction session not found');
+      return new errors.InvalidGrant('no longer valid');
+    }),
     jwks: { keys: [signingKey(connection())] },
     routes: ROUTES,
     scopes: ['offline_access'],
     responseTypes: ['code'],
     clientAuthMethods: ['none', 'client_secret_basic', 'client_secret_post', 'private_key_jwt'],
     enabledJWA: { clientAuthSigningAlgValues: ['RS256', 'PS256', 'ES256', 'Ed25519', 'EdDSA'] },
+    clockTolerance: CLOCK_TOLERANCE_SECONDS,
+    // The row of a used assertion lives as long as the assertion, so its end has to be near.
+    assertJwtClientAuthClaimsAndHeader: (_ctx: OidcContext, claims: { exp?: unknown }) => {
+      if (!(Number(claims.exp) <= epochSeconds() + ASSERTION_SECONDS)) throw new errors.InvalidClientAuth('exp is too far ahead');
+    },
+    // Only means something for pairwise subjects, which are not offered. `false`: accepted unread.
+    sectorIdentifierUriValidate: () => false,
     clientDefaults: { id_token_signed_response_alg: 'ES256' },
     pkce: { required: () => true },
     clientBasedCORS: () => true, // the token address takes no cookie
@@ -96,11 +112,10 @@ async function buildProvider({ connection, fetchDocument = createDocumentFetch()
       // The consent page asks for its request under another path.
       short: { httpOnly: true, sameSite: 'lax', signed: true, path: '/' },
     },
-    fetch: fetchDocument,
+    fetch: rememberFailures(fetchDocument),
     fetchResponseBodyLimits: {
       'client_id metadata document': MAX_DOCUMENT_BYTES,
       jwks_uri: MAX_DOCUMENT_BYTES,
-      sector_identifier_uri: MAX_DOCUMENT_BYTES,
     },
     features: {
       devInteractions: off,
@@ -167,6 +182,22 @@ async function buildProvider({ connection, fetchDocument = createDocumentFetch()
   provider.proxy = true;
   // Rows hold the hash of a secret. Without this the hash itself would open the door.
   provider.Client.prototype.compareClientSecret = compareHashedSecret;
+
+  const { Client } = provider;
+  const find = Client.find;
+  const failures = createFailureMemory();
+  const unusable = () => new errors.InvalidClient('the description of the app could not be used');
+  Client.find = async function findClient(id: string) {
+    if (typeof id !== 'string' || !id.toLowerCase().startsWith('https://')) return find.call(Client, id);
+    if (failures.has(id)) throw unusable();
+    try {
+      return await find.call(Client, id);
+    } catch (error) {
+      if (!(error as { expose?: boolean }).expose) throw error; // a fault of ours
+      failures.add(id);
+      throw unusable();
+    }
+  };
 
   // What the library announces beyond what this server offers.
   provider.use(async (ctx, next) => {

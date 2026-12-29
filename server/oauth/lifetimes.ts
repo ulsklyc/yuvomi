@@ -18,6 +18,15 @@ export const REQUEST_SECONDS = 30 * 60;
 export const UNATTACHED_GRANT_SECONDS = 10 * 60;
 /** A consent whose app never came for its token. */
 export const UNUSED_CONNECTION_SECONDS = 60 * 60;
+/** How far ahead the end of a signed client assertion may be. */
+export const ASSERTION_SECONDS = 10 * 60;
+/** Clock difference allowed for signed tokens of others. */
+export const CLOCK_TOLERANCE_SECONDS = 15;
+/**
+ * The longest a used assertion is remembered. Always more than the two above
+ * together: forgotten earlier, an assertion would count a second time.
+ */
+export const REPLAY_SECONDS = ASSERTION_SECONDS + CLOCK_TOLERANCE_SECONDS + 60;
 
 export const epochSeconds = () => Math.floor(Date.now() / 1000);
 
