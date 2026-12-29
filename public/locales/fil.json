@@ -2913,6 +2913,7 @@
         "feedExportRegenerateConfirmDetail": "Hihinto sa pagtanggap ng update ang mga device at serbisyong gumagamit ng lumang link at, depende sa app, mananatili silang nagpapakita ng huling estado o wala nang ipapakita hanggang mailagay doon ang bagong address.",
         "feedExportDisableConfirm": "I-disable ang feed? Hindi na makakatanggap ng update ang mga umiiral na subscription.",
         "feedExportDisableConfirmDetail": "Agad na titigil sa paghahatid ang link. Kapag muli itong binuksan, gagawa ito ng bagong address na kailangang ilagay nang manu-mano ng bawat subscriber.",
+        "feedEndReaderConfirmDetail": "Agad na titigil sa paghahatid ang link. Babasahin lamang ang iyong access, kaya hindi mo ito mabubuksan muli nang mag-isa.",
         "feedExportHint": "Mababasa ng sinumang nakakaalam ng link na ito ang iyong mga nakikitang kaganapan. Ibahagi lamang ito sa sarili mong mga device.",
         "feedExportShowAssignees": "Ipakita sa pamagat ang mga taong naatasan",
         "feedExportShowAssigneesHint": "Idinaragdag ang mga naatasang miyembro ng pamilya sa pamagat ng bawat kaganapang ini-export ng feed na ito - hal. \"Pool party (Nanay, Tatay)\". Agad na naiiral para sa mga umiiral na subscription.",

@@ -4730,42 +4730,6 @@ main#component-root
                         line-height: 20.58px
                         white-space: nowrap
                         cursor: pointer
-                      button.btn.btn--secondary
-                        display: flex
-                        min-width: auto
-                        min-height: 40px
-                        padding-top: 8px
-                        padding-right: 16px
-                        padding-bottom: 8px
-                        padding-left: 16px
-                        border-top-width: 1px
-                        border-right-width: 1px
-                        border-bottom-width: 1px
-                        border-left-width: 1px
-                        border-top-style: solid
-                        border-right-style: solid
-                        border-bottom-style: solid
-                        border-left-style: solid
-                        border-top-color: rgb(228, 224, 215)
-                        border-right-color: rgb(228, 224, 215)
-                        border-bottom-color: rgb(228, 224, 215)
-                        border-left-color: rgb(228, 224, 215)
-                        border-top-left-radius: 9999px
-                        border-top-right-radius: 9999px
-                        border-bottom-right-radius: 9999px
-                        border-bottom-left-radius: 9999px
-                        background-color: rgba(0, 0, 0, 0)
-                        justify-content: center
-                        align-items: center
-                        row-gap: 8px
-                        column-gap: 8px
-                        color: rgb(108, 58, 237)
-                        font-size: 14px
-                        font-weight: 500
-                        line-height: 20.58px
-                        text-align: center
-                        white-space: nowrap
-                        cursor: pointer
                 div.settings-setting-row.settings-setting-row--switch
                   box-sizing: border-box
                   min-height: 48px
@@ -4841,7 +4805,9 @@ main#component-root
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
                         background-color: rgb(136, 132, 124)
+                        opacity: 0.4
                         flex-shrink: 0
+                        cursor: not-allowed
                         ::after content: ""
                           display: block
                           position: absolute
@@ -4940,7 +4906,9 @@ main#component-root
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
                         background-color: rgb(108, 58, 237)
+                        opacity: 0.4
                         flex-shrink: 0
+                        cursor: not-allowed
                         ::after content: ""
                           display: block
                           position: absolute
@@ -5050,7 +5018,9 @@ main#component-root
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
                         background-color: rgb(136, 132, 124)
+                        opacity: 0.4
                         flex-shrink: 0
+                        cursor: not-allowed
                         ::after content: ""
                           display: block
                           position: absolute

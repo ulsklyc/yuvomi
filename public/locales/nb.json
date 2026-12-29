@@ -2865,6 +2865,7 @@
         "feedExportRegenerateConfirmDetail": "Enheter og tjenester som bruker den gamle lenken vil slutte å motta oppdateringer og vil, avhengig av appen, enten fortsette å vise sin siste tilstand eller ikke vise noe før den nye adressen legges inn der.",
         "feedExportDisableConfirm": "Deaktivere strømmen? Eksisterende abonnementer vil ikke lenger motta oppdateringer.",
         "feedExportDisableConfirmDetail": "Lenken slutter å levere innhold umiddelbart. Hvis du slår den på igjen senere, opprettes en ny adresse som alle abonnenter må legge inn manuelt.",
+        "feedEndReaderConfirmDetail": "Lenken slutter å levere innhold umiddelbart. Du har kun lesetilgang og kan ikke slå den på igjen selv.",
         "feedExportHint": "Alle som kjenner denne lenken kan lese dine synlige hendelser. Del den kun med dine egne enheter.",
         "feedExportShowAssignees": "Vis tildelte personer i tittelen",
         "feedExportShowAssigneesHint": "Legger til tildelte familiemedlemmer i tittelen på hver hendelse denne strømmen eksporterer - f.eks. «Bassengfest (Mamma, Pappa)». Trer i kraft umiddelbart for eksisterende abonnementer.",

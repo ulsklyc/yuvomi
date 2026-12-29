@@ -2791,6 +2791,7 @@
         "feedExportRegenerateConfirmDetail": "使用舊連結的裝置和服務將不再收到更新，並且根據各自的應用，或繼續顯示最後的狀態，或什麼都不顯示，直到在那裡填入新地址為止。",
         "feedExportDisableConfirm": "停用訂閱源？現有訂閱將不再收到更新。",
         "feedExportDisableConfirmDetail": "連結會立即停止提供任何內容。以後重新啟用會生成新地址，所有訂閱者都必須手動重新填寫。",
+        "feedEndReaderConfirmDetail": "連結會立即停止提供任何內容。您只有唯讀存取權限，無法自行重新啟用。",
         "feedExportHint": "任何知道此連結的人都可以讀取你可見的日程。請只與你自己的裝置分享。",
         "feedExportShowAssignees": "在標題中顯示指派的人員",
         "feedExportShowAssigneesHint": "在此訂閱源匯出的每個事件標題中加入指派的家庭成員，例如「泳池派對（媽媽、爸爸）」。對現有訂閱立即生效。",

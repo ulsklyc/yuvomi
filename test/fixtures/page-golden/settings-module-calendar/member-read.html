@@ -732,9 +732,6 @@
                       <a class="btn btn--secondary" href="webcal://golden.host/feed/calendar/0123456789abcdef0123456789abcdef0123456789abcdef.ics">
                         In Kalender-App abonnieren
                       </a>
-                      <button class="btn btn--secondary" data-feed-regen type="button">
-                        Neuen Link erzeugen
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -744,7 +741,7 @@
                       Zugewiesene Personen im Titel anzeigen
                     </span>
                     <span class="toggle">
-                      <input aria-describedby="feed-show-assignees-hint" id="feed-show-assignees" role="switch" type="checkbox">
+                      <input aria-describedby="feed-show-assignees-hint" disabled id="feed-show-assignees" role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>
@@ -759,7 +756,7 @@
                       Geburtstage einschließen
                     </span>
                     <span class="toggle">
-                      <input :checked aria-describedby="feed-include-birthdays-hint" id="feed-include-birthdays" role="switch" type="checkbox">
+                      <input :checked aria-describedby="feed-include-birthdays-hint" disabled id="feed-include-birthdays" role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>
@@ -778,7 +775,7 @@
                       Geburtstagskalender exportieren
                     </span>
                     <span class="toggle">
-                      <input aria-describedby="birthdays-feed-description" data-feed-switch="birthdays" role="switch" type="checkbox">
+                      <input aria-describedby="birthdays-feed-description" data-feed-switch="birthdays" disabled role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>

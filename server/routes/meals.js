@@ -8,7 +8,7 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } from '../api/formats.ts';
-import { addDays, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
+import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
 import {
@@ -182,10 +182,13 @@ function loadMealWithIngredients(id) {
 function deleteMealOccurrence(meal, actorId) {
   if (!meal) return;
   if (meal.recurrence_template_id) {
-    db.get().prepare(`
+    const skipDay = db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, actorId);
+    `);
+    skipDay.run(meal.recurrence_template_id, meal.date, actorId);
+    // The day the series had for it as well, or a moved meal comes back there (#4101).
+    if (meal.recurrence_date) skipDay.run(meal.recurrence_template_id, meal.recurrence_date, actorId);
   }
   db.get().prepare('DELETE FROM meals WHERE id = ?').run(meal.id);
 }
@@ -251,8 +254,8 @@ function materializeRecurringMeals(from, to) {
     // `cookForNewOccurrence()` fragt dasselbe Praedikat wie die Schreibrouten;
     // die Vorlage selbst und die schon bestehenden Mahlzeiten bleiben unberuehrt.
     const insertMeal = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const ingredientsByTemplate = new Map();
@@ -270,6 +273,7 @@ function materializeRecurringMeals(from, to) {
         template.recipe_url,
         template.recipe_id,
         template.id,
+        date,
         cookByTemplate.get(template.id),
         template.start_time,
         template.duration_minutes,
@@ -502,9 +506,9 @@ router.post('/', validateRequest(), (req, res) => {
     }
 
     const result = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, start_time, duration_minutes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, vCook.value, startTime, duration, req.authUserId || req.session.userId);
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, recurrenceTemplateId ? vDate.value : null, vCook.value, startTime, duration, req.authUserId || req.session.userId);
 
     const mealId = result.lastInsertRowid;
 
@@ -715,12 +719,9 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Ein neu gesetztes (oder vorgezogenes) Ende muss die bereits
       // materialisierten Instanzen dahinter mitnehmen - sonst bliebe die Serie
       // sichtbar über ihr eigenes Ende hinaus bestehen.
-      if (nEndDate) {
-        db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-      }
+      // Only an earlier end: a meal moved behind the end stays when the end
+      // stays or moves to a later day (#4101).
+      if (nEndDate && (!tpl.end_date || nEndDate < tpl.end_date)) cutSeriesAfter(db.get(), templateId, nEndDate);
 
       db.get().prepare(`
         UPDATE meals
@@ -779,7 +780,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, req.authUserId || req.session.userId);
+    `).run(meal.recurrence_template_id, meal.recurrence_date ?? meal.date, req.authUserId || req.session.userId);
   }
 
   db.get().prepare(`
@@ -840,23 +841,21 @@ router.delete('/:id', validateRequest(), (req, res) => {
   // schon wieder ein neues erzeugte (#619).
   if (req.query.scope === 'future' && meal.recurrence_template_id) {
     const templateId = meal.recurrence_template_id;
-    const tpl = db.get().prepare('SELECT start_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
+    const tpl = db.get().prepare('SELECT start_date, end_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
     const newEnd = addDays(meal.date, -1);
 
     withTx(db.get(), () => {
-      db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date >= ?')
-        .run(templateId, meal.date);
+      cutSeriesAfter(db.get(), templateId, newEnd);
 
       // Endet die Serie vor ihrem eigenen Beginn, bleibt kein Termin übrig -
       // dann ist die Vorlage selbst überflüssig (CASCADE räumt Zutaten und
       // Ausnahmen ab).
       if (!tpl || newEnd < tpl.start_date) {
         db.get().prepare('DELETE FROM meal_recurrence_templates WHERE id = ?').run(templateId);
-      } else {
+      } else if (!tpl.end_date || newEnd < tpl.end_date) {
+        // A meal moved behind the end never makes the series longer (#4101).
         db.get().prepare('UPDATE meal_recurrence_templates SET end_date = ? WHERE id = ?')
           .run(newEnd, templateId);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date >= ?')
-          .run(templateId, meal.date);
       }
     });
     return res.status(204).end();
