@@ -13,6 +13,9 @@
  *        Gebaut wird er seit Phase 2 (B1) an EINER Stelle,
  *        `actorFromRequest()` in server/authorize/: `kind` ist dort `guest` oder
  *        `display`, und ein Lesefehler zählt als die engere Art.
+ *        Vor jeder Methode stehen zwei Transportregeln aus MCP 2025-11-25 (#4165):
+ *        `Origin` (403) und `MCP-Protocol-Version` (400). Beide fassen Clients
+ *        ohne diese Köpfe nicht an.
  * Abhängigkeiten: express, server/db.js, server/logger.js, server/mcp/protocol.js,
  *        server/authorize/
  */
@@ -20,12 +23,87 @@
 import express from 'express';
 import * as db from '../db.js';
 import { createLogger } from '../logger.js';
-import { handleMcpRequest, PARSE_ERROR } from './protocol.js';
+import { handleMcpRequest, PARSE_ERROR, SUPPORTED_PROTOCOL_VERSIONS } from './protocol.js';
 import { actorFromRequest } from '../authorize/index.ts';
 import { hadNoBody } from '../middleware/empty-body.js';
 
 const log = createLogger('MCP');
 const router = express.Router();
+
+/** Fehler des Transports: der von JSON-RPC freigegebene Serverbereich, wie im Referenz-SDK. */
+const TRANSPORT_ERROR = -32000;
+/** So viel eines abgelehnten Versionskopfs steht höchstens in der Antwort. */
+const VERSION_ECHO_LENGTH = 64;
+/** Ein einzelner Web-Origin: Schema und Host, sonst nichts (kein Pfad, keine Anmeldung, keine Liste). */
+const WEB_ORIGIN = /^https?:\/\/[^\s/?#@,\\]+$/i;
+
+/** @param {string} value @returns {URL | null} */
+function parseUrl(value) {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Darf eine Seite dieses Origins den Endpunkt ansprechen? Ja, wenn er der von
+ * `BASE_URL` ist oder sein Host der, den die Anfrage nennt - so bleibt die
+ * LAN-Adresse neben der öffentlichen benutzbar. Beim Host zählt das Schema
+ * nicht: hinter einem TLS-Proxy sieht die App http. Es liefert nur den
+ * Standardport, damit `https://h` zu `Host: h:443` passt.
+ * `X-Forwarded-Host` wird bewusst nicht gelesen.
+ *
+ * GRENZE: der Hostvergleich schützt nicht vor DNS-Rebinding, denn dabei nennen
+ * Origin und Host denselben fremden Namen (auch mit gesetzter `BASE_URL`). Dort
+ * hält die Anmeldung davor: weder Token noch Sitzungscookie gehören dem Namen.
+ * @param {string} origin
+ * @param {string | undefined} host
+ */
+function isAllowedOrigin(origin, host) {
+  const source = WEB_ORIGIN.test(origin) ? parseUrl(origin) : null;
+  if (!source) return false;
+  if (source.origin === parseUrl(process.env.BASE_URL ?? '')?.origin) return true;
+  const own = `${source.protocol}//${host ?? ''}`;
+  return WEB_ORIGIN.test(own) && parseUrl(own)?.host === source.host;
+}
+
+router.use((
+  /** @type {import('node:http').IncomingMessage} */ req,
+  /** @type {any} */ res,
+  /** @type {() => void} */ next,
+) => {
+  const { origin, host } = req.headers;
+  if (origin === undefined || isAllowedOrigin(origin, host)) return next();
+  return res.status(403).json({
+    jsonrpc: '2.0', id: null,
+    error: { code: TRANSPORT_ERROR, message: 'Forbidden: this Origin is not allowed.' },
+  });
+});
+
+// Ein fehlender Kopf bleibt erlaubt (ältere Clients). `initialize` handelt die
+// Version im Rumpf aus, dort zählt der Kopf nicht. Ein wiederholter Kopf kommt
+// mit Komma verbunden an und ist damit keine unterstützte Version.
+router.use((
+  /** @type {import('node:http').IncomingMessage & { body?: any }} */ req,
+  /** @type {any} */ res,
+  /** @type {() => void} */ next,
+) => {
+  const header = req.headers['mcp-protocol-version'];
+  if (header === undefined || req.body?.method === 'initialize') return next();
+  const version = String(header);
+  if (SUPPORTED_PROTOCOL_VERSIONS.includes(version)) return next();
+  const id = req.body?.id;
+  const echo = version.length > VERSION_ECHO_LENGTH ? `${version.slice(0, VERSION_ECHO_LENGTH)}...` : version;
+  return res.status(400).json({
+    jsonrpc: '2.0',
+    id: typeof id === 'string' || typeof id === 'number' ? id : null,
+    error: {
+      code: TRANSPORT_ERROR,
+      message: `Bad Request: Unsupported protocol version: ${echo} (supported versions: ${SUPPORTED_PROTOCOL_VERSIONS.join(', ')})`,
+    },
+  });
+});
 
 // POST: einzelne JSON-RPC-Nachricht → einzelne JSON-Antwort (oder 202 bei Notification).
 router.post('/', async (req, res) => {
@@ -54,13 +132,17 @@ router.post('/', async (req, res) => {
   return res.json(response);
 });
 
-// Der stateless Endpoint bietet keinen server-initiierten SSE-Stream an.
-router.get('/', (_req, res) => {
-  res.status(405).json({
+// Der stateless Endpoint bietet keinen server-initiierten SSE-Stream an (GET)
+// und kennt keine Sitzung, die ein Client beenden könnte (DELETE).
+/** @param {unknown} _req @param {any} res */
+function methodNotAllowed(_req, res) {
+  res.status(405).set('Allow', 'POST').json({
     jsonrpc: '2.0', id: null,
-    error: { code: -32000, message: 'Method Not Allowed: use POST for MCP requests.' },
+    error: { code: TRANSPORT_ERROR, message: 'Method Not Allowed: use POST for MCP requests.' },
   });
-});
+}
+router.get('/', methodNotAllowed);
+router.delete('/', methodNotAllowed);
 
 /**
  * Die Fehlerantwort dieses Endpunkts: JSON-RPC 2.0 statt der REST-Form des

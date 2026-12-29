@@ -434,6 +434,10 @@ self.addEventListener('fetch', (event) => {
   // respondWith: der Browser holt es selbst, sein HTTP-Cache bleibt.
   if (url.origin === self.location.origin && url.pathname.startsWith('/vendor/pdfjs/')) return;
 
+  // Anmeldung und Metadaten des Servers (#4165): eine Antwort haengt an den
+  // Parametern der Adresse und gehoert in keinen Cache, die Shell waere die falsche.
+  if (url.origin === self.location.origin && isServerOnlyPath(url.pathname)) return;
+
   // Erste Fetch-Events nach SW-Start: auf Cache-API-Initialisierung warten,
   // damit bypassCacheUntil korrekt gesetzt ist bevor wir entscheiden.
   if (!_bypassInitDone) {
@@ -859,8 +863,14 @@ function isAppRouteNavigation(request) {
   return isAppPath(new URL(request.url).pathname);
 }
 
+/** `/oauth` und `/.well-known`: ganze Unterbaeume, die nur der Server beantwortet (#4165). @param {string} pathname */
+function isServerOnlyPath(pathname) {
+  return /^\/(?:oauth|\.well-known)(?:\/|$)/.test(pathname);
+}
+
 /** @param {string} pathname */
 function isAppPath(pathname) {
+  if (isServerOnlyPath(pathname)) return false;
   if (pathname.startsWith('/feed/') || pathname === '/mcp' || pathname.startsWith('/mcp/')) return false;
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return false;
   return !/\.[a-z0-9]+$/i.test(pathname);

@@ -369,6 +369,25 @@ test('what is not an app route never gets the shell before the network has actua
   }
 });
 
+test('server addresses for sign-in and discovery never pass through the worker (#4165)', async () => {
+  // Kein respondWith: weder die Shell noch ein Cache-Eintrag, dessen Schluessel die
+  // Parameter einer Anmeldung truege.
+  for (const mode of ['navigate', 'cors']) {
+    for (const path of ['/oauth/authorize?client_id=x&state=y', '/oauth', '/.well-known/oauth-protected-resource', '/.well-known/a.json', '/.well-known']) {
+      const net = heldFetch();
+      const env = loadSw(net.impl);
+      await seed(env, SHELL, '/index.html', 'shell');
+      const { result } = env.fetchEvent(path, { mode });
+      await settle();
+      assert.equal(result, undefined, `${path} (${mode}): der Worker hat geantwortet`);
+      assert.equal(net.calls.length, 0, path);
+    }
+  }
+  // Nur diese Wurzeln: `/oauthx` ist eine Adresse der App.
+  const env = loadSw(heldFetch().impl);
+  assert.ok(env.fetchEvent('/oauthx', { mode: 'navigate' }).result);
+});
+
 test('a failing network still falls back at once, without waiting for the deadline', async () => {
   const env = loadSw(() => Promise.reject(new TypeError('Failed to fetch')));
   await seed(env, SHELL, '/api.js', 'cached');
