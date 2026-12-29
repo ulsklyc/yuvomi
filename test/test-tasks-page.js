@@ -191,9 +191,9 @@ test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Bauste
 
 test('Filter-Achsen halten Listen: Anfang, Abfrage je Wert, Zuruecksetzen (#671, R16)', async () => {
   await withTasks({}, async (page) => {
-    const standard = { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null };
+    const standard = { status: ['open', 'in_progress'], priority: [], assigned_to: [], category: [], tags: [], creator: null };
     assert.deepEqual(page.state.filters, standard, 'die Seite beginnt mit dem Standard: je Achse eine Liste');
-    assert.ok(page.asked.includes('/tasks?status=open'), 'und fragt mit genau diesem Standard');
+    assert.ok(page.asked.includes('/tasks?status=open&status=in_progress'), 'und fragt mit genau diesem Standard - eine begonnene Aufgabe bleibt sichtbar (#4163)');
     Object.assign(page.state.filters, { status: ['open', 'in_progress'], priority: ['high', 'urgent'], assigned_to: [1, 2], category: ['household', 'garden'] });
     const query = new URLSearchParams(page.tasks.taskQuery().slice(1));
     for (const [axis, values] of [['status', ['open', 'in_progress']], ['priority', ['high', 'urgent']], ['assigned_to', ['1', '2']], ['category', ['household', 'garden']]]) {

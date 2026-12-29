@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A task you just started no longer drops out of the default task list** (#4163). The list's default
+  status filter used to be "Open" only, so setting a task to "In progress" (and reloading the page)
+  made it disappear until "In progress" was picked in the filter by hand. The default is now "Open" +
+  "In progress", matching "Due by today" and the Routines tab; the filter button shows no active-filter
+  indicator in that state, and "Reset filters" returns to it.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

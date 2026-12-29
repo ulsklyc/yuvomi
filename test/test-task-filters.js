@@ -279,7 +279,7 @@ test('derselbe Filter verdraengt sich weiterhin selbst', () => {
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
-/** Ausgangslage: Liste, zwei Personen, Standardfilter „Offen". */
+/** Ausgangslage: Liste, zwei Personen, Standardfilter „Offen" + „In Bearbeitung" (#4163). */
 function baseState(overrides = {}) {
   withKnown({ users: [1, 2], categories: ['haushalt'], tags: ['garten'] });
   Object.assign(tasks.state, {
@@ -289,7 +289,7 @@ function baseState(overrides = {}) {
     groupMode: 'category',
     bulkSelectMode: false,
     filterSheet: null,
-    filters: { status: ['open'], priority: [], assigned_to: [], category: [], tags: [] },
+    filters: { status: [...tasks.DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [] },
     ...overrides,
   });
 }
@@ -311,21 +311,26 @@ test('Filter (n): die Zahl nennt nur ABWEICHUNGEN vom Standard (R16)', () => {
     'im Brett wirkt der Status nicht (die Spalten SIND er) - mitgezaehlt behauptete die Zahl einen unsichtbaren Filter');
 });
 
-test('Filter (n): ein Status abseits von „Offen" ist eine Abweichung - auch der leere (R16)', () => {
+test('Filter (n): ein Status abseits von „Offen + In Bearbeitung" ist eine Abweichung - auch der leere (R16, #4163)', () => {
   baseState();
   tasks.state.filters.status = [];
   assert.equal(tasks.activeFilterCount(), 1, '„alle Status" zeigt mehr als der Standard und ist damit ein Filterzustand');
   tasks.state.filters.status = ['done'];
   assert.equal(tasks.activeFilterCount(), 1);
-  tasks.state.filters.status = ['open', 'in_progress'];
+  tasks.state.filters.status = ['open', 'done'];
   assert.equal(tasks.activeFilterCount(), 2, 'jeder gewaehlte Wert zaehlt');
-  // „Bis heute faellig" weitet den Status selbst: das ist EIN Filter, nicht drei.
-  baseState();
+  // Der neue Standard selbst ist keine Abweichung mehr (#4163).
+  tasks.state.filters.status = ['open', 'in_progress'];
+  assert.equal(tasks.activeFilterCount(), 0);
+  // „Bis heute faellig" weitet einen bewusst auf „Offen" allein verengten Status
+  // wieder auf den Standard: das ist EIN Filter, nicht drei.
+  baseState({ filters: { status: ['open'], priority: [], assigned_to: [], category: [], tags: [] } });
   tasks.setDueToday(true);
   assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress']);
   assert.equal(tasks.activeFilterCount(), 1);
   tasks.setDueToday(false);
-  assert.equal(tasks.activeFilterCount(), 0);
+  assert.deepEqual(tasks.state.filters.status, ['open'], 'die eigene Verengung bleibt stehen');
+  assert.equal(tasks.activeFilterCount(), 1, '"Offen" allein ist seit #4163 selbst eine Abweichung vom Standard');
 });
 
 test('das Blatt: Filter zuerst, Kategorie und Tag eingeklappt, „Ansicht" abgesetzt am Ende (R16)', () => {
@@ -549,7 +554,7 @@ test('„Filter zuruecksetzen" stellt den Standard her, keinen dritten Zustand (
   tasks.state.filters.status = ['done'];
   const { container } = mountSheet();
   await tasks.resetTaskFilters(/** @type {any} */ (container));
-  assert.deepEqual(tasks.state.filters, { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null });
+  assert.deepEqual(tasks.state.filters, { status: ['open', 'in_progress'], priority: [], assigned_to: [], category: [], tags: [], creator: null });
   assert.equal(tasks.state.showFuture, false);
   assert.equal(tasks.activeFilterCount(), 0);
 });
@@ -686,7 +691,7 @@ test('?due=today weitet den Standard-Status auf „In Bearbeitung" - einen eigen
   baseState();
   tasks.applyDueTodayFromAddress('');
   assert.equal(tasks.state.dueToday, false);
-  assert.deepEqual(tasks.state.filters.status, ['open'], 'ohne die Adresse aendert sich nichts');
+  assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress'], 'ohne die Adresse aendert sich nichts');
   tasks.state.dueToday = false;
 });
 
@@ -710,14 +715,17 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     },
   });
   globalThis.__apiStub = { get: async (url) => { abfragen.push(url); return { data: [] }; } };
+  // Eine eigene Verengung auf „Offen" allein (#4163: der Standard selbst ist
+  // seit dem Fix schon „Offen" + „In Bearbeitung" und weitet sich nicht mehr).
+  const narrowedToOpen = { status: ['open'], priority: [], assigned_to: [], category: [], tags: [] };
   try {
     // Einstieg ueber die Adresse: der Massstab.
-    baseState({ dueToday: false, dueTodayWidened: false });
+    baseState({ dueToday: false, dueTodayWidened: false, filters: { ...narrowedToOpen } });
     tasks.applyDueTodayFromAddress('?due=today');
     const perAdresse = { status: [...tasks.state.filters.status], query: tasks.taskQuery() };
 
     // Einstieg ueber das Blatt, vom selben Ausgangszustand.
-    baseState({ dueToday: false, dueTodayWidened: false });
+    baseState({ dueToday: false, dueTodayWidened: false, filters: { ...narrowedToOpen } });
     const { container } = mountSheet();
     const input = new SheetEl({ dataset: { filterDueToday: 'true' }, checked: true });
     await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
@@ -741,7 +749,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     assert.equal(abfragen.at(-1), '/tasks?status=open');
 
     // Ueber die Adresse eingeschaltet, im Blatt ausgeschaltet: ebenso zurueck.
-    baseState({ dueToday: false, dueTodayWidened: false });
+    baseState({ dueToday: false, dueTodayWidened: false, filters: { ...narrowedToOpen } });
     tasks.applyDueTodayFromAddress('?due=today');
     await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.deepEqual(tasks.state.filters.status, ['open']);
@@ -1351,4 +1359,35 @@ test('a saved set keeps its list, two lists of one name stay two sets, a list th
   tasks.state.metaStale.syncedLists = false;
   put({ status: ['open'] });
   assert.deepEqual(tasks.getRecentFilters()[0].synced_list, [], 'a set saved before the axis existed');
+});
+
+// #4163: a started task used to drop out of the default list. "Due by today"
+// and the Routines tab already treat "in_progress" as still to do; the
+// default status filter itself did not, and nothing persisted the "In
+// progress" chip across a reload - so the task came back after any reload.
+test('#4163: der Standard-Statusfilter ist Offen + In Bearbeitung, nicht nur Offen', () => {
+  assert.deepEqual(tasks.DEFAULT_STATUS_FILTER, ['open', 'in_progress'],
+    'eine begonnene Aufgabe gehoert weiter zum "noch zu tun" wie in der Heute-Liste und bei den Routinen');
+  assert.deepEqual(tasks.defaultFilters().status, ['open', 'in_progress']);
+});
+
+test('#4163: ein frisch geladener Statusfilter zeigt eine begonnene Aufgabe', () => {
+  baseState();
+  tasks.state.tasks = [
+    { id: 1, title: 'offen', status: 'open' },
+    { id: 2, title: 'begonnen', status: 'in_progress' },
+    { id: 3, title: 'erledigt', status: 'done' },
+  ];
+  assert.match(tasks.taskQuery(), /status=open&status=in_progress/,
+    'der Server bekommt beide Status, nicht nur "open"');
+  // Der Knopf zeigt im Ruhezustand keine Zahl - der neue Standard ist "kein Filter".
+  assert.equal(tasks.activeFilterCount(), 0);
+});
+
+test('#4163: "Filter zuruecksetzen" fuehrt zum neuen Standard, nicht zu "Offen" allein', async () => {
+  baseState({ filters: { status: ['done'], priority: ['high'], assigned_to: [], category: [], tags: [] } });
+  const { container } = mountSheet();
+  await tasks.resetTaskFilters(/** @type {any} */ (container));
+  assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress']);
+  assert.equal(tasks.activeFilterCount(), 0);
 });
