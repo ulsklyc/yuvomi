@@ -106,15 +106,12 @@ export function escapeLike(text) {
 function vocabTerms(database, spellings) {
   if (!spellings.length) return [];
   ensureSearchVocab(database);
-  // SQL only preselects (infixTerms() decides per spelling), so a query with more
-  // words than one expression may hold reads the whole vocabulary.
-  const narrow = spellings.length <= 100;
-  const where = narrow ? spellings.map(() => "term LIKE ? ESCAPE '\\'").join(' OR ') : '1';
-  const patterns = narrow ? spellings.map((v) => `%${escapeLike(v)}%`) : [];
+  // SQL only preselects, infixTerms() decides per spelling. queryTokens() caps the words.
+  const where = spellings.map(() => "term LIKE ? ESCAPE '\\'").join(' OR ');
   return database.prepare(`
     SELECT term FROM temp.search_vocab WHERE ${where}
     ORDER BY length(term) ASC, term ASC
-  `).all(...patterns).map((row) => /** @type {{ term: string }} */ (row).term);
+  `).all(...spellings.map((v) => `%${escapeLike(v)}%`)).map((row) => /** @type {{ term: string }} */ (row).term);
 }
 
 /**

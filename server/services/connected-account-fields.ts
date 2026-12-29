@@ -1,10 +1,11 @@
 /**
  * Module: answers - the fields of a row that name a connected account's server
- * Purpose: a task, an event and a shopping item carry where they live at the
- *          account behind them and which calendar there they go to. Only the
- *          edit dialogs read that, so an answer carries it for callers who may
- *          write the module of the row, the rule of GET /tasks/sync-targets and
- *          GET /calendar/sync-targets, and null for everyone else.
+ * Purpose: a task, an event, a shopping item and a contact carry where they
+ *          live at the account behind them and which calendar there they go to.
+ *          At most the edit dialogs read that, so an answer carries it for callers
+ *          who may write the module of the row, the rule of GET
+ *          /tasks/sync-targets and GET /calendar/sync-targets, and null for
+ *          everyone else.
  *
  * ONE PLACE FOR EVERY ANSWER. server/index.js puts it in front of all routers,
  * next to the avatar rule for tokens: the overview answers rows of two modules,
@@ -21,9 +22,10 @@ const ACCOUNT_FIELDS = new Set([
   'external_object_url', 'target_caldav_list_url', 'target_caldav_calendar_url', 'outbound_move_to',
   // The id of a main Google calendar is the address of its account.
   'target_google_calendar_id', 'target_outlook_calendar_id',
+  'carddav_addressbook_url',
 ]);
 
-const ROW_MODULES = ['tasks', 'calendar', 'shopping'];
+const ROW_MODULES = ['tasks', 'calendar', 'shopping', 'contacts'];
 
 type Row = Record<string, unknown>;
 type Caller = Parameters<typeof mayWriteModule>[0];
@@ -33,12 +35,13 @@ function moduleOfRow(row: Row): string | null {
   if ('start_datetime' in row || 'target_caldav_calendar_url' in row) return 'calendar';
   if ('target_caldav_list_url' in row) return 'tasks';
   if ('list_id' in row) return 'shopping';
+  if ('carddav_addressbook_url' in row) return 'contacts';
   return null;
 }
 
 /**
  * What an answer turns into for this caller, or null when it stays as it is:
- * a caller who may write all three modules is asked once and nothing is walked.
+ * a caller who may write all these modules is asked once and nothing is walked.
  * A row of no known module keeps the fields only for that caller.
  */
 function connectedAccountFilter(req: Caller): ((payload: unknown) => unknown) | null {

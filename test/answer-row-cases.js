@@ -1,5 +1,5 @@
 /**
- * Test helper: what the rows of tasks, events and shopping items carry for whom
+ * Test helper: what the rows of tasks, events, shopping items and contacts carry for whom
  * Purpose: registers the cases on the server test-person-avatars.js has running,
  *          whose address rule stands at the same place of server/index.js. Every route is asked over HTTP, as
  *          a token, a paired display, a member with read rights and callers who
@@ -19,6 +19,7 @@ const FIELDS = {
   tasks: ['external_object_url', 'target_caldav_list_url'],
   calendar_events: ['external_object_url', 'target_caldav_calendar_url', 'outbound_move_to', 'target_google_calendar_id', 'target_outlook_calendar_id'],
   shopping_items: ['external_object_url'],
+  contacts: ['carddav_addressbook_url'],
 };
 
 /**
@@ -80,7 +81,7 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
   const EVENT_ROW = ['.external_object_url', '.outbound_move_to', '.target_caldav_calendar_url', '.target_google_calendar_id', '.target_outlook_calendar_id'];
   const inside = (/** @type {string} */ key, /** @type {string[]} */ row) => row.map((field) => `.${key}${field}`);
 
-  test('answer rows: seeds one task, event and shopping item with the fields of a connected account', async () => {
+  test('answer rows: seeds one task, event, shopping item and contact with the fields of a connected account', async () => {
     const day = new Date().toLocaleDateString('sv-SE');
     // Tomorrow, so /calendar/upcoming still lists it when the suite runs late in the evening.
     const next = new Date(`${day}T12:00:00`);
@@ -90,8 +91,9 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
     const event = await admin('POST', '/calendar', { title: 'Rowcheck', start_datetime: `${eventDay}T12:00:00`, end_datetime: `${eventDay}T12:30:00` });
     const list = await admin('POST', '/shopping', { name: 'Rowcheck' });
     const item = await admin('POST', `/shopping/${list.body.data.id}/items`, { name: 'Milch' });
-    for (const res of [task, event, list, item]) assert.equal(res.status, 201, JSON.stringify(res.body));
-    const rows = { tasks: task.body.data.id, calendar_events: event.body.data.id, shopping_items: item.body.data.id };
+    const contact = await admin('POST', '/contacts', { name: 'Rowcheck' });
+    for (const res of [task, event, list, item, contact]) assert.equal(res.status, 201, JSON.stringify(res.body));
+    const rows = { tasks: task.body.data.id, calendar_events: event.body.data.id, shopping_items: item.body.data.id, contacts: contact.body.data.id };
     for (const [table, fields] of Object.entries(FIELDS)) {
       for (const field of fields) db.prepare(`UPDATE ${table} SET ${field} = ? WHERE id = ?`).run(`${MARK}${field}`, rows[/** @type {keyof typeof rows} */ (table)]);
     }
@@ -101,6 +103,7 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
       events: `/calendar?from=${eventDay}&to=${eventDay}`, upcoming: '/calendar/upcoming', search: '/calendar/search?q=Rowcheck', event: `/calendar/${ids.event}`,
       dashboard: '/dashboard', 'household dashboard': '/dashboard?audience=household',
       items: `/shopping/${list.body.data.id}/items`,
+      contacts: '/contacts', contact: `/contacts/${rows.contacts}`,
     };
   });
 
@@ -109,11 +112,12 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
     assert.deepEqual(await found(admin), {
       tasks: TASK_ROW, task: TASK_ROW, events: EVENT_ROW, upcoming: EVENT_ROW, search: EVENT_ROW, event: EVENT_ROW,
       dashboard, 'household dashboard': dashboard, items: ['.external_object_url'],
+      contacts: ['.carddav_addressbook_url'], contact: ['.carddav_addressbook_url'],
     });
   });
 
   test('answer rows: a token with read scopes gets the rows without them', async () => {
-    const reader = await withToken(['tasks:read', 'calendar:read', 'shopping:read', 'dashboard:read']);
+    const reader = await withToken(['tasks:read', 'calendar:read', 'shopping:read', 'dashboard:read', 'contacts:read']);
     assert.deepEqual(await found(reader), {});
     const row = (await reader('GET', paths.task)).body.data;
     assert.equal(row.title, 'Rowcheck');
@@ -128,17 +132,19 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
     const made = await admin('POST', '/auth/users', { username: 'rowreader', display_name: 'Reader', password: 'readerpass123', role: 'member' });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     const id = (made.body.user ?? made.body.data ?? made.body).id;
-    const put = await admin('PUT', `/permissions/user/${id}`, { modules: { tasks: 'read', calendar: 'read', shopping: 'read' } });
+    const put = await admin('PUT', `/permissions/user/${id}`, { modules: { tasks: 'read', calendar: 'read', shopping: 'read', contacts: 'read' } });
     assert.equal(put.status, 200, JSON.stringify(put.body));
     assert.deepEqual(await found(await signIn('rowreader', 'readerpass123')), {});
   });
 
   test('answer rows: each module answers for its own rows, also on the overview', async () => {
-    const mixed = await withToken(['tasks:write', 'calendar:read', 'shopping:read', 'dashboard:read']);
+    const mixed = await withToken(['tasks:write', 'calendar:read', 'shopping:read', 'dashboard:read', 'contacts:read']);
     const dashboard = inside('urgentTasks', TASK_ROW);
     assert.deepEqual(await found(mixed), { tasks: TASK_ROW, task: TASK_ROW, dashboard, 'household dashboard': dashboard });
-    const shopper = await withToken(['tasks:read', 'calendar:read', 'shopping:write', 'dashboard:read']);
+    const shopper = await withToken(['tasks:read', 'calendar:read', 'shopping:write', 'dashboard:read', 'contacts:read']);
     assert.deepEqual(await found(shopper), { items: ['.external_object_url'] });
+    const all = await withToken(['tasks:write', 'calendar:write', 'shopping:write', 'dashboard:read', 'contacts:read']);
+    assert.deepEqual(await found(all, ['contacts', 'contact']), {});
   });
 
   test('answer rows: a copy of an event finds the calendar of its original for whoever may write the calendar', async () => {

@@ -72,7 +72,7 @@ const CONTACT_PROPERTIES = {
   family_active: flag('The account behind `family_user_id` is active. Such a contact cannot be deleted here (403 `family_member_contact`); 0 for a deactivated account and for a contact without one.'),
   carddav_account_id: { type: ['integer', 'null'], description: 'The CardDAV account this contact syncs with, null for one that does not (including a contact whose account was later removed).' },
   carddav_uid: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
-  carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
+  carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact. Null unless the caller may write contacts.' },
   carddav_origin: {
     type: ['string', 'null'],
     enum: ['remote', 'merged', null],

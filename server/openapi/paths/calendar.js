@@ -224,7 +224,7 @@ function calendarEventListPaths() {
       get: withValidationRefusal(op({
         summary: 'Search events by title, location, or notes',
         tag: 'Calendar',
-        description: 'Diacritic-insensitive full-text search across all family-visible calendar events. Returns `{ data: Event[], total }` sorted chronologically, at most 100; recurring matches resolve to their next occurrence. Backs the calendar toolbar search (#471).',
+        description: 'Diacritic-insensitive full-text search across all family-visible calendar events. Every word must match; of a longer query the first 32 different words are searched. Returns `{ data: Event[], total }` sorted chronologically, at most 100; recurring matches resolve to their next occurrence. Backs the calendar toolbar search (#471).',
         params: [{ name: 'q', in: 'query', required: false, schema: { type: 'string' }, description: 'The search words. Fewer than two characters, or nothing to search for, answers an empty list (`{ data: [], total: 0 }`), not an error.' }],
       })),
     },

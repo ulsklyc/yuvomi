@@ -696,10 +696,12 @@ test('The vocabulary is read once for a query, whatever its words and ß/ss spel
   assert(reads === 1, `${reads} vocabulary reads`);
 });
 
-test('A query with more words than one expression holds still finds word parts', () => {
+test('The longest query there is still finds word parts', () => {
+  // 32 different words with three spellings each (ß/ss): the widest expression over the vocabulary.
   const insert = db.prepare(`INSERT INTO notes (title, content, created_by) VALUES ('Yzvollmilch', 'x', ?)`);
   const { lastInsertRowid } = insert.run(uid);
-  const match = buildMatchQuery(Array(120).fill('vollmilch').join(' '), { database: db });
+  const wide = Array.from({ length: 31 }, (_, i) => `ßa${i}ss`);
+  const match = buildMatchQuery(`${wide.join(' ')} vollmilch`, { database: db });
   assert(String(match).includes('"yzvollmilch"'), String(match).slice(0, 200));
   db.prepare('DELETE FROM notes WHERE id = ?').run(lastInsertRowid);
 });
@@ -719,16 +721,20 @@ test('A query searches its first 32 different words', () => {
   assert(String(buildMatchQuery(`${Array(100).fill('milch').join(' ')} garten`)).includes('"garten"'), 'the word after them counts');
 });
 
-test('Tabellensuche: more words than one SQL expression holds still answer', () => {
-  const words = Array(1200).fill('milch').join(' ');
-  assert(runTableSearch(db, words, Number(uid)).recipes.length === runTableSearch(db, 'milch', Number(uid)).recipes.length);
+test('Tabellensuche: every one of the 32 words of the longest query counts', () => {
+  const words = Array.from({ length: 32 }, (_, i) => `langwort${i}x`);
+  const { lastInsertRowid } = full.prepare('INSERT INTO pantry_items (name) VALUES (?)').run(words.join(' '));
+  const found = (/** @type {string[]} */ q) => runTableSearch(full, q.join(' '), fa).pantry.length;
+  assert(found(words) === 1, 'the row with all of them is found');
+  assert(found([...words.slice(0, 31), 'nirgends']) === 0, 'the last word still counts');
+  assert(found([...words, 'nirgends']) === 1, 'a word past the limit is not searched');
+  full.prepare('DELETE FROM pantry_items WHERE id = ?').run(lastInsertRowid);
 });
 
-test('Tabellensuche: a query with more words than one SQL expression holds still answers', () => {
+test('Tabellensuche: a word repeated 1200 times answers like the word alone', () => {
   const titles = (/** @type {string} */ q) => JSON.stringify(runTableSearch(full, q, fa).budget.map((b) => b.title));
   assert(titles('zahnarzt') !== '[]', 'the one word finds entries');
   assert(titles(Array(1200).fill('zahnarzt').join(' ')) === titles('zahnarzt'), 'repeated: the same entries');
-  assert(titles(`${Array(40).fill('zahnarzt').join(' ')} nirgends`) === '[]', 'a word past the narrowing still counts');
 });
 
 test('Tabellensuche deckelt bei SEARCH_LIMIT je Trefferart', () => {
