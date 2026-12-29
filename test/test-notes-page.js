@@ -347,6 +347,21 @@ test('Nur-lesen: kein Verwaltungsweg fuer Kategorien, und die Shell blendet sein
   assert.equal(LAYOUT_CSS.value(elementOf(tools, '.notes-manage-categories'), 'display', { env: DESKTOP }), 'none');
 });
 
+test('Der Titel einer Karte oeffnet sie, die Filterreihe scrollt mit den Notizen weg, Kategorien verwaltet ein Eintrag im Menue', async () => {
+  await withNotes({}, async ({ container, doc, opened }) => {
+    at(container, '.note-card__open').click();
+    await settle();
+    assert.equal(opened.length, 1, 'der einzige Weg der Tastatur in die Notiz');
+    // Fest zwischen Kopf und Liste kostete sie dauerhaft 65px.
+    const row = at(container, '#notes-filters');
+    assert.equal(row.parentElement, at(container, '.page-scrollport'));
+    assert.equal(LAYOUT_CSS.value(row, 'overflow-x', { env: DESKTOP }), 'auto', 'eine Reihe, die selbst quer scrollt');
+    at(doc.documentElement, '.popover-menu__item[data-action="manage-categories"]').click();
+    await settle();
+    assert.equal(opened.length, 2, 'er oeffnet die Verwaltung');
+  });
+});
+
 /* ---------- Kategorien im Editor ---------- */
 
 test('Kategorien im Editor: Kombobox mit Liste, Haushaltskategorien auch ohne Verwaltungsrecht, Auswahl mit Entfernen', async () => {

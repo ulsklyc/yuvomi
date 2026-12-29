@@ -397,6 +397,15 @@ test('Kuechenleiste: kein Reiter gibt nach, die Leiste scrollt, und kein Label w
   assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab__label', 150, (el, read) => read(el, 'text-overflow', PHONE) === 'ellipsis' && 'gekuerzt'), []);
 });
 
+test('jede Listenseite zeichnet die geteilte Zeile im geteilten Traeger, und am Telefon steht die Ansichtswahl der Aufgaben im Menue', () => {
+  // Agenda, Kontakte und Aufgaben standen mit einem eigenen Nachbau der Zeile darin.
+  const shared = pagesOf(drawing('.row-carrier .list-row'));
+  assert.deepEqual(['birthdays', 'budget', 'calendar', 'contacts', 'documents', 'housekeeping', 'inventory', 'pantry', 'recipes', 'rewards', 'schedule', 'shopping', 'tasks', 'waste'].filter((page) => !shared.includes(page)), []);
+  // Eine 76px-Gasse fuer den FAB in jeder Zeile liess bei 320px rund vier Zeichen Namen uebrig; Platz macht der Nachlauf.
+  assert.deepEqual(offenders('.row-carrier .list-row', 300, (el, read) => len(read(el, 'padding-inline-end', PHONE) ?? '0px') > 32 && 'haelt eine Gasse frei'), []);
+  assert.deepEqual(offenders('.tasks-view-toggle', 1, (el, read) => (read(el, 'display', PHONE) !== 'none' || read(el, 'display', WIDE) === 'none') && 'steht auf der falschen Breite'), []);
+});
+
 test('Uebersicht der Einstellungen: ein Traeger je Bereich, einspaltig in jeder Breite, die Beschreibung nur neben Platz', () => {
   assert.deepEqual(offenders('.settings-overview__list', 5, (el, read) => {
     for (const env of WIDTHS) if (read(el, 'grid-template-columns', env)) return `${env.viewport}px: Spalten`;
@@ -1335,11 +1344,57 @@ test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erre
     const layer = /** @type {El} */ (shell.children.at(-1));
     layer.append(unit);
     const there = look();
+    if (val(css, fab, 'display', WIDE) === 'none' && len(val(css, shell, '--fab-tail', WIDE) ?? '0px') !== 0) wrong.add(`${m.page}: ausgeblendet, sein Nachlauf bleibt`);
     home.insertBefore(unit, next);
     layer.remove();
     for (const s of here.filter((x) => !there.includes(x))) wrong.add(`${m.page}: "${s}" trifft ihn nur in der Seite`);
   }
   assert.deepEqual([...wrong], []);
+});
+
+test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau einmal, und nie an der Box um ihn herum', () => {
+  // An .app-content verkuerzte er den Port der Seite (76px totes Band), an einem eigenen dritten Padding-Wert verschwand er.
+  const ZONES = ['--fab-safe-zone', '--bulk-pill-safe-zone', '--install-prompt-tail'];
+  const wrong = new Set();
+  const asked = new Set();
+  let own = 0;
+  for (const m of MASTERS) {
+    const main = /** @type {El | null} */ (m.root.querySelector('.app-content'));
+    if (!main) continue;
+    const css = appCss(m.sheet);
+    const ports = /** @type {El[]} */ ([...main.querySelectorAll('.page-scrollport')]);
+    const inner = ports.filter((p) => !p.querySelector('.page-scrollport'));
+    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.page-transition > *')]);
+    const key = `${m.page} ${[main, ...ports, ...roots].map(chain).join('|')}`;
+    if (asked.has(key)) continue;
+    asked.add(key);
+    own += inner.length;
+    // Die Kaskade zerlegt `overflow` nicht in seine Achsen.
+    const flow = (/** @type {El} */ el, /** @type {Env} */ env) => String(val(css, el, 'overflow-y', env) ?? val(css, el, 'overflow', env) ?? 'visible').split(' ').at(-1) ?? '';
+    const say = (/** @type {El} */ el, /** @type {string} */ what) => wrong.add(`${m.page}: ${nameOf(el)} ${what}`);
+    for (const env of [PHONE, WIDE]) {
+      const tail = (/** @type {El} */ el, /** @type {string} */ prop) => {
+        const kept = el.getAttribute('style');
+        const [none, some] = ['0px', '500px'].map((v) => { el.setAttribute('style', `${kept ?? ''};--shell-tail:${v};${ZONES.map((z) => `${z}:${v}`).join(';')}`); return len(val(css, el, prop, env) ?? '0px'); });
+        if (kept == null) el.removeAttribute('style'); else el.setAttribute('style', kept);
+        return some - none;
+      };
+      if (tail(main, 'padding-bottom') !== (inner.length ? 0 : 500)) say(main, inner.length ? 'polstert, obwohl ihr Kind scrollt' : 'haelt den Nachlauf nicht frei');
+      if (tail(main, 'margin-bottom') !== 0) say(main, 'verkuerzt sich um den Nachlauf');
+      for (const p of inner) if (tail(p, 'padding-bottom') !== 500) say(p, `legt seinen Boden selbst fest bei ${env.viewport}px`);
+      // Ein clippender Modul-Root scrollt nicht: ohne markierten Port darin stuende der Nachlauf im Leeren.
+      for (const root of roots) {
+        if (flow(root, env) === 'hidden' && !root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
+      }
+    }
+    // Ohne Position entkommen `.sr-only`-Kinder dem Clipping: 21 Namen machten #main-content zum zweiten Scroller.
+    for (const p of ports) {
+      if ((val(css, p, 'position', PHONE) ?? 'static') === 'static') say(p, 'ist kein Containing Block');
+      if (![PHONE, WIDE].some((env) => /auto|scroll/.test(flow(p, env)))) say(p, 'scrollt nirgends');
+    }
+  }
+  assert.ok(own >= 20, `Reichweite: ${own} Scrollports`);
+  assert.deepEqual([...wrong].sort(), []);
 });
 
 test('Zielgroesse: am Zeiger und am Finger gilt die Zahl aus DESIGN.md, und der Zeiger entscheidet, nicht die Breite', () => {

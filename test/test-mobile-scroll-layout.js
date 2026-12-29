@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
-import { PHONE, at, px } from './css-cascade.js';
+import { DESKTOP, PHONE, at, px } from './css-cascade.js';
 import { appCss, flat, live, masters, nameOf, withShell } from './drawn-app.js';
 import { FakeElement } from './fake-dom.js';
 import { createNavigateHarness } from './router-navigate-harness.js';
@@ -649,5 +649,37 @@ test('#634: der FAB einer Seite haengt in der Shell, hinter dem Scrollport und v
     assert.equal($('#own-fab').closest('#main-content'), null);
     clearPageFab();
     assert.equal(app.querySelector('.page-fab'), null, 'mit der Seite geht auch ihr Knopf');
+  });
+});
+
+test('der FAB sitzt schmal konzentrisch in der Kapsel und haelt breit seinen Platz am Scroll-Ende frei - nur, solange er zu sehen ist', async () => {
+  await withShell({ page: '<div class="page-transition"><div class="app-page"></div></div>' }, ({ doc, app, $ }) => {
+    const html = doc.documentElement;
+    const wide = { env: at(DESKTOP, { width: 1440 }) };
+    $('#fab-layer').insertAdjacentHTML('beforeend', '<button class="page-fab"></button>');
+    const fab = $('.page-fab');
+    const read = (/** @type {any} */ el, /** @type {string} */ prop, /** @type {any} */ q) => px(flat(css.value(el, prop, { ...q, state: live() }) ?? '0px'));
+    // Mit zweizeiligen Labels (el, fil) waechst die Kapsel auf 72px, und der Knopf waechst mit ihr aus der Mitte.
+    for (const height of [64, 72]) {
+      html.setAttribute('style', `--nav-capsule-height: ${height}px; --nav-capsule-inset: 0px`);
+      const air = (height - read(fab, 'height', phone)) / 2;
+      assert.ok(air > 0, 'Reichweite');
+      assert.deepEqual([read(fab, 'bottom', phone) - read($('.nav-bottom'), 'padding-bottom', phone), read(fab, 'inset-inline-end', phone)], [air, air], `Kapsel ${height}px: unten und hinten derselbe Abstand`);
+    }
+    html.removeAttribute('style');
+    const tail = (/** @type {any} */ q) => read($('#main-content'), '--shell-tail', q);
+    const [narrow, broad] = [tail(phone), tail(wide)];
+    assert.ok(broad >= read(fab, 'height', wide) + read(fab, 'bottom', wide), `sonst liegt die letzte Zeile unter ihm (${broad}px)`);
+    for (const [name, hide, show] of /** @type {[string, () => void, () => void][]} */ ([
+      ['hidden', () => fab.setAttribute('hidden', ''), () => fab.removeAttribute('hidden')],
+      ['nur lesen', () => html.setAttribute('data-module-readonly', ''), () => html.removeAttribute('data-module-readonly')],
+      ['Mehrfachauswahl', () => $('.app-page').classList.add('is-selecting'), () => $('.app-page').classList.remove('is-selecting')],
+    ])) {
+      hide();
+      assert.deepEqual([tail(phone), tail(wide)], [narrow, 0], `${name}: ein Knopf ohne Flaeche haelt keinen Platz frei; schmal sitzt er ohnehin in der Leiste`);
+      show();
+    }
+    assert.equal(tail(wide), broad);
+    assert.equal(app.querySelectorAll('.page-fab').length, 1);
   });
 });

@@ -1259,6 +1259,17 @@ test('Regeln der Uebersicht: Hover nur am Zeiger, Ziehen ohne eigene Deckkraft, 
   }
 });
 
+test('Sammel-Pille: ihre Rueckfrage bricht um statt zu kappen, und Abbrechen und Loeschen bleiben beieinander', () => {
+  const css = appCss();
+  const box = parseHtml('<body><div class="list-bulkbar list-bulkbar--confirming"><span class="list-bulkbar__subject"></span><div class="list-bulkbar__choices"></div></div></body>');
+  const [bar, ask, pair] = ['.list-bulkbar', '.list-bulkbar__subject', '.list-bulkbar__choices'].map((sel) => /** @type {El} */ (one(box, sel)));
+  // Niederlaendisch riss bei 390px mit 153 von 149px: keine Breite entscheidet das, sondern der Bedarf der Sprache.
+  for (const width of [240, 336, 560]) {
+    const read = (/** @type {El} */ el, /** @type {string} */ prop) => val(css, el, prop, PHONE, { containers: { 'bulk-pill': width } });
+    assert.deepEqual([read(bar, 'flex-wrap'), read(ask, 'flex-shrink'), read(ask, 'flex-basis'), read(ask, 'overflow'), read(ask, 'display') === 'none', read(pair, 'flex-shrink')], ['wrap', '0', 'auto', 'visible', false, '0'], `${width}px`);
+  }
+});
+
 test('Sammel-Pille: sie tritt vor Dialog, Mehr-Blatt und Suche ab, und ohne Transparenz behaelt sie ihren dunklen Grund', async () => {
   await withShell({}, ({ doc, $ }) => {
     const layer = $('.bulk-pill-layer');

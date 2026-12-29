@@ -58,6 +58,8 @@ test('Kueche mobil D11: Kapsel 36-40px hoch, 12px Luft ums Wort, der Zaehler mit
         assert.ok(px(read(m, tab, 'gap', env)) >= 4, `${where}: der Zaehler klebt am Wort`);
         const badge = one(tab, '.sub-tab__badge');
         for (const side of ['padding-inline-start', 'padding-inline-end']) assert.ok(px(read(m, badge, side, env)) >= 4, `${where}: der Zaehler hat keine Luft in seiner Marke`);
+        // In der zurueckgenommenen Tinte des Reiters stand die Zahl bei 4.02:1.
+        assert.equal(read(m, badge, 'color', env), token('--color-text-primary'), `${where}: die Zahl traegt volle Tinte`);
       }
     }
   }

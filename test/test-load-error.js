@@ -232,7 +232,7 @@ test('die String-Form des Leerzustands ist die Element-Form, und einen onClick w
   });
 });
 
-test('ein Ladefehler der Kuechen-Seiten zeigt den Fehler mit Ausweg, nie den Leerzustand und nie nur einen Toast', async () => {
+test('ein Ladefehler der Kueche und der Aufgaben zeigt den Fehler mit Ausweg, nie den Leerzustand und nie nur einen Toast', async () => {
   // Bei HTTP 500 sagte /shopping "Keine Listen - Neue Liste erstellen" bei 31 Artikeln: der Leerzustand behauptet Datenverlust.
   const down = () => { throw Object.assign(new Error('HTTP 500'), { status: 500, data: {} }); };
   /** @type {[string, string, any][]} */
@@ -241,6 +241,7 @@ test('ein Ladefehler der Kuechen-Seiten zeigt den Fehler mit Ausweg, nie den Lee
     ['meals', 'withMeals', { answers: { '/meals': down }, recipes: [{ id: 1, title: 'Suppe', source: 'own', tags: [], ingredients: [] }] }],
     ['recipes', 'withRecipes', { answers: { '/recipes': down } }],
     ['shopping', 'withShopping', { answers: { '/shopping': down } }],
+    ['tasks', 'withTasks', { answers: { '/tasks': down } }],
     ['pantry', 'withPantry', { items: [{ get id() { return down(); } }] }],
   ];
   for (const [name, helper, options] of kitchen) {

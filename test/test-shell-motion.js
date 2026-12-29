@@ -119,6 +119,22 @@ test('D1: das neue Bild wartet auf den Render der Seite - samt gemerktem Scrolls
   });
 });
 
+test('der FAB steht, bevor die Daten da sind, und der einer verlassenen Seite geht auch dann, wenn die neue keinen hat', async () => {
+  await withShell({}, async ({ doc, app }) => {
+    const count = () => app.querySelectorAll('#fab-layer .page-fab').length;
+    /** @type {(value?: unknown) => void} */
+    let loaded = () => {};
+    const data = new Promise((r) => { loaded = r; });
+    const turn = turnTo(doc, (el) => { el.insertAdjacentHTML('beforeend', FAB); return data; });
+    for (let i = 0; i < 100 && !count(); i += 1) await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(count(), 1, 'eine langsame Antwort haelt die Primaeraktion nicht zurueck');
+    loaded();
+    await turn;
+    await turnTo(doc, () => {}, { from: '/notes', to: '/tasks' });
+    assert.equal(count(), 0, 'sonst legte er auf der naechsten Seite noch eine Notiz an');
+  });
+});
+
 test('PAGE-012: was das Manifest einer Erweiterung zu ihrer Seite sagt, steht an ihrer Wurzel - ein fremder Modus wird keine Klasse', async () => {
   /** @type {[Record<string, unknown> | undefined, string, string | undefined][]} */
   const cases = [
