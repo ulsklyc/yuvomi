@@ -705,11 +705,17 @@ test('#805: .modal-panel ist auf jeder Breite der Containing Block', () => {
  * nicht ueberall fokussierbar ist: eine Attrappe, die ein tabindex immer zu
  * haben scheint, kann den Fall nie sehen - wie das `<main>` der Auth-Seiten.
  */
+/**
+ * @param {string} tag
+ * @param {{ id?: string, cls?: string | null, data?: Record<string, string | undefined>, connected?: boolean, attrs?: Record<string, string>, row?: string | null }} [opts]
+ */
 function makeNode(tag, { id = '', cls = null, data = {}, connected = true, attrs = {}, row = null } = {}) {
+  /** @type {Record<string, string>} */
+  const attrMap = { ...attrs };
   return {
     tagName: tag.toUpperCase(), id, isConnected: connected, dataset: { ...data },
-    _attrs: { ...attrs },
-    getAttribute: (name) => (name === 'class' ? cls : null),
+    _attrs: attrMap,
+    getAttribute(/** @type {string} */ name) { return name === 'class' ? cls : (this._attrs[name] ?? null); },
     // Der Zeilen-Vorfahre: bei Listenzeilen traegt er die Identitaet, nicht der
     // Knopf. `row` ist dessen data-id, oder null wenn es keinen gibt.
     closest: (sel) => (sel === '[data-id]' && row !== null ? { dataset: { id: row } } : null),
@@ -809,6 +815,47 @@ test('ohne gemerkten Ausloeser bleibt es bei null', () => {
   withDom({ byId: { 'main-content': makeNode('main', { id: 'main-content' }) } }, () => {
     assert.equal(focusRestoreTarget(null), null, 'nie ein Ausloeser gemerkt, also nichts zurueckzugeben');
     assert.equal(rememberFocus(null), null, 'und kein Merkzettel fuer nichts');
+  });
+});
+
+test('ein ausgetauschter Popover-Ausloeser ohne id/data-* wird ueber popovertarget wiedergefunden (#3736)', () => {
+  const cls = 'row-action row-action--more task-card__inline-action popover-menu__trigger';
+  const alt = makeNode('button', { cls, attrs: { popovertarget: 'task-menu-42' }, connected: false });
+  const neu = makeNode('button', { cls, attrs: { popovertarget: 'task-menu-42' } });
+  const fremd = makeNode('button', { cls, attrs: { popovertarget: 'task-menu-43' } });
+  const wurzel = makeNode('main', { id: 'main-content' });
+  withDom({ byTag: { BUTTON: [fremd, neu] }, byId: { 'main-content': wurzel } }, () => {
+    assert.equal(focusRestoreTarget(rememberFocus(alt)), neu,
+      'die neu gerenderte Zeile traegt denselben popovertarget-Wert');
+  });
+});
+
+test('ein verschwundener Popover-Ausloeser faellt auf die Seitenwurzel zurueck (#3736)', () => {
+  const cls = 'row-action row-action--more popover-menu__trigger';
+  const alt = makeNode('button', { cls, attrs: { popovertarget: 'task-menu-42' }, connected: false });
+  const fremd = makeNode('button', { cls, attrs: { popovertarget: 'task-menu-43' } });
+  const wurzel = makeNode('main', { id: 'main-content' });
+  withDom({ byTag: { BUTTON: [fremd] }, byId: { 'main-content': wurzel } }, () => {
+    assert.equal(focusRestoreTarget(rememberFocus(alt)), wurzel,
+      'ist die Zeile weg (archiviert/geloescht/gefiltert), landet der Fokus auf main-content');
+  });
+});
+
+test('bei zwei Popover-Ausloesern entscheidet die Klasse, Mehrdeutigkeit faellt zurueck (#3736)', () => {
+  const wurzel = makeNode('main', { id: 'main-content' });
+  const alt = makeNode('button', { cls: 'trigger--desktop', attrs: { popovertarget: 'group-menu' }, connected: false });
+  const desktop = makeNode('button', { cls: 'trigger--desktop', attrs: { popovertarget: 'group-menu' } });
+  const phone = makeNode('button', { cls: 'trigger--phone', attrs: { popovertarget: 'group-menu' } });
+  withDom({ byTag: { BUTTON: [phone, desktop] }, byId: { 'main-content': wurzel } }, () => {
+    assert.equal(focusRestoreTarget(rememberFocus(alt)), desktop,
+      'unterscheidbare Responsive-Trigger treffen den richtigen');
+  });
+
+  const gleichA = makeNode('button', { cls: 'trigger--desktop', attrs: { popovertarget: 'group-menu' } });
+  const gleichB = makeNode('button', { cls: 'trigger--desktop', attrs: { popovertarget: 'group-menu' } });
+  withDom({ byTag: { BUTTON: [gleichA, gleichB] }, byId: { 'main-content': wurzel } }, () => {
+    assert.equal(focusRestoreTarget(rememberFocus(alt)), wurzel,
+      'zwei identische Kandidaten sind mehrdeutig - dann die Wurzel');
   });
 });
 

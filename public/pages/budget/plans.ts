@@ -289,6 +289,7 @@ function renderRows(plans: PlanRow[]): Markup | Markup[] {
         <div class="budget-plan-row__top">
           <span class="budget-plan-row__label">${view.ctx!.categoryLabel(p.category)}</span>
           <span class="budget-plan-row__amounts"><strong>${fmt(p.actual)}</strong> / ${fmt(p.planned)}</span>
+          ${ro ? nothing : html`<i data-lucide="pencil" class="budget-plan-row__edit icon-sm" aria-hidden="true"></i>`}
         </div>
         <div class="budget-plan-row__track">
           <div class="budget-plan-row__fill" style="--plan-scale:${pct / 100}"></div>

@@ -26,6 +26,7 @@ import {
   buildOrderPayload,
   buildRows,
   hiddenModuleIds,
+  mobileCandidates,
   mobilePlaces,
   moveRow,
   placesAfterChoice,
@@ -33,6 +34,7 @@ import {
   setHidden,
   shownOrder,
   stepRow,
+  withChoice,
   type NavigationRow,
   type ThirdPartyModule,
 } from './modules-navigation/rows.ts';
@@ -148,11 +150,15 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
    * Fokus ab. `aria-busy` sagt der Hilfstechnik, dass geschrieben wird; ein zweiter Tipp geht zurueck.
    *
    * Scheitert das Speichern, geht der Stand zurueck wie beim Sortieren, ohne dass das Blatt neu gebaut
-   * wird: wer inzwischen einen Platz gewaehlt hat, wartet mit seiner Wahl an DIESEM Blatt.
+   * wird: wer inzwischen einen Platz gewaehlt hat, wartet mit seiner Wahl an DIESEM Blatt. The bar goes
+   * back to the one shown before, not to one worked out anew: sorting the rows since it was drawn would
+   * change which defaults fill it (#4032). Only a choice that was already waiting then has been
+   * saved or refused since, so then the stored places count.
    */
   function hide(id: string, shown: boolean) {
     if (state.busyId) { paint(); return; }
     const before = state.mobile;
+    const waited = chosen !== null;
     const hiddenBefore = hiddenModuleIds(state.rows);
     setHidden(state.rows, id, !shown);
     state.mobile = mobilePlaces(state.mobile, state.rows);
@@ -170,7 +176,11 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
         }), 'success');
       } catch (error) {
         restoreHidden(state.rows, hiddenBefore);
-        state.mobile = mobilePlaces(storedPlaces, state.rows).map((id, slot) => (chosen?.index === slot ? chosen.orderId : id));
+        state.mobile = waited ? mobilePlaces(storedPlaces, state.rows) : before;
+        // A module that is hidden again is no longer offered, so a choice of it is dropped.
+        const offered = mobileCandidates(state.rows).some((row) => row.orderId === chosen?.orderId);
+        if (chosen && offered) state.mobile = withChoice(state.mobile, chosen);
+        else chosen = null;
         state.busyId = null;
         paint();
         saveFailed(error);
@@ -184,7 +194,12 @@ function showNavigation(container: HTMLElement, preferences: Preferences, rows: 
     chosen = { index, orderId };
     paint();
     void inTurn(async () => {
-      // Asked only now: a hide() may have moved the places since, or have failed.
+      // Asked only now: a hide() may have moved the places since, or have failed and dropped the choice.
+      if (!chosen) {
+        state.savingPlaces = false;
+        paint();
+        return;
+      }
       const payload = buildMobileNavigationPayload(placesAfterChoice(storedPlaces, state.rows, state.mobile, orderId));
       try {
         const saved = (await savePreferences(payload))?.data?.mobile_nav_order ?? payload.mobile_nav_order;

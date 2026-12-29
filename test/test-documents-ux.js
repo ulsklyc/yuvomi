@@ -342,11 +342,21 @@ test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)
   for (const mime of ['text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/svg+xml', '', null]) {
     assert.equal(kind(localDoc({ mime_type: mime })), null, String(mime));
   }
-  // Nur lokal: Paperless hat seinen eigenen Thumbnail-Pfad, WebDAV/Drive
-  // kaemen ueber das Netz eines Dritten.
-  for (const backend of ['dms', 'webdav', 'google_drive']) {
+  // Paperless liefert ein Vorschaubild (#4091), aber nur mit bestehendem Konto
+  // und nur Paperless; eine WebDAV-Datei kaeme ganz ueber das Netz eines Dritten.
+  const paperless = { storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless', mime_type: null, file_size: null };
+  assert.equal(kind(localDoc(paperless)), 'image');
+  assert.equal(kind(localDoc({ ...paperless, dms_account_id: null })), null, 'das Konto ist geloescht');
+  assert.equal(kind(localDoc({ ...paperless, dms_provider: 'papra' })), null, 'Papra kennt kein Vorschaubild');
+  for (const backend of ['dms', 'webdav']) {
     assert.equal(kind(localDoc({ storage_backend: backend })), null, backend);
   }
+  // Drive liefert sein eigenes Vorschaubild (#2061): ein Bild, auch zu einer
+  // PDF, und ohne Groessengrenze - die Datei wird nicht gelesen.
+  for (const size of [120000, 40 * MB, null]) {
+    assert.equal(kind(localDoc({ storage_backend: 'google_drive', file_size: size })), 'image', `Drive ${size}`);
+  }
+  assert.equal(kind(localDoc({ storage_backend: 'google_drive', mime_type: 'text/plain' })), null);
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'external' })), null, 'Altzeile eines DMS-Links');
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'local' })), 'pdf', 'Altzeile lokal');
   // Grenze: 10 MB gerade noch, darueber die Glyphe; unbekannte Groesse nie.
@@ -406,6 +416,48 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
   // Ohne Anspruch kein Abruf.
   assert.equal(await store.load(localDoc({ id: 9, file_size: 11 * MB })), null);
   assert.equal(net.calls.length, 5);
+});
+
+test('#4088: ein haengendes Drive haelt die Vorschauen lokaler Dateien nicht auf, auch Paperless nicht', async () => {
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const net = deferredFetch();
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf', image: async () => 'image' },
+  });
+  const drive = [1, 2, 3].map((id) => localDoc({ id, storage_backend: 'google_drive' }));
+  const paperless = [4, 5, 6].map((id) => localDoc({ id, storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' }));
+  for (const doc of [...drive, ...paperless]) store.load(doc);
+  const local = store.load(localDoc({ id: 7 }));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url.split('/documents/')[1]),
+    ['1/thumbnail', '2/thumbnail', '4/thumbnail', '5/thumbnail', '7/preview'], 'je Quelle zwei');
+  assert.equal(store.queued, 2);
+  net.calls[4].resolve(net.ok());
+  assert.equal(await local, 'pdf');
+  store.clear();
+  assert.equal(store.queued, 0);
+});
+
+test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#2061)', async () => {
+  const net = deferredFetch();
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf-renderer', image: async () => 'data:image/webp;base64,AA' },
+  });
+  const drive = (/** @type {number} */ id) => localDoc({ id, storage_backend: 'google_drive', file_size: 40 * MB });
+  const loads = [drive(1), drive(2), localDoc({ id: 3, storage_backend: 'webdav' })].map((doc) => store.load(doc));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail`));
+  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-store', 'no-store'], 'keine Kopie im Browser-Cache');
+  net.calls[0].resolve(net.ok());
+  net.calls[1].resolve({ ok: false, status: 415 });
+  assert.deepEqual(await Promise.all(loads), ['data:image/webp;base64,AA', null, null]);
+  await store.load(drive(2));
+  assert.equal(net.calls.length, 2, 'ohne Vorschaubild: kein zweiter Versuch');
 });
 
 test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {

@@ -4,7 +4,7 @@
  *        genutzt werden. Aufgeteilt aus server/routes/calendar.js (God-File-Split).
  */
 
-import { namedInBirthdayMark } from '../../services/birthday-people.ts';
+import { namedInBirthdayMark, peopleOfImportedBirthdays } from '../../services/birthday-people.ts';
 import {
   STORAGE_CONFIG_CHANGED_MESSAGE,
   StorageError,
@@ -50,6 +50,9 @@ export const ATTACHMENT_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
 ]);
 export const ICS_COLOR_RE   = /^#[0-9a-fA-F]{6}$/;
 export const VALID_EVENT_ICONS = new Set([
@@ -112,12 +115,13 @@ const NO_ATTACHMENT = Object.freeze({ mime: null, size: null, buffer: null });
  * geschrieben oder hochgeladen wird. Bis #2810 warf diese Funktion, und die
  * Routen antworteten 500. Leer oder kein Text ist kein Anhang und kein Fehler.
  * @param {unknown} dataUrl
+ * @param {unknown} [name] der Dateiname (`attachment_name`)
  * @returns {{ value: Attachment, error: null } | { value: null, error: string }}
  */
-export function parseAttachment(dataUrl) {
+export function parseAttachment(dataUrl, name) {
   const raw = typeof dataUrl === 'string' ? dataUrl.trim() : '';
   if (!raw) return { value: NO_ATTACHMENT, error: null };
-  const read = readDataUrlFile(raw, { allowed: ATTACHMENT_MIME, maxBytes: MAX_ATTACHMENT_BYTES });
+  const read = readDataUrlFile(raw, { allowed: ATTACHMENT_MIME, maxBytes: MAX_ATTACHMENT_BYTES, name });
   if (read.fault !== null) return { value: null, error: ATTACHMENT_REFUSALS[read.fault] };
   const { mime, size, buffer } = read.file;
   return { value: { mime, size, buffer }, error: null };
@@ -561,6 +565,11 @@ export function serializeEvent(event, context = null) {
   // Feld.
   const reminderOwner = Number(metadata?.reminder_owner_id ?? event.id);
   const reminderMarks = eventReminderMarks(context, reminderOwner);
+  // Whom the birthday names, on an occurrence of it that a sync imported (#4030).
+  const { database, birthdayPeople: loadedPeople } = /** @type {any} */ (context ?? {});
+  const birthdayPeople = database && event.external_calendar_id
+    ? (loadedPeople ?? peopleOfImportedBirthdays(database, event.id)).get(Number(event.id))
+    : undefined;
   return {
     ...rest,
     ...(birthday_name ? {
@@ -571,6 +580,7 @@ export function serializeEvent(event, context = null) {
       // Assigned by name only: the client offers no change the server would refuse (ownsEvent).
       ...namedInBirthdayMark(context, event.id, assigned_users),
     } : {}),
+    ...(birthdayPeople ? { birthday_person_ids: birthdayPeople } : {}),
     assigned_users,
     ...(documentHidden ? { attachment_name: null, attachment_mime: null, attachment_size: null } : {}),
     attachment_document_id: documentId,
@@ -629,6 +639,8 @@ export function serializeEvents(events, context) {
   const bulkContext = {
     ...context,
     capabilitiesBySeriesId,
+    // Asked only when a synced event is in the list: a local one is never imported.
+    birthdayPeople: events.some((event) => event?.external_calendar_id) ? peopleOfImportedBirthdays(context.database) : new Map(),
     visibleAttachmentDocumentIds: visibleAttachmentDocumentIds(events, context),
     // Eine Abfrage fuer die ganze Liste. Gefragt wird nach beiden moeglichen
     // Eignern (Termin und Serie); serializeEvent waehlt den richtigen.

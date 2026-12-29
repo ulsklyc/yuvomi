@@ -41,13 +41,22 @@ const pending = new Map<string, Promise<HealthSummary>>();
  * a request already under way, its data would be older than the load that
  * settles open dose attempts (#2069).
  */
-export function loadHealthSummary(userId: number | null, { fresh = false } = {}): Promise<HealthSummary> {
-  const path = `/health/summary?${userId ? `user_id=${encodeURIComponent(userId)}&` : ''}${medPlanParams(OVERVIEW_ADHERENCE_DAYS)}&${vitalParams()}`;
+export function loadHealthSummary(
+  userId: number | null,
+  { fresh = false, areas }: { fresh?: boolean; areas?: string[] } = {},
+): Promise<HealthSummary> {
+  const areaQuery = areas?.length ? `areas=${areas.map(encodeURIComponent).join(',')}&` : '';
+  const path = `/health/summary?${userId ? `user_id=${encodeURIComponent(userId)}&` : ''}${areaQuery}${medPlanParams(OVERVIEW_ADHERENCE_DAYS)}&${vitalParams()}`;
   const key = `${healthState.healthUser?.id} ${path}`;
   const running = fresh ? undefined : pending.get(key);
   if (running) return running;
   const request: Promise<HealthSummary> = api.get(path)
-    .then((res: { data?: HealthSummary } | null) => res?.data ?? null, (err: { status?: number }) => {
+    .then((res: { data?: HealthSummary; failed?: string[] } | null) => {
+      if (Array.isArray(res?.failed) && res.failed.length) {
+        console.warn('[Health] summary failed areas:', res.failed);
+      }
+      return res?.data ?? null;
+    }, (err: { status?: number }) => {
       console.warn('[Health] summary:', err);
       if (err?.status === 403 || err?.status === 429) throw err;
       return null;

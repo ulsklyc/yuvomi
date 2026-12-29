@@ -14,7 +14,7 @@ import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
 import { taskResetButton } from './views/card.ts';
 import { draw } from '/utils/lit-draw.ts';
-import type { SortableOptions, TaskOrderRun } from './types.ts';
+import type { SortableOptions, Task, TaskOrderRun } from './types.ts';
 
 
 export function destroyTaskSortables() {
@@ -64,11 +64,41 @@ function findTaskGroup(container: HTMLElement, key: string): HTMLElement | null 
     .find((group) => group.dataset.groupId === key) ?? null;
 }
 
+/** The IDs of a group in the order it shows. */
+const shownOrder = (rowsEl: HTMLElement) => taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
+
+/**
+ * Ranks for the order just made, before the server answers (#3930): whatever redraws the list
+ * meanwhile draws it from the state, and the next move would send the old order back. Dealt out as
+ * the server does it (server/routes/tasks/reorder.ts); its answer replaces them.
+ */
+function rankAsShown(rowsEl: HTMLElement, saved: TaskOrderRun['saved']) {
+  const byId = new Map(state.tasks.map((task) => [task.id, task]));
+  const moved = shownOrder(rowsEl).flatMap((id) => byId.get(id) ?? []);
+  const held = (list: Task[]) => list.flatMap((task) => task.sort_order ?? []);
+  const ranks = [...new Set(held(moved))].sort((a, b) => a - b);
+  let next = held(state.tasks).reduce((max, rank) => Math.max(max, rank), 0);
+  while (ranks.length < moved.length) ranks.push(next += 1);
+  moved.forEach((task, idx) => {
+    if (!saved.has(task.id)) saved.set(task.id, task.sort_order ?? null);
+    task.sort_order = ranks[idx];
+  });
+}
+
+/** The state back to the ranks the server knows. */
+function rankAsSaved(saved: TaskOrderRun['saved']) {
+  for (const task of state.tasks) {
+    const rank = saved.get(task.id);
+    if (rank !== undefined) task.sort_order = rank;
+  }
+}
+
 /** Liest die Reihenfolge JETZT aus dem DOM und schickt sie. @returns {Promise<boolean>} */
-async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: string): Promise<boolean> {
+async function sendTaskOrder(run: TaskOrderRun, key: string): Promise<boolean> {
+  const { groupEl, container } = run;
   const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
   if (!rowsEl) return true;
-  const order = taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
+  const order = shownOrder(rowsEl);
   if (!order.length) return true;
   try {
     const res = await api.patch('/tasks/reorder', { order });
@@ -83,10 +113,9 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement, key: 
     // zeichnen aus dem State neu - die Reihenfolge nach dem Loeschen des Filters
     // stimmte dann nicht mit dem Server ueberein, und der naechste Zug machte
     // sie dauerhaft.
-    for (const { id, sort_order: rank } of res?.data ?? []) {
-      const task = state.tasks.find((x) => x.id === id);
-      if (task) task.sort_order = rank;
-    }
+    for (const { id, sort_order: rank } of res?.data ?? []) run.saved.set(id, rank);
+    // A move made meanwhile is newer than this answer; its own follows.
+    if (!run.again) rankAsSaved(run.saved);
     // Der Knopf zum Zuruecksetzen erscheint mit dem ERSTEN Zug, nicht erst beim
     // naechsten Neuzeichnen: ohne ihn wuesste man nach einem versehentlichen
     // Zug nicht, dass es einen Weg zurueck gibt. Auf der lebenden Gruppe suchen,
@@ -124,10 +153,12 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
     running.groupEl = groupEl;
     running.container = container;
     running.again = true;
+    rankAsShown(movedRow.parentElement!, running.saved);
     return;
   }
 
-  const run: TaskOrderRun = { again: false, groupEl, container, done: null };
+  const run: TaskOrderRun = { again: false, groupEl, container, saved: new Map(), done: null };
+  rankAsShown(movedRow.parentElement!, run.saved);
   taskState.orderRuns.set(key, run);
   run.done = (async () => {
     let ok = true;
@@ -136,14 +167,17 @@ function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, m
         run.again = false;
         // Die Gruppe des juengsten Zugs, nicht die, die jetzt auf der Seite steht: die kann
         // inzwischen aus dem Bestand gezeichnet sein, der den Zug noch nicht kennt.
-        ok = await sendTaskOrder(run.groupEl, run.container, key);
+        ok = await sendTaskOrder(run, key);
       } while (run.again && ok);
     } finally {
       taskState.orderRuns.delete(key);
     }
     // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt. Erst nach dem
     // eigenen Lauf: das Laden wartet auf Zuege, die noch gesichert werden.
-    if (!ok) await loadTasks(run.container);
+    if (!ok) {
+      rankAsSaved(run.saved);
+      await loadTasks(run.container);
+    }
   })();
 }
 

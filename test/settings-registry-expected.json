@@ -2203,7 +2203,7 @@
     "status": 400,
     "rows": {},
     "body": {
-     "error": "Invalid language. Allowed: ar, cs, de, el, en, es, fa, fil, fr, hi, hu, id, it, ja, ko, nb, nl, pl, pt, pt-BR, ru, sv, tr, uk, vi, zh, zh-Hant",
+     "error": "Invalid language. Allowed: ar, ca, cs, de, el, en, es, fa, fil, fr, hi, hu, id, it, ja, ko, nb, nl, pl, pt, pt-BR, ru, sv, tr, uk, vi, zh, zh-Hant",
      "code": 400
     }
    },

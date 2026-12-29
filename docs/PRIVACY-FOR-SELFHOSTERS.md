@@ -296,6 +296,10 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 - **Zugriffsgrenze:** Yuvomis Sichtbarkeitseinstellungen steuern nur den Zugriff
   über Yuvomi. Alle Personen mit Zugriff auf den verbundenen Google-Drive-Ordner
   `Yuvomi/Documents` können sämtliche dort gespeicherten Dateien sehen. Teile diesen Ordner nicht unnötig.
+- **Vorschaubilder:** Die Rasteransicht der Dokumente fragt bei jedem Öffnen für die
+  sichtbaren Bilder und PDFs in Drive das Vorschaubild bei Google ab. Google sieht
+  dabei die Server-IP und die Datei-ID, nicht das abrufende Gerät. Das Bild wird
+  weder auf dem Server noch im Browser-Cache gespeichert.
 - **Löschung und Aufbewahrung:** Das Löschen eines Drive-Dokuments in Yuvomi löscht
   die zugehörige Drive-Datei; ein bereits fehlendes Objekt gilt als gelöscht.
   Trennen entfernt nur lokale Token und widerruft keine gemeinsam genutzten

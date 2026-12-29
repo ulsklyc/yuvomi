@@ -804,3 +804,119 @@ test('R21 S7 / R22 S10: das Mehr-Blatt hat einen festen Fuss, gruppierten Grund 
     assert.ok(len(shellCss, system, 'gap', PHONE) > 0, 'den Abstand gibt das Raster');
   });
 });
+
+// ------------------------------------------------------------------ Namen und Zustaende der Navigation
+
+/** Die benannten Gruppen unter `root` als [Name, Ziele]. @param {any} root */
+const groupsOf = (root) => [...root.querySelectorAll('[role="group"]')].map((group) => {
+  const label = root.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+  return [label?.textContent, [...group.querySelectorAll('[data-nav-id]')].map((el) => el.dataset.navId)];
+});
+
+test('jede Sektion ist eine benannte Gruppe, in der Seitenleiste wie im Mehr-Blatt - eine einzelne Zeile traegt keinen Kopf', async () => {
+  await withShell({ width: 1280 }, ({ $ }) => {
+    for (const [where, least] of /** @type {[string, number][]} */ ([['.nav-sidebar', 3], ['.more-sheet', 3]])) {
+      const groups = groupsOf($(where));
+      assert.deepEqual(groups.map(([name]) => name).slice(0, 3), ['nav.sectionPlan', 'nav.sectionHousehold', 'nav.sectionPeople'], where);
+      assert.ok(groups.length >= least);
+      for (const [name, entries] of groups) assert.ok(entries.length >= 2, `${where}: ${name} steht ueber nur ${entries.length} Ziel`);
+      const named = groups.flatMap(([, entries]) => entries);
+      assert.ok(!named.includes('budget'), `${where}: Budget steht allein und damit ohne Kopf`);
+      assert.ok($(where).querySelector('[data-nav-id="budget"]'), `${where}: Vorbedingung, Budget ist da`);
+    }
+  });
+});
+
+test('die Kueche ist EIN Ziel, heisst immer Kueche und sagt Vorlesern, wohin sie fuehrt', async () => {
+  await withShell({ width: 1280 }, ({ $, updateNav }) => {
+    for (const where of ['.nav-sidebar', '.nav-bottom', '.more-sheet']) {
+      const entries = $(where).querySelectorAll('[data-nav-id="kitchen"]').length;
+      assert.equal(entries, where === '.more-sheet' ? 0 : 1, `${where}: Essensplan, Rezepte, Einkauf und Vorrat stehen hinter einem Eintrag`);
+    }
+    for (const el of [$('#kitchen-btn'), $('#sidebar-kitchen-nav')]) {
+      updateNav('/recipes');
+      assert.equal(el.getAttribute('aria-current'), 'page');
+      assert.equal(el.getAttribute('aria-label'), 'nav.kitchenActiveLabel{"section":"nav.recipes"}');
+      assert.equal(el.querySelector('.nav-item__label')?.textContent, 'nav.kitchen', 'das sichtbare Wort bleibt stehen');
+      updateNav('/tasks');
+      assert.equal(el.getAttribute('aria-current'), null);
+      assert.match(String(el.getAttribute('aria-label')), /^nav\.kitchenGoLabel\{"section":"nav\./);
+      assert.equal(el.querySelector('.nav-item__label')?.textContent, 'nav.kitchen');
+    }
+  });
+});
+
+test('„Mehr" bleibt „Mehr": der Name nennt das Ziel dahinter, der Ton ist der des Ziels - in Ruhe keiner', async () => {
+  await withShell({}, ({ $, updateNav }) => {
+    const more = $('#more-btn');
+    const tone = () => more.style.getPropertyValue('--item-module-accent');
+    updateNav('/notes');
+    assert.equal(more.getAttribute('aria-current'), 'page');
+    assert.equal(more.getAttribute('aria-label'), 'nav.moreActiveLabel{"section":"nav.notes"}');
+    assert.equal(tone(), 'var(--module-notes)');
+    assert.equal(more.querySelector('.nav-item__label')?.textContent, 'nav.more', 'das sichtbare Wort bleibt');
+    updateNav('/');
+    assert.equal(more.getAttribute('aria-label'), 'nav.more');
+    assert.equal(tone(), '', 'der Ueberlauf saehe mit Akzent aus wie der aktive Reiter');
+    assert.equal(more.querySelector('.nav-item__label')?.textContent, 'nav.more');
+  });
+});
+
+test('ein Aktiv-Indikator erscheint an seinem Ziel: unsichtbar gebaut, die erste Platzierung ohne Uebergang', async () => {
+  for (const [width, selector] of /** @type {[number, string][]} */ ([[1280, '.nav-sidebar__indicator'], [390, '.nav-bottom__indicator']])) {
+    await withShell({ width, path: '/tasks' }, async ({ $, doc }) => {
+      const { positionSidebarIndicator, positionTabIndicator } = await import('../public/shell/router/nav-indicator.ts');
+      const place = () => { positionSidebarIndicator(); positionTabIndicator(); };
+      /** @type {(() => void)[]} */
+      const frames = [];
+      const raf = globalThis.requestAnimationFrame;
+      /** @type {any} */ (globalThis).requestAnimationFrame = (/** @type {() => void} */ fn) => frames.push(fn);
+      const drain = () => { while (frames.length) frames.shift()?.(); };
+      try {
+        const indicator = /** @type {any} */ ($(selector));
+        assert.equal(indicator.style.opacity, '0', `${selector}: frisch gebaut unsichtbar`);
+        for (const el of doc.querySelectorAll('.nav-item[data-route="/tasks"]')) el.setAttribute('aria-current', 'page');
+        indicator.checkVisibility = () => false;
+        place();
+        assert.equal(indicator.style.transition, 'none', `${selector}: der erste Platz ist ein Sprung`);
+        drain();
+        assert.equal(indicator.dataset.placed, undefined, `${selector}: ungezeichnet gilt er nicht als platziert`);
+        indicator.checkVisibility = () => true;
+        place();
+        assert.equal(indicator.style.transition, 'none', `${selector}: also springt auch der naechste`);
+        drain();
+        place();
+        assert.equal(indicator.style.transition, '', `${selector}: gezeichnet und platziert gleitet er`);
+      } finally { globalThis.requestAnimationFrame = raf; }
+    });
+  }
+});
+
+test('die Suche im Mehr-Blatt schliesst das Blatt sofort und oeffnet die Palette ein Bild spaeter, ohne den Fokus zurueckzuholen', async () => {
+  await withShell({ path: '/tasks' }, async ({ app, $ }) => {
+    const { initMoreSheet } = await import('../public/shell/router/more-sheet.ts');
+    /** @type {string[]} */
+    const log = [];
+    /** @type {(() => void)[]} */
+    const frames = [];
+    const raf = globalThis.requestAnimationFrame;
+    const sheet = $('#more-sheet');
+    // Die Shell der Suite hat keine Palette; hier bekommt das Blatt eine.
+    initMoreSheet(/** @type {any} */ (app), () => { log.push(`Palette, Blatt ${sheet.getAttribute('aria-hidden')}, Uebergang ${sheet.style.transition}`); });
+    /** @type {any} */ (globalThis).requestAnimationFrame = (/** @type {() => void} */ fn) => frames.push(fn);
+    try {
+      sheet.setAttribute('aria-hidden', 'false');
+      const search = $('#more-sheet-search');
+      search.focus();
+      const more = $('#more-btn');
+      more.focus = () => { log.push('Fokus zurueck auf Mehr'); };
+      search.dispatchEvent({ type: 'click', target: search, preventDefault() {} });
+      assert.equal(sheet.getAttribute('aria-hidden'), 'true', 'das Blatt ist zu, bevor die Palette aufgeht');
+      assert.deepEqual(log, [], 'die Palette wartet auf das naechste Bild');
+      while (frames.length) frames.shift()?.();
+      await new Promise((done) => { setTimeout(done, 5); }); // returnFocus() setzt den Fokus erst mit einem Timer
+      assert.deepEqual(log, ['Palette, Blatt true, Uebergang none'], 'eine Bewegung, nicht zwei, und kein Fokus dazwischen');
+      assert.equal(sheet.style.transition, '', 'danach gleitet das Blatt wieder');
+    } finally { globalThis.requestAnimationFrame = raf; }
+  });
+});

@@ -146,8 +146,13 @@
    * endet bei 34px; die Display-Stufen sind exklusiv fuer Anzeigewerte auf dem
    * Wandtablet (DESIGN.md). */
 
-  /* The root size under larger text (#2886, reset.css): every rem step grows by it. */
+  /* The root size under larger text (#2886, reset.css): every rem step grows by it.
+   * The tokens below hold the roles that stay at their default px size (at the 20px root). */
   --root-size-large: 125%;
+  --type-page-title-large: 1.7rem;     /* 34px at 20px root */
+  --type-toolbar-title-large: 1.1rem;  /* 22px at 20px root */
+  --type-micro-large: 0.55rem;         /* 11px at 20px root */
+  --text-xs-large: 0.6rem;             /* 12px at 20px root */
 
   /* Line-Heights */
   --line-height-tight:   1.21;   /* Large Title 34/41 */
@@ -496,7 +501,7 @@
    *    -Margin oder eine Breitenbegrenzung beisteuern.
    * 2. GENAU EINMAL PRO AHNENKETTE: wer darunter noch einmal horizontal
    *    polstert, addiert die Ränder (16px-Versatz im Budget, #577).
-   * Guard: `page-inline-pad contract` in test/test-frontend-audit.js. */
+   * Guard: die #577-Faelle in test/test-control-cascade-pages.js. */
   --page-inline-pad: max(
     var(--page-gutter),
     calc((100% - var(--content-max-width)) / 2)

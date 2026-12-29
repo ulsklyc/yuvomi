@@ -37,6 +37,7 @@
 import { t, formatTime } from '/i18n.js';
 import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
+import { isBirthdayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { pantryExpiryPhrase } from '/utils/pantry-status.ts';
@@ -331,21 +332,30 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
         .map((e) => e.birthday_name));
       return list
         .filter((b) => Number(b.days_until) === 0 && !asEvent.has(b.name))
-        .map((b) => ({
-          kind: 'birthday',
-          objectId: b.id ?? null,
-          sortKey: SORT_ALL_DAY,
-          timeLabel: '',
-          title: b.name,
-          sub: b.kind === 'name_day' ? t('birthdays.nameDay') : t('contacts.birthdayLabel'),
-          icon: MODULE_ICON.birthdays,
-          tone: 'birthdays',
-          // Der Geburtstag selbst (`?open=`, R22 D3), wie aus der Suche.
-          route: b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays',
-          who: null,
-          priority: 60,
-          open: false,
-        }));
+        .map((b) => {
+          const isNameDay = b.kind === 'name_day';
+          const isBirthday = !isNameDay && isBirthdayKind(b.kind);
+          const sub = isNameDay
+            ? t('birthdays.nameDay')
+            : isBirthday
+              ? t('contacts.birthdayLabel')
+              : t(b.kind === 'anniversary' ? 'birthdays.kindAnniversary' : b.kind === 'memorial' ? 'birthdays.kindMemorial' : 'birthdays.kindOther');
+          return {
+            kind: 'birthday',
+            objectId: b.id ?? null,
+            sortKey: SORT_ALL_DAY,
+            timeLabel: '',
+            title: b.name,
+            sub,
+            icon: isNameDay || isBirthday ? MODULE_ICON.birthdays : yearlyDayIcon(b.kind),
+            tone: 'birthdays',
+            // Der Geburtstag selbst (`?open=`, R22 D3), wie aus der Suche.
+            route: b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays',
+            who: null,
+            priority: 60,
+            open: false,
+          };
+        });
     },
   },
   {

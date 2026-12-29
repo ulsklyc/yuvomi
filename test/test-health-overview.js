@@ -665,3 +665,90 @@ test('entering: the fallback and the later refresh ask for the own account by id
     assert.deepEqual(asked.filter((path) => own.test(path) && !/[?&]user_id=2(&|$)/.test(path)), []);
   }));
 });
+
+test('entering another person\'s overview requests only the areas shown', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const { __test: hooks } = await import('../public/pages/health/index.ts');
+
+  for (const [cycleEnabled, expectedAreas] of /** @type {Array<[boolean, string]>} */ ([
+    [false, 'vitals,medications'],
+    [true, 'vitals,medications,cycle_periods,cycle_logs'],
+  ])) {
+    hooks.setViewStateForTest('overview', { members: [] });
+    await withHealth({
+      user: ADA,
+      session: [['yuvomi-health-person:1', '2']],
+      answers: {
+        '/family/members': BOTH,
+        '/preferences': { data: { health_cycle_effective: cycleEnabled } },
+        '/health/summary': { data: { vitals: [], medications: [], cycle_periods: [], cycle_logs: [] } },
+      },
+    }, ({ asked }) => {
+      const summary = asked.find((path) => path.startsWith('/health/summary'));
+      assert.ok(summary, `summary asked: ${asked}`);
+      const query = new URLSearchParams(summary.split('?')[1]);
+      assert.equal(query.get('user_id'), '2');
+      assert.equal(query.get('areas'), expectedAreas, `cycleEnabled=${cycleEnabled}: ${summary}`);
+    });
+  }
+
+  hooks.setViewStateForTest('overview', { members: [] });
+  await withHealth({
+    user: ADA,
+    answers: {
+      '/family/members': BOTH,
+      '/health/summary': summaryOf(1, todayKey()),
+    },
+  }, ({ asked }) => {
+    const summary = asked.find((path) => path.startsWith('/health/summary'));
+    assert.ok(summary, `summary asked: ${asked}`);
+    assert.equal(new URLSearchParams(summary.split('?')[1]).get('areas'), null, 'own account omits areas so the area list shares it');
+  });
+});
+
+test('partial summary failure only falls back for the failed area and keeps healthy areas', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const partial = summaryOf(1, '2026-03-04', 72);
+  delete /** @type {any} */ (partial.data).labs;
+  const answers = {
+    '/health/summary': { data: partial.data, failed: ['labs'] },
+    '/health/labs': { data: [{ id: 4, user_id: 1, report_date: '2026-05-06', results: [] }] },
+  };
+  const lines = await summaryLines(() => withHealth({ route: '/health/nutrition', width: 1280, answers }, ({ asked, container }) => {
+    const paths = asked.map((a) => a.split('?')[0]);
+    assert.ok(paths.includes('/health/labs'), `failed area falls back: ${asked}`);
+    for (const healthy of ['/health/vitals', '/health/medications', '/health/activities', '/health/prevention/due', '/health/cycle/periods']) {
+      assert.ok(!paths.includes(healthy), `healthy area ${healthy} must not re-fetch: ${asked}`);
+    }
+    assert.match(labLine(container), /2026/, 'fallback populates the failed area');
+  }));
+  assert.equal(lines.length, 1, `one warning line for failed areas: ${lines}`);
+});
+
+test('partial summary failure on another person\'s overview only re-fetches the failed area', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const { __test: hooks } = await import('../public/pages/health/index.ts');
+  hooks.setViewStateForTest('overview', { members: [] });
+  const today = todayKey();
+  const answers = {
+    '/family/members': BOTH,
+    '/preferences': { data: { health_cycle_effective: false } },
+    '/health/summary': {
+      data: { vitals: [{ id: 2, user_id: 2, type: 'weight', value_num: 83, unit: 'kg', measured_at: `${today}T07:00` }] },
+      failed: ['medications'],
+    },
+    '/health/medications': { data: [{ id: 7, user_id: 2, name: 'BenMed', active: 1, schedules: [], logs: [] }] },
+  };
+  const lines = await summaryLines(() => withHealth({
+    user: ADA,
+    session: [['yuvomi-health-person:1', '2']],
+    answers,
+  }, ({ asked, container }) => {
+    const paths = asked.map((a) => a.split('?')[0]);
+    assert.ok(paths.includes('/health/medications'), `failed medications falls back: ${asked}`);
+    assert.ok(!paths.includes('/health/vitals'), `healthy vitals must not re-fetch: ${asked}`);
+    const text = container.querySelector('[data-overview-root]')?.textContent ?? '';
+    assert.ok(text.includes('83'), 'healthy vital stays rendered from summary');
+  }));
+  assert.equal(lines.length, 1, `${lines}`);
+});

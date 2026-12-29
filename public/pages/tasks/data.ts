@@ -124,7 +124,7 @@ export async function refreshTaskList(container: HTMLElement, interrupted: () =>
 }
 
 /** Wartet, bis keine Gruppe mehr ihre Reihenfolge sichert. */
-async function orderSaved() {
+export async function orderSaved() {
   while (taskState.orderRuns.size) await Promise.allSettled([...taskState.orderRuns.values()].map((run) => run.done));
 }
 

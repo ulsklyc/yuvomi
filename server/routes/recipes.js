@@ -16,7 +16,7 @@ import { computeRecipeCookability } from '../../public/shared/recipe-cookability
 import { getAdapter } from '../services/recipe-providers/index.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
@@ -634,15 +634,24 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
     quantities.forEach((q, i) => { ingredients[i].quantity = q?.trim() || null; });
   }
   if (!ingredients.length) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [] } });
+  const usualBefore = usualIngredientKeys(db.get());
+  const wantedBefore = ingredients.filter((/** @type {any} */ ing) => !usualBefore.has(ingredientMatchKey(ing.name)));
   // Das Rueckgaengig schickt `added_ids` in EINER Anfrage zurueck; passt das
   // nicht, 400 vor dem Schreiben (#2810, Folge 5b, services/kitchen-handover.js).
-  if (handoverTooLarge(ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
+  if (handoverTooLarge(wantedBefore.length)) return res.status(400).json(handoverTooLargeAnswer());
 
   // Die Regel ist die der ganzen Kueche (services/kitchen-handover.js, R23 D2):
   // dieser Weg hatte sie als einziger schon, die drei anderen nicht.
+  // Ingredients marked as usually at home (#3792) are left out and reported.
   const result = withTx(db.get(), () => {
-    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, ingredients.map(({ name, quantity, category }) => ({ name, quantity, category })));
-    return { transferred: addedIds.length, skipped, added_ids: addedIds };
+    const usual = usualIngredientKeys(db.get());
+    const wanted = ingredients.filter((/** @type {any} */ ing) => !usual.has(ingredientMatchKey(ing.name)));
+    const usualSkipped = namesLeftOut(ingredients, wanted);
+    if (!wanted.length) {
+      return { transferred: 0, skipped: 0, added_ids: [], ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
+    }
+    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, wanted.map(({ name, quantity, category }) => ({ name, quantity, category })));
+    return { transferred: addedIds.length, skipped, added_ids: addedIds, ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   res.json({ data: result });

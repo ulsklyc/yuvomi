@@ -808,3 +808,109 @@ test('zwei Zuege ueberstehen ein Neuzeichnen und ein Einklappen waehrend des PAT
     clearApiStub();
   }
 });
+
+/** The order the list draws from the state right now. */
+const drawnOrder = () => ids([...tasks.state.tasks].sort((a, b) => tasks.sortTasksManual(a, b, /** @type {any} */ (NOW))));
+
+for (const [name, start, answer] of /** @type {[string, (number | null)[], number[]][]} */ ([
+  ['with ranks', [3, 6, 9], [3, 6, 9]],
+  ['without any rank', [null, null, null], [100, 101, 102]],
+])) {
+  test(`a redraw while a move is being saved keeps the new order, and so does the next move, ${name} (#3930)`, async () => {
+    const patch1 = deferred();
+    const patch2 = deferred();
+    /** @type {number[][]} */
+    const patches = [];
+    const prevTasks = tasks.state.tasks;
+    const titles = /** @type {Record<number, string>} */ ({ 11: 'A', 12: 'B', 13: 'C' });
+    tasks.state.tasks = [11, 12, 13].map((id, i) => task({ id, title: titles[id], sort_order: start[i] }));
+    setApiStub({
+      patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
+        patches.push(body.order);
+        return patches.length === 1 ? patch1.promise : patch2.promise;
+      },
+      get: async () => ({ data: [] }),
+    });
+    try {
+      /** @type {any[]} */
+      const live = [];
+      const { container } = fakeContainer(live);
+      /** What a collapse or a tab change does: the group again, from the state. */
+      const redraw = () => {
+        const group = fakeGroup(drawnOrder().map((/** @type {number} */ id) => [id, titles[id]]), 'household');
+        live.splice(0, live.length, group.group);
+        return group.rowsEl;
+      };
+      const move = (/** @type {any} */ rowsEl, /** @type {number} */ index) => mitZustand({ groupMode: 'category' },
+        () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[index]), 1, /** @type {any} */ (container)));
+
+      move(redraw(), 0);
+      await tick();
+      const again = redraw();
+      assert.deepEqual(idsOf(again), [12, 11, 13], 'the redrawn group shows the move');
+      move(again, 1);
+      patch1.resolve({ data: ranked([12, 11, 13], answer) });
+      await tick();
+      await tick();
+      assert.deepEqual(patches, [[12, 11, 13], [12, 13, 11]], 'the second save holds both moves');
+      assert.deepEqual(drawnOrder(), [12, 13, 11], 'the answer to the first move does not undo the second');
+      patch2.resolve({ data: ranked([12, 13, 11], answer) });
+      await tick();
+      assert.deepEqual([12, 13, 11].map(rankOf), answer, 'in the end the ranks are those of the server');
+    } finally {
+      tasks.state.tasks = prevTasks;
+      clearApiStub();
+    }
+  });
+}
+
+test('a move that could not be saved leaves the ranks the server knows, also when the reload fails (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevWindow = globalThis.window;
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast() {} } });
+  tasks.state.tasks = [task({ id: 11, sort_order: 3 }), task({ id: 12, sort_order: null })];
+  const listing = deferred();
+  setApiStub({ patch: async () => { throw new Error('offline'); }, get: () => listing.promise });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
+    const { container } = fakeContainer([group]);
+    mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[0]), 1, /** @type {any} */ (container)));
+    assert.deepEqual(drawnOrder(), [12, 11], 'shown at once');
+    await tick();
+    assert.deepEqual([rankOf(11), rankOf(12)], [3, null]);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
+});
+
+test('the first move is saved, the second is refused: the ranks go back to the first answer (#3930)', async () => {
+  const prevTasks = tasks.state.tasks;
+  const prevWindow = globalThis.window;
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast() {} } });
+  tasks.state.tasks = [11, 12, 13].map((id, i) => task({ id, sort_order: 3 * (i + 1) }));
+  const first = deferred();
+  const listing = deferred();
+  let sent = 0;
+  setApiStub({
+    patch: async () => { sent += 1; if (sent === 1) return first.promise; throw new Error('offline'); },
+    get: () => listing.promise,
+  });
+  try {
+    const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B'], [13, 'C']]);
+    const { container } = fakeContainer([group]);
+    const move = (/** @type {number} */ index) => mitZustand({ groupMode: 'category' }, () => tasks.moveTaskRow(/** @type {any} */ (rowsEl.children[index]), 1, /** @type {any} */ (container)));
+    move(0);
+    move(1);
+    first.resolve({ data: ranked([12, 11, 13], [3, 6, 9]) });
+    await tick();
+    await tick();
+    assert.equal(sent, 2);
+    assert.deepEqual(drawnOrder(), [12, 11, 13]);
+  } finally {
+    tasks.state.tasks = prevTasks;
+    if (prevWindow === undefined) delete /** @type {any} */ (globalThis).window; else globalThis.window = prevWindow;
+    clearApiStub();
+  }
+});

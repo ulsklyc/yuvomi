@@ -89,6 +89,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   calendar_pending_deletions: 'calendar',
   carddav_accounts: 'contacts',
   carddav_addressbook_selection: 'contacts',
+  comments: 'core',
   contact_addresses: 'contacts',
   contact_categories: 'contacts',
   contact_emails: 'contacts',
@@ -221,6 +222,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   shopping_move_notices: 'shopping',
   shopping_purchases: 'shopping',
   shopping_stores: 'shopping',
+  shopping_usual_ingredients: 'shopping',
   sign_in_changes: 'auth',
   split_expense_guest_users: 'auth', // an account kind, not budget data
   subscription_categories: 'budget',
@@ -228,6 +230,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   subscription_payment_methods: 'budget',
   subscription_payments: 'budget',
   subscription_settings: 'budget',
+  subscription_unbooked_payments: 'budget',
   sync_config: 'core',
   task_assignments: 'tasks',
   task_categories: 'tasks',

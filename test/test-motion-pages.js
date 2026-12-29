@@ -498,7 +498,7 @@ test('Notizen, Kontakte, Inventar und Dokumente zeichnen eine geaenderte Liste m
     moves.length = 0;
     one(page.container, '.document-row[data-id="1"] [data-action="menu"]').click();
     await settle();
-    one(page.doc.body, '.documents-context-menu [data-menu-action="delete"]').click();
+    one(page.doc.body, '#documents-context-menu [data-action="delete"]').click();
     await settle(20);
     const seen = moves.filter(isRowMove);
     assert.deepEqual(seen.map(line), ['collapseRow data-id=1', 'redrawList #documents-list']);

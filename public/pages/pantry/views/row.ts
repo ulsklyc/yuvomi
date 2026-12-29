@@ -12,7 +12,7 @@ import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 import { pantryUnitStep } from '/shared/pantry-units.ts';
 import { pantryStockStatus } from '/utils/pantry-status.ts';
 import { state } from '../state.ts';
-import { quantityText, expiryBadge, stockBadge } from '../format.ts';
+import { quantityText, expiryBadge, stockBadge, boughtText } from '../format.ts';
 import { productStock, placeFilterId, productKeyOf, batchesByProduct, productTotal, productTotalText, placeText } from '../products.ts';
 import { readOnly } from '../common.ts';
 import type { PantryItem, PantryRowOptions, PantryBadge, PantryStock } from '../types.ts';
@@ -238,7 +238,12 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
   // der geteilte Zusatz, dass die Zeile ihre Details zeigt (#1682).
   const hint = ro ? readRowHintEl() : html`<span class="sr-only">${t('common.edit')}</span>`;
 
-  const main = html`<button type="button" class="list-row__main list-row__main--interactive pantry-row__main" data-action="${mainAction}"><span class="pantry-row__headline"><span class="list-row__name">${name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-row__quantity">${quantityText(item)}</span>${status}${where}</span>${hint}</button>`;
+  // Its own line (#2883): the meta line ellipsizes and is full on a phone.
+  // Rows without a date are as they were; an empty batch hides it (CSS).
+  const boughtLine = boughtText(item);
+  const bought = boughtLine ? html`<span class="list-row__meta pantry-row__bought">${boughtLine}</span>` : nothing;
+
+  const main = html`<button type="button" class="list-row__main list-row__main--interactive pantry-row__main" data-action="${mainAction}"><span class="pantry-row__headline"><span class="list-row__name">${name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-row__quantity">${quantityText(item)}</span>${status}${where}</span>${bought}${hint}</button>`;
 
   // Warenkorb und Stepper bilden EINE Gruppe: als getrennte Flex-Kinder brach
   // nur der Stepper um und der Warenkorb blieb allein oben rechts stehen - der

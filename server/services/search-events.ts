@@ -142,7 +142,7 @@ export function birthdayFieldsByEvent(database: Database, events: readonly Event
   const ids = events.map((event) => Number(event.id));
   const idList = sqlInList(ids);
   const rows = database.prepare(`
-    SELECT calendar_event_id, name_day_calendar_event_id, name,
+    SELECT calendar_event_id, name_day_calendar_event_id, name, kind,
            CASE WHEN year_unknown = 1 THEN NULL ELSE birth_date END AS birth_date
     FROM birthdays
     WHERE calendar_event_id IN (${idList.sql}) OR name_day_calendar_event_id IN (${idList.sql})
@@ -150,7 +150,7 @@ export function birthdayFieldsByEvent(database: Database, events: readonly Event
   for (const row of rows) {
     if (row.calendar_event_id != null && ids.includes(Number(row.calendar_event_id))) {
       out.set(Number(row.calendar_event_id), {
-        birthday_name: row.name, birthday_date: row.birth_date ?? null, birthday_event_kind: 'birthday',
+        birthday_name: row.name, birthday_date: row.birth_date ?? null, birthday_event_kind: row.kind ?? 'birthday',
       });
     }
     if (row.name_day_calendar_event_id != null && ids.includes(Number(row.name_day_calendar_event_id))) {

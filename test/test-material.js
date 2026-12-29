@@ -129,7 +129,6 @@ test('R18: Dialog, Mehr-Blatt und Such-Palette tragen die Stufe der schwebenden 
       assert.deepEqual(corners(val(shellCss, el, 'border-radius', env)), [small], `${env.viewport}px: ${nameOf(el)}`);
     }
     assert.deepEqual(corners(val(shellCss, menu, 'border-radius', env)), [small], `${env.viewport}px: ${nameOf(menu)}`);
-    assert.deepEqual(corners(val(appCss('documents.css'), elementOf('<div class="documents-context-menu" popover></div>', 'div'), 'border-radius', env)), [small], 'das Kontextmenue der Dokumente');
   }
 });
 

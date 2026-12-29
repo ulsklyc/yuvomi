@@ -194,7 +194,7 @@ function renderDmsResults(container: HTMLElement, items: DmsSearchItem[] | null 
       setMediaAffordance(media, t('documents.dmsPreviewOpen'));
       media.addEventListener('click', () => {
         const thumb = media.querySelector<HTMLImageElement>('img[data-thumb]');
-        if (thumb && !thumb.hidden) {
+        if (thumb && !thumb.hasAttribute('data-thumb-pending')) {
           openDmsPreview({ item, src: thumb.src, canOpen, onLink: () => linkDmsDocument(item, accountId) });
         } else if (canOpen) {
           window.open(item.url, '_blank', 'noopener,noreferrer');
@@ -220,7 +220,8 @@ function renderDmsResults(container: HTMLElement, items: DmsSearchItem[] | null 
       img.alt = '';
       img.width = 72;
       img.height = 96;
-      img.hidden = true;
+      // Nicht `hidden`: ohne Flaeche laedt ein lazy-Bild nie (#4089).
+      img.dataset.thumbPending = '';
       img.src = `/api/v1/documents/dms/thumbnail?account_id=${encodeURIComponent(accountId)}&dms_document_id=${encodeURIComponent(item.id)}`;
       // Ohne Thumbnail gibt es nichts zu vergrößern: die Kachel fällt auf den
       // DMS-Direktlink zurück bzw. wird zur reinen Anzeige.

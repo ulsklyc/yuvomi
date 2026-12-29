@@ -74,6 +74,11 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 // gesuchte id dort aus, waere der Stub kaputt und der Test rot.
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
+// The comment thread of an event (#3799) draws with lit-html in `document`.
+Object.assign(globalThis.document, {
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
+});
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
@@ -1218,10 +1223,12 @@ test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg,
       aktionen: o.actions.map((/** @type {any} */ a) => a.id),
       bearbeiten: Boolean(o.edit),
       karte: o.sections.filter((/** @type {any} */ z) => [z?.action].flat().some((a) => a?.id === 'detail-open-map')).length,
+      // Reading shows the thread, writing adds the field (#3799).
+      kommentarfeld: o.sections.filter((/** @type {any} */ z) => z?.icon === 'message-square').map((/** @type {any} */ z) => Boolean(z.node.querySelector('textarea'))),
     };
   };
-  assert.deepEqual(await ansicht('read'), { aktionen: [], bearbeiten: false, karte: 1 }, '"In Karte öffnen" schreibt nichts und gehört auch einem Nur-lesen-Nutzer');
-  assert.deepEqual(await ansicht('write'), { aktionen: ['detail-delete', 'detail-ics-reset', 'detail-duplicate'], bearbeiten: true, karte: 1 });
+  assert.deepEqual(await ansicht('read'), { aktionen: [], bearbeiten: false, karte: 1, kommentarfeld: [false] }, '"In Karte öffnen" schreibt nichts und gehört auch einem Nur-lesen-Nutzer');
+  assert.deepEqual(await ansicht('write'), { aktionen: ['detail-delete', 'detail-ics-reset', 'detail-duplicate'], bearbeiten: true, karte: 1, kommentarfeld: [true] });
 });
 
 // -------------------------------------------------------------------------
@@ -3706,7 +3713,7 @@ test('Codex an #1485: ein Laborwert ohne Zahl laesst sich bearbeiten, ohne eine 
   assert.equal(bearbeitet.gesendet.length, 1, 'genau ein Schreibaufruf');
   assert.equal(bearbeitet.gesendet[0].method, 'patch');
   assert.equal(bearbeitet.gesendet[0].body.analyte, 'Befundtext Urin');
-  assert.equal(bearbeitet.gesendet[0].body.value_num, null, 'null bleibt null');
+  assert.equal(bearbeitet.gesendet[0].body.value_num ?? null, null, 'null bleibt null: das unberuehrte Feld geht nicht mit (#4085)');
 
   // Eine Eingabe, die keine Zahl ist, bleibt ein Fehler.
   const kaputt = await analytSpeichern(report, { editId: 5, felder: { '#res-analyte': 'X', '#res-value': 'abc' } });

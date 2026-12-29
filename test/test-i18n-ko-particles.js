@@ -555,6 +555,8 @@ const DYNAMIC_KEY_SITES = {
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der
   // Herkunftstabelle REMINDER_ORIGINS, importiert statt aus dem Text geschnitten.
   'services/notifications.js|origin.titleKey': () => Object.values(REMINDER_ORIGINS).map((o) => o.titleKey),
+  // buildMealsFeed() (#1759): der Name der Mahlzeit, solange der Haushalt keinen eigenen gesetzt hat.
+  'services/meals-ics.js|(TYPE_LABEL_KEYS)[meal.meal_type]': () => ['meals.typeBreakfast', 'meals.typeLunch', 'meals.typeDinner', 'meals.typeSnack'],
   // householdCategories(): `translate(locale, DEFAULT_CATEGORY_I18N[name])` -
   // die Namen der eingebauten Einkaufskategorien, importiert statt aus dem Text geschnitten.
   'services/recipe-providers/household-categories.js|DEFAULT_CATEGORY_I18N[name]': () => Object.values(DEFAULT_CATEGORY_I18N),

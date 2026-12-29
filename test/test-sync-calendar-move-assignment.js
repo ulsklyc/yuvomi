@@ -47,6 +47,8 @@ const { fanOutEventReminders } = await import('../server/services/event-reminder
 // Die UID, unter der ein Termin hochgeht, kommt aus EINER Quelle (own-uid.js)
 // und traegt die Kennung der Installation; hier nachgebaut waere sie eine Kopie.
 const { eventUidFor } = await import('../server/services/calendar-outbound.js');
+const { withoutSwitchedOffModules } = await import('../server/services/reminder-origins.js');
+const { getEventsOverlappingDays, getUpcomingEvents } = await import('../server/services/calendar-event-reader.js');
 
 const CAL_A = 'https://dav.example/cal-a/';
 const CAL_B = 'https://dav.example/cal-b/';
@@ -970,7 +972,7 @@ describe('#2233 - being named in a birthday gives no right to an exception the s
     it(`${label}: named, the exception cannot be changed or deleted, nor once the name or the birthday is gone`, async () => {
       const id = await imported();
       assert.deepEqual(assignmentsOf(birthday.calendar_event_id), [ANNA]);
-      assert.deepEqual(assignmentsOf(id), [], 'a name is no assignment; without one every person filter shows it');
+      assert.deepEqual(assignmentsOf(id), [], 'a name is no assignment');
       assert.equal(await change(ANNA, id), 403);
       assert.equal((await as(ANNA, 'DELETE', `/calendar/${id}`)).status, 403);
       assert.equal((await people([])).status, 200);
@@ -978,6 +980,44 @@ describe('#2233 - being named in a birthday gives no right to an exception the s
       assert.equal((await as(CHRIS, 'DELETE', `/birthdays/${birthday.id}`)).status, 204);
       assert.ok(rowOf(uid + suffix), 'the row stays until the next sync');
       assert.equal(await change(ANNA, id), 403, 'the birthday is gone');
+    });
+
+    it(`${label}: the exception tells the person filter whom the birthday names (#4030)`, async () => {
+      const id = await imported();
+      const listed = async () => (await as(BEN, 'GET', '/calendar?from=2027-06-01&to=2027-06-30')).body.data;
+      const row = (await listed()).find((/** @type {any} */ e) => e.id === id);
+      assert.deepEqual([row.assigned_users, row.birthday_person_ids], [[], [ANNA]]);
+      assert.ok((await listed()).every((/** @type {any} */ e) => e.id === id || !('birthday_person_ids' in e)), 'only an exception carries it');
+      const byPerson = async (/** @type {number} */ who) => (await as(BEN, 'GET', `/calendar?from=2027-06-01&to=2027-06-30&assigned_to=${who}`)).body.data.map((/** @type {any} */ e) => e.id);
+      assert.deepEqual([await byPerson(ANNA), await byPerson(BEN)], [[id], []]);
+      const next = (/** @type {number} */ who) => getUpcomingEvents(db, /** @type {any} */ ({ userId: who, now: new Date('2027-06-10T10:00:00Z'), assignedTo: who })).map((/** @type {any} */ e) => e.id);
+      assert.deepEqual([next(ANNA), next(BEN)], [[id], []], 'the event tile and the family card');
+      assert.deepEqual((await as(BEN, 'GET', `/calendar/${id}`)).body.data.birthday_person_ids, [ANNA], 'also alone');
+      const days = (/** @type {number} */ who) => getEventsOverlappingDays(db, /** @type {any} */ ({ userId: who, fromKey: '2027-06-14', days: 7, assignedTo: who })).map((/** @type {any} */ e) => e.id);
+      assert.deepEqual([days(ANNA), days(BEN)], [[id], []], '"only mine" of the overview');
+      assert.equal((await people([])).status, 200);
+      assert.deepEqual((await listed()).find((/** @type {any} */ e) => e.id === id).birthday_person_ids, []);
+    });
+
+    it(`${label}: with birthdays switched off the exception is gone like its series (#4030)`, async () => {
+      const id = await imported();
+      const ids = async () => (await as(BEN, 'GET', '/calendar?from=2027-06-01&to=2027-06-30')).body.data.map((/** @type {any} */ e) => e.id);
+      assert.deepEqual(await ids(), [id]);
+      db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('disabled_modules', '[\"birthdays\"]')").run();
+      const reminder = [{ entity_type: 'event', entity_id: id }];
+      try {
+        assert.deepEqual(await ids(), []);
+        assert.deepEqual(withoutSwitchedOffModules(db, reminder), [], 'and so are its reminders');
+      } finally { db.prepare("DELETE FROM sync_config WHERE key = 'disabled_modules'").run(); }
+    });
+
+    it(`${label}: a creator who names themself keeps the right to the exception (#4030)`, async () => {
+      const made = await as(BEN, 'POST', '/birthdays', { name: 'Eva', birth_date: '2000-06-15', person_ids: [BEN, ANNA] });
+      birthday = made.body.data;
+      const id = await imported();
+      assert.deepEqual(assignmentsOf(id), [BEN]);
+      assert.equal(await change(BEN, id), 200);
+      assert.equal(await change(ANNA, id), 403);
     });
 
     it(`${label}: an assignment to the exception itself gives the right and outlives the names`, async () => {

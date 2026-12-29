@@ -17,8 +17,11 @@ export type Delimiter = ',' | ';' | '\t';
 export type ColumnRole = 'date' | 'amount' | 'debit' | 'credit' | 'title' | 'category' | 'currency';
 export interface SavedMapping { header_key: string; mapping: unknown }
 interface CsvRecord { line: number; cells: string[] }
-/** `header` names are all empty when the file has no header row; `rowWidth` is what most rows have. */
-export interface CsvTable { delimiter: Delimiter; header: string[]; rowWidth: number; records: CsvRecord[] }
+/**
+ * `header` names are all empty when the file has no header row; `rowWidth` is what most rows have.
+ * `passedOver`: bookings above the header. They are not read, but mapRows() reports them.
+ */
+export interface CsvTable { delimiter: Delimiter; header: string[]; rowWidth: number; records: CsvRecord[]; passedOver: CsvRecord[] }
 
 /** Which column (index into the header) plays which part; `null`: not in the file. */
 export interface Mapping {
@@ -47,7 +50,7 @@ export interface Mapping {
   identity: number[];
 }
 
-type RowProblem = 'columns' | 'date' | 'amount' | 'title' | 'category' | 'currency';
+type RowProblem = 'above' | 'columns' | 'date' | 'amount' | 'title' | 'category' | 'currency';
 
 interface ImportRow {
   line: number;
@@ -175,7 +178,7 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   const records = parseCsv(text, delimiter);
   const { width } = commonWidth(records.map((r) => r.cells.length));
   let at = records.findIndex((r) => r.cells.length === width);
-  if (at === -1) return { delimiter, header: [], rowWidth: 0, records: [] };
+  if (at === -1) return { delimiter, header: [], rowWidth: 0, records: [], passedOver: [] };
   const rowsEndEmpty = records.slice(at).every((r) => r.cells.length !== width || endsEmpty(r.cells));
   // Bookings above the first usual row stay in, whatever their width and whatever stands
   // between them (a subtotal): mapRows() reads or reports them. Above a line that looks like
@@ -201,6 +204,48 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
     if (namesColumns(cells)) belowHeader = false;
     else if (cells.length > 1 && holdsDate(cells) && (belowHeader || isBooking(cells))) { at = i; belowHeader = true; }
   }
+  // An account line as wide as the table passes isHeader() too: go on to the header next to the
+  // bookings. A booking in between (the opening balance) is passed over only when a line above it has
+  // currencies where the amounts are and the one below has none. Otherwise the line below may be a
+  // subtotal in words or the next month. Where only the shape decides, `passedOver` says what was left out.
+  // A line that comes again was the header the first time.
+  const counted = new Set<CsvRecord>();
+  if (isHeader(records[at].cells)) {
+    const known = supportedCurrencies();
+    const isCurrency = (cell = '') => known.includes(cell.trim());
+    const isAccountLine = (cells: string[]) => {
+      const filled = numbersAt.map((c) => cells[c] ?? '').filter((cell) => cell.trim());
+      return filled.length > 0 && filled.every(isCurrency);
+    };
+    // A date alone is no booking where no line with a number has one: the period of the statement.
+    const holdsNumber = (cells: string[]) => cells.some((c) => !isDate(c.trim()) && bareNumber(c));
+    const datesAt = Array.from({ length: width }, (_, c) => c)
+      .filter((c) => records.some((r) => holdsNumber(r.cells) && isDate((r.cells[c] ?? '').trim())));
+    const lastBookingAt = records.findLastIndex((r) => r.cells.length > 1 && holdsDate(r.cells));
+    let accountLine = isAccountLine(records[at].cells);
+    const lineKey = (cells: string[]) => headerKey(cells).replace(/(,"")+]$/, ']');
+    const passed = new Map([[lineKey(records[at].cells), at]]);
+    let bookings = 0;
+    for (let i = at + 1; i < lastBookingAt; i++) {
+      const { cells } = records[i];
+      const fits = cells.length === width || (cells.length === width - 1 && rowsEndEmpty)
+        || (cells.length === width + 1 && endsEmpty(cells));
+      if (fits && isHeader(cells)) {
+        // The account named below the column names: a file of several accounts.
+        if (!bookings && isAccountLine(cells) && !isAccountLine(records[at].cells)) { accountLine = true; continue; }
+        const first = passed.get(lineKey(cells));
+        if (first !== undefined) { at = first; break; }
+        if (bookings && (bookings > 1 || !accountLine || numbersAt.some((c) => isCurrency(cells[c])))) break;
+        accountLine = !bookings && (accountLine || isAccountLine(cells));
+        at = i;
+        passed.set(lineKey(cells), i);
+        bookings = 0;
+      } else if (cells.length > 1 && (holdsNumber(cells) || (datesAt.length ? datesAt.some((c) => isDate((cells[c] ?? '').trim())) : holdsDate(cells)))) {
+        bookings += 1;
+        counted.add(records[i]);
+      }
+    }
+  }
   let header = records[at].cells;
   // Only a transaction can have its header above it; anything else there is preamble.
   const above = holdsDate(header) ? records[at - 1]?.cells : undefined;
@@ -215,11 +260,19 @@ export function readTable(text: string, delimiter: Delimiter = detectDelimiter(t
   // The empty field after a last separator is no column when other bookings end without it.
   const someEndShort = rowsEndEmpty && records.some((r) => r.cells.length === width - 1 && holdsDate(r.cells));
   const columns = someEndShort && (headerless || endsEmpty(header)) ? width - 1 : width;
+  // Above the header, a line is a booking when it was counted as one, by its shape, or by a date
+  // where the bookings below have theirs (its amount may be unreadable). The period of the statement
+  // is mostly narrower than the table and is none.
+  const datesBelow = Array.from({ length: width }, (_, c) => c)
+    .filter((c) => records.slice(at + 1).some((r) => r.cells.length > 1 && isDate((r.cells[c] ?? '').trim())));
+  const isPassedOver = (record: CsvRecord) => counted.has(record) || isBooking(record.cells)
+    || (record.cells.length > 1 && Math.abs(record.cells.length - width) <= 1 && datesBelow.some((c) => isDate((record.cells[c] ?? '').trim())));
   return {
     delimiter,
     header: headerless ? Array(columns).fill('') : header.slice(0, columns).map((c) => c.trim()),
     rowWidth: width,
     records: records.slice(headerless ? at : at + 1),
+    passedOver: records.slice(0, at).filter(isPassedOver),
   };
 }
 
@@ -358,13 +411,16 @@ function defaultIdentity(m: Mapping): number[] {
 
 const column = (table: CsvTable, index: number) => table.records.map((r) => (r.cells[index] ?? '').trim());
 
+/** Without the list (an old browser) currency codes are not told apart. */
+function supportedCurrencies(): string[] {
+  try { return Intl.supportedValuesOf('currency'); } catch { return []; }
+}
+
 function isCurrencyColumn(values: string[]): boolean {
   // Filled on some rows only, it is the original currency of a payment abroad.
   if (!values.length || !values.every((v) => /^[A-Z]{3}$/.test(v))) return false;
-  let known: string[];
-  // Without the list (an old browser) the column is picked by hand.
-  try { known = Intl.supportedValuesOf('currency'); } catch { return false; }
-  return values.every((v) => known.includes(v));
+  const known = supportedCurrencies();
+  return known.length > 0 && values.every((v) => known.includes(v));
 }
 
 /** What can be told from the file alone. Everything else stays empty and is asked. */
@@ -512,7 +568,8 @@ export function mapRows(
   const rows: ImportRow[] = [];
   const failed: FailedRow[] = [];
   const own = isOwnExport(table.header);
-  for (const { line, cells } of table.records) {
+  const above = table.passedOver.length;
+  for (const [i, { line, cells }] of [...table.passedOver, ...table.records].entries()) {
     const text = (index: number | null) => (index === null ? '' : (cells[index] ?? '').trim());
     // The export puts a quote before text a spreadsheet would run; take it off again.
     const raw = own ? text(m.title).replace(/^'(?=[=+\-@\t\r])/, '') : text(m.title);
@@ -520,6 +577,7 @@ export function mapRows(
     const title = description.slice(0, MAX_TITLE_LENGTH).trim();
     const fail = (problem: RowProblem) => failed.push({ line, problem, title });
 
+    if (i < above) { fail('above'); continue; }
     if (!columnsFit(table, m, cells)) { fail('columns'); continue; }
     const date = parseDate(text(m.date), m.dateFormat as DateFormat);
     if (!date) { fail('date'); continue; }

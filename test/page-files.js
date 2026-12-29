@@ -132,8 +132,8 @@ export const CALENDAR_PART_ORDER = [
  * prefixes and the `export` the cut added, and joins the parts in CALENDAR_PART_ORDER, so a reader that looks for
  * `_monthCollapsed = true` or slices between two neighbouring functions still finds the code it
  * checks. With `part` (`views/week.ts`) it reads that one file the same way. The readers whose
- * fate was the calendar folder are gone (C, step 3); the view stays for test-calendar.js and
- * test-motion.js, whose blocks fall with calendar.css and layout.css, and goes with their last one.
+ * fate was the calendar folder are gone (C, step 3); the view stays for test-calendar.js and goes
+ * with its last block.
  * @param {string} [part]
  * @returns {string}
  */

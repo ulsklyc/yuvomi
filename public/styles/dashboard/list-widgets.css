@@ -818,7 +818,8 @@
 .note-item__content .note-md-ul,
 .note-item__content .note-md-ol,
 .note-item__content .note-md-checklist,
-.note-item__content .note-md-quote {
+.note-item__content .note-md-quote,
+.note-item__content .note-md-pre {
   margin: 0;
   padding: 0;
   font-size: inherit;

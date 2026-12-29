@@ -529,7 +529,7 @@ textarea.form-input {
  * stand beim Schliessen 400ms still (die Einfahrt war laengst durch) und
  * verschwand dann hart, weil `animationend` nie kam und der Timer in modal.js
  * abraeumte. Die Einfahrt gilt nur, solange die Tafel NICHT schliesst - dann
- * haengt der Ausgang an keiner Ladereihenfolge. Guard: test-motion.js. */
+ * haengt der Ausgang an keiner Ladereihenfolge. Guard: test:motion-computed. */
 @media (min-width: 768px) {
   .modal-panel:not(.modal-panel--closing) {
     animation: glass-modal-scale-in var(--duration-xl) var(--ease-glass) forwards;

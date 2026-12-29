@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
+import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage, nothingTransferredMessage } from '/utils/kitchen-transfer.ts';
 import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';
@@ -39,6 +39,7 @@ export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | nu
     const res = await api.post(`/recipes/${recipe.id}/to-shopping-list`, body);
     const added = res.data?.transferred ?? 0;
     const skipped = res.data?.skipped ?? 0;
+    const usual = res.data?.usual_skipped ?? 0;
 
     if (added > 0) {
       // t() wählt die _one-Form selbst, sobald count numerisch ist (i18n.js).
@@ -52,11 +53,11 @@ export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | nu
       // Was schon darauf stand, nennt der Satz mit (R23, D2): vorher sagte er
       // "3 Zutaten übernommen" und verschwieg die zwei, die er übersprungen hat.
       announceTransfer({
-        message: transferMessage('recipes.toShoppingSuccess', { added, skipped, list: target.name }),
+        message: transferMessage('recipes.toShoppingSuccess', { added, skipped, usual, list: target.name }),
         addedIds: res.data?.added_ids ?? [],
       });
-    } else if (skipped > 0) {
-      showToast(t('kitchen.transferAllPresent'), 'info');
+    } else if (skipped > 0 || usual > 0) {
+      showToast(nothingTransferredMessage({ skipped, usual }), 'info');
     } else {
       showToast(t('recipes.toShoppingNoIngredients'), 'info');
     }

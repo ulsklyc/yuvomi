@@ -528,9 +528,9 @@ Two consequences follow from the same reasoning rather than from taste:
 ### Where the rule lives
 
 Not in one function, for the same reason as entry 7: it is a rule about which columns get written
-at all. Half of it exists: #1326 built the daily target, the logged intake and the dashboard
+at all. Most of it exists: #1326 built the daily target, the logged intake and the dashboard
 progress, in `health_nutrition_targets` and `health_nutrition_entries`, and #1327 the values per
-portion on a recipe and "Log as eaten", which #1329 fills for a recipe mirrored from Mealie: eight
+portion on a recipe and "Log as eaten". #1329 fills those values for a recipe mirrored from Mealie: eight
 values per serving, copied, salt as sodium times 2.5, anything that is not a bare number left empty.
 Tandoor stays out until somebody has read a real answer of it.
 #1328 is still ahead, so what follows is partly

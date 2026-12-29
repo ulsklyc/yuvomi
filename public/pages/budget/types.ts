@@ -175,4 +175,5 @@ export interface BudgetModuleState {
 export interface BudgetHooks {
   renderBody: typeof renderBody | null;
   openEntryReadView: typeof openEntryReadView | null;
+  syncPeriod: (() => void) | null;
 }

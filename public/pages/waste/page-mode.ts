@@ -4,6 +4,9 @@
  */
 
 import { t } from '/i18n.js';
+import { mountLoadError } from '/utils/empty-state.ts';
+import { RELOAD_FAILED_TOAST_MS } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { state, wasteState, wasteHooks } from './state.ts';
 import { readOnly } from './common.ts';
@@ -110,10 +113,26 @@ export function applyPageMode() {
   }
 }
 
-export async function reloadAndRender() {
+/** The load error with its retry, for a page that has nothing to show yet. */
+export function showLoadError() {
+  const host = wasteState._container!.querySelector<HTMLElement>('#waste-upcoming-list');
+  if (host) mountLoadError(host, { title: t('waste.loadErrorTitle'), error: state.error, onRetry: () => reloadAndRender() });
+}
+
+/**
+ * Loads again and draws. It never throws, so it says itself that a load failed: without data the
+ * load error stays with its retry ("no pickups planned" would be a guess), with data the page
+ * keeps what it shows and warns. `warn: false` after "no longer there": that toast has spoken.
+ */
+export async function reloadAndRender({ warn = true }: { warn?: boolean } = {}) {
   const { signal } = wasteState._pageController ?? {};
-  await loadData();
+  const fresh = await loadData(signal);
   if (signal?.aborted) return;
+  if (!fresh) {
+    if (!state.loaded) showLoadError();
+    else if (warn) showToast(t('common.savedReloadFailed'), 'warning', RELOAD_FAILED_TOAST_MS);
+    return;
+  }
   renderUpcoming();
   renderTypes();
   renderSources();

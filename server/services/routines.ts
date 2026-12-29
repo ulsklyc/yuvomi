@@ -124,10 +124,14 @@ export function savedTurn(due: string, start: string | null, rule: string | null
  * @returns how many routines moved
  */
 export function moveRoutinesOn(d: Database, today: string = todayKey(d), now: Date = new Date(), only: number | null = null): number {
+  // Runs before every API request. The `+` keep SQLite off the indexes of
+  // these columns, which walk every top-level task: idx_tasks_routine_due then
+  // reads the routines only.
   const behind = d.prepare(`
     SELECT id, status, due_date, start_date, recurrence_rule FROM tasks
-     WHERE is_routine = 1 AND due_date < ? AND parent_task_id IS NULL
-       AND status != 'done' AND archived_at IS NULL AND (? IS NULL OR id = ?)
+     WHERE is_routine = 1 AND due_date < ? AND +parent_task_id IS NULL
+       AND status != 'done' AND +archived_at IS NULL AND (? IS NULL OR id = ?)
+     ORDER BY +id
   `).all(today, only, only) as { id: number; status: string; due_date: string; start_date: string | null; recurrence_rule: string }[];
 
   let moved = 0;

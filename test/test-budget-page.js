@@ -971,3 +971,81 @@ test('#3989: ist das uebliche Vorzeichen offen, fragt der Dialog danach und spei
     assert.deepEqual([body.mapping.debitSign, body.mapping.assumed], [1, []]);
   });
 });
+
+/** Two hits for "miete" in two months, one entry that is none. */
+const SEARCHED = [MIETE, GEHALT, entryRow({ id: 5, title: 'Miete', amount: -900, category: 'housing', date: '2026-09-05' })];
+/** More of October than fits, none of it a hit. */
+const LONG_MONTH = [11, 12, 13].map((id) => entryRow({ id, title: 'Brot', amount: -3, category: 'food', date: '2026-10-07' }));
+
+test('#1505: a search that failed leaves the month where it is, and a new visit starts without the old search', async () => {
+  let fail = true;
+  const budget = (/** @type {string} */ path) => {
+    const url = new URL(path, 'http://x');
+    if (url.searchParams.get('q') == null) return { data: structuredClone(SEARCHED.filter((e) => String(e.date).startsWith(url.searchParams.get('month') ?? ''))) };
+    if (fail) throw Object.assign(new Error('offline'), { status: 500 });
+    return { data: structuredClone(SEARCHED.filter((e) => e.title === 'Miete')), meta: { truncated: false } };
+  };
+  await withBudget({ entries: SEARCHED, answers: { '/budget': budget } }, async (page) => {
+    const monthStands = () => !hiddenOf(page.container, '#budget-prev') && !hiddenOf(page.container, '.budget-overview__aside');
+    const search = () => /** @type {any} */ (page.container.querySelector('#budget-ledger-search'));
+    await typeSearch(search(), 'miete');
+    assert.ok(page.state.ledgerError, 'precondition: the search failed');
+    assert.equal(monthStands(), true, 'the month is loaded and right');
+    fail = false;
+    await typeSearch(search(), 'mietE');
+    assert.equal(monthStands(), false, 'precondition: now there are hits');
+    await page.reenter();
+    await page.quiet();
+    assert.equal(monthStands(), true);
+    assert.equal(page.state.ledgerQuery, '');
+    assert.equal(page.container.querySelectorAll('.budget-entry').length, 2, 'the month, not the hits');
+  });
+});
+
+test('#1505: the hits of all months stand without the stepper and the figures of one month', async () => {
+  await withBudget({ entries: SEARCHED }, async (page) => {
+    const el = (/** @type {string} */ sel) => /** @type {any} */ (page.container.querySelector(sel));
+    const scope = () => ({
+      stepper: ['#budget-prev', '#budget-next', '#budget-label'].map((sel) => !el(sel).hidden),
+      note: el('#budget-period-note').hidden ? '' : el('#budget-period-note').textContent,
+      figures: el('.budget-overview__aside')?.hidden === false,
+    });
+    const month = { stepper: [true, true, true], note: '', figures: true };
+    const all = { stepper: [false, false, false], note: 'budget.periodNoteSearch', figures: false };
+    assert.deepEqual(scope(), month);
+    const input = el('#budget-ledger-search');
+    await typeSearch(input, 'miete');
+    assert.deepEqual(scope(), all);
+    assert.equal(el('#budget-ledger-search'), input, 'the field is not rebuilt under the cursor');
+    page.door.renderBodyForTest(page.container);
+    assert.deepEqual(scope(), all, 'a redraw keeps it');
+    await page.tap('[data-tab-id="plan"]');
+    assert.deepEqual(scope().stepper, month.stepper, 'the plan has its month');
+    await page.tap('[data-tab-id="budget"]');
+    assert.deepEqual(scope(), all);
+    await typeSearch(el('#budget-ledger-search'), '');
+    assert.deepEqual(scope(), month);
+  });
+});
+
+test('#1505: the search field stays where it is when the figures above it go and come back', async () => {
+  await withBudget({ entries: [...SEARCHED, ...LONG_MONTH] }, async (page) => {
+    const el = (/** @type {string} */ sel) => /** @type {any} */ (page.container.querySelector(sel));
+    const panel = el('.budget-tab-panel--budget');
+    const input = el('#budget-ledger-search');
+    // The figures are 320 high; the panel scrolls as far as its content is long, a browser clamps the rest.
+    const above = () => (el('.budget-overview__aside').hidden ? 100 : 420);
+    let scrolled = 320;
+    Object.defineProperty(panel, 'scrollTop', {
+      configurable: true,
+      get: () => scrolled,
+      set: (/** @type {number} */ to) => { scrolled = Math.max(0, Math.min(to, above() + panel.querySelectorAll('.budget-entry').length * 100 - 600)); },
+    });
+    input.getBoundingClientRect = () => ({ top: above() - scrolled });
+    const before = input.getBoundingClientRect().top;
+    await typeSearch(input, 'miete');
+    assert.equal(input.getBoundingClientRect().top, before);
+    await typeSearch(input, '');
+    assert.equal(input.getBoundingClientRect().top, before);
+  });
+});

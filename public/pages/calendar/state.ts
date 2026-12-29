@@ -49,6 +49,7 @@ export interface CalendarEvent {
   start_datetime: string;
   end_datetime: string | null;
   all_day: 0 | 1;
+  is_marker?: boolean | 0 | 1;
   icon?: string;
   color?: string | null;
   cal_color?: string | null;
@@ -81,7 +82,11 @@ export interface CalendarEvent {
   local_calendar_color?: string | null;
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
+  /** The title without the years of this one day (localizeBirthdayEvent); what a form starts from. */
+  plain_title?: string;
   named_in_birthday?: boolean;
+  /** On an imported occurrence of a birthday (#4030): whom it names. For the person filter, no assignment. */
+  birthday_person_ids?: number[];
   target_google_calendar_id?: string | null;
   target_caldav_account_id?: number | null;
   attachment_document_id: number | null;
@@ -306,8 +311,10 @@ export interface CalendarPageVars {
 
 /** Functions of a higher part that a lower part calls (`calHooks` below). */
 export interface CalendarHooks {
-  renderView: (() => void) | null;
+  renderView: ((options?: { endSearch?: boolean }) => void) | null;
   renderToolbar: (() => void) | null;
+  renderSidebar: (() => void) | null;
+  syncFilterCount: (() => void) | null;
 }
 
 // --------------------------------------------------------
@@ -484,8 +491,15 @@ export const calState: CalendarPageVars = {
  * can run.
  */
 export const calHooks: CalendarHooks = {
-  /** Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes. */
+  /**
+   * Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes.
+   * A running search keeps the body unless `endSearch` is set (#4038).
+   */
   renderView: null,
   /** Builds the toolbar again (toolbar.ts); called by the sidebar and the filter sheet. */
   renderToolbar: null,
+  /** Draws the sidebar again (sidebar.ts); called when a search starts. */
+  renderSidebar: null,
+  /** The count on the filter button alone (toolbar.ts); called by the sidebar when it comes, goes or is resized during a search. */
+  syncFilterCount: null,
 };

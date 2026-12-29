@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
@@ -195,18 +198,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A shared Immich album for the screensaver shows every member's photos, not just the API key
-  owner's** (#2968). Immich's random-asset search only ever returns assets owned by the key's own
-  user, even when it is restricted to an album everyone contributes to - a long-standing Immich
-  limitation (immich-app/immich#30585). The screensaver now reads an album through its timeline,
-  which checks album access instead of filtering by owner, the way Immich's own UI shows it; the
-  whole-library selection (no album set) is unchanged. An album photo shows without the date and
-  place a whole-library one carries, since the timeline does not answer with that. The Immich API
-  key only needs the `asset.read` permission it already had.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
   asks for a name.
+- **Calendar: the keyboard focus no longer jumps to another date of a series.** After saving only one
+  date of a repeating event while one other date was in view, the focus landed on that other date.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
@@ -214,6 +211,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it now creates one split expense, and a failed save says so.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A double tap on "Register payment" registers one payment.** In Split Expenses the second tap
+  registered the same payment again and shifted the balance. Sending the unchanged form again after a
+  lost answer no longer registers it twice either.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
 - **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,

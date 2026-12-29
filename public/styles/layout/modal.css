@@ -1393,7 +1393,7 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
  * und verschwand dann hart. glass.css nimmt seine Einfahrt inzwischen selbst
  * zurueck (`:not(.modal-panel--closing)`), und diese Regel gewinnt zusaetzlich
  * aus eigener Kraft - ein Ausgang, der an der Ladereihenfolge haengt, ist
- * keiner. Guard: test-motion.js rechnet die Kaskade fuer beide Breiten nach.
+ * keiner. Guard: test:motion-computed rechnet die Kaskade fuer beide Breiten nach.
  *
  * Mobil faellt das Blatt 24px (derselbe Hub wie die Einfahrt) und blendet aus.
  * Nach einer Wischgeste startet es dort, wohin der Finger es gezogen hat: der

@@ -324,6 +324,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
         : Number(overlay.querySelector<HTMLSelectElement>('#event-local-calendar')?.value) || undefined,
       visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
       countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
+      is_marker: !!overlay.querySelector<HTMLInputElement>('#modal-marker')?.checked,
       recurrence_rule: rrule.recurrence_rule,
       ...syncFieldsToSend(overlay, event, targets),
       ...attachmentFields(title, attachmentPayload, attachmentState),
@@ -473,7 +474,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     state.events.sort((a, b) => String(a.start_datetime).localeCompare(String(b.start_datetime)));
 
     closeModal({ force: true, context: dialog });
-    if (hosted) calHooks.renderView!();
+    if (hosted) calHooks.renderView!({ endSearch: true });
     else await notifyAwayChanged();
     showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
   } catch (err) {

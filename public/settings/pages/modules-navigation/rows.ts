@@ -242,6 +242,14 @@ export const mobilePlaces = (order: string[] | undefined, rows: NavigationRow[])
 );
 
 /**
+ * The bar with a choice that still waits to be saved. A module that already stands on another place
+ * gives that one the module it takes over from, so none is named twice (#4032).
+ */
+export function withChoice(bar: string[], { index, orderId }: { index: number; orderId: string }): string[] {
+  return bar.map((id, slot) => (slot === index ? orderId : id === orderId ? bar[index] : id));
+}
+
+/**
  * What is stored when `orderId` was chosen and the bar shows `shown` (#3860). The bar leaves out a
  * favourite that is off or faulty right now and fills up from the defaults, so its places are not
  * the stored ones. The bar up to the chosen place is kept as shown, with every later favourite; an

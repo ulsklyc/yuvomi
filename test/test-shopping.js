@@ -494,7 +494,7 @@ test('shopping-Route bietet einen Datumsbereich-Import aus dem Essensplan an', (
   // Kueche und schreibt ueber die eine Dublettenregel; das Verhalten belegt
   // test:shopping-routes, hier steht nur die Verdrahtung.
   const service = readFileSync(new URL('../server/services/kitchen-handover.js', import.meta.url), 'utf8');
-  assert(/mealPlanSource\(db\.get\(\), range\)/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
+  assert(/mealPlanSource\(db\.get\(\), range[,)]/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
   assert(/handOverToShoppingList\(/.test(source), 'Import-Route muss ueber die geteilte Dublettenregel schreiben');
   assert(/aggregateMealIngredients/.test(service), 'die Quelle muss aggregierte Zutaten liefern');
   assert(/date BETWEEN \? AND \?/.test(service), 'die Quelle muss Mahlzeiten nach Datumsbereich filtern');

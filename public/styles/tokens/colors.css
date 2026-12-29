@@ -1114,7 +1114,7 @@
    * mit <Akzent> = `var(--module-accent, var(--color-accent))`, in der
    * Sub-Tab-Leiste `var(--active-module-accent, var(--color-accent))`. Dass
    * alle Fundstellen dieselbe Zeile führen, hält der Guard „das aktive Segment
-   * ist überall dieselbe Pille" in test/test-frontend-audit.js - eine geteilte
+   * ist ueberall dieselbe Pille" in test/test-control-cascade.js - eine geteilte
    * Regel ohne Guard ist eine wandernde Annahme.
    * -------------------------------------------------------- */
   /* DER DAUMEN IST DIE HELLERE FLAECHE, IN BEIDEN THEMES (R18). Hell ist das

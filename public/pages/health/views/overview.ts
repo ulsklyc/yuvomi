@@ -78,7 +78,11 @@ async function mountOverview() {
 
 /** Entering reads the overview from the summary (#2360), the request the area list shares. */
 function entryRead(): AreaRead {
-  return readSummary(loadHealthSummary(overview.personId, { fresh: true }));
+  const ownView = overview.personId === overview.meId;
+  const areas = ownView
+    ? undefined
+    : ['vitals', 'medications', ...(healthState.cycleEnabled ? ['cycle_periods', 'cycle_logs'] : [])];
+  return readSummary(loadHealthSummary(overview.personId, { fresh: true, areas }));
 }
 
 async function loadOverview(source?: () => AreaRead) {

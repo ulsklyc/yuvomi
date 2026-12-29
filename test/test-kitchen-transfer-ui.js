@@ -588,6 +588,17 @@ test('R16: das Kopfbild beschneidet (3:2, cover) und verzerrt nicht', async () =
   assert.match(image?.body ?? '', /object-fit:\s*cover/, 'das Bild wird beschnitten, nicht gestaucht');
 });
 
+test('#3792: a transfer names what is usually at home, also when nothing was added', async () => {
+  const { transferMessage, nothingTransferredMessage } = await import('../public/utils/kitchen-transfer.ts');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 1, usual: 2, list: 'Woche' }),
+    'meals.transferSuccess{"count":1,"list":"Woche"} kitchen.transferUsualSkipped{"count":2}');
+  assert.equal(nothingTransferredMessage({ usual: 2 }), 'kitchen.transferAllUsual');
+  assert.equal(nothingTransferredMessage({ skipped: 1 }), 'kitchen.transferAllPresent');
+  assert.equal(nothingTransferredMessage({}), 'kitchen.transferAllPresent');
+  assert.equal(nothingTransferredMessage({ skipped: 1, usual: 2 }),
+    'kitchen.transferSkipped{"count":1} kitchen.transferUsualSkipped{"count":2}');
+});
+
 test('#2877: a raised amount is told and can be undone, also when nothing new was added', async () => {
   const { transferMessage, announceTransfer } = await import('../public/utils/kitchen-transfer.ts');
   assert.equal(transferMessage('meals.transferSuccess', { added: 0, updated: 2, skipped: 0, list: 'Woche' }),

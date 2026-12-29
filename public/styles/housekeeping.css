@@ -467,6 +467,11 @@
   padding: 0 var(--space-3);
 }
 
+/* The date field keeps the room of its calendar button (datepicker.css, #4110). */
+.housekeeping-field .ydp__input {
+  padding-right: var(--space-10);
+}
+
 /* Das Zeichen der Auswahl wie am Feldkanon (select.form-input, layout.css). */
 .housekeeping-field select {
   -webkit-appearance: none;

@@ -193,6 +193,22 @@ test('cold dashboard load does not transform the scroll surface', async () => {
   }
 });
 
+test('on the way back the lists hear it before they draw: whole until the place stands, in portions otherwise', async () => {
+  // Rows above the target need their real height (utils/row-fill.ts reads it; test:ux-utils).
+  const { isRestoringScroll } = await import('../public/utils/scroll-restore.ts');
+  for (const [options, expected] of /** @type {[object, boolean][]} */ ([[{}, false], [{ scrollTarget: 400 }, true], [{ ports: { tasks: 300 } }, true]])) {
+    /** @type {boolean[]} */
+    const heard = [];
+    await swapInShell({
+      previousPath: '/',
+      ...options,
+      render: async () => { heard.push(isRestoringScroll()); await Promise.resolve(); heard.push(isRestoringScroll()); },
+    }, () => {});
+    assert.deepEqual(heard, [expected, expected], JSON.stringify(options));
+    assert.equal(isRestoringScroll(), false, 'over once the place stands');
+  }
+});
+
 test('a forward navigation opens the target page at the top, a back navigation where it was', () => {
   forgetScrollPositions();
 
@@ -320,18 +336,20 @@ test('every page scroll port names itself for the restore (R22, D2)', async () =
   // Zwei Ports des Kalenders zeigt kein Abzug: die Tagesliste unter dem Monat und die Suchtreffer.
   const { monthListHtml } = await import('../public/pages/calendar/views/month-list.ts');
   const { onCalendarSearchInput } = await import('../public/pages/calendar/search.ts');
-  const { calState } = await import('../public/pages/calendar/state.ts');
+  const { calHooks, calState } = await import('../public/pages/calendar/state.ts');
   const shared = /** @type {any} */ (globalThis);
-  const [saved, api] = [{ ...calState }, shared.__apiStub];
+  const [saved, api, renderSidebar] = [{ ...calState }, shared.__apiStub, calHooks.renderSidebar];
   await withShell({ page: `<div id="cal-page">${monthListHtml()}<div id="cal-body"></div></div>` }, async ({ $ }) => {
     shared.__apiStub = { get: async () => ({ data: [{ id: 1, title: 'Termin', start_datetime: '2026-12-01T10:00', end_datetime: '2026-12-01T11:00' }], total: 1 }) };
     try {
       calState._container = /** @type {any} */ ($('#cal-page'));
+      calHooks.renderSidebar = () => {}; // the page installs it; here only the search is drawn
       onCalendarSearchInput('Termin');
       await new Promise((resolve) => { setTimeout(resolve, 5); });
       assert.deepEqual($('#cal-page').querySelectorAll('.page-scrollport').map((el) => el.getAttribute('data-scroll-port')), ['calendar-month-list', 'calendar-search']);
     } finally {
       Object.assign(calState, saved);
+      calHooks.renderSidebar = renderSidebar;
       shared.__apiStub = api;
     }
   });

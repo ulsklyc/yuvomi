@@ -20,6 +20,7 @@ export interface PantryItem {
   location_icon?: string | null;
   category: string;
   expires_on: string | null;
+  purchased_on: string | null;
   min_quantity: number | null;
   notes?: string | null;
   product_id: number | null;
@@ -197,6 +198,7 @@ export interface PantryItemPayload {
   location_id: number | null;
   category: string;
   expires_on: string | null;
+  purchased_on?: string | null;
   notes: string | null;
   min_quantity?: number | null;
 }

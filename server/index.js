@@ -53,6 +53,7 @@ import tasksRouter from './routes/tasks/index.ts';
 import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
+import mealsFeedRouter from './routes/meals-feed.js';
 import recipesRouter from './routes/recipes.js';
 import pantryRouter from './routes/pantry.js';
 import inventoryRouter from './routes/inventory/index.js';
@@ -66,6 +67,7 @@ import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
 import { bookDueSubscriptions } from './routes/subscriptions.js';
+import subscriptionHistoryRouter from './routes/subscription-history.ts';
 import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
@@ -274,7 +276,7 @@ app.use('/api/', (req, res, next) => {
 // sie bekommen deshalb einen eigenen, groesseren Topf (`imageLimiter`). Ein
 // 429 dort kostet ein Vorschaubild (der Platzhalter springt ein), nie die
 // Navigation. Die Anmelde-Limiter in server/auth.js bleiben, wie sie sind.
-const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo)\/?$/i;
+const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo|documents\/\d+\/thumbnail)\/?$/i;
 function isImageRead(req) {
   return (req.method === 'GET' || req.method === 'HEAD') && IMAGE_READ_PATH.test(req.path);
 }
@@ -587,7 +589,7 @@ app.get('/openapi.json', apiLimiter, requireAuth, requireAdmin, validateRequest(
 // --------------------------------------------------------
 // Öffentlicher read-only ICS-Feed (Discussion #387)
 // Außerhalb /api/v1: keine Session/CSRF - Token in URL ist das Geheimnis. Die
-// sechs Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
+// sieben Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
 // server/routes/ics-feeds.js (#2810, Gruppe 13).
 // --------------------------------------------------------
 app.use('/feed', icsFeedsRouter);
@@ -757,6 +759,8 @@ app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
+// In front of mealsRouter: its `/:id` routes would take `feed` for a meal.
+app.use('/api/v1/meals/feed', mealsFeedRouter);
 app.use('/api/v1/meals', mealsRouter);
 app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/recipe-providers', recipeProvidersRouter);
@@ -771,6 +775,7 @@ app.use('/api/v1/contacts/cardav', cardavRouter);
 app.use('/api/v1/contacts', contactsRouter);
 app.use('/api/v1/birthdays', birthdaysRouter);
 app.use('/api/v1/budget/subscriptions', subscriptionsRouter);
+app.use('/api/v1/budget/subscriptions', subscriptionHistoryRouter);
 app.use('/api/v1/budget', budgetRouter);
 app.use('/api/v1/documents/storage/google-drive', googleDriveStorageRouter);
 app.use('/api/v1/documents/dms', dmsRouter);

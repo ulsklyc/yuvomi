@@ -429,6 +429,8 @@ test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagw
     assert.equal(field('#task-title')?.getAttribute('value'), tag);
     assert.equal(field('#task-points')?.getAttribute('value'), '3');
     const note = /** @type {any} */ (field('#task-description'));
+    assert.equal(note?.getAttribute('rows'), '3', 'three lines, the field grows with its text (#1507)');
+    assert.equal(note?.classList.contains('input--grows'), true);
     assert.equal(note?.value ?? note?.getAttribute('value'), `</textarea>${tag}`, 'die Notiz steht im Feld');
     assert.deepEqual(select(root, '#task-tag-suggestions option').map((o) => o.getAttribute('value')), [tag]);
     const chosen = (/** @type {string} */ id) => select(root, `#${id} option`).filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));

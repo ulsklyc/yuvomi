@@ -801,4 +801,30 @@
   }
 }
 
+/* One word such as "Tomatensuppe" is wider than the column between seal and time
+ * here: two lines, parted at a syllable, instead of a cut word (#4013). */
+@container today-cockpit (max-width: 327px) {
+  .today-cockpit-card__value {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+  }
+}
+
+@container today-cockpit (max-width: 387px) {
+  html[data-large-text] .today-cockpit-card__value {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+  }
+}
+
 }

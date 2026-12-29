@@ -68,21 +68,13 @@ export function openFolderMenu(folder: DocumentFolder, anchorBtn: HTMLElement) {
   // Alle vier Eintraege schreiben (Unterordner, Umbenennen, Verschieben,
   // Loeschen) - bei `read` gibt es das Menue nicht.
   if (readOnly()) return;
-  openContextMenu(anchorBtn, html`
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="subfolder">
-      <i data-lucide="folder-plus" aria-hidden="true"></i><span>${t('documents.newSubfolder')}</span>
-    </button>
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="rename">
-      <i data-lucide="pencil" aria-hidden="true"></i><span>${t('documents.renameFolder')}</span>
-    </button>
-    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="move">
-      <i data-lucide="folder-input" aria-hidden="true"></i><span>${t('documents.moveFolder')}</span>
-    </button>
-    <div class="popover-menu__separator" role="separator"></div>
-    <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
-      <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('documents.deleteFolder')}</span>
-    </button>
-  `, async (action: string) => {
+  openContextMenu(anchorBtn, [
+    { action: 'subfolder', icon: 'folder-plus', label: t('documents.newSubfolder') },
+    { action: 'rename', icon: 'pencil', label: t('documents.renameFolder') },
+    { action: 'move', icon: 'folder-input', label: t('documents.moveFolder') },
+    { separator: true },
+    { action: 'delete', icon: 'trash-2', label: t('documents.deleteFolder'), danger: true },
+  ], async (action) => {
     if (action === 'subfolder') openFolderModal({ parentId: folder.id });
     else if (action === 'rename') await renameFolder(folder);
     else if (action === 'move') await moveFolder(folder);

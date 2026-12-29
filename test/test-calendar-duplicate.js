@@ -23,12 +23,16 @@ const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
 const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
+const { litDocument } = await import('./lit-document.mjs');
 const { fmtLocation: realFmtLocation } = await import('../public/utils/html.ts');
 
-// Der Kalender-Chip der Leseansicht wird als Knoten gebaut.
+// Der Kalender-Chip der Leseansicht wird als Knoten gebaut; der Kommentar-Thread
+// (#3799) zeichnet mit lit-html in das Dokument von lit-html.
 globalThis.document = globalThis.document ?? /** @type {any} */ ({
   createElement: () => ({ style: { setProperty() {} }, dataset: {}, append() {}, appendChild() {}, setAttribute() {} }),
   createTextNode: (/** @type {string} */ text) => text,
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
 });
 
 // Der Loader stubt utils/html.ts; hier gilt die eine Regel, auf die es ankommt.
@@ -131,6 +135,18 @@ test('das Formular ist ein neuer Termin mit den Werten des Vorkommens', async ()
   assert.match(html, /<option value="assignees" selected/);
 });
 
+test('a yearly day: the form starts from the title without the years of this one day (#3789)', async () => {
+  const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
+  const shown = localizeBirthdayEvent({ ...OCCURRENCE, all_day: 1, start_datetime: '2026-10-09', end_datetime: null, birthday_name: 'Wedding', birthday_date: '2016-10-09', birthday_event_kind: 'anniversary' });
+  assert.match(shown.title, /TitleYears/, 'on the day itself the count is shown');
+  const edit = String(calendar.buildEventModalContent(/** @type {any} */ ({ mode: 'edit', event: shown })));
+  for (const html of [edit, (await duplicate(shown)).content]) {
+    const title = String(fieldValue(html, 'modal-title'));
+    assert.match(title, /anniversaryCalendarEventTitle/);
+    assert.doesNotMatch(title, /Years/, 'saving stores this title for every year');
+  }
+});
+
 test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   /** @type {string | null} */
   let rule = 'unset';
@@ -141,6 +157,16 @@ test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   assert.doesNotMatch(content, /id="modal-countdown"[^>]*checked/);
   assert.doesNotMatch(content, /plan\.pdf/);
   assert.doesNotMatch(content, /id="modal-delete"/);
+});
+
+test('#4098: the copy of a marker is a marker, and the open part of the form shows it', async () => {
+  let open = false;
+  hooks.__advancedSection = (/** @type {string} */ inner, /** @type {{ open: boolean }} */ options) => { open = options.open; return inner; };
+  const { content } = await duplicate({ ...OCCURRENCE, description: '', visibility: 'all', attachment_name: null, attachment_document_id: null, is_marker: 1 });
+  delete hooks.__advancedSection;
+  assert.match(content, /id="modal-marker"[^>]*checked/);
+  assert.equal(open, true);
+  assert.doesNotMatch((await duplicate(OCCURRENCE)).content, /id="modal-marker"[^>]*checked/);
 });
 
 test('eigene Erinnerungen reisen als Abstand zum Beginn mit; eine nach dem Beginn faellt weg', async () => {

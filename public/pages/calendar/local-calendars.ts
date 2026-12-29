@@ -313,7 +313,7 @@ async function refreshLocalCalendarsPanel(panel: HTMLElement) {
     body.insertAdjacentHTML('beforeend', renderLocalCalendarsContent());
     window.lucide?.createIcons({ el: body });
   }
-  calHooks.renderView!();
+  calHooks.renderView!({ endSearch: true });
 }
 
 // Lädt der Standardkalender zu iCloud hoch (alte Apple-Verbindung, vom Server
