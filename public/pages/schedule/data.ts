@@ -51,8 +51,8 @@ export async function load() {
     ...scheduleMod.overview,
     people: householdMembers.data ?? [],
     selectedIds: initialOverviewSelection({
-      saved: loadSavedOverviewSelection(),
-      hasSaved: hasSavedOverviewSelection(),
+      saved: loadSavedOverviewSelection(scheduleMod.currentUserId),
+      hasSaved: hasSavedOverviewSelection(scheduleMod.currentUserId),
       eligibleIds: (householdMembers.data ?? []).map((person: SchedulePerson) => person.id),
       ownId: scheduleMod.currentUserId,
     }),

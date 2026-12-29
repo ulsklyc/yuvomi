@@ -25,7 +25,8 @@ import { emptyPatternState } from './patterns.ts';
 import { planningNeedsShiftTypes, emptyPlanningNeedsTypesState } from './planning.ts';
 import type { ScheduleEntry } from '../types.ts';
 
-type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null };
+type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null; regions?: string[] };
+const overviewHolidayTitle = (h: OverviewHoliday) => (h.regions?.length ? `${h.name} (${h.regions.join(', ')})` : h.name);
 type OverviewPerson = { id: number | string; display_name: string; color: string | null; avatar_data: string | null };
 type OverviewLane = { userId: number; laneIndex: number; entries: ScheduleEntry[] };
 type OverviewDay = { dateKey: string; lanes: OverviewLane[] };
@@ -227,8 +228,8 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
   // Haushaltshilfe. Markup und Reset-Regel aus dem EINEN Baustein
   // (utils/period-stepper.ts); "Heute" steht nur, wenn der heutige Tag NICHT
   // zu sehen ist. Die Reihenfolge steht im MARKUP (= Tab-Folge).
-  // Drei Kinder des Center-Slots im Kopf (renderPage): Zeitraum, Woche/Tag,
-  // Personen. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
+  // Der Center-Slot des Kopfs (renderPage): Zeitraum, dann Woche/Tag und
+  // Personen in einem Kasten, der nur am Telefon einer ist. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
   return html`<div class="schedule-overview__stepper" role="group" aria-label="${weekLabel}">${foreign(periodStepperHtml({
       prev: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.prevDay' : 'calendar.prevWeek'), keys: periodArrowKeys().prev, attrs: { 'data-action': 'overview-week', 'data-direction': 'prev' } },
       value: { className: `schedule-overview__week-label${showsToday ? '' : ' period-stepper__value--away'}`, text: weekLabel, live: true },
@@ -236,8 +237,8 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
       reset: { label: t('calendar.today'), current: showsToday, attrs: { 'data-action': 'overview-week', 'data-direction': 'today' } },
     }))}
     </div>
-    ${viewToggle}
-    ${overviewPeopleButtonHtml()}`;
+    <div class="schedule-overview__tools">${viewToggle}
+    ${overviewPeopleButtonHtml()}</div>`;
 }
 
 export function renderOverview(): Markup {
@@ -276,7 +277,7 @@ export function renderOverview(): Markup {
   const heads = lanesByDay.map(({ dateKey, lanes }) => {
     const date = parseLocalDateKey(dateKey);
     const holidays = overviewHolidaysOnDay(dateKey)
-      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${h.name}"><span>${h.name}</span></div>`);
+      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${overviewHolidayTitle(h)}"><span>${h.regions?.length === 1 ? `${h.regions[0]} · ${h.name}` : overviewHolidayTitle(h)}</span></div>`);
     // Der Tageskopf fuehrt in den Tag, wie im Kalender - nur in der Woche.
     const attrs = scheduleMod.overview.viewMode === 'week'
       ? { role: 'button', tabindex: '0', 'data-action': 'overview-open-day', 'data-date': dateKey, 'aria-label': t('calendar.monthOpenDay', { date: dateText(dateKey) }) }

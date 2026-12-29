@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Form-Elemente
  *
@@ -38,6 +38,17 @@
 textarea.input,
 textarea.form-input {
   line-height: var(--line-height-base);
+}
+
+/* Three lines when empty, then as tall as its text or as the handle pulls it, up
+ * to half the screen (#1507). Without `field-sizing` it keeps its `rows`. */
+@supports (field-sizing: content) {
+  textarea.input--grows {
+    field-sizing: content;
+    min-height: calc(3lh + 2 * var(--space-2) + 2px);
+    max-height: 50vh;
+    max-height: 50dvh;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -281,6 +292,33 @@ textarea::placeholder {
  * speicherbar. Die Tinte der Warnung haelt AA auf jeder Flaeche (tokens.css). */
 .form-hint--warning { color: var(--color-warning-ink); }
 
+.quick-add-proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-well);
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.quick-add-proposal__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.quick-add-proposal__btn {
+  flex-shrink: 0;
+}
+
 .required-marker {
   color: var(--color-danger);
   margin-left: var(--space-0h);
@@ -330,7 +368,9 @@ textarea::placeholder {
 :is(.modal-panel__body, .form-advanced__body, .form-stack, .form-pair, .modal-grid,
     .rrule-row, .reminder-fields, .reminder-section,
     .subscription-form__identity-fields, .subscription-form__billing-grid,
-    .shopping-import-meals-form) > .form-group,
+    .subscription-form__organization-grid, .subscriptions-filter-sheet,
+    .shopping-import-meals-form, .pantry-step__fields,
+    .fasting-editor-grid, .fasting-preferences, .recipe-nutrition-fields) > .form-group,
 :is(.modal-panel__body, .form-advanced__body, .form-stack, .birthday-modal__identity) > * > .form-group:last-child {
   margin-bottom: 0;
 }
@@ -362,6 +402,9 @@ textarea::placeholder {
 
 .form-field--error .form-field__error {
   display: flex;
+  /* In a grid of several fields the message takes a line of its own: in a
+   * column it would widen that column and move the fields after it. */
+  grid-column: 1 / -1;
 }
 
 /* Pulse-Animation bei wiederholtem Fehler */
@@ -428,7 +471,7 @@ textarea::placeholder {
 }
 
 /* Die Fehlergruppe eines Feldes ist die Zeile selbst (`.form-field`,
- * components/modal.js): ihr Raster bleibt, die Meldung laeuft darunter. */
+ * components/modal/): ihr Raster bleibt, die Meldung laeuft darunter. */
 .form-rows > .form-row.form-field {
   display: grid;
 }

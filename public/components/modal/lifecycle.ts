@@ -21,32 +21,31 @@ import { modal } from './state.ts';
  *   - `beginModalOpen()` ist der Oeffnungswunsch eines Dialogs, der erst nach
  *     einer Antwort aufgeht: das Signal faellt bei einem neueren Wunsch, bei
  *     jedem Dialog, der inzwischen aufgeht, und mit der Seite.
- *   - `captureModalContext()`/`captureOpenContext()` tragen dasselbe als
- *     `ctx.signal`; `isModalContextCurrent(ctx)` ist `!ctx.signal.aborted`.
+ *   - `captureModalContext()` traegt dasselbe als `ctx.signal`, dazu den Knoten
+ *     des Dialogs fuer closeModal({ context }) und `isOpen()` - dieselben Namen
+ *     wie am DialogHandle, den openModal() zurueckgibt.
  *
  * DIE SEITE KOMMT VOM ROUTER (`bindModalsToPage`): er besitzt je Seitenaufbau
  * einen AbortController und bricht ihn beim Seitenwechsel ab (shell/router/render-page.ts,
  * #976). modal.js importiert den Router nicht (der importiert modal.js), er
  * reicht sein Signal herein. Was der Router NICHT meldet - eine Adresse per
- * `history.replaceState`, eine Seitenwurzel, die jemand anders abhaengt -,
- * stellt `isModalContextCurrent()` beim Lesen fest und macht daraus denselben
- * Abbruch: das Token-Verhalten der 22 uebrigen Aufrufer bleibt gleich.
+ * `history.replaceState` -, beendet nichts: wer so den Bildschirm wechselt, ruft
+ * selbst `beginModalOpen()` (pages/budget/tabs.ts).
  *
  * KEIN `AbortSignal.any()`: erst ab Safari 17.4, die Untergrenze ist 15.4
  * (vite.config.ts `build.target`). Verkettet wird von Hand wie in
  * utils/page-lifecycle.ts; `abort(reason)`/`signal.reason` gibt es ab 15.4.
  */
 
-/** What closeModal({ context }) and isOwnModalOpen() need of a context: the node of the dialog. */
+/** What closeModal({ context }) needs of a context: the node of the dialog. */
 export interface OwnDialog { overlay?: Element | null }
 
 /** Where an asynchronous flow began (captureModalContext). */
 export interface ModalContext {
   overlay: Element | null;
-  route: string;
-  pageRoot: Element | null;
   signal: AbortSignal;
-  _controller: AbortController;
+  /** Whether the dialog that was open at the capture still is the open one, not while it closes. */
+  isOpen: () => boolean;
 }
 
 /** Die Gruende, je einmal erzeugt (ein `abort()` ohne Grund baut je Aufruf eine Ausnahme samt Stapel, shell/router/scroll-ports.ts PAGE_LEFT). */
@@ -57,8 +56,6 @@ export const NEWER_DIALOG = new DOMException('Another dialog opened.', 'AbortErr
 const NEWER_WISH = new DOMException('A newer dialog was asked for.', 'AbortError');
 
 const ROUTE_CHANGED = new DOMException('The route changed.', 'AbortError');
-
-const PAGE_DETACHED = new DOMException('The page was taken down.', 'AbortError');
 
 /**
  * Laesst `controller` mit `signal` fallen. Der Zuhoerer haengt am Signal des
@@ -90,7 +87,7 @@ let _pageSignal: AbortSignal | null = null;
 // Spur mehr hinterlaesst.
 let _slotController = new AbortController();
 
-// Faellt bei jedem neueren Oeffnungswunsch (beginModalOpen/captureOpenContext).
+// Faellt bei jedem neueren Oeffnungswunsch (beginModalOpen).
 let _wishController = new AbortController();
 
 // Faellt, sobald eine Navigation beginnt (leaveModalRoute, router-navigate.js):
@@ -141,23 +138,17 @@ function _contextController(): AbortController {
 
 /**
  * Merkt den UI-Kontext, in dem ein asynchroner Modal-Ablauf gestartet wurde.
- * Neben dem Shared-Slot gehoert die konkrete Seiteninstanz dazu: Pfadvergleich
- * allein erkennt Navigation weg und wieder zurueck nicht, der alte Page-Wrapper
- * bleibt danach aber dauerhaft getrennt.
+ * Neben dem Shared-Slot gehoert die konkrete Seiteninstanz dazu: ihr Signal
+ * faellt auch bei einer Navigation weg und wieder zurueck.
  */
 export function captureModalContext(): ModalContext {
-  return _context(_contextController());
-}
-
-function _context(controller: AbortController): ModalContext {
+  // Der Dialog selbst, fuer closeModal({ context }): nur DIESEN darf ein
+  // spaeter Ablauf schliessen (#1997).
+  const { overlay } = modal;
   return {
-    // Der Dialog selbst, fuer closeModal({ context }): nur DIESEN darf ein
-    // spaeter Ablauf schliessen (#1997).
-    overlay: modal.overlay,
-    route: `${window.location.pathname}${window.location.search}${window.location.hash}`,
-    pageRoot: document.getElementById('main-content')?.firstElementChild ?? null,
-    signal: controller.signal,
-    _controller: controller,
+    overlay,
+    signal: _contextController().signal,
+    isOpen: () => isOwnModalOpen({ overlay }),
   };
 }
 
@@ -165,8 +156,9 @@ function _context(controller: AbortController): ModalContext {
  * Ob der Dialog, der bei captureModalContext() offen war, noch der offene ist -
  * derselbe Knoten, auch nach einer Rueckfrage, die ihn geparkt und
  * zurueckgegeben hat. Die Regel hinter closeModal({ context }) (#1997); eine
- * Seite fragt sie selbst nur fuer das, was AN DIESEM DIALOG haengt (etwa den
- * Fokus nach dem Schliessen zurueckzutragen).
+ * Seite fragt sie ueber `isOpen()` an Kontext oder Handle, und nur fuer das,
+ * was AN DIESEM DIALOG haengt (etwa den Fokus nach dem Schliessen
+ * zurueckzutragen).
  */
 export function isOwnModalOpen(context: OwnDialog | null | undefined): boolean {
   // Schliessend zaehlt nicht als offen: modal.overlay zeigt bis _doClose()
@@ -184,41 +176,10 @@ export function isOwnModalOpen(context: OwnDialog | null | undefined): boolean {
  * taugt auch fuer die Anfrage selbst (`api.get(path, { signal })`).
  */
 export function beginModalOpen(): AbortSignal {
-  return _nextWish().signal;
-}
-
-/** Ein neuer Wunsch: der vorige faellt, der neue folgt Slot und Seite. */
-function _nextWish(): AbortController {
+  // Der vorige Wunsch faellt, der neue folgt Slot und Seite.
   _wishController.abort(NEWER_WISH);
   _wishController = new AbortController();
   const controller = _contextController();
   _follow(controller, _wishController.signal);
-  return controller;
-}
-
-/**
- * Der Kontext fuer einen Dialog, der erst nach einer Antwort aufgeht (#1997):
- * wie captureModalContext(), dazu ein Platz in der Reihe der Oeffnungswuensche
- * (beginModalOpen). Ohne den Platz fingen zwei Wuensche dieselbe Generation,
- * die zuerst angekommene Antwort oeffnete, und der zuletzt gewaehlte Dialog
- * wurde verworfen (Codex an #2132).
- */
-export function captureOpenContext(): ModalContext {
-  return _context(_nextWish());
-}
-
-/**
- * Ob seit captureModalContext() weder Dialog noch Seiteninstanz wechselte:
- * `!ctx.signal.aborted`. Route und Seitenwurzel werden hier noch einmal
- * angesehen, fuer die Wechsel, die der Router nicht meldet - und dann ebenso
- * zum Abbruch.
- */
-export function isModalContextCurrent(context: Partial<ModalContext> | null | undefined): boolean {
-  if (!context?.signal) return false;
-  if (!context.signal.aborted) {
-    const route = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (context.route !== route) context._controller?.abort(ROUTE_CHANGED);
-    else if (context.pageRoot && !context.pageRoot.isConnected) context._controller?.abort(PAGE_DETACHED);
-  }
-  return !context.signal.aborted;
+  return controller.signal;
 }

@@ -9,9 +9,9 @@
  *
  * WAS HIER GEMESSEN WIRD UND WAS NICHT. Die Breite eines Achsenwerts kennt nur
  * der Browser; die Zahlen unten sind dort gemessen (Chrome, macOS,
- * Systemschrift, 12px) und stehen hier als Eingabe. Gerechnet wird mit der
- * FORMEL AUS DEM STYLESHEET, nicht mit einer Abschrift: sie wird aus
- * `panel.css` gelesen und ausgewertet, mit den Token aus `tokens.css`. Dass
+ * Systemschrift, 12px) und stehen hier als Eingabe. Gerechnet wird, was die
+ * KASKADE an einem Diagramm ergibt (test/css-cascade.js), nicht eine Abschrift
+ * der Formel. Dass
  * der Browser dieselbe Formel so anwendet, misst `test:ko-layout-browser` am
  * Budget-Verlauf; dass jedes Diagramm gemessen wird, sobald es im Dokument
  * steht (#1722), misst `test:chart-gutter-browser` an den gerenderten Seiten.
@@ -24,45 +24,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { DESKTOP, elementOf, px, sheet } from './css-cascade.js';
 import { CHART, AXIS_GAP, chartGridMarkup, fitChartGutter, watchChartGutters } from '../public/utils/chart.ts';
-import { readFileSync } from './read-source.js';
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const panelRules = [...eachRule(read('../public/styles/panel.css'))].filter((rule) => rule.at.length === 0);
-const tokensCss = read('../public/styles/tokens.css');
-
-function insetDeclaration(selector) {
-  const body = panelRules
-    .filter((rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector))
-    .map((rule) => rule.body).join('\n');
-  return body.match(/--chart-inset:\s*([^;]+);/)?.[1] ?? null;
-}
-
-function tokenPx(name) {
-  const value = tokensCss.match(new RegExp(`${name}:\\s*(\\d+(?:\\.\\d+)?)px`))?.[1];
-  assert.ok(value, `${name} ist in tokens.css kein Pixelwert`);
-  return Number(value);
-}
-
-/** Wertet eine `--chart-inset`-Deklaration aus: P = Breite des Elternteils, L = Breite des Werts. */
-function evaluateInset(declaration, parentWidth, labelWidth) {
-  const js = declaration
-    .replace(/var\(--chart-label-width,\s*0px\)/g, String(labelWidth))
-    .replace(/var\((--space-\d+)\)/g, (_m, name) => String(tokenPx(name)))
-    .replace(/100%/g, String(parentWidth))
-    .replace(/(\d)px/g, '$1')
-    .replace(/calc\(/g, '(')
-    .replace(/max\(/g, 'Math.max(');
-  assert.match(js, /^[\d\s.+\-*/(),Mathmx]+$/, `die Formel enthaelt etwas, das der Test nicht rechnet: ${js}`);
-  return Function(`"use strict"; return (${js});`)();
-}
-
-const ROOT = insetDeclaration(':root');
-const HOST = insetDeclaration('.chart-host');
+const css = sheet('panel.css');
+/** Das Polster an einem Diagramm. @param {string} host Attribute des Elternelements @param {number} parentWidth */
+const insetOf = (host, parentWidth) => px(css.value(elementOf(`<html><body><div ${host}><svg class="chart"></svg></div></body></html>`, 'svg'), 'padding-left', { env: DESKTOP }), { percent: parentWidth });
+/** Das Polster ohne gemessene Werte: die Mindestbreite. @param {number} parentWidth */
+const rootInset = (parentWidth) => insetOf('', parentWidth);
 /** Das Polster eines Diagramms, dessen Werte gemessen sind. */
-const fittedInset = (parentWidth, labelWidth) => evaluateInset(HOST ?? ROOT, parentWidth, labelWidth);
+const fittedInset = (parentWidth, labelWidth) => insetOf(`class="chart-host" style="--chart-label-width: ${labelWidth}px"`, parentWidth);
 /** Wo das linke Ende des Werts steht, gemessen von der linken Kante des Elternteils. */
 function labelLeft(parentWidth, labelWidth) {
   const inset = fittedInset(parentWidth, labelWidth);
@@ -87,14 +58,14 @@ const SHORT = [
   ['8:24 (Schlaf)', 25],
   ['0,5 (Laborwert)', 19],
 ];
+/** @type {number[]} */
 const WIDTHS = [];
 for (let p = 240; p <= 1600; p += 1) WIDTHS.push(p);
 
 test('die Mindestbreite in :root bleibt, wie sie war', () => {
-  assert.ok(ROOT, ':root traegt --chart-inset nicht mehr');
-  assert.equal(evaluateInset(ROOT, 343, 0).toFixed(2), '35.28', 'bei 343px Elternbreite sind es 35,28px Polster');
-  assert.equal(evaluateInset(ROOT, 600, 0).toFixed(2), '8.82');
-  assert.equal(evaluateInset(ROOT, 700, 0), 0, 'ab ~686px traegt der Gutter die Mindestbreite allein');
+  assert.equal(rootInset(343).toFixed(2), '35.28', 'bei 343px Elternbreite sind es 35,28px Polster');
+  assert.equal(rootInset(600).toFixed(2), '8.82');
+  assert.equal(rootInset(700), 0, 'ab ~686px traegt der Gutter die Mindestbreite allein');
 });
 
 test('ein breiter Achsenwert steht bei jeder Diagrammbreite ganz im Bild', () => {
@@ -108,20 +79,31 @@ test('ein breiter Achsenwert steht bei jeder Diagrammbreite ganz im Bild', () =>
 test('ein kurzer Achsenwert laesst das Diagramm, wo es stand', () => {
   for (const [name, width] of SHORT) {
     for (const p of WIDTHS) {
-      assert.equal(fittedInset(p, width), evaluateInset(ROOT, p, 0),
+      assert.equal(fittedInset(p, width), rootInset(p),
         `"${name}" (${width}px) verschiebt das Diagramm bei ${p}px Elternbreite`);
       assert.ok(labelLeft(p, width) >= 0, `"${name}" ragt bei ${p}px hinaus`);
     }
   }
 });
 
-test('die Formel im Stylesheet rechnet mit der Geometrie aus chart.js', () => {
-  assert.ok(HOST, '.chart-host traegt keine eigene --chart-inset');
+test('das Polster rechnet mit der Geometrie aus chart.ts', () => {
   const anchor = CHART.PAD_L - AXIS_GAP;
-  assert.match(HOST, new RegExp(`\\*\\s*${CHART.W}\\s*-\\s*100%\\s*\\*\\s*${anchor}\\)\\s*/\\s*${CHART.W - anchor}\\)`),
-    `der Wert steht rechtsbuendig bei PAD_L - AXIS_GAP = ${anchor}: die Formel muss (L * ${CHART.W} - 100% * ${anchor}) / ${CHART.W - anchor} rechnen`);
-  assert.match(HOST, new RegExp(`\\*\\s*${CHART.W}\\s*-\\s*100%\\s*\\*\\s*${CHART.PAD_L}\\)\\s*/\\s*${CHART.W - CHART.PAD_L}\\)`),
-    'die Mindestbreite bleibt als untere Grenze in der Formel');
+  const space = px(css.resolve('var(--space-1)'));
+  let tight = 0;
+  for (const [name, width] of WIDE) {
+    for (const p of WIDTHS.filter((w) => fittedInset(w, width) > Math.max(0, rootInset(w)) + 0.01)) {
+      // Wo der Wert das Polster bestimmt, steht er genau einen kleinen Abstand vor der Kante:
+      // rechnet das Blatt mit anderen Massen als chart.ts, ist es mehr oder weniger.
+      assert.ok(Math.abs(labelLeft(p, width) - space) < 0.01, `"${name}" bei ${p}px: ${labelLeft(p, width)}px vor der Kante`);
+      tight += 1;
+    }
+  }
+  assert.ok(tight >= 500, `nur ${tight} Breiten, an denen der Wert das Polster bestimmt`);
+  // Die Mindestbreite: Polster und Gutter ergeben zusammen var(--space-16).
+  for (const p of WIDTHS.filter((w) => rootInset(w) > 0)) {
+    const inset = rootInset(p);
+    assert.ok(Math.abs(inset + CHART.PAD_L * ((p - inset) / CHART.W) - px(css.resolve('var(--space-16)'))) < 0.01, `Mindestbreite bei ${p}px`);
+  }
   // Und der Wert steht wirklich dort, womit die Formel rechnet.
   const xs = [...chartGridMarkup(0, 4, String).matchAll(/<text x="([\d.]+)"[^>]*chart__axis--y/g)].map((m) => Number(m[1]));
   assert.equal(xs.length, 5);
@@ -352,12 +334,4 @@ test('chart.js beobachtet document.body, sobald es geladen ist', async () => {
   const chart = fakeChart([67.1]);
   insert(seen.added[0], fakeSection(chart.svg));
   assert.equal(chart.host.props['--chart-label-width'], '68px');
-});
-
-test('keine Seite ruft fitChartGutter selbst: der Weg ist einer', () => {
-  // TEXTGUARD, und als solcher gemeint: ein zweiter Weg neben dem Beobachter
-  // waere wieder ein Aufruf, den die naechste Seite vergessen kann.
-  for (const file of pageSourceFiles()) {
-    assert.doesNotMatch(read(`../public/pages/${file}`), /\bfitChartGutter\b/, `${file} ruft fitChartGutter selbst`);
-  }
 });

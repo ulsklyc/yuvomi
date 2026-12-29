@@ -9,12 +9,13 @@
  */
 
 import { createLogger } from '../logger.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
 const log = createLogger('CalDAV-Reminders');
 
 import { withTx } from '../db/tx.ts';
 import { parseVTODO } from './ics-parser.js';
-import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn, collectionUrlOf, sameDavPath } from '../utils/caldav-client.js';
-import { createdHere } from './calendar-prune.js';
+import { markSeen, pruneRemoved } from './caldav-reminders-prune.js';
+import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn } from '../utils/caldav-client.js';
 import { householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { setItemTags, setTags } from '../utils/task-tags.js';
 import { syncTaskCompletion, recordCompletion, revokeCompletion } from './task-completions.js';
@@ -304,22 +305,30 @@ function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModu
     throw new ReminderListAssigneeError('Default assignees can only be set for a list mapped to Tasks.');
   }
 
-  let targetListId = sel.target_list_id;
-  if (newModule === 'shopping' && newEnabled === 1) {
-    targetListId = ensureShoppingList(conn, sel);
-  }
+  const oldModule = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
+  const released = withTx(conn, () => {
+    // Das alte Modul gibt die Liste ab: seine Einträge bleiben, ohne Abgleich (#3111).
+    const detached = newModule === oldModule ? 0
+      : todoOutbound.detachListRows(conn, accountId, listUrl, oldModule);
 
-  conn.prepare(`
-    UPDATE caldav_reminder_selection
-    SET enabled = ?, target_module = ?, target_list_id = ?
-    WHERE account_id = ? AND list_url = ?
-  `).run(newEnabled, newModule, targetListId, accountId, listUrl);
-  if (defaultAssigneeUserIds !== undefined) {
-    writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
-  }
+    let targetListId = sel.target_list_id;
+    if (newModule === 'shopping' && newEnabled === 1) {
+      targetListId = ensureShoppingList(conn, sel);
+    }
 
-  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}`);
-  return { success: true };
+    conn.prepare(`
+      UPDATE caldav_reminder_selection
+      SET enabled = ?, target_module = ?, target_list_id = ?
+      WHERE account_id = ? AND list_url = ?
+    `).run(newEnabled, newModule, targetListId, accountId, listUrl);
+    if (defaultAssigneeUserIds !== undefined) {
+      writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
+    }
+    return detached;
+  });
+
+  log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}, released=${released}`);
+  return { success: true, released };
 }
 
 // --------------------------------------------------------
@@ -691,148 +700,7 @@ function upsertShoppingItem(conn, sel, todo, accountId, objectUrl = null) {
   setItemTags(conn, itemId, todo.tags);
 }
 
-// Nur diese Tabellen dürfen geprunt werden. `table` wird interpoliert (SQLite
-// erlaubt keine Bind-Parameter für Bezeichner), deshalb die harte Whitelist.
-const PRUNABLE_TABLES = new Set(['tasks', 'shopping_items']);
-
-/**
- * Markiert die Zeilen dieses Kontos, deren UID ein Abruf geliefert hat, als
- * gesehen (#1839). Unabhängig vom Prune: auch ein Lauf, der wegen einer nicht
- * abgerufenen Liste nicht prunt, hat die übrigen gesehen.
- */
-export function markSeen(database, table, accountId, seenUids) {
-  if (!PRUNABLE_TABLES.has(table)) {
-    throw new Error(`markSeen: refusing to mark unknown table "${table}".`);
-  }
-  const seen = new Set(seenUids);
-  if (!seen.size) return;
-  const rows = database.prepare(
-    `SELECT id, external_uid FROM ${table}
-     WHERE external_source = 'caldav' AND external_account_id = ? AND seen_on_server = 0`
-  ).all(accountId);
-  const mark = database.prepare(`UPDATE ${table} SET seen_on_server = 1 WHERE id = ?`);
-  for (const row of rows) if (seen.has(row.external_uid)) mark.run(row.id);
-}
-
-/**
- * Entfernt lokal die gespiegelten VTODO-Einträge, die der Server nicht mehr liefert.
- *
- * Leer-Guard (#508): eine leere UID-Liste bedeutet **nicht** "alles löschen". Ein
- * leeres Ergebnis ist weit häufiger ein stiller Server- oder Auth-Fehler als eine
- * tatsächlich geleerte Liste, und der Preis für die falsche Annahme wäre der
- * Totalverlust aller gespiegelten Aufgaben des Accounts - samt Unteraufgaben,
- * Zuweisungen und Dokument-Verknüpfungen, die per CASCADE mitgehen. Der Preis für
- * den Guard: eine wirklich geleerte Liste behält ihre lokalen Einträge, bis sie von
- * Hand entfernt werden.
- *
- * `tasks`/`shopping_items` tragen die Account-ID und die Objektadresse, nicht die
- * Listen-URL. Mit `listUrls` grenzt der Prune über die Objektadresse auf die
- * gelesenen Listen ein; jede davon muss dann erfolgreich abgerufen sein, sonst
- * fehlen ihre UIDs und ihre Einträge fielen.
- *
- * @param {string[]} [keepUids]  UIDs, die nicht fallen, ohne gesehen zu sein
- *        (ein wartender Umzug aus einer nicht abgerufenen Liste, #1700)
- * @param {string[] | null} [listUrls]  die Listen, die dieser Lauf gelesen hat.
- *        Gesetzt, fällt oder geht zurück auf lokal (#1839) nur eine Zeile, deren
- *        Objekt in einer davon liegt: eine abgewählte oder verschwundene Liste
- *        heisst "nicht mehr abgleichen", nicht "lokal leeren", auch wenn eine
- *        andere Liste des Moduls eingeschaltet bleibt. Eine Zeile ohne
- *        Objektadresse lässt sich keiner Liste zuordnen und bleibt im Prune wie
- *        bisher. Ohne `listUrls` prunt die Funktion je Konto.
- * @returns {number} Anzahl gelöschter Einträge.
- */
-export function pruneRemoved(database, table, accountId, seenUids, keepUids = [], listUrls = null) {
-  if (!PRUNABLE_TABLES.has(table)) {
-    throw new Error(`pruneRemoved: refusing to prune unknown table "${table}".`);
-  }
-
-  const uids = [...new Set([...seenUids, ...keepUids])];
-
-  if (uids.length === 0) {
-    const remaining = database.prepare(
-      `SELECT COUNT(*) AS count FROM ${table}
-       WHERE external_source = 'caldav' AND external_account_id = ?`
-    ).get(accountId).count;
-
-    if (remaining > 0) {
-      log.warn(
-        `Account ${accountId}: server returned no reminders, but ${remaining} ${table} row(s) ` +
-        `exist locally. Skipping deletion — assuming a fetch error rather than an emptied list.`
-      );
-    }
-    return 0;
-  }
-
-  // Gesehen (#1839): was dieser Abruf liefert, ist ab jetzt belegt gespiegelt.
-  markSeen(database, table, accountId, seenUids);
-  const seen = new Set(uids);
-  const rows = database.prepare(
-    `SELECT id, external_uid, seen_on_server${listUrls ? ', external_object_url' : ''} FROM ${table}
-     WHERE external_source = 'caldav' AND external_account_id = ?`
-  ).all(accountId);
-  // Auflistung und Abruf schreiben dieselbe Collection verschieden: mit oder
-  // ohne Schlussstrich, `%40` oder `@` - verglichen wird der dekodierte Pfad.
-  /** @param {string | null} objectUrl */
-  const inReadList = (objectUrl) => {
-    if (!listUrls || !objectUrl) return true;
-    const list = collectionUrlOf(objectUrl);
-    return list !== null && listUrls.some((url) => sameDavPath(url, list));
-  };
-
-  // NUR WAS GESEHEN WURDE, FÄLLT (#1839), wie beim Termin (`pruneDeletedEvents`):
-  // eine nie gesehene, hier angelegte Zeile geht zurück auf lokal und erneut
-  // hinauf, eine fremde bleibt stehen.
-  const kind = table === 'tasks' ? 'task' : 'item';
-  const del = database.prepare(`DELETE FROM ${table} WHERE id = ?`);
-  let removed = 0;
-  let restored = 0;
-  for (const row of rows) {
-    if (seen.has(row.external_uid)) continue;
-    if (!inReadList(row.external_object_url)) continue;
-    if (row.seen_on_server) {
-      removed += Number(del.run(row.id).changes);
-    } else if (createdHere(database, row.external_uid, kind, row.id)) {
-      restored += todoBackToLocal(database, table, row, accountId);
-    }
-  }
-  if (restored) {
-    log.warn(`Account ${accountId}: ${restored} ${table} row(s) created here were never seen on the server; they are local again and are uploaded once more.`);
-  }
-  return removed;
-}
-
-/**
- * Macht eine nie gesehene, hier angelegte Aufgabe oder einen Einkaufsartikel
- * wieder lokal (#1839). Die Aufgabe bekommt ihr Ziel zurück - Konto und die
- * Liste, in der ihr Objekt liegen sollte -, der Artikel braucht keines: die
- * Zuordnung seiner Liste ist das Ziel. Der nächste Upload trägt dieselbe UID;
- * liegt das Objekt doch oben, übernimmt er es (412).
- * @returns {number} 1, wenn die Zeile zurückgesetzt wurde
- */
-function todoBackToLocal(database, table, row, accountId) {
-  const objectUrl = database.prepare(`SELECT external_object_url FROM ${table} WHERE id = ?`).get(row.id)?.external_object_url;
-  const derived = collectionUrlOf(objectUrl || '') || null;
-  // Das Ziel in der Schreibweise der Auswahl (Review): die Uploads suchen die
-  // Liste mit genau dieser URL, und eine Liste ohne Schlussstrich fände sich
-  // unter der abgeleiteten sonst nicht - die Aufgabe bliebe für immer lokal.
-  const trim = (url) => String(url || '').replace(/\/+$/, '');
-  const listUrl = derived && table === 'tasks'
-    ? database.prepare(
-      "SELECT list_url FROM caldav_reminder_selection WHERE account_id = ? AND target_module = 'tasks'"
-    ).all(accountId).map((r) => r.list_url).find((url) => trim(url) === trim(derived)) ?? derived
-    : derived;
-  const target = table === 'tasks'
-    ? `target_caldav_account_id = ${listUrl ? '?' : 'NULL'}, target_caldav_list_url = ${listUrl ? '?' : 'NULL'},`
-    : 'outbound_move = 0, outbound_move_attempts = 0, outbound_move_since = NULL, outbound_move_by = NULL,';
-  const args = table === 'tasks' && listUrl ? [accountId, listUrl] : [];
-  return Number(database.prepare(`
-    UPDATE ${table}
-       SET external_source = 'local', external_uid = NULL, external_account_id = NULL,
-           external_object_url = NULL, ${target}
-           outbound_dirty = 0, outbound_attempts = 0, seen_on_server = 0
-     WHERE id = ? AND external_source = 'caldav'
-  `).run(...args, row.id).changes);
-}
+export { markSeen, pruneRemoved };
 
 // --------------------------------------------------------
 // Sync (inbound + Rückrichtung, #617)
@@ -906,7 +774,18 @@ function reportWaitingDeletions(conn, account) {
 async function runSync(conn, { createClient: makeClient } = {}) {
   const accounts = getAllAccounts(conn);
   if (accounts.length === 0) {
-    return { success: true, syncedAccounts: 0, syncedItems: 0 };
+    return { success: true, syncedAccounts: 0, syncedItems: 0, failedAccounts: [] };
+  }
+
+  // Without a selected list there is nothing to fail (#3530), as in the event run.
+  const unused = new Set();
+  for (const account of accounts) {
+    const enabled = conn.prepare(
+      'SELECT 1 FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1 LIMIT 1'
+    ).get(account.id);
+    if (enabled) continue;
+    unused.add(account.id);
+    recordOutcome(conn, account.id, 'reminders', null);
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -925,6 +804,8 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     tally: { items: 0, pushed: 0 },
   };
   let successfulAccounts = 0;
+  /** @type {import('./caldav-outcome.js').FailedAccount[]} */
+  const failedAccounts = [];
 
   for (const account of accounts) {
     try {
@@ -942,9 +823,13 @@ async function runSync(conn, { createClient: makeClient } = {}) {
         || todoOutbound.movesFromAccount(conn, account.id) > 0;
       if (enabledLists.length === 0 && !waitsForSelection) continue;
 
-      if (await syncReminderAccount(conn, account, enabledLists, run)) successfulAccounts++;
-    } catch (err) {
+      const result = await syncReminderAccount(conn, account, enabledLists, run);
+      if (!result) continue;
+      settleOutcome(conn, account, 'reminders', result.failure, failedAccounts);
+      if (!result.skipped) successfulAccounts++;
+    } catch (/** @type {any} */ err) {
       log.error(`Reminders sync failed for account ${account.id}:`, err.message);
+      if (!unused.has(account.id)) settleOutcome(conn, account, 'reminders', syncFailureOf(err), failedAccounts);
     }
   }
 
@@ -954,20 +839,22 @@ async function runSync(conn, { createClient: makeClient } = {}) {
     syncedAccounts: successfulAccounts,
     syncedItems: run.tally.items,
     pushedItems: run.tally.pushed,
+    failedAccounts,
   };
 }
 
 /**
  * Ein Konto in einem Lauf, dessen Auswahlzeilen schon gelesen sind: Auflistung,
  * Abruf der eingeschalteten Listen, Hierarchie, Prune, Rückrichtung, Uploads
- * und Mitnahmen. `false`, wenn der Lauf das Konto auslässt; es zählt dann
- * nicht als synchronisiert.
+ * und Mitnahmen. `false`, wenn nichts abzurufen war; `skipped`, wenn der Lauf das
+ * Konto auslässt. Beide zählen nicht als synchronisiert. `failure` (#3530) steht
+ * danach an der Kontokarte.
  *
  * @param {Connection} conn
  * @param {ReminderAccountRow} account
  * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
  * @param {ReminderRun} run
- * @returns {Promise<boolean>}
+ * @returns {Promise<{failure: import('./caldav-outcome.js').SyncFailure|null, skipped?: boolean}|false>}
  */
 async function syncReminderAccount(conn, account, enabledLists, run) {
   const { clientFactory, clientFor } = run;
@@ -989,7 +876,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       `Account ${account.id}: the server listed no collections, but ${enabledLists.length} reminder ` +
       `list(s) are selected. Skipping this run - assuming an incomplete answer rather than a deleted account.`
     );
-    return false;
+    return { failure: NOTHING_LISTED, skipped: true };
   }
   reconcileListedCollections(conn, account, serverCals);
 
@@ -1020,6 +907,10 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     // geschrieben (applySyncedCompletions).
     completionTransitions: new Map(),
   };
+  // Only a failed fetch counts for the card (#3530), not a list that is gone from the server.
+  /** @type {unknown[]} */
+  const fetchErrors = [];
+  let fetchedCount = 0;
 
   for (const sel of enabledLists) {
     const module = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
@@ -1036,6 +927,16 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       objects = await client.fetchCalendarObjects({ calendar: serverCal, filters: VTODO_FILTERS });
     } catch (err) {
       log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
+      acc.incompleteModules.add(module);
+      fetchErrors.push(err);
+      continue;
+    }
+    fetchedCount++;
+
+    // Während des Abrufs dem anderen Modul zugeordnet (#3111): dieser Lauf las
+    // die Liste noch für das alte und hängte dessen gelöste Einträge wieder an.
+    // Das neue Modul liest sie im nächsten Lauf.
+    if (!todoOutbound.listStillServes(conn, module, account.id, sel.list_url)) {
       acc.incompleteModules.add(module);
       continue;
     }
@@ -1171,7 +1072,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
 
   conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
-  return true;
+  return { failure: fetchFailureOf(fetchErrors, fetchedCount) };
 }
 
 /**
@@ -1441,6 +1342,7 @@ function getStatus(conn) {
       id:           acc.id,
       name:         acc.name,
       lastSync:     acc.last_sync,
+      ...outcomeFields(acc, 'reminders'),
       enabledLists,
     };
   });

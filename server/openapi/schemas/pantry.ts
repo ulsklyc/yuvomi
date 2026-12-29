@@ -25,6 +25,7 @@ const PANTRY_ITEM = {
     location_icon: { type: ['string', 'null'] },
     category: { type: 'string' },
     expires_on: { type: ['string', 'null'], description: '`YYYY-MM-DD`, null without one.' },
+    purchased_on: { type: ['string', 'null'], description: 'Purchase day `YYYY-MM-DD`, null when unknown.' },
     min_quantity: { type: ['number', 'null'], description: 'Deprecated, see the operation. The minimum of the product this item belongs to.' },
     notes: { type: ['string', 'null'] },
     created_by: { type: ['integer', 'null'], description: 'Null when the member who created it was later removed.' },
@@ -35,7 +36,7 @@ const PANTRY_ITEM = {
   },
   required: [
     'id', 'name', 'quantity', 'unit', 'location_id', 'location_name', 'location_icon',
-    'category', 'expires_on', 'min_quantity', 'notes', 'created_by', 'created_at', 'updated_at', 'product_id', 'version',
+    'category', 'expires_on', 'purchased_on', 'min_quantity', 'notes', 'created_by', 'created_at', 'updated_at', 'product_id', 'version',
   ],
 };
 
@@ -81,6 +82,8 @@ const PANTRY_CATEGORY = {
 };
 
 export const pantrySchemas = {
+  // The product of `products` and of the answers of the product operations (#1448, step 5).
+  PantryProduct: PANTRY_PRODUCT,
   PantryListResponse: {
     type: 'object',
     properties: {

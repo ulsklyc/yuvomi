@@ -12,8 +12,7 @@
  * Eintrags-Geometrie, drei Klassennamen. Eine dritte Kopie in der Küche wäre
  * genau der Befund, den dieser Umbau abstellt („inkonsistentes
  * Komponenten-Vokabular"). Die Kontakte nutzen seit R16 (Re-Critique
- * 2026-09-28) dieses Menü; die Kopie der Dokumente steht noch. Wer sie
- * nachzieht, löscht dort das CSS, und diese Datei bleibt unverändert.
+ * 2026-09-28) dieses Menü, die Dokumente seit #1506 (`openPopoverMenu`).
  *
  * WARUM NATIVE POPOVER UND KEIN EIGENES OVERLAY: Top-Layer, Light-Dismiss (Klick
  * daneben) und Esc kommen vom Browser, inklusive Fokusrückgabe an den Trigger.
@@ -30,7 +29,7 @@
 import { esc } from '/utils/html.ts';
 
 type PopoverItemAttrs = Record<string, string | number | boolean | null | undefined>;
-type PopoverMenuItem = {
+export type PopoverMenuItem = {
   action?: string;
   label?: string;
   icon?: string;
@@ -106,14 +105,9 @@ function itemAttrs(attrs: PopoverItemAttrs | null | undefined): string {
     .join('');
 }
 
-// DER STANDARD-AUSLOESER IST DIE KOPF-ICON-HAUT (D1, Critique 2026-10-16):
-// `btn--secondary btn--icon` wie Werkzeugmenue, Filter und Lupe daneben. Bis
-// dahin stand hier `btn--ghost`, und die Entsorgung zeigte ihr „..." als
-// graues Ghost-Icon neben beringten Knoepfen anderer Module - eine dritte
-// Haut fuer denselben Kopfknopf. Zeilen- und Sonderknoepfe geben ihre Klasse
-// ohnehin selbst mit (rowMenuHtml, Erledigt-von-Wahl).
-/** @param options */
-export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn--secondary btn--icon', icon = 'ellipsis', defer = false }: PopoverMenuOptions): string {
+/** Die Eintraege eines Panels - ein Bau fuer das feste (`popoverMenuHtml`) und das
+ * erst beim Oeffnen gebaute Menue (`openPopoverMenu`). */
+function menuEntriesHtml(id: string, items: PopoverMenuItem[]): string {
   const entry: (item: PopoverMenuItem, index: number) => string = (item, index) => {
     if (item.separator) return '\n    <div class="popover-menu__separator" role="separator"></div>';
     // EINE GRUPPE MIT NAMEN (Critique 2026-10-05, R16): `{ group, items }`.
@@ -142,7 +136,18 @@ export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn
       <span>${esc(item.label)}</span>${trail}
     </button>`;
   };
-  const entries = items.map(entry).join('');
+  return items.map(entry).join('');
+}
+
+// DER STANDARD-AUSLOESER IST DIE KOPF-ICON-HAUT (D1, Critique 2026-10-16):
+// `btn--secondary btn--icon` wie Werkzeugmenue, Filter und Lupe daneben. Bis
+// dahin stand hier `btn--ghost`, und die Entsorgung zeigte ihr „..." als
+// graues Ghost-Icon neben beringten Knoepfen anderer Module - eine dritte
+// Haut fuer denselben Kopfknopf. Zeilen- und Sonderknoepfe geben ihre Klasse
+// ohnehin selbst mit (rowMenuHtml, Erledigt-von-Wahl).
+/** @param options */
+export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn--secondary btn--icon', icon = 'ellipsis', defer = false }: PopoverMenuOptions): string {
+  const entries = menuEntriesHtml(id, items);
 
   return `
     <button type="button" class="${triggerClass} popover-menu__trigger"
@@ -352,6 +357,9 @@ function dropAnchorPoint(panel: HTMLElement): void {
   delete panel.dataset.anchorAbove;
 }
 
+/** Der Ausloeser eines Menues, das `openPopoverMenu` gebaut hat: ohne `popovertarget`. */
+const panelTriggers = new WeakMap<HTMLElement, HTMLElement>();
+
 /**
  * Der Ausloeser eines Menues. EIN Menue darf ZWEI Ausloeser haben, von denen
  * je Breite einer steht (Aufteilung, R17: das Gruppen-Werkzeug im Gruppenkopf
@@ -360,7 +368,10 @@ function dropAnchorPoint(panel: HTMLElement): void {
  * ersten Treffer im Dokument richtete sich das Menue sonst an einem
  * verborgenen Knopf aus (Rechteck 0/0) und meldete dort seinen Zustand.
  */
-function triggerOf(id: string): Element | null | undefined {
+function triggerOf(panel: HTMLElement): Element | null | undefined {
+  const own = panelTriggers.get(panel);
+  if (own) return own;
+  const { id } = panel;
   const selector = `[popovertarget="${id}"]`;
   const all = typeof document.querySelectorAll === 'function' ? [...document.querySelectorAll(selector)] : [];
   if (all.length < 2) return all[0] ?? document.querySelector(selector);
@@ -378,8 +389,7 @@ function triggerOf(id: string): Element | null | undefined {
  * Light-Dismiss; Mausrad und Trackpad tippen nicht.
  *
  * WARUM SCHLIESSEN STATT MITFUEHREN: iOS- und macOS-Menues schliessen, wenn
- * der Inhalt darunter scrollt, und die Kopie der Dokumente (`openContextMenu`)
- * tut es schon. Mitfuehren per CSS-Anchor-Positioning ist nicht ueberall da
+ * der Inhalt darunter scrollt. Mitfuehren per CSS-Anchor-Positioning ist nicht ueberall da
  * (siehe Kopf dieser Datei), und ein mitgefuehrtes Menue liefe mit seiner
  * Zeile aus dem Scrollport hinaus, ueber Kopf oder Tab-Leiste.
  *
@@ -431,7 +441,7 @@ function onToggle(event: Event): void {
   // die Breite bei offenem Menue, ist beim Schliessen ein ANDERER sichtbar als
   // beim Oeffnen - der erste bliebe sonst auf "true" stehen und meldete nach
   // dem Zurueckwechseln ein geschlossenes Menue als offen.
-  const trigger = triggerOf(panel.id);
+  const trigger = triggerOf(panel);
   if (typeof document.querySelectorAll === 'function') {
     for (const el of document.querySelectorAll(`[popovertarget="${panel.id}"]`)) el.setAttribute('aria-expanded', 'false');
   }
@@ -602,4 +612,57 @@ export function installPopoverMenus(root: PopoverMenuRoot | null | undefined): v
   root.addEventListener('toggle', onToggle, { capture: true });
   root.addEventListener('click', onItemClick, { capture: true });
   root.addEventListener('keydown', onKeydown);
+}
+
+/**
+ * EIN MENUE, DAS ERST BEIM TIPP ENTSTEHT (#1506) - fuer Eintraege, die vom
+ * Augenblick abhaengen. Die Dokumentzeile fuehrt "Ansehen" nur, wenn ihr Auge
+ * gerade nicht zu sehen ist; ein festes Panel muesste das vorher wissen.
+ * Markup, Stil, Tasten, Position und Schliessen beim Scrollen sind die von
+ * `popoverMenuHtml`; nur der Ausloeser traegt kein `popovertarget`, denn der
+ * Browser oeffnete das Menue sonst selbst, bevor es Eintraege hat.
+ *
+ * Das Panel haengt im Body und geht mit dem Schliessen. `onAction` bekommt den
+ * `data-action`-Wert, wenn das Menue schon zu ist.
+ *
+ * @returns das offene Panel, oder null ohne Popover-API (#2107): `showPopover()`
+ *   wuerfe sonst, nachdem das Panel schon im Body haengt.
+ */
+export function openPopoverMenu(trigger: HTMLElement, { id, items, onAction }: {
+  id: string;
+  items: PopoverMenuItem[];
+  onAction: (action: string) => void;
+}): HTMLElement | null {
+  const panel = document.createElement('div');
+  if (typeof panel.showPopover !== 'function') return null;
+  panel.className = 'popover-menu';
+  panel.id = id;
+  panel.setAttribute('role', 'menu');
+  panel.setAttribute('popover', 'auto');
+  panel.insertAdjacentHTML('beforeend', menuEntriesHtml(id, items));
+  panelTriggers.set(panel, trigger);
+  installPopoverMenus(panel);
+  const close = () => { try { panel.hidePopover(); } catch { /* war schon zu */ } };
+  panel.addEventListener('click', (event) => {
+    const action = (event.target as ClosestTarget).closest('.popover-menu__item')?.dataset.action;
+    if (action) onAction(action);
+  });
+  panel.addEventListener('toggle', (event) => {
+    if ((event as ToggleLikeEvent).newState === 'open') return;
+    window.removeEventListener('resize', close);
+    // Erst nach dem Ausgang: vorher entfernt, verschwaende das Panel hart.
+    void Promise.allSettled((panel.getAnimations?.() ?? []).map((a) => a.finished)).then(() => panel.remove());
+  });
+  document.body.appendChild(panel);
+  window.lucide?.createIcons?.({ el: panel });
+  // Safari fokussiert einen geklickten Knopf nicht; das Popover gibt den Fokus
+  // aber dorthin zurueck, wo er beim Oeffnen stand.
+  trigger.focus({ preventScroll: true });
+  // `source` macht den Knopf zum Ausloeser: der Tipp auf ihn ist kein Klick daneben, und
+  // Tab fuehrt hinter ihn statt ans Dokumentende. Aeltere Browser uebergehen die Angabe.
+  (panel.showPopover as (options?: { source?: HTMLElement }) => void)({ source: trigger });
+  trigger.setAttribute('aria-expanded', 'true');
+  // Nach dem Drehen steht die Zeile woanders, und das Panel rechnet nur einmal.
+  window.addEventListener('resize', close);
+  return panel;
 }

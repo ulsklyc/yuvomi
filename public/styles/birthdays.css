@@ -30,6 +30,19 @@
  *
  * Horizontal inset is owned by .app-page__body (page-inline-pad); width cap by
  * .page-section.page-measure / --page-measure from composition mode. */
+.birthdays-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.birthday-item__people {
+  display: none; /* wie die Notiz erst ab 560px, darunter schnitte die Metazeile die Kreise an */
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .birthdays-list {
   /* ZWEI Container-Namen, und beide sind nötig: `list-rows` kommt aus
    * `.row-carrier` und ist der geteilte Name, unter dem die Zeilenbausteine
@@ -92,9 +105,17 @@
   background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface));
 }
 
+/* Under the pointer the row takes the shared surface (list-row.css, `.list-row:hover`) like every other
+ * one; the press comes from there too (#3704). */
+@media (hover: hover) {
+  .birthday-item--today:hover {
+    background-color: revert-layer;
+  }
+}
+
 /* Die Auswahl der Spaltenform (layout.css, `.split-view [data-md-id].is-selected`)
- * steht in `@layer legacy` und schlug diese Regel dort ueber die Spezifitaet. Aus
- * `@layer pages` gewaenne die Heute-Flaeche gegen sie - `revert-layer` gibt der
+ * steht in `@layer components`. Aus `@layer pages`
+ * gewaenne die Heute-Flaeche gegen sie - `revert-layer` gibt der
  * ausgewaehlten Zeile die Flaeche der aelteren Schicht zurueck, also die Auswahl.
  * Nur ab der Schwelle: darunter faerbt layout.css keine Auswahl. */
 @container module-surface (min-width: 65rem) {
@@ -108,8 +129,7 @@
 .birthday-item__name {
   min-width: 0;
   /* Hoechstens zwei Zeilen, dann Ellipse: die Titelregel (typography.css,
-   * R19) - hier stand eine eigene einzeilige Fassung. Die Torte steht als
-   * Zeichen im Textfluss hinter dem Namen. */
+   * R19). Die Torte steht als Zeichen im Textfluss hinter dem Namen. */
   unicode-bidi: plaintext;
 }
 
@@ -127,24 +147,12 @@
  * die Teile sind durch einen Mittelpunkt getrennt, und der bringt seinen
  * eigenen Abstand mit.
  *
- * DIE BEGRÜNDUNG FÜR DEN ENGEN ABSTAND WAR EINE FLÄCHE, DIE ES NICHT MEHR GIBT.
- * Hier stand „der Chip hat eigene Polsterung und eine eigene Fläche, zwischen
- * ihm und dem Text liest sich der Abstand optisch als das Doppelte" - richtig,
- * solange alle drei Countdown-Stufen eine Kapsel trugen. Seit v2.23.0 trägt nur
- * noch „Heute" eine (Skalen-Regel), und ohne sie stand „in 12 Tagen 30.08.2026
- * · wird 37 Lindas Schwester" als ein einziger Zug da: die Kapsel war der
- * Trenner gewesen, ohne dass es jemand aufgeschrieben hatte.
- *
- * Getrennt wird deshalb jetzt ausdrücklich, mit dem Mittelpunkt über den
- * `+`-Kombinator - derselbe Träger, den `ageMeta()` schon INNERHALB von
- * `__when` benutzt („30.08.2026 · wird 37") und den die Vorratsmeldungen seit
- * derselben Etappe tragen. Der Trenner gehört dem ZWISCHENRAUM, nicht dem
- * Teil davor oder danach, deshalb `::before` am zweiten Element.
- *
- * Die Notiz gewinnt dabei mit: sie hing schon vorher direkt am Alter („wird 37
- * Lindas Schwester"), und das war nie beabsichtigt - es ist nur nie
- * aufgefallen, weil links davon eine Kapsel stand und die Zeile dadurch
- * gegliedert aussah. */
+ * Der Mittelpunkt ist noetig, weil nur „Heute" eine Kapsel traegt
+ * (Skalen-Regel): ohne ihn liest sich „in 12 Tagen 30.08.2026 · wird 37 Lindas
+ * Schwester" als ein einziger Zug. Er steht am `+`-Kombinator - derselbe
+ * Träger, den `ageMeta()` INNERHALB von `__when` benutzt („30.08.2026 · wird
+ * 37"). Der Trenner gehört dem ZWISCHENRAUM, nicht dem Teil davor oder danach,
+ * deshalb `::before` am zweiten Element. */
 .birthday-item__meta {
   display: flex;
   align-items: center;
@@ -165,6 +173,11 @@
   flex-shrink: 0;
 }
 
+.birthday-item__kind {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .birthday-item__when {
   white-space: nowrap;
   flex-shrink: 0;
@@ -173,6 +186,28 @@
 .birthday-item__name-day {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* Non-birthday entries show a kind label. On narrow cards (< 560px) it moves
+ * to its own line below the countdown, date and year count so the date and
+ * year count are never clipped (#3789). */
+@container birthdays-list (max-width: 559px) {
+  .birthday-item__meta--with-kind {
+    flex-wrap: wrap;
+  }
+
+  .birthday-item__meta--with-kind > .birthday-item__kind {
+    flex-basis: 100%;
+    order: 2;
+    min-width: 0;
+    color: var(--color-text-tertiary);
+    white-space: normal;
+  }
+
+  .birthday-item__meta--with-kind > .birthday-item__kind::before {
+    content: none;
+    margin-inline-end: 0;
+  }
 }
 
 /* DIE NOTIZ IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - deshalb der Container
@@ -205,6 +240,10 @@
 @container birthdays-list (min-width: 560px) {
   .birthday-item__notes {
     display: block;
+  }
+
+  .birthday-item__people {
+    display: inline-flex;
   }
 }
 
@@ -290,13 +329,10 @@
   color: var(--color-text-primary);
 }
 
-/* Vollton nach der Hausbauart: Ton als Flaeche, feste Tinte darauf. Vorher
- * stand hier der zu Schwarz vertiefte Akzent mit --color-text-on-accent, weil
- * reines Weiss auf dem hellen Dark-Ton nur ~2,7:1 trug. Genau dafuer gibt es
- * --color-ink-on-vivid (light weiss, dark dunkle Tinte): der ungemischte
- * Modulton haelt damit 5,08:1 light und 7,35:1 dark - im Dark ueber dem, was
- * die Vertiefung schaffte (4,87:1), und ohne eine zweite Farbrechnung, die
- * nur an dieser Stelle vorkam. */
+/* Vollton nach der Hausbauart: Ton als Flaeche, feste Tinte darauf.
+ * --color-ink-on-vivid (light weiss, dark dunkle Tinte) haelt auf dem
+ * ungemischten Modulton 5,08:1 light und 7,35:1 dark; reines Weiss truege auf
+ * dem hellen Dark-Ton nur ~2,7:1. */
 .birthday-chip--today {
   background: var(--module-accent);
   color: var(--color-ink-on-vivid);
@@ -344,7 +380,7 @@
  * Modal
  * -------------------------------------------------------- */
 /* DIE DIALOGE HAENGEN UNTER document.body, NICHT UNTER .birthdays-page
- * (components/modal.js). --module-accent stand nur an der Seitenwurzel; im
+ * (components/modal/). --module-accent stand nur an der Seitenwurzel; im
  * Dialog war es leer, jedes color-mix() darauf ungueltig - die Bildflaeche
  * des Editors stand ohne Hintergrund da (Critique 2026-09-26, Beifang), die
  * Initialen in reinem Primaertext, die Haken des Imports im Systemblau.
@@ -454,12 +490,6 @@
  * Responsive
  * -------------------------------------------------------- */
 @media (max-width: 639px) {
-  /* Hier stand der Umbruch der Namenszeile (`.birthday-item__row { flex-wrap:
-   * wrap }` plus `flex: 1 1 100%` am Namen). Er war die Antwort darauf, dass
-   * Name und Countdown-Chip sich eine Zeile teilten und auf dem Telefon nicht
-   * nebeneinander passten - und er war der Grund, aus dem die Zeile 121,6px
-   * hoch stand. Der Chip steht jetzt in der Metazeile, damit gibt es keine
-   * Konkurrenz mehr um die erste Zeile und nichts umzubrechen. */
   .birthday-modal__identity {
     flex-direction: column;
     align-items: stretch;
@@ -603,7 +633,7 @@
 }
 
 /* DER IMPORT-DIALOG HAENGT UNTER document.body, NICHT UNTER .birthdays-page
- * (components/modal.js). --module-accent ist nur an der Seitenwurzel gesetzt,
+ * (components/modal/). --module-accent ist nur an der Seitenwurzel gesetzt,
  * im Dialog also leer: das Badge hatte keine Flaeche, und seine Tinte stand
  * gerendert bei 1,04:1 (light) und 1,03:1 (dark) auf dem Dialoggrund (#1230).
  * Der Rueckfall auf das globale Modul-Token ist dasselbe Muster wie

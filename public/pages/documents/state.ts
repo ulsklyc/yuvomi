@@ -125,6 +125,16 @@ export const docState: DocumentsPageVars = {
   _contextMenu: null,
 };
 
+/**
+ * Sets the store of the tile previews: the page puts its own in when it draws,
+ * a test puts in one of its own. Returns the way back to the one before.
+ */
+export function setDocumentThumbs(thumbs: DocumentsPageVars['_thumbs']): () => void {
+  const before = docState._thumbs;
+  docState._thumbs = thumbs;
+  return () => { docState._thumbs = before; };
+}
+
 // Calls from a lower part up to a higher one; index.ts installs them.
 export const docHooks: DocumentsHooks = {
   archiveSelected: null,

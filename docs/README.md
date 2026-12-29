@@ -12,6 +12,7 @@ documents are in English; where one is in German, the entry says so.
 | [Passkeys](passkeys.md) | Sign in with a fingerprint, a face or a security key |
 | [Notification webhooks](notification-webhooks.md) | Send reminders to your own HTTP endpoint |
 | [Immich screensaver](immich-screensaver.md) | Show photos from Immich on an idle display |
+| [Wall page example](wall-page-example.md) | Show today on a tablet that is too old for Yuvomi, through the API |
 | [Privacy for self-hosters](PRIVACY-FOR-SELFHOSTERS.md) | What to consider under the GDPR (German) |
 | [Security policy](../SECURITY.md) | Report a vulnerability, see what the app protects and how |
 | [Support](../SUPPORT.md) | Where to ask |
@@ -42,6 +43,7 @@ documents are in English; where one is in German, the entry says so.
 ## What else is in this folder
 
 `docs/` is also the source of the website [yuvomi.cloud](https://yuvomi.cloud): GitHub Pages
-serves this folder as it is. The HTML pages, `assets/`, `fonts/`, `screenshots/`, `CNAME`,
+serves this folder as it is. The HTML pages, the logo and icon files, `assets/`, `fonts/`,
+`screenshots/`, `CNAME`,
 `robots.txt`, `sitemap.xml` and the two verification `.txt` files belong to it, so a file that
 is moved here changes a public address.

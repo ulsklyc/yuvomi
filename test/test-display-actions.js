@@ -24,6 +24,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 
@@ -170,6 +171,10 @@ function addTask(title, visibility = 'all', points = 5) {
     VALUES (?, 'open', ?, ?, 1) RETURNING id
   `).get(title, visibility, points).id);
 }
+
+// Vor dem ersten test(): ein await danach ueberlebt den Server (#3217).
+const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
+const EIS = KATALOG.body.data.id;
 
 // --------------------------------------------------------
 // Die Naht, an der der Schreibweg ueberhaupt haengt
@@ -764,9 +769,6 @@ test('jede andere Schreibroute der beiden Module bleibt zu', async () => {
 // Einloesung beantragen
 // --------------------------------------------------------
 
-const KATALOG = await admin('POST', '/rewards/catalog', { name: 'Eis', cost: 3 });
-const EIS = KATALOG.body.data.id;
-
 test('das Tablett beantragt eine Einloesung fuer die gewaehlte Person', async () => {
   const res = await display('POST', '/rewards/redemptions', { catalog_id: EIS, user_id: LEA });
   assert.equal(res.status, 201);
@@ -856,4 +858,36 @@ test('das Entscheiden bleibt, wo der Haushalt es hingelegt hat', async () => {
     assert.equal((await display('PATCH', `/rewards/redemptions/${id}`, { action })).status, 403, action);
   }
   assert.equal(db.prepare('SELECT status FROM reward_redemptions WHERE id = ?').get(id).status, 'pending');
+});
+
+test('logging a recipe as eaten stays shut to a tablet and to a token without health:write (#1327)', async () => {
+  const recipe = (await admin('POST', '/recipes', { title: 'Curry', servings: 4, nutrition_salt_g: 1.5 })).body.data;
+  const path = '/health/nutrition/entries/from-recipe';
+  const good = { recipe_id: recipe.id, portions: 2, consumed_at: '2026-12-01T18:30' };
+  const byToken = async (/** @type {string[]} */ scopes, /** @type {Record<string, unknown>} */ body) => {
+    const token = `yuvomi_log_${scopes.join('_')}`;
+    db.prepare(`
+      INSERT OR IGNORE INTO api_tokens(name, token_hash, token_prefix, created_by, scopes) VALUES (?, ?, 'yuvomi_test', 1, ?)
+    `).run(token, createHash('sha256').update(token).digest('hex'), JSON.stringify(scopes));
+    const res = await fetch(`${BASE}/api/v1${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const rows = () => db.prepare('SELECT salt_g FROM health_nutrition_entries').all().map((/** @type {any} */ row) => row.salt_g);
+  // 403 for the malformed body too: without the right, nobody learns the fields.
+  for (const body of [good, { portions: 'many' }]) {
+    const refused = [
+      await display('POST', path, body),
+      await byToken(['meals:write'], body),
+      await byToken(['health:read', 'meals:read'], body),
+      await byToken(['health:write'], body),
+    ];
+    assert.deepEqual(refused.map((res) => [res.status, res.body.fields]), refused.map(() => [403, undefined]), JSON.stringify(body));
+  }
+  assert.deepEqual(rows(), []);
+  assert.equal((await byToken(['health:write', 'meals:read'], good)).status, 201);
+  assert.deepEqual(rows(), [3]);
 });

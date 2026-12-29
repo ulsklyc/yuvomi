@@ -283,6 +283,26 @@
                 <div class="list-row__actions pantry-product__actions">
                   <div class="pantry-row__cart-slot">
                   </div>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.pantry.rice" class="popover-menu__trigger row-action row-action--more" popovertarget="pantry-product-menu-1" title="Weitere Aktionen für golden.pantry.rice" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="pantry-product-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-product" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Produkt bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-product" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
               <ul class="pantry-batches" hidden id="pantry-batches-p1">
@@ -987,6 +1007,11 @@
               Sonstiges
             </option>
           </select>
+          <button class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-location" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+            </i>
+            Neuer Lagerort
+          </button>
         </div>
         <div class="form-group">
           <label class="form-label" for="pantry-category">
@@ -1021,6 +1046,11 @@
               Sonstiges
             </option>
           </select>
+          <button class="btn btn--secondary btn--sm pantry-form__new" id="pantry-new-category" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+            </i>
+            Neue Kategorie
+          </button>
         </div>
       </div>
       <div class="form-group">
@@ -1046,6 +1076,27 @@
         <p class="form-hint">
           Leer lassen, wenn der Artikel unbegrenzt haltbar ist.
         </p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pantry-purchased">
+          Kaufdatum
+        </label>
+        <yuvomi-datepicker class="ydp" id="pantry-purchased" max="2026-03-11" type="date" value>
+          <div class="ydp__fields">
+            <div class="ydp__sub ydp__sub--date">
+              <input :value aria-invalid="false" aria-label="Kaufdatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                  <rect height="18" rx="2" width="18" x="3" y="4">
+                  </rect>
+                  <path d="M16 2v4M8 2v4M3 10h18">
+                  </path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </yuvomi-datepicker>
       </div>
       <details class="form-advanced">
         <summary class="form-advanced__summary">

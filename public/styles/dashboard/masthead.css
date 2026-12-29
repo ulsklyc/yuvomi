@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Dashboard-Layout-Wurzel + Scroll-Invariante (Issue #166)
  * -------------------------------------------------------- */
@@ -55,19 +55,15 @@
 /* DATUMSZEILE MIT WERKZEUGEN, DARUNTER DER TITEL UEBER DIE VOLLE BREITE
  * (Critique 2026-09-23, P1).
  *
- * Hier stand eine Flex-Zeile: links der Grusstapel, rechts die Werkzeugspalte.
- * Mobil nahm die Spalte dem Large Title die halbe Breite - bei 390px blieben
- * ihm 171px, „Guten Abend, Linda" brach dreizeilig um, das Datum zweizeilig,
- * und der erste Inhalt stand bei 274 von 844px. Die Knoepfe gehoeren in die
- * Datumszeile, wie die Leistenknoepfe ueber einem Large Title; der Titel
- * bekommt die ganze Zeile darunter. Gemessen danach: einzeilig bei 390 und 375,
- * erster Inhalt bei rund 160px.
+ * Die Knoepfe gehoeren in die Datumszeile, wie die Leistenknoepfe ueber einem
+ * Large Title; der Titel bekommt die ganze Zeile darunter. Neben einer
+ * Werkzeugspalte blieben ihm bei 390px nur 171px, und „Guten Abend, Linda"
+ * brach dreizeilig um. Gemessen: einzeilig bei 390 und 375, erster Inhalt bei
+ * rund 160px.
  *
- * Ab 640px Kopfbreite passt beides nebeneinander, und dort bleibt die alte
- * Gestalt: die Werkzeuge stehen oben rechts auf Hoehe des Datums und ueberspannen
- * die Zeilen des Grusses, statt der Datumszeile ihre 40px Hoehe aufzuzwingen.
- * Der Desktop-Kopf wird dadurch nicht hoeher, sondern um den Stand-Anker
- * niedriger (67 → 63px). */
+ * Ab 640px Kopfbreite passt beides nebeneinander: die Werkzeuge stehen oben
+ * rechts auf Hoehe des Datums und ueberspannen die Zeilen des Grusses, statt
+ * der Datumszeile ihre 40px Hoehe aufzuzwingen. */
 /* DIE WETTERZEILE STEHT MOBIL NEBEN DEN WERKZEUGEN (R23, Critique G1 P2).
  * Die Knoepfe sind am Finger 48px hoch, das Datum daneben 16px: die erste
  * Zeile war 32px leerer Streifen, und die Wetterzeile kostete unter dem Gruss
@@ -299,6 +295,13 @@
   color: var(--color-text-primary);
   border-color: color-mix(in srgb, var(--active-module-accent, var(--color-accent)) var(--tint-hint), var(--color-border));
   animation: dashboard-icon-hint 1.6s var(--ease-out) 3;
+}
+
+/* Under the pointer the edge is the one of every secondary button (`.btn--secondary:hover`, layout/buttons.css). */
+@media (hover: hover) {
+  .dashboard-icon-btn--hint:hover {
+    border-color: revert-layer;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

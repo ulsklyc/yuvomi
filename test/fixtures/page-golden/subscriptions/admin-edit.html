@@ -1170,6 +1170,9 @@
                   <option value="KRW">
                     KRW
                   </option>
+                  <option value="KYD">
+                    KYD
+                  </option>
                   <option value="KZT">
                     KZT
                   </option>
@@ -1307,11 +1310,73 @@
               </yuvomi-datepicker>
             </div>
           </div>
+          <div class="form-switch">
+            <label class="toggle-row toggle-row--switch">
+              <span class="toggle-row__label">
+                Aktiv
+              </span>
+              <span class="toggle">
+                <input :checked aria-describedby="subscription-enabled-hint" id="subscription-enabled" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+              </span>
+            </label>
+            <p class="form-hint form-switch__hint" id="subscription-enabled-hint">
+              Zählt in den Monatskosten und in der Prognose. Ausschalten pausiert es.
+            </p>
+          </div>
+          <div class="form-switch">
+            <label class="toggle-row toggle-row--switch">
+              <span class="toggle-row__label">
+                Als Ausgabe buchen
+              </span>
+              <span class="toggle">
+                <input :checked aria-describedby="subscription-book-expense-hint" id="subscription-book-expense" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+              </span>
+            </label>
+            <p class="form-hint form-switch__hint" id="subscription-book-expense-hint">
+              Jede Zahlung steht als Ausgabe im Budget.
+            </p>
+          </div>
+          <div id="subscription-booking-fields">
+            <div class="form-switch">
+              <label class="toggle-row toggle-row--switch">
+                <span class="toggle-row__label">
+                  Frühere Zahlungen nachtragen
+                </span>
+                <span class="toggle">
+                  <input aria-describedby="subscription-add-history-hint" id="subscription-add-history" role="switch" type="checkbox">
+                  <span aria-hidden="true" class="toggle__track">
+                  </span>
+                </span>
+              </label>
+              <p class="form-hint form-switch__hint" id="subscription-add-history-hint">
+                Nach dem Speichern wählst du einen Zeitraum und prüfst jede Zahlung, bevor sie eingetragen wird.
+              </p>
+            </div>
+          </div>
         </section>
         <section class="subscription-form__section">
           <h3 class="subscription-form__title">
             Verlängerung und Erinnerungen
           </h3>
+          <div class="form-switch">
+            <label class="toggle-row toggle-row--switch">
+              <span class="toggle-row__label">
+                Verlängert sich automatisch
+              </span>
+              <span class="toggle">
+                <input aria-describedby="subscription-auto-renew-hint" id="subscription-auto-renew" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+              </span>
+            </label>
+            <p class="form-hint form-switch__hint" id="subscription-auto-renew-hint">
+              Jede Zahlung wird an ihrem Fälligkeitstag gebucht.
+            </p>
+          </div>
           <label class="toggle-row toggle-row--switch">
             <span class="toggle-row__label">
               Zahlungserinnerung
@@ -1540,21 +1605,6 @@
                 </label>
                 <textarea :value="golden.sub.stream.notes" class="form-input" id="subscription-notes" rows="3">
                 </textarea>
-              </div>
-              <div class="form-switch">
-                <label class="toggle-row toggle-row--switch">
-                  <span class="toggle-row__label">
-                    Ins Budget aufnehmen
-                  </span>
-                  <span class="toggle">
-                    <input :checked aria-describedby="subscription-enabled-hint" id="subscription-enabled" role="switch" type="checkbox">
-                    <span aria-hidden="true" class="toggle__track">
-                    </span>
-                  </span>
-                </label>
-                <p class="form-hint form-switch__hint" id="subscription-enabled-hint">
-                  Aktive Abonnements werden in den Budgetausgaben berücksichtigt.
-                </p>
               </div>
             </section>
           </div>

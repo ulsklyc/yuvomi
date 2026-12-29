@@ -9,7 +9,9 @@ import { html } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { btnLoading, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
@@ -79,11 +81,14 @@ export function openPickupModal(pickup: WastePickup | null = null) {
       panel.querySelector('#wpm-save')!.addEventListener('click', async () => {
         const typeSelect = panel.querySelector<HTMLSelectElement>('#wpm-type')!;
         if (!typeSelect.value) { typeSelect.focus(); return; }
+        const dateField = panel.querySelector<HTMLInputElement>('#wpm-date')!;
+        if (reportFieldErrors([!dateField.value && [dateField, t('waste.errorDateRequired')]])) return;
         const body = {
           type_id: Number(typeSelect.value),
-          date: panel.querySelector<HTMLInputElement>('#wpm-date')!.value,
+          date: dateField.value,
           note: panel.querySelector<HTMLInputElement>('#wpm-note')!.value.trim() || null,
         };
+        const stopLoading = btnLoading(panel.querySelector<HTMLButtonElement>('#wpm-save')!);
         const modalContext = captureModalContext();
         try {
           if (isEdit) await api.put(`/waste/pickups/${pickup!.id}`, body);
@@ -95,6 +100,7 @@ export function openPickupModal(pickup: WastePickup | null = null) {
             ? t('waste.pickupSavedNamed', { name: typeById(body.type_id)!.name })
             : t('waste.pickupSavedToast'), 'success');
         } catch (err) {
+          stopLoading();
           if (await keepDialogForMissingType(err, typeSelect, ownTypeId)) return;
           reportError(err);
         }

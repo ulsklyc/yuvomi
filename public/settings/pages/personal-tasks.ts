@@ -10,6 +10,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
+import { moduleAccess } from '/permissions.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
 type ReminderList = {
@@ -35,18 +36,23 @@ type ReminderTargetOption = {
  * `modules-calendar` (Critique 2026-07-27), und dort kamen fünf von sechs
  * Familienmitgliedern nie an ihre eigenen Vorgaben.
  *
- * DREI ZUSTÄNDE (#1516). Der Abschnitt hält genau eine Einstellung, und die
- * gibt es erst, wenn ein Admin eine Erinnerungsliste für Aufgaben freigibt.
- * Ausblenden kann die Registry ihn nicht: ihre Sichtbarkeit ist die Rolle,
- * synchron, und aus ihr bauen Router, Suche und Befehlspalette ihre Ziele -
- * ein Zustand, der erst per Anfrage feststeht, hätte dort keinen Platz, und
- * für Mitglieder verschwände mit dem Abschnitt das ganze Aufgabenblatt samt
- * Lesezeichen `/settings/personal/tasks`. Also steht er immer da und sagt,
- * woran es liegt:
+ * VIER ZUSTÄNDE (#1516, #3434). Der Abschnitt hält genau eine Einstellung,
+ * und die gibt es erst, wenn ein Admin eine Erinnerungsliste für Aufgaben
+ * freigibt. Ausblenden kann die Registry ihn nicht: ihre Sichtbarkeit ist
+ * die Rolle, synchron, und aus ihr bauen Router, Suche und Befehlspalette
+ * ihre Ziele - ein Zustand, der erst per Anfrage feststeht, hätte dort
+ * keinen Platz, und für Mitglieder verschwände mit dem Abschnitt das ganze
+ * Aufgabenblatt samt Lesezeichen `/settings/personal/tasks`. Also steht er
+ * immer da und sagt, woran es liegt:
  *   - Listen da (oder ein gespeichertes Ziel): das Feld.
  *   - Antwort leer: der Leerzustand, und für den Admin der Weg zur Freigabe.
  *     Mitglieder bekommen keinen Link - der Abschnitt `sync-reminders` ist
  *     adminOnly, der Sprung endete oben im Blatt.
+ *   - Nur Leserecht: gar nichts von alledem, auch mit gespeichertem Ziel
+ *     nicht. Die Anfrage selbst entfaellt (403, kein Nutzen fuer wer keine
+ *     Aufgaben anlegt), und ohne sie waere der Leerzustand eine Behauptung,
+ *     die so nicht stimmen muss - Listen koennen freigegeben sein, sie
+ *     wurden nur nie abgefragt.
  *   - Anfrage gescheitert: ein Fehler mit Erneut-Knopf. Der Leerzustand wäre
  *     hier eine falsche Behauptung ("nichts freigegeben"), gerade neben einem
  *     gespeicherten Ziel.
@@ -248,14 +254,28 @@ function mountTargetError(container: HTMLElement, user: SettingsUser | null | un
 }
 
 export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
+  // GET /tasks/sync-targets 403s for anyone without write access (it carries
+  // each CalDAV account's URL - see the route's own comment) - a reader gets
+  // no default target to pick anyway, since they create no tasks. Asking
+  // only turned that into an unhelpful "couldn't load, retry" card (#3434).
+  //
+  // `undefined` (not `[]`) for a reader: `[]` is what write access sees when
+  // nothing is released, and renderPage then draws the empty-state hint -
+  // which for a reader can be a false claim, since lists may well be
+  // released, they just were never asked for. `undefined` is falsy like
+  // `null` so renderPage skips the field, but unlike `null` it does not
+  // read as "the request failed" and mount the retry card.
+  const canPickTarget = moduleAccess('tasks') === 'write';
   const [preferences, lists] = await Promise.all([
     getPreferences(),
-    api.get('/tasks/sync-targets')
-      .then((res) => res.data?.caldav || [])
-      .catch((error) => {
-        console.error('[Settings] Reminder lists for tasks failed to load:', error);
-        return null;
-      }),
+    canPickTarget
+      ? api.get('/tasks/sync-targets')
+        .then((res) => res.data?.caldav || [])
+        .catch((error) => {
+          console.error('[Settings] Reminder lists for tasks failed to load:', error);
+          return null;
+        })
+      : Promise.resolve(undefined),
   ]);
   renderPage(container, preferences, lists, user);
   if (lists === null) mountTargetError(container, user);

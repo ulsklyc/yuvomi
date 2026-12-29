@@ -3,7 +3,7 @@
    Zweck: Bell-Badge in der Navigation, Reminder-Toast-Styling
    -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 /* Bell-Badge: Rote Zahl über dem Bell-Icon */
 .nav-item--reminder {
@@ -37,21 +37,11 @@
   padding-right: var(--space-2, 8px);
 }
 
-/* HIER STAND `.toast__reminder-icon`, und es steht mit Absicht nichts mehr an
- * seiner Stelle: das Herkunfts-Siegel der Meldung braucht keine eigene Regel.
- * Form, Groesse, Material und Tinte kommen vollstaendig vom geteilten
- * .module-seal-Baustein (layout.css); den Ton pro Meldung setzt reminders.js
- * inline aus der Herkunft der Zeile. Hier stand „samt seiner --vivid-Variante":
- * die brauchte der Toast als einzige umgekehrte Flaeche der App, seit dem
- * 2026-08-17 steht ihr Vollton aber in der Basisregel und die Variante ist
- * gestrichen.
- *
- * DIE VORIGE FASSUNG WAR EINE GLOCKE IN --module-reminders, in jeder Meldung
- * dieselbe: sie sagte, DASS etwas faellig ist, nie WORAUS. Und sie war
- * unlesbar - der Erinnerungs-Violett lag auf dem Toast-Grund bei 1,84:1 und
- * damit unter der 3:1 der Grafikschwelle, in beiden Themes, weil der Toast
- * damals in beiden die Umkehrung der Seite war (seit R16 ist er in beiden
- * dunkel, `--toast-bg`). */
+/* Das Herkunfts-Siegel der Meldung braucht hier keine eigene Regel: Form,
+ * Groesse, Material und Tinte kommen vollstaendig vom geteilten
+ * .module-seal-Baustein (layout.css); den Ton pro Meldung setzt reminders
+ * inline aus der Herkunft der Zeile. Das Siegel sagt, WORAUS etwas faellig ist,
+ * nicht nur, DASS. */
 
 .toast__reminder-text {
   display: flex;
@@ -150,12 +140,9 @@ button.toast__reminder-text:focus-visible {
   margin-bottom: var(--space-3);
 }
 
-/* Die gesperrten Felder dieses Abschnitts traegt seit 2026-10-08 die
-   allgemeine Regel `.input:disabled, .form-input:disabled` (layout.css, an
-   der Feldhaut). Hier stand `opacity: 0.6`, absichtlich auf den Abschnitt
-   begrenzt, weil ein Bild fuer die ganze App "eine eigene Entscheidung" war -
-   sie ist gefallen, und eine zweite Regel hier waere ein zweites Aussehen
-   fuer denselben Zustand. */
+/* Die gesperrten Felder dieses Abschnitts traegt die allgemeine Regel
+   `.input:disabled, .form-input:disabled` (layout.css, an der Feldhaut); eine
+   zweite Regel hier waere ein zweites Aussehen fuer denselben Zustand. */
 
 .reminder-fields {
   display: flex;
@@ -177,4 +164,4 @@ button.toast__reminder-text:focus-visible {
 .reminder-custom {
   margin-top: var(--space-3);
 }
-} /* @layer legacy */
+} /* @layer components */

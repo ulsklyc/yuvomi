@@ -379,8 +379,9 @@ export function selectMetricTiles(data: MetricsData, currency: string, shown = n
     .slice(0, METRIC_TILE_COUNT);
 
   // Weniger als zwei Kacheln sind keine Kachelreihe, sondern eine einsame
-  // Karte - dann traegt das Modul-Widget die Zahl besser.
-  return tiles.length < 2 ? [] : tiles;
+  // Karte - dann traegt das Modul-Widget die Zahl besser. Die geteilten
+  // Ausgaben haben keines: ihre offene Forderung steht auch allein.
+  return tiles.length > 1 || tiles[0]?.id === 'split-expenses' ? tiles : [];
 }
 
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,

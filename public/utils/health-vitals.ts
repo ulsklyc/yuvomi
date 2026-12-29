@@ -25,7 +25,9 @@ import {
 
 export { convertVitalValue };
 
-type VitalChannelKey = 'value_num' | 'value_num2' | 'value_num3';
+/** Die drei Zahlenkanaele einer Messung (health_vitals.value_num...). */
+export type VitalChannelKey = 'value_num' | 'value_num2' | 'value_num3';
+type VitalChannelValues = Record<VitalChannelKey, number | null>;
 
 type VitalValue = number | string | null | undefined;
 
@@ -109,6 +111,14 @@ interface VitalSeriesOptions {
   anchor?: string | null;
   weekStartsOn?: number;
   today?: string;
+  /** Readings per type and unit over the whole history, where `rows` holds only a part of it. */
+  unitCounts?: VitalUnitCount[] | null;
+}
+
+export interface VitalUnitCount {
+  type: string;
+  unit: string | null;
+  count: number;
 }
 
 interface VitalAccumulator {
@@ -119,27 +129,43 @@ interface VitalAccumulator {
   max: Record<VitalChannelKey, number | null>;
 }
 
-interface VitalSeriesPoint {
+/** Ein Bucket der Serie: Mittelwert je Kanal, dazu kleinster und groesster
+ *  Wert. Ohne Messung sind alle Werte `null`. Einen `index` traegt er nicht. */
+export interface VitalSeriesPoint extends VitalChannelValues {
   key: string;
   date: string;
   count: number;
-  value_num: number | null;
-  value_num2: number | null;
-  value_num3: number | null;
-  min: Record<VitalChannelKey, number | null>;
-  max: Record<VitalChannelKey, number | null>;
+  min: VitalChannelValues;
+  max: VitalChannelValues;
 }
 
-interface VitalSeriesReading {
+/** Eine einzelne Messung des Fensters; `index` ist ihr Bucket. */
+interface VitalSeriesReading extends VitalChannelValues {
   id?: number | null;
   index: number;
   date: string;
   minutes: number;
   measured_at?: string | null;
   note?: string | null;
-  value_num?: number | null;
-  value_num2?: number | null;
-  value_num3?: number | null;
+}
+
+/** Die Serie einer Messart, wie `computeVitalSeries` sie liefert. `latest` und
+ *  `previous` reichen die Zeile mit all ihren Feldern zurueck, deshalb ist der
+ *  Zeilentyp ein Parameter. */
+export interface VitalSeries<R extends VitalRowLike = VitalRowLike> {
+  type: string;
+  range: string;
+  from: string;
+  to: string;
+  gran: string;
+  channels: string[];
+  unit: string | null;
+  points: VitalSeriesPoint[];
+  readings: VitalSeriesReading[];
+  hasData: boolean;
+  latest: R | null;
+  previous: R | null;
+  deltas: VitalChannelValues;
 }
 
 // --------------------------------------------------------
@@ -470,13 +496,13 @@ const CHANNEL_KEYS: readonly VitalChannelKey[] = ['value_num', 'value_num2', 'va
  * waehlbaren (`metric.units`), bei Gleichstand die erste der Liste; kommt
  * keine vor (nur Gramm per API), die erste waehlbare.
  */
-function vitalDisplayUnit(metric: VitalMetricDef | null, rows: VitalRowLike[]): string | null {
+function vitalDisplayUnit(metric: VitalMetricDef | null, rows: Array<VitalRowLike & { count?: number }>): string | null {
   const units = metric?.units ?? [];
   if (units.length < 2) return units[0] ?? null;
   const counts = new Map<string, number>(units.map((u): [string, number] => [u.toLowerCase(), 0]));
   for (const row of rows) {
     const key = row.unit == null ? '' : String(row.unit).trim().toLowerCase();
-    if (counts.has(key)) counts.set(key, counts.get(key)! + 1);
+    if (counts.has(key)) counts.set(key, counts.get(key)! + (row.count ?? 1));
   }
   let best = units[0];
   for (const u of units) if (counts.get(u.toLowerCase())! > counts.get(best.toLowerCase())!) best = u;
@@ -484,7 +510,7 @@ function vitalDisplayUnit(metric: VitalMetricDef | null, rows: VitalRowLike[]): 
 }
 
 /** Kopie einer Zeile in der Anzeige-Einheit; ohne Umrechnung die Zeile selbst. */
-function toDisplayUnit(row: VitalRowLike, type: string, unit: string | null): VitalRowLike {
+function toDisplayUnit<R extends VitalRowLike>(row: R, type: string, unit: string | null): R {
   if (!unit || !isConvertibleVitalUnit(type, row.unit) || !isConvertibleVitalUnit(type, unit)) return row;
   const out = { ...row, unit };
   for (const key of CHANNEL_KEYS) {
@@ -687,14 +713,14 @@ export function buildVitalBuckets(range: string, anchorKey?: string | null, week
  * @param opts.weekStartsOn
  * @returns
  */
-export function computeVitalSeries(rows: VitalRowLike[] | null | undefined, opts: VitalSeriesOptions = {} as VitalSeriesOptions) {
-  const { type, range = 'month', anchor, weekStartsOn = 1, today } = opts;
+export function computeVitalSeries<R extends VitalRowLike = VitalRowLike>(rows: readonly R[] | null | undefined, opts: VitalSeriesOptions = {} as VitalSeriesOptions): VitalSeries<R> {
+  const { type, range = 'month', anchor, weekStartsOn = 1, today, unitCounts } = opts;
   const metric = vitalMetric(type);
   const channels = metric ? metric.channels : ['value_num'];
 
-  const ownRows = (Array.isArray(rows) ? rows : []).filter((r) => r && r.type === type) as VitalRowLike[];
+  const ownRows = (Array.isArray(rows) ? rows : []).filter((r) => r && r.type === type);
   // #2328: vor Delta, Mittelwert und Achse alles in eine Einheit.
-  const unit = vitalDisplayUnit(metric, ownRows);
+  const unit = vitalDisplayUnit(metric, unitCounts ? unitCounts.filter((c) => c.type === type) : ownRows);
   const typeRows = ownRows.map((r) => toDisplayUnit(r, type, unit));
 
   // Kennzahlen: letzter + vorletzter Wert über ALLE Messungen dieses Typs,
@@ -742,7 +768,7 @@ export function computeVitalSeries(rows: VitalRowLike[] | null | undefined, opts
     const i = index.get(bucketKey);
     if (i === undefined) continue;
     acc[i].count += 1;
-    const reading: VitalSeriesReading = { id: row.id, index: i, date: dk, minutes: minutesOf(row.measured_at), measured_at: row.measured_at, note: row.note ?? null };
+    const reading: VitalSeriesReading = { id: row.id, index: i, date: dk, minutes: minutesOf(row.measured_at), measured_at: row.measured_at, note: row.note ?? null, value_num: null, value_num2: null, value_num3: null };
     for (const key of CHANNEL_KEYS) {
       const val = toFiniteOrNull(row[key]);
       reading[key] = val;

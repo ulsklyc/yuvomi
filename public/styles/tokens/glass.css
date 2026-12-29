@@ -1,5 +1,5 @@
 /* Part of tokens.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer tokens {
 :root {
   /* --------------------------------------------------------
    * 16. Glass-Design-System (Liquid Glass Layer)
@@ -18,35 +18,31 @@
 
   /* a) Glass-Hintergründe
    *
-   * DAS HELLE GLAS TRAEGT DEN TON SEINER BUEHNE (R18, 2026-10-07). Hier stand
-   * `rgba(250, 250, 252, ...)` - Apples kuehles Systemweiss, ein Rest der
-   * Rampe, die 2026-08-10 warm zurueckgeholt wurde (Abschnitt 1). Auf der
-   * warmen Buehne rgb(245,243,237) las sich jede Glasflaeche als blaeulicher
-   * Fremdkoerper. Der neue Ton ist --neutral-50 (#FBFAF7 = 251,250,247), die
-   * hellste Stufe derselben Rampe; Dark war schon warm (45,42,39) und bleibt.
+   * DAS HELLE GLAS TRAEGT DEN TON SEINER BUEHNE (R18, 2026-10-07): --neutral-50
+   * (#FBFAF7 = 251,250,247), die hellste Stufe der warmen Rampe (Abschnitt 1).
+   * Kuehles Systemweiss laese sich auf der Buehne rgb(245,243,237) als
+   * blaeulicher Fremdkoerper. Dark ist ebenso warm (45,42,39).
    *
-   * DIE LUMINANZ IST GEHALTEN: L 0,9572 -> 0,9560. Damit verschiebt sich jeder
-   * Text-auf-Glas-Kontrast um hoechstens 0,02. Nachgerechnet (sRGB, deckend
-   * gemischt, OHNE den Blur, der fremde Tinte unter dem Glas zusaetzlich
-   * mittelt - die Zahlen sind also die untere Grenze):
+   * Nachgerechnet (sRGB, deckend gemischt, OHNE den Blur, der fremde Tinte
+   * unter dem Glas zusaetzlich mittelt - die Zahlen sind also die untere
+   * Grenze):
    *
    *   Seitenleiste (0.86 ueber der Buehne -> 250,249,246)
-   *     Zeilenlabel   --color-text-secondary    5,88:1   (vorher 5,89)
-   *     Gruppenlabel  --color-text-tertiary     5,35:1   (5,35)
-   *     Kontoname     --color-text-primary     16,33:1   (16,35)
-   *     aktives Label (70 % Akzent in Tinte) auf der Pille   6,93:1   (6,94)
+   *     Zeilenlabel   --color-text-secondary    5,88:1
+   *     Gruppenlabel  --color-text-tertiary     5,35:1
+   *     Kontoname     --color-text-primary     16,33:1
+   *     aktives Label (70 % Akzent in Tinte) auf der Pille   6,93:1
    *   Seitenleiste ueber Inhalt (Overlay-Zustand, weisse Karte darunter)
    *     Zeilenlabel 5,97:1, Gruppenlabel 5,43:1
    *   Tab-Kapsel (0.66): Label --color-text-primary ueber Buehne 16,14:1,
-   *     ueber einer Tintenzeile 7,77:1, ueber mittelgrauem Foto 11,21:1 (je
-   *     -0,01 gegen vorher); die Messung am gerenderten Pixel in a1) gilt
-   *     weiter, sie liegt wegen des Blurs darueber.
-   *   Dialogkopf: traegt kein Glas mehr (layout.css, `.modal-panel__header`),
+   *     ueber einer Tintenzeile 7,77:1, ueber mittelgrauem Foto 11,21:1; die
+   *     Messung am gerenderten Pixel in a1) liegt wegen des Blurs darueber.
+   *   Dialogkopf: traegt kein Glas (layout.css, `.modal-panel__header`),
    *     der Titel steht auf --color-surface, 17,3:1.
    *
    * Die Rechnung laeuft in test:material mit (aus diesen Tokens, nicht aus
-   * einer Kopie der Zahlen): wer einen Glaswert oder eine Tinte anfasst,
-   * sieht dort, was unter 4,5:1 faellt. */
+   * einer Kopie der Zahlen): wer einen Glaswert oder eine Tinte anfasst, sieht
+   * dort, was unter 4,5:1 faellt. */
   --_glass-bg-elevated: rgba(251, 250, 247, 0.86);
   --glass-bg-elevated:  var(--_glass-bg-elevated);
   /* a1) Die schwebende Tab-Bar-Kapsel: duenneres Glas als die uebrigen
@@ -233,11 +229,6 @@
   --radius-glass-card:   26px;
   --radius-glass-inner:  18px;
   --radius-glass-chip:   var(--radius-full);
-  /* --radius-glass-button ist mit Runde 3 entfallen: die Kapsel ist jetzt die
-   * Form JEDES Buttons und steht als --radius-full in der .btn-Basisregel
-   * (layout.css). Ein eigener Token dafuer legte nahe, es gaebe daneben noch
-   * eine zweite, nicht-glaeserne Buttonform - genau die Spaltung, die der
-   * Finish-Review als Befund fuehrte. */
 
   /* g) Glass-Übergänge */
   --ease-glass:       cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -253,7 +244,7 @@
    * 300ms, Mehr-Blatt Vollhub in 250ms, Suche Vollhub. Der Eintritt federt,
    * der Austritt ist kuerzer und ohne Ueberschwinger. Die Feder vertraegt nur
    * den kurzen Hub (`--sheet-lift`): ueber einen Vollhub wirft sie das Blatt
-   * sichtbar ueber seine Ruhelage (gemessen 28,5px bei 40 %, test:motion).
+   * sichtbar ueber seine Ruhelage (gemessen 28,5px bei 40 %, test:motion-computed).
    *
    * DIE BLATTFEDER (#1802): wo der Browser `linear()` kennt, ist sie eine
    * kritisch gedaempfte Feder (unten im @supports-Rahmen) - kein
@@ -276,16 +267,9 @@
    * seinen Abstand ueber der Leiste selbst (layout.css). */
   --sheet-rise: calc(100% + max(var(--space-3), env(safe-area-inset-bottom)));
 
-  /* h) Liquid Glass - Saettigung.
-   *    Hier standen bis R18 (2026-10-07) drei Werte fuer einen Backdrop, den
-   *    die opake Inhaltsflaeche vollstaendig verdeckte (Blob-Deckung und zwei
-   *    Verlaufsstaerken der Shell). Sie sind mit ihm gestrichen. */
+  /* h) Liquid Glass - Saettigung. */
   --lg-glass-saturate: 200%;    /* Backdrop-Sättigung erhöhter Glass-Flächen */
   --lg-capsule-saturate: 220%;  /* Tab-Bar-Kapsel: duenneres Glas, sattere Durchsicht (a1) */
-  /* --lg-specular (0.22, die Staerke EINES freien Highlights) ist mit R18
-   * entfallen: sein letzter Leser, die Seitenleiste, nimmt als schwebende
-   * Tafel `--glass-inset-elevated` wie Dialog und Blatt. Es gibt damit nur
-   * noch eine Schreibweise fuer einen Specular: die Inset-Tokens (d2). */
 
   /* i) Maskenstopp — voll deckend. KEIN FARBWERT.
    *
@@ -378,12 +362,10 @@
      * kleiner. Ohne Bottom-Nav fallen Scrollport- und Viewport-Unterkante
      * zusammen — der Offset ist der Gap selbst.
      *
-     * HIER BLEIBT DIE ZONE. Sie ist auf dem Telefon entfallen, weil der FAB
-     * dort in der Nav-Zeile sitzt und ueber Chrome steht; auf dem Desktop
-     * schwebt er weiter ueber dem Inhalt, und die Ueberlappung aus #634 waere
-     * ohne Zone zurueck. Der Preis ist hier auch ein anderer: 96px am Fuss
-     * eines 800er-Fensters sind 12 %, nicht 21 % - und die Content-Spalte
-     * laesst rechts ohnehin Rand. */
+     * HIER GILT DIE ZONE: auf dem Desktop schwebt der FAB ueber dem Inhalt
+     * (#634), auf dem Telefon sitzt er in der Nav-Zeile ueber Chrome und
+     * braucht keine. 96px am Fuss eines 800er-Fensters sind 12 %, und die
+     * Content-Spalte laesst rechts ohnehin Rand. */
     --fab-size: var(--target-lg);
     --fab-gap: var(--space-8);
     --fab-offset-bottom: var(--fab-gap);
@@ -435,23 +417,15 @@
 /* ================================================================
  * Kompakte Höhe — die zweite Achse der Größenklasse (§11c)
  *
- * DER FAB KOSTET HIER NICHTS MEHR, UND ZWAR NICHT ERST SEIT DER KOMPAKTEN
- * HÖHE. Bis 2026-08-10 stand an dieser Stelle die Rechnung, wie weit
- * --fab-safe-zone in einem flachen Viewport fallen darf (von 92 auf 60px), und
- * die Warnung, dass 0 am Scroll-Ende `.pantry-stepper__btn` und
- * `.contact-more-menu` unerreichbar macht. Beides ist erledigt, seit der Knopf
- * in der Nav-Kapsel sitzt: er steht über Chrome, die Zone ist überall dort 0,
- * wo die Leiste existiert, und dieser Block muss dafür nichts mehr tun.
+ * DER FAB KOSTET HIER NICHTS: er sitzt in der Nav-Kapsel, steht also über
+ * Chrome, und die Zone ist überall dort 0, wo die Leiste existiert. Er bleibt
+ * auch beim Scrollen stehen (#634): ein einziges Abwärts-Delta ohne Nutzergeste
+ * machte die Primäraktion des Moduls sonst unerreichbar.
  *
- * DER FAB SELBST BLEIBT UNANGETASTET. Naheliegend wäre gewesen, ihn beim
- * Scrollen wegfahren zu lassen — genau das war `.page-fab--retracted`, und es
- * ist bei #634 mit Begründung entfallen: ein einziges Abwärts-Delta ohne
- * Nutzergeste machte die Primäraktion des Moduls unerreichbar.
- *
- * Was hier bleibt, ist die Kopf-Regel: bei 400px Höhe fällt der Kopf auf seine
- * Bar-Zeile (162 → 71px) und die Filterreihe in ihre Icon-Form (110 → 54px),
- * also dort, wo tatsächlich Chrome steht. Die Werte dafür stehen in
- * layout.css; hier steht nur noch, dass der FAB nichts mehr beizutragen hat.
+ * In flachen Viewports gibt nur der Kopf nach: bei 400px Höhe fällt er auf
+ * seine Bar-Zeile (162 → 71px) und die Filterreihe in ihre Icon-Form (110 →
+ * 54px), also dort, wo tatsächlich Chrome steht. Die Werte dafür stehen in
+ * layout.css.
  * ================================================================ */
 
 /* ================================================================

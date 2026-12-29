@@ -64,6 +64,8 @@ type PaletteItem = {
   module?: string;
   icon?: string;
   context?: string;
+  /** Another word for the target ("Stundenplan"): it finds the row, and the row then shows it. */
+  alias?: string;
   verb?: string;
   create?: boolean;
   prefillTitle?: string;
@@ -329,13 +331,22 @@ export function paletteMatchesPlace(query: string, label: string | null | undefi
   return tokens.every((tok) => words.some((word) => word.startsWith(tok)));
 }
 
+/** The rows found by their name, or by their other word - which then stands beside the name as the reason. */
+function hitsByName(query: string, items: PaletteItem[]): PaletteItem[] {
+  return items.flatMap((item) => {
+    if (paletteMatchesPlace(query, item.label)) return [item];
+    if (!item.alias || !paletteMatchesPlace(query, item.alias)) return [];
+    return [{ ...item, context: [item.context, item.alias].filter(Boolean).join(' · ') }];
+  });
+}
+
 export function paletteCommands(query: string, { places = [], settings = [], actions = [], commands = [], cap = 6 }: PaletteCommandsInput = {}): { places: PaletteItem[]; actions: PaletteItem[] } {
   if (!paletteTokens(query).length) return { places: [], actions: [] };
-  const hitPlaces = [...places, ...commands].filter((p) => paletteMatchesPlace(query, p.label)).sort(byRank(query));
+  const hitPlaces = hitsByName(query, [...places, ...commands]).sort(byRank(query));
   // Nur Einstellungen, deren NAME passt: die Einstellungssuche trifft auch
   // Beschreibungen, und ein Treffer ohne sichtbaren Grund ("sch" -> "Budget")
   // ist genau das, was die Markierung abschaffen soll.
-  const hitSettings = settings.filter((s) => paletteMatchesPlace(query, s.label)).sort(byRank(query))
+  const hitSettings = hitsByName(query, settings).sort(byRank(query))
     .slice(0, Math.max(0, cap - hitPlaces.length));
   const hitActions = actions
     .filter((a) => paletteMatches(query, a.label, a.context) || matchesVerb(query, a.verb))

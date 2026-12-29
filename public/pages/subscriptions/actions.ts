@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { offerUndo, scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { dateText } from '/utils/date-format.ts';
@@ -32,7 +32,7 @@ export async function renewSubscription(subscription: Subscription) {
   if (isCompleted(subscription)) return;
   const owner = pageOwner();
   try {
-    const response = await api.post(`/budget/subscriptions/${subscription.id}/renew`, {});
+    const response = await api.post(`/budget/subscriptions/${subscription.id}/renew`, { due_date: subscription.next_payment_date });
     if (await reloadAfterSave(() => reload(undefined, { motion: true, owner }))) refocusAfterRender();
     const completed = response.data?.status === 'completed';
     const message = completed

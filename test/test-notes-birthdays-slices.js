@@ -226,3 +226,24 @@ test('notes: pins with the same update time stand newest id first, with and with
     db.prepare('DELETE FROM notes WHERE id IN (9001, 9002, 9003)').run();
   }
 });
+
+test('birthdays: the count for the navigation ends on the last day the browser counts itself (#868)', async () => {
+  // The browser recounts on the birthdays page. Another last day there, and the number jumps on the first visit.
+  const { BIRTHDAY_BADGE_DAYS } = await import('../public/utils/nav-badges.ts');
+  const count = () => birthdaysOverviewSlice(db, anna, WEDNESDAY).birthdaySoonCount;
+  const before = count();
+  /** @param {number} days @returns {string} the birth date of someone whose day is that far off */
+  const bornIn = (days) => {
+    const day = new Date(`${WEDNESDAY.today}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + days);
+    return `1980-${day.toISOString().slice(5, 10)}`;
+  };
+  try {
+    addBirthday('Last day', bornIn(BIRTHDAY_BADGE_DAYS));
+    assert.equal(count(), before + 1, 'the last day counts');
+    addBirthday('Day after', bornIn(BIRTHDAY_BADGE_DAYS + 1));
+    assert.equal(count(), before + 1, 'the day after it does not');
+  } finally {
+    db.prepare("DELETE FROM birthdays WHERE name IN ('Last day', 'Day after')").run();
+  }
+});

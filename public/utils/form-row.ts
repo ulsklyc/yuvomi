@@ -30,9 +30,8 @@
  * bleiben eigene Felder OHNE Zeilenraster (`.form-input`, Etikett darueber
  * oder als Platzhalter) - eine Notiz hat keinen "Wert rechts".
  *
- * ER BAUT AUF DER EINSTELLUNGSZEILE AUF, NICHT DANEBEN: `settingRowHtml()` und
- * `createSettingRow()` (settings/components.ts) rufen `formRowHtml()` bzw.
- * tragen dieselben Klassen; `.settings-setting-row` ist seither eine
+ * ER BAUT AUF DER EINSTELLUNGSZEILE AUF, NICHT DANEBEN: `settingRowTemplate()` und
+ * `createSettingRow()` (settings/components.ts) tragen dieselben Klassen; `.settings-setting-row` ist seither eine
  * `.form-row` mit den Massen ihres Blatts. Die Regeln der randlosen Auswahl
  * stehen EINMAL (layout.css, Abschnitt "Formularzeile").
  *
@@ -115,7 +114,7 @@ export function formRowsHtml(rows: string | string[], { className = '', attrs = 
  * @param [options.stacked]       Bedienelement UNTER dem Text (Segmente, Chip-Gruppen)
  * @param [options.wide]          breites Bedienelement (Datum mit Uhrzeit): stapelt schon unter 26rem
  * @param [options.field]         die Zeile ist die Fehlergruppe ihres Feldes (`.form-field`,
- *                                          components/modal.js `reportFieldError`) - Standard in Dialogen
+ *                                          components/form-feedback.ts `reportFieldError`) - Standard in Dialogen
  * @param [options.variant]        zweite Klassenfamilie NEBEN `form-row`, z. B.
  *                                          `settings-setting-row` (settings/components.ts)
  * @param [options.className]

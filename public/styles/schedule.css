@@ -188,6 +188,18 @@
   min-width: 0;
 }
 
+.schedule-day-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.schedule-day-group__head > .form-label {
+  min-width: 0;
+  margin-block-end: 0;
+}
+
 .schedule-day-rows {
   display: flex;
   flex-direction: column;
@@ -480,11 +492,6 @@
 
 .schedule-warnings p { margin: 0; }
 
-/* Hier stand `.schedule-override-actions`: zwei Textkapseln je Zeile, unter
- * 640px als eigene zweite Zeile. Seit R18 (2026-10-07) traegt jede Listenzeile
- * EINEN Mehr-Knopf (utils/row-action.ts, `rowMenuHtml`), der in der Zeile
- * bleibt - die Geometrie kommt aus `.row-actions` (layout.css). */
-
 .schedule-statistics,
 .schedule-stat-sections,
 .schedule-stat-card {
@@ -528,17 +535,15 @@
 
 /* DER ZEITRAUM WIRD SCHMAL ZUR AUSWAHL, NICHT ZUM SCROLLER (R9 M11).
  *
- * Hier stand `overflow-x: auto`: bei 390px war das Feld 324px breit, die drei
- * Segmente brauchten 387px, und "Eigener Zeitraum" endete bei x=418 hinter
- * dem Rand - eine Wahl, die man erst durch Wischen findet (A2 P2). Das Segment
- * umbrechen zu lassen hiesse zwei Zeilen fuer drei Worte. Unter der Breite,
- * die es braucht, steht deshalb das native Auswahlfeld mit denselben drei
- * Eintraegen (schedule.js, STATISTICS_RANGES).
+ * Die drei Segmente brauchen 387px. Wo das Feld schmaler ist, steht deshalb
+ * das native Auswahlfeld mit denselben drei Eintraegen (STATISTICS_RANGES): ein
+ * Scroller versteckte "Eigener Zeitraum" hinter dem Rand (A2 P2), ein
+ * umbrechendes Segment waeren zwei Zeilen fuer drei Worte.
  *
- * Der Container ist das Feld selbst, nicht das Fenster: ob drei Labels
- * passen, haengt an der Breite der Karte (und der Sprache), und dieselbe
- * Karte steht am Desktop in einer Spalte. Die Schwelle ist die gemessene
- * Segmentbreite in Deutsch plus Polster. */
+ * Der Container ist das Feld selbst, nicht das Fenster: ob drei Labels passen,
+ * haengt an der Breite der Karte (und der Sprache), und dieselbe Karte steht am
+ * Desktop in einer Spalte. Die Schwelle ist die gemessene Segmentbreite in
+ * Deutsch plus Polster. */
 .schedule-stat-range {
   container: schedule-stat-range / inline-size;
 }
@@ -707,9 +712,9 @@
   }
 }
 
-/* Desktop follows the shared full-width module shell.  The Schedule page
- * used to opt into the narrow reading measure and then split its only content
- * panel into two columns, leaving the right half of desktop screens empty. */
+/* Desktop follows the shared full-width module shell, not the narrow reading
+ * measure: a single content panel split into two columns inside it would leave
+ * the right half of desktop screens empty. */
 @container schedule-page (min-width: 720px) {
   .schedule-library--shifts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -852,6 +857,11 @@
 
 .schedule-overview__mode {
   flex: 0 0 auto;
+}
+
+/* Woche/Tag und die Personen: nur am Telefon ein eigener Kasten (unten). */
+.schedule-overview__tools {
+  display: contents;
 }
 
 /* Die Personenwahl zeigt, WER verglichen wird: die Gesichter der Gewaehlten
@@ -1184,7 +1194,7 @@
    * .form-field` und `.schedule-stat-filter-actions` bleiben als eigene Zeilen
    * stehen - seit `.schedule-stat-filters` selbst verschwindet, sind sie ohne
    * Wirkung, aber harmlos, und eine von ihnen war ohnehin schon ein gepruefter
-   * Guard (test-schedule.js). "Meine Einstellungen" stehen seit R14 im
+   * Guard (test-schedule-cascade.js). "Meine Einstellungen" stehen seit R14 im
    * Einstellungsblatt (settings/pages/personal-schedule.ts), das settings.css
    * laedt - hier gibt es sie nicht mehr zu verstecken. */
   .schedule-tabs,
@@ -1304,8 +1314,9 @@
 }
 
 /* MOBIL: EINE WERKZEUGZEILE UNTER DEN REITERN (R22 D6, seit R24 S7b im
- * Kopf). Zeitraum, Woche/Tag und die Personen teilen eine Zeile; der Wert
- * nimmt den Rest und kuerzt. Die Zeile ist die letzte des Kopfs: die Reiter
+ * Kopf). Zeitraum, Woche/Tag und die Personen teilen eine Zeile, solange der
+ * Zeitraum ganz hineinpasst; sonst steht er in einer eigenen darueber und
+ * wird nie gekuerzt (#4073, #4013). Die Zeile ist die letzte des Kopfs: die Reiter
  * stehen auf jedem Reiter an derselben Stelle, und eingeklappt geht nur der
  * Large Title (layout.css, `--period ... is-collapsed`). Die Selektorform ist
  * die der Regeln, die sie zuruecknimmt (layout.css, `--wrap` und
@@ -1319,6 +1330,7 @@
   .page-toolbar.schedule-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) > .page-toolbar__center.schedule-nav {
     order: 5;
     flex: 1 1 100%;
+    flex-wrap: wrap;
     min-width: 0;
     margin-inline: 0;
     gap: var(--space-1);
@@ -1330,20 +1342,29 @@
 
   .schedule-overview__stepper {
     position: relative;
-    flex: 1 1 0;
+    flex: 1 1 auto;
     gap: 0;
-    contain: inline-size;
   }
 
-  /* Mobil teilt sich der Zeitraum die Zeile mit Woche/Tag und der
-   * Personenwahl: in 16px kuerzte „26.10. - 01.11." auf „26.10. - 01...". Er
-   * bleibt hier in der Footnote-Groesse, halbfett wie breit. */
+  /* Bricht die Zeile, bleiben Woche/Tag und die Personen beieinander. */
+  .schedule-overview__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  /* In 16px kuerzte „26.10. - 01.11." neben Woche/Tag und Personen auf
+   * „26.10. - 01...". Er bleibt hier in der Footnote-Groesse, halbfett wie
+   * breit. Umgebrochen wird nur, was auch allein nicht in die Zeile passt.
+   * Die Mindestbreite ist das Mass von „26.10. - 01.11." (92px): der kuerzere
+   * einzelne Tag bricht dort, wo die Woche bricht, und der Kopf springt beim
+   * Wechsel nicht. */
   .schedule-overview__stepper > .schedule-overview__week-label {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 1 1 auto;
+    min-inline-size: 5.75rem;
     font-size: var(--text-sm);
+    white-space: normal;
+    text-wrap: balance;
   }
 
   .schedule-overview__stepper > .period-stepper__reset.is-current {

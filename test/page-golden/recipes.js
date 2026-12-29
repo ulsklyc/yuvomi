@@ -36,6 +36,8 @@
  * the meals seed's one series already has its meal of this week).
  */
 
+import { computeRecipeCookability } from '../../public/shared/recipe-cookability.ts';
+
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
 export const order = 19;
 
@@ -54,11 +56,13 @@ const PANE = '.recipe-detail--pane';
  * @param {string | null} quantity
  * @param {string} category
  * @param {{ id: number, name: string, batch: number } | null} [match]
+ * @param {'in_stock' | 'out_of_stock'} [stock] of the matched product
  */
-const ingredient = (id, recipeId, name, quantity, category, match = null) => ({
+const ingredient = (id, recipeId, name, quantity, category, match = null, stock = /** @type {'in_stock' | 'out_of_stock'} */ ('in_stock')) => ({
   id, recipe_id: recipeId, name, quantity, category, created_at: STAMP, updated_at: STAMP,
   pantry_product_id: match?.id ?? null, pantry_product_name: match?.name ?? null,
   pantry_item_id: match?.batch ?? null, pantry_item_name: match?.name ?? null,
+  pantry_stock_status: match ? stock : /** @type {'unknown'} */ ('unknown'),
 });
 
 /**
@@ -67,7 +71,8 @@ const ingredient = (id, recipeId, name, quantity, category, match = null) => ({
  * @param {Record<string, unknown>} fields
  */
 const recipe = (fields) => {
-  const { ingredients = [], ...own } = fields;
+  const { ingredients: given = [], ...own } = fields;
+  const ingredients = /** @type {ReturnType<typeof ingredient>[]} */ (given);
   const row = {
     id: 0, title: '', notes: null, recipe_url: null, created_by: 1, created_at: STAMP, updated_at: STAMP,
     meal_types: ['breakfast', 'lunch', 'dinner', 'snack'], provider_account_id: null, provider_recipe_id: null,
@@ -75,7 +80,8 @@ const recipe = (fields) => {
     creator_name: 'Admin', creator_color: '#DB2777', provider_account_name: null, provider_type: null,
     ...own,
   };
-  return { ...row, ingredients, has_own_image: false, source: row.provider_account_id ? row.provider_type : 'native' };
+  const source = row.provider_account_id ? row.provider_type : 'native';
+  return { ...row, ingredients, has_own_image: false, source, cookability: computeRecipeCookability(ingredients) };
 };
 
 /** The seed's pantry products (test/page-golden/pantry.js) and their first batch. */
@@ -98,7 +104,7 @@ const RICH = [['GET', '/api/v1/recipes', {
       provider_slug: 'golden-curry', servings: 4, provider_account_name: 'golden.mealie', provider_type: 'mealie',
       ingredients: [
         ingredient(31, 21, 'golden.ingredient.rice', '300 g', 'Sonstiges', RICE),
-        ingredient(32, 21, 'golden.ingredient.peas', '1', 'Tiefkühl', PEAS),
+        ingredient(32, 21, 'golden.ingredient.peas', '1', 'Tiefkühl', PEAS, 'out_of_stock'),
         ingredient(33, 21, 'golden.ingredient.coconut', '400 ml', 'Sonstiges'),
       ],
     }),
@@ -165,6 +171,8 @@ export const spec = {
       role: 'admin', stubs: RICH,
       actions: ['#recipes-source-filter .popover-menu__trigger', '[data-source-value="native"]'],
     },
+    // "Can cook" pressed with nothing cookable: the chip stays beside the empty result.
+    'admin-cookable': { role: 'admin', stubs: RICH, actions: ['[data-cookable-filter]'] },
     // Below the threshold a row opens the read sheet.
     'admin-mobile-detail': { role: 'admin', device: 'mobile', actions: [STEW] },
     // The page's own dialogs (plan E3).

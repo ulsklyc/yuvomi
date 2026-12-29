@@ -7,6 +7,7 @@ import { t, formatTime, timeSuffix, parseDateInput, parseTimeInput } from '/i18n
 import { dateText } from '/utils/date-format.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.ts';
+import { routineLeadLimitDays } from '/shared/routine.ts';
 import { resolveReminderPreset, remindAtFromPreset, parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { reminderAccess } from '../access.ts';
@@ -143,6 +144,24 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
         </div>
       </div>
     </div>`;
+}
+
+const LEAD_DAYS: [string, number][] = [['offset_1d', 1], ['offset_2d', 2], ['offset_1w', 7], ['offset_2w', 14]];
+
+/**
+ * A routine (#1713) offers only leads that can ring: "1 day before" on a daily
+ * one is over when its turn begins. A lead that is already chosen stays in the
+ * list, so nothing changes under the hand.
+ * @param rule  the rule of the routine, or null for any other task
+ */
+export function limitReminderLeads(panel: HTMLElement, rule: string | null) {
+  const limit = rule ? routineLeadLimitDays(rule) : Infinity;
+  const select = panel.querySelector<HTMLSelectElement>('#reminder-offset');
+  for (const [value, days] of LEAD_DAYS) {
+    const option = select?.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
+    // `disabled` next to `hidden`: the picker of iOS shows a hidden option.
+    if (option) option.hidden = option.disabled = days >= limit && select?.value !== value;
+  }
 }
 
 /**

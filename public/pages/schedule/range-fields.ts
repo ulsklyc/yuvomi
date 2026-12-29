@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 
 /* VON UND BIS EINES ZEITRAUMS (#1777).
  *

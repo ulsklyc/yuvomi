@@ -17,6 +17,11 @@ const reminderValue = { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 
 
 const birthdayInputProperties = {
   name: { type: 'string', minLength: 1, maxLength: MAX_TITLE },
+  kind: {
+    type: 'string',
+    enum: ['birthday', 'anniversary', 'memorial', 'other'],
+    description: 'Type of yearly day (#3789). Defaults to `birthday`. Non-birthday kinds count years when the year is known, send no congratulations, do not accept `name_day`, and may share a contact with a birthday or other yearly days.',
+  },
   // Kein `format: date`: mit `year_unknown` ersetzt der Handler das Jahr, bevor
   // er den Kalender prueft (ein 29.02. eines Gemeinjahres ist dann gueltig).
   birth_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The birth date `YYYY-MM-DD`. With `year_unknown` its year is a placeholder: the server stores 2000 (a leap year, so 29 February stays valid) whatever year is sent.' },
@@ -49,7 +54,14 @@ const birthdayInputProperties = {
       { type: 'null' },
       { type: 'string', maxLength: 0 },
     ],
-    description: 'Links the birthday to a contact of the household (Critique R22, D7), or null (or "") to unlink it. Linking needs read access to the `contacts` module as well (for API tokens `contacts:read`), otherwise 403. A contact can carry one birthday: one already linked elsewhere is refused with 409. Birthdays of household members cannot be linked. Linking does not copy or follow the contact\'s date. Omitted on update, the link stays; the value already stored is accepted unchanged.',
+    description: 'Links the birthday to a contact of the household (Critique R22, D7), or null (or "") to unlink it. Linking needs read access to the `contacts` module as well (for API tokens `contacts:read`), otherwise 403. A contact can carry one `birthday` (a second one is refused with 409), while non-birthday kinds may share a contact. Birthdays of household members cannot be linked or change kind. Linking does not copy or follow the contact\'s date. Omitted on update, the link stays; the value already stored is accepted unchanged.',
+  },
+  person_ids: {
+    anyOf: [
+      { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1 } },
+      { type: 'null' },
+    ],
+    description: 'Household member user IDs this birthday matters to (#2233). Filter, not visibility: every birthday stays visible to everyone, and an empty list means everyone. Also mirrored to the synced calendar event assignees (being named gives no right to change that event; saving it in the calendar passes its creator\'s reminder on to its assignees). Omitted on update, the stored selection stays; null or [] clears it. Already stored non-members stay valid.',
   },
 };
 

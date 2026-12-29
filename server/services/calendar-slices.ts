@@ -354,10 +354,10 @@ export function birthdaysSearchSlice(db: Database, _actor: SearchActor, query: T
   const limit = SEARCH_LIMIT;
   // Geburtstage: Haushaltsbesitz, Rechte-Modul `calendar` (siehe BUCKET_MODULE).
   return firstMatches(db.prepare(`
-      SELECT b.id, b.name AS title, b.birth_date, b.notes, b.year_unknown
+      SELECT b.id, b.name AS title, b.birth_date, b.notes, b.year_unknown, b.kind
       FROM birthdays b
       ORDER BY b.name COLLATE NOCASE ASC, b.id ASC
     `).all() as SearchRow[], matches, (b) => [b.title, b.notes], limit)
     // `year_unknown` (#2095): birth_date traegt dann das Platzhalterjahr.
-    .map((b) => withExcerpt({ ...pick(b, ['id', 'title', 'birth_date']), year_unknown: b.year_unknown === 1 }, q, [b.notes]));
+    .map((b) => withExcerpt({ ...pick(b, ['id', 'title', 'birth_date', 'kind']), year_unknown: b.year_unknown === 1 }, q, [b.notes]));
 }

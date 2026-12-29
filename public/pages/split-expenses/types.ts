@@ -89,6 +89,7 @@ interface ExpenseAttachment extends LinkedAttachment {
 /** An expense of a group (/groups/:id/expenses). */
 export interface SplitExpense {
   id: number;
+  group_id?: number;
   title: string;
   description?: string | null;
   amount: string;
@@ -100,6 +101,7 @@ export interface SplitExpense {
   split_method?: SplitMethod;
   splits?: ExpenseSplit[];
   budget_category?: string | null;
+  budget_subcategory?: string | null;
   attachments?: ExpenseAttachment[];
   converted_amount?: string | null;
   converted_currency?: string | null;
@@ -117,6 +119,8 @@ export interface SplitPrefill {
   currency?: string;
   date?: string | null;
   participantIds?: (number | string)[];
+  category?: string | null;
+  subcategory?: string | null;
 }
 
 /** The stored input of one person in a series. */
@@ -214,15 +218,34 @@ interface SplitBalances {
   budget_category_totals?: CategoryTotal[];
 }
 
+/** Linked Budget income summary attached to a settlement in the activity feed (#2593). */
+interface SettlementBudgetIncome {
+  id: number;
+  title: string;
+  amount: number;
+  currency: string;
+  date: string;
+  account_id: number | null;
+  owner_id: number | null;
+  category: string;
+  edited: boolean;
+  can_remove: boolean;
+}
+
 /** A payment in the activity. */
 export interface Settlement {
   id: number;
+  payer_id?: number;
+  payee_id?: number;
   payer_name?: string | null;
   payee_name?: string | null;
   amount: string;
   currency: string;
   reversed_at?: string | null;
   can_reverse?: boolean;
+  can_add_income?: boolean;
+  budget_income?: SettlementBudgetIncome | null;
+  budget_income_recorded?: boolean;
 }
 
 /** An entry of the group activity (/groups/:id/activity). */
@@ -292,6 +315,8 @@ export interface SplitPageState {
   query: string;
   category: string;
   budgetCategories: BudgetCategory[];
+  /** Subcategories of the budget, per category key (#2592). */
+  budgetSubcategories: Record<string, Array<{ key: string, name: string }>>;
   groupStatus: GroupStatus;
   user: SplitUser | null;
 }
@@ -303,6 +328,7 @@ export interface SplitModuleState {
   _pendingPrefill: SplitPrefill | null;
   _statusTablist: ReturnType<typeof wireTablist> | null;
   _onAddableChange: (() => void) | null;
+  _onBudgetEntriesChange: (() => void) | null;
   _groupPickerOpen: boolean;
   _groupSearch: ReturnType<typeof wirePageSearch> | null;
   _activityGeneration: number;
@@ -314,4 +340,5 @@ export interface SplitRenderOptions {
   user?: SplitUser | null;
   embedded?: boolean;
   onAddableChange?: (() => void) | null;
+  onBudgetEntriesChange?: (() => void) | null;
 }

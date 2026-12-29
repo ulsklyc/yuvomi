@@ -589,7 +589,7 @@ test('jeder Locale-Wert ist Text und nicht leer', () => {
 });
 
 // Kein Locale-Wert traegt HTML. Die Aufrufer setzen t() als Text (textContent,
-// esc() in settingRowHtml); ein Tag in der Uebersetzung steht dann woertlich da.
+// Bindung in settingRowTemplate); ein Tag in der Uebersetzung steht dann woertlich da.
 // Gefunden 25.10.2026: der Apple-Passworthinweis zeigte "<strong>appleid...</strong>"
 // in allen 27 Sprachen. Hervorhebung gehoert ins Markup des Aufrufers, nie in die Locale.
 test('kein Locale-Wert traegt ein HTML-Tag', () => {
@@ -1142,4 +1142,13 @@ test('getWeekStart/setWeekStart: haushaltsweiter Wochenstart fuer Komponenten (#
   assert.match(apply, /setWeekStart\(res\.data\.week_start\)/, 'der Router spiegelt week_start beim Start');
   const settings = withoutCommentsKeepingLines(readFileSync(new URL('../public/settings/pages/modules-calendar/events.ts', import.meta.url), 'utf8'));
   assert.match(settings, /savePreferences\(\{ week_start: value \}\);\s*setWeekStart\(value\);/, 'die Einstellung spiegelt nach dem Speichern');
+});
+
+test('the question before reactivating an account names passkeys in every locale (#3782)', () => {
+  for (const file of readdirSync(LOCALES_DIR).filter((name) => name.endsWith('.json'))) {
+    const words = JSON.parse(readFileSync(new URL(file, LOCALES_DIR), 'utf8'));
+    // The word as the passkey settings use it; inflected languages share its first letters.
+    const word = words.passkeys.title.replace(/^Mga /, '').slice(0, 4).toLowerCase();
+    assert.ok(words.settings.reactivateMemberConfirmDetail.toLowerCase().includes(word), `${file}: ${word}`);
+  }
 });
