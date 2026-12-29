@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "The request to the server failed.",
         "caldavSyncCalendarUnreadable": "One calendar or list could not be read. The rest of the account synced normally.",
         "caldavSyncNothingListed": "The server listed no calendars or lists, although some are selected. Nothing was synced.",
+        "caldavSyncOutboundFailed": "Reading the account worked, but the server refused to accept local changes. They stay local and are tried again next time.",
         "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
         "caldavErrorPasswordRequired": "A different server or username needs the password again.",
         "caldavErrorAccountGone": "This CalDAV account no longer exists.",

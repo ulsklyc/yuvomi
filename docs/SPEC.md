@@ -2337,6 +2337,26 @@ still waited for the server while the account got another address or sign-in wri
 `failedAccounts` names the account with `caldav_sync_failed`, so it does not read as a success. A paired display
 or a scoped token gets the status without these fields.
 
+**A refused send counts too, not only a refused read (#4080).** Before this, the outcome of a direction came
+only from `fetchFailureOf` (what was READ): a sign-in and every fetch could succeed while the server refused
+every PUT and DELETE Yuvomi sent, and the account still showed a clean run - the changes stayed queued and
+were retried, so nothing was lost, but nothing told the household either. Every writing phase of an account's
+run (deletions, updates, leftover-upload cleanup, new-event/-task/-item uploads, carried shopping moves) shares
+one `createRefusalStop()` (#1863); reading it once, after all of them ran, decides whether the SEND side failed:
+  - A refusal that hangs on the **whole account or server** - a network error, a timeout, 401, 429 or any
+    5xx (`isAccountWideRefusal`) - trips the stop and is reported as `caldav_sync_outbound_failed`, distinct
+    from `caldav_sync_calendar_unreadable`/`_nothing_listed` (nothing was read) and from `remote_auth_failed`
+    (the sign-in itself was refused): the text says changes could not be SENT.
+  - A refusal that hangs on **one entry** (400, 403, 409, 412, 413, 415, 422) never trips the stop and never
+    fails the account: the outbound queue already gives up on a permanent-looking rejection (400) or after five
+    attempts, without touching the rest of the account - the judgment call this fix makes, so that one event
+    the server will never accept does not leave the whole account in an error state forever. Retried instead:
+    everything else without a client-error status (409, 412, 423, a network error the positive list does not
+    recognise).
+  - A read failure (`fetchFailureOf`) takes priority when both happen: it names the more specific cause.
+Both `caldav-sync/run.js` (events) and `caldav-reminders-sync.js` (tasks and shopping, VTODO) apply the rule
+the same way, via `outboundFailureOf(stop)` in `caldav-outcome.js`.
+
 **UIDs of uploaded objects (`server/utils/own-uid.js`).** An entry created in Yuvomi goes up under
 `yuvomi-<kind>-<id>-<installation>@yuvomi.local`, with `<kind>` one of `task`, `item`, `event` and
 `<installation>` a random 16-hex identifier generated once and kept in `sync_config`

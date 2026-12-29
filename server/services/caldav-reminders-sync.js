@@ -9,7 +9,9 @@
  */
 
 import { createLogger } from '../logger.js';
-import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
+import {
+  NOTHING_LISTED, fetchFailureOf, outboundFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf,
+} from './caldav-outcome.js';
 const log = createLogger('CalDAV-Reminders');
 
 import { withTx } from '../db/tx.ts';
@@ -970,6 +972,11 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
   // unerreichbar - dieselbe Vorsicht wie beim Prune (#508).
   // Ein Stoppsignal für jede schreibende Phase aller Module dieses Kontos
   // (#1863, #2135): Löschen, Ändern, Aufräumen, Uploads und Mitnahmen.
+  // Eine Absage, die hier durchschlägt statt von processPendingDeletions/
+  // processPendingUpdates selbst aufgefangen zu werden, zählt gegen das Konto
+  // wie jeder andere unerwartete Fehler (#4080) - sonst bliebe sie, wie bisher,
+  // nur eine Logzeile.
+  let outboundThrew = null;
   const stop = createRefusalStop();
   for (const module of ['tasks', 'shopping']) {
     const complete = !acc.incompleteModules.has(module);
@@ -985,6 +992,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       if (pushed)  log.info(`${pushed} local VTODO change(s) pushed to the server.`);
     } catch (err) {
       log.error(`Outbound VTODO changes failed for account ${account.id} (${module}):`, err.message);
+      outboundThrew = err;
     }
   }
 
@@ -998,6 +1006,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     if (cleared) log.info(`${cleared} leftover(s) of unconfirmed uploads removed from the server.`);
   } catch (err) {
     log.error(`Removing leftovers of unconfirmed uploads failed for account ${account.id}:`, err.message);
+    outboundThrew = err;
   }
 
   // Hier angelegte Aufgaben hochladen (#695). Bewusst als LETZTER Schritt:
@@ -1019,6 +1028,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     if (created) log.info(`${created} locally created task(s) uploaded to the server.`);
   } catch (err) {
     log.error(`Uploading local tasks failed for account ${account.id}:`, err.message);
+    outboundThrew = err;
   }
 
   // Dasselbe für den Einkauf (#831). Ein Artikel trägt kein eigenes Ziel -
@@ -1043,6 +1053,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     if (created) log.info(`${created} locally created shopping item(s) uploaded to the server.`);
   } catch (err) {
     log.error(`Uploading local shopping items failed for account ${account.id}:`, err.message);
+    outboundThrew = err;
   }
 
   // Umgezogene Einkaufsartikel nehmen ihr Objekt mit (#1700). Ebenfalls
@@ -1068,11 +1079,19 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     if (carried) log.info(`${carried} moved shopping item(s) carried to their new list on the server.`);
   } catch (err) {
     log.error(`Carrying moved shopping items failed for account ${account.id}:`, err.message);
+    outboundThrew = err;
   }
 
   conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
-  return { failure: fetchFailureOf(fetchErrors, fetchedCount) };
+  // Gelesen wurde (fetchFailureOf), aber vielleicht nicht gesendet (#4080): ein
+  // Lesefehler geht vor (genauere Ursache); ohne ihn zählt eine kontoweite
+  // Absage beim Senden (`stop`, nach JEDER schreibenden Phase: Löschen, Ändern,
+  // Aufräumen, Uploads, Mitnahmen) oder ein durchgeschlagener Fehler.
+  const failure = fetchFailureOf(fetchErrors, fetchedCount)
+    ?? (outboundThrew ? syncFailureOf(outboundThrew) : null)
+    ?? outboundFailureOf(stop);
+  return { failure };
 }
 
 /**

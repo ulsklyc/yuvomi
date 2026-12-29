@@ -31,7 +31,9 @@ import {
   uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
-import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
+import {
+  NOTHING_LISTED, fetchFailureOf, outboundFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf,
+} from '../caldav-outcome.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -630,6 +632,12 @@ async function syncAccount(account, makeClient, inbound) {
   // Ausgehende Löschungen und Änderungen (#593). Nach dem Inbound, weil der
   // Weg zum Objekt für Bestandstermine erst aus dessen Abruf bekannt wird;
   // der Inbound überspringt dafür alles, was hier noch aussteht.
+  //
+  // Eine Absage, die hier durchschlägt (nicht von handleDeletionError/
+  // handleUpdateError selbst aufgefangen, etwa ein Fehler außerhalb einer
+  // einzelnen Anfrage), zählt gegen das Konto wie jeder andere unerwartete
+  // Fehler (#4080) - sonst bliebe sie, wie bisher, nur eine Logzeile.
+  let outboundThrew = null;
   try {
     // Gemeldet wird, was der Server gelöscht hat - nicht, was ohne Anfrage fiel.
     const deletions = { sent: 0 };
@@ -650,6 +658,7 @@ async function syncAccount(account, makeClient, inbound) {
     if (pushed) log.info(`${pushed} local change(s) pushed to the server.`);
   } catch (err) {
     log.error(`Outbound changes failed for account ${account.id}:`, err.message);
+    outboundThrew = err;
   }
 
   // Outbound sync: Yuvomi → CalDAV (events with target_caldav_account_id)
@@ -665,7 +674,15 @@ async function syncAccount(account, makeClient, inbound) {
   // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
   acc.changedCount += deletedCount;
 
-  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: fetchFailureOf(fetchErrors, fetchedCount) };
+  // Gelesen wurde (fetchFailureOf), aber vielleicht nicht gesendet (#4080):
+  // ein Lesefehler geht vor, weil er die genauere Ursache nennt; ohne ihn zählt
+  // eine kontoweite Absage beim Senden (`stop`, nach JEDER schreibenden Phase
+  // dieses Kontos: Löschen, Ändern, Uploads) oder ein durchgeschlagener Fehler.
+  const failure = fetchFailureOf(fetchErrors, fetchedCount)
+    ?? (outboundThrew ? syncFailureOf(outboundThrew) : null)
+    ?? outboundFailureOf(stop);
+
+  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure };
 }
 
 /**

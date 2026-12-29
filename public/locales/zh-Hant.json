@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "對伺服器的請求失敗。",
         "caldavSyncCalendarUnreadable": "一個行事曆或清單無法讀取。帳戶的其餘部分已正常同步。",
         "caldavSyncNothingListed": "已選取部分項目，但伺服器未列出任何行事曆或清單。未同步任何內容。",
+        "caldavSyncOutboundFailed": "讀取帳號成功，但伺服器拒絕了本機的變更。這些變更會保留在本機，下次會再次嘗試傳送。",
         "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。",
         "caldavErrorPasswordRequired": "更換伺服器或使用者名稱後，需要重新輸入密碼。",
         "caldavErrorAccountGone": "此 CalDAV 帳戶已不存在。",

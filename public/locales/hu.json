@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
         "caldavSyncCalendarUnreadable": "Egy naptárt vagy listát nem sikerült beolvasni. A fiók többi része normálisan szinkronizálódott.",
         "caldavSyncNothingListed": "A szerver nem sorolt fel naptárt vagy listát, pedig van kiválasztva. Semmi sem szinkronizálódott.",
+        "caldavSyncOutboundFailed": "A fiók beolvasása sikerült, de a szerver elutasította a helyi módosításokat. Ezek helyben maradnak, és legközelebb újra megpróbáljuk.",
         "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
         "caldavErrorPasswordRequired": "Másik szerverhez vagy felhasználónévhez add meg újra a jelszót.",
         "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
