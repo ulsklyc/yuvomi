@@ -2750,6 +2750,7 @@
         "feedExportRegenerateConfirmDetail": "A régi hivatkozást használó eszközök és szolgáltatások nem kapnak több frissítést, és alkalmazástól függően a legutóbbi állapotot vagy semmit sem mutatnak, amíg ott be nem kerül az új cím.",
         "feedExportDisableConfirm": "Kikapcsolja a feedet? A meglévő feliratkozások többé nem kapnak frissítéseket.",
         "feedExportDisableConfirmDetail": "A hivatkozás azonnal semmit nem ad vissza. A későbbi bekapcsolás új címet hoz létre, amelyet minden feliratkozónak kézzel kell beírnia.",
+        "feedEndReaderConfirmDetail": "A hivatkozás azonnal semmit nem ad vissza. Csak olvasási hozzáférésed van, ezért magad nem tudod újra bekapcsolni.",
         "feedExportHint": "Aki ismeri ezt a linket, elolvashatja a látható eseményeit. Csak a saját eszközeivel ossza meg.",
         "feedExportShowAssignees": "Hozzárendelt személyek megjelenítése a címben",
         "feedExportShowAssigneesHint": "Minden, a hírcsatorna által exportált esemény címéhez hozzáfűzi a hozzárendelt családtagokat, pl. „Medencés parti (Anya, Apa)”. Azonnal érvénybe lép a meglévő feliratkozásoknál.",

@@ -3078,6 +3078,7 @@
         "feedExportRegenerateConfirmDetail": "Urządzenia i usługi ze starym linkiem nie dostaną już aktualizacji i, zależnie od aplikacji, pokazują ostatni stan albo nic, dopóki nie wpisze się tam nowego adresu.",
         "feedExportDisableConfirm": "Wyłączyć kanał? Istniejące subskrypcje przestaną otrzymywać aktualizacje.",
         "feedExportDisableConfirmDetail": "Link natychmiast przestaje cokolwiek zwracać. Późniejsze włączenie tworzy nowy adres, który każdy subskrybent musi wpisać ręcznie.",
+        "feedEndReaderConfirmDetail": "Link natychmiast przestaje cokolwiek zwracać. Masz dostęp tylko do odczytu, więc nie włączysz go ponownie samodzielnie.",
         "feedExportHint": "Każdy, kto zna ten link, może odczytać Twoje widoczne wydarzenia. Udostępniaj go tylko własnym urządzeniom.",
         "feedExportShowAssignees": "Pokaż przypisane osoby w tytule",
         "feedExportShowAssigneesHint": "Dodaje przypisanych członków rodziny do tytułu każdego wydarzenia eksportowanego przez ten kanał, np. „Impreza przy basenie (Mama, Tata)”. Działa od razu dla istniejących subskrypcji.",

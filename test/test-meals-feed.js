@@ -385,3 +385,75 @@ test('#4101: the groups of a synced recipe stand above their ingredients', async
   const [event] = events(await feed());
   assert.equal(unescapeText(event.DESCRIPTION), 'Ingredients:\nSalt\n\nDough:\n200 g · Flour\n100 g · Butter\n\nCream:\n1 l · Milk');
 });
+
+// --------------------------------------------------------------------------
+// #4101: a meal with a start time of its own is an entry at that time
+// --------------------------------------------------------------------------
+
+/** @param {Record<string, string>} event */
+const span = (event) => [event.DTSTART, event.DTEND];
+
+/** The days around both clock changes of Berlin and New York lie outside the window of the feed: `now` is handed in. */
+async function feedAt(/** @type {string} */ zone, /** @type {string} */ now, /** @type {Record<string, unknown>[]} */ meals) {
+  const { buildMealsFeed } = await import('../server/services/meals-ics.js');
+  clearPlan();
+  setConfig('household_timezone', zone);
+  for (const meal of meals) await plan(meal);
+  try {
+    return events(buildMealsFeed(db, new Date(now)));
+  } finally {
+    setConfig('household_timezone', 'UTC');
+  }
+}
+
+test('#4101: only a start time of its own makes an entry with a time; without a duration it takes 30 minutes', async () => {
+  const day = dateKey(3);
+  const list = await feedAt('Asia/Tokyo', new Date().toISOString(), [
+    { date: day, title: 'Early', start_time: '18:30', duration_minutes: 45 },
+    { date: day, title: 'Short', start_time: '19:00' },
+    { date: day, title: 'Long', duration_minutes: 90 },
+    { date: day, title: 'Plain' },
+  ]);
+  assert.deepEqual(list.map((e) => e.SUMMARY), ['Dinner: Early', 'Dinner: Short', 'Dinner: Long', 'Dinner: Plain']);
+  assert.deepEqual(span(list[0]), [`${compact(day)}T093000Z`, `${compact(day)}T101500Z`], '18:30 in Tokyo');
+  assert.deepEqual(span(list[1]), [`${compact(day)}T100000Z`, `${compact(day)}T103000Z`]);
+  for (const event of list.slice(2)) {
+    assert.equal(event['DTSTART;VALUE=DATE'], compact(day), `${event.SUMMARY}: a default time is not a planned one`);
+    assert.equal(event.DTSTART, undefined);
+  }
+});
+
+test('#4101: a meal across midnight ends on the next day', async () => {
+  const day = dateKey(3);
+  const [event] = await feedAt('UTC', new Date().toISOString(), [{ date: day, title: 'Late', start_time: '23:30', duration_minutes: 90 }]);
+  assert.deepEqual(span(event), [`${compact(day)}T233000Z`, `${compact(dateKey(4))}T010000Z`]);
+});
+
+test('#4101: on both days the clock changes the time is right and the duration is kept', async () => {
+  const meals = (/** @type {string} */ day) => [
+    { date: day, title: 'Night', meal_type: 'breakfast', start_time: '01:30', duration_minutes: 60 },
+    { date: day, title: 'Hour', meal_type: 'lunch', start_time: '02:30', duration_minutes: 45 },
+    { date: day, title: 'Evening', meal_type: 'dinner', start_time: '18:30' },
+  ];
+  // Berlin, 28.03.2027: 02:00 becomes 03:00. 02:30 does not exist and moves to 03:30.
+  assert.deepEqual((await feedAt('Europe/Berlin', '2027-03-20T12:00:00Z', meals('2027-03-28'))).map(span), [
+    ['20270328T003000Z', '20270328T013000Z'],
+    ['20270328T013000Z', '20270328T021500Z'],
+    ['20270328T163000Z', '20270328T170000Z'],
+  ]);
+  // Berlin, 31.10.2027: 03:00 becomes 02:00. 02:30 comes twice, the first one counts.
+  assert.deepEqual((await feedAt('Europe/Berlin', '2027-10-20T12:00:00Z', meals('2027-10-31'))).map(span), [
+    ['20271030T233000Z', '20271031T003000Z'],
+    ['20271031T003000Z', '20271031T011500Z'],
+    ['20271031T173000Z', '20271031T180000Z'],
+  ]);
+});
+
+test('#4101: a weekly meal keeps its time before and after its row exists', async () => {
+  clearPlan();
+  await plan({ date: dateKey(1), title: 'Fish', start_time: '12:15', repeat_weekly: true, repeat_until: dateKey(8) });
+  const before = events(await feed()).map((e) => [e.UID, ...span(e)]);
+  assert.deepEqual(before.map((e) => e[1]), [1, 8].map((n) => `${compact(dateKey(n))}T121500Z`));
+  await api('GET', `/meals?week=${dateKey(8)}`);
+  assert.deepEqual(events(await feed()).map((e) => [e.UID, ...span(e)]), before);
+});
