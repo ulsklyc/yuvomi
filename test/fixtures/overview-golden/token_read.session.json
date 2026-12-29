@@ -2067,7 +2067,8 @@
       "dosesTaken": 0,
       "dosesSkipped": 1,
       "nextDose": null,
-      "lowStockCount": 0
+      "lowStockCount": 0,
+      "caredFor": []
     },
     "fasting": {
       "settings": {

@@ -281,6 +281,29 @@
     grid-template-rows: subgrid;
     align-items: start;
   }
+
+  /* The rows of cared-for people (#1951) stand in a fourth row of their own: inside the first
+   * three they pushed the values of the cards beside them 61px down. */
+  .metric-tiles:has(> .metric-card--health-care) {
+    grid-auto-rows: auto auto auto minmax(auto, 1fr);
+  }
+
+  .metric-tiles:has(> .metric-card--health-care) > .metric-card {
+    grid-row: span 4;
+  }
+
+  .metric-tiles .metric-card__main {
+    display: grid;
+    grid-row: 1 / span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .metric-tiles .metric-card__care {
+    grid-row: 4;
+    margin-block-start: var(--space-1);
+  }
 }
 
 .metric-tiles .metric-card__label {
