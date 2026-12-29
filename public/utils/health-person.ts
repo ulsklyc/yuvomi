@@ -35,6 +35,17 @@ export function readHealthPersonParam(search: string | null | undefined): number
   return Number.isSafeInteger(id) ? id : null;
 }
 
+/** Takes `person` out of the address when somebody else is chosen: a reload keeps the choice (#1951). */
+export function dropPersonFromAddress(): void {
+  const { location, history } = globalThis;
+  const params = new URLSearchParams(location?.search ?? '');
+  if (!params.has('person')) return;
+  params.delete('person');
+  const search = params.toString();
+  const url = `${location.pathname}${search ? `?${search}` : ''}${location.hash}`;
+  history?.replaceState?.({ ...(history.state ?? {}), path: url }, '', url);
+}
+
 /** Die gewaehlte Person dieser Sitzung, oder null. */
 export function readHealthPerson(meId: number | null | undefined): number | null {
   try {

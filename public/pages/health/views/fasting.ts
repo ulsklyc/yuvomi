@@ -6,7 +6,7 @@ import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.ts';
-import { readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
+import { dropPersonFromAddress, readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
 import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
 import { cardEmptyRowHtml, emptyStateHTML } from '/utils/empty-state.ts';
@@ -146,6 +146,7 @@ async function onPersonPick(view: FastingView, el: HTMLElement, event: Event) {
   view.subject = id;
   view.subjectFromSession = false;
   writeHealthPerson(view.self, id);
+  dropPersonFromAddress();
   view.state = null; view.stats = undefined; view.statsError = false; view.generation++; view.stop?.(); view.stop = null;
   // Der FAB startet nur mein Fasten: solange die neue Person laedt, bietet er
   // nichts an (renderBody meldet danach, was gilt).
