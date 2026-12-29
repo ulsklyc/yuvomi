@@ -22,7 +22,10 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir } from './tmp-dir.js';
-import { checkGap, compareTags, planCorpus, schemaFromDbSource, schemaFromMigrationIndex, schemaOfTree } from '../scripts/corpus-assets.mjs';
+import {
+  checkGap, compareTags, planCorpus, schemaFromDbSource, schemaFromMigrationIndex, schemaOfTree,
+  fetchRetryingServerErrors, schemaFromGitHub,
+} from '../scripts/corpus-assets.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/corpus-assets.mjs', import.meta.url));
 
@@ -146,4 +149,101 @@ test('the CLI still writes the list when it exits 1, so the drill can run the re
   assert.equal(run.status, 1);
   assert.match(run.stderr, /::error::half a corpus pair .*v2\.88\.0: yuvomi-2\.88\.0-corpus\.db\.sha256 missing/);
   assert.equal(readFileSync(out, 'utf8'), 'v2.87.0 yuvomi-2.87.0-corpus.db\nv2.87.0 yuvomi-2.87.0-corpus.db.sha256\n');
+});
+
+/**
+ * Replaces globalThis.fetch for the duration of fn, then puts the real one back.
+ * @param {(...args: any[]) => Promise<any>} stub
+ * @param {() => Promise<void>} fn
+ */
+async function withFetch(stub, fn) {
+  const real = globalThis.fetch;
+  globalThis.fetch = stub;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+// --- fetchRetryingServerErrors: GitHub's raw file server, not this script's
+// logic, can answer with a 503 or a 429 (#3877) ---
+
+test('#3877: a 503 then a 200 - tried again, the later answer wins', async () => {
+  let calls = 0;
+  await withFetch(
+    async () => {
+      calls += 1;
+      return calls < 3 ? { ok: false, status: 503 } : { ok: true, status: 200 };
+    },
+    async () => {
+      const res = await fetchRetryingServerErrors('https://example.invalid/x', { pauseMs: 1 });
+      assert.equal(res.status, 200);
+      assert.equal(calls, 3);
+    },
+  );
+});
+
+test('#3877: 429 is tried again like a 5xx', async () => {
+  let calls = 0;
+  await withFetch(
+    async () => {
+      calls += 1;
+      return calls < 2 ? { ok: false, status: 429 } : { ok: true, status: 200 };
+    },
+    async () => {
+      const res = await fetchRetryingServerErrors('https://example.invalid/x', { pauseMs: 1 });
+      assert.equal(res.status, 200);
+      assert.equal(calls, 2);
+    },
+  );
+});
+
+test('#3877: a 404 is an answer, not tried again', async () => {
+  let calls = 0;
+  await withFetch(
+    async () => {
+      calls += 1;
+      return { ok: false, status: 404 };
+    },
+    async () => {
+      const res = await fetchRetryingServerErrors('https://example.invalid/x', { pauseMs: 1 });
+      assert.equal(res.status, 404);
+      assert.equal(calls, 1, 'a 404 does not get a second try');
+    },
+  );
+});
+
+test('#3877: staying broken past the last attempt still fails - no infinite wait, no silent success', async () => {
+  let calls = 0;
+  await withFetch(
+    async () => {
+      calls += 1;
+      return { ok: false, status: 503 };
+    },
+    async () => {
+      const res = await fetchRetryingServerErrors('https://example.invalid/x', { attempts: 3, pauseMs: 1 });
+      assert.equal(res.status, 503);
+      assert.equal(calls, 3, 'exactly `attempts` tries, then gives up');
+    },
+  );
+});
+
+test('#3877: schemaFromGitHub survives a 503 on the way to a real answer, and still 404s a missing file', async () => {
+  let calls = 0;
+  await withFetch(
+    async (/** @type {string} */ url) => {
+      calls += 1;
+      if (url.endsWith('server/migrations/index.ts')) {
+        if (calls === 1) return { ok: false, status: 503, text: async () => '' };
+        return { ok: true, status: 200, text: async () => "import m0001 from './0001.ts';\nexport const MIGRATIONS = [m0001];\n" };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    },
+    async () => {
+      const schema = await schemaFromGitHub('example/repo')('v1.0.0');
+      assert.equal(schema, 1);
+      assert.equal(calls, 2, 'the retried 503, then the 200 that answered it');
+    },
+  );
 });

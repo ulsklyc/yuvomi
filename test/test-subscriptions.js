@@ -88,7 +88,9 @@ try {
     'subscription_categories',
     'subscription_exchange_rates',
     'subscription_payment_methods',
+  'subscription_payments',
     'subscription_settings',
+    'subscription_unbooked_payments',
   ]);
   assert.ok(database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'budget_subscriptions'").get());
   assert.equal(

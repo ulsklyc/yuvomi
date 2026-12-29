@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { whenModalClosed } from '/components/modal.js';
+import { whenModalClosed } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';

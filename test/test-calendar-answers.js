@@ -71,6 +71,7 @@ import path from 'node:path';
 import http from 'node:http';
 import rateLimit from 'express-rate-limit';
 import { createCalendarApp } from './calendar-app.js';
+import { ODT, dataUrl, openDocument } from './opendocument-fixtures.js';
 import { EXPECTED, CHANGED } from './calendar-answers-expected.js';
 
 const dbmod = await import('../server/db.js');
@@ -86,6 +87,7 @@ setConfig('household_timezone', 'Europe/Berlin');
 setConfig('holiday_country', 'DE');
 setConfig('holiday_subdivision', 'DE-BY');
 setConfig('holiday_show_public', '1');
+database().prepare("INSERT INTO google_calendar_selection (calendar_id, name, enabled) VALUES ('fam@group.calendar.google.com', 'Fam', 1)").run();
 database().prepare("INSERT INTO holiday_cache (country, subdivision, year, type, start_date, end_date, name) VALUES ('DE', NULL, 2026, 'public', '2026-12-25', '2026-12-25', 'Weihnachten')").run();
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-18T12:00:00Z') });
 
@@ -800,7 +802,7 @@ const STEPS = [
   ['upcoming fraction', 'GET', `${C}/upcoming?limit=1.5`, NO_BODY],
   ['upcoming empty', 'GET', `${C}/upcoming?limit=`, NO_BODY],
   ['search', 'GET', `${C}/search?q=Training`, NO_BODY],
-  ['search part', 'GET', `${C}/search?q=zahn`, NO_BODY],
+  ['search part', 'GET', `${C}/search?q=train`, NO_BODY],
   ['search mem private', 'GET', `${C}/search?q=Geheim`, NO_BODY, { actor: 'mem' }],
   ['search other private', 'GET', `${C}/search?q=Geheim`, NO_BODY, { actor: 'other' }],
   ['search display', 'GET', `${C}/search?q=Training`, NO_BODY, { actor: 'display' }],
@@ -1030,6 +1032,25 @@ test('an unexpected error after an attachment was staged removes the staged file
     assert.deepEqual(storedFiles(), before, 'PUT following: no staged file and no staged clone is left');
   });
   assert.equal((await call('PUT', `${C}/${event}`, { title: 'Staging weiter' })).status, 200);
+});
+
+// ── An OpenDocument file the browser gave no type (#3797) ───────────────────
+test('every route that takes an attachment names an OpenDocument file by its file name', async () => {
+  const file = { attachment_data: dataUrl('application/octet-stream', openDocument(ODT)), attachment_name: 'Plan.odt' };
+  const event = await created(C, EV({ title: 'ODT' }));
+  const series = await created(C, SERIES({ title: 'ODT Serie' }));
+  /** @type {Array<[string, string, Record<string, unknown>, number]>} */
+  const rows = [
+    ['POST', C, EV({ title: 'ODT neu', ...file }), 201],
+    ['PUT', `${C}/${event}`, file, 200],
+    ['PUT', `${C}/${series}/occurrences/${KEY(20)}`, file, 200],
+    ['PUT', `${C}/${series}/occurrences/${KEY(21)}/following`, file, 201],
+  ];
+  for (const [method, route, body, status] of rows) {
+    const res = await call(method, route, body);
+    assert.equal(res.status, status, `${method} ${route}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.data.attachment_mime, ODT, `${method} ${route}`);
+  }
 });
 
 // ── Handled cases ───────────────────────────────────────────────────────────

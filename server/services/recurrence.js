@@ -34,6 +34,7 @@ function parseRRule(rule) {
   if (!rule) return null;
   // Strip "RRULE:" prefix if present (ICS stores rules as "RRULE:FREQ=...")
   const raw = rule.startsWith('RRULE:') ? rule.slice(6) : rule;
+  /** @type {Record<string, string>} */
   const parts = {};
   for (const segment of raw.split(';')) {
     const eq = segment.indexOf('=');
@@ -58,6 +59,15 @@ function parseRRule(rule) {
       return { ordinal: m[1] ? parseInt(m[1], 10) : null, weekday: DAY_MAP[m[2]] };
     })
     .filter((e) => e !== null);
+  // FREMDKALENDER SCHREIBEN DASSELBE AUCH ALS "BYDAY=SU;BYSETPOS=3" (#2876).
+  // Bei genau einem Wochentag und ohne weitere Angabe zum Tag im Monat meint
+  // das "3SU" und wird so gelesen; alles andere an BYSETPOS bleibt ungelesen.
+  const setPos = /^[+-]?\d$/.test(parts.BYSETPOS ?? '') ? Number(parts.BYSETPOS) : NaN;
+  if (freqRaw === 'MONTHLY' && ORDINAL_BYDAY_VALUES.has(setPos)
+    && byDayEntries.length === 1 && byDayEntries[0].ordinal === null
+    && !['BYMONTHDAY', 'BYMONTH', 'BYYEARDAY', 'BYWEEKNO'].some((key) => key in parts)) {
+    byDayEntries[0].ordinal = setPos;
+  }
   const byday = byDayEntries.filter((e) => e.ordinal === null).map((e) => e.weekday);
   // NUR EIN EINZELNES ORDINAL-TOKEN, UND NUR BEI MONTHLY. Mehrere ordinale
   // Tage ("2MO,2TU") oder ein ordinales Token neben einem einfachen sind

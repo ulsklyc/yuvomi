@@ -242,6 +242,8 @@ const NUMBER_FORMAT_PLACES = [
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },
   { file: 'public/components/currency-select.ts', fn: 'currencyShortLabel',
     why: 'liest nur das Währungssymbol für die Auswahl ("GBP £", #2166), formatiert keine Zahl' },
+  { file: 'public/utils/bank-csv.ts', fn: 'namesCurrency',
+    why: 'vergleicht das Währungssymbol eines Betrags in der Bankdatei (#1000), zeigt nichts an' },
 ];
 
 // `style: 'unit'` macht aus einer Zahl ein Wort, und das Wort gehört der
@@ -586,6 +588,7 @@ test('a region yields its most specific supported locale', () => {
   assert.equal(regionLocale('pt-BR'), 'pt-BR');
   assert.equal(regionLocale('pt-PT'), 'pt');
   assert.equal(regionLocale('nb-NO'), 'nb');
+  assert.equal(regionLocale('ca-ES'), 'ca');
   assert.equal(regionLocale('zh-Hant-TW'), 'zh-Hant');
   assert.equal(regionLocale('zh-Hant-HK'), 'zh-Hant');
   assert.equal(regionLocale('zh-Hant-MO'), 'zh-Hant');

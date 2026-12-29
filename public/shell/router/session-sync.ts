@@ -9,6 +9,7 @@ import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { rememberZonePrefs } from '/utils/household-zone-hint.ts';
 import { numberLocaleFor } from '/utils/region-presets.ts';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
+import { applyStoredLargeText, largeTextMark } from '/utils/large-text.ts';
 import { selectThirdPartyModuleList, setExtensionModules } from '/utils/extension-widgets.ts';
 import { setExtensionSettingsModules } from '/settings/registry.ts';
 import { setExtensionNavMap } from '/permissions.ts';
@@ -20,7 +21,10 @@ let _moduleRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 /** What the start reads from `/preferences`. */
 interface StartPreferences {
+  /** Set on the service worker's offline copy of the answer (sw.js). */
+  offlineSnapshot?: boolean;
   data?: {
+    large_text?: boolean;
     date_format?: string;
     time_format?: string;
     week_start?: string;
@@ -82,12 +86,15 @@ export async function syncPreferencesOnce() {
   const session = routerState.currentUser;
   const sameSession = () => routerState.currentUser === session;
 
+  // Larger text is the member's own (#2886); a choice made after this read wins over it.
+  const largeTextRead = largeTextMark();
   const preferences = api.get('/preferences');
   // Die Uebersicht braucht dieselbe Antwort fuer ihre Kacheln und holte sie ein
   // zweites Mal (gemessen: zweimal `/preferences` je Kaltstart).
   startHandoff.holdPreferences(preferences);
   const preferencesApplied = preferences
-    .then((res: StartPreferences | null) => { if (sameSession()) applyStartPreferences(res); })
+    .then((res: StartPreferences | null) => { if (sameSession()) applyStartPreferences(res); return res; })
+    .then((res: StartPreferences | null) => { if (sameSession()) applyStoredLargeText(res, largeTextRead); })
     // Non-critical. The settings page can refresh this later.
     .catch(() => {});
 

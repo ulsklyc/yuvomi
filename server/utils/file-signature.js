@@ -23,8 +23,10 @@
  * Zelle spitze Klammern enthaelt. Diese Typen passieren deshalb ungeprueft; sie
  * traegt die Auslieferungsseite.
  *
- * Abhaengigkeiten: keine.
+ * Abhaengigkeiten: public/shared/opendocument.ts (die drei OpenDocument-Typen).
  */
+
+import { OPENDOCUMENT_TYPES } from '../../public/shared/opendocument.ts';
 
 // Ein Praefix-Vergleich. `offset` fuer Formate, deren Kennung nicht am Anfang steht.
 const prefix = (bytes, offset = 0) => (buf) =>
@@ -51,6 +53,22 @@ const pdfHeader = (buf) => {
 // ZIP-Container. Office-Formate ab 2007 sind ZIPs; `PK\x03\x04` ist der Anfang
 // des ersten Eintrags und bei einem Dokument mit Inhalt immer der Start.
 const zipHeader = prefix([0x50, 0x4b, 0x03, 0x04]);
+
+// An OpenDocument package names itself: its first entry is `mimetype`, stored
+// uncompressed and without an extra field, so name and type stand at fixed
+// places in the first local header and nothing has to be unpacked (#3797).
+const mimetypeFirst = (/** @type {Buffer} */ buf) => zipHeader(buf) && prefix([8, 0], 26)(buf) && ascii('mimetype', 30)(buf);
+const openDocumentPackage = (/** @type {string} */ type) => (/** @type {Buffer} */ buf) =>
+  mimetypeFirst(buf)
+  && buf.length >= 38 + type.length + 2
+  && buf.readUInt16LE(8) === 0                // stored
+  && buf.readUInt32LE(18) === type.length     // neither longer (a template) ...
+  && buf.readUInt32LE(22) === type.length
+  && buf.readUInt16LE(28) === 0
+  && ascii(type, 38)(buf)
+  && ascii('PK', 38 + type.length)(buf);      // ... nor cut off
+// Word and Excel 2007+: a ZIP that does not start as such a package.
+const officeZip = (/** @type {Buffer} */ buf) => zipHeader(buf) && !mimetypeFirst(buf);
 
 // OLE2 Compound File - die Huelle der Office-Formate vor 2007.
 const oleHeader = prefix([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
@@ -91,8 +109,9 @@ const SIGNATURES = new Map([
   ['image/svg+xml', svgHeader],
   ['application/msword', oleHeader],
   ['application/vnd.ms-excel', oleHeader],
-  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', zipHeader],
-  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zipHeader],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', officeZip],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', officeZip],
+  ...OPENDOCUMENT_TYPES.map((type) => /** @type {[string, (buf: Buffer) => boolean]} */ ([type, openDocumentPackage(type)])),
 ]);
 
 // `image/jpg` ist kein registrierter Typ, kommt aus aelteren Clients aber vor und

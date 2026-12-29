@@ -7,14 +7,13 @@
  * -------------------------------------------------------- */
 
 /* KEIN eigener Radius, KEIN eigener Abstand: beides gehört dem Träger
- * (.row-carrier), der die Wischfläche mit seinem overflow: hidden klippt.
- * Das Touch-Feedback während der Geste trägt die geteilte Bühne
+ * (.row-carrier), der die Wischfläche mit seinem overflow: hidden klippt. Das
+ * Touch-Feedback während der Geste trägt die geteilte Bühne
  * (.swipe-row--swiping > :first-child in layout.css).
  *
- * KEIN `will-change: transform` mehr - auch das Compositor-Versprechen ist
- * geteilt und hängt an der Geste (.swipe-row--armed). Hier stand es dauerhaft:
- * 11 Aufgabenkarten gleichzeitig, 54 Ebenen und ~15,2 MB Ebenen-Speicher auf
- * /tasks im Ruhezustand (Audit 2026-08-08, P2-1). */
+ * KEIN `will-change: transform`: auch das Compositor-Versprechen ist geteilt
+ * und hängt an der Geste (.swipe-row--armed). Dauerhaft an jeder Karte kostet
+ * es im Ruhezustand Ebenen-Speicher (Audit 2026-08-08, P2-1). */
 .swipe-row .task-card {
   position: relative;
   z-index: 1;
@@ -223,7 +222,7 @@
  * neben jedem Statuskreis und fragte vor jeder OFFENEN Aufgabe "wer hat das
  * erledigt?" - eine Frage, die erst nach dem Erledigen eine ist, und die Zeile
  * sah am Desktop anders aus als am Handy. Die Frage bleibt offen im
- * Detail-Fuss (task-detail.ts), per Kontextmenue (Rechtsklick, Menue-Taste)
+ * Detail-Fuss (task-detail/menus.ts), per Kontextmenue (Rechtsklick, Menue-Taste)
  * und per Long-Press - alle drei oeffnen dasselbe Panel.
  *
  * Der Knopf bleibt im DOM, unsichtbar und ohne Flaeche: er ist der Anker,
@@ -308,7 +307,7 @@
   cursor: default;
 }
 
-/* Im Editor entfernt der Klick das Chip - dieselbe Aufräumarbeit, andere
+/* Im Editor nimmt der Klick das Chip weg - dieselbe Aufräumarbeit, andere
  * Bedeutung, daher die abweichende Hover-Farbe. */
 .task-tag--editable {
   cursor: pointer;
@@ -339,7 +338,7 @@
  * none }` je Stelle geflickt), in R18 an jeder erledigten Zeile gemessen. Seit
  * die Klasse keine Animation mehr traegt, braucht es die Gegenregeln nicht:
  * ein `span`, den niemand antippen kann, hat keinen Handler. Guard: test:motion
- * ("keine Animation an einer Zustandsklasse"). */
+ * ("Animation an einer Zustandsklasse"). */
 
 .task-status-btn--done::after {
   border-color: var(--color-success);
@@ -352,6 +351,16 @@
 
 .task-status-btn--in_progress::after {
   border-color: var(--color-warning);
+}
+
+/* Die Einladung unter dem Zeiger, auch an erledigt und begonnen: `.check-ring`
+ * (list-row.css, `components`) verliert gegen die zwei Zustandsfarben oben, seit
+ * dieses Blatt in `@layer pages` liegt. Nur am echten Zeiger - auf Touch bliebe
+ * der Ring nach dem Tipp im Modulton stehen. Das Zeichen bleibt ausgenommen. */
+@media (hover: hover) {
+  .task-status-btn:not(.task-status-btn--static):hover::after {
+    border-color: var(--module-accent, var(--color-accent));
+  }
 }
 
 .task-status-btn__check {
@@ -389,28 +398,25 @@
 }
 
 .task-card__title {
-  /* Typografie: die Rolle Zeilentitel (`.u-row-title`, typography.css) - bis
-   * R16 stand hier die Dichte-Variante der Headline (15/600), als einzige
-   * Zeile der App. Die Zeilenhoehe bleibt die enge: der Titel ist einzeilig
-   * (siehe unten), der Body-Abstand der Rolle gilt umbrechenden Namen und
-   * kostete hier 4px je Zeile ohne eine zweite Zeile, die ihn braucht.
-   * Ist ein <button>: der Titel öffnet die Aufgabe und muss fokussierbar sein.
-   * Die Reset-Regeln (font/border/background) kommen aus reset.css, hier nur
-   * die Block-Geometrie, damit der Button wie der frühere Div fließt; die
-   * Anzeige (`-webkit-box`, hoechstens zwei Zeilen) setzt die Titelregel in
-   * typography.css.
-   * KEIN `position` (R21, D10): der Titel ist der Oeffner der Zeile, sein
-   * `::after` streckt sich ueber die ganze Zeile (list-row.css) - als
-   * `relative` endete die Strecke am Titel selbst. */
+  /* Typografie: die Rolle Zeilentitel (`.u-row-title`, typography.css). Die
+   * Zeilenhoehe ist die enge: der Body-Abstand der Rolle gilt umbrechenden
+   * Namen und kostete hier 4px je Zeile. Ist ein <button>: der Titel öffnet die
+   * Aufgabe und muss fokussierbar sein. Die Reset-Regeln
+   * (font/border/background) kommen aus reset.css, hier nur die
+   * Block-Geometrie, damit der Button wie ein Div fließt; die Anzeige
+   * (`-webkit-box`, hoechstens zwei Zeilen) setzt die Titelregel in
+   * typography.css. KEIN `position` (R21, D10): der Titel ist der Oeffner der
+   * Zeile, sein `::after` streckt sich ueber die ganze Zeile (list-row.css) -
+   * als `relative` endete die Strecke am Titel selbst. */
   width: 100%;
   padding-inline: 0;
   text-align: start;
   color: var(--color-text-primary);
   line-height: var(--line-height-snug);
   /* DIE BOX TRAEGT DIE TREFFERFLAECHE, IN JEDER BREITE (R16, Sonde 4 der
-   * Dokument-Guards). Das ::before unten wird von `overflow: hidden` (der
-   * Ellipse) auf die Textzeile beschnitten; mobil hob schon das Polster die
-   * Box, am Desktop blieb sie 22px hoch, seit der Zeilentitel 16px misst.
+   * Dokument-Guards). Ein ::before traegt sie nicht: `overflow: hidden` (die
+   * Titelregel) beschneidet es auf die Textzeile, und ohne Polster ist die Box
+   * am Desktop nur 22px hoch.
    * Polster nach oben bis an die Zeilenkante, nach unten bis an die Metazeile,
    * und der Rand nimmt es zurueck - der Text bleibt, wo er steht. */
   padding-block-start: var(--list-row-pad, var(--space-3));
@@ -419,10 +425,7 @@
   margin-block-end: 0;
   cursor: pointer;
   /* HOECHSTENS ZWEI ZEILEN (R19): die Titelregel aller Listenzeilen steht in
-   * typography.css. Hier stand eine eigene Fassung - einzeilig mit Ellipse,
-   * weil zwei von zwoelf Titeln umbrachen und die Liste ihren Takt verlor.
-   * Die Critique vom 2026-10-16 fand vier solcher Fassungen fuer dieselbe
-   * Stelle; eine zweite Zeile ist der Preis der einen Regel. */
+   * typography.css, ohne eigene Fassung hier. */
   text-decoration: line-through;
   text-decoration-color: transparent;
   transition:
@@ -430,26 +433,19 @@
     text-decoration-color var(--transition-base);
 }
 
-/* DER TITEL NIMMT DIE GANZE ZEILE (Critique R21, D10). Hier stand ein
- * `::before`, das die Trefferflaeche des Titels nach oben bis an die
- * Zeilenkante und nach unten bis an die Metazeile zog - die Box mass sonst
- * 22,1px, und ein Tipp auf Metazeile, Avatar oder Polster tat nichts (gemessen
- * oeffneten 42 % der freien Zeilenflaeche mobil, 26 % am Laptop). Jetzt streckt
- * das `::after` aus list-row.css den Titel ueber die ganze Zeile; Haken,
- * Personenwahl, Etiketten-Filter, Mehr-Knopf und Griff stehen darueber. */
+/* DER TITEL NIMMT DIE GANZE ZEILE (Critique R21, D10): das `::after` aus
+ * list-row.css streckt ihn, damit auch ein Tipp auf Metazeile oder Polster
+ * oeffnet; Haken, Personenwahl, Etiketten-Filter, Mehr-Knopf und Griff stehen
+ * darueber. */
 .task-card--done .task-card__title {
   color: var(--color-text-secondary);
   text-decoration-color: var(--color-text-secondary);
 }
 
-/* EINE ZEILE, UND SIE BRICHT NICHT UM.
- *
- * Hier stand `flex-wrap: wrap` mit 12px Gap. Das war der Höhentreiber der
- * Aufgabenliste, nicht die Polsterung: acht mögliche Elemente (Priorität, zwei
+/* EINE ZEILE, UND SIE BRICHT NICHT UM. Acht mögliche Elemente (Priorität, zwei
  * Daten, Wiederholung, Anhang, Sichtbarkeit, Kategorie, bis zu vier Etiketten)
- * ergaben je nach Aufgabe zwei bis drei Metazeilen, und benachbarte Zeilen
- * waren damit verschieden hoch - das Auge findet in einer Liste ohne festen
- * Takt keinen Rhythmus mehr.
+ * ergäben mit `flex-wrap` je nach Aufgabe zwei bis drei Metazeilen, und das
+ * Auge findet in einer Liste ohne festen Takt keinen Rhythmus.
  *
  * WAS ÜBERLÄUFT, IST ENTSCHIEDEN, NICHT ZUFÄLLIG: Priorität und Fälligkeit
  * schrumpfen nicht (`flex-shrink: 0` unten), das Etikett schon - es trägt seine
@@ -494,6 +490,23 @@
    * ohne Tag, wo die Metazeile bisher noch flacher war - eine Zusicherung, die
    * es vorher gar nicht gab, weil sie an einem Chip hing, der fehlen darf. */
   min-height: 25px;
+}
+
+/* The interval and last completion of a routine (#1713). Its own line, which
+ * may wrap; in the grid layouts below, where the body is `display: contents`,
+ * it takes the third row under title and meta. */
+.task-card__routine {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.task-card__main .task-card__routine {
+  grid-column: 2 / -1;
+  grid-row: 3;
 }
 
 .task-card__meta > .priority-badge,
@@ -589,11 +602,10 @@
     padding-inline: var(--space-3);
   }
 
-  /* DER MEHR-KNOPF BLEIBT AUCH AUF DEM TELEFON (R18, D6). Hier stand bis
-   * 2026-10-16 `display: none` aus der Zeit der drei Inline-Knoepfe (Titel auf
-   * ~115px). Seit R18 ist es EIN Knopf; versteckt blieb nur Wischen und das
-   * Detail - und "nur per Geste" schliesst D6 aus. Die Breite holt die Zeile
-   * mit dem Rezept des Griffs zurueck: schmal, aber hoch (Raster unten). */
+  /* DER MEHR-KNOPF BLEIBT AUCH AUF DEM TELEFON (R18, D6): ohne ihn blieben nur
+   * Wischen und das Detail, und "nur per Geste" schliesst D6 aus. Die Breite
+   * holt die Zeile mit dem Rezept des Griffs zurueck: schmal, aber hoch (Raster
+   * unten). */
 }
 
 /* MOBIL GEHOERT DIE ZEILE DEM TITEL (R9 M1, Re-Critique 2026-09-27 A3 P1-1).
@@ -870,7 +882,7 @@
   color: var(--color-text-secondary);
 }
 
-/* Dieselbe Rangmarke als WERT in der Leseansicht (task-detail.ts
+/* Dieselbe Rangmarke als WERT in der Leseansicht (task-detail/rows.ts
  * `priorityNode`, Critique R24 G2-Aufgaben-P2-2): Groesse und Farbe erbt sie
  * vom Wert (`.detail-row__value`, Body 17, primaer) wie "Offen" und
  * "Haushalt" daneben - das Etikett der Metazeile stand dort zwei Stufen

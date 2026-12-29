@@ -1,6 +1,7 @@
 /**
  * Modul: Standard-Personen einer Sync-Quelle (#1897, #1221)
- * Zweck: Die EINE Lese- und Schreibstelle der Join-Tabellen aus Migration 265.
+ * Zweck: Die EINE Lese- und Schreibstelle der Join-Tabellen aus Migration 265
+ *        und 304 (ein eigener Kalender, dessen Personen das Formular vorwaehlt, #3793).
  *        Ein synchronisierter Kalender (Google, CalDAV, iCloud), ein ICS-Abo
  *        und eine CalDAV-Erinnerungsliste tragen je eine MENGE Personen, die
  *        neue Eintraege dieser Quelle bekommen. Die Reihenfolge ist die der
@@ -20,11 +21,12 @@
 import { newNonMembers, nonMemberMessage } from './household-members.js';
 import { withTx } from '../db/tx.ts';
 
-// Die drei Quellen und ihre Tabellen. Feste Bezeichner, nie aus einer Anfrage.
+// Die vier Quellen und ihre Tabellen. Feste Bezeichner, nie aus einer Anfrage.
 const KINDS = Object.freeze({
   calendar:     { table: 'external_calendar_assignees', key: 'calendar_id' },
   subscription: { table: 'ics_subscription_assignees',  key: 'subscription_id' },
   reminderList: { table: 'caldav_reminder_assignees',   key: 'selection_id' },
+  localCalendar: { table: 'local_calendar_assignees',   key: 'calendar_id' },
 });
 
 function kindOf(kind) {
@@ -36,7 +38,7 @@ function kindOf(kind) {
 /**
  * Die Standard-Personen EINER Quelle, in der Reihenfolge der Wahl.
  * @param {object} d better-sqlite3 Datenbank-Handle
- * @param {'calendar'|'subscription'|'reminderList'} kind
+ * @param {'calendar'|'subscription'|'reminderList'|'localCalendar'} kind
  * @param {number|null} ownerId Zeile der Elterntabelle
  * @returns {number[]}
  */
@@ -54,7 +56,7 @@ export function readDefaultAssignees(d, kind, ownerId) {
  * je Zeile die Menge zeigen (Einstellungen, Ziel-Auswahl), statt einer Abfrage
  * je Zeile.
  * @param {object} d
- * @param {'calendar'|'subscription'|'reminderList'} kind
+ * @param {'calendar'|'subscription'|'reminderList'|'localCalendar'} kind
  * @returns {Map<number, number[]>} Eltern-Id -> Personen
  */
 export function readAllDefaultAssignees(d, kind) {
@@ -77,7 +79,7 @@ export function readAllDefaultAssignees(d, kind) {
  * geprueft (normalizeAssigneeIds, Haushaltsmitglieder); Doppelte fallen hier
  * heraus, die erste Nennung zaehlt.
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} d
- * @param {'calendar'|'subscription'|'reminderList'} kind
+ * @param {'calendar'|'subscription'|'reminderList'|'localCalendar'} kind
  * @param {number} ownerId
  * @param {number[]} userIds
  */

@@ -6,7 +6,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmModal } from '/components/modal/index.ts';
+import { btnLoading, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { state } from './state.ts';
@@ -49,7 +51,10 @@ export async function moveOccurrence(occurrenceKey: string | undefined) {
     onSave(panel: HTMLElement) {
       panel.querySelector('#wmm-cancel')!.addEventListener('click', () => closeModal());
       panel.querySelector('#wmm-save')!.addEventListener('click', async () => {
-        const newDate = panel.querySelector<HTMLInputElement>('#wmm-date')!.value;
+        const dateField = panel.querySelector<HTMLInputElement>('#wmm-date')!;
+        const newDate = dateField.value;
+        if (reportFieldErrors([!newDate && [dateField, t('waste.errorDateRequired')]])) return;
+        const stopLoading = btnLoading(panel.querySelector<HTMLButtonElement>('#wmm-save')!);
         const modalContext = captureModalContext();
         try {
           await api.put(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, { replacement_date: newDate, note: null });
@@ -58,6 +63,7 @@ export async function moveOccurrence(occurrenceKey: string | undefined) {
           refocusAfterRender();
           showToast(scheduleSavedSentence(found.occ.type_name), 'success');
         } catch (err) {
+          stopLoading();
           reportError(err);
         }
       });

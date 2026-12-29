@@ -52,7 +52,7 @@ refuses the photos to that tablet.
 ## Delay on each device
 
 How long a device waits before the screensaver starts is chosen on that device, under
-**Settings → Account → Appearance → Start the screensaver after**: 1, 2, 5, 10 or 15 minutes,
+**Settings → Account → This device → Start the screensaver after**: 1, 2, 5, 10 or 15 minutes,
 five by default. It is stored in the browser like wall mode, so a photo frame can start after one
 minute while a kitchen tablet and every phone in the household keep their own delay. A new value
 applies at once, without a reload. There is deliberately no household setting or environment

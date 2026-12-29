@@ -44,6 +44,9 @@ export const OPTIONAL_DATETIME_PATTERN = `^(?:${DATETIME_PATTERN.slice(1, -1)})?
  */
 export const TIME_PATTERN = '^(?:[01]\\d|2[0-3]):[0-5]\\d$';
 
+/** TIME_PATTERN or the empty text, for a time field that `""` clears. */
+export const OPTIONAL_TIME_PATTERN = `^(?:${TIME_PATTERN.slice(1, -1)})?$`;
+
 /**
  * A HEX color `#RRGGBB`, read by `color()` in server/api/formats.ts
  * and by the color fields of the OpenAPI document (#2810).

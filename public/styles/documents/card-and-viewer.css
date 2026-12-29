@@ -17,6 +17,33 @@
   cursor: pointer;
 }
 
+/* Lange Listen rechnen nur, was in Sicht ist - dieselbe Regel wie bei den
+ * Kontakten (contacts.css). 410 Dokumente legten bei jedem Wechsel und jedem
+ * Suchbuchstaben jede Zeile. Ab Zeile 20, die Falz steht immer.
+ *
+ * NUR IM BREITEN TRAEGER (ab 30rem): dort steht der Titel einzeilig und die
+ * Content-Box ist 48px (gemessen 768, 1024, 1280, 1920). Darunter bricht er auf
+ * zwei Zeilen (390px: 30 von 410 Zeilen, 320px: fast alle), und ein
+ * Platzhalter waere nicht die Zeile - der Bildlauf wuerde beim Scrollen laenger.
+ * Ein sehr langer Name bricht auch breit; `auto` merkt sich seine Hoehe, sobald
+ * die Zeile einmal stand (wie bei den Kontakten).
+ * Das Raster bleibt ganz: seine Karten sind verschieden hoch. */
+@container list-rows (min-width: 30rem) {
+  @supports (content-visibility: auto) and (contain-intrinsic-size: auto none auto 1px) {
+    .documents-list--list > .document-row:nth-child(n+20) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 48px;
+    }
+
+    /* In selection mode the 48px action bar is replaced by .select-circle
+     * (--target-base: 44px with a mouse, 48px on touch). Keep the reserved
+     * height matched so scrolling a long list does not shift the scrollbar. */
+    .documents-list--list.documents-list--selecting > .document-row:nth-child(n+20) {
+      contain-intrinsic-size: auto none auto var(--target-base);
+    }
+  }
+}
+
 /* DIE KARTE DARF SICH HEBEN, weil sie etwas tut (DESIGN.md, Cards: „Hover-
  * Anhebung nur fuer interaktive Karten" - ein Klick oeffnet den Betrachter).
  * Im Mass der Notizkarte (notes.css): 1px und shadow-md. Vorher 2px plus
@@ -136,6 +163,13 @@
   box-sizing: border-box;
   padding-inline-end: max(0px, calc(100% - 50ch));
   margin: 0;
+}
+
+/* Ungefragt sagt der Betrachter nichts ueber Teilen (#1511): im LAN ueber http
+ * ist das der Normalfall. Breit nennt es der Titel von "Herunterladen", schmal
+ * steht es hinter dem Aufklapper. */
+.document-viewer__note--on-demand {
+  display: none;
 }
 
 /* `safe center`: ist der Rumpf kuerzer als der Inhalt (iframe fest 65vh,
@@ -436,8 +470,8 @@
 }
 
 /* Der ASN-Hinweis und die „Keine Treffer"-Meldungen im DMS-Modal tragen
-   `.form-hint` (layout.css, global); bis 2026-09-24 stand hier eine Kopie
-   davon, weil die Regel nur in settings.css lebte. */
+   `.form-hint` (layout/forms.css, global); hier steht nur der Abstand des
+   ASN-Hinweises. */
 .dms-search-hint {
   margin: var(--space-2) 0 0;
 }
@@ -472,11 +506,10 @@
   width: 72px;
   height: 96px;
   padding: 0;
-  /* KEINE eigene Kante mehr: das Feld traegt seit der Vollton-Regel den
-   * dokumentierten Well-Grund statt einer Modul-Waschung, und ein Well ist eine
-   * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css).
-   * Die Kante stand hier, weil die Waschung allein zu schwach trug - der Well
-   * traegt selbst (1.19:1 light, 1.22:1 dark, gemessen). */
+  /* KEINE eigene Kante: das Feld traegt den Well-Grund, und ein Well ist eine
+   * Vertiefung, kein umrandeter Kasten (Kasten-in-Kasten-Regel, tokens.css). Er
+   * traegt ohne Kante: gegen --color-surface-2 der Zeile gerechnet 1,15:1 hell
+   * und 1,54:1 dunkel. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -895,6 +928,13 @@
     font-size: var(--text-sm);
   }
 
+  /* The label darkens under the pointer like every quiet button (layout/buttons.css, #3704). */
+  @media (hover: hover) {
+    .document-viewer__info-toggle:hover {
+      color: revert-layer;
+    }
+  }
+
   .document-viewer__meta .document-viewer__info-chevron {
     display: block;
     width: var(--space-4);
@@ -904,6 +944,10 @@
 
   .document-viewer__info-toggle[aria-expanded="true"] .document-viewer__info-chevron {
     rotate: 180deg;
+  }
+
+  .document-viewer__note--on-demand {
+    display: block;
   }
 
   /* Die Kategorie traegt schmal der Knopf. */

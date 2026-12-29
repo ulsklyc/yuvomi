@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Agenda-Ansicht
  * -------------------------------------------------------- */
@@ -7,10 +7,9 @@
  * Termin-Suche (#471)
  * -------------------------------------------------------- */
 
-/* Das Feld steht seit D1 (Critique 2026-10-16) im Kopf (`.cal-toolbar__search`,
- * renderPageSearch); die aufgedeckte Leiste unter dem Kopf mit eigenem
- * Schliessen-Knopf ist entfallen. Hier bleiben die Zustaende, die die Treffer
- * an die Stelle der Ansicht setzen. */
+/* Das Feld steht im Kopf (`.cal-toolbar__search`, renderPageSearch; D1, Critique
+ * 2026-10-16). Hier stehen die Zustaende, die die Treffer an die Stelle der
+ * Ansicht setzen. */
 
 /* Statuszustände (Hinweis / leer / Fehler): zentrierte, ruhige Mitteilung. */
 .cal-search-status {
@@ -66,6 +65,13 @@
    * davon, ob überhaupt ein FAB da war - am Zeiger ist er in der Agenda
    * ausgeblendet (`.toolbar-new-btn`), dort waren es 80px für nichts. */
   --scrollport-pad: var(--space-2);
+}
+
+/* In the shell the bottom is the tail of the scrollport. The condition is the one of its rule
+ * (`.app-shell .page-scrollport`, layout/mobile-frame.css): where that rule does not apply, outside
+ * the shell or in a browser without `:has()`, the padding above stays. */
+.app-shell .agenda-view:not(:has(.page-scrollport)) {
+  padding-block-end: revert-layer;
 }
 
 /* Liste + Detail der Agenda (R10 L5; Baustein utils/master-detail.ts). Die
@@ -273,15 +279,11 @@
   max-width: 12rem;
 }
 
-/* DIE ZEILE TRAEGT DIESELBE KANTE WIE DER BLOCK (Critique 2026-09-24, P2).
- *
- * Hier stand ein 8px-Punkt vor dem Text - die vierte Form, in der ein Termin
- * seine Farbe nannte (Balken mit Kante im Monat, Block mit Kante in der Woche,
- * Karte mit eigenem Spine im Tag, Punkt in der Liste). Jetzt spricht die Zeile
- * die Grammatik der Bloecke: die Vollton-Kante an der Inline-Start-Seite des
- * TEXTES, so hoch wie Titel und Metazeile. Die Flaeche bleibt die des Traegers
- * (`.row-carrier`, Zeilen-Regel oben) - eine getoente Zeile in einer Liste waere
- * eine Karte in der Karte. Die Zugehoerigkeit traegt die Kante, nicht ein Punkt.
+/* DIE ZEILE TRAEGT DIESELBE KANTE WIE DER BLOCK (Critique 2026-09-24, P2): die
+ * Vollton-Kante an der Inline-Start-Seite des TEXTES, so hoch wie Titel und
+ * Metazeile. Die Flaeche bleibt die des Traegers (`.row-carrier`, Zeilen-Regel
+ * oben) - eine getoente Zeile in einer Liste waere eine Karte in der Karte. Die
+ * Zugehoerigkeit traegt die Kante, nicht ein Punkt.
  *
  * Craft-Floor-Verbot „farbige Seitenkante an Listenzeilen" bewusst gebrochen:
  * die Kante ist hier keine Dekoration, sondern DIE Kalenderfarbe, dieselbe wie
@@ -303,4 +305,22 @@
   min-width: 0;
 }
 
+/* DIE AUFGABE IST EINE ZEILE DERSELBEN LISTE (#1466). Titel, Metazeile, Hoehe
+ * und Druckbild kommen von der Terminzeile und `.list-row`; an der Stelle der
+ * Farbkante steht der offene Ring - der Unterschied ist eine Form, keine Farbe.
+ * `.check-ring` zeichnet ihn, `--static` nimmt ihm die Einladung. */
+.agenda-task {
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.agenda-task__glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.agenda-task__body {
+  flex: 1;
+  min-width: 0;
+}
 }

@@ -30,6 +30,8 @@ function paletteLocal(q: string) {
   const targets = navItems();
   const places = targets.map((item) => ({
     label: item.label, route: item.navHref ?? item.path, module: item.module, icon: item.icon,
+    // A school timetable belongs into the schedule, and its name does not say so (#3795).
+    alias: item.module === 'schedule' ? t('search.scheduleTimetable') : undefined,
   }));
   const settings: PaletteItem[] = [];
   if (routerState.currentUser && targets.some((item) => item.module === 'settings')) {
@@ -37,6 +39,7 @@ function paletteLocal(q: string) {
     const settingsLabel = t('nav.settings');
     found.leaves.forEach((leaf) => settings.push({
       label: settingsLeafLabel(leaf, t), route: leaf.path, context: settingsLabel, module: 'settings',
+      alias: leaf.synonyms ? t(leaf.synonyms) : undefined,
     }));
     found.sections.forEach(({ leaf, section, label }) => settings.push({
       label, route: settingsSectionUrl(leaf, section.id), context: settingsLeafLabel(leaf, t), module: 'settings',

@@ -8,9 +8,8 @@ import {
   openModal as openSharedModal,
   closeModal,
   captureModalContext,
-  reportFieldErrors,
-  constraintErrors,
-} from '/components/modal.js';
+} from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -70,7 +69,7 @@ export function openFolderModal({ parentId = null }: { parentId?: number | null 
     onSave(panel) {
       panel.querySelector('#document-folder-form')?.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
-        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement | null))) return;
         const error = panel.querySelector('#document-folder-error');
         const input = panel.querySelector('#document-folder-name');

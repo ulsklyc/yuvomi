@@ -292,6 +292,7 @@ test('resolveLocale nimmt erst den vollen Tag, dann die Basissprache', () => {
   assert.equal(resolveLocale(['de-AT']), 'de');
   assert.equal(resolveLocale(['fil-PH']), 'fil');
   assert.equal(resolveLocale(['nb-NO']), 'nb');
+  assert.equal(resolveLocale(['ca-ES']), 'ca');
   // Ein Browser meldet zh-TW, nie zh-Hant-TW (#1320).
   assert.equal(resolveLocale(['zh-TW']), 'zh-Hant');
   assert.equal(resolveLocale(['zh-HK']), 'zh-Hant');

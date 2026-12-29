@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { readOnly } from '../access.ts';

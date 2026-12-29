@@ -2,9 +2,10 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';
 import { navigate } from '/shell/navigation.ts';
-import { bindInstantSwitch, settingSwitchRowTemplate } from '/settings/components.ts';
+import { bindInstantSwitch, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { MAX_BUDGET_MONTH_START, normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
@@ -67,6 +68,14 @@ const TOGGLES: Toggle[] = [
     payload: (checked: boolean) => ({ tasks_show_creator: checked }),
     savedKey: 'settings.tasksShowCreatorSaved',
   },
+  {
+    id: 'contacts-family-name-first',
+    key: 'contact_name_order',
+    // Two named orders on the server, one question here (#3791).
+    read: (preferences: Preferences) => preferences.contact_name_order === 'family_first',
+    payload: (checked: boolean) => ({ contact_name_order: checked ? 'family_first' : 'given_first' }),
+    savedKey: 'settings.contactsFamilyNameFirstSaved',
+  },
 ];
 
 // Nicht Teil von TOGGLES: das sind DREI Kontrollkästchen ueber EINEM
@@ -91,7 +100,7 @@ function checkedState(preferences: Preferences): Map<string, boolean> {
  * (registry.js, `part`). Die Ueberschrift mit dem Modulnamen entfaellt deshalb:
  * das Blatt heisst schon so, und darueber steht die Reichweite.
  */
-const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 'tasks', 'schedule'];
+const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 'tasks', 'schedule', 'contacts'];
 
 /**
  * EIN TRAEGER JE TEIL, ZEILEN DARIN (R17, E9). Bis dahin stand jeder Schalter
@@ -113,16 +122,31 @@ function groupTemplate({ titleKey = null, rows, footer }: { titleKey?: string | 
       ${footer}`;
 }
 
+/** The day the budget month starts on (#2063): 1 to 28. */
+function monthStartSelect(current: number): Markup {
+  return html`<select class="form-input" id="budget-month-start" aria-describedby="budget-month-start-hint">${
+    Array.from({ length: MAX_BUDGET_MONTH_START }, (_, index) => index + 1)
+      .map((day) => html`<option value="${day}" ?selected=${day === current}>${day}</option>`)}</select>`;
+}
+
 function partTemplate(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): Markup {
   switch (part) {
     case 'budget':
       return groupTemplate({
-        rows: settingSwitchRowTemplate({
-          label: t('settings.budgetModePersonalLabel'),
-          checked: checked.get('budget-mode-personal'),
-          attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
-        }),
+        rows: [
+          settingSwitchRowTemplate({
+            label: t('settings.budgetModePersonalLabel'),
+            checked: checked.get('budget-mode-personal'),
+            attrs: { id: 'budget-mode-personal', 'aria-describedby': 'budget-mode-hint' },
+          }),
+          settingRowTemplate({
+            label: t('settings.budgetMonthStartLabel'),
+            labelFor: 'budget-month-start',
+            control: monthStartSelect(normalizeBudgetMonthStart(preferences.budget_month_start)),
+          }),
+        ],
         footer: html`
+      <p class="form-hint settings-group__footer" id="budget-month-start-hint">${t('settings.budgetMonthStartHint')}</p>
       <p class="form-hint settings-group__footer" id="budget-mode-hint">${t('settings.budgetModeHint')}</p>
       <p class="form-hint settings-group__footer">
         ${t('settings.currencyMovedHint')}
@@ -167,6 +191,16 @@ function partTemplate(part: string | undefined, preferences: Preferences, checke
       <p class="form-hint settings-group__footer" id="tasks-subtasks-expanded-hint">${t('settings.tasksSubtasksExpandedHint')}</p>
       <p class="form-hint settings-group__footer" id="tasks-show-creator-hint">${t('settings.tasksShowCreatorHint')}</p>`,
       });
+    case 'contacts':
+      return groupTemplate({
+        rows: settingSwitchRowTemplate({
+          label: t('settings.contactsFamilyNameFirstLabel'),
+          checked: checked.get('contacts-family-name-first'),
+          attrs: { id: 'contacts-family-name-first', 'aria-describedby': 'contacts-family-name-first-hint' },
+        }),
+        footer: html`
+      <p class="form-hint settings-group__footer" id="contacts-family-name-first-hint">${t('settings.contactsFamilyNameFirstHint')}</p>`,
+      });
     case 'schedule':
       return groupTemplate({
         titleKey: 'settings.scheduleTemplatesTitle',
@@ -189,7 +223,26 @@ function renderPage(container: HTMLElement, preferences: Preferences, part: stri
   draw(container, html`${parts.map((entry) => html`<section class="settings-section">${partTemplate(entry, preferences, checked)}</section>`)}`);
 }
 
+function bindMonthStart(select: HTMLSelectElement | null) {
+  if (!select) return;
+  let saved = select.value;
+  select.addEventListener('change', async () => {
+    select.disabled = true;
+    try {
+      await savePreferences({ budget_month_start: Number(select.value) });
+      saved = select.value;
+      showToast(t('settings.budgetMonthStartSaved'), 'success');
+    } catch (error) {
+      select.value = saved;
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      if (select.isConnected) select.disabled = false;
+    }
+  });
+}
+
 function bindEvents(container: HTMLElement) {
+  bindMonthStart(container.querySelector<HTMLSelectElement>('#budget-month-start'));
   for (const toggle of TOGGLES) {
     bindInstantSwitch(container.querySelector<HTMLInputElement>(`#${toggle.id}`), {
       save: (checked) => savePreferences(toggle.payload(checked)),

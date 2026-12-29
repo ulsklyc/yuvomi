@@ -4,7 +4,7 @@
 
 import { pantryMod, state, intents, unknownStock, expandedProducts, pendingDeletes, pendingProductDeletes, settledAt } from './state.ts';
 import { quantityOf, withIntent } from './format.ts';
-import { visibleItems, flatItems, productSections, lowProducts } from './products.ts';
+import { visibleItems, flatItems, productSections, lowProducts, mergeTargets } from './products.ts';
 import { READ_SAFE_ACTIONS } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters, placeChips, filterCounts } from './views/filters.ts';
@@ -13,9 +13,10 @@ import { elementsOf } from '/utils/lit-draw.ts';
 import { rowOptions, rowEl } from './views/row.ts';
 import { productMarkup, emptyProductMarkup, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
 import { adjustQuantity } from './quantity.ts';
-import { replayParkedSteps } from './stock.ts';
+import { dropLateLooks, replayParkedSteps } from './stock.ts';
 import { stockAfterBooking, PAGE_INSTANCE } from './outbox.ts';
-import { removeItem, removeProduct } from './delete.ts';
+import { removeItem, removeProduct, deleteProduct } from './delete.ts';
+import { openProductModal, saveProduct, mergeProducts, openMergeModal } from './dialogs/product.ts';
 import { switchToTake, openTakeModal, submitTake } from './dialogs/take.ts';
 import { itemReadMarkup, openItemModal, saveItem } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
@@ -48,7 +49,7 @@ const testDoor = {
   // Aufraeumen am ANFANG: `_pantryLoadSeq` waechst global weiter, und eine
   // Bestaetigung aus einem frueheren Fall schuetzt sonst den Artikel des
   // naechsten vor seiner eigenen Auffrischung.
-  resetLoadOrderForTest: () => { pantryMod._pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); },
+  resetLoadOrderForTest: () => { pantryMod._pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); dropLateLooks(); },
   // #1265 P4: der Warenkorb der Zeile und sein Handler schreiben in den
   // Einkauf - gemessen am echten Knoten und als Programm
   // (test-shopping-readonly-ui.js).
@@ -96,6 +97,13 @@ const testDoor = {
   itemReadMarkup,
   emptyStateEl,
   openLocationManager,
+  // #1448 step 5: a product edited, merged and deleted with its batches.
+  deleteProduct,
+  openProductModal,
+  saveProduct,
+  mergeProducts,
+  openMergeModal,
+  mergeTargets,
 };
 
 /**

@@ -198,6 +198,11 @@ export function mergeRotationPool(rows, requestedIds) {
  * einmal eine andere Person meinen. Der Zeiger (lastPosition) ist der
  * Bestell-Zustand, lastUser sagt nur, welchen Kopf er nennt - beide wandern
  * zusammen.
+ *
+ * @param {import('../authorize/index.ts').Database} d
+ * @param {number|bigint} taskId
+ * @param {{ mode?: string|null, pool?: (number|{ user_id: number, position: number })[]|null,
+ *   lastUser?: number|null, lastPosition?: number|null }} [rotation]
  */
 export function setRotation(d, taskId, { mode = null, pool = null, lastUser = null, lastPosition = null } = {}) {
   d.prepare('UPDATE tasks SET rotation_mode = ?, rotation_last_user = ?, rotation_last_position = ? WHERE id = ?')
@@ -205,12 +210,19 @@ export function setRotation(d, taskId, { mode = null, pool = null, lastUser = nu
   if (pool === null) {
     if (mode === null) d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
   } else {
+    const rows = pool.map((entry, i) => (typeof entry === 'number'
+      ? { user_id: entry, position: i }
+      : { user_id: entry.user_id, position: entry.position }));
+    // Derselbe Pool wird nicht neu geschrieben (#3944): jede Schreibung meldet den
+    // offenen Seiten eine Aenderung, und der Dialog sendet ihn bei jedem Speichern mit.
+    const stored = /** @type {{ user_id: number, position: number }[]} */ (
+      d.prepare('SELECT user_id, position FROM task_rotation_pool WHERE task_id = ?').all(taskId));
+    const positions = new Map(stored.map((r) => [r.user_id, r.position]));
+    if (stored.length === rows.length && new Set(rows.map((r) => r.user_id)).size === rows.length
+      && rows.every((r) => positions.has(r.user_id) && positions.get(r.user_id) === r.position)) return;
     d.prepare('DELETE FROM task_rotation_pool WHERE task_id = ?').run(taskId);
     const ins = d.prepare('INSERT INTO task_rotation_pool (task_id, user_id, position) VALUES (?, ?, ?)');
-    pool.forEach((entry, i) => {
-      if (typeof entry === 'number') ins.run(taskId, entry, i);
-      else ins.run(taskId, entry.user_id, entry.position);
-    });
+    for (const r of rows) ins.run(taskId, r.user_id, r.position);
   }
 }
 

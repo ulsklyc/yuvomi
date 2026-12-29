@@ -2,7 +2,7 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
-import { reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { scheduleMod, scheduleHooks } from './state.ts';
 import { scheduleErrorMessage } from './errors.ts';
 import { formData, formValue } from './form-values.ts';

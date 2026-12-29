@@ -1,6 +1,7 @@
 /** Recorded fasting days as bounded, separated SVG traces. */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { html, nothing, svg } from 'lit-html';
+import { draw, type Markup } from '/utils/lit-draw.ts';
 import { fastingDialModel } from '/utils/health-fasting.ts';
 
 /* EIN RING, DER SICH BEWEGT, STATT JEDE MINUTE NEU GEZEICHNET ZU WERDEN
@@ -46,19 +47,19 @@ function dialShape(model: DialModel, goalMinutes: Goal, zoneMode: ZoneMode) {
   return `${model.visibleDaySegments.length}|${goalMinutes ?? ''}|${zoneMode}|${model.additionalDays}`;
 }
 
-export function fastingDialMarkup(elapsedMinutes: number, goalMinutes?: Goal, zoneMode: ZoneMode = 'timer') {
+export function fastingDialMarkup(elapsedMinutes: number, goalMinutes?: Goal, zoneMode: ZoneMode = 'timer'): Markup {
   const model = fastingDialModel({ elapsedMinutes, goalMinutes, zoneMode } as DialInput);
   const count = model.visibleDaySegments.length;
   const { arc } = dialGeometry(count);
   const traces = model.visibleDaySegments.map((day, i) => {
     const offset = round(-i * 100 / count);
     const { dash, empty } = traceDash(arc, day.progress);
-    return `<circle class="fasting-dial__track" cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="${round(arc)} ${round(100 - arc)}" stroke-dashoffset="${offset}"/><circle class="fasting-dial__trace${empty ? ' fasting-dial__trace--empty' : ''}" data-fasting-day="${day.day}" cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="${dash}" stroke-dashoffset="${offset}"/>`;
-  }).join('');
+    return svg`<circle class="fasting-dial__track" cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="${round(arc)} ${round(100 - arc)}" stroke-dashoffset="${offset}"/><circle class="fasting-dial__trace${empty ? ' fasting-dial__trace--empty' : ''}" data-fasting-day="${day.day}" cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="${dash}" stroke-dashoffset="${offset}"/>`;
+  });
   const goal = goalMinutes ? Math.min(1, goalMinutes / (count * 1440)) : null;
-  const marker = goal === null ? '' : `<circle class="fasting-dial__goal" data-fasting-goal-marker cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="0.8 99.2" stroke-dashoffset="${-goal * 100}"/>`;
-  const zones = model.zones.map((zone, i) => `<circle class="fasting-dial__zone fasting-dial__zone--${i}" cx="60" cy="60" r="${ZONE_RADIUS - i * 3}" pathLength="100" stroke-dasharray="${(zone.endMinute - zone.startMinute) / 1440 / count * 100} 100" stroke-dashoffset="${-zone.startMinute / 1440 / count * 100}"/>`).join('');
-  return `<svg class="fasting-dial__svg" viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)">${traces}${zones}${marker}</g>${count === 1 ? '<g class="fasting-dial__landmarks"><text x="60" y="6">0</text><text x="117" y="62">6</text><text x="60" y="118">12</text><text x="3" y="62">18</text></g>' : ''}</svg>${model.additionalDays ? `<span class="fasting-dial__extra">${esc(t('health.fasting.extraDays', { count: model.additionalDays }))}</span>` : ''}`;
+  const marker = goal === null ? nothing : svg`<circle class="fasting-dial__goal" data-fasting-goal-marker cx="60" cy="60" r="${RADIUS}" pathLength="100" stroke-dasharray="0.8 99.2" stroke-dashoffset="${-goal * 100}"/>`;
+  const zones = model.zones.map((zone, i) => svg`<circle class="fasting-dial__zone fasting-dial__zone--${i}" cx="60" cy="60" r="${ZONE_RADIUS - i * 3}" pathLength="100" stroke-dasharray="${(zone.endMinute - zone.startMinute) / 1440 / count * 100} 100" stroke-dashoffset="${-zone.startMinute / 1440 / count * 100}"/>`);
+  return html`<svg class="fasting-dial__svg" viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)">${traces}${zones}${marker}</g>${count === 1 ? svg`<g class="fasting-dial__landmarks"><text x="60" y="6">0</text><text x="117" y="62">6</text><text x="60" y="118">12</text><text x="3" y="62">18</text></g>` : nothing}</svg>${model.additionalDays ? html`<span class="fasting-dial__extra">${t('health.fasting.extraDays', { count: model.additionalDays })}</span>` : nothing}`;
 }
 
 /**
@@ -72,8 +73,7 @@ export function updateFastingDial(host: HTMLElement, elapsedMinutes: number, goa
   const shape = dialShape(model, goalMinutes, zoneMode);
   if (host.dataset.fastingDialShape !== shape) {
     host.dataset.fastingDialShape = shape;
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', fastingDialMarkup(elapsedMinutes, goalMinutes, zoneMode));
+    draw(host, fastingDialMarkup(elapsedMinutes, goalMinutes, zoneMode));
     return true;
   }
   const { arc } = dialGeometry(model.visibleDaySegments.length);
@@ -87,6 +87,6 @@ export function updateFastingDial(host: HTMLElement, elapsedMinutes: number, goa
   return false;
 }
 
-export function fastingEducationMarkup() {
-  return `<div class="fasting-education"><button class="btn btn--ghost fasting-help__button" type="button" data-fasting-education aria-haspopup="dialog" aria-label="${esc(t('health.fasting.zoneDetails'))}"><i data-lucide="info" aria-hidden="true"></i></button></div>`;
+export function fastingEducationMarkup(): Markup {
+  return html`<div class="fasting-education"><button class="btn btn--ghost fasting-help__button" type="button" data-fasting-education aria-haspopup="dialog" aria-label="${t('health.fasting.zoneDetails')}"><i data-lucide="info" aria-hidden="true"></i></button></div>`;
 }

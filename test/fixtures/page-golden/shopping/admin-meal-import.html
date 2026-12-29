@@ -299,6 +299,13 @@
                 Läden verwalten
               </span>
             </button>
+            <button class="popover-menu__item" data-action="manage-usual-ingredients" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="house">
+              </i>
+              <span>
+                Meist zu Hause
+              </span>
+            </button>
             <div class="popover-menu__separator" role="separator">
             </div>
             <button class="popover-menu__item popover-menu__item--danger" data-action="delete-list" data-id="1" role="menuitem" type="button">
@@ -354,6 +361,8 @@
             Hinzufügen
           </button>
         </form>
+      </div>
+      <div id="shopping-controls-slot">
       </div>
       <div class="items-list list-scroller page-scrollport" data-reorder-wired="1" data-scroll-port="shopping" id="items-list">
         <div class="is-sized items-lanes">
@@ -563,6 +572,57 @@
         <p aria-live="polite" class="form-hint" id="shopping-import-preview" role="status">
           4 Zutaten aus 2 Mahlzeiten werden übernommen.
         </p>
+        <div id="shopping-import-items">
+          <p class="form-hint" id="shopping-import-items-hint">
+            Was ihr nicht braucht, könnt ihr abwählen.
+          </p>
+          <ul aria-labelledby="shopping-import-items-hint" class="shopping-import-items">
+            <li>
+              <label class="shopping-import-row">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.oats
+                </span>
+                <span class="shopping-import-items__quantity">
+                  100 g
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="shopping-import-row">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.milk
+                </span>
+                <span class="shopping-import-items__quantity">
+                  300 ml
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="shopping-import-row">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.tofu
+                </span>
+                <span class="shopping-import-items__quantity">
+                  400 g
+                </span>
+              </label>
+            </li>
+            <li>
+              <label class="shopping-import-row">
+                <input :checked type="checkbox">
+                <span class="shopping-import-items__name">
+                  golden.ingredient.pepper
+                </span>
+                <span class="shopping-import-items__quantity">
+                  2
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
       </form>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">

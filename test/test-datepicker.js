@@ -3,8 +3,8 @@
  * Purpose: what the grid and the time columns offer, without a browser: the month grid of
  *          components/datepicker/dates.ts (week start #2533, tab stop, bounds), its Intl labels
  *          west of UTC (#515), the time columns of time-columns.ts, and the element without
- *          the Popover API (#2107). Plus the conventions that are not code of the picker: the
- *          stylesheet (through eachRule), the locale namespace and the week_start readers.
+ *          the Popover API (#2107). Plus what is not code of the picker: its stylesheet, computed
+ *          on the drawn popover, the locale namespace, and the pages that hand it week_start.
  *          What the element does with pointer, keys and focus runs in the browser:
  *          test/test-datepicker-browser.js.
  * Run: npm run test:datepicker
@@ -13,14 +13,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { register } from 'node:module';
-import { appSources } from './app-sources.js';
-import { eachRule } from './css-rules.js';
 import { readFileSync } from './read-source.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
 const { monthDays, weekdayLabels, monthLabel } = await import('../public/components/datepicker/dates.ts');
 const { timeColumns, pickTime } = await import('../public/components/datepicker/time-columns.ts');
+const { calendarTemplate, daysTemplate, optionsTemplate, timeTemplate } = await import('../public/components/datepicker/templates.ts');
+const { DESKTOP, PHONE, parseHtml, px, rootTokens, stylesheet, token } = await import('./css-cascade.js');
+const { builtFrom } = await import('./css-motion.js');
+const { appCss, freshCss, live, one, within } = await import('./drawn-app.js');
+const { markupOf } = await import('./lit-markup.js');
+const { withStage } = await import('./overview-harness/stage.js');
+const { withMeals } = await import('./meals-harness.js');
+const { withSchedule } = await import('./schedule-harness.js');
 
 // ── Month grid and week start (#2533) ───────────────────────────────────
 // Head and grid start on the household's week start, not fixed on Monday. November 2026
@@ -176,47 +182,104 @@ test('without the Popover API _openPopover() builds no panel and reports nothing
 });
 
 // ── Whoever reads week_start fresh from the server hands it to i18n.js ──
-test('whoever reads week_start fresh from the server passes it to i18n.js', () => {
-  const root = new URL('../public/', import.meta.url);
-  const files = appSources().filter((f) => f !== 'i18n.ts');
-  const readers = [];
-  const silent = [];
-  for (const file of files) {
-    const src = readFileSync(new URL(file, root), 'utf8');
-    if (!/\.week_start\b/.test(src)) continue;
-    readers.push(file);
-    if (!/\bsetWeekStart\s*\(/.test(src)) silent.push(file);
+// The picker asks i18n.js (#2533). A page that only keeps the value for itself leaves the picker on
+// the week start of the last start. The settings sheet writes it too: test:i18n and
+// test:settings-module-sheets-browser.
+test('start, calendar, meals and schedule hand a fresh week_start on to the picker', async () => {
+  const g = /** @type {any} */ (globalThis);
+  // BY HAND: a new place that reads `week_start` from /preferences belongs in this list. Nothing scans
+  // the source for it, so a fifth reader that forgets setWeekStart() goes unnoticed until it stands here.
+  /** @type {Record<string, () => Promise<unknown>>} */
+  const readers = {
+    'the start of a session': () => withStage({ globals: { setInterval: () => 0 } }, async () => {
+      const { routerState } = await import('../public/shell/router/state.ts');
+      const { syncPreferencesOnce } = await import('../public/shell/router/session-sync.ts');
+      const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+      registerRouterPorts(/** @type {any} */ ({ rebuildNavigation() {} }));
+      g.__apiStub = { get: async (/** @type {string} */ path) => (path === '/preferences' ? { data: { week_start: 'saturday' } } : { data: [] }) };
+      routerState._preferencesLoaded = false;
+      try { await syncPreferencesOnce(); } finally { delete g.__apiStub; routerState._preferencesLoaded = false; }
+    }),
+    'the event form': async () => {
+      const { applyEventFormPreferences } = await import('../public/pages/calendar/data.ts');
+      applyEventFormPreferences({ week_start: 'saturday' });
+    },
+    meals: () => withMeals({ weekStart: 'saturday' }, () => {}),
+    schedule: () => withSchedule({ answers: { '/preferences': { data: { week_start: 'saturday' } } } }, () => {}),
+  };
+  for (const [name, read] of Object.entries(readers)) {
+    g.__weekStart = 'monday';
+    try {
+      await read();
+      assert.equal(g.__weekStart, 'saturday', `${name} keeps the week start to itself`);
+    } finally { delete g.__weekStart; }
   }
-  assert.ok(readers.length >= 4, `only ${readers.length} readers found - the scan no longer reaches`);
-  assert.deepEqual(silent, [], 'reads week_start without calling setWeekStart()');
 });
 
-// ── Stylesheet ──────────────────────────────────────────────────────────
-const rules = [...eachRule(readFileSync(new URL('../public/styles/datepicker.css', import.meta.url), 'utf8'))];
-/** Declarations of every rule whose selector list names `selector`. @param {string} selector */
-const bodiesOf = (selector) => rules
-  .filter((rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector))
-  .map((rule) => rule.body);
+// ── Stylesheet, on the drawn popover ────────────────────────────────────
+const noop = () => {};
+/** The sheet of a finger: a month and three time columns, one of each day and row state. */
+const popover = parseHtml(`<html><body><yuvomi-datepicker><div class="ydp"><button class="ydp__trigger"></button></div></yuvomi-datepicker>
+  <div class="ydp-popover">${markupOf(calendarTemplate({ rtl: false, weekdays: ['Mo'], onPrev: noop, onNext: noop, onToday: noop, onClear: noop, onGridKey: noop, onTypeIn: noop }))}
+  ${markupOf(timeTemplate({ columns: [{ part: 'hour', name: 'Hour' }], onPick: noop, onListKey: noop, onTypeIn: noop }))}</div></body></html>`);
+one(popover, '.ydp-cal__days').insertAdjacentHTML('beforeend', markupOf(daysTemplate([
+  { iso: '2026-03-10', day: 10, outside: false, today: true, selected: false, disabled: false, tabStop: false },
+  { iso: '2026-03-11', day: 11, outside: false, today: false, selected: true, disabled: false, tabStop: true },
+  { iso: '2026-04-01', day: 1, outside: true, today: false, selected: false, disabled: true, tabStop: false },
+], noop)));
+one(popover, '.ydp-time__list').insertAdjacentHTML('beforeend', markupOf(optionsTemplate([
+  { value: 1, label: '01', selected: false, tabStop: false }, { value: 2, label: '02', selected: true, tabStop: true },
+])));
+const css = appCss();
+/** @param {any} el @param {string} prop @param {any} [env] @param {any} [state] */
+const value = (el, prop, env = PHONE, state = live()) => css.value(el, prop, { env: within(css, env), state });
 
 test('CSS: "type in" is the only way to the keyboard on a finger and has the target size', () => {
-  assert.ok(bodiesOf('.ydp-textbtn--type').some((body) => /min-block-size:\s*var\(--target-base\)/.test(body)));
+  const buttons = popover.querySelectorAll('.ydp-type');
+  assert.equal(buttons.length, 2, 'under the month and under the columns');
+  const target = px(token('--target-base'));
+  for (const el of buttons) for (const side of ['min-block-size', 'min-inline-size']) assert.ok(px(value(el, side)) >= target, side);
 });
 test('CSS: the columns snap and measure their rows themselves', () => {
-  const list = bodiesOf('.ydp-time__list').join(';');
-  assert.match(list, /position:\s*relative/);
-  assert.match(list, /scroll-snap-type:\s*y proximity/);
-  assert.match(bodiesOf('.ydp-time__opt').join(';'), /scroll-snap-align:\s*center/);
+  const list = one(popover, '.ydp-time__list');
+  assert.equal(value(list, 'position'), 'relative', 'offsetTop of a row counts from its list');
+  assert.equal(value(list, 'scroll-snap-type'), 'y proximity');
+  for (const row of list.querySelectorAll('.ydp-time__opt')) assert.equal(value(row, 'scroll-snap-align'), 'center');
 });
-test('CSS speaks with the app\'s voice, not the module tone', () => {
-  const all = rules.map((rule) => rule.body).join(';');
-  assert.match(all, /var\(--color-accent\)/);
-  assert.doesNotMatch(all, /--active-module-accent|--module-accent/);
+/**
+ * One element per selector of datepicker.css, field and sheet alike, in the state the selector names:
+ * the invalid field, a disabled day, the second time column.
+ */
+const styled = stylesheet('../public/styles/datepicker.css').rules.filter((rule) => !rule.at.some((at) => /keyframes|starting-style/.test(at)))
+  .flatMap((rule) => rule.selectors.map((/** @type {string} */ selector) => ({ selector, props: rule.decls.map((/** @type {any} */ d) => d.prop), ...builtFrom(selector) })));
+/** The same cascade with every condition the sheet's own rules carry met at once. */
+const everywhere = freshCss();
+for (const rule of everywhere.rules) if (/ydp|yuvomi-datepicker/.test(rule.selector)) rule.at = [];
+/** What each of them gets, as `selector prop: value`, with these custom properties on the root. @param {string} vars */
+function look(vars) {
+  return styled.flatMap(({ selector, props, el, root, pseudo, states }) => {
+    /** @type {any} */ (one(root, 'html')).setAttribute('style', vars);
+    // A new snapshot per call: the cascade remembers the element for these properties, not beyond.
+    const state = Object.assign(live(states), { snapshot: true });
+    return props.map((prop) => `${selector} ${prop}: ${css.value(el, prop, { env: within(css, DESKTOP), state, pseudo })} | ${everywhere.value(el, prop, { env: DESKTOP, state, pseudo })}`);
+  });
+}
+test('CSS speaks with the app\'s voice: another module tone changes nothing, another accent does', () => {
+  const plain = look('');
+  assert.deepEqual(look('--module-accent: magenta; --active-module-accent: magenta'), plain);
+  assert.notDeepEqual(look('--color-accent: magenta'), plain);
 });
-test('CSS respects prefers-reduced-motion', () => {
-  assert.ok(rules.some((rule) => rule.at.some((/** @type {string} */ at) => /prefers-reduced-motion:\s*reduce/.test(at))));
+test('CSS has no colours of its own: every colour comes from a token', () => {
+  const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|lab)a?\(/i;
+  assert.ok(look('').some((v) => literal.test(v)), 'reach: the tokens carry colours');
+  assert.deepEqual(look('').filter((v) => v.endsWith('| null')), [], 'reach: every declaration of the sheet is asked');
+  const veiled = [...rootTokens()].filter(([, raw]) => literal.test(raw)).map(([name]) => `${name}: token`).join('; ');
+  assert.deepEqual(look(veiled).filter((v) => literal.test(v)), []);
 });
-test('CSS has no hex colours (tokens only)', () => {
-  assert.deepEqual(rules.flatMap((rule) => rule.body.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []), []);
+test('CSS respects prefers-reduced-motion: the sheet appears at once', () => {
+  const sheet = one(popover, '.ydp-popover');
+  assert.match(value(sheet, 'transition', DESKTOP) ?? '', /opacity \d/, 'reach: otherwise it fades in');
+  assert.equal(value(sheet, 'transition', { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } }), 'none');
 });
 
 // ── i18n: the datepicker namespace in every locale ──────────────────────

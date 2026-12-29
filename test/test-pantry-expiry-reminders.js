@@ -26,6 +26,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { useLivePublic } from './live-public-loader.js';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
@@ -34,6 +35,7 @@ const { default: remindersRouter } = await import('../server/routes/reminders.js
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { syncAllPantryExpiryReminders, syncPantryExpiryReminder } = await import('../server/services/pantry-reminders.js');
+const { processDueNotifications } = await import('../server/services/notifications.js');
 const { todayKey: householdToday } = await import('../server/utils/timezone.js');
 const db = dbmod.get();
 
@@ -58,13 +60,11 @@ function addDays(key, days) {
 }
 
 /**
- * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.ts
- * importiert `/shared/date.ts` als Browser-Wurzelpfad und laesst sich in Node
- * nicht laden. Diese Suite prueft deshalb den konkreten Wert; dass Client und
- * Server DIESELBE Zahl meinen, haelt der Guard in test/test-frontend-audit.js
- * ("der Vorlauf der Ablauferinnerung ist die Schwelle des Chips") zusammen.
+ * Der Vorlauf ist die Zahl, die den Chip in der Liste faerbt: sie kommt aus dem
+ * Client. Meldet der Server an einem anderen Tag, ist in der Liste nichts markiert.
  */
-const EXPIRY_SOON_DAYS = 7;
+useLivePublic();
+const { EXPIRY_SOON_DAYS } = await import('../public/utils/pantry-status.ts');
 
 const A = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a','A','x','member')").run().lastInsertRowid;
 
@@ -401,6 +401,41 @@ test('der Voll-Sync fasst eine bereits zugestellte Erinnerung nicht an', () => {
   assert.equal(after.id, before.id, 'die Zeile wurde ersetzt statt in Ruhe gelassen');
   assert.equal(after.pushed_at, '2026-08-01T09:00:00Z', 'zurueckgesetztes pushed_at = dieselbe Meldung nochmal');
   assert.equal(after.dismissed, 1, 'zurueckgesetztes dismissed = das Wegwischen haelt nicht');
+});
+
+test('eine halb zugestellte Meldung, die der Voll-Sync nach hinten zieht, kommt zur neuen Zeit ganz', async () => {
+  const id = db.prepare(
+    "INSERT INTO pantry_items (name, quantity, unit, category, expires_on, created_by) VALUES ('Senfkorn', 1, 'jar', 'Sonstiges', ?, ?)"
+  ).run(dateKeyInDays(20), A).lastInsertRowid;
+  syncAllPantryExpiryReminders(db);
+  const reminder = reminderFor(id);
+
+  db.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+    VALUES (?, 'https://push.example/pantry', 'p', 'a')`).run(A);
+  const channelId = Number(db.prepare(`INSERT INTO notification_channels (provider, name, scope, config_json)
+    VALUES ('ntfy', 'Haushalt', 'household', '{}') RETURNING id`).get().id);
+  let pushes = 0;
+  const deliver = () => processDueNotifications(db, {
+    now: new Date(`${reminderFor(id).remind_at}:30Z`),
+    channelStore: { listEnabledChannelsForUser: () => [{ id: channelId, provider: 'ntfy', scope: 'household' }] },
+    pushService: /** @type {any} */ ({ sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ _user, /** @type {{ tag: string }} */ payload) => {
+      if (payload.tag === `reminder-${reminder.id}`) pushes += 1;
+      return 1;
+    } }),
+    providers: /** @type {any} */ ({ ntfy: { send: async () => { throw new Error('down'); } } }),
+  });
+  await deliver();
+  assert.equal(pushes, 1);
+
+  // Am Router vorbei nach hinten gesetzt: der Lauf zieht die offene Zeile nach.
+  db.prepare('UPDATE pantry_items SET expires_on = ? WHERE id = ?').run(dateKeyInDays(40), id);
+  syncAllPantryExpiryReminders(db);
+  assert.equal(reminderFor(id).id, reminder.id, 'Vorbedingung: dieselbe Zeile, neu terminiert');
+  await deliver();
+  assert.equal(pushes, 2);
+
+  db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(A);
+  db.prepare('DELETE FROM notification_channels WHERE id = ?').run(channelId);
 });
 
 test('der Voll-Sync ist idempotent - zweimal laufen heisst nicht zwei Meldungen', () => {

@@ -8,8 +8,10 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
@@ -20,8 +22,9 @@ import { shopState, state } from '../state.ts';
 import { priceReadText } from '../prices.ts';
 import { readOnly } from '../access.ts';
 import { renderShoppingSummary } from '../views/summary.ts';
-import { storeName } from '../views/item-row.ts';
+import { storeName, plannedStoreName } from '../views/item-row.ts';
 import { updateItemRow, refreshItemName, updateItemsList } from '../views/placement.ts';
+import { renderShopControlsSlot } from '../views/list.ts';
 import { itemMovedAway } from '../data.ts';
 import { acknowledgeOwnChange } from '../live.ts';
 import { reportError } from '../errors.ts';
@@ -69,7 +72,8 @@ export function itemReadMarkup(item: ShoppingItem): Markup {
     <div class="item-details-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
         ${readRow({ icon: 'hash', label: t('shopping.itemQtyLabel'), value: item.quantity || '' })}
-        ${readRow({ icon: 'tag', label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRow({ icon: iconOrFallback(state.categories.find((c) => c.name === item.category)?.icon, 'tag'), label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRow({ icon: 'store', label: t('shopping.plannedStoreLabel'), value: plannedStoreName(item) })}
         ${readRow({ icon: 'receipt', label: t('shopping.priceLabel'), value: priceReadText(item.price_cents) })}
         ${readRow({ icon: 'store', label: t('shopping.storeLabel'), value: storeName(item) })}
         <div id="item-details-read-last-purchased" hidden></div>
@@ -245,6 +249,15 @@ function itemEditMarkup(item: ShoppingItem, targets: ShoppingList[], fromListId:
           </div>
         </div>
         ${listRowMarkup(targets, fromListId)}
+        <div class="form-group">
+          <label class="form-label" for="item-details-planned-store">${t('shopping.plannedStoreLabel')}</label>
+          <input class="form-input" type="text" id="item-details-planned-store" list="item-details-planned-store-options"
+                 autocomplete="off" placeholder="${t('shopping.plannedStorePlaceholder')}"
+                 ${fieldDefault(state.stores.find((st) => st.id === item.planned_store_id)?.name ?? '')}>
+          <datalist id="item-details-planned-store-options">
+            ${state.stores.map((st) => html`<option value="${st.name}"></option>`)}
+          </datalist>
+        </div>
         ${advancedSectionMarkup(itemMoreDetailsMarkup(item), {
           open: item.price_cents != null || item.store_id != null || !!item.url || !!item.notes,
           hint: t('shopping.moreDetailsHint'),
@@ -351,6 +364,16 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
   });
 }
 
+async function resolveOrCreateStoreId(rawName: string): Promise<number | null> {
+  const name = rawName.trim();
+  if (!name) return null;
+  const known = state.stores.find((st) => st.name.toLowerCase() === name.toLowerCase());
+  if (known) return known.id;
+  const created = await api.post('/shopping/stores', { name });
+  if (!state.stores.some((st) => st.id === created.data.id)) state.stores.push(created.data);
+  return created.data.id;
+}
+
 async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTMLElement, fromListId: number | null,
   { nameEl, qtyEl, catEl, urlEl, notesEl }: ItemFields) {
   const name = nameEl.value.trim();
@@ -360,6 +383,7 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
   }
   const priceEl = panel.querySelector<HTMLInputElement>('#item-details-price');
   const storeEl = panel.querySelector<HTMLInputElement>('#item-details-store');
+  const plannedStoreEl = panel.querySelector<HTMLInputElement>('#item-details-planned-store');
   // Der Preis kommt als Text herein und geht als ganze Cent hinaus: Geld
   // als Gleitkomma summiert sich sichtbar falsch, und die Historie, die
   // spaeter darauf aufbaut, addiert genau solche Zahlen. Ein leeres Feld
@@ -379,18 +403,9 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
     // Name, den es noch nicht gibt, entsteht hier - der Server gibt bei
     // einem schon vorhandenen Namen dieselbe Zeile zurueck (COLLATE
     // NOCASE), zwei Schreibweisen werden also nicht zu zwei Laeden.
-    const storeName = storeEl?.value.trim() ?? '';
-    let storeId = null;
-    if (storeName) {
-      const bekannt = state.stores.find((st) => st.name.toLowerCase() === storeName.toLowerCase());
-      if (bekannt) {
-        storeId = bekannt.id;
-      } else {
-        const angelegt = await api.post('/shopping/stores', { name: storeName });
-        state.stores.push(angelegt.data);
-        storeId = angelegt.data.id;
-      }
-    }
+    // Geplanter Laden (#2825) bleibt streng getrennt von store_id.
+    const storeId = await resolveOrCreateStoreId(storeEl?.value ?? '');
+    const plannedStoreId = await resolveOrCreateStoreId(plannedStoreEl?.value ?? '');
     const payload: Record<string, unknown> = {
       name,
       quantity: qtyEl.value.trim() || null,
@@ -400,6 +415,7 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
       price_cents: priceCents,
       store_id: storeId,
     };
+    if (plannedStoreEl) payload.planned_store_id = plannedStoreId;
     // Die Zielliste reist nur mit, wenn sie eine andere ist (#1700):
     // ein gewöhnliches Speichern bleibt ein gewöhnliches Speichern.
     const targetListId = Number(panel.querySelector<HTMLSelectElement>('#item-details-list')?.value) || fromListId;
@@ -428,20 +444,23 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
       return;
     }
     const categoryChanged = data.data.category !== aktuell.category;
+    const plannedStoreChanged = (data.data.planned_store_id ?? null) !== (aktuell.planned_store_id ?? null);
     Object.assign(aktuell, data.data);
     renderShoppingSummary(container);
     // force: der Dirty-Guard vergleicht gegen den Snapshot vom Öffnen und
     // sähe die gerade gespeicherten Felder als ungespeicherte Änderungen.
     // Ohne das fragte Speichern „Änderungen verwerfen?" (Issue #625).
     closeModal({ force: true, context: modalContext });
-    // Ein Kategoriewechsel verschiebt die Zeile in eine andere Gruppe - das
-    // kann keine Zeilen-Auffrischung leisten, dafür muss die Liste neu
-    // gruppiert werden. Sonst genügt der schonende Weg, der die
-    // Swipe-Closures und die Scroll-Position erhält (Issue #276).
-    if (categoryChanged) {
+    // Ein Kategoriewechsel (oder ein Wechsel des geplanten Ladens in der
+    // Laden-Ansicht bzw. bei aktivem Filter) verschiebt die Zeile in eine
+    // andere Gruppe - dafür muss die Liste neu gruppiert werden. Sonst genügt
+    // der schonende Weg, der Swipe-Closures und Scroll-Position erhält (#276).
+    if (categoryChanged || (plannedStoreChanged && (state.groupMode === 'shop' || state.shopFilter !== 'all'))) {
       updateItemsList(container);
     } else {
       updateItemRow(container, aktuell);
+      // Der erste (oder letzte) Plan eines Ladens bringt (nimmt) seinen Chip.
+      if (plannedStoreChanged) renderShopControlsSlot(container);
       refreshItemName(container, aktuell);
     }
   } catch (err) {

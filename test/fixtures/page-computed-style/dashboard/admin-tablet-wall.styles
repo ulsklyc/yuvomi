@@ -1,0 +1,1769 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--dashboard.dashboard.dashboard--wall
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    h1.sr-only
+      position: absolute
+      box-sizing: border-box
+      margin-top: -1px
+      margin-right: -1px
+      margin-bottom: -1px
+      margin-left: -1px
+      overflow-x: hidden
+      overflow-y: hidden
+      font-size: 32px
+      font-weight: 600
+      line-height: 38.72px
+      white-space: nowrap
+    div#dashboard-shell.dashboard-shell
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      flex-direction: column
+      flex-grow: 1
+      flex-shrink: 0
+      row-gap: 0px
+      column-gap: 0px
+      div#wall-surface.wall
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        padding-top: 24.6px
+        padding-right: 24.6px
+        padding-bottom: 24.6px
+        padding-left: 24.6px
+        border-top-left-radius: 4px
+        border-top-right-radius: 4px
+        border-bottom-right-radius: 4px
+        border-bottom-left-radius: 4px
+        outline-offset: 2px
+        background-color: rgb(245, 243, 237)
+        flex-direction: column
+        flex-grow: 1
+        flex-shrink: 0
+        row-gap: 24.6px
+        column-gap: 24.6px
+        div#clock-widget.clock-widget.clock-widget--wall
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          flex-direction: column
+          justify-content: flex-start
+          align-items: flex-start
+          row-gap: 4px
+          column-gap: 4px
+          text-align: left
+          time#clock-widget-time.clock-widget__time
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            font-size: 72px
+            font-weight: 700
+            font-variant-numeric: tabular-nums
+            line-height: 72px
+            letter-spacing: -1.08px
+          p#clock-widget-date.clock-widget__date
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            color: rgb(99, 97, 91)
+            font-size: 21.32px
+            line-height: 31.3404px
+        div.wall__stage
+          display: grid
+          box-sizing: border-box
+          min-width: auto
+          flex-grow: 1
+          flex-basis: 0%
+          align-content: start
+          row-gap: 20.5px
+          column-gap: 20.5px
+          grid-template-columns: minmax(0px, 1.6fr) minmax(0px, 1fr)
+          section.wall__program
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            h2#wall-program-title.wall__section-title
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 12px
+              color: rgb(99, 97, 91)
+              font-size: 24.6px
+              font-weight: 600
+              line-height: 31.98px
+            ol.wall-program__list
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              border-top-left-radius: 26px
+              border-top-right-radius: 26px
+              border-bottom-right-radius: 26px
+              border-bottom-left-radius: 26px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+              overflow-x: hidden
+              overflow-y: hidden
+              list-style-type: none
+              li.wall-row.wall-row--event
+                display: grid
+                box-sizing: border-box
+                padding-top: 11.48px
+                padding-right: 16.4px
+                padding-bottom: 11.48px
+                padding-left: 16.4px
+                align-items: center
+                row-gap: 13.12px
+                column-gap: 13.12px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                span.module-seal.wall-row__seal
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(0, 102, 143)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  i.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
+                    stroke-width: 1.5px
+                span.wall-row__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  span.wall-row__title
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 32.8px
+                    font-weight: 600
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-row__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 21.8284px
+                    white-space: nowrap
+                span.wall-row__time
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 18.04px
+                  font-variant-numeric: tabular-nums
+                  line-height: 26.5188px
+                  white-space: nowrap
+              li.wall-row.wall-row--dinner
+                display: grid
+                box-sizing: border-box
+                padding-top: 11.48px
+                padding-right: 16.4px
+                padding-bottom: 11.48px
+                padding-left: 16.4px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 13.12px
+                column-gap: 13.12px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                span.module-seal.wall-row__seal
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(194, 65, 12)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  i.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
+                    stroke-width: 1.5px
+                span.wall-row__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  span.wall-row__title
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 32.8px
+                    font-weight: 600
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-row__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 21.8284px
+                    white-space: nowrap
+                span.wall-row__time
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 18.04px
+                  font-variant-numeric: tabular-nums
+                  line-height: 26.5188px
+                  white-space: nowrap
+              li.wall-row.wall-row--dinner
+                display: grid
+                box-sizing: border-box
+                padding-top: 11.48px
+                padding-right: 16.4px
+                padding-bottom: 11.48px
+                padding-left: 16.4px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 13.12px
+                column-gap: 13.12px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                span.module-seal.wall-row__seal
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(194, 65, 12)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  i.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
+                    stroke-width: 1.5px
+                span.wall-row__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  span.wall-row__title
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 32.8px
+                    font-weight: 600
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-row__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 21.8284px
+                    white-space: nowrap
+                span.wall-row__time
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 18.04px
+                  font-variant-numeric: tabular-nums
+                  line-height: 26.5188px
+                  white-space: nowrap
+              li.wall-row.wall-row--task
+                display: grid
+                box-sizing: border-box
+                padding-top: 11.48px
+                padding-right: 16.4px
+                padding-bottom: 11.48px
+                padding-left: 16.4px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 13.12px
+                column-gap: 13.12px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                span.module-seal.wall-row__seal
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(21, 127, 61)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  svg.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    fill: none
+                    stroke: rgb(255, 255, 255)
+                    stroke-width: 1.5px
+                    rect
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                span.wall-row__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  span.wall-row__title
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 32.8px
+                    font-weight: 600
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-row__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 21.8284px
+                    white-space: nowrap
+                span.wall-row__time.wall-row__time--overdue
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(184, 0, 18)
+                  font-size: 18.04px
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  line-height: 26.5188px
+                  white-space: nowrap
+              li.wall-row.wall-row--shopping
+                display: grid
+                box-sizing: border-box
+                padding-top: 11.48px
+                padding-right: 16.4px
+                padding-bottom: 11.48px
+                padding-left: 16.4px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 13.12px
+                column-gap: 13.12px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                span.module-seal.wall-row__seal
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(194, 65, 12)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  svg.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    fill: none
+                    stroke: rgb(255, 255, 255)
+                    stroke-width: 1.5px
+                    path
+                      box-sizing: border-box
+                    circle
+                      box-sizing: border-box
+                    circle
+                      box-sizing: border-box
+                span.wall-row__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  span.wall-row__title
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 32.8px
+                    font-weight: 600
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-row__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 21.8284px
+                    white-space: nowrap
+            p.wall-program__foot
+              box-sizing: border-box
+              margin-top: 12px
+              margin-bottom: 0px
+              color: rgb(107, 103, 95)
+              font-size: 18.04px
+              line-height: 26.5188px
+          div.wall__aside
+            display: grid
+            box-sizing: border-box
+            min-height: auto
+            align-content: start
+            row-gap: 24.6px
+            column-gap: 24.6px
+            grid-template-columns: minmax(0px, 1fr)
+            section.wall__who
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              h2#wall-who-title.wall__section-title
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 12px
+                color: rgb(99, 97, 91)
+                font-size: 24.6px
+                font-weight: 600
+                line-height: 31.98px
+              ul.wall-who__list.wall-who__list--tasks
+                display: grid
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 0px
+                padding-left: 0px
+                align-items: start
+                row-gap: 16px
+                column-gap: 20px
+                grid-template-columns: repeat(auto-fill, minmax(max(192px, 50% - 10px), 1fr))
+                list-style-type: none
+                li.wall-who__member
+                  display: grid
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 12px
+                  grid-template-columns: auto minmax(0px, max-content) auto minmax(0px, 1fr)
+                  span.wall-who__mark
+                    display: contents
+                    position: relative
+                    box-sizing: border-box
+                    span.wall-who__avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(217, 119, 6)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      justify-content: center
+                      align-items: center
+                      aspect-ratio: 1 / 1
+                      color: rgb(0, 0, 0)
+                      font-size: 18.04px
+                      font-weight: 600
+                      line-height: 26.5188px
+                    span.wall-who__count
+                      display: flex
+                      box-sizing: border-box
+                      min-width: 32px
+                      min-height: auto
+                      padding-right: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(255, 255, 255)
+                      justify-content: center
+                      align-items: center
+                      justify-self: start
+                      grid-column-start: 3
+                      grid-row-start: 1
+                      font-size: 18.04px
+                      font-weight: 600
+                      font-variant-numeric: tabular-nums
+                      line-height: 26.5188px
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
+                  span.wall-who__name
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    font-size: 18.04px
+                    font-weight: 600
+                    line-height: 26.5188px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  ul.wall-who__tasks
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    padding-left: 0px
+                    flex-direction: column
+                    row-gap: 2px
+                    column-gap: 2px
+                    grid-column-start: 1
+                    grid-column-end: -1
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task.wall-who__task--more
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      color: rgb(107, 103, 95)
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                li.wall-who__member
+                  display: grid
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 12px
+                  grid-template-columns: auto minmax(0px, max-content) auto minmax(0px, 1fr)
+                  span.wall-who__mark
+                    display: contents
+                    position: relative
+                    box-sizing: border-box
+                    span.wall-who__avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(5, 150, 105)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      justify-content: center
+                      align-items: center
+                      aspect-ratio: 1 / 1
+                      color: rgb(0, 0, 0)
+                      font-size: 18.04px
+                      font-weight: 600
+                      line-height: 26.5188px
+                    span.wall-who__count
+                      display: flex
+                      box-sizing: border-box
+                      min-width: 32px
+                      min-height: auto
+                      padding-right: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(255, 255, 255)
+                      justify-content: center
+                      align-items: center
+                      justify-self: start
+                      grid-column-start: 3
+                      grid-row-start: 1
+                      font-size: 18.04px
+                      font-weight: 600
+                      font-variant-numeric: tabular-nums
+                      line-height: 26.5188px
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
+                  span.wall-who__name
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    font-size: 18.04px
+                    font-weight: 600
+                    line-height: 26.5188px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  ul.wall-who__tasks
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    padding-left: 0px
+                    flex-direction: column
+                    row-gap: 2px
+                    column-gap: 2px
+                    grid-column-start: 1
+                    grid-column-end: -1
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task.wall-who__task--done
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      color: rgb(99, 97, 91)
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      i.wall-who__task-check
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        color: rgb(24, 106, 44)
+                        font-style: italic
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    li.wall-who__task.wall-who__task--more
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      color: rgb(107, 103, 95)
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                li.wall-who__member
+                  display: grid
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 12px
+                  grid-template-columns: auto minmax(0px, max-content) auto minmax(0px, 1fr)
+                  span.wall-who__mark
+                    display: contents
+                    position: relative
+                    box-sizing: border-box
+                    span.wall-who__avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(219, 39, 119)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      justify-content: center
+                      align-items: center
+                      aspect-ratio: 1 / 1
+                      color: rgb(255, 255, 255)
+                      font-size: 18.04px
+                      font-weight: 600
+                      line-height: 26.5188px
+                    span.wall-who__count
+                      display: flex
+                      box-sizing: border-box
+                      min-width: 32px
+                      min-height: auto
+                      padding-right: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(255, 255, 255)
+                      justify-content: center
+                      align-items: center
+                      justify-self: start
+                      grid-column-start: 3
+                      grid-row-start: 1
+                      font-size: 18.04px
+                      font-weight: 600
+                      font-variant-numeric: tabular-nums
+                      line-height: 26.5188px
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
+                  span.wall-who__name
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    font-size: 18.04px
+                    font-weight: 600
+                    line-height: 26.5188px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  ul.wall-who__tasks
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    padding-left: 0px
+                    flex-direction: column
+                    row-gap: 2px
+                    column-gap: 2px
+                    grid-column-start: 1
+                    grid-column-end: -1
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                li.wall-who__member
+                  display: grid
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 12px
+                  grid-template-columns: auto minmax(0px, max-content) auto minmax(0px, 1fr)
+                  span.wall-who__mark
+                    display: contents
+                    position: relative
+                    box-sizing: border-box
+                    span.wall-who__avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(124, 58, 237)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      justify-content: center
+                      align-items: center
+                      aspect-ratio: 1 / 1
+                      color: rgb(255, 255, 255)
+                      font-size: 18.04px
+                      font-weight: 600
+                      line-height: 26.5188px
+                    span.wall-who__count
+                      display: flex
+                      box-sizing: border-box
+                      min-width: 32px
+                      min-height: auto
+                      padding-right: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(255, 255, 255)
+                      justify-content: center
+                      align-items: center
+                      justify-self: start
+                      grid-column-start: 3
+                      grid-row-start: 1
+                      font-size: 18.04px
+                      font-weight: 600
+                      font-variant-numeric: tabular-nums
+                      line-height: 26.5188px
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
+                  span.wall-who__name
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    font-size: 18.04px
+                    font-weight: 600
+                    line-height: 26.5188px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  ul.wall-who__tasks
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    padding-left: 0px
+                    flex-direction: column
+                    row-gap: 2px
+                    column-gap: 2px
+                    grid-column-start: 1
+                    grid-column-end: -1
+                    li.wall-who__task
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      row-gap: 6px
+                      column-gap: 6px
+                      font-size: 18.04px
+                      line-height: 23.452px
+                      white-space: nowrap
+                      span.wall-who__task-title
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+            section.wall__weather
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              h2#wall-weather-title.wall__section-title
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 12px
+                color: rgb(99, 97, 91)
+                font-size: 24.6px
+                font-weight: 600
+                line-height: 31.98px
+              div.wall-weather__now
+                display: flex
+                box-sizing: border-box
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                i.wall-weather__icon
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  color: rgb(180, 83, 9)
+                  font-style: italic
+                span.wall-weather__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  span.wall-weather__temp
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-size: 32.8px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 42.64px
+                    letter-spacing: -0.492px
+                  span.wall-weather__range
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    row-gap: 4px
+                    column-gap: 4px
+                    font-size: 18.04px
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.5188px
+                    span.wall-weather__range-high
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                    span.wall-weather__range-low
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                  span.wall-weather__desc
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 26.5188px
+              ol.wall-weather__forecast
+                display: grid
+                box-sizing: border-box
+                margin-bottom: 0px
+                padding-left: 0px
+                row-gap: 8px
+                column-gap: 8px
+                grid-template-columns: repeat(4, minmax(0px, 1fr))
+                list-style-type: none
+                li.wall-weather__day
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  span.wall-weather__day-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 26.5188px
+                  i.wall-weather__day-icon
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(180, 83, 9)
+                    font-style: italic
+                  span.wall-weather__day-temps
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    row-gap: 4px
+                    column-gap: 4px
+                    font-size: 18.04px
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.5188px
+                    span.wall-weather__day-high
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                    span.wall-weather__day-low
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                li.wall-weather__day
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  span.wall-weather__day-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 26.5188px
+                  i.wall-weather__day-icon
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(10, 92, 158)
+                    font-style: italic
+                  span.wall-weather__day-temps
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    row-gap: 4px
+                    column-gap: 4px
+                    font-size: 18.04px
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.5188px
+                    span.wall-weather__day-high
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                    span.wall-weather__day-low
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                li.wall-weather__day
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  span.wall-weather__day-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 26.5188px
+                  i.wall-weather__day-icon
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(139, 47, 201)
+                    font-style: italic
+                  span.wall-weather__day-temps
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    row-gap: 4px
+                    column-gap: 4px
+                    font-size: 18.04px
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.5188px
+                    span.wall-weather__day-high
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                    span.wall-weather__day-low
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                li.wall-weather__day
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  span.wall-weather__day-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 18.04px
+                    line-height: 26.5188px
+                  i.wall-weather__day-icon
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(0, 118, 140)
+                    font-style: italic
+                  span.wall-weather__day-temps
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    row-gap: 4px
+                    column-gap: 4px
+                    font-size: 18.04px
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.5188px
+                    span.wall-weather__day-high
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                    span.wall-weather__day-low
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+        div.wall__foot
+          display: grid
+          position: sticky
+          box-sizing: border-box
+          z-index: 1
+          min-width: auto
+          min-height: auto
+          margin-bottom: -24.6px
+          padding-bottom: 24.6px
+          background-color: rgb(245, 243, 237)
+          align-items: center
+          row-gap: 8px
+          column-gap: 16px
+          grid-template-columns: minmax(0px, 1fr) auto
+          ::before content: ""
+            position: absolute
+            box-sizing: border-box
+            background-image: linear-gradient(rgba(0, 0, 0, 0), rgb(245, 243, 237))
+            pointer-events: none
+          p.wall__updated
+            box-sizing: border-box
+            min-width: auto
+            min-height: 13px
+            margin-top: 0px
+            margin-bottom: 0px
+            justify-self: start
+            color: rgb(107, 103, 95)
+            font-size: 13px
+            font-variant-numeric: tabular-nums
+            line-height: 19.11px
+          div.wall__timer-presets
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            justify-self: center
+            row-gap: 8px
+            column-gap: 8px
+            grid-column-start: 1
+            grid-column-end: -1
+            grid-row-start: 1
+            span#wall-timer-presets-label.wall__timer-presets-label
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-right: 4px
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(107, 103, 95)
+              font-size: 13px
+              line-height: 19.11px
+              white-space: nowrap
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.wall__timer-preset
+              display: block
+              min-width: 48px
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              color: rgb(99, 97, 91)
+              font-size: 17px
+              font-variant-numeric: tabular-nums
+              line-height: 24.99px
+              text-align: center
+              cursor: pointer
+            button.wall__timer-preset
+              display: block
+              min-width: 48px
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              color: rgb(99, 97, 91)
+              font-size: 17px
+              font-variant-numeric: tabular-nums
+              line-height: 24.99px
+              text-align: center
+              cursor: pointer
+            button.wall__timer-preset
+              display: block
+              min-width: 48px
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              color: rgb(99, 97, 91)
+              font-size: 17px
+              font-variant-numeric: tabular-nums
+              line-height: 24.99px
+              text-align: center
+              cursor: pointer
+            button.wall__timer-preset
+              display: block
+              min-width: 48px
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              color: rgb(99, 97, 91)
+              font-size: 17px
+              font-variant-numeric: tabular-nums
+              line-height: 24.99px
+              text-align: center
+              cursor: pointer
+            button.wall__timer-preset
+              display: block
+              min-width: 48px
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              color: rgb(99, 97, 91)
+              font-size: 17px
+              font-variant-numeric: tabular-nums
+              line-height: 24.99px
+              text-align: center
+              cursor: pointer
+          div.wall__foot-end
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            justify-self: end
+            row-gap: 8px
+            column-gap: 8px
+            button#wall-exit.wall__foot-btn
+              display: flex
+              min-width: auto
+              min-height: 48px
+              padding-top: 0px
+              padding-right: 16px
+              padding-bottom: 0px
+              padding-left: 16px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgba(0, 0, 0, 0)
+              border-right-color: rgba(0, 0, 0, 0)
+              border-bottom-color: rgba(0, 0, 0, 0)
+              border-left-color: rgba(0, 0, 0, 0)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(99, 97, 91)
+              font-size: 15px
+              line-height: 22.05px
+              text-align: center
+              cursor: pointer
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                pointer-events: none
+                font-style: italic
+              span.wall__foot-btn-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto

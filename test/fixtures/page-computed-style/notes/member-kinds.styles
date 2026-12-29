@@ -791,13 +791,13 @@ main#component-root
               padding-left: 0px
               list-style-type: none
               li.note-md-check
-                display: flex
+                display: grid
                 box-sizing: border-box
                 margin-top: 2px
                 margin-bottom: 2px
                 align-items: baseline
-                row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr)
                 button.note-md-box
                   display: block
                   position: relative
@@ -821,7 +821,6 @@ main#component-root
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
                   background-color: rgba(0, 0, 0, 0)
-                  flex-shrink: 0
                   appearance: none
                   font-size: 20px
                   line-height: 32px
@@ -849,13 +848,13 @@ main#component-root
                   min-width: auto
                   min-height: auto
               li.is-checked.note-md-check
-                display: flex
+                display: grid
                 box-sizing: border-box
                 margin-top: 2px
                 margin-bottom: 2px
                 align-items: baseline
-                row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr)
                 button.note-md-box
                   display: block
                   position: relative
@@ -879,7 +878,6 @@ main#component-root
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
                   background-color: rgb(30, 123, 53)
-                  flex-shrink: 0
                   appearance: none
                   font-size: 20px
                   line-height: 32px
@@ -1205,13 +1203,13 @@ main#component-root
               padding-left: 0px
               list-style-type: none
               li.note-md-check
-                display: flex
+                display: grid
                 box-sizing: border-box
                 margin-top: 2px
                 margin-bottom: 2px
                 align-items: baseline
-                row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr)
                 span.note-md-box
                   display: block
                   position: relative
@@ -1235,7 +1233,6 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  flex-shrink: 0
                   font-size: 20px
                   line-height: 32px
                 span
@@ -1244,13 +1241,13 @@ main#component-root
                   min-width: auto
                   min-height: auto
               li.is-checked.note-md-check
-                display: flex
+                display: grid
                 box-sizing: border-box
                 margin-top: 2px
                 margin-bottom: 2px
                 align-items: baseline
-                row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr)
                 span.note-md-box
                   display: block
                   position: relative
@@ -1275,7 +1272,6 @@ main#component-root
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
                   background-color: rgb(30, 123, 53)
-                  flex-shrink: 0
                   font-size: 20px
                   line-height: 32px
                   ::after content: ""

@@ -40,12 +40,21 @@ export function mayPlanRecipe() {
 }
 
 /**
+ * "Als gegessen erfassen" (#1327) schreibt in das Gesundheits-Tagebuch: gefragt
+ * wird mit dessen Pfad (Regel 1), und ein abgeschaltetes Modul zaehlt nicht.
+ */
+export function mayLogRecipe() {
+  return !isModuleDisabled('health') && mayWritePath('/health/nutrition/entries/from-recipe');
+}
+
+/**
  * Die `data-action`s der Seite, die NICHT in die Kueche schreiben - eine
  * Positivliste wie in pantry.js: eine morgen ergaenzte Schreib-Aktion ist bei
  * `read` zu, bis sie hier ausdruecklich steht. `to-shopping` schreibt in den
- * Einkauf und traegt seinen eigenen Riegel (`transferRecipe`).
+ * Einkauf und traegt seinen eigenen Riegel (`transferRecipe`), `log-eaten` in
+ * die Gesundheit (`logRecipe`).
  */
-export const READ_SAFE_ACTIONS = new Set(['open-detail', 'to-shopping']);
+export const READ_SAFE_ACTIONS = new Set(['open-detail', 'to-shopping', 'log-eaten']);
 
 /* DIE BESTAETIGTE ZUORDNUNG ZU EINEM PRODUKT DES HAUSHALTS (#1314, #1448 Teil 4).
  *
