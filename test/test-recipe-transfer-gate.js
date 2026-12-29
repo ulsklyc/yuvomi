@@ -224,29 +224,43 @@ test('Token mit meals:read + shopping:read bleibt draussen', async () => {
   assert.equal(onList(zutat), 0);
 });
 
-test('READ_LEVEL_WRITES: jeder Eintrag mit Methodenliste nennt genau die Methoden des Routers', async () => {
+test('READ_LEVEL_WRITES: jeder Eintrag mit Methodenliste nennt genau die Schreibmethoden des Routers', async () => {
   const { READ_LEVEL_WRITES } = await import('../server/scopes.js');
-  /** @type {Record<string, {router: {stack: {route?: {path: unknown, methods: Record<string, boolean>}}[]}, prefix: string}>} */
-  const routers = {
-    recipes: { router: (await import('../server/routes/recipes.js')).default, prefix: '/recipes' },
-    documents: { router: (await import('../server/routes/paperless-live-settings.js')).default, prefix: '/documents/dms/paperless' },
-  };
+  /** @type {Array<{router: {stack: {route?: {path: unknown, methods: Record<string, boolean>}}[]}, prefix: string}>} */
+  const routers = [
+    { router: (await import('../server/routes/recipes.js')).default, prefix: '/recipes' },
+    { router: (await import('../server/routes/paperless-live-settings.js')).default, prefix: '/documents/dms/paperless' },
+    { router: (await import('../server/routes/birthday-feed.js')).default, prefix: '/birthdays/feed' },
+    { router: (await import('../server/routes/calendar/feed.js')).default, prefix: '/calendar' },
+    { router: (await import('../server/routes/health/cycle-feed.js')).default, prefix: '/health' },
+    { router: (await import('../server/routes/inventory/deadlines-feed.js')).default, prefix: '/inventory/deadlines-feed' },
+    { router: (await import('../server/routes/meals-feed.js')).default, prefix: '/meals/feed' },
+    { router: (await import('../server/routes/schedule-feed.js')).default, prefix: '/schedule/feed' },
+    { router: (await import('../server/routes/waste/feed.js')).default, prefix: '/waste/feed' },
+  ];
+  /** Schreibwege unter einem Pfad der Tabelle, die bewusst beim Schreibrecht bleiben: die Zusaetze des Kalender-Feeds. */
+  const bleibenZu = ['PUT /calendar/feed'];
   const mitMethoden = READ_LEVEL_WRITES.filter((e) => e.methods !== null);
   assert.ok(mitMethoden.length > 0, 'Gegenprobe: es gibt Eintraege mit Methodenliste');
   for (const entry of mitMethoden) {
     const re = new RegExp(entry.pattern, entry.flags);
-    const praefix = entry.pattern.match(/^\^\\\/([a-z-]+)\\\//)?.[1];
-    assert.ok(praefix);
-    assert.ok(routers[praefix], `${entry.id}: den Router fuer /${praefix} hier eintragen`);
-    const methoden = new Set();
-    for (const layer of routers[praefix].router.stack) {
-      if (!layer.route) continue;
-      const beispiel = `${routers[praefix].prefix}${String(layer.route.path).replace(/:[A-Za-z_]+/g, '1')}`;
-      if (!re.test(beispiel)) continue;
-      for (const [m, an] of Object.entries(layer.route.methods)) if (an) methoden.add(m.toUpperCase());
+    /** @type {Map<string, Set<string>>} */
+    const jePfad = new Map();
+    for (const { router, prefix } of routers) {
+      for (const layer of router.stack) {
+        if (!layer.route) continue;
+        const beispiel = `${prefix}${String(layer.route.path).replace(/:[A-Za-z_]+/g, '1')}`.replace(/\/$/, '');
+        if (!re.test(beispiel)) continue;
+        const methoden = jePfad.get(beispiel) ?? new Set();
+        jePfad.set(beispiel, methoden);
+        for (const [m, an] of Object.entries(layer.route.methods)) if (an && m !== 'get') methoden.add(m.toUpperCase());
+      }
     }
-    assert.deepEqual([...methoden].sort(), [...entry.methods].sort(),
-      `${entry.id}: die Tabelle muss genau die Methoden nennen, die der Router unter dem Pfad fuehrt`);
+    assert.equal(jePfad.size, entry.id === 'own-feed-end' ? 7 : 1, `${entry.id}: den Router hier eintragen (${[...jePfad.keys()]})`);
+    for (const [pfad, methoden] of jePfad) {
+      assert.deepEqual([...methoden].filter((m) => !bleibenZu.includes(`${m} ${pfad}`)).sort(), [...entry.methods].sort(),
+        `${entry.id} ${pfad}: die Tabelle muss genau die Schreibmethoden nennen, die der Router unter dem Pfad fuehrt`);
+    }
   }
 });
 

@@ -12,7 +12,7 @@
 ["paths /feed/inventory-deadlines/{token}.ics","e032e4ef39aedd688f30b4089fce5ed3c71bcdabc233160f3c3300e998c162b2"],
 ["paths /feed/cycle/{token}.ics","72bc1f4ef1ff73a4e645fa7a5067086593e8e328191e8e2f5ea9f4f5eb656561"],
 ["paths /feed/waste/{token}.ics","f54f1dd5775b86c8913bd9081570b01ffe481da90f6a6096f67cb669f7f872de"],
-["paths /feed/meals/{token}.ics","1085d80911830949865579edb29aabb9eea798a404c8e55461cc539edb7732a2"],
+["paths /feed/meals/{token}.ics","46e9863f895c429de9ec4b54ee8a09db5b8bf6178afb7bb74e0086bff35e341b"],
 ["paths /feed/schedule/{token}.ics","2994b410927d1a3c5ba3e0a62a893f0f6a22e11bc03b991ba1cefae716f04718"],
 ["paths /feed/birthdays/{token}.ics","b2cf271acb4af682838d97a49da04a102228b8864e65bf3311a22c20b244236f"],
 ["paths /mcp","1860c58bfe84ea7a3cbe34793c5286a9e07756770cdfdccd0d27fcb895dd50f1"],
