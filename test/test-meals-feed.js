@@ -12,15 +12,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { join } from 'node:path';
 
 import { startTestServer } from './server-ready.js';
+import { tempDir } from './tmp-dir.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'meals-feed',
   // TRUST_PROXY=1: the feed limiter counts per address, each request gets its own.
   env: { SESSION_SECRET: 'test-meals-feed-secret-32-chars-min!', TRUST_PROXY: '1' },
 });
-const db = (await import('../server/db.js')).get();
+const dbmod = await import('../server/db.js');
+const db = dbmod.get();
+const { MIGRATIONS } = dbmod;
+const migrate = /** @type {any} */ (dbmod.migrate);
+const Database = /** @type {any} */ (db.constructor);
+const { buildMealsFeed } = await import('../server/services/meals-ics.js');
+const { mealWeekday } = await import('../server/services/meal-recurrence.js');
 const { todayKey, shiftDateKey } = await import('../server/utils/timezone.js');
 
 // --------------------------------------------------------------------------
@@ -271,6 +279,192 @@ test('a skipped occurrence of a weekly meal is not in the feed', async () => {
   const second = /** @type {any} */ (db.prepare('SELECT id FROM meals WHERE id != ?').get(meal.id));
   assert.equal((await api('DELETE', `/meals/${second.id}`)).status, 204);
   assert.deepEqual(events(await feed()).map((e) => e['DTSTART;VALUE=DATE']), [dateKey(1), dateKey(15)].map(compact));
+});
+
+// #4101: an entry of a series is known by the day the series planned, not by the day it is on.
+
+/** The entries as `title-day -> UID`; two entries never share a UID. */
+async function uidByDay() {
+  const list = events(await feed());
+  assert.equal(new Set(list.map((e) => e.UID)).size, list.length, 'two entries share a UID');
+  return Object.fromEntries(list.map((e) => [e['DTSTART;VALUE=DATE'], e.UID]));
+}
+/** The stored meal of a day. @param {number} offset */
+const mealOn = (offset) => /** @type {any} */ (db.prepare('SELECT id FROM meals WHERE date = ?').get(dateKey(offset)))?.id;
+/** @param {number} from @param {number} to */
+const move = async (from, to) => (await api('PUT', `/meals/${mealOn(from)}`, { date: dateKey(to) })).status;
+/** A weekly meal on days 1, 8 and 15, all three stored; answers its UIDs. @param {string} title */
+async function threeWeeks(title) {
+  clearPlan();
+  const meal = await plan({ date: dateKey(1), title, repeat_weekly: true, repeat_until: dateKey(15) });
+  for (const offset of [8, 15]) await api('GET', `/meals?week=${dateKey(offset)}`);
+  const uids = await uidByDay();
+  const [first, second, third] = [1, 8, 15].map((offset) => uids[compact(dateKey(offset))]);
+  assert.ok(first && second && third, 'precondition: three weeks in the feed');
+  return { meal, first, second, third };
+}
+/** @param {Record<number, string>} byOffset */
+const onDays = (byOffset) => Object.fromEntries(Object.entries(byOffset).map(([offset, uid]) => [compact(dateKey(Number(offset))), uid]));
+
+test('#4101: a moved week of a series keeps its UID, also when it moves on and back', async () => {
+  const { first, second, third } = await threeWeeks('Tacos');
+  assert.equal(await move(8, 10), 200);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 10: second, 15: third }));
+  assert.equal(await move(10, 11), 200);
+  // Opening the week does not plan the day again that the meal left.
+  await api('GET', `/meals?week=${dateKey(8)}`);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 11: second, 15: third }));
+  assert.equal(await move(11, 8), 200);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second, 15: third }));
+});
+
+test('#4101: two weeks change places, each with its own UID', async () => {
+  const { first, second, third } = await threeWeeks('Swap');
+  assert.equal(await move(1, 8), 409, 'the day is taken');
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second, 15: third }), 'a refused move changes nothing');
+  assert.equal(await move(1, 3), 200);
+  assert.equal(await move(8, 1), 200);
+  assert.equal(await move(3, 8), 200);
+  assert.deepEqual(await uidByDay(), onDays({ 1: second, 8: first, 15: third }));
+});
+
+test('#4101: a change of the whole series keeps every UID, the moved week included', async () => {
+  const { meal, first, second, third } = await threeWeeks('Gulasch');
+  assert.equal(await move(8, 10), 200);
+  assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { title: 'Goulash', meal_type: 'lunch' })).status, 200);
+  assert.deepEqual([...new Set(await summaries())], ['Lunch: Goulash']);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 10: second, 15: third }));
+});
+
+test('#4101: a week moved before the end of a shortened series is not planned twice when it runs on', async () => {
+  const { meal, first, second, third } = await threeWeeks('Ramen');
+  assert.equal(await move(15, 5), 200);
+  const until = async (/** @type {number} */ offset) => assert.equal(
+    (await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(offset) })).status, 200);
+  await until(8);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 5: third, 8: second }));
+  await until(15);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 5: third, 8: second }));
+  await api('GET', `/meals?week=${dateKey(15)}`);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 5: third, 8: second }), 'opening the week planned it again');
+  // Deleted, the meal does not come back on the day the series had for it.
+  assert.equal((await api('DELETE', `/meals/${mealOn(5)}`)).status, 204);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }));
+});
+
+test('#4101: after two weeks changed places, a series cut and run on again leaves no week empty', async () => {
+  for (const cut of ['repeat_until', 'scope=future']) {
+    const { meal, first, second } = await threeWeeks('Pho');
+    for (const [from, to] of [[8, 10], [15, 8], [10, 15]]) assert.equal(await move(from, to), 200);
+    if (cut === 'scope=future') assert.equal((await api('DELETE', `/meals/${mealOn(15)}?scope=future`)).status, 204);
+    else assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(8) })).status, 200);
+    // The meal on day 8 stood for the week that is gone; now it stands for its own.
+    assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }), cut);
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+    assert.deepEqual(Object.keys(await uidByDay()).sort(), [1, 8, 15, 22].map((offset) => compact(dateKey(offset))), cut);
+  }
+});
+
+test('#4101: a week moved behind the end stays when the series is saved with the same end', async () => {
+  const { meal, first, second, third } = await threeWeeks('Dal');
+  assert.equal(await move(15, 17), 200);
+  for (const body of [{ title: 'Dal Tadka' }, { title: 'Dal', repeat_until: dateKey(15) }]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, body)).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second, 17: third }), JSON.stringify(body));
+  }
+});
+
+test('#4101: a later end of the series keeps a week moved behind it', async () => {
+  const { meal, first, second, third } = await threeWeeks('Bibimbap');
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+  const uids = await uidByDay();
+  assert.deepEqual(Object.keys(uids).sort(), [1, 8, 22, 25].map((offset) => compact(dateKey(offset))));
+  assert.deepEqual([1, 8, 25].map((offset) => uids[compact(dateKey(offset))]), [first, second, third]);
+});
+
+test('#4101: deleting from a week moved behind the end on does not make the series longer', async () => {
+  const { first, second } = await threeWeeks('Kimchi');
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('DELETE', `/meals/${mealOn(25)}?scope=future`)).status, 204);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }));
+  assert.equal(db.prepare('SELECT end_date FROM meal_recurrence_templates').pluck().get(), dateKey(15));
+  // Nor does the deleted meal come back on the day the series had for it.
+  for (const offset of [15, 22]) await api('GET', `/meals?week=${dateKey(offset)}`);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }), 'opening the weeks');
+});
+
+test('#4101: deleting from a moved week on keeps an earlier one that is behind the end too', async () => {
+  const { first, second } = await threeWeeks('Udon');
+  assert.equal(await move(8, 17), 200);
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('DELETE', `/meals/${mealOn(25)}?scope=future`)).status, 204);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 17: second }));
+});
+
+test('#4101: a week that stood on another week\'s day and moves on does not take that week along', async () => {
+  const { meal, first, second, third } = await threeWeeks('Laksa');
+  assert.equal(await move(8, 22), 200);
+  assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+  assert.equal(await move(22, 23), 200);
+  const uids = await uidByDay();
+  assert.deepEqual(Object.keys(uids).sort(), [1, 15, 22, 23].map((offset) => compact(dateKey(offset))));
+  assert.deepEqual([uids[compact(dateKey(1))], uids[compact(dateKey(15))], uids[compact(dateKey(23))]], [first, third, second]);
+});
+
+test('#4101: a week moved to before the start of the series is not planned twice either', async () => {
+  const { meal, first, second, third } = await threeWeeks('Bao');
+  assert.equal(await move(15, -6), 200); // the weekday of the series, a week before it began
+  for (const offset of [8, 15]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(offset) })).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ '-6': third, 1: first, 8: second }), `end on day ${offset}`);
+  }
+});
+
+test('#4101: an earlier end takes a week moved behind it for good', async () => {
+  const { meal, first } = await threeWeeks('Mochi');
+  assert.equal(await move(8, 10), 200);
+  for (const offset of [8, 9]) {
+    assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(offset) })).status, 200);
+    assert.deepEqual(await uidByDay(), onDays({ 1: first }), `end on day ${offset}`);
+  }
+});
+
+test('#4101: a restored backup gives the same entries', async () => {
+  const { first, second, third } = await threeWeeks('Backup');
+  assert.equal(await move(8, 10), 200);
+  const file = join(tempDir('yuvomi-mealsfeed-'), 'copy.sqlite');
+  db.prepare('VACUUM INTO ?').run(file);
+  const copy = new Database(file);
+  try {
+    migrate(copy, MIGRATIONS);
+    const uids = Object.fromEntries(events(buildMealsFeed(copy)).map((e) => [e['DTSTART;VALUE=DATE'], e.UID]));
+    assert.deepEqual(uids, onDays({ 1: first, 10: second, 15: third }));
+  } finally { copy.close(); }
+});
+
+test('#4101 migration 328: a backup from before gives every stored week the day it is on, moved ones too', () => {
+  const version = MIGRATIONS.find((/** @type {any} */ m) => m.description.includes('#4101'))?.version ?? 0;
+  assert.equal(version, 328);
+  const old = new Database(':memory:');
+  try {
+    migrate(old, MIGRATIONS.filter((/** @type {any} */ m) => m.version < version));
+    old.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'member')").run();
+    const [d1, d8, d10, d15] = [1, 8, 10, 15].map(dateKey);
+    const template = old.prepare(`INSERT INTO meal_recurrence_templates (start_date, end_date, weekday, meal_type, title, created_by)
+      VALUES (?, ?, ?, 'dinner', 'Alt', 1)`).run(d1, d15, mealWeekday(d1)).lastInsertRowid;
+    const add = old.prepare("INSERT INTO meals (date, meal_type, title, recurrence_template_id, created_by, updated_at) VALUES (?, 'dinner', ?, ?, 1, '2020-01-01T00:00:00Z')");
+    add.run(d1, 'Alt', template);
+    add.run(d10, 'Alt', template); // the week of d8, moved
+    add.run(d8, 'Single', null);
+    old.prepare('INSERT INTO meal_recurrence_exceptions (template_id, date) VALUES (?, ?)').run(template, d8);
+    migrate(old, MIGRATIONS);
+    assert.deepEqual(old.prepare('SELECT date, recurrence_date FROM meals ORDER BY date').raw().all(), [[d1, d1], [d8, null], [d10, d10]]);
+    assert.deepEqual(events(buildMealsFeed(old)).map((e) => e['DTSTART;VALUE=DATE']), [d1, d8, d10, d15].map(compact));
+    // The database itself refuses a second meal for the same day of a series.
+    assert.throws(() => old.prepare(`INSERT INTO meals (date, meal_type, title, recurrence_template_id, recurrence_date, created_by)
+      VALUES (?, 'dinner', 'Twice', ?, ?, 1)`).run(dateKey(12), template, d1), /UNIQUE/);
+  } finally { old.close(); }
 });
 
 // --------------------------------------------------------------------------

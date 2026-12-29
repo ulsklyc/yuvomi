@@ -331,6 +331,7 @@ import m0324 from './0324.ts';
 import m0325 from './0325.ts';
 import m0326 from './0326.ts';
 import m0327 from './0327.ts';
+import m0328 from './0328.ts';
 
 export const MIGRATIONS = [
   m0001,
@@ -660,4 +661,5 @@ export const MIGRATIONS = [
   m0325,
   m0326,
   m0327,
+  m0328,
 ];

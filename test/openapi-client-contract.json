@@ -687,6 +687,7 @@
       "response 200.todayMeals[].notes",
       "response 200.todayMeals[].recipe_image_version",
       "response 200.todayMeals[].recipe_url",
+      "response 200.todayMeals[].recurrence_date",
       "response 200.todayMeals[].recurrence_template_id",
       "response 200.todayMeals[].start_time",
       "response 200.todayMeals[].updated_at",
