@@ -169,9 +169,12 @@ export function renderView({ endSearch = false, staged = false }: { endSearch?: 
 let lastDrawing = 0;
 
 async function drawBeside(body: HTMLElement, drawing: number) {
+  // The router moves the address before it takes the page away: a selection made in
+  // that gap would write itself into the address of the next page.
+  const { pathname } = location;
   for (const part of [finishAgendaDetail, renderSidebar]) {
     await afterNextPaint();
-    if (drawing !== lastDrawing || state.view !== calState._renderedView || !body.isConnected) return;
+    if (drawing !== lastDrawing || state.view !== calState._renderedView || !body.isConnected || location.pathname !== pathname) return;
     part();
   }
 }

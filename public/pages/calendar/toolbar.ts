@@ -390,9 +390,10 @@ export function renderToolbar() {
       // One part per frame (#2358): the title, then the view, then what stands
       // beside it (renderView `staged`). Together they held the old picture.
       updateLabel();
+      const { cursor } = state;
       await afterNextPaint();
-      // Another view was chosen meanwhile: that change draws.
-      if (state.view !== view) return;
+      // Another view or another period was chosen meanwhile: that change draws.
+      if (state.view !== view || state.cursor !== cursor) return;
       await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => renderView({ staged: true }), { direction });
     },
   } as Parameters<typeof wireTablist>[1]);
@@ -411,6 +412,7 @@ export function renderToolbar() {
 // breiter, und bei 1440 fehlten damit 9px zur einen Zeile. „Suchen…" steht
 // auch in 152px mit Lupe und Polster ganz da.
 const SEARCH_MIN_PX = 152;
+const ROUNDING_PX = 4;
 
 /* DIE KOMPAKTE EINE ZEILE (Critique R21, D9: "Kalenderkopf bei 1280 einzeilig,
  * Suche als Icon-Knopf"). Bei 1280 fehlten der einen Zeile 153px (de): sie
@@ -470,14 +472,15 @@ export function syncToolbarFit(bar: HTMLElement) {
  * WHAT STANDS BEHIND THE PERIOD STANDS STILL ACROSS THE VIEWS TOO (#2358). The titles
  * differ in width, and each change of view moved the view tabs from under the pointer.
  * The period slot keeps room for the widest title, as far as the one row has it to
- * spare: it never costs the row, nor the search field.
+ * spare: it never costs the row, and the search field keeps its smallest width.
  */
 function keepPeriodRoom(bar: HTMLElement, period: HTMLElement | null, spare: number) {
   const lbl = bar.querySelector<HTMLElement>('#cal-label');
   if (!period?.style || !lbl) return;
-  const more = Math.min(spare, widestPeriodTitle(lbl) - lbl.getBoundingClientRect().width);
-  if (more > 0) period.style.setProperty('--period-room', `${Math.ceil(period.getBoundingClientRect().width + more)}px`);
-  else if (spare >= 0) period.style.setProperty('--period-room', `${Math.ceil(period.getBoundingClientRect().width)}px`);
+  // The widths behind `spare` are rounded and leave out the border of the tabs: a room
+  // set to the last pixel would break the compact row, where nothing can shrink.
+  const more = Math.min(spare - ROUNDING_PX, widestPeriodTitle(lbl) - lbl.getBoundingClientRect().width);
+  period.style.setProperty('--period-room', `${Math.floor(period.getBoundingClientRect().width + Math.max(0, more))}px`);
 }
 
 /** Breite der Zeichen-Form des Status (Zielgroesse am Zeiger, --target-md). */

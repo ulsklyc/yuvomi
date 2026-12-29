@@ -424,10 +424,21 @@ test('the closed zone select stands with its value at once, the 420 zones follow
       assert.deepEqual(chosen(), ['America/New_York', 'New York']);
     });
   }
-  // A value chosen and saved before the zones came is not taken back by them.
-  await withSheet('America/New_York', async ({ select, preferences, chosen, paint }) => {
+  // A value chosen before the zones came is not taken back by them: not while it is
+  // being saved, and not after the save.
+  await withSheet('America/New_York', async ({ select, preferences, values, chosen, paint }) => {
     select.value = 'UTC';
+    const { fetch } = globalThis;
+    /** @type {(value?: unknown) => void} */
+    let answer = () => {};
+    globalThis.fetch = /** @type {any} */ (async (/** @type {any[]} */ ...args) => { await new Promise((r) => { answer = r; }); return /** @type {any} */ (fetch)(...args); });
     select.dispatchEvent({ type: 'change', bubbles: true });
+    await paint();
+    assert.equal(preferences.timezone, 'America/New_York', 'reach: the save is still on its way');
+    assert.ok(values().length > 300);
+    assert.deepEqual(chosen(), ['UTC', 'UTC']);
+    globalThis.fetch = fetch;
+    answer();
     await paint();
     assert.equal(preferences.timezone, 'UTC');
     assert.deepEqual(chosen(), ['UTC', 'UTC']);

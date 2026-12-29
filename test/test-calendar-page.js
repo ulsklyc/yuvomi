@@ -968,6 +968,35 @@ test('a change of view draws one part per frame: title, view, detail column, sid
   });
 });
 
+test('leaving the calendar while the agenda is still drawn leaves the next address alone (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => label(page) !== before, 'the title');
+    await held.next(page);
+    globalThis.history.pushState({}, '', '/tasks'); // the router moves the address, the page still stands
+    await held.next(page);
+    await held.next(page);
+    assert.deepEqual([globalThis.location.pathname, globalThis.location.search], ['/tasks', '']);
+  });
+});
+
+test('a step to the next period while the title of a new view stands: that step draws (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'week').click();
+    await until(() => label(page) !== before, 'the title');
+    const { cursor } = page.state;
+    page.state.cursor = '2026-10-01';
+    await held.next(page);
+    assert.ok(!page.container.querySelector('.week-view'), `${cursor} was asked for, its week is not drawn under another date`);
+  });
+});
+
 test('focus and scroll position stand while the parts of a change of view arrive (#2358)', async () => {
   for (const view of ['agenda', 'week']) {
     const held = heldFrames();
@@ -1062,6 +1091,13 @@ test('the period keeps room for the widest title of all views, as far as the row
   }
   assert.equal(wide.size, 1, `the same room in every view: ${[...wide]}`);
   assert.match([...wide][0], /^\d+px$/);
+  // A tight row gives what it has, short of the last pixels: rounded widths must not break it.
+  const need = await withCalendar({ view: 'month', width: DESKTOP, rect: rect(5000) }, (page) => 88 + 10 * label(page).length + 300 + 152);
+  await withCalendar({ view: 'month', width: DESKTOP, rect: rect(need + 40.5) }, (page) => {
+    assert.ok(page.at('#cal-toolbar').classList.contains('cal-toolbar--one-row'), 'reach: one row');
+    const given = parseFloat(room(page)) - (need - 300 - 152);
+    assert.ok(given >= 30 && given <= 38, `of 40.5px to spare it takes ${given}`);
+  });
   await withCalendar({ view: 'month', width: PHONE, rect: rect(390) }, (page) => assert.equal(room(page), '', 'only where the head is one row'));
 });
 
