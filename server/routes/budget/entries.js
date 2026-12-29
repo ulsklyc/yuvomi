@@ -7,6 +7,7 @@ import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.ts';
 import { transferPair, mirrorTransfer, deleteTransfer } from '../../services/budget-transfers.js';
+import { keepPaymentCountedOnEntryDeletion } from '../../services/subscription-entries.ts';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, date as validateDate, num, rrule, MAX_TITLE, MONTH_RE } from '../../api/formats.ts';
@@ -1475,9 +1476,8 @@ router.delete('/:id', validateRequest(), (req, res) => {
   `).get(id);
 
   withTx(db.get(), () => {
-    if (linkedPayment) {
-      db.get().prepare('DELETE FROM budget_loan_payments WHERE id = ?').run(linkedPayment.id);
-    }
+    if (linkedPayment) db.get().prepare('DELETE FROM budget_loan_payments WHERE id = ?').run(linkedPayment.id);
+    keepPaymentCountedOnEntryDeletion(db.get(), id); // #4135: deleting the entry does not un-count its payment.
     db.get().prepare('DELETE FROM budget_entries WHERE id = ?').run(id);
     if (linkedPayment) refreshLoanStatus(linkedPayment.loan_id);
   });

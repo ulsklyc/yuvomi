@@ -64,3 +64,19 @@ export function recordUnbookedPayment(database: Database, { id, next_payment_dat
 export function forgetUnbookedPayment(database: Database, { id, next_payment_date: due }: DueSubscription): void {
   database.prepare('DELETE FROM subscription_unbooked_payments WHERE subscription_id = ? AND due_date = ?').run(id, due);
 }
+
+/**
+ * The payment happened; only its entry is gone (#4135). Deleting a budget entry
+ * is bookkeeping, not an undo, so a due date that was booked in the normal way
+ * stays counted afterwards, the same as one counted without booking (#3788):
+ * the row in `subscription_payments` goes with the deleted entry (cascade), so
+ * its due date needs the independent marker before that happens.
+ */
+export function keepPaymentCountedOnEntryDeletion(database: Database, entryId: number | bigint): void {
+  const payment = database.prepare('SELECT subscription_id, due_date FROM subscription_payments WHERE budget_entry_id = ?')
+    .get(entryId) as { subscription_id: number; due_date: string } | undefined;
+  if (payment) {
+    database.prepare('INSERT OR IGNORE INTO subscription_unbooked_payments (subscription_id, due_date) VALUES (?, ?)')
+      .run(payment.subscription_id, payment.due_date);
+  }
+}
