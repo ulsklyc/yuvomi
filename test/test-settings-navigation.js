@@ -2475,14 +2475,15 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
  * The sheet of the active modules with a server that answers each save when the case says so.
  * `on` is that server: the list it has, the module of the household's own, and what fails.
  * @typedef {{ sent: string[], answer: (ok: boolean, list?: string[]) => Promise<void> }} Save
- * @typedef {{ get?: Promise<void>, patch?: Promise<void> }} Held
+ * @typedef {{ get?: Promise<void>, patch?: Promise<void>, modules?: Promise<void>, getFails?: boolean }} Held
  * @param {import('node:test').TestContext} context
  * @param {(stage: { open: (how?: { again?: boolean }) => Promise<any>, render: (container: HTMLElement) => Promise<void>, puts: Save[], held: Held, on: any, asked: string[], IDS: string[] }) => Promise<void>} run
  */
 async function withActiveModules(context, run) {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  const on = { server: /** @type {string[]} */ ([]), lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
+  /** @type {{ server: string[], lamp: { id: string, name: string, enabled: boolean, status: string }, shown?: { id: string, name: string, enabled: boolean, status: string }, keepShown?: boolean, listFails: boolean, patchFails: boolean }} */
+  const on = { server: [], lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
   /** @type {Save[]} */
   const puts = [];
   /** Holds the next request of the kind until it is let go. @type {Held} */
