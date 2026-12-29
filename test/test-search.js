@@ -704,6 +704,21 @@ test('A query with more words than one expression holds still finds word parts',
   db.prepare('DELETE FROM notes WHERE id = ?').run(lastInsertRowid);
 });
 
+test('A repeated word is searched once, in whatever spelling', () => {
+  const once = buildMatchQuery('milch garten', { database: db });
+  assert(buildMatchQuery('milch garten Milch MILCH garten, milch', { database: db }) === once, 'repeats add nothing');
+  assert(buildMatchQuery('Käse kase', { database: db }) === buildMatchQuery('Käse', { database: db }), 'accents are folded');
+});
+
+test('A query searches its first 32 different words', () => {
+  const words = Array.from({ length: 40 }, (_, i) => `wort${i}`);
+  const clauses = (/** @type {string} */ q) => String(buildMatchQuery(q)).split(' AND ').length;
+  assert(clauses(words.slice(0, 32).join(' ')) === 32, 'up to the limit every word counts');
+  assert(buildMatchQuery(words.join(' ')) === buildMatchQuery(words.slice(0, 32).join(' ')), 'words past it are left out');
+  // Repeats do not use up the limit.
+  assert(String(buildMatchQuery(`${Array(100).fill('milch').join(' ')} garten`)).includes('"garten"'), 'the word after them counts');
+});
+
 test('Tabellensuche: more words than one SQL expression holds still answer', () => {
   const words = Array(1200).fill('milch').join(' ');
   assert(runTableSearch(db, words, Number(uid)).recipes.length === runTableSearch(db, 'milch', Number(uid)).recipes.length);

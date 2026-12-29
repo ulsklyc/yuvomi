@@ -387,7 +387,7 @@
 ["paths /api/v1/reminders","1e7fa0c8ffd97fbd5aa1ff34bfbe4d3345bf436710052fc3765badd34df0791f"],
 ["paths /api/v1/reminders/{id}/dismiss","c1bb59ea9279845e53c382f9f399032a0af6688bf295c006815ff7047c4d62ca"],
 ["paths /api/v1/reminders/{id}","45c149b84b77937f529a9bba9763e82696d5d854788cd4e1c0bb4ecb97408326"],
-["paths /api/v1/search","761535131fcc79615d4e57a91f3b779c7d03659f320832c418c69f385bf55942"],
+["paths /api/v1/search","beb6ec9467a60f0485af55d3fca9be874315f82c4f8f2a3f0f3a082e5e9304df"],
 ["paths /api/v1/split-expenses/meta","d8fb9193e9e18f86a8a015c3ea955a52c4dd61990c559e73283a4cdc66c4c74b"],
 ["paths /api/v1/split-expenses/dashboard","9c82597a23ca8e802b39b91d9387e8246d4ff9db8b03fadea55824f42380ddc5"],
 ["paths /api/v1/split-expenses/groups","ee8c022a087cfdfbcd6afb7e15ea09b465c4ea81a7b1fb1d536fa04aff283911"],

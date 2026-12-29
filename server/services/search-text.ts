@@ -75,12 +75,26 @@ export function narrowByWords(columns: string | readonly string[], words: readon
   };
 }
 
-/** Die Woerter der Eingabe, wie buildMatchQuery sie sieht - ohne Satzzeichen. */
+/** How many different words of a query are searched. The search runs on the only
+ *  thread and every word costs a pass over the index per result type. */
+export const QUERY_WORD_CAP = 32;
+
+/**
+ * Die Woerter der Eingabe, wie buildMatchQuery sie sieht - ohne Satzzeichen.
+ * Every caller gets the same words: each one once (compared folded, the first
+ * spelling stays), and no more than QUERY_WORD_CAP of them. All words must match,
+ * so a repeated one never changes the answer.
+ */
 export function queryTokens(q: unknown): string[] {
-  return String(q || '')
-    .split(/\s+/)
-    .map((t) => t.replace(/[^\p{L}\p{N}_]+/gu, ''))
-    .filter(Boolean);
+  const words = new Map<string, string>();
+  for (const part of String(q || '').split(/\s+/)) {
+    const word = part.replace(/[^\p{L}\p{N}_]+/gu, '');
+    const key = foldSearchText(word);
+    if (!word || words.has(key)) continue;
+    words.set(key, word);
+    if (words.size === QUERY_WORD_CAP) break;
+  }
+  return [...words.values()];
 }
 
 /* AUSSCHNITT FUER TREFFER AUSSERHALB DES TITELS (Re-Critique 2026-09-28, A1
