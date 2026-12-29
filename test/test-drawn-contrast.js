@@ -120,7 +120,6 @@ const OPEN = {
       '.cycle-ring__phase', // health: 3.77
       '.doc-attach-picker__item-meta', // components-tasks: 4.30
       '.kanban-col__title', // tasks: 4.44
-      '.perm-chip__avatar.perm-chip__avatar--ink', // settings-admin-permissions: 3.68
       '.waste-badge.waste-badge--coalesced', // waste: 4.23
     ],
     gesture: [
@@ -131,7 +130,6 @@ const OPEN = {
       '.list-row:hover -> .pantry-badge.pantry-badge--danger', // pantry: 4.48
       '.metric-card--tile:hover -> .metric-card__label', // shell: 4.41
       '.metric-card--tile:hover -> .metric-card__note', // shell: 4.41
-      '.rrule-day--active:hover -> .rrule-day.rrule-day--active', // components-calendar: 1.24
       '.rw-standing__id:hover .rw-standing__name -> .rw-standing__name', // rewards: 4.23
       '.subtask-item__add:hover -> .subtask-item__add span', // components-tasks: 4.23
       '.widget__link:hover -> .widget__link', // dashboard: 4.23
@@ -142,7 +140,6 @@ const OPEN = {
       '.btn.btn--danger-outline.btn--sm', // settings-module-kitchen: 4.44
       '.btn.btn--secondary.shopping-transfer__btn', // meals: 4.14
       '.note-card__creator span', // shell: 4.23
-      '.perm-chip__avatar.perm-chip__avatar--ink', // settings-admin-permissions: 3.68
       '.recipe-row__stock.recipe-row__stock--out_of_stock', // recipes: 4.18
       '.shopping-transfer__label', // meals: 4.14
       '.task-comment__mention.task-comment__mention--me', // components-tasks: 4.14
@@ -156,7 +153,6 @@ const OPEN = {
       '.list-row:hover -> .contact-item__meta-sep', // contacts: 4.20
       '.list-row:hover -> .housekeeping-task__status', // housekeeping: 4.44
       '.list-row:hover -> .pantry-badge.pantry-badge--danger', // pantry: 4.44
-      '.rrule-day--active:hover -> .rrule-day.rrule-day--active', // components-calendar: 1.30
     ],
   },
 };

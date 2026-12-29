@@ -5921,7 +5921,8 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
-  assert.match(settingsStyles(), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
+  // Dass `--ink` an den Rechte-Chips gewinnt, misst test-drawn-contrast.js: die Regel stand hier gruen, waehrend sie verlor.
+  assert.match(settingsStyles(), /\.settings-avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
 });
 
 // In einer selbstgehosteten Familieninstanz gibt es weder Support noch Undo.
