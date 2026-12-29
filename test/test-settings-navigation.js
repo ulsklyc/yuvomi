@@ -2482,7 +2482,7 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
 async function withActiveModules(context, run) {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  /** @type {{ server: string[], lamp: { id: string, name: string, enabled: boolean, status: string }, shown?: { id: string, name: string, enabled: boolean, status: string }, keepShown?: boolean, listFails: boolean, patchFails: boolean }} */
+  /** @type {{ server: string[], lamp: { id: string, name: string, enabled: boolean, status: string }, extra?: { id: string, name: string, enabled: boolean, status: string }, shown?: { id: string, name: string, enabled: boolean, status: string }, keepShown?: boolean, listFails: boolean, patchFails: boolean }} */
   const on = { server: [], lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
   /** @type {Save[]} */
   const puts = [];
@@ -2498,16 +2498,20 @@ async function withActiveModules(context, run) {
         return { data: { disabled_modules: then } };
       }
       if (path === '/preferences') return { data: { disabled_modules: [...on.server] } };
-      if (path === '/modules') return { data: [{ ...on.lamp }] };
+      if (path === '/modules') return { data: on.extra ? [{ ...on.lamp }, { ...on.extra }] : [{ ...on.lamp }] };
       if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
       if (held.modules) { const wait = held.modules; delete held.modules; await wait; }
       if (on.listFails) throw new Error('no list');
       // `shown` is the lamp as a patch found it. A list that is already on its way keeps that.
-      return { data: [{ ...(on.shown ?? on.lamp) }] };
+      return { data: on.extra ? [{ ...(on.shown ?? on.lamp) }, { ...on.extra }] : [{ ...(on.shown ?? on.lamp) }] };
     },
     patch: async (_path, body) => {
       const wait = held.patch; delete held.patch; await wait;
       if (on.patchFails) throw new Error('busy');
+      if (on.extra && _path === `/modules/${on.extra.id}`) {
+        Object.assign(on.extra, { enabled: true, status: 'enabled' }, body);
+        return { data: {} };
+      }
       if (on.keepShown) on.shown = { ...on.lamp };
       Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body);
       return { data: {} };
@@ -2772,6 +2776,44 @@ test('a late module list, a repaired module, and a failed question leave the swi
   await settle();
   await puts[0].answer(true);
   sheet.agrees('the late answer still counts');
+
+  // The other order: the first save succeeds while the second question is still pending.
+  sheet = await open();
+  /** @type {(error?: unknown) => void} */
+  let rejectGet = () => {};
+  held.get = new Promise((_resolve, reject) => { rejectGet = reject; });
+  await sheet.flip('tasks', 'notes');
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.equal(held.get, undefined);
+  await puts[0].answer(true);
+  rejectGet(new Error('no preferences'));
+  await settle();
+  assert.equal(puts.length, 1);
+  sheet.agrees('the first save already answered');
+
+  // Two custom modules: the second list arrives while the first is still saving.
+  // When the first list arrives late, the first switch is released from the drawn list.
+  on.lamp = { ...on.lamp, enabled: false, status: 'disabled' };
+  on.extra = { id: 'bell', name: 'Bell', enabled: false, status: 'disabled' };
+  sheet = await open();
+  held.modules = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('lamp');
+  await puts[0].answer(true);
+  assert.equal(held.modules, undefined, 'the first list request is waiting');
+  context.mock.timers.tick(8000);
+  await settle();
+  await sheet.flip('bell');
+  await puts[1].answer(true);
+  assert.equal(sheet.box('lamp').disabled, true, 'the second list skipped the first switch while saving');
+  letGo();
+  await settle();
+  assert.deepEqual(
+    [sheet.box('lamp').checked, sheet.box('lamp').disabled, sheet.box('bell').checked, sheet.box('bell').disabled],
+    [true, false, true, false],
+    'the first custom switch is released from the newer list',
+  );
+  delete on.extra;
 }));
 
 test('all locales contain the settings IA translation foundation', async () => {

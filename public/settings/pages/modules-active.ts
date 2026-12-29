@@ -415,13 +415,14 @@ let readSeq = 0;
 let drawnSeq = 0;
 /**
  * After this long without an answer the next one goes ahead. Whether the server took the late one is
- * open then, so the next one asks for the list first (`unanswered`), and only the save that began
- * last (`newest`) says what is confirmed. A failed one is asked about as well (`unsure`): the server
- * may have taken it and only the answer was lost.
+ * open then, so the next one asks for the list first (`unanswered`), and only the last preferences
+ * save that was sent (`newestPut`) says what is confirmed. A failed one is asked about as well
+ * (`unsure`): the server may have taken it and only the answer was lost.
  */
 const SAVE_WAIT_MS = 8000;
 let unanswered = 0;
 let newest = 0;
+let newestPut = 0;
 let unsure = false;
 
 /** Waits until nothing is being saved any more, not even what was switched meanwhile. */
@@ -456,15 +457,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     const mine = ++newest;
     if (unanswered > 1 || unsure) {
       resetPreferencesCache();
-      let ids: string[] | undefined;
-      try {
-        ({ disabled_modules: ids } = await getPreferences());
-      } catch (error) {
-        // Nothing was sent. A save that began before this one stays the newest,
-        // so its late answer is still taken over (#4108).
-        if (mine === newest) newest -= 1;
-        throw error;
-      }
+      const { disabled_modules: ids } = await getPreferences();
       // A later switch went ahead meanwhile: this list is out of date, and nothing was sent yet.
       if (mine !== newest) throw new Error('superseded');
       state.confirmed = ids ?? state.confirmed;
@@ -478,8 +471,9 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     }
     const others = state.confirmed.filter((id) => id !== own);
     const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);
+    const myPut = ++newestPut;
     const response = await savePreferences(payload);
-    if (mine === newest) {
+    if (myPut === newestPut) {
       unsure = false;
       state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
       setDisabledModules(state.confirmed);
@@ -624,8 +618,17 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
         void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
-      // A later switch drew its own list meanwhile. This one is older.
-      if (mine < drawnSeq) return;
+      const drawCustom = (box: HTMLInputElement, module: ThirdPartyModule) => {
+        box.checked = Boolean(module.enabled && module.status === 'enabled');
+        box.disabled = module.status === 'error';
+      };
+      // A later switch drew its own list meanwhile. This one is older: only draw
+      // this switch from the list already drawn, which skipped it while saving.
+      if (mine < drawnSeq) {
+        const current = modules.find((module) => module.id === extra);
+        if (current) drawCustom(input, current);
+        return;
+      }
       drawnSeq = mine;
       modules = list;
       for (const module of modules) {
@@ -633,8 +636,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
         // Another switch that is being saved keeps what was set on it. This one
         // is drawn, and so is a locked one that is not being saved: an error.
         if (!box || (savingInputs.has(box) && box !== input)) continue;
-        box.checked = Boolean(module.enabled && module.status === 'enabled');
-        box.disabled = module.status === 'error';
+        drawCustom(box, module);
       }
     } else {
       input.disabled = false;
