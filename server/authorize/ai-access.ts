@@ -13,11 +13,14 @@
  * registry asks authorize(), the import would close a cycle (as budget_mode in
  * rows/budget.ts). test:ai-access holds this reading equal to the registry's.
  *
- * Dependencies: modules.ts, services/household-members.js; never server/db.js.
+ * Dependencies: catalog.ts, manage.ts, modules.ts, services/household-members.js;
+ * never server/db.js.
  * Erasable TS syntax only (runs through type stripping, no build).
  */
 
+import { getSubjectPermissions } from './catalog.ts';
 import type { Database } from './catalog.ts';
+import { managesHousehold } from './manage.ts';
 import { userHasCapability } from './modules.ts';
 import { householdMemberSql } from '../services/household-members.js';
 
@@ -44,6 +47,21 @@ function isHouseholdMember(database: Database, userId: number): boolean {
 }
 
 /**
+ * A child needs the permission given to this very person (#4174): the role profile
+ * does not count, and neither does a missing row - "reset to default", an older
+ * client and an account from before the permission all leave none. A child as in
+ * applyChildStartPermissions(); everyone else passes here.
+ */
+function passesChildRule(database: Database, userId: number): boolean {
+  const row = database.prepare('SELECT role, family_role FROM users WHERE id = ?').get(userId) as
+    | { role: string; family_role: string | null }
+    | undefined;
+  if (!row) return false;
+  if (managesHousehold(row.role) || row.family_role !== 'child') return true;
+  return getSubjectPermissions(database, 'user', userId).capabilities.ai_connect === 'allow';
+}
+
+/**
  * May this account use an AI app connection right now? The stored role counts
  * (no `actingAsMember`), so an administrator holds the right like every other.
  */
@@ -53,5 +71,6 @@ export function mayUseAiConnection(database: Database, userId: number | null | u
   return switchedOn(database)
     && baseUrlIsHttpsOrigin()
     && isHouseholdMember(database, id)
-    && userHasCapability(database, id, 'ai_connect');
+    && userHasCapability(database, id, 'ai_connect')
+    && passesChildRule(database, id);
 }
