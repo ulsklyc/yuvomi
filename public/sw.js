@@ -1065,7 +1065,7 @@ self.addEventListener('push', (event) => {
 });
 
 /** How long an open window may take to say that it opens the page itself. */
-const OPEN_PAGE_ANSWER_MS = 3000;
+const OPEN_PAGE_ANSWER_MS = 500;
 
 /**
  * Hands the address to an open window, which asks before it leaves unsaved input
@@ -1073,7 +1073,7 @@ const OPEN_PAGE_ANSWER_MS = 3000;
  * nobody signed in answers at once that it does not take it over - nothing to lose
  * there, so the caller may load it in its place. A window that does not answer by
  * the deadline is a different case: it may be frozen and still wake up with its form
- * intact, so the caller must leave it alone (#3834).
+ * intact, so the caller must not load it (#3834).
  * @param {WindowClient} client
  * @param {string} url
  * @returns {Promise<{ answered: boolean, ok: boolean }>} ok: whether the window took it over;
@@ -1097,24 +1097,22 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of all) {
-      if ('focus' in client) {
-        client.focus();
-        const { answered, ok } = await windowOpensPage(client, targetUrl);
-        if (ok) return;
-        // No word at all by the deadline: the window may still be waking up (#3834), so it
-        // is left focused and alone. clients.openWindow() below is also out: focus() already
-        // spent the one window interaction a notification tap grants, and Chromium refuses a
-        // second one. The queued OPEN_PAGE message is what carries the tap over once the window
-        // wakes up and answers it itself (answerPushTaps() in public/reminders.ts).
-        if (!answered) return;
-        if (!('navigate' in client)) return;
-        try {
-          await client.navigate(targetUrl);
-          return;
-        } catch {
-          // Closed in the meantime, or not controlled by this worker: a new window instead.
-          break;
-        }
+      if (!('focus' in client)) continue;
+      // Asked before it is brought to the front: a tap lets the worker focus ONE window or
+      // open one, not both, and after focus() a new window would be refused.
+      const { answered, ok } = await windowOpensPage(client, targetUrl);
+      // Closed in the meantime: the tap is still good for another window, or a new one.
+      if (!ok && !(await clients.get(client.id))) continue;
+      client.focus();
+      // Silent, but still there: it is frozen and wakes up now. The message waits in its
+      // queue, and the window opens the page itself (answerPushTaps() in public/reminders.ts).
+      if (ok || !answered || !('navigate' in client)) return;
+      try {
+        await client.navigate(targetUrl);
+        return;
+      } catch {
+        // Not controlled by this worker: a new window, where the browser still allows one.
+        break;
       }
     }
     if (clients.openWindow) await clients.openWindow(targetUrl);
