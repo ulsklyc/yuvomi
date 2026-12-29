@@ -2759,6 +2759,7 @@ test('a late module list, a repaired module, and a failed question leave the swi
   for (let turn = 0; puts.length < 1 && turn < 20; turn += 1) await settle();
   await puts[0].answer(true);
   assert.equal(sheet.box('lamp').disabled, true, 'an error locks the switch');
+  delete on.keepShown;
   delete on.shown;
   on.lamp = { ...on.lamp, enabled: true, status: 'enabled' };
   // The repair is what the next list of this module says. A built-in switch does not ask for it.
