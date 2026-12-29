@@ -422,6 +422,7 @@ const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', '
 // Die OpenAPI-Spec ist zur Laufzeit statisch (hängt nur an der Paketversion) —
 // einmal ableiten und cachen statt bei jedem Tool-Aufruf neu zu bauen.
 let cachedOperations = null;
+/** @type {Set<string>|null} */
 let cachedExcluded = null;
 
 // OpenAPI-Operationen mit `x-mcp-exclude: true` gibt es fuer die Bruecke nicht:
@@ -503,7 +504,7 @@ function openApiOperations() {
 
 function excludedOperation(keyOrMethodPath) {
   openApiOperations();
-  return cachedExcluded.has(keyOrMethodPath);
+  return cachedExcluded?.has(keyOrMethodPath) === true;
 }
 
 function publicOperationView(operation, includeParameters = false) {
@@ -549,13 +550,64 @@ function resolveOpenApiOperation({ operation_key: key, method, path }) {
   throw new ToolError(`OpenAPI operation not found for ${normalizedMethod} ${normalizedPath}`);
 }
 
-function renderPath(path, pathParams = {}) {
-  return path.replace(/\{([^}]+)\}/g, (_match, name) => {
-    if (pathParams[name] === undefined || pathParams[name] === null) {
-      throw new ToolError(`Missing path parameter: ${name}`);
-    }
-    return encodeURIComponent(String(pathParams[name]));
+/**
+ * "." or ".." as a segment of its own, plain or percent-encoded once: the call
+ * may go through a reverse proxy (BASE_URL) that decodes it and resolves it.
+ * @param {string} value
+ */
+function hasDotSegment(value) {
+  return value.replace(/%2e/gi, '.').split(/[\\/]|%2f|%5c/i).some((segment) => segment === '.' || segment === '..');
+}
+
+/** @param {string} segment */
+const isParameter = (segment) => segment.startsWith('{');
+
+/**
+ * Does the path belong to another operation of this method? Either the value hit
+ * its fixed segment, `/calendar/feed` for `/calendar/{id}`, or it holds a slash
+ * and reaches a route below, `/tasks/7/comments/3` for `/tasks/{id}` - once a
+ * reverse proxy decodes it. Compared like Express: without case, and without
+ * empty segments.
+ * Where both templates have a fixed segment of their own, the first one counts:
+ * a tag may be called "documents", but no task id is called "tags".
+ * @param {{ method: string, path: string }} operation
+ * @param {string} rendered
+ */
+function hitsNeighbour(operation, rendered) {
+  const own = operation.path.split('/').filter(Boolean);
+  const values = decodeURIComponent(rendered).toLowerCase().split('/').filter(Boolean);
+  const routes = [...openApiOperations().values()].map(({ method, path }) => `${method} ${path}`);
+  return [...routes, ...(cachedExcluded ?? [])].some((route) => {
+    const [method, path] = route.split(' ');
+    if (method !== operation.method || !path || path === operation.path) return false;
+    const other = path.split('/').filter(Boolean);
+    if (other.length !== values.length) return false;
+    if (!other.every((segment, i) => isParameter(segment) || segment.toLowerCase() === values[i])) return false;
+    const first = own.findIndex((segment, i) => isParameter(segment) !== isParameter(other[i] ?? '{'));
+    return first === -1 || isParameter(own[first]);
   });
+}
+
+/**
+ * Fills the template. The request must go to exactly this route: a client shows
+ * and approves the operation by its template, so a value never picks another one.
+ * @param {{ method: string, path: string }} operation
+ * @param {any} [pathParams]
+ * @returns {string}
+ */
+function renderPath(operation, pathParams = {}) {
+  const { path } = operation;
+  const rendered = path.replace(/\{([^}]+)\}/g, (_match, name) => {
+    const value = String(pathParams[name] ?? '');
+    if (!value) throw new ToolError(`Missing path parameter: ${name}`);
+    if (!value.isWellFormed()) throw new ToolError(`Path parameter ${name} is not valid text.`);
+    if (hasDotSegment(value)) throw new ToolError(`A path parameter of ${path} leads to a different route.`);
+    return encodeURIComponent(value);
+  });
+  if (hitsNeighbour(operation, rendered)) {
+    throw new ToolError(`A path parameter of ${path} leads to a different route.`);
+  }
+  return rendered;
 }
 
 /**
@@ -638,11 +690,7 @@ function readablePath(operation, pathParams) {
     throw new ToolError(`read_api_operation only runs GET operations, not ${name}. Use call_api_operation for it.`);
   }
   assertReadablePath(operation.path, name);
-  const path = renderPath(operation.path, pathParams);
-  // The request must go to exactly the route that was checked.
-  if (new URL(path, 'http://localhost').pathname !== path) {
-    throw new ToolError(`A path parameter of ${name} leads to a different route.`);
-  }
+  const path = renderPath(operation, pathParams);
   assertReadablePath(path, name);
   return path;
 }
@@ -1174,7 +1222,7 @@ const OPENAPI_TOOLS = [
     },
     handler: (ctx, args) => {
       const operation = resolveOpenApiOperation(args);
-      const path = renderPath(operation.path, jsonObjectArg(args.path_params, 'path_params'));
+      const path = renderPath(operation, jsonObjectArg(args.path_params, 'path_params'));
       const contentTypes = operation.request_content_types || [];
       const contentType = contentTypes.includes('application/octet-stream')
         ? 'application/octet-stream'

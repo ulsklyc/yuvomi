@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
 const { handleMcpRequest } = await import('../server/mcp/protocol.js');
+const { buildOpenApiSpec } = await import('../server/openapi.js');
 
 const uid = db.prepare(
   `INSERT INTO users (username, display_name, password_hash, avatar_color, role)
@@ -163,3 +164,164 @@ for (const field of ['path_params', 'query']) {
     });
   }
 }
+
+test('call_api_operation: a path parameter never changes which route is called', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    const spec = /** @type {{ paths: Record<string, any> }} */ (buildOpenApiSpec(null, 'test'));
+    let checked = 0;
+    for (const [path, item] of Object.entries(spec.paths)) {
+      const names = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+      for (const method of ['post', 'put', 'patch', 'delete']) {
+        if (!item[method] || item[method]['x-mcp-exclude']) continue;
+        for (const name of names) {
+          for (const value of ['.', '..', '', ['..'], []]) {
+            const path_params = { ...Object.fromEntries(names.map((n) => [n, '7'])), [name]: value };
+            const args = { method, path, path_params, payload: {} };
+            const res = await toolCallWithHeaders('call_api_operation', args, {});
+            const where = JSON.stringify(args);
+            assert.deepEqual(calls.map((c) => c.url), [], `${where} must not reach the API`);
+            assert.equal(res.result.isError, true, where);
+            assert.match(res.result.content[0].text, /leads to a different route|Missing path parameter/, where);
+            checked += 1;
+          }
+        }
+      }
+    }
+    assert.ok(checked > 500, `only ${checked} calls checked`);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: a value that is the name of a neighbouring route is refused', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    for (const [method, path, path_params] of /** @type {[string, string, Record<string, unknown>][]} */ ([
+      ['DELETE', '/api/v1/calendar/{id}', { id: 'feed' }],
+      ['DELETE', '/api/v1/calendar/{id}', { id: 'FEED' }],
+      ['DELETE', '/api/v1/meals/{id}', { id: ['feed'] }],
+      ['DELETE', '/api/v1/birthdays/{id}', { id: 'feed' }],
+      ['DELETE', '/api/v1/auth/devices/{id}', { id: 'current' }],
+      ['PUT', '/api/v1/quick-links/{id}', { id: 'order' }],
+      ['PUT', '/api/v1/tasks/{id}/documents', { id: 'tags' }],
+      ['GET', '/api/v1/calendar/{id}', { id: 'feed' }],
+    ])) {
+      const res = await toolCallWithHeaders('call_api_operation', { method, path, path_params, payload: {} }, {});
+      const where = `${method} ${path} ${JSON.stringify(path_params)}`;
+      assert.deepEqual(calls.map((c) => c.url), [], `${where} must not reach the API`);
+      assert.match(res.result.content[0].text, /leads to a different route/, where);
+    }
+    // The same words where the route in front of them is the one that was named.
+    for (const [method, path, path_params, url] of /** @type {[string, string, Record<string, unknown>, string][]} */ ([
+      ['PUT', '/api/v1/tasks/tags/{tag}', { tag: 'documents' }, '/api/v1/tasks/tags/documents'],
+      ['DELETE', '/api/v1/budget/categories/{key}', { key: 'series' }, '/api/v1/budget/categories/series'],
+      ['DELETE', '/api/v1/tasks/tags/{tag}', { tag: 'feed' }, '/api/v1/tasks/tags/feed'],
+      ['DELETE', '/api/v1/calendar/feed', {}, '/api/v1/calendar/feed'],
+    ])) {
+      calls.length = 0;
+      const res = await toolCallWithHeaders('call_api_operation', { method, path, path_params, payload: {} }, {});
+      assert.equal(res.result.isError, false, res.result.content?.[0]?.text);
+      assert.deepEqual(calls.map((c) => c.url), [`${LOOPBACK}${url}`]);
+    }
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: dots, slashes and spaces inside a value stay one segment', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    for (const [value, segment] of [['...', '...'], ['a..b', 'a..b'], ['.hidden', '.hidden'], ['Milch/Käse', 'Milch%2FK%C3%A4se'], ['a/..b/c.', 'a%2F..b%2Fc.'], ['50%', '50%25'], ['a%2Fb', 'a%252Fb'], ["it's (1)!*", "it's%20(1)!*"], [0, '0']]) {
+      calls.length = 0;
+      const res = await toolCallWithHeaders('call_api_operation', { method: 'DELETE', path: '/api/v1/tasks/tags/{tag}', path_params: { tag: value } }, {});
+      assert.equal(res.result.isError, false, res.result.content?.[0]?.text);
+      assert.deepEqual(calls.map((c) => c.url), [`${LOOPBACK}/api/v1/tasks/tags/${segment}`]);
+    }
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: no dot segment inside a value, also where a proxy decodes it', async () => {
+  // MCP_INTERNAL_BASE_URL or BASE_URL may be a reverse proxy that decodes %2F and resolves "..".
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    for (const tag of ['../x', 'x/..', 'a/../b', './x', 'a/.', '/..', '..\\x', 'a\\..\\b', '%2e%2e', '%2E', '.%2e', '%2e%2e%2fx', '..%2Fx', 'a%5c..', 'a%5C%2e%2E%5Cb', ['a/../b']]) {
+      const res = await toolCallWithHeaders('call_api_operation', { method: 'DELETE', path: '/api/v1/tasks/tags/{tag}', path_params: { tag } }, {});
+      assert.deepEqual(calls.map((c) => c.url), [], `${JSON.stringify(tag)} must not reach the API`);
+      assert.match(res.result.content[0].text, /leads to a different route/, JSON.stringify(tag));
+    }
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: a value with a slash never reaches a route below, also where a proxy decodes it', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    for (const [method, path, path_params] of /** @type {[string, string, Record<string, unknown>][]} */ ([
+      ['DELETE', '/api/v1/tasks/{id}', { id: '7/comments/3' }],
+      ['DELETE', '/api/v1/tasks/{id}', { id: '7/Comments/3' }],
+      ['DELETE', '/api/v1/tasks/{id}', { id: '7//comments/3/' }],
+      ['DELETE', '/api/v1/calendar/{id}', { id: '7/occurrences/2027-01-05' }],
+      ['PUT', '/api/v1/tasks/{id}', { id: '7/documents' }],
+      ['PUT', '/api/v1/tasks/{id}', { id: 'tags/x' }],
+      ['GET', '/api/v1/tasks/{id}', { id: '7/documents' }],
+      ['GET', '/api/v1/calendar/{id}', { id: 'google/auth' }],
+    ])) {
+      const res = await toolCallWithHeaders('call_api_operation', { method, path, path_params, payload: {} }, {});
+      const where = `${method} ${path} ${JSON.stringify(path_params)}`;
+      assert.deepEqual(calls.map((c) => c.url), [], `${where} must not reach the API`);
+      assert.match(res.result.content[0].text, /leads to a different route/, where);
+    }
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: a name with a slash is a value on every writing route', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    const spec = /** @type {{ paths: Record<string, any> }} */ (buildOpenApiSpec(null, 'test'));
+    const values = ['Milch/Käse', 'Obst/Gemüse/Bio', 'a/b/c/d', '1/2', 'und/oder', '/x', 'x/'];
+    /** @type {string[]} */
+    const refused = [];
+    let checked = 0;
+    /** @type {(method: string, path: string, path_params: Record<string, unknown>) => Promise<void>} */
+    const call = async (method, path, path_params) => {
+      calls.length = 0;
+      await toolCallWithHeaders('call_api_operation', { method, path, path_params, payload: {} }, {});
+      if (calls.length !== 1) refused.push(`${method} ${path} ${JSON.stringify(path_params)}`);
+      checked += 1;
+    };
+    for (const [path, item] of Object.entries(spec.paths)) {
+      const names = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+      for (const method of ['post', 'put', 'patch', 'delete']) {
+        if (!item[method] || item[method]['x-mcp-exclude']) continue;
+        for (const name of names) {
+          for (const value of values) await call(method, path, { ...Object.fromEntries(names.map((n) => [n, '7'])), [name]: value });
+        }
+      }
+    }
+    // Free text next to a route of the same words: a tag may be called this.
+    for (const method of ['put', 'delete']) {
+      for (const tag of ['comments/x', 'documents/7', 'feed/x']) await call(method, '/api/v1/tasks/tags/{tag}', { tag });
+    }
+    assert.deepEqual(refused, []);
+    assert.ok(checked > 700, `only ${checked} calls checked`);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: a value that is no valid text is named, not an internal error', async () => {
+  const calls = installFetchMock(() => jsonResponse({ ok: true }));
+  try {
+    const res = await toolCallWithHeaders('call_api_operation', { method: 'DELETE', path: '/api/v1/tasks/{id}', path_params: { id: '\ud800' } }, {});
+    assert.equal(calls.length, 0);
+    assert.match(res.result.content[0].text, /Path parameter id is not valid text/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});

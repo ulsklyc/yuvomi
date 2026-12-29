@@ -226,9 +226,9 @@ test('read_api_operation holds the deny list for the resolved path, in every spe
   // the slash inside a parameter then becomes a real one.
   // `feed` needs no proxy: Express takes /calendar/feed for the feed route.
   for (const id of ['feed', 'Calendars', '../waste/sources/7', 'google/auth', 'google/auth/', 'Google/AUTH', 'outlook/callback', 'x/../google/auth', '../auth/oidc/start', './google//auth']) {
-    await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id } }, /not available through read_api_operation/);
+    await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id } }, /not available through read_api_operation|leads to a different route/);
   }
-  await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id: '../../../mcp' } }, /only reads operations under \/api\/v1/);
+  await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id: '../../../mcp' } }, /leads to a different route/);
 });
 
 test('read_api_operation refuses `refresh`, which makes a GET store what the other server answers', async () => {
@@ -280,11 +280,15 @@ test('read_api_operation reaches every other GET under /api/v1, exactly once and
     '/api/v1/calendar', '/api/v1/calendar/{id}', '/api/v1/backup/status', '/api/v1/waste/sources/{id}/mapping-profile/export']) {
     assert.ok(readable.some((o) => o.path === path), path);
   }
+  // One GET has a route below it that is all parameters, so a slash is refused there.
+  const below = '/api/v1/preferences/holidays/groups/{countryCode}';
+  await assertRefused({ method: 'GET', path: below, path_params: { countryCode: 'a/b c' } }, /leads to a different route/);
   for (const operation of readable) {
     requests = [];
-    const path_params = Object.fromEntries(operation.path_parameters.map((name) => [name, 'a/b c']));
+    const value = operation.path === below ? 'b c' : 'a/b c';
+    const path_params = Object.fromEntries(operation.path_parameters.map((name) => [name, value]));
     const res = await read({ operation_key: operation.operation_key, path_params });
     assert.equal(res.result.isError, false, `${operation.path}: ${res.result.content?.[0]?.text}`);
-    assert.deepEqual(requests.map((r) => `${r.method} ${r.url}`), [`GET ${operation.path.replace(/\{[^}]+\}/g, 'a%2Fb%20c')}`]);
+    assert.deepEqual(requests.map((r) => `${r.method} ${r.url}`), [`GET ${operation.path.replace(/\{[^}]+\}/g, encodeURIComponent(value))}`]);
   }
 });
