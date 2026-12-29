@@ -983,17 +983,18 @@ test('leaving the calendar while the agenda is still drawn leaves the next addre
   });
 });
 
-test('a step to the next period while the title of a new view stands: that step draws (#2358)', async () => {
+test('a day tapped in the month that still stands does not stop the new view (#2358)', async () => {
   const held = heldFrames();
-  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+  await withCalendar({ view: 'month', width: PHONE, events: [SWIM], globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
     const before = label(page);
     held.on = true;
     tab(page, 'week').click();
     await until(() => label(page) !== before, 'the title');
-    const { cursor } = page.state;
-    page.state.cursor = '2026-10-01';
+    cell(page, '2026-09-10').click();
+    assert.equal(page.state.cursor, '2026-09-10', 'reach: the tap chose the day');
+    held.on = false;
     await held.next(page);
-    assert.ok(!page.container.querySelector('.week-view'), `${cursor} was asked for, its week is not drawn under another date`);
+    assert.ok(page.container.querySelector('.week-view') && !page.container.querySelector('#month-grid'), 'the week stands under its title');
   });
 });
 

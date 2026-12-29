@@ -390,10 +390,9 @@ export function renderToolbar() {
       // One part per frame (#2358): the title, then the view, then what stands
       // beside it (renderView `staged`). Together they held the old picture.
       updateLabel();
-      const { cursor } = state;
       await afterNextPaint();
-      // Another view or another period was chosen meanwhile: that change draws.
-      if (state.view !== view || state.cursor !== cursor) return;
+      // Another view was chosen meanwhile: that change draws.
+      if (state.view !== view) return;
       await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => renderView({ staged: true }), { direction });
     },
   } as Parameters<typeof wireTablist>[1]);
