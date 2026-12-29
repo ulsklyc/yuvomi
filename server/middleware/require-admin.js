@@ -19,7 +19,7 @@
  * requireAdmin unchanged - existing imports stay valid.
  */
 
-import { actorFromRequest, authorize } from '../authorize/index.ts';
+import { actorFromRequest, authorize, requestActsAsMember } from '../authorize/index.ts';
 
 /**
  * The admin verdict of a request. Call it only after requireAuth: the actor is
@@ -177,13 +177,17 @@ export function requireAppoint(req, res, next) {
 
 /**
  * For a route that changes how the CALLING account signs in (own password, own
- * SSO link): an administrator needs a browser sign-in, everyone else passes. The
- * account and its role come from the credential, not from the body, so this
- * stands before validateRequest() - and before the current password is checked.
+ * SSO link): an administrator needs a browser sign-in, and a request that acts as
+ * a member (#4174, requestActsAsMember()) never passes, whatever role its account
+ * has - it counts as a member here, so the admin question alone would let an
+ * administrator's through. Everyone else passes. The account and its role come
+ * from the credential, not from the body, so this stands before
+ * validateRequest() - and before the current password is checked.
  * @param {object} req
  * @param {any} res
  * @param {() => void} next
  */
 export function requireAppointForAdmin(req, res, next) {
+  if (requestActsAsMember(req)) return refuseAppoint(req, res);
   return !isAdminRequest(req) || mayAppoint(req) ? next() : refuseAppoint(req, res);
 }

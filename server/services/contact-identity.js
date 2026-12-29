@@ -37,6 +37,7 @@
  * fuehren zum selben Konto.
  */
 
+import { requestActsAsMember } from '../authorize/index.ts';
 import { isAdminRequest } from '../middleware/require-admin.js';
 import { accountIdsByEmail, emailMatchKey } from '../utils/email-match.js';
 
@@ -46,8 +47,9 @@ import { accountIdsByEmail, emailMatchKey } from '../utils/email-match.js';
  * `fullAccess` folgt `req.authScopes`, das `requireAuth` setzt: `null` fuer
  * eine Sitzung und ein ungescoptes Token, eine Liste fuer ein gescoptes Token
  * und ein Wandtablett. Dieselbe Unterscheidung trifft das Scope-Gate in
- * server/index.js. Ein angemeldetes Geraet (`req.authDeviceId`) traegt keine
- * Scopes und hat trotzdem keinen vollen Zugriff.
+ * server/index.js. Eine Anfrage, die als Mitglied handelt (#4174,
+ * `requestActsAsMember()`: ein angemeldetes Geraet), hat auch ohne Scopes
+ * keinen vollen Zugriff.
  * @param {import('express').Request} req
  * @returns {{ userId: number|null, isAdmin: boolean, fullAccess: boolean }}
  */
@@ -55,7 +57,7 @@ export function contactActorFromRequest(req) {
   return {
     userId: req.authUserId ?? null,
     isAdmin: isAdminRequest(req),
-    fullAccess: req.authScopes == null && req.authDeviceId == null,
+    fullAccess: req.authScopes == null && !requestActsAsMember(req),
   };
 }
 

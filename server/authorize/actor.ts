@@ -40,7 +40,7 @@ import { createLogger } from '../logger.js';
 import { activeAccountSql } from '../services/account-state.js';
 import { resolvePermissions } from './catalog.ts';
 import { managesHousehold } from './manage.ts';
-import { buildSessionModuleAccess, userForRequest } from './modules.ts';
+import { buildSessionModuleAccess, requestActsAsMember, requestRole, userForRequest } from './modules.ts';
 import type { Actor, ActorKind, ModuleAccess } from './types.ts';
 
 // The logger of server/auth.js: the resolution moved, its log line did not change.
@@ -53,6 +53,7 @@ type AuthenticatedRequest = {
   authRole?: string | null;
   authScopes?: readonly string[] | null;
   authDeviceId?: number | null;
+  authActsAsMember?: boolean;
   sessionModuleAccess?: ModuleAccess | null;
 };
 
@@ -81,7 +82,8 @@ function roleOf(role: string | null | undefined): Actor['role'] {
  *
  * Safe to skip the lookup for an admin: for every path `authRole` comes from the
  * database or is fixed to `member` (session and token read `users`, devices and
- * displays are members), never from a stored session (#2611).
+ * displays are members), never from a stored session (#2611). A request that acts
+ * as a member (#4174) is none here, even if it arrived with the role `admin`.
  *
  * A failure is logged and answers `null`, as before the move: requireAuth does not
  * turn a failed resolution into a refused request.
@@ -103,7 +105,7 @@ function roleOf(role: string | null | undefined): Actor['role'] {
 export function resolveRequestModuleAccess(database: Database, req: AuthenticatedRequest): ModuleAccess | null {
   const entry = { database, familyRole: null as string | null };
   requests.set(req, entry);
-  if (managesHousehold(roleOf(req.authRole))) return null;
+  if (managesHousehold(roleOf(requestRole(req)))) return null;
   try {
     const user = database
       .prepare('SELECT id, role, family_role FROM users WHERE id = ?')
@@ -210,15 +212,16 @@ function kindOf(req: AuthenticatedRequest, userId: number | null): { kind: Actor
  * snapshot: an admin demoted meanwhile, or a member whose module right was
  * taken, would still write. This re-reads the role from `users` and resolves
  * the module rights again, on a copy of the request - the original keeps its
- * actor. Devices and wall displays stay members, as in requireAuth. `null`
- * when the account is no longer active: it has no rights left.
+ * actor. A request that acts as a member (#4174: a device) and a wall display
+ * stay members, as in requireAuth; the marker is a plain field, so the copy
+ * carries it. `null` when the account is no longer active: it has no rights left.
  */
 export function requestAsOfNow<T extends AuthenticatedRequest>(database: Database, req: T): T | null {
   const row = database
     .prepare(`SELECT u.role FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`)
     .get(req.authUserId) as { role: string } | undefined;
   if (!row) return null;
-  const fixedMember = req.authMethod === 'display' || (req.authDeviceId ?? null) != null;
+  const fixedMember = req.authMethod === 'display' || requestActsAsMember(req);
   const now = Object.assign(Object.create(Object.getPrototypeOf(req)), req) as T;
   now.authRole = fixedMember ? 'member' : row.role;
   now.sessionModuleAccess = resolveRequestModuleAccess(database, now);
@@ -241,7 +244,7 @@ export function actorFromRequest(req: AuthenticatedRequest): Actor {
   const actor: Actor = Object.freeze({
     kind,
     userId,
-    role: roleOf(req.authRole),
+    role: roleOf(requestRole(req)),
     familyRole: requests.get(req)?.familyRole ?? null,
     scopes: req.authScopes ?? null,
     moduleAccess: req.sessionModuleAccess ?? null,

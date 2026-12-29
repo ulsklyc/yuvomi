@@ -20,7 +20,9 @@ import assert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
 
 const { get } = await import('../server/db.js');
-const { applyChildStartPermissions, INVITE_RESTRICTED_MODULES, mayUseAiConnection, PERMISSION_CAPABILITIES, userHasCapability } = await import('../server/authorize/index.ts');
+const {
+  applyChildStartPermissions, INVITE_RESTRICTED_MODULES, mayUseAiConnection, PERMISSION_CAPABILITIES, replaceSubjectPermissions, userHasCapability,
+} = await import('../server/authorize/index.ts');
 const { readSetting } = await import('../server/settings/registry.ts');
 const {
   AI_SCOPE_MODULES, getModuleKeys, isAiScopeModule, MODULE_KEYS, moduleForPath, setExtensionScopeModules,
@@ -54,6 +56,15 @@ for (const [driver, db] of /** @type {Array<[string, any]>} */ ([['better-sqlite
     setSwitch('1');
   };
   const may = (/** @type {any} */ id) => mayUseAiConnection(db, id);
+  /** A child as the two creating routes leave it: with the start permissions, `ai_connect` none among them. */
+  const newChild = () => {
+    const id = addUser('member', 'child');
+    applyChildStartPermissions(db, { id, role: 'member', family_role: 'child' });
+    assert.equal(ownRow(id), 'none', 'the start permissions wrote the row');
+    return id;
+  };
+  const ownRow = (/** @type {number} */ id) => db.prepare(`SELECT access FROM access_permissions
+    WHERE subject_type = 'user' AND subject_id = ? AND resource_key = 'ai_connect'`).get(String(id))?.access;
 
   test(`${driver}: without a stored right no, with one yes, taken away no at the next call`, () => {
     allOpen();
@@ -77,6 +88,42 @@ for (const [driver, db] of /** @type {Array<[string, any]>} */ ([['better-sqlite
     const late = addUser('member', 'child');
     applyChildStartPermissions(db, { id: late, role: 'member', family_role: 'child' });
     assert.equal(may(late), false, 'created after the profile');
+  });
+
+  /** @type {Record<string, () => number>} */
+  const childWithoutOwnRow = {
+    'permissions reset to default': () => {
+      const id = newChild();
+      replaceSubjectPermissions(db, 'user', id, { modules: {}, widgets: {}, capabilities: {} });
+      return id;
+    },
+    'saved by a client that does not know the permission': () => {
+      const id = newChild();
+      replaceSubjectPermissions(db, 'user', id, { modules: { budget: 'none' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });
+      return id;
+    },
+    'an account from before the permission existed': () => addUser('member', 'child'),
+  };
+  for (const [name, create] of Object.entries(childWithoutOwnRow)) {
+    test(`${driver}: a child without a permission of its own stays out, with the role profile on allow: ${name} (#4174)`, () => {
+      allOpen();
+      setRight('role', 'child', 'allow');
+      const id = create();
+      assert.equal(ownRow(id), undefined, 'no row left');
+      assert.equal(userHasCapability(db, id, 'ai_connect'), true, 'the role profile alone would let it in');
+      assert.equal(may(id), false);
+    });
+  }
+
+  test(`${driver}: a child with a permission of its own gets in, and out again when it is taken away (#4174)`, () => {
+    allOpen();
+    const id = addUser('member', 'child');
+    replaceSubjectPermissions(db, 'user', id, { capabilities: { ai_connect: 'allow' } });
+    assert.equal(may(id), true);
+    assert.equal(may(addUser('member', 'child')), false, 'the permission of a sibling does not count');
+    replaceSubjectPermissions(db, 'user', id, { capabilities: { ai_connect: 'none' } });
+    assert.equal(may(id), false);
+    assert.equal(may(addUser('admin', 'child')), true, 'an administrator is no child account');
   });
 
   test(`${driver}: guest, wall display, household help and a deactivated account stay out, whatever the profile says`, () => {
