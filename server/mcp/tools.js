@@ -13,7 +13,9 @@
  *      `read_api_operation`, `call_api_operation`), die jede dokumentierte
  *      REST-Operation erreichbar macht - ein Mechanismus statt hunderter
  *      handgepflegter Wrapper. `read_api_operation` ist davon der Teil, der nur
- *      liest (GET, ohne die Wege auf READ_DENIED_PATHS).
+ *      liest: GET unter /api/v1, ohne die drei Klassen auf READ_DENIED_PATHS
+ *      (Anmelde- und Verbindungswege, Antworten mit Zugangsdaten, die ganze
+ *      Datenbank).
  *   Beide Schreibwege nutzen denselben authentifizierten Loopback
  *   (`internalApiRequest`: `fetch` → eigener HTTP-Server) und erben exakt die
  *   Rechte des aufrufenden Tokens; Rollen-, Scope- und CSRF-Prüfung greifen
@@ -548,14 +550,18 @@ function renderPath(path, pathParams = {}) {
 /**
  * GET operations `read_api_operation` refuses. A named list, not "whatever has a
  * side effect": the meal plan, birthdays and the budget derive rows while
- * reading and are exactly what an assistant should read. On it are the sign-in
- * and connection redirects, which start or finish a flow that belongs into a
- * browser, and the database key, a secret that outlives any token.
+ * reading and are exactly what an assistant should read. Three classes are on
+ * it, because a tool with `readOnlyHint` may run without asking:
+ *   1. sign-in and connection flows, which belong into a browser,
+ *   2. answers that carry a credential (a masked or absent one does not count),
+ *   3. the whole database.
+ * An export of one module is none of them: module rights and scopes decide there.
  * test:mcp-annotations holds every entry against the live OpenAPI spec, so a
  * renamed route turns it red instead of silently opening.
  * @type {ReadonlySet<string>}
  */
 const READ_DENIED_PATHS = new Set([
+  // 1. Sign-in and connection flows.
   '/api/v1/auth/oidc/start',
   '/api/v1/auth/oidc/callback',
   '/api/v1/auth/oidc/link',
@@ -565,8 +571,30 @@ const READ_DENIED_PATHS = new Set([
   '/api/v1/calendar/outlook/callback',
   '/api/v1/documents/storage/google-drive/auth',
   '/api/v1/documents/storage/google-drive/callback',
+  // 2. Answers that carry a credential: the database key,
   '/api/v1/backup/database-key',
+  // an ICS feed address: whoever has it reads the feed without signing in,
+  '/api/v1/calendar/feed',
+  '/api/v1/calendar/calendars',
+  '/api/v1/health/cycle/feed',
+  '/api/v1/birthdays/feed',
+  '/api/v1/inventory/deadlines-feed',
+  '/api/v1/meals/feed',
+  '/api/v1/schedule/feed',
+  '/api/v1/waste/feed',
+  // the address of someone else's service, with its secret often in the path: a
+  // subscribed calendar, a waste collection source, a Discord or Slack webhook.
+  '/api/v1/calendar/subscriptions',
+  '/api/v1/waste/sources',
+  '/api/v1/waste/sources/{id}',
+  '/api/v1/notifications/channels',
+  // 3. The whole database.
+  '/api/v1/backup/database',
 ]);
+
+// The same list as patterns: a rendered path has a value where the entry has {id}.
+const READ_DENIED = [...READ_DENIED_PATHS]
+  .map((path) => new RegExp(`^${path.replace(/\{[^}]+\}/g, '[^/]+')}$`));
 
 /**
  * Throws unless `read_api_operation` may read this path. Compared the way the
@@ -580,7 +608,7 @@ function assertReadablePath(path, name) {
   if (!seen.startsWith('/api/v1/')) {
     throw new ToolError(`read_api_operation only reads operations under /api/v1, not ${name}.`);
   }
-  if (READ_DENIED_PATHS.has(seen)) {
+  if (READ_DENIED.some((denied) => denied.test(seen))) {
     throw new ToolError(`${name} is not available through read_api_operation. Use the web interface.`);
   }
 }
@@ -599,8 +627,7 @@ function readablePath(operation, pathParams) {
   }
   assertReadablePath(operation.path, name);
   const path = renderPath(operation.path, pathParams);
-  // `renderPath` leaves "." and ".." alone and `new URL()` resolves them, so the
-  // request would go to another route than the one checked above.
+  // The request must go to exactly the route that was checked.
   if (new URL(path, 'http://localhost').pathname !== path) {
     throw new ToolError(`A path parameter of ${name} leads to a different route.`);
   }
@@ -1052,7 +1079,7 @@ const OPENAPI_TOOLS = [
     name: 'read_api_operation',
     title: 'Read from the API',
     annotations: { ...READS, openWorldHint: true },
-    description: 'Read from the Yuvomi REST API: runs a GET operation under /api/v1 from the live OpenAPI spec and never sends a request body. Runs with the permissions of the authenticated MCP token. Sign-in and account connection redirects and the database encryption key are not available here.',
+    description: 'Read from the Yuvomi REST API: runs a GET operation under /api/v1 from the live OpenAPI spec and never sends a request body. Runs with the permissions of the authenticated MCP token. Sign-in and account connection redirects are not available here, nor are routes that answer with a secret: calendar feed and subscription addresses, waste sources, notification channels, the database download and its key.',
     inputSchema: {
       type: 'object',
       properties: {

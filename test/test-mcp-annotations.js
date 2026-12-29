@@ -137,7 +137,21 @@ const DENIED = [
   '/api/v1/calendar/outlook/callback',
   '/api/v1/documents/storage/google-drive/auth',
   '/api/v1/documents/storage/google-drive/callback',
+  // Answers that carry a credential, and the whole database.
   '/api/v1/backup/database-key',
+  '/api/v1/backup/database',
+  '/api/v1/calendar/feed',
+  '/api/v1/calendar/calendars',
+  '/api/v1/calendar/subscriptions',
+  '/api/v1/health/cycle/feed',
+  '/api/v1/birthdays/feed',
+  '/api/v1/inventory/deadlines-feed',
+  '/api/v1/meals/feed',
+  '/api/v1/schedule/feed',
+  '/api/v1/waste/feed',
+  '/api/v1/waste/sources',
+  '/api/v1/waste/sources/{id}',
+  '/api/v1/notifications/channels',
 ];
 
 test('the deny list is the agreed one, and every entry is a GET operation of the live spec', () => {
@@ -146,6 +160,10 @@ test('the deny list is the agreed one, and every entry is a GET operation of the
   for (const path of READ_DENIED_PATHS) {
     assert.ok(paths[path]?.get, `${path} is no GET operation any more: was the route renamed? Then the deny list has to follow.`);
   }
+  // A new `.../feed` route answers with its bearer URL like the seven others.
+  const feeds = Object.keys(paths).filter((path) => paths[path].get && /^\/api\/v1\/.*[/-]feed$/.test(path));
+  assert.ok(feeds.length >= 7, 'the feed routes are found');
+  assert.deepEqual(feeds.filter((path) => !READ_DENIED_PATHS.has(path)), []);
 });
 
 test('read_api_operation refuses every deny-list entry, by key and by method and path, without a request', async () => {
@@ -153,12 +171,13 @@ test('read_api_operation refuses every deny-list entry, by key and by method and
   for (const path of DENIED) {
     const operation = all.find((o) => o.method === 'GET' && o.path === path);
     assert.ok(operation, path);
-    await assertRefused({ operation_key: operation.operation_key }, /not available through read_api_operation/);
-    await assertRefused({ method: 'GET', path }, /not available through read_api_operation/);
-    await assertRefused({ method: 'get', path: path.slice(1) }, /not available through read_api_operation/);
+    const path_params = Object.fromEntries(operation.path_parameters.map((name) => [name, '1']));
+    await assertRefused({ operation_key: operation.operation_key, path_params }, /not available through read_api_operation/);
+    await assertRefused({ method: 'GET', path, path_params }, /not available through read_api_operation/);
+    await assertRefused({ method: 'get', path: path.slice(1), path_params }, /not available through read_api_operation/);
     // Express matches these two spellings as well; they are no operation of the spec.
-    await assertRefused({ method: 'GET', path: `${path}/` }, /not found/);
-    await assertRefused({ method: 'GET', path: path.toUpperCase() }, /not found/);
+    await assertRefused({ method: 'GET', path: `${path}/`, path_params }, /not found/);
+    await assertRefused({ method: 'GET', path: path.toUpperCase(), path_params }, /not found/);
   }
 });
 
@@ -185,10 +204,7 @@ test('read_api_operation refuses every operation that is not a GET, without a re
 
 // ── The resolved path, not the template ──────────────────────────────────────
 
-test('read_api_operation refuses a path parameter that leads to another route', async () => {
-  // Control: what a template check alone would let through. `new URL()` drops the
-  // dot segments, so the request goes to /api/v1/documents.
-  assert.equal(new URL('/api/v1/tasks/../documents', 'http://x').pathname, '/api/v1/documents');
+test('read_api_operation requests exactly the route that was checked', async () => {
   for (const id of ['..', '.']) {
     await assertRefused({ method: 'GET', path: '/api/v1/tasks/{id}/documents', path_params: { id } }, /leads to a different route/);
     await assertRefused({ method: 'GET', path: '/api/v1/tasks/{id}/documents', path_params: JSON.stringify({ id }) }, /leads to a different route/);
@@ -201,7 +217,8 @@ test('read_api_operation refuses a path parameter that leads to another route', 
 test('read_api_operation holds the deny list for the resolved path, in every spelling', async () => {
   // MCP_INTERNAL_BASE_URL may be a reverse proxy, and some decode %2F on the way:
   // the slash inside a parameter then becomes a real one.
-  for (const id of ['google/auth', 'google/auth/', 'Google/AUTH', 'outlook/callback', 'x/../google/auth', '../auth/oidc/start', './google//auth']) {
+  // `feed` needs no proxy: Express takes /calendar/feed for the feed route.
+  for (const id of ['feed', 'Calendars', '../waste/sources/7', 'google/auth', 'google/auth/', 'Google/AUTH', 'outlook/callback', 'x/../google/auth', '../auth/oidc/start', './google//auth']) {
     await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id } }, /not available through read_api_operation/);
   }
   await assertRefused({ method: 'GET', path: '/api/v1/calendar/{id}', path_params: { id: '../../../mcp' } }, /only reads operations under \/api\/v1/);
@@ -232,7 +249,8 @@ test('read_api_operation reaches every other GET under /api/v1, exactly once and
   const readable = (await operations())
     .filter((o) => o.method === 'GET' && o.path.startsWith('/api/v1/') && !DENIED.includes(o.path));
   // These derive rows while reading or sit next to a refused route: the list must not grow over them.
-  for (const path of ['/api/v1/meals', '/api/v1/birthdays', '/api/v1/budget', '/api/v1/auth/oidc/config']) {
+  for (const path of ['/api/v1/meals', '/api/v1/birthdays', '/api/v1/budget', '/api/v1/auth/oidc/config',
+    '/api/v1/calendar', '/api/v1/calendar/{id}', '/api/v1/backup/status', '/api/v1/waste/sources/{id}/mapping-profile/export']) {
     assert.ok(readable.some((o) => o.path === path), path);
   }
   for (const operation of readable) {
