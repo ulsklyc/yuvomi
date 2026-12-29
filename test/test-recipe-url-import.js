@@ -24,6 +24,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 // @ts-expect-error express has no bundled types in this repo
 import express from 'express';
@@ -581,6 +582,34 @@ test('the time limit covers a body that trickles, gzip included', async () => {
   });
 });
 
+test('the time limit is named also where the broken body does not say why', async () => {
+  // A body may end with a bare ECONNRESET, without the timeout as its cause.
+  const read = Readable.prototype[Symbol.asyncIterator];
+  Readable.prototype[Symbol.asyncIterator] = /** @type {any} */ (/** @this {Readable} */ async function* bare() {
+    try {
+      yield* { [Symbol.asyncIterator]: () => read.call(this) };
+    } catch {
+      throw Object.assign(new Error('aborted'), { code: 'ECONNRESET' });
+    }
+  });
+  try {
+    await withFixtureServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.write('<p>');
+      if (req.url === '/cut') setImmediate(() => res.destroy());
+    }, async (base) => {
+      const reason = async (/** @type {string} */ path, /** @type {number} */ timeoutMs) => {
+        const e = await fetchHtmlPage(`${base}${path}`, { allowPrivate: true, timeoutMs }).then(() => null, (/** @type {any} */ err) => err);
+        return [e?.reason, e?.status];
+      };
+      assert.deepEqual(await reason('/slow', 150), ['recipes_import_timeout', 504]);
+      assert.deepEqual(await reason('/cut', 5000), ['recipes_import_unreachable', 502], 'cut before the limit is no timeout');
+    });
+  } finally {
+    Readable.prototype[Symbol.asyncIterator] = read;
+  }
+});
+
 test('the size limit counts the unpacked page', async () => {
   await withFixtureServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Encoding': 'gzip' });
@@ -709,6 +738,20 @@ test('shapes real pages use: mainEntity, ItemList, one string, HTML entities, a 
     '1. Heat the oil in a pan.');
   assert.deepEqual(extractIngredients(['1 Zwiebel, gew&uuml;rfelt &Auml; &constructor;']).map((i) => i.name),
     ['1 Zwiebel, gewürfelt Ä &constructor;']);
+});
+
+test('a Recipe that only refers to another node leads to that node', () => {
+  const page = (/** @type {unknown[]} */ ...graph) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>`;
+  const title = (/** @type {string} */ html) => parseRecipeFromHtml(html, 'https://x.example/r')?.title;
+  const ref = { '@type': 'WebPage', mainEntity: { '@type': 'Recipe', '@id': '#b' } };
+  const a = { '@type': 'Recipe', '@id': '#a', name: 'Side dish' };
+  const b = { '@type': 'Recipe', '@id': '#b', name: 'Curry', recipeIngredient: ['1 onion'] };
+  assert.equal(title(page(ref, b)), 'Curry');
+  assert.equal(title(page(ref, a, b)), 'Curry', 'the one it names, not the first one');
+  assert.equal(title(page(ref, a)), 'Side dish', 'the target is missing: the first with a name');
+  assert.equal(title(page(a, ref, b)), 'Side dish', 'a full recipe before the reference stays the one');
+  assert.equal(title(page({ '@type': 'Recipe', name: ' ' }, b)), 'Curry', 'one without a name is no recipe to import');
+  assert.equal(title(page(ref)), undefined);
 });
 
 test('a relative picture address is read against the page the redirects ended on', async () => {
