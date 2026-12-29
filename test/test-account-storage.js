@@ -221,3 +221,16 @@ test('the one-time marks end with a 401', async () => {
   await assert.rejects(api.get('/tasks'));
   assert.deepEqual([...session.map.keys()], ['yuvomi-health-tab']);
 });
+
+test('signing out empties the offline cache, also when the server cannot be reached', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let cleared = 0;
+  g.__clearApiCache = () => { cleared += 1; };
+  try {
+    for (const status of [200, 500]) {
+      answer = { status, body: {} };
+      await auth.logout().catch(() => {});
+    }
+  } finally { delete g.__clearApiCache; }
+  assert.equal(cleared, 2, 'the next person at this device would read the lists of the one before offline');
+});
