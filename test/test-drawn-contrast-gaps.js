@@ -20,6 +20,7 @@ function plant(css, selector, prop, value) {
   const rule = css.rules.find((r) => r.selectors.includes(selector) && r.decls.some((/** @type {any} */ d) => d.prop === prop));
   assert.ok(rule, `keine Regel ${selector} mit ${prop}`);
   const decl = rule.decls.find((/** @type {any} */ d) => d.prop === prop);
+  assert.ok(decl, `keine Deklaration ${prop} in ${selector}`);
   const before = decl.value;
   decl.value = value;
   return () => { decl.value = before; };

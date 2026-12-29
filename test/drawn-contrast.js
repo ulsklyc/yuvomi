@@ -357,7 +357,7 @@ function once(fn) {
 }
 // `:is(:enabled, :disabled)` und `:not(:disabled)` treffen auch den bedienbaren Knopf.
 const onlyOff = (/** @type {string} */ s) => /:disabled|\[disabled\]|aria-disabled/.test(s.replace(/:is\([^()]*:enabled[^()]*\)/g, '').replace(/:not\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ''));
-/** Die Selektoren der Regeln, die Schrift oder Grund setzen. @param {string} sheet */
+/** Die Selektoren der Regeln, die Schrift oder Grund setzen. @param {string} sheet @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf] */
 const inkSelectors = (sheet, cssOf = appCss) => [...new Set(cssOf(sheet).rules
   .filter((r) => !r.at.some((/** @type {string} */ a) => /print|forced-colors|prefers-contrast/.test(a)) && r.decls.some((/** @type {any} */ d) => /^(?:color|background|background-color)$/.test(d.prop)))
   .flatMap((r) => r.selectors))].filter((s) => s !== 'html' && !s.includes('::') && !onlyOff(s));
