@@ -801,6 +801,14 @@ test('kitchen: low and out are read over the product total, not per batch', asyn
   assert.ok(a && pepper);
 });
 
+test('kitchen: a total of decimal batches is compared as shown, not with the noise of the sum', async () => {
+  resetStock();
+  // 0.1 + 0.2 is 0.30000000000000004: above the minimum of 0.3 only in floating point.
+  await post({ name: 'Safran', unit: 'g', quantity: 0.1, min_quantity: 0.3 });
+  await post({ name: 'Safran', unit: 'g', quantity: 0.2 });
+  assert.deepEqual(await kitchen(), { attention: 1, expired: 0, low: 1, out: 0 });
+});
+
 test('kitchen: a product that is low and has an expired batch is ONE item needing attention, not two', async () => {
   resetStock();
   // Milk: low over its total (4 <= 5) and one batch expired yesterday.

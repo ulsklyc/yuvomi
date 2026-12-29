@@ -56,7 +56,12 @@ const MAX_EXTRA_BUCKETS = 20;
 /** One month's answer: about 260 bytes per photo, so some 60,000 photos in a single month. */
 const MAX_BUCKET_BYTES = 16 * 1024 * 1024;
 
-/** @typedef {{ id: string, takenAt: string | null, city: string | null, country: string | null }} Photo */
+/**
+ * `takenOn` is the day of the local time Immich gives, null where it gives none. `takenAt` looks the
+ * same with a local time and with UTC, so the day cannot be read from it (#4117). For a picture
+ * without a date of its own Immich gives the file time in UTC as local, and nothing tells them apart.
+ * @typedef {{ id: string, takenAt: string | null, takenOn: string | null, city: string | null, country: string | null }} Photo
+ */
 
 /** Immich answered, but not with what was asked for. */
 class ImmichStatusError extends Error {
@@ -114,6 +119,9 @@ function localTakenAt(utc, offsetHours) {
   return Number.isNaN(local.getTime()) ? null : local.toISOString();
 }
 
+/** The day of a local clock time, as a key. @param {unknown} local */
+const dayOf = (local) => (typeof local === 'string' && /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(local)?.[0]) || null;
+
 /**
  * The photos of one month, without videos. The answer is parallel arrays, one
  * place per asset. Immich leaves `city` and `country` out where metadata is hidden.
@@ -126,9 +134,11 @@ async function bucketPhotos(cfg, timeBucket) {
   const photos = /** @type {Photo[]} */ ([]);
   (Array.isArray(page?.id) ? page.id : []).forEach((/** @type {unknown} */ id, /** @type {number} */ i) => {
     if (page.isImage?.[i] !== true || typeof id !== 'string' || !UUID_RE.test(id)) return;
+    const takenAt = localTakenAt(page.fileCreatedAt?.[i], page.localOffsetHours?.[i]);
     photos.push({
       id,
-      takenAt: localTakenAt(page.fileCreatedAt?.[i], page.localOffsetHours?.[i]),
+      takenAt,
+      takenOn: Number.isFinite(page.localOffsetHours?.[i]) ? dayOf(takenAt) : null,
       city: page.city?.[i] || null,
       country: page.country?.[i] || null,
     });
@@ -151,7 +161,9 @@ async function albumPhotos(cfg) {
     .map((bucket) => ({ ...bucket, rank: -Math.log(1 - Math.random()) / bucket.count }))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, MAX_ALBUM_BUCKETS + MAX_EXTRA_BUCKETS);
-  const share = buckets.length > MAX_ALBUM_BUCKETS ? Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS) : Infinity;
+  const wholeAlbum = buckets.length <= MAX_ALBUM_BUCKETS;
+  const share = Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS);
+  let seen = 0;
   let picked = /** @type {Photo[]} */ ([]);
   // What a month has beyond its share, for the months that hold fewer photos or only videos.
   let spare = /** @type {Photo[]} */ ([]);
@@ -160,9 +172,20 @@ async function albumPhotos(cfg) {
   for (const [i, { timeBucket }] of ranked.entries()) {
     if (i >= MAX_ALBUM_BUCKETS && picked.length + spare.length >= PHOTOS_PER_START) break;
     try {
-      const photos = shuffled(await bucketPhotos(cfg, timeBucket));
-      picked = picked.concat(photos.slice(0, share));
-      if (share !== Infinity) spare = spare.concat(photos.slice(share, PHOTOS_PER_START));
+      const photos = await bucketPhotos(cfg, timeBucket);
+      if (wholeAlbum) {
+        // Reservoir sampling: the n-th photo gets in with a chance of 30 in n and takes a random
+        // place. That gives every photo the same chance without keeping them all.
+        for (const photo of photos) {
+          seen += 1;
+          const place = picked.length < PHOTOS_PER_START ? picked.length : Math.floor(Math.random() * seen);
+          if (place < PHOTOS_PER_START) picked[place] = photo;
+        }
+        continue;
+      }
+      const drawn = shuffled(photos);
+      picked = picked.concat(drawn.slice(0, share));
+      spare = spare.concat(drawn.slice(share, PHOTOS_PER_START));
     } catch (error) {
       if (!(error instanceof AnswerTooLargeError)) throw error;
       failure = error;
@@ -347,6 +370,7 @@ router.get('/photos', validateRequest(), async (_req, res) => {
       .map((asset) => ({
         id: asset.id,
         takenAt: asset.localDateTime || asset.fileCreatedAt || null,
+        takenOn: dayOf(asset.localDateTime),
         city: asset.exifInfo?.city || null,
         country: asset.exifInfo?.country || null,
       }));

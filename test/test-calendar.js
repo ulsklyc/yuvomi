@@ -4280,6 +4280,16 @@ test('Kalenderkopf (Sonde 19): die eine Zeile gilt nur, wenn Titelzeile und Mind
   same(barFirst('cal-toolbar--one-row', WIDE), true, 'in der einen Zeile steht die Bar vor den Aktionen');
   same(barFirst('', WIDE), false, 'ohne die Klasse nicht');
   same(barFirst('cal-toolbar--one-row', atWidth(WIDE, 1023)), false, 'und unter 1024px auch mit ihr nicht');
+  // The room for the widest title (`keepPeriodRoom`) holds the slot there, and only there (#2358).
+  const roomOf = (/** @type {string} */ classes, /** @type {any} */ env) => {
+    const slot = elementOf(toolbarPage(classes), '.page-toolbar__center');
+    slot.setAttribute('style', '--period-room: 480px');
+    return styleOf(slot, 'min-inline-size', env);
+  };
+  same(roomOf('cal-toolbar--one-row', WIDE), '480px', 'the slot is as wide as the room it was given');
+  for (const [classes, env] of /** @type {[string, any][]} */ ([['', WIDE], ['cal-toolbar--one-row', atWidth(WIDE, 1023)]])) {
+    assert(roomOf(classes, env) !== '480px', 'without the one row it takes its own width');
+  }
 });
 
 /* SONDE 1 (uk, 375px): der Stepper meldet keine Inhaltsbreite nach aussen,

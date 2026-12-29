@@ -261,7 +261,7 @@ function importPaths() {
           header_key: TEXT,
           mapping: { type: 'object', description: 'Saved under `header_key` for the next file of this format.' },
           rows: { type: 'array', maxItems: MAX_BUDGET_IMPORT_ROWS, items: { type: 'object' } },
-        }, { required: ['rows'], description: 'Rows as `{ line, date (YYYY-MM-DD), amount, title, category?, subcategory?, pending?, key }`. `key` holds the values that make the row the same row on a later import.' }),
+        }, { required: ['rows'], description: 'Rows as `{ line, date (YYYY-MM-DD), amount, title, category?, subcategory?, pending?, key, names_currency? }`. `key` holds the values that make the row the same row on a later import. With `names_currency: false` a `key` that is a JSON list starting with the currency code also matches entries imported under another code, as long as they are in the currency of this import today.' }),
         description: 'Writes plain entries in one transaction. A row that cannot be written is listed in `failed` with `problem` (`date`, `amount`, `title`, `category`, `columns`), the others are written. A row already imported (same `key`; in the given account or without one when `account_id` is set; among the entries whose details the caller may see) is listed in `skipped`; equal rows within one file are all written. Without a category the entry has none.',
         responses: answers(OK),
       }),

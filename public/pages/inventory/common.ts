@@ -123,7 +123,7 @@ export function roleLabel(role: string) {
 // ausserhalb dieses Plans liegt.
 function getMonthName(monthIndex: number) {
   const monthDate = new Date(2000, monthIndex, 1);
-  return new Intl.DateTimeFormat(getLocale(), { month: 'long' }).format(monthDate);
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long' }).format(monthDate);
 }
 
 export function formatMonthLabel(ym: string) {

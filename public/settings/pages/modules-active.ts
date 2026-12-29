@@ -408,15 +408,21 @@ type SwitchState = { disabled: Set<string>; confirmed: string[]; touched: HTMLIn
  * no save undoes another. Beyond the sheet, because it can be left and opened again meanwhile.
  */
 let saving: Promise<unknown> = Promise.resolve();
+/** The switches that are being saved, apart from `disabled`: a repaired module is locked too. */
+const savingInputs = new Set<HTMLInputElement>();
+/** The module lists that were asked for, in order. An older answer is not drawn. */
+let readSeq = 0;
+let drawnSeq = 0;
 /**
  * After this long without an answer the next one goes ahead. Whether the server took the late one is
- * open then, so the next one asks for the list first (`unanswered`), and only the save that began
- * last (`newest`) says what is confirmed. A failed one is asked about as well (`unsure`): the server
- * may have taken it and only the answer was lost.
+ * open then, so the next one asks for the list first (`unanswered`), and only the last preferences
+ * save that was sent (`newestPut`) says what is confirmed. A failed one is asked about as well
+ * (`unsure`): the server may have taken it and only the answer was lost.
  */
 const SAVE_WAIT_MS = 8000;
 let unanswered = 0;
 let newest = 0;
+let newestPut = 0;
 let unsure = false;
 
 /** Waits until nothing is being saved any more, not even what was switched meanwhile. */
@@ -445,6 +451,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   const focused = document.activeElement === input;
   if (focused) state.touched = input;
   input.disabled = true;
+  savingInputs.add(input);
   let switched = false;
   const save = async () => {
     const mine = ++newest;
@@ -464,9 +471,11 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     }
     const others = state.confirmed.filter((id) => id !== own);
     const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);
+    const myPut = ++newestPut;
     const response = await savePreferences(payload);
-    if (mine === newest) {
-      unsure = false;
+    if (myPut === newestPut) {
+      // A sheet that was opened meanwhile does not know this save: its next one asks first.
+      unsure = !input.isConnected;
       state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
       setDisabledModules(state.confirmed);
     }
@@ -495,6 +504,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     // The module is switched, only the list was not saved: show what the server says.
     if (switched && input.checked !== enabled) await rerender(true);
   }
+  savingInputs.delete(input);
   if (focused && state.touched === input && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
 }
 
@@ -600,6 +610,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   const afterSwitch = async (input: HTMLInputElement, refused = false) => {
     const extra = input.dataset.thirdPartyModuleToggle;
     if (extra) {
+      const mine = ++readSeq;
       const list = await api.get('/modules?admin=1').then((res) => res?.data as ThirdPartyModule[]).catch(() => null);
       // Without the list the row cannot say what the module is now: load the sheet again, once
       // nothing is being saved. Not after a refusal: then nothing else would load either.
@@ -608,12 +619,27 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
         void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
+      // The sheet is gone: its list must not pass for one that the open sheet has drawn.
+      if (!input.isConnected) return;
+      const drawCustom = (box: HTMLInputElement, module: ThirdPartyModule) => {
+        box.checked = Boolean(module.enabled && module.status === 'enabled');
+        box.disabled = module.status === 'error';
+      };
+      // A later switch drew its own list meanwhile. This one is older: only draw
+      // this switch from the list already drawn, which skipped it while saving.
+      if (mine < drawnSeq) {
+        const current = modules.find((module) => module.id === extra);
+        if (current) drawCustom(input, current);
+        return;
+      }
+      drawnSeq = mine;
       modules = list;
       for (const module of modules) {
         const box = container.querySelector<HTMLInputElement>(`[data-third-party-module-toggle="${CSS.escape(module.id)}"]`);
-        if (!box || (box.disabled && box !== input)) continue;
-        box.checked = Boolean(module.enabled && module.status === 'enabled');
-        box.disabled = module.status === 'error';
+        // Another switch that is being saved keeps what was set on it. This one
+        // is drawn, and so is a locked one that is not being saved: an error.
+        if (!box || (savingInputs.has(box) && box !== input)) continue;
+        drawCustom(box, module);
       }
     } else {
       input.disabled = false;

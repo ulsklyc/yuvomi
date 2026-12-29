@@ -197,9 +197,9 @@
  * `.page-scrollport` ist die Rolle „ich bin der Scrollport meiner Seite". Sie
  * steht bewusst nicht als Liste von Modul-Selektoren hier: eine Allowlist über
  * N Dateien deckt keine Regel ab, und dieses Repo hat das schon dreimal
- * bezahlt. Jeder Scrollport trägt sie selbst, und zwei Guards prüfen beide
- * Richtungen (test-frontend-audit.js): jede Seite mit eigenem Scrollport
- * vergibt sie, und keine `.app-content`-Regel setzt den Nachlauf mehr selbst.
+ * bezahlt. Jeder Scrollport trägt sie selbst, und test-control-cascade-pages.js
+ * misst beide Richtungen: jede Seite mit eigenem Scrollport vergibt sie, und
+ * an `.app-content` kommt der Nachlauf dann nicht mehr an.
  *
  * `:not(:has(.page-scrollport))` an BEIDEN Selektoren, und das ist keine
  * Symmetrie um ihrer selbst willen. Am Default-Port beantwortet es „bringt die
@@ -236,7 +236,7 @@
  * Rolle bringt die Positionierung deshalb selbst mit, statt sie jedem Modul
  * einzeln abzuverlangen. Gemessen auf allen Seiten mit eigenem Scrollport
  * (Kalender in allen vier Ansichten, 390 und 1440): kein Element verschiebt
- * sich. Guard: test-frontend-audit.js. */
+ * sich. Guard: test-control-cascade-pages.js. */
 .page-scrollport {
   position: relative;
 }
