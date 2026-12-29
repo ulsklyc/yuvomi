@@ -27,7 +27,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
-const { router: authRouter, requireAuth } = await import('../server/auth.js');
+const { router: authRouter, requireAuth, sessionMiddleware } = await import('../server/auth.js');
 const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { createTasksApp } = await import('./tasks-app.js');
@@ -37,6 +37,7 @@ const {
   resolvePermissions, buildSessionModuleAccess, moduleAccessVerdict,
   applyChildStartPermissions, permissionCatalog, MODULE_ACCESS_READ_ONLY, MODULE_ACCESS_DENIED,
 } = await import('../server/authorize/index.ts');
+const { cookieHeader } = await import('./server-ready.js');
 const db = dbmod.get();
 
 function addUser(username, role, familyRole) {
@@ -77,7 +78,7 @@ function moduleGate(moduleKey) {
 // (test/tasks-app.js).
 const app = await createTasksApp({
   before: [
-    ['/api/v1/auth', authRouter],
+    ['/api/v1/auth', sessionMiddleware, authRouter],
     ['/api/v1/housekeeping', requireAuth, moduleGate('housekeeping'), housekeepingRouter],
     ['/api/v1/dashboard', requireAuth, dashboardRouter],
     ['/api/v1/tasks', requireAuth],
@@ -179,7 +180,20 @@ test('andere Rollen und ein Kind mit Admin-Recht bekommen keine Zeile', async ()
     const id = await createMember({ username: `erw-${role}`, family_role: role });
     assert.deepEqual(userRows(id), [], `${role}: keine Startzeilen`);
   }
-  const adminChild = await createMember({ username: 'admin-kind', family_role: 'child', system_admin: true });
+  // Ein Konto mit Admin-Recht entsteht nur in einer Browser-Sitzung, nicht per Token.
+  const { hashPassword } = await import('../server/utils/password.js');
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword('mama-pass-123'), ADMIN);
+  const post = (/** @type {string} */ route, /** @type {object} */ body, /** @type {Record<string, string>} */ headers = {}) => fetch(`${baseUrl}/api/v1/auth${route}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const signedIn = await post('/login', { username: 'mama', password: 'mama-pass-123' });
+  assert.equal(signedIn.status, 200);
+  const { csrfToken } = /** @type {any} */ (await signedIn.json());
+  const created = await post('/users', {
+    username: 'admin-kind', display_name: 'admin-kind', password: 'kinderleicht-123', family_role: 'child', system_admin: true,
+  }, { cookie: cookieHeader(signedIn.headers.get('set-cookie')), 'x-csrf-token': csrfToken });
+  assert.equal(created.status, 201);
+  const adminChild = /** @type {any} */ (await created.json()).user.id;
   assert.deepEqual(userRows(adminChild), [], 'ein Admin umgeht die Rechte ohnehin');
 });
 

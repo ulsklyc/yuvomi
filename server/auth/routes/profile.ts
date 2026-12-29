@@ -25,7 +25,8 @@ import { OIDC_PASSWORD_SENTINEL } from '../../services/oidc.js';
 import { hashPassword, normalizePassword, verifyPassword } from '../../utils/password.js';
 import { emailMatchKey } from '../../utils/email-match.js';
 import { clientPermissions, userForRequest } from '../../authorize/index.ts';
-import { isAdminRequest } from '../../middleware/require-admin.js';
+import { isAdminRequest, requireAppointForAdmin } from '../../middleware/require-admin.js';
+import { appointRefusalNow } from '../../middleware/gate-now.js';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts, storedAccountEmails } from '../../services/contact-identity.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { listSignInChanges, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
@@ -271,7 +272,13 @@ export function buildProfileRoute(targetRouter: TargetRouter, { requireAuth }: {
       }
     }
 
-    withTx(db.get(), () => {
+    const refusedNow = withTx(db.get(), () => {
+      const refused = appointRefusalNow(db.get(), req, {
+        userId: req.authUserId,
+        signInChanges: memberFields.values.email !== undefined
+          && emailMatchKey(memberFields.values.email) !== emailMatchKey(existing.email),
+      });
+      if (refused) return refused;
       db.get().prepare(`
       UPDATE users
       SET display_name = ?, avatar_color = ?, avatar_data = ?
@@ -286,7 +293,9 @@ export function buildProfileRoute(targetRouter: TargetRouter, { requireAuth }: {
         avatarData: avatarData ?? null,
         actorUserId: req.authUserId,
       });
+      return null;
     });
+    if (refusedNow) return refusedNow(res);
 
     const updated = db.get().prepare(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ?`).get(req.authUserId);
     res.json({ user: publicUser(updated) });
@@ -436,7 +445,7 @@ export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth, ac
    * Body: { current_password: string, new_password: string }
    * Response: { ok: true }
    */
-  targetRouter.patch('/me/password', requireAuth, csrfMiddleware, validateRequest(), accountLimits.ownPassword, async (req: any, res: any) => {
+  targetRouter.patch('/me/password', requireAuth, csrfMiddleware, requireAppointForAdmin, validateRequest(), accountLimits.ownPassword, async (req: any, res: any) => {
     const { current_password, new_password } = req.body;
 
     if (!current_password || !new_password) {

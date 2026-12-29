@@ -21,8 +21,9 @@ import {
   MAX_TITLE,
 } from '../../api/formats.ts';
 import { mayAdminister, requireAdmin } from '../../middleware/require-admin.js';
-import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
+import { appointRefusalNow, assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
+import { emailMatchKey } from '../../utils/email-match.js';
 import { MAX_WORKER_NAME, MAX_WORKER_USERNAME } from '../../services/housekeeping-fields.js';
 import { householdTimeZone, hasExplicitZone, localToUTCPrecise, shiftDateKey } from '../../utils/timezone.js';
 import { addMonthsClamped } from '../../utils/interval-date.js';
@@ -353,6 +354,13 @@ export function registerWorkerRoutes(router: any) {
       });
 
       withTx(db.get(), () => {
+        // Eine Haushaltshilfe kann Administrator sein: ihre Adresse aendert dann
+        // nur eine Browser-Anmeldung (`appoint`).
+        const refusedNow = appointRefusalNow(db.get(), req, {
+          userId: targetUserId,
+          signInChanges: emailMatchKey(vEmail.value) !== emailMatchKey(existing?.email),
+        });
+        if (refusedNow) throw new RefusedNowError(refusedNow);
         db.get().prepare(`
           UPDATE users
           SET username = ?, display_name = ?, avatar_color = ?, avatar_data = ?

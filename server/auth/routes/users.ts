@@ -24,7 +24,8 @@ import { isSsoOnlyAccount, OIDC_PASSWORD_SENTINEL, ssoProvider } from '../../ser
 import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { applyChildStartPermissions, taskReader, taskVisibleWhere } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
-import { gateRefusalNow } from '../../middleware/gate-now.js';
+import { appointRefusalNow, gateRefusalNow } from '../../middleware/gate-now.js';
+import { emailMatchKey } from '../../utils/email-match.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { actorFor, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import * as passkeys from '../../services/passkeys.js';
@@ -242,7 +243,8 @@ export function buildUserCreateRoute(targetRouter: TargetRouter, { requireAuth }
       // Das Recht gilt am Schreiben, nicht am Eingang (#2947): wer waehrend des
       // Hashens die Administratorrolle verlor, legt kein Konto mehr an.
       const outcome = withTx(db.get(), () => {
-        const refusedNow = gateRefusalNow(db.get(), req, { admin: true });
+        const refusedNow = gateRefusalNow(db.get(), req, { admin: true })
+          ?? appointRefusalNow(db.get(), req, { becomesAdmin: role === 'admin' });
         if (refusedNow) return { refusedNow, created: null };
         const created = db.get()
           .prepare(`
@@ -454,7 +456,15 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
         // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
         // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
         // deaktiviert wurde, schreibt nichts und bekommt die Antwort des Gates.
-        const refusedNow = gateRefusalNow(database, req, { admin: true });
+        // Ein Konto zum Administrator machen und den Zugang eines Administrators
+        // aendern geht nur mit Browser-Anmeldung (`appoint`).
+        const refusedNow = gateRefusalNow(database, req, { admin: true })
+          ?? appointRefusalNow(database, req, {
+            userId,
+            becomesAdmin: nextRole === 'admin',
+            signInChanges: !!newPasswordHash || haLinkChange !== undefined
+              || emailMatchKey(effectiveEmail) !== emailMatchKey(existing.email),
+          });
         if (refusedNow) return { refusedNow };
 
         // Dieselben Gruende wie beim Entfernen (#1909): die Verwaltung sagt den

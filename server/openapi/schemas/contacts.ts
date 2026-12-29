@@ -76,7 +76,7 @@ const CONTACT_PROPERTIES = {
   carddav_origin: {
     type: ['string', 'null'],
     enum: ['remote', 'merged', null],
-    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced, and cleared when the contact disappears from the server and the sync keeps it as a local contact (a `remote` one is deleted instead).',
+    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced, and cleared when the contact disappears from the server and the sync keeps it as a local contact (a `remote` one without `family_user_id` is deleted instead).',
   },
   birthday_id: {
     type: ['integer', 'null'],
