@@ -668,11 +668,9 @@ test('die Hinweisseite kommt als Datei, nie als Shell: Server-Rueckfall und Work
   // server/index.js: eine Adresse mit Endung ist Datei oder 404, nie index.html.
   const server = read('server/index.js');
   assert.match(server, /if \(req\.path\.startsWith\('\/assets\/'\) \|\| \/\\\.\[a-z0-9\]\+\$\/i\.test\(lastSegment\)\) \{\s*return res\.status\(404\)/);
-  // sw.js: isAppRouteNavigation() legt die Shell nur unter Adressen ohne Endung.
+  // sw.js legt die Shell nur unter Adressen ohne Endung: test-sw-network-first.js faehrt den
+  // Worker mit genau dieser Seite.
   const sw = read('public/sw.js');
-  const navStart = sw.indexOf('function isAppRouteNavigation(');
-  const nav = sw.slice(navStart, sw.indexOf('\n}\n', navStart));
-  assert.match(nav, /return !\/\\\.\[a-z0-9\]\+\$\/i\.test\(pathname\);/);
   assert.ok(/\.[a-z0-9]+$/i.test(NOTICE_URL), 'die Hinweisseite traegt eine Endung');
   // isShellInsteadOfFile() prueft nur js/css/json - eine .html-Antwort wird gecacht.
   const shellCheck = sw.slice(sw.indexOf('function isShellInsteadOfFile('), sw.indexOf('function networkFirst('));
