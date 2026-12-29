@@ -41,6 +41,7 @@ export {
   MODULE_ACCESS_DENIED,
   MODULE_ACCESS_READ_ONLY,
   moduleAccessVerdict,
+  requestActsAsMember,
   requestHasCapability,
   sendNotOwner,
   userForRequest,

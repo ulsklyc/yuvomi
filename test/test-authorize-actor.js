@@ -55,6 +55,8 @@ const {
   actorFromRequest, actorForUser, authorize, householdAudience, requestAsOfNow, requestHasCapability, resolveRequestModuleAccess, userForRequest,
 } = authorizeApi;
 const { requireAuth } = await import('../server/auth.js');
+const { requireAppointForAdmin } = await import('../server/middleware/require-admin.js');
+const { contactActorFromRequest } = await import('../server/services/contact-identity.js');
 const { listToolDefinitions } = await import('../server/mcp/tools.js');
 
 const db = get();
@@ -419,6 +421,36 @@ test('without the marker and without a device an administrator keeps the role: s
     assert.equal(userForRequest(req, { role: 'admin' }).role, 'admin');
     assert.equal(requestHasCapability(db, req, 'notes_manage_household_categories'), true);
   }
+});
+
+/** @param {Req} req @returns {string} what the gate of the own password and the own SSO link answers */
+function ownSignInGate(req) {
+  let answer = 'no answer';
+  const res = { status: (/** @type {number} */ code) => ({ json: (/** @type {any} */ body) => { answer = `${code} ${body.reason}`; } }) };
+  requireAppointForAdmin(req, res, () => { answer = 'passes'; });
+  return answer;
+}
+
+for (const [who, userId] of /** @type {Array<[string, number]>} */ ([['administrator', ADMIN], ['member', MEMBER]])) {
+  const marked = () => authed({ authMethod: 'api_token', authUserId: userId, authRole: 'member', authScopes: null, authDeviceId: null, authActsAsMember: true });
+
+  test(`acting as a member never changes the own sign-in: ${who} (#4174)`, () => {
+    assert.equal(ownSignInGate(marked()), '403 admin_required');
+  });
+
+  test(`acting as a member is no full access to the addresses of a contact: ${who} (#4174)`, () => {
+    assert.deepEqual(contactActorFromRequest(/** @type {any} */ (marked())), { userId, isAdmin: false, fullAccess: false });
+  });
+}
+
+test('the own sign-in and contact addresses: session, token and display as before, a device neither', () => {
+  const device = authed({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'member', authScopes: null, authDeviceId: 7, authActsAsMember: true });
+  const answers = [sessionReq(ADMIN, 'admin'), sessionReq(MEMBER), tokenReq(ADMIN, 'admin'), tokenReq(MEMBER), displayReq(DISPLAY), device]
+    .map((req) => [ownSignInGate(req), contactActorFromRequest(/** @type {any} */ (req)).fullAccess]);
+  assert.deepEqual(answers, [
+    ['passes', true], ['passes', true], ['403 browser_session_required', true], ['passes', true], ['passes', false],
+    ['403 device_credential', false],
+  ]);
 });
 
 test('requireAuth marks no integration token', () => {
