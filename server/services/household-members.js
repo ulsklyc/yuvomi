@@ -62,7 +62,7 @@ function checkedAlias(alias) {
  * Ein Konto, das es nicht gibt, ist NICHT aktiv: wer hier fragt, will wissen,
  * ob er diesem Konto etwas geben darf (eine Sitzung, eine Mail, einen Push).
  *
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  */
 export function isActiveAccount(db, userId) {
   return Boolean(db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`).get(userId));
@@ -185,7 +185,7 @@ export function memberOrderSql(alias, ...rest) {
  * Die Haushaltsmitglieder in der Haushaltsreihenfolge: id und Position. Fuer
  * den Schreibweg (wer darf in der Liste stehen) und fuer Tests.
  *
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  * @returns {Array<{ id: number, sort_order: number|null }>}
  */
 export function listMemberOrder(db) {
@@ -207,7 +207,7 @@ export function listMemberOrder(db) {
  * Teilliste zwei Lesarten haette (die Uebrigen behalten ihre Zahl? werden
  * unplatziert?) und der Client sie ohnehin ganz kennt.
  *
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  * @param {unknown} order
  * @returns {{ reason: string, error: string }|null}
  */
@@ -245,7 +245,7 @@ export function memberOrderProblem(db, order) {
  * (ehemalig, Personal), stand nicht in der Liste, die jemand geordnet hat -
  * kaeme er spaeter zurueck, waere er "neu" und damit unplatziert, statt mit
  * einer alten Zahl mitten in eine Folge zu fallen, die ohne ihn entstand.
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  * @param {number[]} order
  */
 export function writeMemberOrder(db, order) {
@@ -294,7 +294,7 @@ export function accessScopeSql(alias) {
  * beiden Absagen verschiedene sind: "kenne ich nicht" gegen "hat keine
  * Adresse hinterlegt". Wer sie zusammenwirft, kann dem Nutzer nicht sagen,
  * was zu tun ist.
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  * @param {number} userId
  */
 export function isHouseholdMember(db, userId) {
@@ -320,7 +320,7 @@ export function isHouseholdMember(db, userId) {
  * Hauspersonal bleibt auch dort draussen. Eine Liste macht daraus keine
  * Fassung - das Praedikat selbst kennt keine Optionen.
  *
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {any} db
  * @param {Iterable<number>} userIds
  * @param {{ stored?: Iterable<number>, guestsAllowed?: boolean }} [options]
  * @returns {number[]} die abzulehnenden ids, in der Reihenfolge der Anfrage

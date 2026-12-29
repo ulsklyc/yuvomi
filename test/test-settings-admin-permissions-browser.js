@@ -80,12 +80,12 @@ const NONE = { modules: {}, widgets: {}, capabilities: {} };
 function holds(rights) {
   for (const [subject, value] of Object.entries(rights)) sheet.answer(`GET /permissions/${subject}`, { data: { ...NONE, ...value } });
 }
-/** Opens the sheet; saving works. @param {{ catalog?: object, rights?: Record<string, object> }} [world] */
-async function open({ catalog = {}, rights = {} } = {}) {
+/** Opens the sheet; saving works. @param {{ catalog?: object, rights?: Record<string, object>, preferences?: object }} [world] */
+async function open({ catalog = {}, rights = {}, preferences = {} } = {}) {
   sheet.answer('GET /permissions/catalog', { data: { ...CATALOG, ...catalog } });
   holds({ 'role/parent': {}, 'role/child': {}, 'user/7': {}, 'user/8': {}, ...rights });
   for (const subject of ['role/parent', 'role/child', 'user/7']) sheet.answer(`PUT /permissions/${subject}`, { data: {} });
-  await hands.open(PATH);
+  await hands.open(PATH, preferences);
   await sheet.until('the rights stand', () => document.querySelector('#perm-reset'));
 }
 
@@ -234,6 +234,61 @@ test('the child role says what a new child account gets on top', async () => {
   await subject('[data-role="child"]');
   const list = `${await sheet.t('settings.permAccessRead')}: ${await sheet.t('nav.notes')}, ${await sheet.t('nav.tasks')}; ${await sheet.t('settings.permCapabilityBlocked')}: ${await sheet.t('settings.permCapabilityTasksReorder')}`;
   assert.equal((await sheet.see('#perm-child-start'))?.text, await sheet.t('settings.permChildRoleHint', { list }));
+});
+
+// The right to connect AI apps belongs to no module and shows only with the household switch (#4167).
+const AI = 'capability:ai_connect';
+const WITH_AI = {
+  capabilities: [...CATALOG.capabilities, { key: 'ai_connect', module: null, labelKey: 'settings.permCapabilityAiConnect', default: 'none' }],
+  childStart: { modules: { notes: 'read' }, capabilities: { ai_connect: 'none' } },
+};
+
+test('with the household switch off nothing speaks of AI apps, and a stored value goes back unharmed', async () => {
+  for (const preferences of [{}, { ai_connect_enabled: false }, { ai_connect_enabled: 'true' }]) {
+    await open({ catalog: WITH_AI, preferences, rights: { 'role/child': { capabilities: { ai_connect: 'allow' } } } });
+    await subject('[data-role="child"]');
+    assert.equal(await sheet.see(row(AI)), null);
+    assert.deepEqual(await overview(), [], 'no chip for a right that opens nothing');
+    assert.equal((await sheet.page.$$('.perm-modgroup--general')).length, 1, 'only the tiles without a module');
+    assert.equal((await sheet.see('#perm-child-start'))?.text,
+      await sheet.t('settings.permChildRoleHint', { list: `${await sheet.t('settings.permAccessRead')}: ${await sheet.t('nav.notes')}` }));
+  }
+  await sheet.choose(NOTES, 'read');
+  assert.deepEqual(await saved(), ['role/child', { modules: { notes: 'read' }, widgets: {}, capabilities: { ai_connect: 'allow' } }]);
+
+  // Preferences that cannot be read count as "off"; the rest of the sheet works.
+  sheet.answer('GET /preferences', refusal(), 500);
+  await sheet.open(PATH, { role: 'admin' });
+  await sheet.until('the rights stand', () => document.querySelector('#perm-reset'));
+  assert.equal(await sheet.see(row(AI)), null);
+  assert.equal(await chosen('module:notes'), 'write');
+});
+
+test('with the switch on the right stands under General, says what it allows, and saves', async () => {
+  await open({ catalog: WITH_AI, preferences: { ai_connect_enabled: true } });
+  const name = await sheet.t('settings.permCapabilityAiConnect');
+  assert.deepEqual(await sheet.page.$eval('.perm-modgroup--general', (el) => [el.querySelector('.perm-modgroup__general-title')?.textContent, el.querySelector('select')?.dataset.group]),
+    [await sheet.t('settings.permGeneralHeading'), AI]);
+  assert.equal(await hands.named(row(AI)), name);
+  assert.equal((await sheet.see(row(AI)))?.shown, true);
+  assert.equal(await sheet.page.$eval(row(AI), (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent),
+    await sheet.t('settings.permCapabilityAiConnectHint'));
+  assert.deepEqual([await chosen(AI), await overview()], ['none', []], 'off until somebody allows it');
+
+  await sheet.choose(row(AI), 'allow');
+  assert.deepEqual(await saved(), ['role/parent', { modules: {}, widgets: {}, capabilities: { ai_connect: 'allow' } }]);
+  assert.deepEqual(await overview(), [`${name} · ${await sheet.t('settings.permWidgetAllowed')}`]);
+  await subject('[data-role="child"]');
+  assert.ok((await sheet.see('#perm-child-start'))?.text.includes(`${await sheet.t('settings.permCapabilityBlocked')}: ${name}`));
+
+  // A member takes it from the role and can be excepted from it.
+  await open({ catalog: WITH_AI, preferences: { ai_connect_enabled: true }, rights: { 'role/child': { capabilities: { ai_connect: 'allow' } } } });
+  await mode('user');
+  await sheet.until('the members stand', () => document.querySelector('[data-user="7"]'));
+  await subject('[data-user="7"]');
+  assert.equal(await chosen(AI), 'inherit');
+  await sheet.choose(row(AI), 'none');
+  assert.deepEqual(await saved(), ['user/7', { modules: {}, widgets: {}, capabilities: { ai_connect: 'none' } }]);
 });
 
 test('on a phone the roles stand in one line that scrolls', async () => {

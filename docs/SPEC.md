@@ -6344,10 +6344,20 @@ it `PATCH /tasks/reorder` and `POST /tasks/reorder/reset` answer 403 `reason: re
 The rule sits in the routes, so app, API tokens and the MCP bridge (`call_api_operation` loops back
 through REST) share it. Contacts have no such capability: a contact row records no creator.
 `calendar_edit_others` also covers birthdays (own: created by the account, or the birthday of the account itself). Being named in a birthday (`birthday_people`, #2233) makes neither the birthday nor its calendar event your own.
+**Connecting AI apps (#4167):** `ai_connect` belongs to no module (`module: null`, default `none`) and opens nothing
+by itself. The one check is `mayUseAiConnection()` (`server/authorize/ai-access.ts`), read fresh on every call: the
+household switch `ai_connect_enabled` (`/preferences`, admin-only, default off) is on, `BASE_URL` is an https origin
+without user info, path, query or hash, the account is a household member (no guest, wall display or household help,
+not deactivated) and holds the capability. An unknown account is no, a database error throws. What a connection can be
+given at most is the allowlist `AI_SCOPE_MODULES` (`server/scopes.js`): `tasks`, `shopping`, `calendar`, `meals` - a
+new module and every module of an extension stay out; an extension cannot register the key of a core module. Nothing
+uses the check yet and the switch has no control in the interface. The permission sheet lists the right under
+"General", and names it at all only while the switch is on.
 **Child start permissions (R20):** a new account with family role `child` that is not an admin gets
 member rows from `CHILD_START_PERMISSIONS` when it is created (`POST /auth/users`) or its invitation is
 accepted - `budget` none, `housekeeping` read, `health_use_fasting` and `housekeeping_view_amounts`
-none; since R23 also `waste` read and the five capabilities above none - written only where the role profile and invite preset are not already stricter. Existing
+none; since R23 also `waste` read and the five capabilities above none - written only where the role profile and invite preset are not already stricter. `ai_connect` none is
+always written: its default is `none` already, but a role profile that allows it later must not take the child along. Existing
 accounts and later role changes are not touched; OIDC accounts start without a family role.
 **Child start preferences (R21, v2.79.0):** the same step (`applyChildStartPermissions()`) writes
 `CHILD_START_PREFERENCES` from `server/authorize/catalog.ts` - `health_cycle_enabled` = `'0'` as the
@@ -6367,8 +6377,8 @@ Admins resolve to `allow`. Role rows equal to the item's default are not stored;
 module and widget axes on every call and the capability axis only when the body carries the field, so a client that does not know
 about capabilities cannot erase them. A key that no feature registers is ignored on read, so a
 capability row written by a later feature survives an older release. Since #1044 the permission
-matrix in Settings shows each registered capability as its own row under its module (blocked or
-allowed, plus "inherit" for a member override).
+matrix in Settings shows each registered capability as its own row under its module, one without a module under
+"General" (blocked or allowed, plus "inherit" for a member override).
 
 ### Idempotency Keys (migration v153, #822)
 

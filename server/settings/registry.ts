@@ -1288,6 +1288,9 @@ const ENTRIES: readonly Entry[] = [
     write: 'none',
     read: (ctx) => ctx.get('holiday_last_sync') ?? null,
   },
+  // May this household connect AI apps at all (#4167)? Off until an administrator
+  // turns it on; mayUseAiConnection() (server/authorize/ai-access.ts) reads the row.
+  householdFlag('ai_connect_enabled', 'admin', 'ai_connect_enabled must be a boolean', (v) => v === '1'),
 ];
 
 /** The order of the fields in the answer of GET and PUT (unchanged since before C3). */
@@ -1309,6 +1312,7 @@ const ANSWER_ORDER = [
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
   'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
   'contact_name_order',
+  'ai_connect_enabled',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));
