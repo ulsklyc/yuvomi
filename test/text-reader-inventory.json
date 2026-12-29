@@ -329,6 +329,7 @@
   "test-module-install.js": "module folders under the temp directory; `server/` only in a fixture archive path, the boot test starts server/index.js as a process",
   "test-node-runtime.js": "reads package.json and package-lock.json, and loads the gate module in a child process",
   "test-notes-reader.js": "locale JSON",
+  "test-oauth-clients.js": "two published app documents under test/fixtures/oauth-clients (JSON) and the certificate of its own local TLS server",
   "test-openapi-fingerprint.js": "copies server/, public/ and package.json into a temp directory and builds the OpenAPI document there in a child process",
   "test-recurring-scope.js": "locale JSON",
   "test-remote-connections.js": "the certificate it generates; server/ paths are imports",
