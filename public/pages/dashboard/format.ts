@@ -49,7 +49,7 @@ export function greetingPeriod() {
 // (reines Anzeige-Datum, keine ISO-Konvertierung - Zeitzonen-Falle).
 export function mastheadDateLabel(now: Date = new Date()) {
   return new Intl.DateTimeFormat(getLocale(), {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory',
   }).format(zonedUTCProxy(now)!);
 }
 
