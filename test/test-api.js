@@ -720,22 +720,18 @@ test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind',
   }
 });
 
-test('#1669: ein Grund, hinter dem nur "das darfst du nicht" steht, traegt den Satz der App statt des englischen', async () => {
-  for (const reason of ['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
-    'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']) {
+test('#1669: ein Grund ohne eigene Auskunft traegt den Satz der App statt des englischen', async () => {
+  for (const [reason, key] of [
+    ...['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
+      'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']
+      .map((name) => [name, 'common.errorNoPermission']),
+    // Das Recht fehlt in einem der beteiligten Module.
+    ['cross_module_access', 'common.errorCrossModuleAccess'],
+  ]) {
     setup();
     _mockFetch = () => mockResponse(403, { error: 'Server sentence.', code: 403, reason });
-    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === 'common.errorNoPermission'
-      && err.data.error === 'common.errorNoPermission' && err.data.reason === reason, reason);
-  }
-});
-
-test('#1669: fehlt das Recht in einem beteiligten Modul, steht der Satz der App statt des englischen', async () => {
-  for (const serverText of ['Write access to the shopping list is required.', 'Read access to the pantry is required.']) {
-    setup();
-    _mockFetch = () => mockResponse(403, { error: serverText, code: 403, reason: 'cross_module_access' });
-    await assert.rejects(() => api.get('/meals'), (/** @type {any} */ err) => err.message === 'common.errorCrossModuleAccess'
-      && err.data.error === 'common.errorCrossModuleAccess' && err.data.reason === 'cross_module_access', serverText);
+    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === key
+      && err.data.error === key && err.data.reason === reason, reason);
   }
 });
 
