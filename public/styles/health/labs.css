@@ -278,6 +278,36 @@
   white-space: nowrap;
 }
 
+/* The value on its reference range (#1798). Band and point keep 3:1 against the
+ * surface; the ring around the point parts it from the band below. */
+.health-lab-range {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-block-start: var(--space-1);
+}
+
+.health-lab-table__ref .health-lab-range {
+  min-width: 6rem;
+  max-width: 10rem;
+}
+
+.health-lab-rows__row > .health-lab-range {
+  grid-column: 1 / -1;
+}
+
+.health-lab-range__track { fill: var(--color-border); }
+.health-lab-range__band { fill: var(--color-success); }
+
+.health-lab-range__point {
+  fill: var(--color-text-primary);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.health-lab-range--out .health-lab-range__point { fill: var(--color-warning-ink); }
+
 /* Flag-Indikator — farbcodiert nur über Tokens */
 .health-lab-flag {
   display: inline-flex;

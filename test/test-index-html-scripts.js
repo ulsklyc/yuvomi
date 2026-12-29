@@ -61,7 +61,7 @@ function build(env) {
  * @param {string} dir
  * @param {{ src: string }[]} list
  */
-const missing = (dir, list) => list.map((s) => s.src)
+const missing = (dir, list) => list.map((s) => s.src.split('?')[0])
   .filter((src) => !existsSync(join(dir, src)) || statSync(join(dir, src)).size === 0);
 
 const source = scripts(readFileSync(join(PUBLIC, 'index.html'), 'utf8'));
@@ -111,7 +111,10 @@ test('Produktions-Build: jeder Pfad geht auf, die Modul-Skripte sind ein Eintrag
   const built = build({});
   assert.deepEqual(missing(built.out, built.scripts), []);
   assert.equal(built.scripts.filter((s) => s.module).length, 1, 'ein gebuendelter Eintrag');
-  assert.deepEqual(built.scripts.filter((s) => !s.module), source.filter((s) => !s.module), 'die klassischen Skripte unveraendert');
+  // Each under its versioned address (scripts/build/file-versions.ts), otherwise unchanged.
+  const classic = built.scripts.filter((s) => !s.module);
+  assert.deepEqual(classic.map((s) => s.src).filter((src) => !/\?v=[\w-]{12}$/.test(src)), []);
+  assert.deepEqual(classic.map((s) => ({ ...s, src: s.src.split('?')[0] })), source.filter((s) => !s.module), 'die klassischen Skripte unveraendert');
 });
 
 test('ein Build mit NODE_ENV=development oder test bricht ab und nennt den Grund', () => {

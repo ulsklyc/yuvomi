@@ -8,7 +8,7 @@
  *        den einen Weg offen und die vier Umgehungen zu. Seit dem Nachzügler
  *        (Inventarfoto zugeschnitten, Abo-Logo bewusst roh) misst sie auch
  *        rohe Bildfelder: wer nicht zuschneidet, prüft selbst.
- * Ausführen: node --test test/test-image-picker.js
+ * Ausführen: npm run test:image-picker
  */
 
 import test from 'node:test';
@@ -22,7 +22,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.ts');
 
-const cropSource = readFileSync(CROP_MODULE, 'utf8');
+const crop = await import('../public/utils/avatar-crop.ts');
 
 const FILES = appSources().map((file) => path.join(PUBLIC_DIR, file));
 const rel = (f) => path.relative(ROOT, f);
@@ -45,54 +45,46 @@ const UNITS = (() => {
 // 1. Der Dialog bleibt privat
 // ---------------------------------------------------------------------------
 
-test('openCropDialog wird nicht exportiert', () => {
-  assert.ok(
-    /^function openCropDialog\(/m.test(cropSource),
-    'openCropDialog muss modul-privat deklariert sein'
-  );
-  // JEDE Export-Form des Moduls, vom Schlüsselwort bis zum Statement-Kopf -
-  // keine Liste bekannter Schreibweisen. Die erste Fassung verbot nur
-  // `export function openCropDialog` und blieb grün, als testweise ein
-  // nachgestelltes `export { openCropDialog };` dazukam: Test 2 überspringt
-  // CROP_MODULE, die Re-Export-Zeile sah also niemand. Erfasst sind jetzt
-  // auch `export default`, Export-Listen (mehrzeilig, mit `as`-Alias) und
-  // ein Alias wie `export const x = openCropDialog`.
-  const exportStatements = cropSource.match(
-    /^[ \t]*export\s+(?:\{[^}]*\}|default[^\n]*|(?:async\s+)?function\s+\w+|class\s+\w+|(?:const|let|var)[^\n]*)/gm
-  ) || [];
-  assert.ok(
-    exportStatements.length >= 1,
-    'kein export-Statement erkannt - pickCroppedImage muss exportiert sein, das Muster greift nicht mehr'
-  );
-  for (const statement of exportStatements) {
-    assert.ok(
-      !statement.includes('openCropDialog'),
-      'openCropDialog darf nicht exportiert werden - sonst baut sich der nächste '
-      + `Aufrufer wieder seinen eigenen Weg dorthin: ${statement.trim()}`
-    );
-  }
-});
-
-test('kein Modul greift am Zuschnitt vorbei auf den Dialog zu', () => {
-  for (const file of FILES) {
-    if (file === CROP_MODULE) continue;
-    const source = readFileSync(file, 'utf8');
-    assert.ok(
-      !source.includes('openCropDialog'),
-      `${rel(file)} nennt openCropDialog - der einzige Weg hinein ist pickCroppedImage()`
-    );
-  }
+test('der Zuschnitt hat EINE Tuer: pickCroppedImage() ist der einzige Weg hinein', () => {
+  // Jeder weitere Export waere ein zweiter Weg: unter eigenem Namen, als `default` oder unter Alias.
+  // Was hier nicht steht, kann auch kein Modul importieren - der Build bricht vorher.
+  assert.deepEqual(Object.keys(crop).sort(), ['ImageProblem', '_setCropDialogForTest', 'pickCroppedImage'],
+    'der Zuschnitt-Dialog bleibt modul-privat - sonst baut sich der naechste Aufrufer wieder seinen eigenen Weg dorthin');
+  assert.equal(crop.pickCroppedImage.name, 'pickCroppedImage');
 });
 
 // ---------------------------------------------------------------------------
 // 2. Der Dateidialog filtert, was die Aufnahme danach prüft
 // ---------------------------------------------------------------------------
 
-function acceptedTypes() {
-  const match = cropSource.match(/const ACCEPTED_TYPES = \[([^\]]+)\]/);
-  assert.ok(match, 'ACCEPTED_TYPES nicht in avatar-crop.js gefunden');
-  return match[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
+/** Bildtypen, die ein Dateidialog anbieten koennte, und keiner. */
+const OFFERED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif', 'image/heic', 'image/heif', 'image/bmp', 'image/tiff', 'image/x-icon', ''];
+
+/** Ein FileReader, der jede Datei sofort liest. @param {() => unknown} fn */
+async function withFileReader(fn) {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+  Object.defineProperty(globalThis, 'FileReader', { configurable: true, value: class {
+    result = 'data:,';
+    onload = () => {};
+    readAsDataURL() { this.onload(); }
+  } });
+  try { return await fn(); } finally {
+    if (own) Object.defineProperty(globalThis, 'FileReader', own); else Reflect.deleteProperty(globalThis, 'FileReader');
+  }
 }
+
+/** Die Typen aus OFFERED, die `take` nimmt; jede Absage muss ihren eigenen Satz tragen. @param {(file: File) => Promise<unknown>} take */
+const typesTaken = (take) => withFileReader(async () => {
+  const taken = [];
+  for (const type of OFFERED) {
+    try {
+      await take(/** @type {File} */ ({ type, size: 10 }));
+      taken.push(type);
+    } catch (err) { assert.ok(/** @type {any} */ (err)?.sentence, `${type}: ${err}`); }
+  }
+  assert.ok(taken.length > 0 && taken.length < OFFERED.length, `Reichweite: ${taken.length} von ${OFFERED.length} Typen genommen`);
+  return taken.sort();
+});
 
 /** Ob eine Datei den Zuschnitt VERWENDET (Import), nicht nur erwähnt: ein
  *  `includes('pickCroppedImage')` machte den Guard schon scharf, wenn ein
@@ -127,8 +119,9 @@ function imageOnlyAcceptLists(source, file) {
   return lists;
 }
 
-test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', () => {
-  const expected = acceptedTypes().join(',');
+test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', async () => {
+  crop._setCropDialogForTest(async () => 'data:image/jpeg;base64,AAAA');
+  const expected = await typesTaken((file) => crop.pickCroppedImage(file)).finally(() => crop._setCropDialogForTest(null));
   let checked = 0;
 
   for (const file of FILES) {
@@ -137,10 +130,10 @@ test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', () =>
 
     for (const list of imageOnlyAcceptLists(source, file)) {
       checked += 1;
-      assert.strictEqual(
-        list,
+      assert.deepEqual(
+        list.split(',').sort(),
         expected,
-        `${rel(file)}: accept="${list}" weicht von ACCEPTED_TYPES ab - der Dateidialog `
+        `${rel(file)}: accept="${list}" weicht von den Typen des Zuschnitts ab - der Dateidialog `
         + 'bietet dann etwas an, das pickCroppedImage() danach ablehnt'
       );
     }
@@ -149,44 +142,26 @@ test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', () =>
   assert.ok(checked >= 6, `nur ${checked} Bildfelder geprüft - erwartet mindestens 6`);
 });
 
-test('ein reines Bildfeld ohne Zuschnitt prüft Typ und Größe selbst', () => {
-  let checked = 0;
+// Wer nicht durch pickCroppedImage() geht, übernimmt dessen Pflichten selbst: eine Typprüfung, die
+// EXAKT dem Dateidialog entspricht, und eine Größenprüfung. Genau diese Lücke hatten inventory.js
+// (gar keine Prüfung, englische Meldung) und subscriptions.js (keine Typprüfung) vor #901.
+/** Die Aufnahme je rohem Bildfeld (dass das Speichern sie ruft: test:subscriptions-errors). VON HAND: ein neues rohes Feld macht den Fall unten rot und gehört mit seiner Aufnahme hierher. */
+/** @type {Record<string, () => Promise<(file: File) => Promise<unknown>>>} */
+const RAW_FIELDS = {
+  // SVG und Transparenz vertragen keinen 256-px-JPEG-Zuschnitt.
+  'public/pages/subscriptions': async () => (await import('../public/pages/subscriptions/dialogs/subscription-save.ts')).fileToDataUrl,
+};
 
-  for (const { unit: file, source } of UNITS) {
-    if (file === CROP_MODULE) continue;
-    if (usesPicker(source)) continue;
-    const lists = imageOnlyAcceptLists(source, file);
-    if (!lists.length) continue;
-    checked += 1;
+test('ein reines Bildfeld ohne Zuschnitt prüft Typ und Größe selbst', async () => {
+  const raw = UNITS.filter(({ unit, source }) => unit !== CROP_MODULE && !usesPicker(source))
+    .flatMap(({ unit, source }) => imageOnlyAcceptLists(source, unit).map((list) => ({ unit: rel(unit), list })));
+  assert.deepEqual([...new Set(raw.map(({ unit }) => unit))], Object.keys(RAW_FIELDS), 'die rohen Bildfelder der App');
 
-    // Wer nicht durch pickCroppedImage() geht, übernimmt dessen Pflichten
-    // selbst: eine Typprüfung, deren Liste EXAKT dem Dateidialog entspricht
-    // (sonst bietet der Dialog an, was der Code danach ablehnt - oder die
-    // Prüfung ist lascher als das Angebot), und eine Größenprüfung. Genau
-    // diese Lücke hatten inventory.js (gar keine Prüfung, englische
-    // Meldung) und subscriptions.js (keine Typprüfung) vor #901.
-    for (const list of lists) {
-      const literal = `['` + list.split(',').join(`', '`) + `']`;
-      assert.ok(
-        source.includes(literal),
-        `${rel(file)}: kein Array-Literal ${literal} gefunden - die Typprüfung `
-        + `muss dieselben Typen tragen wie accept="${list}"`
-      );
-    }
-    assert.ok(
-      /\.includes\(file\.type\)/.test(source),
-      `${rel(file)}: prüft file.type nicht gegen die eigene Typliste`
-    );
-    assert.ok(
-      /file\.size\s*>/.test(source),
-      `${rel(file)}: prüft file.size nicht`
-    );
+  for (const { unit, list } of raw) {
+    const take = await RAW_FIELDS[unit]();
+    assert.deepEqual(await typesTaken(take), list.split(',').sort(), `${unit}: die Aufnahme nimmt genau, was der Dateidialog anbietet`);
+    await assert.rejects(take(/** @type {File} */ ({ type: 'image/png', size: 50_000_000 })), (/** @type {any} */ err) => Boolean(err.sentence), `${unit}: prüft die Größe`);
   }
-
-  // Heute genau das Abo-Logo: SVG und Transparenz vertragen keinen
-  // 256-px-JPEG-Zuschnitt, also bleibt der Weg roh - mit eigenen Prüfungen.
-  // Fällt die Erkennung auf 0, misst dieser Test nichts mehr.
-  assert.ok(checked >= 1, 'kein rohes Bildfeld gefunden - erwartet mindestens 1 (subscriptions.js)');
 });
 
 // ---------------------------------------------------------------------------
@@ -213,7 +188,6 @@ test('alle Meldungsschlüssel der Aufnahme existieren in der Referenz-Locale', (
       for (const m of b.matchAll(/'([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+)'/g)) keys.add(m[1]);
     }
   };
-  collect(cropSource);
   for (const file of FILES) collect(readFileSync(file, 'utf8'));
 
   assert.ok(keys.size >= 7, `nur ${keys.size} Schlüssel gefunden - erwartet mindestens 7`);

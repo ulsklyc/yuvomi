@@ -31,6 +31,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { litDocument } = await import('./lit-document.mjs');
 
 // --------------------------------------------------------------------------
 // Ein Formular-Doppel
@@ -133,6 +134,8 @@ class FakeEl {
     }
   }
 
+  dispatchEvent(/** @type {Event} */ event) { this.dispatch(event.type); return true; }
+
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
   hasAttribute(name) { return name in this.attrs; }
@@ -140,8 +143,13 @@ class FakeEl {
   focus() {}
 }
 
-// loadSyncTargets baut die Ziel-Optionen mit document.createElement.
-globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeEl(tag) };
+// loadSyncTargets baut die Ziel-Optionen mit document.createElement; der
+// Kommentar-Thread in openEventDetail (#3799) zeichnet mit lit-html.
+globalThis.document = globalThis.document ?? /** @type {any} */ ({
+  createElement: (/** @type {string} */ tag) => new FakeEl(tag),
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
+});
 
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
 // (components/user-multi-select.ts); der Loader stubt die Komponente, also
@@ -159,7 +167,7 @@ globalThis.__getSelectedUserIds = (root, name) => root
 // Emma und Leo haben je einen Kalender, der sie als Standard-Zuweisung nennt;
 // Papa und Mama haben keinen. "Familie" nennt niemanden - das ist der eigene
 // Standard des Autors (#620).
-const PEOPLE = [{ id: 1, name: 'Papa' }, { id: 2, name: 'Mama' }, { id: 3, name: 'Emma' }, { id: 4, name: 'Leo' }];
+const PEOPLE = [{ id: 1, name: 'Papa' }, { id: 2, name: 'Mama' }, { id: 3, name: 'Emma' }, { id: 4, name: 'Leo' }, { id: 5, name: 'Oma' }];
 const EMMA = 'google:emma@group.calendar.google.com';
 const LEO = 'caldav:4|https://dav.example.org/cal/leo/';
 const FAMILIE = 'google:familie@group.calendar.google.com';
@@ -190,9 +198,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
  * weil `advancedSection` sie im Dialog unter „Weitere Einstellungen" legt (der
  * Loader stubt modal.js, das Markup hier traegt es deshalb nicht selbst).
  */
-async function openForm({ mode = 'create', event = null, targets = TARGETS, defaultTarget = FAMILIE, assigned = [], visibility = null } = {}) {
+async function openForm({ mode = 'create', event = null, targets = TARGETS, defaultTarget = FAMILIE, assigned = [], visibility = null, assign = /** @type {number[] | undefined} */ (undefined), opened = /** @type {any} */ (null) } = {}) {
   calendar.state.defaultSyncTarget = defaultTarget;
-  const markup = calendar.buildEventModalContent({ mode, event, date: '2026-10-02', reminder: [] });
+  // The loader stubs the picker; this hook hears who the form asks it to check.
+  const hooks = /** @type {Record<string, any>} */ (/** @type {unknown} */ (globalThis));
+  hooks.__renderUserMultiSelect = (/** @type {unknown} */ _users, /** @type {number[]} */ selected) => { assigned = [...assigned, ...selected]; return ''; };
+  // `opened`: ein Formular, das ein anderer Weg schon aufgemacht hat (#1632).
+  const markup = opened?.content ?? calendar.buildEventModalContent({ mode, event, date: '2026-10-02', reminder: [], assign });
+  delete hooks.__renderUserMultiSelect;
   const group = /<select class="form-input" id="event-sync-target">[\s\S]*?<\/div>/.exec(markup)?.[0];
   assert.ok(group, 'der Dialog hat eine Zielwahl');
 
@@ -209,6 +222,10 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
       type: 'checkbox', value: String(person.id), checked: assigned.includes(person.id),
       classes: ['user-ms__checkbox'], attrs: { 'data-ms-input': 'cal_assigned' },
     }, ms);
+  }
+
+  if (markup.includes('id="event-local-calendar"')) {
+    add('select', 'event-local-calendar', { classes: ['form-input'] }, add('div', null, { classes: ['form-group'] }));
   }
 
   const details = add('details', null, { classes: ['form-advanced'] });
@@ -242,7 +259,8 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
   globalThis.__apiStub = {
     get: async (path) => (path === '/calendar/sync-targets' ? { data: targets } : { data: [] }),
   };
-  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [] })));
+  if (opened) opened.onSave(panel);
+  else calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [], assign })));
   delete globalThis.__apiStub;
   await settle();
   return panel;
@@ -566,4 +584,294 @@ test('#1840: ein gespeichertes CalDAV-Ziel, das die Liste nicht mehr nennt, blei
   const panel = await openForm({ mode: 'edit', event });
   assert.equal(target(panel), `caldav:4|${sharedUrl}`, 'das gespeicherte Ziel bleibt gewaehlt');
   assert.equal(panel.querySelectorAll('option').filter((o) => o.value === `caldav:4|${sharedUrl}`).length, 1);
+});
+
+// --------------------------------------------------------------------------
+// #1632: die Kopie eines Termins
+// --------------------------------------------------------------------------
+
+const { openDuplicateEvent } = await import('../public/pages/calendar/event-duplicate.ts');
+
+const EMMA_REF = { ...TARGETS, google: TARGETS.google.map((c, i) => ({ ...c, calendarRefId: 21 + i })) };
+
+/**
+ * Der ganze Weg der Kopie: das Original geht in `openDuplicateEvent`, und das
+ * Formular ist das, was von dort aufgeht - samt seiner Verdrahtung. Leo (4) ist
+ * zugewiesen und hat einen eigenen Kalender, der Standard des Autors ist der
+ * Google-Kalender "Familie": beide duerfen nur greifen, wo die Regel fuer neue
+ * Termine gilt.
+ * @param {Record<string, unknown>} original
+ * @param {{ assigned?: number[], targets?: any }} [options]
+ */
+async function openCopy(original, { assigned = [4], targets = /** @type {any} */ (EMMA_REF) } = {}) {
+  calendar.state.users = /** @type {any} */ (PEOPLE.map((p) => ({ id: p.id, display_name: p.name })));
+  /** @type {any} */
+  let opened = null;
+  const hooks = /** @type {any} */ (globalThis);
+  hooks.__openModal = (/** @type {any} */ options) => { opened = options; };
+  openDuplicateEvent(/** @type {any} */ ({
+    id: 40, title: 'Elternabend', start_datetime: '2026-10-02T19:00', end_datetime: '2026-10-02T20:30',
+    all_day: 0, created_by: 2, visibility: 'all', assigned_users: assigned.map((id) => ({ id })), ...original,
+  }), []);
+  delete hooks.__openModal;
+  assert.ok(opened, 'das Formular geht auf');
+  return openForm(/** @type {any} */ ({ targets, assigned, opened }));
+}
+
+const visibilityOf = (/** @type {any} */ panel) => panel.querySelector('#modal-visibility').value;
+
+test('#1632: die Kopie eines Google-Termins behaelt seinen Kalender, auch bei neuer Zuweisung', async () => {
+  const panel = await openCopy({ external_source: 'google', source_calendar_ref_id: 21 });
+  assert.equal(target(panel), EMMA, 'vor dem Kalender der zugewiesenen Person und dem eigenen Standard');
+  await userAssigns(panel, 4, false);
+  assert.equal(target(panel), EMMA);
+});
+
+test('#1632: Konto und Zielfelder des Originals kommen in der Kopie an', async () => {
+  const caldav = { ...TARGETS.caldav[0], calendarRefId: 31 };
+  const outlook = { accountId: 6, accountName: 'O', calendarId: 'AQ', calendarName: 'Arbeit' };
+  const targets = { google: EMMA_REF.google, caldav: [caldav, { ...caldav, accountId: 5 }], outlook: [outlook] };
+  const cases = /** @type {Array<[Record<string, unknown>, string]>} */ ([
+    [{ external_source: 'caldav', source_calendar_ref_id: 31, caldav_account_id: 5 }, 'caldav:5|https://dav.example.org/cal/leo/'],
+    [{ external_source: 'local', target_google_calendar_id: 'emma@group.calendar.google.com' }, EMMA],
+    [{ external_source: 'local', target_caldav_account_id: 5, target_caldav_calendar_url: caldav.calendarUrl }, 'caldav:5|https://dav.example.org/cal/leo/'],
+    [{ external_source: 'local', target_outlook_account_id: 6, target_outlook_calendar_id: 'AQ' }, 'outlook:6|AQ'],
+  ]);
+  for (const [original, expected] of cases) {
+    assert.equal(target(await openCopy(original, { targets, assigned: [] })), expected);
+  }
+});
+
+test('#1632: ein nicht mehr angebotener Kalender wird fuer die Kopie nicht nachgetragen', async () => {
+  const gone = 'weg@group.calendar.google.com';
+  const panel = await openCopy({ external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: gone });
+  assert.equal(panel.querySelectorAll('option').some((/** @type {any} */ o) => o.value === `google:${gone}`), false);
+  assert.equal(target(panel), '', 'und die Kopie geht nicht zu einem anderen Kalender');
+});
+
+test('#1632: ein nur lokal gespeichertes Original bleibt lokal, auch mit Google als eigenem Standard', async () => {
+  const panel = await openCopy({ external_source: 'local' });
+  assert.equal(target(panel), '');
+  assert.equal(visibilityOf(panel), 'all');
+  await userAssigns(panel, 3);
+  assert.equal(target(panel), '', 'eine neue Zuweisung schickt die Kopie nicht hinaus');
+  const select = panel.querySelector('#event-sync-target');
+  select.value = EMMA;
+  select.dispatch('change');
+  assert.equal(target(panel), EMMA, 'die Hand darf es');
+});
+
+test('#1632: ein privater iCloud-Termin geht als Kopie nicht an den eigenen Google-Standard', async () => {
+  const panel = await openCopy({ external_source: 'apple', source_calendar_ref_id: 50, visibility: 'private' });
+  assert.equal(target(panel), '');
+  assert.equal(visibilityOf(panel), 'private');
+  await userAssigns(panel, 3);
+  assert.equal(target(panel), '');
+});
+
+test('#1632: die Kopie bleibt im lokalen Kalender des Originals', async () => {
+  const before = calendar.state.localCalendars;
+  calendar.state.localCalendars = /** @type {any} */ ([{ id: 3, name: 'Home', is_default: true }, { id: 4, name: 'Club' }]);
+  try {
+    const panel = await openCopy({ external_source: 'local', local_calendar_id: 4 });
+    assert.equal(panel.querySelector('#event-local-calendar').value, '4', 'nicht der Standard, der zu iCloud hochladen kann');
+  } finally {
+    calendar.state.localCalendars = before;
+  }
+});
+
+test('#1632: aus einem nicht geteilten Abo geht die Kopie privat und nur lokal auf', async () => {
+  const panel = await openCopy({ external_source: 'ics', subscription_id: 9, subscription_shared: 0 });
+  assert.equal(visibilityOf(panel), 'private');
+  assert.equal(target(panel), '');
+  await userAssigns(panel, 4, false);
+  assert.equal(target(panel), '');
+});
+
+test('#1632: aus einem geteilten Abo gilt die Regel fuer neue Termine', async () => {
+  const shared = { external_source: 'ics', subscription_id: 9, subscription_shared: 1 };
+  const assignee = await openCopy(shared);
+  assert.equal(visibilityOf(assignee), 'all');
+  assert.equal(target(assignee), LEO, 'der Kalender der einen zugewiesenen Person');
+  assert.equal(target(await openCopy(shared, { assigned: [] })), FAMILIE, 'der eigene Standard');
+});
+
+// --------------------------------------------------------------------------
+// #2424: ein Termin aus einem Kalender-Abo sagt es, in Dialog und Leseansicht
+// --------------------------------------------------------------------------
+
+test('#2424: ein abonnierter Termin nennt seine Nur-lesen-Quelle, ein hier geaenderter auch das', async () => {
+  const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
+  const hooks = /** @type {Record<string, any>} */ (/** @type {unknown} */ (globalThis));
+  const before = hooks.__openDetailView;
+  /** @param {Record<string, unknown>} over */
+  const event = (over) => /** @type {any} */ ({
+    id: 9, title: 'Muellabfuhr', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', ...over,
+  });
+  try {
+    for (const [name, over, expected] of /** @type {[string, Record<string, unknown>, string | null][]} */ ([
+      ['unveraendert', { external_source: 'ics', user_modified: 0 }, 'calendar.ics.readOnlySource'],
+      ['hier geaendert', { external_source: 'ics', user_modified: 1 }, 'calendar.ics.readOnlySource calendar.ics.editedHere'],
+      ['eigener Termin', { external_source: 'local', user_modified: 0 }, null],
+      ['Google, hier geaendert', { external_source: 'google', user_modified: 1 }, null],
+    ])) {
+      const html = calendar.buildEventModalContent({ mode: 'edit', event: event(over) });
+      assert.equal(html.match(/id="modal-ics-source">([^<]*)</)?.[1] ?? null, expected, `${name}: Dialog`);
+      /** @type {any} */
+      let shown = null;
+      hooks.__openDetailView = (/** @type {any} */ options) => { shown = options; };
+      await openEventDetail(event(over));
+      const rows = shown.sections.filter((/** @type {any} */ s) => String(s.value).startsWith('calendar.ics.'));
+      assert.deepEqual(rows.map((/** @type {any} */ s) => s.value), expected ? [expected] : [], `${name}: Leseansicht`);
+    }
+  } finally {
+    hooks.__openDetailView = before;
+  }
+});
+
+// --------------------------------------------------------------------------
+// #3793: a calendar's own people and visibility for new events
+// --------------------------------------------------------------------------
+
+const FAMILY = { id: 1, name: 'Family', color: '#007AFF', is_default: true, default_assignee_user_ids: [], default_visibility: 'all' };
+const PARENTS = { id: 2, name: 'Parents', color: '#336699', is_default: false, default_assignee_user_ids: [1, 2], default_visibility: 'assignees' };
+const KIDS = { id: 3, name: 'Kids', color: '#993366', is_default: false, default_assignee_user_ids: [3], default_visibility: 'all' };
+
+/**
+ * @param {object[]} calendars
+ * @param {() => Promise<void>} run
+ */
+async function withCalendars(calendars, run) {
+  const saved = { ...calendar.state };
+  Object.assign(calendar.state, {
+    localCalendars: calendars, defaultAssignMe: true, currentUserId: 5, defaultSyncTarget: '',
+    users: PEOPLE.map((person) => ({ ...person, display_name: person.name })),
+  });
+  try { await run(); } finally { Object.assign(calendar.state, saved); }
+}
+
+const people = (/** @type {FakeEl} */ panel) => /** @type {any} */ (globalThis).__getSelectedUserIds(panel, 'cal_assigned');
+async function choose(/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @type {string | number} */ value) {
+  const select = panel.querySelector(selector);
+  select.value = String(value);
+  select.dispatch('change');
+  await settle();
+}
+const chooseCalendar = (/** @type {FakeEl} */ panel, /** @type {number} */ id) => choose(panel, '#event-local-calendar', id);
+
+test('#3793: choosing a calendar brings its people and visibility, and going back takes them away again', async () => {
+  await withCalendars([FAMILY, PARENTS, KIDS], async () => {
+    const panel = await openForm({ defaultTarget: '' });
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[5], 'all'], 'without presets: "assign new events to me", as before');
+    await chooseCalendar(panel, 2);
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[1, 2], 'assignees'], 'the calendar beats the personal preset');
+    assert.equal(advancedOpen(panel), true, 'a narrower visibility is not hidden behind a closed section');
+    await chooseCalendar(panel, 3);
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[3], 'all']);
+    await chooseCalendar(panel, 1);
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[5], 'all']);
+  });
+});
+
+test('#3793: what somebody chose in the form stays when the calendar changes, field by field', async () => {
+  await withCalendars([FAMILY, PARENTS, KIDS], async () => {
+    const byPeople = await openForm({ defaultTarget: '' });
+    await userAssigns(byPeople, 2);
+    await chooseCalendar(byPeople, 2);
+    assert.deepEqual([people(byPeople), visibilityOf(byPeople)], [[2, 5], 'assignees'], 'the people stay, the visibility follows');
+
+    const byVisibility = await openForm({ defaultTarget: '' });
+    await choose(byVisibility, '#modal-visibility', 'private');
+    await chooseCalendar(byVisibility, 2);
+    assert.deepEqual([people(byVisibility), visibilityOf(byVisibility)], [[1, 2], 'private'], 'the visibility stays, the people follow');
+
+    const byColumn = await openForm({ defaultTarget: '', assign: [3] });
+    await chooseCalendar(byColumn, 2);
+    assert.deepEqual(people(byColumn), [3], 'a person named by the People view counts as chosen');
+  });
+});
+
+test('#3793: the default calendar presets the form as it opens, also when it is the only calendar', async () => {
+  for (const calendars of [[{ ...PARENTS, is_default: true }], [{ ...PARENTS, is_default: true }, KIDS]]) {
+    await withCalendars(calendars, async () => {
+      const panel = await openForm({ defaultTarget: '' });
+      assert.deepEqual([people(panel), visibilityOf(panel)], [[1, 2], 'assignees'], `${calendars.length} calendar(s)`);
+      const markup = calendar.buildEventModalContent({ mode: 'create', event: /** @type {any} */ (null), date: '2026-10-02', reminder: [] });
+      assert.match(markup, /<option value="assignees" selected>/);
+    });
+  }
+});
+
+test('#3793: people from a calendar do not pull the event out of it, people chosen by hand neither', async () => {
+  await withCalendars([FAMILY, PARENTS, KIDS], async () => {
+    const panel = await openForm({ defaultTarget: '' });
+    await chooseCalendar(panel, 3);
+    assert.deepEqual(people(panel), [3]);
+    assert.equal(target(panel), '', 'Emma has a Google calendar, the event stays in Kids');
+    await userAssigns(panel, 4);
+    await userAssigns(panel, 3, false);
+    assert.deepEqual(people(panel), [4]);
+    assert.equal(target(panel), '', 'the chosen calendar carries presets, so it keeps its event');
+
+    const plain = await openForm({ defaultTarget: '' });
+    await userAssigns(plain, 5, false);
+    await userAssigns(plain, 3);
+    assert.equal(target(plain), EMMA, 'a calendar without presets: the assignment picks the target, as before (#1060)');
+  });
+});
+
+test('#3793: with a synced target the calendar presets wait until the event is a local one', async () => {
+  await withCalendars([{ ...PARENTS, is_default: true }, FAMILY], async () => {
+    const panel = await openForm();
+    assert.equal(target(panel), FAMILIE);
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[5], 'all'], 'the event goes to Google, not into Parents');
+    await choose(panel, '#event-sync-target', '');
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[1, 2], 'assignees'], 'now it is in Parents');
+    await choose(panel, '#event-sync-target', FAMILIE);
+    assert.equal(visibilityOf(panel), 'assignees', 'a target never widens who sees the event');
+
+    const gone = await openForm({ defaultTarget: 'google:gone@group.calendar.google.com' });
+    assert.deepEqual([target(gone), people(gone), visibilityOf(gone)], ['', [1, 2], 'assignees'], 'the own default is not offered any more: local after all');
+  });
+});
+
+test('#3793: an existing event keeps its people and visibility when it moves to a calendar with presets', async () => {
+  await withCalendars([FAMILY, PARENTS], async () => {
+    const event = /** @type {any} */ ({
+      id: 7, title: 'Dentist', start_datetime: '2026-10-02T09:00', end_datetime: '2026-10-02T10:00', all_day: 0,
+      created_by: 4, recurrence_rule: null, assigned_users: [{ id: 3 }], visibility: 'all', local_calendar_id: 1, external_source: 'local',
+    });
+    const panel = await openForm({ mode: 'edit', event, defaultTarget: '' });
+    await chooseCalendar(panel, 2);
+    assert.deepEqual([people(panel), visibilityOf(panel)], [[3], 'all']);
+  });
+});
+
+test('#3793: a person who is no member any more is not preset', async () => {
+  await withCalendars([{ ...PARENTS, is_default: true, default_assignee_user_ids: [2, 99] }], async () => {
+    let ids;
+    /** @type {any} */ (globalThis).__renderUserMultiSelect = (/** @type {unknown} */ _users, /** @type {number[]} */ selected) => { ids = selected; return ''; };
+    try {
+      calendar.buildEventModalContent({ mode: 'create', event: /** @type {any} */ (null), date: '2026-10-02', reminder: [] });
+    } finally { delete /** @type {any} */ (globalThis).__renderUserMultiSelect; }
+    assert.deepEqual(ids, [2]);
+  });
+});
+
+test('#3793: a copy keeps the people and the visibility of its original, whatever its calendar presets', async () => {
+  await withCalendars([{ ...PARENTS, is_default: true }, KIDS], async () => {
+    // KIDS presets Emma (3) and `all`: neither may reach the copy of a private event.
+    const kept = await openCopy({ external_source: 'local', local_calendar_id: 3, visibility: 'private' });
+    assert.deepEqual([people(kept), visibilityOf(kept), target(kept)], [[4], 'private', '']);
+    await chooseCalendar(kept, 2);
+    await chooseCalendar(kept, 3);
+    assert.deepEqual([people(kept), visibilityOf(kept)], [[4], 'private'], 'another calendar changes neither');
+
+    // Nobody assigned and visible to all is what the original says, not a gap for the preset.
+    const open = await openCopy({ external_source: 'local', local_calendar_id: 2 }, { assigned: [] });
+    assert.deepEqual([people(open), visibilityOf(open)], [[], 'all']);
+    // The target goes: the copy stays here, in the default calendar with presets, as it was.
+    const gone = await openCopy({ external_source: 'google', source_calendar_ref_id: 99, visibility: 'private' });
+    assert.deepEqual([target(gone), people(gone), visibilityOf(gone)], ['', [4], 'private']);
+  });
 });

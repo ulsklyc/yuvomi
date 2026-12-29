@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Formular-Checkbox (geteilt)
  *
@@ -44,12 +44,8 @@
   width: var(--space-5);
   height: var(--space-5);
   /* Die Stimme, ohne Kette: eine Checkbox ist ein Zustandsschalter und tut in
-   * jedem Modul dasselbe (Eine-Stimme-Regel). Hier stand
-   * `--module-accent, --active-module-accent, --color-accent` - eine
-   * dreistufige Kette, die es nur gab, weil das Modal im Top-Layer ausserhalb
-   * der Modul-Wurzel haengt und die Checkbox darum sonst violett blieb,
-   * waehrend der Dialog um sie herum Kuechen-Orange trug. Mit der einen Stimme
-   * ist violett die richtige Antwort und die Kette entfaellt. */
+   * jedem Modul dasselbe (Eine-Stimme-Regel), auch im Modal, das im Top-Layer
+   * ausserhalb der Modul-Wurzel haengt. */
   accent-color: var(--color-accent);
   flex-shrink: 0;
   cursor: pointer;
@@ -99,10 +95,8 @@
  * 2026-07-30).
  *
  * Diese Grammatik existierte im Repo zweimal privat. Das Zeilenmenü der
- * Kontakte ist seit R16 (Re-Critique 2026-09-28) hierher umgezogen; übrig ist
- * `.documents-context-menu` + `__item` (documents.css), bis auf die
- * Klassennamen deckungsgleich mit dem hier. Wer es nachzieht, löscht dort die
- * private Kopie und ändert hier nichts.
+ * Kontakte ist seit R16 (Re-Critique 2026-09-28) hierher umgezogen, das der
+ * Dokumente seit #1506.
  * -------------------------------------------------------- */
 
 /* `display: none` als Grundzustand, `flex` erst bei :popover-open: das UA-Blatt

@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Die untere Shell-Zone
  *
@@ -330,12 +330,11 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
   opacity: 1;
 }
 
-/* GESPERRT WÄHREND DER ÜBERGABE, und das kam mit dem Verzicht auf `.btn` als
- * Lücke mit: `sendToShopping` setzt `btn.disabled = true`, damit ein zweiter
- * Tipp nicht einen zweiten Transfer samt eigenem Undo-Toast auslöst - auf der
- * Button-Basis war das sichtbar, auf dem Shell-Material stand der Knopf
- * unverändert da und sah anfassbar aus. Der Toast braucht es nicht: seine
- * Rücknahme entfernt sich selbst mit dem Klick. */
+/* GESPERRT WÄHREND DER ÜBERGABE: `sendToShopping` setzt `btn.disabled = true`,
+ * damit ein zweiter Tipp nicht einen zweiten Transfer samt eigenem Undo-Toast
+ * auslöst. Der Knopf steht auf dem Shell-Material ohne `.btn`-Basis, deshalb
+ * zeigt er den Zustand hier. Der Toast braucht es nicht: seine Rücknahme
+ * verschwindet selbst mit dem Klick. */
 .list-bulkbar__action:disabled {
   opacity: 0.5;
   cursor: default;

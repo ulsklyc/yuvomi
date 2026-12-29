@@ -427,7 +427,7 @@ test('ein unverändert übernommener Teil-SMTP-Abschnitt wird nicht auf Vollstä
 
 test('ein unverändert übernommenes Kalender-Paar wird beim Rerun nicht blockiert', () => {
   // Nur APPLE_USERNAME in der .env, das App-Passwort steht in der App
-  // (sync_config; server/services/apple-calendar.js getCredentials() löst
+  // (sync_config; server/services/apple-credentials.js appleCredentials() löst
   // URL, Nutzer und Passwort einzeln auf). keptSecrets kennt nur .env-Secrets,
   // die Paarprüfung hielt einen unveränderten Rerun an calendar.errApplePair fest.
   const cal = handler('cal-next');

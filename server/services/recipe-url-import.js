@@ -10,13 +10,15 @@
  *          per-site layouts. Ingredient lines stay whole in `name` with
  *          `quantity: null` (docs/DECISIONS.md Entry 8).
  *
- * Dependencies: node:net, server/utils/ssrf.js, server/utils/http.js,
+ * Dependencies: node:http, node:https, node:net, server/utils/ssrf.js, server/utils/http.js,
  *               server/utils/file-signature.js, server/api/formats.ts,
  *               server/services/recipe-providers/markup-text.js,
  *               server/services/recipe-providers/categorize.js
  *               (pure: NEVER imports server/db.js).
  */
 
+import http from 'node:http';
+import https from 'node:https';
 import { isIP } from 'node:net';
 import {
   BlockedAddressError,
@@ -40,6 +42,9 @@ const MAX_IMAGE_BYTES = Math.min(MAX_UPLOAD_BYTES, Math.floor((MAX_IMAGE_DATA_UR
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 10_000;
 const IMAGE_TIMEOUT_MS = 8_000;
+
+// Agents that keep no connection open, see the calls of safeRequest() below.
+const FRESH_CONNECTIONS = { http: new http.Agent({ keepAlive: false }), https: new https.Agent({ keepAlive: false }) };
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
 const ALLOWED_HTML_MIMES = new Set(['text/html', 'application/xhtml+xml']);
@@ -558,7 +563,7 @@ export async function fetchHtmlPage(url, {
       },
       lookup: guardedLookup,
       // A fresh connection per hop: a pooled socket would skip the lookup.
-      agent: false,
+      agents: FRESH_CONNECTIONS,
       signal: AbortSignal.timeout(timeoutMs),
       maxRedirects,
     });
@@ -644,7 +649,7 @@ export async function fetchRecipeImage(rawImageUrl, {
       headers: { Accept: 'image/webp,image/png,image/jpeg,image/gif;q=0.8' },
       lookup: guardedLookup,
       // A fresh connection per hop: a pooled socket would skip the lookup.
-      agent: false,
+      agents: FRESH_CONNECTIONS,
       signal: AbortSignal.timeout(timeoutMs),
       maxRedirects,
     });

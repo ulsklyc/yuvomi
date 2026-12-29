@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
+import { openDetailView, leaveDetailTo } from '/components/detail-view/index.ts';
 import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
@@ -11,15 +11,15 @@ import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { swapRegion } from '/utils/content-swap.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { filterButtonHtml } from '/utils/filter-sheet.ts';
+import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';
-import { VIEWS, VIEW_LABELS } from './constants.ts';
-import { currentPeriodStep, periodArrowLabels, setSavedCalendarView } from './dates.ts';
+import { VIEW_LABELS } from './constants.ts';
+import { currentPeriodStep, offeredViews, periodArrowLabels, setSavedCalendarView } from './dates.ts';
 import { activeFilterCount, scheduleEnabled } from './filters-model.ts';
 import { scheduleOwnerName } from './overlays.ts';
 import { reloadForView } from './data.ts';
@@ -75,7 +75,7 @@ export function periodNavHtml() {
  */
 export const CAL_SHORTCUT_KEYS = {
   today: 't', prev: 'k', next: 'j',
-  views: { month: 'm', week: 'w', day: 'd', agenda: 'a' },
+  views: { month: 'm', week: 'w', blocks: 'b', people: 'p', day: 'd', agenda: 'a' },
 };
 
 /**
@@ -144,7 +144,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
            Die Optik ist das Kanon-Segment (.segmented, panel.css) mit der
            gleitenden Kapsel (attachSegmentIndicator) - kein eigenes Well mehr. -->
       <div class="segmented cal-toolbar__views" role="tablist" aria-label="${t('calendar.viewSwitcher')}">
-        ${VIEWS.map((v) => `
+        ${offeredViews().map((v) => `
           <button class="segmented__item cal-toolbar__view-btn${v === state.view ? ' is-active' : ''}"
                   role="tab" id="cal-view-tab-${v}" data-tab-id="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}"
@@ -174,11 +174,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
         ${filterButtonHtml({
           id: 'cal-filters',
           count: filterCount,
-          labels: {
-            title: t('calendar.filters'),
-            open: t('calendar.filtersOpen'),
-            active: (count) => t('calendar.filtersActive', { count }),
-          },
+          labels: filterButtonLabels(),
           className: 'cal-toolbar__filter-btn',
         })}
         <span id="cal-search-live" class="sr-only" role="status" aria-live="polite"></span>
@@ -202,7 +198,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
  * (utils/popover-menu.ts: Einfachauswahl). Der Haken hinten ist dieselbe
  * Marke wie in jedem Werkzeugmenue.
  */
-const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', day: 'calendar-1', agenda: 'list' };
+const VIEW_ICONS = { month: 'calendar-days', week: 'calendar-range', blocks: 'layout-grid', people: 'users', day: 'calendar-1', agenda: 'list' };
 
 /* DER KNOPF IST SO BREIT WIE SEIN LAENGSTES WORT (Critique R21, a3: der
  * Weiter-Pfeil sprang mobil 26px zwischen den Ansichten). Das Label davor
@@ -220,12 +216,12 @@ export function viewMenuHtml(current = state.view) {
                 data-view="${esc(current)}" aria-label="${esc(label)}" title="${esc(label)}">
           <span class="cal-toolbar__view-menu-words" aria-hidden="true">
             <span class="cal-toolbar__view-menu-label">${esc(VIEW_LABELS()[current] ?? '')}</span>
-            ${VIEWS.map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
+            ${offeredViews().map((v) => `<span class="cal-toolbar__view-menu-sizer">${esc(VIEW_LABELS()[v] ?? '')}</span>`).join('')}
           </span>
           <i data-lucide="chevrons-up-down" class="icon-sm" aria-hidden="true"></i>
         </button>
         <div class="popover-menu" id="cal-views-menu-panel" popover role="menu">
-          ${VIEWS.map((v) => `
+          ${offeredViews().map((v) => `
           <button type="button" role="menuitemradio" aria-checked="${v === current}"
                   class="popover-menu__item" data-cal-view="${v}"
                   aria-keyshortcuts="${CAL_SHORTCUT_KEYS.views[v]}">
@@ -284,6 +280,20 @@ export function openScheduleWarnings(anchor: HTMLElement | undefined) {
 
 /** Welches Markup ein Kopf zuletzt bekam (renderToolbar baut Gleiches nicht neu). */
 const builtToolbars = new WeakMap();
+
+const filterButtonLabels = () => ({
+  title: t('calendar.filters'),
+  open: t('calendar.filtersOpen'),
+  active: (count: number) => t('calendar.filtersActive', { count }),
+});
+
+/** The count on the filter button alone; the next renderToolbar() builds the head anew. */
+export function syncFilterCount() {
+  const bar = calState._container?.querySelector<HTMLElement>('#cal-toolbar');
+  if (!bar) return;
+  syncFilterButton(bar.querySelector<HTMLElement>('#cal-filters'), activeFilterCount(), filterButtonLabels());
+  builtToolbars.delete(bar);
+}
 
 export function renderToolbar() {
   const bar = calState._container!.querySelector<HTMLElement>('#cal-toolbar');

@@ -10,7 +10,8 @@
  *        in NOT_IN_GATE, der Name bleibt, und das Skript des Gates laeuft hier
  *        wirklich - gruen nur, wenn jedes Ergebnis `success` ist. Der Job
  *        `renderer-browser` faehrt nach einer roten Suite die uebrigen weiter
- *        und ist am Ende rot.
+ *        und ist am Ende rot. Dazu die Gruppen des Workflows: ein ueberholter PR-Lauf
+ *        bricht ab, main-Laeufe teilen eine Gruppe, ein Lauf von Hand steht fuer sich.
  * Ausfuehren: node --test test/test-ci-gate.js
  */
 
@@ -19,6 +20,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { tempDir } from './tmp-dir.js';
 
 const source = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -98,4 +100,30 @@ test('renderer-browser faehrt jede Suite, auch nach einer roten, und ist dann ro
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* Die Ausdruecke laufen hier wirklich: `&&`, `||`, `==` und die Strings der
+ * Actions-Syntax liest JavaScript genauso, solange nur diese vorkommen. */
+test('main-Laeufe teilen eine Gruppe und laufen zu Ende, ein PR bricht seinen ueberholten Lauf ab, ein Lauf von Hand steht fuer sich', () => {
+  const block = /^concurrency:\n {2}group: ci-\$\{\{ (.+) \}\}\n {2}cancel-in-progress: \$\{\{ (.+) \}\}\n(?! )/m.exec(source);
+  assert.ok(block, 'der Block concurrency hat genau group und cancel-in-progress');
+  for (const expression of block.slice(1)) assert.doesNotMatch(expression, /"|===|!==|\?/, 'das kennt JavaScript, Actions nicht: der Workflow waere ungueltig');
+  /** @param {{ event_name: string, run_id: number, event?: object }} github */
+  const evaluate = (github) => block.slice(1).map((expression) => runInNewContext(expression, {
+    github: { event: {}, ...github },
+    format: (/** @type {string} */ text, /** @type {unknown} */ value) => text.replace('{0}', String(value)),
+  }));
+  const pr = (/** @type {number} */ number, /** @type {number} */ run) => evaluate({ event_name: 'pull_request', run_id: run, event: { pull_request: { number } } });
+  const on = (/** @type {string} */ event, /** @type {number} */ run) => evaluate({ event_name: event, run_id: run });
+
+  assert.deepEqual(pr(7, 1), pr(7, 2), 'zwei Laeufe eines PR teilen die Gruppe');
+  assert.notEqual(pr(7, 1)[0], pr(8, 1)[0]);
+  assert.equal(pr(7, 1)[1], true, 'der ueberholte PR-Lauf bricht ab');
+
+  assert.equal(on('push', 1)[0], on('push', 2)[0], 'von den wartenden main-Laeufen bleibt nur der neueste');
+  assert.equal(on('push', 1)[1], false, 'der laufende main-Lauf endet mit seinem Ergebnis');
+
+  assert.notEqual(on('workflow_dispatch', 1)[0], on('workflow_dispatch', 2)[0]);
+  assert.equal(on('workflow_dispatch', 1)[1], false);
+  assert.equal(new Set([pr(7, 1)[0], on('push', 1)[0], on('workflow_dispatch', 1)[0]]).size, 3, 'die drei Arten verdraengen einander nicht');
 });

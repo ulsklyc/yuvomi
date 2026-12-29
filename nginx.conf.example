@@ -49,11 +49,6 @@ server {
         proxy_cache_bypass $http_upgrade;
     }
 
-    # Statische Assets cachen
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2)$ {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_set_header Host $host;
-        expires 7d;
-        add_header Cache-Control "public, immutable";
-    }
+    # Kein eigener Cache-Block fuer statische Dateien: Yuvomi setzt Cache-Control je
+    # Datei selbst (gehashte Dateien lange, /sw.js und die festen Einstiege nie).
 }

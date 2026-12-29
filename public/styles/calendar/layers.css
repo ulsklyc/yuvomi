@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Task-Chips im Kalender (read-only)
  * -------------------------------------------------------- */
@@ -24,24 +24,15 @@
   line-height: 1.3;
   user-select: none;
   margin-bottom: var(--space-0h);
-  /* FLACHE BAR, WIE .month-day__event - und ihre Fläche sagt nichts mehr.
+  /* FLACHE BAR, WIE .month-day__event - und ihre Fläche sagt nichts: die
+   * Skalen-Regel gibt einer Rangmarke keine Fläche, die Stufe trägt der Punkt
+   * davor, derselbe wie in der Aufgabenliste.
    *
-   * Hier stand eine 13-%-Tönung aus `currentColor`, also aus dem Prioritätston,
-   * mit demselben Ton als Schrift darauf. Der Kommentar, der die 13 % gegen die
-   * dokumentierten 16 % begründete, war korrekt und ist trotzdem hinfällig: er
-   * argumentierte gegen die alte Tönungsregel („wieviel Prozent verträgt die
-   * Fläche"), während die Skalen-Regel aus v2.23.0 die Fläche für eine Rangmarke
-   * ganz abgeschafft hat. Sie war schon damals eine Warnung - bei nicht
-   * kuratierten Tönen sei „die Reserve schon weg".
-   *
-   * GEMESSEN, warum das mehr als eine Formfrage war: die vier getönten Felder
-   * lagen wahrnehmungsnah 6,61 (medium↔high) und 6,77 (high↔urgent) auseinander,
-   * bei 11,3 für die Diagrammserien dieses Projekts - und in der Aufgabenliste
-   * stand dieselbe Stufe längst als 8px-Vollton-Punkt. Dieselbe Aufgabe sprach
-   * zwei Sprachen, je nachdem in welchem Modul man sie ansah.
-   *
-   * Die Bar bleibt eine Bar (das Monatsraster stellt sie neben die Event-Bars),
-   * ihre Fläche ist jetzt neutral, und die Stufe trägt der Punkt davor. */
+   * GEMESSEN (bei 13-%-Tönung), warum das mehr als eine Formfrage ist: vier
+   * getönte Felder lagen wahrnehmungsnah nur 6,61 (medium↔high) und 6,77
+   * (high↔urgent) auseinander, bei 11,3 für die Diagrammserien dieses Projekts.
+   * Die Bar bleibt eine Bar, weil das Monatsraster sie neben die Event-Bars
+   * stellt. */
   background: var(--color-fill-well);
   color: var(--color-text-primary);
 }
@@ -74,80 +65,22 @@
 .cal-task-chip--medium { --prio-color: var(--color-priority-medium); }
 .cal-task-chip--low    { --prio-color: var(--color-priority-low); }
 
-/* Im Monatsgrid werden auch Aufgaben-Chips zu flachen Bars nach Kanon: die
- * currentColor-Tönung bleibt, Border und Schatten entfallen; das check-square-
- * Icon rendert calendar.js dort gar nicht erst (renderTaskChip icon:false).
- * Padding fluchtet mit den Event-Bars. Die mobilen Punkt-Overrides weiter
- * unten gewinnen per Quellreihenfolge bei gleicher Spezifität. */
+/* Im Monatsgrid sind auch Aufgaben-Chips flache Bars nach Kanon, ohne Border und
+ * Schatten; das check-square-Icon rendert der Monat gar nicht erst
+ * (renderTaskChip mit icon: false). Padding fluchtet mit den Event-Bars. Die
+ * mobilen Punkt-Overrides (month-mobile.css) gewinnen ueber ihre Spezifität. */
 .month-day .cal-task-chip {
   border: none;
   box-shadow: none;
   padding: var(--cal-chip-pad-block) var(--space-1);
 }
 
-/* TABLET: EINE ZEILE MIT ELLIPSE (R23, D14 - Entscheidung Ulas 2026-10-24).
- * R21 (D4) liess den Titel zwischen 640 und 1023px zwei Zeilen nehmen und an
- * der Silbe trennen; gemessen hiess das "Fussball- / training", Zellen mit
- * halb so vielen Chips und ein Raster, das je Woche anders hoch war. Der Chip
- * ist am Tablet wie am Desktop eine Zeile mit Ellipse; den ganzen Titel
- * nennt der Tag (Antippen) und der Screenreader. Hier stand der Zweizeilen-
- * Block; `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
- * Grundregel (white-space: nowrap, text-overflow: ellipsis) wieder allein. */
-
-/* Aufgaben-Sektion in Agenda-Ansicht (und in der Tagesliste des
- * Telefon-Monats, die dieselben Zeilen baut).
- *
- * DIE TREFFERFLAECHE WAECHST, DER CHIP NICHT (Critique 2026-09-24, P1). Der
- * Chip war 23,6px hoch und in der Liste das einzige Ziel seiner Zeile - ein
- * freistehendes Ziel, das seine Zielgroesse halten muss (Zielgroessen-Regel,
- * tokens.css). Sichtbar bleibt er die flache Bar neben den Termin-Balken; die
- * Flaeche dehnt ein ::before senkrecht auf --target-base (44px am Zeiger,
- * 48px am Finger). Die Polsterung oben und unten ist die Dehnung eines
- * Chips - ein Treffer knapp neben der Aufgabe landet nie im Termin darueber.
- * `overflow: visible`, weil der Chip sein eigenes Pseudo sonst abschnitte; die
- * Ellipse traegt ohnehin der Titel-span.
- *
- * ZWISCHEN ZWEI AUFGABEN DUERFEN SICH DIE DEHNUNGEN UEBERLAPPEN (2026-09-24).
- * Der Zeilenabstand war die Dehnung zweier Chips, 20-24px Luft zwischen 24px-
- * Bars - eine Liste mit 48px Takt, die luftiger stand als die Terminzeilen
- * darueber. Jetzt 8px. Dass ein Tipp in der Luecke dann der unteren Aufgabe
- * gehoert, ist hinnehmbar; dass er die SICHTBARE Bar der oberen trifft, nicht.
- * Deshalb liegen die Dehnungen unter den Chips (`z-index: -1` im eigenen
- * Stapelkontext, `isolation`): gemalt und getroffen wird zuerst der Chip,
- * seine Flaeche gehoert immer ihm, die Dehnung nur die Luft daneben. Je Bar
- * bleiben 24px Ziel mit 8px Abstand - die Spacing-Ausnahme von WCAG 2.5.8
- * haelt auch ohne die Dehnung. */
-.agenda-tasks {
-  --task-hit-grow: calc((var(--target-base) - var(--space-6)) / 2);
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-1);
-  row-gap: var(--space-2);
-  /* Keine eigene Einrueckung (2026-09-24): Datum, Terminkarte und Chips
-   * stehen an EINER Kante. Mit 12px Einzug lagen die Chips auf einer dritten
-   * Fluchtlinie - weder an der Karte noch an deren Text. */
-  padding: var(--task-hit-grow) 0;
-  isolation: isolate;
-}
-
-.agenda-tasks .cal-task-chip {
-  margin-bottom: 0;
-  position: relative;
-  min-height: var(--space-6);
-  overflow: visible;
-  /* In der Liste ist der Chip eine Aufgabenzeile, kein Etikett: sein Titel
-   * steht in der Metazeilen-Stufe (Footnote 13) neben den Terminzeilen, nicht
-   * in der 12px-Caption der Badges (R21, D4). Das Raster behaelt seine 12. */
-  font-size: var(--type-caption);
-}
-
-.agenda-tasks .cal-task-chip::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block: calc(-1 * var(--task-hit-grow));
-  z-index: -1;
-}
+/* TABLET: EINE ZEILE MIT ELLIPSE (R23, D14 - Entscheidung Ulas 2026-10-24), wie
+ * am Desktop: `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
+ * Grundregel (white-space: nowrap, text-overflow: ellipsis) hier unverändert.
+ * Zwei Zeilen mit Silbentrennung hiessen "Fussball- / training", Zellen mit halb
+ * so vielen Chips und ein Raster, das je Woche anders hoch ist. Den ganzen Titel
+ * nennt der Tag (Antippen) und der Screenreader. */
 
 /* In der Ganztags-Zeile von Woche und Tag stehen Aufgaben als STAPEL - eine
  * Reihe, die ihre Dichte gemeinsam traegt (WCAG 2.5.8, Spacing-Ausnahme).
@@ -185,6 +118,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+}
+
+/* Multiple holiday regions (#3786): keep the short region code visible before a long name truncates. */
+.cal-holiday__region {
+  flex-shrink: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.month-day__holiday .cal-holiday__region,
+.allday-holiday .cal-holiday__region {
+  flex-shrink: 0;
+  overflow: visible;
+  text-overflow: clip;
+  font-weight: var(--font-weight-semibold);
 }
 
 }

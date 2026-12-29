@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------
  * App-Shell
@@ -25,10 +25,10 @@
   height: 100vh;
   height: -webkit-fill-available;
   height: 100dvh;
-  /* Positioniert, seit hier der Backdrop hing (gestrichen mit R18); absolut
-   * gesetzte Shell-Kinder messen sich seither an dieser Box. Bewusst KEIN
-   * isolation/z-index: .app-shell bleibt kein eigener Stacking-Context, damit
-   * die globale z-Reihenfolge (Toast 300 > Modal 200 etc.) unveraendert bleibt. */
+  /* Positioniert: absolut gesetzte Shell-Kinder messen sich an dieser Box.
+   * Bewusst KEIN isolation/z-index: .app-shell bleibt kein eigener
+   * Stacking-Context, damit die globale z-Reihenfolge (Toast 300 > Modal 200
+   * etc.) unveraendert bleibt. */
   position: relative;
 }
 
@@ -314,7 +314,8 @@
  * des Seitenleisten-Indikators sah dann nur den transparenten Elternknoten, und
  * Schrift lief scharf durchs Glas (Re-Critique 2026-09-28, A1 P1-1). Waehrend
  * des Wechsels ist das egal: dort steht die Leiste als eigenes Bild still.
- * Guard: test-motion.js (8). */
+ * Guards: test:motion-computed (keine Backdrop Root ueber Glas),
+ * test:view-transition-cascade (die Namen nur waehrend des Wechsels). */
 html.page-swapping .nav-sidebar {
   view-transition-name: nav-sidebar;
 }
@@ -331,7 +332,7 @@ html.page-swapping .nav-sidebar {
  * Wurzelbild unter dem Glas - sie bekommt deshalb ihren eigenen Namen und
  * gleitet wie bisher lebend zum Ziel.
  *
- * Jeder Name hat genau EINEN Traeger (test:motion): ein doppelter verwirft
+ * Jeder Name hat genau EINEN Traeger (test:view-transition-cascade): ein doppelter verwirft
  * die ganze Transition. */
 html.page-swapping .nav-bottom__items {
   view-transition-name: nav-bottom;
@@ -368,7 +369,7 @@ html.page-swapping .fab-layer .page-fab {
  * Wurzel ihr Ende per `both` haelt; ohne Fuellung stand der alte Kopf dort
  * wieder deckend ueber dem neuen (beim Ankommen auf / 5 von 5 Mal "Aufgaben"
  * ueber dem Gruss). Gilt auch unter reduzierter Bewegung, wo alle Gruppen
- * stehen. Guard: test-motion.js. */
+ * stehen. Guard: test:view-transition-cascade. */
 ::view-transition-old(root),
 ::view-transition-new(root),
 ::view-transition-old(page-toolbar),
@@ -464,7 +465,8 @@ html.page-swapping .fab-layer .page-fab {
  * (`region-*` unten). Unter reduzierter Bewegung derselbe Schnitt; er ist
  * keine Bewegung. `html.page-cut` setzt swapPage fuer die Dauer des Wechsels.
  * Der Schnitt gilt auch zwischen zwei Kuechen-Reitern (vorher blendete dort
- * der Koerper, R21 D11). Guard: test:motion. */
+ * der Koerper, R21 D11). Guards: test:view-transition-cascade (der Schnitt),
+ * test:shell-motion (kein eigener Typ), test:motion (`html.page-cut`). */
 html.page-cut::view-transition-old(root),
 html.page-cut::view-transition-old(page-toolbar) {
   display: none;

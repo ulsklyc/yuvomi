@@ -10,6 +10,7 @@ import { openPantryMatchModal, openPantryBulkMatchModal } from './dialogs/pantry
 import { removeRecipe, duplicateRecipe } from './recipe-actions.ts';
 import { transferRecipe } from './transfer.ts';
 import { planRecipe } from './dialogs/plan.ts';
+import { logRecipe } from './dialogs/log-eaten.ts';
 import { takeRecipeFromPantry } from './take.ts';
 import type { Recipe } from './types.ts';
 
@@ -58,5 +59,6 @@ export const SPLIT_ACTIONS = {
   duplicate: (recipe: Recipe) => duplicateRecipe(recipe),
   'to-shopping': (recipe: Recipe, btn: HTMLButtonElement) => transferRecipe(recipe, btn),
   'add-to-meals': (recipe: Recipe, btn: HTMLButtonElement) => planRecipe(recipe, btn),
+  'log-eaten': (recipe: Recipe, btn: HTMLButtonElement) => logRecipe(recipe, btn),
   'take-from-pantry': (recipe: Recipe, btn: HTMLButtonElement) => takeRecipeFromPantry(recipe, btn),
 };

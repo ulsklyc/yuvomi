@@ -1,6 +1,6 @@
 /* Shared controls also appear in a dashboard modal, without health.css. */
 
-@layer legacy {
+@layer components {
 .fasting-dial { --fasting-progress: 0%; position: relative; display: grid; place-items: center; width: min(100%, 18rem); aspect-ratio: 1; margin: var(--space-4) auto; border-radius: var(--radius-full); background: conic-gradient(var(--module-health) var(--fasting-progress), var(--color-border-subtle) 0); }
 .fasting-dial::after { content: ''; position: absolute; inset: var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-work); }
 .fasting-dial__content { position: relative; z-index: 1; padding: var(--space-3); max-width: 100%; text-align: center; }
@@ -64,7 +64,10 @@
 .fasting-help-heading { display: flex; align-items: center; gap: var(--space-2); }
 yuvomi-fasting-help { display: inline-flex; flex-shrink: 0; }
 .fasting-help__button { display: grid; place-items: center; width: var(--target-base); height: var(--target-base); flex-shrink: 0; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); cursor: help; }
-.fasting-help__button:hover, .fasting-help__button:focus-visible { color: var(--color-text-primary); background: var(--color-surface-hover); }
+.fasting-help__button:focus-visible { color: var(--color-text-primary); background: var(--color-surface-hover); }
+@media (hover: hover) {
+  .fasting-help__button:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
+}
 .fasting-help__button:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .fasting-help__button > svg { width: var(--icon-lg); height: var(--icon-lg); }
 .fasting-help__tooltip { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - var(--space-6))); max-height: calc(var(--viewport-height) - var(--space-6)); overflow: auto; padding: var(--space-3); border: 0; border-radius: var(--radius-sm); background: var(--color-text-primary); color: var(--color-bg); text-align: start; font-size: var(--text-sm); font-weight: var(--font-weight-regular); line-height: var(--line-height-relaxed); box-shadow: var(--shadow-md); }
@@ -75,4 +78,4 @@ yuvomi-fasting-help { display: inline-flex; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .fasting-dial__trace { transition: none; }
 }
-} /* @layer legacy */
+} /* @layer components */

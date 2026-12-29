@@ -3,7 +3,7 @@
  */
 
 import { state, budgetMod } from './state.ts';
-import { beginModalOpen } from '/components/modal.js';
+import { beginModalOpen } from '/components/modal/index.ts';
 
 // Fähigkeiten je Untertab — EINE Quelle für Monatsnavigation, Toolbar-„+" und FAB.
 // Vorher lagen diese drei Entscheidungen in getrennten Ausschluss-Listen, was sich
@@ -83,13 +83,18 @@ export function writeTabToUrl(tab: string) {
   hist.replaceState({ ...(hist.state ?? {}), path }, '', path);
   // EIN NEUER REITER IST EIN NEUER WUNSCH (Codex an #3349): ein Dialog, der noch
   // auf seine Antwort wartet (beginModalOpen), ginge sonst ueber dem Reiter auf,
-  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht; bis
-  // Stufe C fing der Adressvergleich des Tokens (isModalContextCurrent) das ab.
+  // zu dem der Nutzer gewechselt ist. replaceState meldet der Router nicht.
   // Der neue Wunsch beendet nur wartende Oeffnungen, keinen offenen Dialog.
   beginModalOpen();
 }
 
+/** The ledger shows hits out of every month: no month to step through, none to sum up (#1505). */
+export function searchingLedger(): boolean {
+  return state.activeTab === 'budget' && state.ledgerQuery !== '' && state.ledgerResults !== null && !state.ledgerError;
+}
+
 export function tabCaps() {
   if (budgetMod._user?.access_scope === 'split_guest') return TAB_CAPS['split-expenses'];
+  if (searchingLedger()) return { ...TAB_CAPS.budget, month: false, note: 'budget.periodNoteSearch' };
   return TAB_CAPS[state.activeTab] ?? TAB_CAPS.budget;
 }

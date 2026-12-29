@@ -58,6 +58,7 @@ export const healthState: HealthPageState = {
   _panelsHost: null,
 
   _activeArea: null,
+  _wantedArea: null,
 
   // Scrollstand der Übersicht (schmal): wer aus einem Bereich zurückkommt, steht
   // wieder dort, wo er die Liste verlassen hat - nicht oben.
@@ -155,10 +156,12 @@ export const healthHooks: HealthHooks = {
   reloadVitalsAfterSave: null,
   deleteVitalWithUndo: null,
   renderVitalsShell: null,
+  retryVitals: null,
   reloadMedViews: null,
   reloadMeds: null,
   renderMedsShell: null,
   reloadLabs: null,
+  refreshLabs: null,
   renderLabsShell: null,
   reloadActivity: null,
   renderActivityShell: null,

@@ -13,6 +13,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
 import { installMiniDom, MiniElement } from './mini-dom.js';
+import { withStage } from './overview-harness/stage.js';
 
 installMiniDom();
 const { mountLoadError, loadErrorHTML } = await import('../public/utils/empty-state.ts');
@@ -74,6 +75,52 @@ test('loadErrorHTML verdrahtet ueber attrs und lehnt onRetry ab', () => {
   assert.throws(() => loadErrorHTML({ title: 'x', onRetry: () => {} }), TypeError);
 });
 
+// #3347: ein Mitglied ohne Zugriff auf das Modul. Wiederholen aendert daran nichts,
+// und "HTTP 403" ist fuer das Mitglied ein Raetsel.
+const noAccess = () => ({ status: 403, message: 'common.errorModuleNoAccess', data: { error: 'common.errorModuleNoAccess', code: 403, reason: 'module_access_denied' } });
+
+test('#3347: kein Zugriff auf das Modul zeigt nur den Satz - ohne Wiederholen, ohne HTTP 403', () => {
+  for (const html of [mount({ error: noAccess() }), loadErrorHTML({ title: 'x', error: noAccess(), attrs: { 'data-action': 'retry-overview' } })]) {
+    assert.match(html, /role="alert"/);
+    assert.match(html, /<p class="empty-state__description">common\.errorModuleNoAccess<\/p>/);
+    assert.doesNotMatch(html, /<button|common\.retry|retry-overview/, 'ein Wiederholen, das nie gelingen kann');
+    assert.doesNotMatch(html, /<details|HTTP 403/, 'der Statuscode steht noch da');
+  }
+});
+
+test('#3347: jede andere Absage behaelt Wiederholen und Statuscode', () => {
+  for (const error of [{ status: 403, data: { code: 403 } }, { status: 403, data: { reason: 'csrf_invalid' } }, { status: 404, data: { reason: 'module_access_denied' } }]) {
+    const html = mount({ error });
+    assert.match(html, /<button[^>]*empty-state__cta/);
+    assert.match(html, new RegExp(`<pre>HTTP ${error.status}</pre>`));
+  }
+});
+
+test('#3347: faellt der Wiederholen-Knopf mit dem Fokus weg, geht der Fokus in den Seiteninhalt', async () => {
+  await withStage({}, async ({ doc }) => {
+    setOnline(true);
+    const main = /** @type {any} */ (doc.createElement('main'));
+    main.setAttribute('id', 'main-content');
+    main.setAttribute('tabindex', '-1');
+    main.insertAdjacentHTML('beforeend', '<div id="host"></div>');
+    const outside = /** @type {any} */ (doc.createElement('button'));
+    doc.body.append(main, outside);
+    const host = main.querySelector('#host');
+    /** @type {(error: any) => unknown} */
+    const draw = (error) => mountLoadError(host, { title: 'x', error, onRetry: () => draw(noAccess()) });
+    draw({ status: 500 });
+    const retry = host.querySelector('.empty-state__cta');
+    retry.focus();
+    retry.click();
+    assert.equal(host.querySelector('.empty-state__cta'), null);
+    assert.equal(doc.activeElement, main, 'der Fokus haengt im Leeren');
+
+    outside.focus();
+    draw(noAccess());
+    assert.equal(doc.activeElement, outside, 'ein Fokus ausserhalb der Karte bleibt, wo er ist');
+  });
+});
+
 // Kein Toast zusaetzlich zum Fehlerzustand: die Stellen, die bis R19 beides
 // taten. Am Quelltext, weil die Seiten im Node-Test nicht laufen - der Lauf im
 // Browser steht im Handoff der Runde.
@@ -88,4 +135,65 @@ test('Der Schichtplan meldet einen Ladefehler nicht zusaetzlich per Toast', () =
     }
   }
   // Das Budget misst test:budget-dialogs an der gezeichneten Seite (Budget PR 3c).
+});
+
+// ------------------------------------------------------------------ Der Fehlerbildschirm (shell/router/error-card.ts)
+
+/**
+ * Der Bildschirm nach einem Absturz und die Optionen seines Fokus.
+ * @param {any} err @param {{ page?: string, home?: boolean }} options @param {(drawn: any) => void} fn
+ */
+async function crash(err, options, fn) {
+  await withStage({}, async ({ doc }) => {
+    setOnline(true);
+    const { renderError } = await import('../public/shell/router/error-card.ts');
+    const host = /** @type {any} */ (doc.createElement('main'));
+    host.insertAdjacentHTML('beforeend', '<p id="halb">halb gezeichnet</p>');
+    doc.body.append(host);
+    /** @type {any[]} */
+    const focused = [];
+    const proto = Object.getPrototypeOf(host);
+    const { focus } = proto;
+    proto.focus = function recordFocus(/** @type {any} */ opts) { focused.push(opts); return focus.call(this, opts); };
+    try { renderError(host, err, options); } finally { proto.focus = focus; }
+    fn({ host, focused, active: doc.activeElement, text: (/** @type {string} */ sel) => host.querySelector(sel)?.textContent.trim() ?? null });
+  });
+}
+
+test('Absturz EINER Seite: der Bildschirm nennt sie, die Ursache und zwei Auswege', async () => {
+  await crash(new TypeError('x is undefined'), { page: 'Notizen', home: true }, ({ host, focused, active, text }) => {
+    assert.equal(host.querySelector('#halb'), null, 'der halbe Baum ist abgeraeumt');
+    const card = host.children[0];
+    assert.equal(card.getAttribute('role'), 'alert');
+    assert.equal(text('h1, h2, h3'), 'common.pageFailedTitle{"page":"Notizen"}');
+    assert.match(text('.empty-state__description'), /^common\.\w+ common\.pageFailedHint$/, 'erst die Ursache, dann: der Rest laeuft weiter');
+    assert.equal(text('#error-reload-btn'), 'common.reload');
+    assert.equal(text('#error-home-btn'), 'common.toOverview');
+    assert.equal(active, card, 'die Tastatur haengt nicht im abgeraeumten Baum');
+    assert.deepEqual(focused, [{ preventScroll: true }]);
+  });
+});
+
+test('Absturz ohne Shell: allgemeiner Titel, kein Weg zur Uebersicht', async () => {
+  await crash({ status: 500, data: { error: 'Ein Satz des Servers.' } }, {}, ({ host, text }) => {
+    assert.equal(text('h1, h2, h3'), 'common.errorOccurred');
+    assert.equal(text('.empty-state__description'), 'common.errorServer');
+    assert.equal(host.querySelector('#error-home-btn'), null);
+    assert.ok(host.querySelector('#error-reload-btn'));
+  });
+});
+
+test('die Details des Absturzes tragen Name, Meldung und Stack - die Kopfzeile nur einmal', async () => {
+  const thrown = (/** @type {string} */ stack) => Object.assign(new TypeError('x is undefined'), { stack });
+  for (const [err, expected] of [
+    [thrown('TypeError: x is undefined\n    at a.js:1'), 'TypeError: x is undefined\n    at a.js:1'],
+    [thrown('a@a.js:1'), 'TypeError: x is undefined\na@a.js:1'],
+    [thrown(''), 'TypeError: x is undefined'],
+    ['nur ein Text', 'nur ein Text'],
+  ]) {
+    await crash(err, {}, ({ text }) => {
+      assert.equal(text('.empty-state__details summary'), 'common.errorDetails');
+      assert.equal(text('.empty-state__details pre'), expected);
+    });
+  }
 });

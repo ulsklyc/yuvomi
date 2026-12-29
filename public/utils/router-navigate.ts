@@ -706,7 +706,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       }
       // DIE ALTE SEITE IST AB HIER VERLASSEN, auch wenn ihr Signal erst nach dem
       // Laden des Zielmoduls faellt (renderPage): Oeffnungswuensche, Kontexte
-      // und ein noch offener Dialog enden jetzt (components/modal.js). Nach
+      // und ein noch offener Dialog enden jetzt (components/modal/). Nach
       // consumeOverlayMarker(), das den Dialog mit seinem History-Eintrag
       // schliesst; auch fuer Zurueck und Soft-Navigation.
       leaveModalRoute();

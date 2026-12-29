@@ -49,7 +49,7 @@ function refillTypeSelect(select: HTMLSelectElement, keepArchivedId: number | nu
 export async function keepDialogForMissingType(err: unknown, select: HTMLSelectElement | null, keepArchivedId: number | null = null) {
   if (!select || !isSelectedTypeGone(err)) return false;
   showToast(errorSentence(err), 'danger');
-  await reloadAndRender();
+  await reloadAndRender({ warn: false });
   refillTypeSelect(select, keepArchivedId);
   select.focus();
   return true;

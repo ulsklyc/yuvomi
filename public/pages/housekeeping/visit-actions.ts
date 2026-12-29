@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { confirmOverModal, refocusAfterRender } from '/components/modal.js';
+import { confirmOverModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -18,8 +19,8 @@ import type { HousekeepingVisit } from './types.ts';
  * zeigt: sie hakt die verknuepfte Zahlungsaufgabe ab, und ab da ist der Besuch
  * abgerechnet - aendern, loeschen oder zuruecknehmen kann ihn nur noch ein
  * Admin. Alle drei Ausloeser (Berichtsliste, Besuchsbericht, Personal-Protokoll)
- * laufen deshalb durch diese eine Funktion; test-frontend-audit.js haelt, dass
- * es keinen Weg daran vorbei gibt.
+ * laufen deshalb durch diese eine Funktion; test:housekeeping-page haelt, dass
+ * sie vor der Buchung fragt.
  *
  * `confirmOverModal` statt `confirmModal`: aus dem Besuchsbericht heraus
  * gefragt, verdraengte `confirmModal` den Bericht, und Abbrechen liesse ihn

@@ -9,7 +9,7 @@
  *      (Erledigen, Starten, Ablegen) riefen `closeDetailView()` - das ist in
  *      der Spalte ein blindes `closeModal()` und schloesse ein fremdes, gerade
  *      offenes Modal. Sie muessen das `close` nehmen, das die Ansicht ihnen
- *      reicht (detail-view.ts, openInPane).
+ *      reicht (detail-view/column.ts, openInPane).
  *   2. DIE AUSWAHL UEBERLEBT DAS NEUZEICHNEN DER LISTE. Abhaken, Filter, Suche
  *      zeichnen die Liste neu. Bleibt die Zeile, bleibt die Auswahl; hat sich
  *      die Aufgabe geaendert, malt das Detail neu - ausser die Aenderung kam
@@ -42,11 +42,14 @@ installMiniDom();
 globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
+// Die Leseansicht, die die Seite selbst oeffnet, zeichnet mit lit-html in `document`.
+/** @type {any} */ (globalThis.document).createDocumentFragment = () => litDocument.createDocumentFragment();
+/** @type {any} */ (globalThis.document).importNode = (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep);
 globalThis.CSS = globalThis.CSS ?? { escape: (v) => String(v) };
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {any} */ ({ showToast() {} });
 
-const { openTaskDetail } = await import('../public/components/task-detail.ts');
+const { openTaskDetail } = await import('./task-detail-internals.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { taskHooks } = await import('../public/pages/tasks/state.ts');
 
@@ -89,6 +92,7 @@ function openInPane(extra = {}) {
 test('die Leseansicht reicht Spalte, Abmeldung und Bearbeiten-Weg an detail-view durch', () => {
   const { options, pane, onClose, standalone } = openInPane();
   assert.equal(options.pane, pane, 'ohne `pane` oeffnete sie ein Sheet ueber der Spalte');
+  assert.equal(/** @type {any} */ (options).key, 'task:7', 'ohne Schluessel ginge beim Befoerdern in die Spalte das Blatt des Eintrags nicht zu');
   assert.equal(options.onClose, onClose, 'ohne `onClose` erfaehrt die Liste nicht, dass eine Aktion lief');
   assert.equal(options.edit?.standalone, standalone,
     'ohne `standalone` fehlt in der Spalte der Bearbeiten-Knopf (openInPane baut ihn nur damit)');
@@ -327,6 +331,21 @@ test('renderTaskPane: nur 404/403 heisst „gibt es nicht"; ein Netz- oder Serve
   }
 });
 
+test('renderTaskPane: eine geladene Aufgabe zeichnet in den Koerper der Spalte, nicht als Blatt darueber', async () => {
+  const body = { replaceChildren() {}, insertAdjacentHTML() {} };
+  const g = /** @type {any} */ (globalThis);
+  const views = /** @type {any[]} */ ([]);
+  g.__apiStub = { get: async (/** @type {string} */ path) => ({ data: path === '/tasks/7' ? { id: 7, title: 'Tisch decken', status: 'open', priority: 'none', category: 'household' } : [] }) };
+  g.__openDetailView = (/** @type {any} */ options) => { views.push(options); };
+  try {
+    await tasks.renderTaskPane('7', /** @type {any} */ (body), new AbortController().signal, /** @type {any} */ ({}));
+    assert.deepEqual(views.map((view) => [view.title, view.pane === body]), [['Tisch decken', true]]);
+  } finally {
+    delete g.__apiStub;
+    delete g.__openDetailView;
+  }
+});
+
 // Seiten-Signal fuer den Rueckfall unter ?open= und fuer Wiederholen nach dem
 // Ladefehler, onStale der Spalte, das Warten des Verlaufs und die Kette des
 // Bretts: test:tasks-page misst sie an der gezeichneten Seite.
@@ -448,6 +467,34 @@ test('Status in der Spalte bestaetigt, Nachladen scheitert: die alten Knoepfe ko
     delete globalThis.__apiStub;
     globalThis.document.getElementById = savedGet;
     globalThis.window.yuvomi.showToast = savedToast;
+  }
+});
+
+test('jede Fussaktion der Aufgabe schliesst ohne die Verwerfen-Frage: das versteckte Formular zaehlt sonst mit', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const saved = { close: g.__closeModal, toast: g.window.yuvomi.showToast };
+  const closedModal = /** @type {unknown[]} */ ([]);
+  g.__closeModal = async (/** @type {unknown} */ how) => { closedModal.push(how); };
+  g.window.yuvomi.showToast = () => {};
+  g.__apiStub = { patch: async () => ({ data: {} }), delete: async () => ({}), post: async () => ({ data: {} }), get: async () => ({ data: [] }) };
+  try {
+    for (const id of ['task-detail-finish', 'task-detail-delete', 'task-detail-template']) {
+      /** @type {any} */
+      let options = null;
+      g.__openDetailView = (/** @type {any} */ o) => { options = o; };
+      openTaskDetail({ task: { ...BASIS, status: 'open' }, currentUserId: 2, categories: [{ key: 'household' }], onChanged: async () => {} });
+      const action = options.actions.find((/** @type {any} */ a) => a.id === id);
+      assert.ok(action, `${id} steht im Fuss: ${options.actions.map((/** @type {any} */ a) => a.id)}`);
+      const closed = /** @type {unknown[]} */ ([]);
+      await action.onClick({ button: { id }, close: async (/** @type {unknown} */ how) => { closed.push(how); } });
+      assert.deepEqual(closed, [{ force: true }], id);
+    }
+    assert.deepEqual(closedModal, [{ force: true }], 'das Loeschen raeumt auch einen offenen Dialog ohne Frage ab');
+  } finally {
+    g.__closeModal = saved.close;
+    g.window.yuvomi.showToast = saved.toast;
+    delete g.__apiStub;
+    delete g.__openDetailView;
   }
 });
 

@@ -514,6 +514,13 @@ test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Nieman
   assert.deepEqual(optionen(bearbeiten).filter((o) => o.checked).map((o) => o.name), ['Ben'], 'der gespeicherte Koch ist gewaehlt');
 });
 
+test('Dialog: Anlegen beginnt im ersten Feld, Bearbeiten holt am Finger keine Tastatur', async () => {
+  const meal = mitBen();
+  const oeffnen = (/** @type {any} */ opts) => withAccess(SCHREIBEN, () => mitPlan({ meals: [meal] }, () => modalMitschnitt(() => meals.openMealModal({ date: meal.date, mealType: 'lunch', ...opts }))));
+  assert.equal((await oeffnen({ mode: 'create' }))[0].initialFocus, 'first-field');
+  assert.equal((await oeffnen({ mode: 'edit', meal }))[0].initialFocus, 'edit');
+});
+
 test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der Auswahl - sonst naehme das Speichern ihn still heraus', async () => {
   const meal = mitBen({ cook_user_id: 7, cook_name: 'Clara', cook_color: '#5856D6' });
   const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
@@ -879,7 +886,8 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPicker()
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
-const echtesModal = takesFakes(await import('../public/components/modal.js'));
+const { modalInternals } = takesFakes(await import('./modal-internals.js'));
+const echtesModal = takesFakes(await import('../public/components/modal/index.ts'));
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {
@@ -955,7 +963,7 @@ async function mitNachgereichterAuswahl(opts, fn) {
         querySelector: (sel) => (sel === '.modal-panel' ? panel : null),
         removeAttribute() {}, contains: () => false,
       };
-      echtesModal.__test.adoptOverlayForTest(overlay);
+      modalInternals.adoptOverlayForTest(overlay);
       dialog.onSave(panel);
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(typeof liefere, 'function', 'Vorbedingung: der Dialog holt die Mitglieder nach');
@@ -963,10 +971,10 @@ async function mitNachgereichterAuswahl(opts, fn) {
         liefere();
         await new Promise((resolve) => setImmediate(resolve));
       };
-      await fn({ ...attrappe, overlay, antworte, schmutzig: () => echtesModal.__test.isFormDirty(panel) });
+      await fn({ ...attrappe, overlay, antworte, schmutzig: () => modalInternals.isFormDirty(panel) });
     }));
   } finally {
-    echtesModal.__test.releaseOverlayForTest();
+    modalInternals.releaseOverlayForTest();
     globalThis.__swapFieldsKeepingDirtyBase = hakenZuvor;
     globalThis.__apiStub = apiZuvor;
   }
@@ -1042,10 +1050,10 @@ test('#1784: auch unter einer Rueckfrage geparkt bleibt der unberuehrte Dialog s
   if (!hatte) dokument.removeEventListener = () => {};
   try {
     await mitNachgereichterAuswahl(NEU, async ({ titel, koch, antworte, schmutzig }) => {
-      const geparkt = echtesModal.__test.suspendActiveModal();
+      const geparkt = modalInternals.suspendActiveModal();
       await antworte();
       assert.equal(koch().length, 3, 'Vorbedingung: der Tausch lief, waehrend der Dialog geparkt war');
-      echtesModal.__test.resumeSuspendedModal(geparkt);
+      modalInternals.resumeSuspendedModal(geparkt);
       assert.equal(schmutzig(), false, 'zurueckgeholt fragt das Schliessen nicht');
       // Gegenfall: der Waechter ist nach dem Zurueckholen nicht still tot.
       titel.value = 'Linsensuppe';
@@ -1064,7 +1072,7 @@ test('#1784: swapFieldsKeepingDirtyBase tauscht immer und fasst nur die Basis SE
 
   const feld = { type: 'text', id: 'a', name: '', value: '' };
   const panel = { querySelectorAll: () => [feld] };
-  echtesModal.__test.adoptOverlayForTest({ querySelector: () => panel });
+  modalInternals.adoptOverlayForTest({ querySelector: () => panel });
   try {
     // Ein FREMDES Panel mit gleich vielen Feldern tauscht sein eines Feld aus.
     // Griffe die Funktion zur Basis des offenen Formulars statt zu der ihres
@@ -1076,11 +1084,11 @@ test('#1784: swapFieldsKeepingDirtyBase tauscht immer und fasst nur die Basis SE
       fremdesFeld = { type: 'text', id: 'b', name: '', value: 'neu' };
     });
     assert.equal(getauscht, 2);
-    assert.equal(echtesModal.__test.isFormDirty(panel), false, 'das offene Formular ist unberuehrt und bleibt sauber');
+    assert.equal(modalInternals.isFormDirty(panel), false, 'das offene Formular ist unberuehrt und bleibt sauber');
     feld.value = 'x';
-    assert.equal(echtesModal.__test.isFormDirty(panel), true, 'und seine Basis ist die vom Oeffnen');
+    assert.equal(modalInternals.isFormDirty(panel), true, 'und seine Basis ist die vom Oeffnen');
   } finally {
-    echtesModal.__test.releaseOverlayForTest();
+    modalInternals.releaseOverlayForTest();
   }
 });
 
@@ -1092,21 +1100,21 @@ test('#1784: was der Nutzer vor dem Tausch entfernt hat, bleibt eine Aenderung',
   let auswahl = [{ type: 'checkbox', id: '', name: '', value: '', checked: true }];
   let zeilen = [zeile];
   const panel = { querySelectorAll: () => [titel, ...zeilen, ...auswahl] };
-  echtesModal.__test.adoptOverlayForTest({ querySelector: () => panel });
+  modalInternals.adoptOverlayForTest({ querySelector: () => panel });
   try {
     zeilen = [];
-    assert.equal(echtesModal.__test.isFormDirty(panel), true, 'Vorbedingung: die entfernte Zeile ist eine Aenderung');
+    assert.equal(modalInternals.isFormDirty(panel), true, 'Vorbedingung: die entfernte Zeile ist eine Aenderung');
     echtesModal.swapFieldsKeepingDirtyBase(panel, () => {
       auswahl = [
         { type: 'checkbox', id: '', name: '', value: '', checked: true },
         { type: 'checkbox', id: '', name: '', value: '1', checked: false },
       ];
     });
-    assert.equal(echtesModal.__test.isFormDirty(panel), true, 'der Tausch macht das Entfernen nicht ungeschehen');
+    assert.equal(modalInternals.isFormDirty(panel), true, 'der Tausch macht das Entfernen nicht ungeschehen');
     zeilen = [zeile];
-    assert.equal(echtesModal.__test.isFormDirty(panel), false, 'mit der Zeile zurueck ist der Dialog sauber');
+    assert.equal(modalInternals.isFormDirty(panel), false, 'mit der Zeile zurueck ist der Dialog sauber');
   } finally {
-    echtesModal.__test.releaseOverlayForTest();
+    modalInternals.releaseOverlayForTest();
   }
 });
 
@@ -1117,15 +1125,15 @@ test('#1784: ein Tausch, der nur Felder hinzufuegt, traegt sie an ihrer Stelle e
   for (const [stelle, erwartet] of [[0, 'x,a,b'], [1, 'a,x,b'], [2, 'a,b,x']]) {
     const felder = [feld('a'), feld('b')];
     const panel = { querySelectorAll: () => felder };
-    echtesModal.__test.adoptOverlayForTest({ querySelector: () => panel });
+    modalInternals.adoptOverlayForTest({ querySelector: () => panel });
     try {
       echtesModal.swapFieldsKeepingDirtyBase(panel, () => { felder.splice(stelle, 0, feld('x')); });
       assert.equal(felder.map((f) => f.id).join(','), erwartet, 'Vorbedingung');
-      assert.equal(echtesModal.__test.isFormDirty(panel), false, `hinzugefuegt an Stelle ${stelle}`);
+      assert.equal(modalInternals.isFormDirty(panel), false, `hinzugefuegt an Stelle ${stelle}`);
       felder[stelle].value = 'getippt';
-      assert.equal(echtesModal.__test.isFormDirty(panel), true, 'und das neue Feld zaehlt mit');
+      assert.equal(modalInternals.isFormDirty(panel), true, 'und das neue Feld zaehlt mit');
     } finally {
-      echtesModal.__test.releaseOverlayForTest();
+      modalInternals.releaseOverlayForTest();
     }
   }
 });
@@ -1134,16 +1142,16 @@ test('#1784: auch beim reinen Hinzufuegen geht eine Zeile des Nutzers nicht in d
   const feld = (id) => ({ type: 'text', id, name: '', value: '' });
   const felder = [feld('a'), feld('b')];
   const panel = { querySelectorAll: () => felder };
-  echtesModal.__test.adoptOverlayForTest({ querySelector: () => panel });
+  modalInternals.adoptOverlayForTest({ querySelector: () => panel });
   try {
     felder.splice(1, 0, feld('nutzer'));
     echtesModal.swapFieldsKeepingDirtyBase(panel, () => { felder.push(feld('x')); });
     assert.equal(felder.map((f) => f.id).join(','), 'a,nutzer,b,x', 'Vorbedingung');
-    assert.equal(echtesModal.__test.isFormDirty(panel), true, 'die Zeile des Nutzers bleibt eine Aenderung');
+    assert.equal(modalInternals.isFormDirty(panel), true, 'die Zeile des Nutzers bleibt eine Aenderung');
     felder.splice(1, 1);
-    assert.equal(echtesModal.__test.isFormDirty(panel), false, 'ohne sie ist der Dialog sauber');
+    assert.equal(modalInternals.isFormDirty(panel), false, 'ohne sie ist der Dialog sauber');
   } finally {
-    echtesModal.__test.releaseOverlayForTest();
+    modalInternals.releaseOverlayForTest();
   }
 });
 
@@ -1151,20 +1159,20 @@ test('#1784: zwei hinzugefuegte Felder stehen in der Basis in ihrer Reihenfolge,
   const feld = (id) => ({ type: 'text', id, name: '', value: '' });
   const felder = [feld('a'), feld('b')];
   const panel = { querySelectorAll: () => felder };
-  echtesModal.__test.adoptOverlayForTest({ querySelector: () => panel });
+  modalInternals.adoptOverlayForTest({ querySelector: () => panel });
   try {
     echtesModal.swapFieldsKeepingDirtyBase(panel, () => { felder.splice(1, 0, feld('x'), feld('y')); });
     assert.equal(felder.map((f) => f.id).join(','), 'a,x,y,b', 'Vorbedingung');
-    assert.equal(echtesModal.__test.isFormDirty(panel), false, 'x vor y, wie im Formular');
+    assert.equal(modalInternals.isFormDirty(panel), false, 'x vor y, wie im Formular');
     // Der Nutzer nimmt b weg, und ein Tausch bringt DASSELBE Feld zurueck: es
     // stand schon in der Basis und kommt kein zweites Mal hinein.
     const [b] = felder.splice(3, 1);
-    assert.equal(echtesModal.__test.isFormDirty(panel), true, 'Vorbedingung: b fehlt');
+    assert.equal(modalInternals.isFormDirty(panel), true, 'Vorbedingung: b fehlt');
     // Derselbe Tausch nimmt y heraus - er ersetzt also, statt nur hinzuzufuegen.
     echtesModal.swapFieldsKeepingDirtyBase(panel, () => { felder.splice(2, 1); felder.push(b); });
     assert.equal(felder.map((f) => f.id).join(','), 'a,x,b', 'Vorbedingung');
-    assert.equal(echtesModal.__test.isFormDirty(panel), false);
+    assert.equal(modalInternals.isFormDirty(panel), false);
   } finally {
-    echtesModal.__test.releaseOverlayForTest();
+    modalInternals.releaseOverlayForTest();
   }
 });

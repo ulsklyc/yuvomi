@@ -47,27 +47,33 @@
  * `selectModal` kommt aus `components/`, obwohl diese Datei in `utils/` liegt.
  * Die Alternative wäre, die Listenauswahl beim Aufrufer zu lassen - dann kapselt
  * der Helfer wieder nur den Text, und die Vorprüfung stünde erneut dreimal da.
- * Ein Zyklus entsteht nicht: `components/modal.js` importiert nur `i18n.js` und
- * `utils/html.ts`.
+ * Ein Zyklus entsteht nicht: `components/modal/` importiert keinen Kuechen-Tab.
  */
 
 import { t } from '/i18n.js';
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
+import { peekModules } from '/shell/modules.ts';
+import { peekNavigation } from '/shell/navigation.ts';
 
 type MissingShoppingListOptions = { beforeLeave?: (() => void) | null };
 
 type ShoppingListTarget = { id: number; name: string };
 
-type TransferCounts = { added: number; skipped?: number; list: string };
+type TransferCounts = { added: number; updated?: number; skipped?: number; usual?: number; list: string };
+
+/** An item whose amount the transfer raised (#2877). */
+type RaisedItem = { id: number; before: string | null; after: string };
 
 type TransferAnnouncement = {
   message: string;
   addedIds?: number[];
   ingredientIds?: number[];
+  updatedItems?: RaisedItem[];
   onUndone?: (() => void | Promise<void>) | null;
 };
 
@@ -172,7 +178,7 @@ export const TRANSFER_TOAST_MS = 5000;
  * `shopping: read` landete er auf einer Seite, deren Anlegeweg ausgeblendet ist.
  */
 function shoppingReachable() {
-  return !window.yuvomi?.isModuleDisabled?.('shopping') && mayWritePath('/shopping');
+  return !peekModules()?.isModuleDisabled('shopping') && mayWritePath('/shopping');
 }
 
 /**
@@ -201,7 +207,7 @@ export function missingShoppingListAnswer({ beforeLeave }: MissingShoppingListOp
           label: t('kitchen.createShoppingList'),
           onClick: () => {
             beforeLeave?.();
-            window.yuvomi?.navigate('/shopping');
+            peekNavigation()?.navigate('/shopping');
           },
         }
       : null,
@@ -225,7 +231,7 @@ export async function resolveShoppingTarget(lists: ShoppingListTarget[], opts?: 
 
   if (!available.length) {
     const { message, action } = missingShoppingListAnswer(opts);
-    window.yuvomi?.showToast(message, 'warning', TRANSFER_TOAST_MS, action);
+    showToast(message, 'warning', TRANSFER_TOAST_MS, action);
     return null;
   }
 
@@ -285,9 +291,20 @@ export function mountMissingShoppingList(target: HTMLElement | null, opts?: Miss
  * @param successKey  Erfolgssatz des Moduls mit `count` und `list`
  * @param counts
  */
-export function transferMessage(successKey: string, { added, skipped = 0, list }: TransferCounts): string {
-  const done = t(successKey, { count: added, list });
-  return skipped > 0 ? `${done} ${t('kitchen.transferSkipped', { count: skipped })}` : done;
+export function transferMessage(successKey: string, { added, updated = 0, skipped = 0, usual = 0, list }: TransferCounts): string {
+  return [
+    added > 0 || !updated ? t(successKey, { count: added, list }) : '',
+    updated > 0 ? t('kitchen.transferUpdated', { number: updated }) : '',
+    skipped > 0 ? t('kitchen.transferSkipped', { count: skipped }) : '',
+    usual > 0 ? t('kitchen.transferUsualSkipped', { count: usual }) : '',
+  ].filter(Boolean).join(' ');
+}
+
+/** Why a transfer put nothing on the list: it is there already, or usually at home (#3792). */
+export function nothingTransferredMessage({ skipped = 0, usual = 0 }: { skipped?: number; usual?: number }): string {
+  if (!usual) return t('kitchen.transferAllPresent');
+  if (!skipped) return t('kitchen.transferAllUsual');
+  return `${t('kitchen.transferSkipped', { count: skipped })} ${t('kitchen.transferUsualSkipped', { count: usual })}`;
 }
 
 /**
@@ -318,7 +335,7 @@ export function transferMessage(successKey: string, { added, skipped = 0, list }
  *                                    Ansicht neu (der Essensplan etwa zeigt die
  *                                    Zutaten wieder als offen).
  */
-export function announceTransfer({ message, addedIds = [], ingredientIds = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
+export function announceTransfer({ message, addedIds = [], ingredientIds = [], updatedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
   refreshKitchenBadges();
 
   const ids = Array.isArray(addedIds) ? addedIds.filter((id) => Number.isFinite(Number(id))) : [];
@@ -328,22 +345,26 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], o
   // von vornherein ein anderer war.
   const ingredient_ids = Array.isArray(ingredientIds) ? ingredientIds.filter((id) => Number.isFinite(Number(id))) : [];
   const canUndo = mayWritePath('/shopping/items/undo-transfer');
-  const undo = canUndo && ids.length
+  const undo = canUndo && (ids.length || updatedItems.length)
     ? async () => {
         try {
-          await api.post('/shopping/items/undo-transfer', ingredient_ids.length ? { ids, ingredient_ids } : { ids });
+          await api.post('/shopping/items/undo-transfer', {
+            ids,
+            ...(ingredient_ids.length ? { ingredient_ids } : {}),
+            ...(updatedItems.length ? { updated_items: updatedItems } : {}),
+          });
           refreshKitchenBadges();
           await onUndone?.();
           // Zählfrei: die Anzahl stand eine Sekunde vorher im Toast, den der
           // Nutzer gerade angetippt hat. Ein zweiter Zähler wäre ein Key mit
           // _one/_few/_two-Kategorien über 23 Locales - für eine Bestätigung,
           // die nichts Neues sagt.
-          window.yuvomi?.showToast(t('kitchen.transferUndone'), 'info');
+          showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
         }
       }
     : null;
 
-  window.yuvomi?.showToast(message, 'success', TRANSFER_TOAST_MS, undo);
+  showToast(message, 'success', TRANSFER_TOAST_MS, undo);
 }

@@ -102,12 +102,37 @@ export function wireRovingToolbars(root: HTMLElement | RovingWireRoot | null | u
 export function repairRovingStops(root: Element | null | undefined): void;
 export function repairRovingStops(root: RovingRootLike | null | undefined): void;
 export function repairRovingStops(root: Element | RovingRootLike | null | undefined): void {
+  // Je Satz von Eintraegen EINMAL messen: Leisten derselben Liste mit denselben
+  // Eintraegen blenden dieselben aus. Je Zeile gefragt, legte jede Frage in
+  // einer aufgeschobenen Zeile (content-visibility) deren Layout nach.
+  const seen = new Map<string, boolean[]>();
   for (const toolbar of (root as RovingRootLike | null | undefined)?.querySelectorAll('[role="toolbar"]') ?? []) {
-    const stop = toolbar.querySelector('[tabindex="0"]');
-    if (stop && stop.getClientRects().length > 0) continue;
-    const first = toolbarItems(toolbar)[0];
+    const items = [...toolbar.querySelectorAll('[tabindex]')];
+    const key = shapeOf(toolbar, items);
+    let shown = key === null ? undefined : seen.get(key);
+    if (!shown) {
+      shown = items.map((el) => el.getClientRects().length > 0);
+      // Eine ganz ausgeblendete Leiste sagt nichts ueber die anderen.
+      if (key !== null && shown.includes(true)) seen.set(key, shown);
+    }
+    const stop = items.findIndex((el) => el.tabIndex === 0);
+    if (stop >= 0 && shown[stop]) continue;
+    const first = items[shown.indexOf(true)];
     if (first) setStop(toolbar, first);
   }
+}
+
+/**
+ * Woran die Sichtbarkeit haengt: `data-read-bar` an der Leiste (documents.css)
+ * und die Art jedes Eintrags. null: nicht erkennbar, dann wird gemessen.
+ */
+function shapeOf(toolbar: RovingToolbarLike, items: RovingStopItem[]): string | null {
+  const kinds: string[] = [];
+  for (const el of items as (RovingStopItem & Partial<HTMLElement>)[]) {
+    if (!el.getAttribute) return null;
+    kinds.push(`${el.tagName} ${el.getAttribute('data-action')} ${el.hidden}`);
+  }
+  return `${(toolbar as Partial<Element>).hasAttribute?.('data-read-bar')} ${kinds.join()}`;
 }
 
 /**

@@ -45,23 +45,11 @@
   gap: var(--space-3);
 }
 
-/* .budget-loans__eyebrow ist entfallen: die Sektionsüberschrift ist jetzt
- * .panel-head__title und gilt für alle Tabs. */
-
 .budget-loans__summary {
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   margin-top: var(--space-0h);
 }
-
-/* .budget-loans__filter* ist entfallen: der Statusfilter läuft jetzt über den
- * geteilten .segmented-Baustein. Die eigene Optik war die auffälligste
- * der vier - ein eckig mit Vollton-Akzent gefülltes Rechteck in einem gerundeten
- * Container, das sich wie ein Rendering-Fehler las statt wie ein Zustand.
- * .budget-loans__filters bleibt nur als Verdrahtungs-Hook im Markup. */
-
-/* .budget-loans__stats ist entfallen: die Darlehenskennzahlen laufen jetzt über
- * die geteilte .metric-grid-Zeile wie in jedem anderen Untertab. */
 
 .budget-loan-card__amounts span,
 .budget-loan-card__meta,
@@ -245,8 +233,7 @@
 }
 
 /* Der Abschnittstitel ist `h2.u-section-title` auf der Buehne, wie
- * "Transaktionen" in der Uebersicht - hier stand ein `div` in Sekundaertinte
- * ohne Ueberschriftenrolle (Critique 2026-10-05, R16; Persona Sam). */
+ * "Transaktionen" in der Uebersicht. */
 .budget-loan-transactions__title {
   margin: 0 0 var(--space-3);
 }

@@ -6,6 +6,7 @@ import { filterVisible, visibleWhere, resolveRequestModuleAccess } from '../serv
 import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { savedViewParams, PaperlessViewError } from '../server/services/dms/paperless-views.js';
+import { _setRemoteFetch } from '../server/utils/remote-fetch.js';
 import { PaperlessAdapter } from '../server/services/dms/paperless.js';
 
 process.env.DB_PATH = ':memory:';
@@ -59,7 +60,7 @@ async function create(visibility = 'private', viewId = 5) {
   return response.body.data;
 }
 beforeEach(() => {
-  globalThis.fetch = realFetch;
+  _setRemoteFetch(null);
   admin();
   database.prepare('DELETE FROM family_documents').run();
   database.prepare('DELETE FROM paperless_view_folders').run();
@@ -78,7 +79,7 @@ beforeEach(() => {
   _setAdapterFactory(() => adapter);
 });
 after(async () => {
-  globalThis.fetch = realFetch;
+  _setRemoteFetch(null);
   _setAdapterFactory(null);
   await new Promise((resolve) => server.close(resolve));
   _resetTestDatabase();
@@ -118,14 +119,14 @@ test('adapter refreshes expired definitions, preserves sorting and never follows
   /** @type {any[]} */
 const calls = [];
   let tag = '7';
-  globalThis.fetch = async (url, options) => {
+  _setRemoteFetch(async (url, options) => {
     const u = new URL(String(url));
     calls.push({ u, options });
     return new Response(JSON.stringify(u.pathname.includes('saved_views')
       ? { id: 5, filter_rules: [{ rule_type: 6, value: tag }], sort_field: 'title', sort_reverse: false }
       : { count: 51, next: 'https://attacker.invalid/steal', results: [{ id: 99, title: 'Later', original_file_name: 'later.pdf' }] }),
     { headers: { 'Content-Type': 'application/json' } });
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/paperless', api_token: 'token' });
   const first = await source.listViewDocuments(5, { page: 1 });
   tag = '12';
@@ -149,10 +150,10 @@ const calls = [];
 
 test('adapter rejects an unknown filter before querying documents', async () => {
   const urls = [];
-  globalThis.fetch = async (url) => {
+  _setRemoteFetch(async (url) => {
     urls.push(url);
     return new Response(JSON.stringify({ id: 5, filter_rules: [{ rule_type: 999, value: 'x' }] }));
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234', api_token: 'token' });
   await assert.rejects(source.listViewDocuments(5), PaperlessViewError);
   assert.equal(urls.length, 1);
@@ -160,7 +161,7 @@ test('adapter rejects an unknown filter before querying documents', async () => 
 
 test('overview metadata resolves page references in batches and exposes only selected fields', async () => {
   const calls = [];
-  globalThis.fetch = async (url, options) => {
+  _setRemoteFetch(async (url, options) => {
     const u = new URL(String(url)); calls.push(u);
     assert.equal(new Headers(options?.headers).get('Authorization'), 'Token reader-token');
     const body = u.pathname.includes('saved_views') ? { id: 6, filter_rules: [] }
@@ -171,7 +172,7 @@ test('overview metadata resolves page references in batches and exposes only sel
       : { count: 1, next: null, results: [{ id: u.pathname.includes('correspondents') ? 3 : u.pathname.includes('document_types') ? 4 : 7,
         name: '<Reference & name>' }] };
     return new Response(JSON.stringify(body));
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1235', api_token: 'reader-token' });
   const displayFields = ['created', 'correspondent', 'document_type', 'tags', 'archive_serial_number', 'filename'];
   const result = await source.listViewDocuments(6, { displayFields });
@@ -186,13 +187,13 @@ test('overview metadata resolves page references in batches and exposes only sel
 });
 
 test('overview references fall back to IDs if catalogue permissions are missing', async () => {
-  globalThis.fetch = async (url) => {
+  _setRemoteFetch(async (url) => {
     const path = new URL(String(url)).pathname;
     if (path.includes('saved_views')) return Response.json({ id: 6, filter_rules: [] });
     if (path.includes('documents')) return Response.json({ count: 1, next: null,
       results: [{ id: 1, correspondent: 3, document_type: null, tags: [7] }] });
     return new Response('', { status: 403 });
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1236', api_token: 'limited-token' });
   const result = await source.listViewDocuments(6, { displayFields: ['correspondent', 'document_type', 'tags'] });
   assert.deepEqual(result.results[0].display, { correspondent: '#3', document_type: null, tags: '#7' });
@@ -479,11 +480,11 @@ test('family-to-restricted narrowing needs no consent and rejects nonexistent re
 test('definition cache survives adapter recreation but isolates changed credentials and base URLs', async () => {
   /** @type {any[]} */
 const calls = [];
-  globalThis.fetch = async (url, options) => {
+  _setRemoteFetch(async (url, options) => {
     calls.push({ url, token: new Headers(options?.headers).get('Authorization') });
     return new Response(JSON.stringify(String(url).includes('saved_views')
       ? { id: 5, filter_rules: [] } : { count: 0, results: [], next: null }));
-  };
+  });
   const account = { base_url: 'http://127.0.0.1:1234/cache-isolation', api_token: 'first' };
   await new PaperlessAdapter(account).listViewDocuments(5);
   await new PaperlessAdapter(account).listViewDocuments(5);
@@ -588,11 +589,11 @@ test('tag source revocation during media loading prevents the response', async (
 test('tag adapter intersects both match modes and document ID without querying saved views', async () => {
   /** @type {any[]} */
   const calls = [];
-  globalThis.fetch = async (url) => {
+  _setRemoteFetch(async (url) => {
     const u = new URL(String(url)); calls.push(u);
     assert.equal(u.pathname, '/api/documents/');
     return Response.json({ results: [{ id: 99 }], count: 1, next: null });
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1237', api_token: 'tag-reader' });
   await source.listTagDocuments({ match: 'all', tag_ids: [12, 7] }, { page: 2 });
   await source.listTagDocuments({ match: 'any', tag_ids: [12, 7] }, { documentId: 99, pageSize: 1 });

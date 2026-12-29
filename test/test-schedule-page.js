@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withSchedule, shiftTypeRow, deferred, settle } from './schedule-harness.js';
+import { stylesheet, hasState, at as fenster, DESKTOP, PHONE } from './css-cascade.js';
 
 /**
  * Das erste Element unter `root`, das `selector` trifft - Pflicht.
@@ -21,8 +22,8 @@ const at = (root, selector) => {
   return el;
 };
 
-// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab baut
-// sein Plus als Platzhalter). Haelt die Uebersicht ihre Ladung fest, darf er
+// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab
+// zeichnet sein Plus selbst, #3415). Haelt die Uebersicht ihre Ladung fest, darf er
 // in der Zwischenzeit kein leerer Knopf sein - Schichtplan PR 2c, Befund der
 // Koordination an #3374.
 test('der FAB traegt sein Plus schon, waehrend der Reiter noch laedt', async () => {
@@ -248,6 +249,20 @@ test('die Auswertung zaehlt Nacht- und 24-Stunden-Schichten voll, freie Tage nur
   });
 });
 
+// S-24 / R14: Wochenstunden und Schalter sind eigene Einstellungen der Person (GET /schedule/preferences).
+// Ausgeschaltet rechnet die Auswertung keine Ueberstunden, die Zahlen darunter bleiben.
+test('die Ueberstunden-Karte folgt den eigenen Wochenstunden und verschwindet mit dem Schalter', async () => {
+  for (const [preferences, card] of /** @type {Array<[object, boolean]>} */ ([
+    [{ weeklyHours: 10, overtimeEnabled: true }, true], [{ weeklyHours: 10, overtimeEnabled: false }, false], [{ weeklyHours: 48, overtimeEnabled: true }, false],
+  ])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/preferences': { data: { reminderOffsetMinutes: null, ...preferences } }, '/schedule/entries': { data: { entries: [NIGHT, FULL_DAY], warnings: [] } } } }, async (page) => {
+      assert.ok(page.asked.includes('/schedule/preferences'));
+      assert.equal(statText(page).includes('schedule.overtimeNote'), card, JSON.stringify(preferences));
+      assert.match(statText(page), /schedule\.hoursValue\{"value":"32"\}/, 'die Summe steht immer');
+    });
+  }
+});
+
 // S-13: die Personwahl der Auswertung zeigt einem Mitglied nur sich selbst,
 // einem Admin alle; ein Wechsel der Person rechnet sofort neu (R19, kein
 // Anwenden-Knopf).
@@ -382,6 +397,10 @@ test('jeder leere Abschnitt der Bibliothek spricht mit dem geteilten Leerzustand
     const section = at(page.container, selector);
     assert.ok(Boolean(section.querySelector('.empty-state')), `${selector}: ein Leerzustand`);
     assert.equal([...section.children].filter((/** @type {any} */ c) => c.tagName === 'P').length, 0, `${selector}: kein nackter Absatz (Scan)`);
+    // R18: EIN voller Leerzustand je Seite. Ausnahmen und Zusatzschichten stehen unter ihm und sprechen kompakt.
+    const compact = !selector.endsWith('--patterns');
+    assert.equal(Boolean(section.querySelector('.empty-state--compact')), compact, `${selector}: kompakt`);
+    assert.equal(Boolean(section.querySelector('.empty-state__title, .empty-state__icon')), !compact, `${selector}: Titel und Zeichen`);
   };
   await withSchedule({ types: [], path: '/schedule/shifts' }, async (page) => {
     assert.ok(Boolean(page.container.querySelector('.schedule-body .empty-state')), 'Schichtarten leer');
@@ -418,7 +437,7 @@ test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reit
 
 // Die Sektion der Schichtarten ist auf dem Desktop ein Raster aus zwei
 // Spalten; alles ausser den Karten spannt ueber beide (schedule.css). Welche
-// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule.js
+// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule-cascade.js
 // prueft, dass genau diese Klassen die Spannregel tragen.
 test('die Sektion der Schichtarten stellt nur Kopf, Leerzustand, Liste und weitere Vorlagen direkt hinein', async () => {
   for (const [types, want] of /** @type {const} */ ([[[], ['schedule-library__head', 'empty-state']], [[shiftTypeRow()], ['schedule-library__head', 'row-carrier', 'schedule-quickstart-actions--more']]])) {
@@ -610,6 +629,19 @@ test('ein Reiterwechsel meldet dem Router den eigenen Scrollstand, derselbe Reit
   });
 });
 
+// #2440/#2443: `--period-inline` stellt den Zeitraum neben den Titel. Beim Schichtplan stehen dort drei Werkzeuge -
+// unter 768px nimmt er deshalb eine eigene Zeile, darueber teilt er sie mit dem Titel.
+test('der Zeitraum steht unter 768px in seiner eigenen Zeile, darueber neben dem Titel', async () => {
+  const css = stylesheet('../public/styles/schedule.css', "@import url('/styles/layout.css');\n@import url('/styles/schedule.css');");
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, (page) => {
+    const nav = at(page.container, '.schedule-nav');
+    const basis = (/** @type {typeof PHONE} */ env) => css.value(nav, 'flex-basis', { env, state: hasState() });
+    for (const env of [PHONE, fenster(DESKTOP, { width: 767 })]) assert.equal(basis(env), '100%', `bei ${env.viewport}px eine eigene Zeile`);
+    assert.equal(css.value(nav, 'flex-grow', { env: fenster(DESKTOP, { width: 768 }), state: hasState() }), '0', 'neben dem Titel nimmt er nur, was er braucht (--period-inline)');
+    for (const env of [fenster(DESKTOP, { width: 768 }), DESKTOP]) assert.notEqual(basis(env), '100%', `bei ${env.viewport}px neben dem Titel`);
+  });
+});
+
 // R24 S7b / R16 / R22: der Kopf der Seite traegt Titel, den Center-Slot und
 // die Reiter; auf der Uebersicht stehen im Slot Zeitraum (zurueck, Wert, vor,
 // dahinter Heute), das Segment Woche/Tag und die Personenwahl - auf jedem
@@ -625,8 +657,9 @@ test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personen
     assert.deepEqual([...header.children].slice(0, 2).map((c) => c.getAttribute('class')), ['page-toolbar__title', 'page-toolbar__center schedule-nav']);
     /** @returns {any} */
     const nav = () => at(page.container, '.schedule-nav');
-    assert.deepEqual([...nav().children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__'))),
-      ['schedule-overview__stepper', 'schedule-overview__mode', 'schedule-overview__people']);
+    const parts = (/** @type {any} */ el) => [...el.children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__')));
+    assert.deepEqual([parts(nav()), parts(at(nav(), '.schedule-overview__tools'))],
+      [['schedule-overview__stepper', 'schedule-overview__tools'], ['schedule-overview__mode', 'schedule-overview__people']]);
     const mode = at(nav(), '.schedule-overview__mode');
     assert.ok(mode.classList.contains('segmented'), 'das geteilte Segment');
     assert.deepEqual([...mode.querySelectorAll('button')].map((b) => b.classList.contains('segmented__item')), [true, true]);
@@ -780,8 +813,8 @@ test('die Uebersicht stellt Bloecke an ihre Uhrzeit, eine Nachtschicht in zwei H
 test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', async () => {
   const cases = /** @type {Array<[Array<[string, string]>, string[], string]>} */ ([
     [[], ['1'], 'nie gewaehlt: die eigene Spur'],
-    [[['yuvomi:schedule:overview:people', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
-    [[['yuvomi:schedule:overview:people', '[]']], [], 'geleert bleibt leer'],
+    [[['yuvomi:schedule:overview:people:1', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
+    [[['yuvomi:schedule:overview:people:1', '[]']], [], 'geleert bleibt leer'],
   ]);
   for (const [local, lanes, label] of cases) {
     await withSchedule({ local, types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/household-members': { data: PEOPLE }, '/auth/users': { data: PEOPLE } } }, async (page) => {
@@ -794,6 +827,20 @@ test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', as
 // Der Wochenwechsel laedt die naechste Woche (ab dem Vortag, fuer Nachtschichten
 // ueber Mitternacht) und ueberholt eine noch laufende Ladung: deren spaete
 // Antwort zeichnet nicht in die neue Woche.
+// Die eine Regel aus utils/period-stepper.ts, an der Seite (wie test:meals-page, test:housekeeping-page).
+test('"Heute" ruht in der laufenden Woche und erscheint, sobald man weiterblaettert', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const reset = () => { const el = /** @type {any} */ (at(page.container, '[data-action="overview-week"][data-direction="today"]')); return [el.classList.contains('is-current'), Boolean(el.inert ?? false) || el.hasAttribute('inert')]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('[data-action="overview-week"][data-direction="next"]');
+    await settle(20);
+    assert.deepEqual(reset(), [false, false], 'eine Woche weiter fuehrt "Heute" zurueck');
+    await page.tap('[data-action="overview-week"][data-direction="today"]');
+    await settle(20);
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
 test('der Wochenwechsel laedt die Woche ab dem Vortag und ueberholt eine laufende Ladung', async () => {
   const slow = deferred();
   const late = { date_key: '2026-10-20', user_id: 1, source: 'extra', extra_id: 7, shift_type: { id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00' } };

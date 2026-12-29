@@ -20,7 +20,8 @@
  *     Dauerhaft darf der Name nicht stehen (Re-Critique 2026-09-28, A1 P1-1):
  *     er macht die Leiste zur Backdrop Root, und der `backdrop-filter` der
  *     Kapsel darin sah nur noch den transparenten Elternknoten - Schrift lief
- *     scharf zwischen den Tab-Labels durch. Guard: test-motion.js (8).
+ *     scharf zwischen den Tab-Labels durch. Guards:
+ *     test:motion-computed, test:view-transition-cascade.
  *   - Die Kuechen-Leiste: per CSS (kitchen-tabs.css); sie ist sogar derselbe
  *     Knoten vorher und nachher (utils/kitchen-tabs.ts), ihre Kapsel gleitet
  *     live.

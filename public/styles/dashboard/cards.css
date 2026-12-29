@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* Die Kennzahlkachel steht in `:where()`: Material ja, aber mit der
  * Spezifitaet von `.metric-card` - sonst schluege die Flaeche hier den
  * Hover-Ton der Kachel (`.metric-card--tile:hover`, panel.css). */
@@ -18,38 +18,27 @@
   min-width: 0;
 }
 
-/* HIER STAND DAS ABSENDERBAND (v2.6.0 bis 2026-08-17): ein vollbreites
- * 8-%-Wash-Band mit getoenter Trennlinie als Kopfzone jeder Karte. Es ist mit
- * der Widget-Kopf-Kur (Etappe 2 der Modernisierung, Critique 2026-08-17)
- * ZURUECKGEBAUT, und zwar an seiner eigenen Messlatte: es sollte die im Dark
- * unsichtbare 2px-Haarlinie ersetzen, aber eine Waschung KANN im Dark keine
- * Farbe tragen - dark-chroma.mjs zerlegt die 8-%-Mischung in Helligkeits- und
+/* The hover tone of a tile comes from panel.css (`.metric-card--tile:hover`, `@layer components`). */
+@media (hover: hover) {
+  .dashboard :where(.metric-tiles > .metric-card--tile:hover) {
+    background-color: revert-layer;
+  }
+}
+
+/* DER ABSENDER IST DAS VOLLTON-SIEGEL (.module-seal--sm): die Titelzeile steht
+ * direkt auf der Kartenflaeche, davor die eine voll gesaettigte Scheibe im
+ * Modulton. Ein getoentes Kopfband kann im Dark keine Farbe tragen:
+ * dark-chroma.mjs zerlegt eine 8-%-Mischung in Helligkeits- und
  * Buntheitsanteil, und sie hellt fast nur auf (Buntheit 4-8 von 24-73 des
- * Volltons; records verliert sogar Buntheit). Das Band war damit im Light ein
- * Pastellstreifen und im Dark ein Braunschleier - der Betreiber-Befund
- * „klobige eingefaerbte Zeile" traf beide.
- *
- * DER ABSENDER IST JETZT DAS VOLLTON-SIEGEL (.module-seal--sm, dashboard.js):
- * Titelzeile direkt auf der Kartenflaeche, davor die eine voll gesaettigte
- * Scheibe im Modulton - Apples Settings-Idiom, und zugleich die Antwort der
- * Chroma-Messung: echte Farbe kommt aus Volltonelementen, nicht aus
- * Beimischung. Der Kopf braucht damit weder eigene Regel noch eigenen Grund;
- * Polster und Hoehe kommen aus der .widget__header-Basisregel, und das Siegel
- * mischt sein Gesicht nicht mehr gegen einen Band-Grund (--seal-base entfiel
- * hier ersatzlos - der Vollton kennt gar keine Mischung).
- *
- * Etappe 2 setzte hier `module-seal--vivid`; Etappe 3 desselben Tages hat den
- * Vollton in die .module-seal-Basisregel gehoben und die Variante gestrichen,
- * die Klasse steht deshalb nirgends mehr. */
+ * Volltons). Farbe kommt deshalb aus Volltonelementen, nicht aus Beimischung.
+ * Polster und Hoehe des Kopfs kommen aus der .widget__header-Basisregel. */
 
 /* `min-width: 0` GEHOERT DER NACHGIEBIGEN SEITE, UND DAS IST NUR DER TITEL.
  *
- * Der Link stand hier mit und hat die Regel gegen sich selbst gedreht: er traegt
- * `flex-shrink: 0` (unten), gibt also gar nicht nach - `min-width: 0` war fuer
- * ihn von Anfang an wirkungslos. Wirkung bekam es erst, als der Link seine
- * Zielbreite BRAUCHTE: `min-width: var(--target-lg)` in der Basisregel verlor
- * gegen dieses spezifischere `0`, und die kurzen „Alle"-Links blieben bei
- * gemessenen 42,2px - unter der Zielgroesse, die die eine Achse tragen soll. */
+ * Der Link gibt nicht nach (`flex-shrink: 0`, unten) und braucht seine
+ * Zielbreite: `min-width: var(--target-lg)` aus der Basisregel verloere gegen
+ * ein `0` an dieser Stelle, und die kurzen „Alle"-Links fielen auf gemessene
+ * 42,2px - unter die Zielgroesse, die die eine Achse tragen soll. */
 .dashboard .widget__title {
   min-width: 0;
 }
@@ -166,12 +155,6 @@
   }
 }
 
-/* Hier stand der zweite, spezifischere Verlauf des Wetter-Widgets
- * (`.dashboard .weather-widget`, 0-2-0 - dieselbe Spezifitätsfalle wie in
- * glass.css, siehe Handoff §6). Mit ihm sind die aufgesetzten Glyph-
- * Schlagschatten und der Glas-Refresh-Knopf entfallen: auf einer opaken Karte
- * braucht ein Icon keinen Schatten, um zu sitzen. Die Basisregel oben trägt
- * das Widget jetzt allein. */
 /* Geburtstage: der Avatar ist die Fuehrung. EIN KONTAKT OHNE HAUSHALTS-
  * VERKNUEPFUNG HAT KEINE IDENTITAETSFARBE, und genau das soll die Scheibe
  * sagen. v2.19 hat das schon so begruendet („contacts without a link keep the
@@ -307,10 +290,9 @@
   /* Kein Ueberlapp mehr: in den „Heute dran"-Zeilen steht jeder Avatar allein
    * neben seinem Namen und darf nicht schrumpfen. */
   flex: 0 0 auto;
-  /* Keine Textfarbe hier: `renderFamilyWidget` (dashboard.js) setzt sie inline
+  /* Keine Textfarbe hier: `renderFamilyWidget` (tiles/family.ts) setzt sie inline
    * aus `getReadableTextColor(avatar_color)` - je nach Avatarfarbe hell ODER
-   * dunkel. Das `color: white`, das hier stand, war seitdem wirkungslos und
-   * versprach das Gegenteil der Regel, die tatsächlich greift. */
+   * dunkel. Ein `color` an dieser Stelle waere wirkungslos. */
   font-weight: var(--font-weight-bold);
   font-size: var(--text-xs);
   border: 2px solid var(--color-surface);
@@ -438,13 +420,12 @@
     max-inline-size: 100%;
   }
 
-  /* DER TERMIN NIMMT DIE VOLLE BREITE (DW-P2-10). Hier stand
-   * `max-inline-size: 60%` am Termin - 60 % eines Koerpers, der selbst nur so
-   * breit wie sein Inhalt ist: gemessen 390px stand "20:00 Filmabend" auf 82px
-   * gekuerzt neben "Alle", in einer 332px-Zeile. Jetzt kuerzt zuerst die
-   * Namensliste (R21 S7: "... und Linda Joh" schob den Termin hinaus) - sie
-   * schrumpft hundertfach schneller -, der Termin erst, wenn auch sie am Ende
-   * ist. Er ist die Nachricht, die Namen sind ihr Absender. */
+  /* DER TERMIN NIMMT DIE VOLLE BREITE (DW-P2-10). Zuerst kuerzt die Namensliste
+   * (R21 S7: "... und Linda Joh" schob den Termin hinaus) - sie schrumpft
+   * hundertfach schneller -, der Termin erst, wenn auch sie am Ende ist. Er ist
+   * die Nachricht, die Namen sind ihr Absender. Keine Prozentbreite am Termin:
+   * sie rechnet am Koerper, der selbst nur so breit wie sein Inhalt ist - 60 %
+   * kuerzten "20:00 Filmabend" bei 390px auf 82px, in einer 332px-Zeile. */
   .family-member--shared .family-member__status {
     flex: 0 1 auto;
     min-inline-size: 0;
@@ -669,6 +650,13 @@
   color: var(--module-budget);
   font-size: var(--type-card-title);
   font-weight: var(--font-weight-semibold);
+}
+
+/* What the totals convert or leave out (#3785). */
+.budget-widget__conversion {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
 }
 
 /* Sparziel-Fortschritt im Budget-Widget (#468) */

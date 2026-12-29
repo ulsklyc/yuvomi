@@ -146,6 +146,7 @@ export interface InventoryModuleState {
   _container: HTMLElement | null;
   _search: PageSearch | null;
   _householdCurrency: string;
+  _budgetMonthStart: number;
   _md: MasterDetail | null;
   _userId: number | null;
 }

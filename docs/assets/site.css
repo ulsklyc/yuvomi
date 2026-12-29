@@ -635,7 +635,7 @@ html:not(.js) .nav-lang:has(> button), html:not(.js) .nav-theme { display: none;
   .topbar .nav-logo { font-size: 0; gap: 0; margin-right: 8px; min-width: 44px; }
   .nav-lang > .nav-btn { padding: 0 8px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .nav-controls { gap: 6px; }
   .nav-install { padding: 0; }
   .nav-install-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

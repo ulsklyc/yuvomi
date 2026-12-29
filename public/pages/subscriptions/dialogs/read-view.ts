@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { subsHooks } from '../state.ts';
 import { money, rowCategoryLabel, rowPaymentMethodLabel } from '../common.ts';
 import { cycleLabel, dueLabel, endInfoLabel, isCompleted, statusMeta } from '../dates.ts';
@@ -18,7 +18,7 @@ import type { Subscription } from '../types.ts';
  * Zahlungsart, Erinnerung und Betrag; nur der Dialog kannte bisher Kategorie
  * (wo eine Beschreibung sie auf der Karte verdraengt), das Konto, unter dem
  * das Abo laeuft, und die Notizen. Die Markenfarbe traegt der Farbstreifen.
- * Leere Zeilen faellt `detailRowEl` selbst weg - die Antwort folgt dem Datensatz.
+ * Leere Zeilen faellt `rowMarkup` selbst weg - die Antwort folgt dem Datensatz.
  */
 export function subscriptionReadSections(subscription: Subscription) {
   const converted = subscription.monthly_base === null
@@ -35,6 +35,8 @@ export function subscriptionReadSections(subscription: Subscription) {
       // Abgeschlossen: keine naechste Zahlung (#2009, wie die Karte).
       value: subscription.next_payment_date && !isCompleted(subscription)
         ? `${dateText(subscription.next_payment_date, { weekday: true })} · ${dueLabel(subscription)}` : '' },
+    { icon: 'refresh-cw', label: t('subscriptions.renewalDetails'),
+      value: subscription.auto_renew && !isCompleted(subscription) ? t('subscriptions.autoRenewLabel') : '' },
     // Abgeschlossen: keine Erinnerung (#2011) - syncReminder hat sie entfernt.
     { icon: subscription.reminder_enabled === false ? 'bell-off' : 'bell', label: t('subscriptions.reminderDaysLabel'),
       value: isCompleted(subscription) ? '' : subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days }) },
@@ -43,10 +45,13 @@ export function subscriptionReadSections(subscription: Subscription) {
     { icon: 'wallet-cards', label: t('subscriptions.paymentMethodLabel'),
       value: subscription.payment_method_id ? rowPaymentMethodLabel(subscription) : '' },
     { icon: 'wallet', label: t('budget.accountLabel'),
-      value: subscription.account_id == null ? ''
+      value: subscription.account_id == null || subscription.book_expense === false ? ''
         : (subscription.account_archived
           ? t('subscriptions.accountArchivedMeta', { name: subscription.account_name || '' })
           : subscription.account_name || '') },
+    // Only when it is not booked (#3788): booked is the usual case.
+    { icon: 'circle-off', label: t('subscriptions.bookExpenseLabel'),
+      value: subscription.book_expense === false ? t('subscriptions.notBooked') : '' },
     { icon: 'at-sign', label: t('subscriptions.accountUsernameLabel'), value: subscription.account_username || '' },
     { icon: 'sticky-note', label: t('subscriptions.notesLabel'), value: subscription.notes || '', multiline: true },
   ];

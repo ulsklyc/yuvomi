@@ -190,114 +190,6 @@
     min-width: var(--target-lg);
     min-height: var(--target-lg);
   }
-
-  .documents-context-menu__item {
-    min-height: var(--target-lg);
-  }
-}
-
-/* Natives Popover für Ordner- & Dokument-Aktionen: rendert im Top-Layer, daher
- * kein Clipping durch Chip-Leiste oder Sidebar. inset/margin überschreiben die
- * UA-Zentrierung, die Position setzt JS (positionContextMenu). */
-.documents-context-menu {
-  position: fixed;
-  margin: 0;
-  inset: auto;
-  z-index: var(--z-dropdown);
-  min-width: 184px;
-  flex-direction: column;
-  gap: var(--space-0h);
-  padding: var(--space-1);
-  border: 1px solid var(--color-border);
-  /* Form wie `.popover-menu` (layout.css): 18px, Zeilen konzentrisch. */
-  border-radius: var(--radius-glass-inner);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
-  /* Ein- und Ausgang wie `.popover-menu` (layout.css), hier rein in CSS: das
-   * Menue erschien und verschwand hart. `@starting-style` traegt die Einfahrt,
-   * `overlay`/`display` diskret den kuerzeren Ausgang. Rueckfall: ohne
-   * `allow-discrete` faellt die zweite Deklaration weg (harter Ausgang), ohne
-   * `@starting-style` steht es sofort - beides der Stand von vorher. */
-  opacity: 0;
-  transform: scale(0.96);
-  pointer-events: none;
-  transition:
-    opacity var(--duration-xs) var(--ease-out),
-    transform var(--duration-xs) var(--ease-out);
-  transition:
-    opacity var(--duration-xs) var(--ease-out),
-    transform var(--duration-xs) var(--ease-out),
-    overlay var(--duration-xs) allow-discrete,
-    display var(--duration-xs) allow-discrete;
-}
-
-.documents-context-menu:popover-open {
-  display: flex;
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-  transition:
-    opacity var(--duration-md) var(--ease-out),
-    transform var(--duration-md) var(--ease-out);
-}
-
-@starting-style {
-  .documents-context-menu:popover-open {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .documents-context-menu,
-  .documents-context-menu:popover-open {
-    transform: none;
-    transition: none;
-  }
-}
-
-.documents-context-menu__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--target-md);
-  padding: var(--space-2) var(--space-3);
-  border-radius: calc(var(--radius-glass-inner) - var(--space-1));
-  color: var(--color-text-primary);
-  font-size: var(--text-sm);
-  text-align: left;
-}
-
-.documents-context-menu__item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--color-text-tertiary);
-}
-
-.documents-context-menu__item:hover,
-.documents-context-menu__item:focus-visible {
-  background: var(--color-surface-2);
-}
-
-.documents-context-menu__item--danger,
-.documents-context-menu__item--danger svg {
-  color: var(--color-danger);
-}
-
-/* Auf der Tönung trägt --color-danger nur 4,45:1 - deshalb hier der Ink-Ton
- * (5,69:1), wie auf jeder anderen -light-Fläche der App. Das svg braucht den
- * eigenen Selektor, weil die Basisregel oben spezifischer ist. */
-.documents-context-menu__item--danger:hover,
-.documents-context-menu__item--danger:focus-visible {
-  background: var(--color-danger-light);
-  color: var(--color-danger-ink);
-}
-
-.documents-context-menu__item--danger:hover svg,
-.documents-context-menu__item--danger:focus-visible svg {
-  color: var(--color-danger-ink);
 }
 
 .documents-folder-item__icon {
@@ -416,8 +308,7 @@
  * „kein backdrop-filter auf Datenkarten" bleibt gewahrt — hier wird nur die
  * geteilte Karten-Vokabel genutzt, KEIN Blur. Kein backdrop-filter ergänzen. */
 /* KARTENKANON (DESIGN.md, Cards / Containers): 12px, randlos auf dem
- * Grouped-Grund, die Trennung leistet der Schatten. Hier stand eine Kante aus
- * --color-border-subtle und --radius-lg (16px, der Radius des Zeilen-Traegers). */
+ * Grouped-Grund, die Trennung leistet der Schatten. */
 .document-card {
   background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
@@ -520,6 +411,13 @@
   opacity: var(--media-sheet-opacity);
 }
 
+/* Ein wartendes Vorschaubild der Trefferliste ist unsichtbar und behaelt seine
+ * Flaeche: `loading="lazy"` misst daran, ob es in Bildnaehe ist. Mit `hidden`
+ * (display: none) laedt Chromium es nie (#4089). */
+[data-thumb-pending] {
+  visibility: hidden;
+}
+
 /* Die Rasterkarte traegt die Vorschau oben. JEDE Karte hat den Rahmen, auch
  * ohne Bild (dann mit der Kategorie-Glyphe): eine Reihe bleibt eine Reihe, und
  * ein Bild, das erst beim Scrollen ankommt, schiebt nichts mehr zur Seite.
@@ -592,8 +490,8 @@
   overflow: hidden;
 }
 
-/* Nur wenn es eine gibt, und dann eine Zeile. Der feste Mindest-Leerraum
- * (42px) fuer eine fehlende Beschreibung ist mit ihrem Ersatz entfallen. */
+/* Nur wenn es eine gibt, und dann eine Zeile; eine fehlende Beschreibung haelt
+ * keinen Platz frei. */
 .document-card__description {
   margin: var(--space-1) 0 0;
   color: var(--color-text-secondary);
@@ -811,19 +709,12 @@
     white-space: nowrap;
   }
 
-  /* DER WEG INS DOKUMENT BLEIBT. Hier stand `[data-action="view"]` mit in der
-   * Liste, und damit hatte eine Zeile unterhalb 30rem genau ein bedienbares
-   * Element: das Kebab-Menue - das Bearbeiten, Verschieben und Archivieren
-   * anbietet, aber weder Ansehen noch Herunterladen. Die Zeile selbst ist ein
-   * <article> ohne Klick-Handler und ohne tabindex. Gemessen bei 390px in der
-   * Listenansicht war das Dokument damit fuer NIEMANDEN zu oeffnen, nicht nur
-   * fuer die Tastatur (Codex-Review zu PR #754, dort als Tastaturfall gemeldet).
-   * Die Dichte holt sich die Breite aus den Statistiken und dem
-   * Herunterladen-Link - das Herunterladen bietet der Betrachter selbst noch
-   * einmal an. Seit 2026-09-25 geht auch das Auge (Regel darunter): die Zeile
-   * oeffnet den Betrachter per Klick, und das Kebab-Menue fuehrt "Ansehen",
-   * sobald die Leiste es nicht zeigt - der Weg ins Dokument bleibt fuer Maus,
-   * Touch und Tastatur. */
+  /* DER WEG INS DOKUMENT BLEIBT. Die Dichte holt sich die Breite aus den
+   * Statistiken und dem Herunterladen-Link - das Herunterladen bietet der
+   * Betrachter selbst noch einmal an. Auch das Auge darf weichen (Regel
+   * darunter), weil die Zeile den Betrachter per Klick oeffnet und das
+   * Kebab-Menue "Ansehen" fuehrt, sobald die Leiste es nicht zeigt: der Weg
+   * bleibt fuer Maus, Touch und Tastatur (PR #754). */
   .document-row__actions a[download] {
     display: none;
   }
@@ -1127,17 +1018,12 @@
 
   /* AUFKLAPPEN STATT WISCHEN.
    *
-   * Hier stand `flex-direction: row; overflow-x: auto` mit `min-width: 160px`
-   * je Eintrag. Gemessen: clientWidth 356 gegen scrollWidth 1488 bei 390px -
-   * ZWEI von neun Ordnern sichtbar, bei 320px einer - und der Streifen lag
-   * direkt unter `.documents-filters`, das schon seitlich scrollt. Zwei
-   * verschiedene Dinge mit derselben Geste uebereinander, und der Ordnername
-   * hatte in der 160px-Kachel 53px, wovon "Versicherungen" 6 von 14 Zeichen
-   * zeigte (Critique 2026-08-13, P1).
-   *
-   * Zugeklappt ist die Auswahl EINE Zeile, die zugleich sagt, wo man steht -
-   * weniger Chrome als der Streifen. Aufgeklappt sind es neun ganze Zeilen in
-   * der geteilten Grammatik, die keinen Namen kappen. */
+   * Zugeklappt ist die Auswahl EINE Zeile, die zugleich sagt, wo man steht.
+   * Aufgeklappt sind es ganze Zeilen in der geteilten Grammatik, die keinen
+   * Namen kappen. Ein seitlich scrollender Streifen zeigte bei 390px zwei von
+   * neun Ordnern und laege direkt unter `.documents-filters`, das schon
+   * seitlich scrollt: zwei verschiedene Dinge mit derselben Geste uebereinander
+   * (Critique 2026-08-13, P1). */
   .documents-folder-browser__head {
     padding-inline-start: 0;
     /* Aufgeklappt traegt der Kopf nur noch „Ordner anlegen" (der Titel ist
@@ -1212,18 +1098,12 @@
   /* Chip-Höhe kommt aus .filter-chip--sm (an `hover: none` gekoppelt, nicht an
    * der Breite) — deckt damit auch Tablets zwischen 768 und 1023px ab. */
 
-  /* EINE Bedienzeile - und seit der Critique 2026-09-25 scrollt nicht mehr
-   * SIE, sondern nur ihre Chip-Spur.
-   *
-   * Bis dahin stand hier `overflow-x: auto` auf der ganzen Zeile (2026-08-10):
-   * Status, Chips, Sortierung und Auswahl in einem Streifen, gemessen 1267px
-   * Inhalt auf 375px, die Werkzeuge bei x=1020 und x=1203. Die Zeile blieb
-   * einzeilig (Chrome-Regel, DESIGN.md: Kopf plus EINE Bedienzeile), aber was
-   * am Ende lag, war nur per Wischen ins Ungewisse erreichbar. Jetzt stehen die
-   * Werkzeuge im Kopf-Menue, das Segment steht fest, und der Rest der Breite
-   * gehoert der Chip-Spur mit ihrem Fade. Mobil faellt nur die Naht zwischen
-   * Segment und Spur schmaler aus, und das Segment rueckt enger zusammen,
-   * damit neben "Archiviert" noch ein Chip ins Bild passt. */
+  /* EINE Bedienzeile (Chrome-Regel, DESIGN.md: Kopf plus EINE Bedienzeile), und
+   * es scrollt nicht SIE, sondern nur ihre Chip-Spur: die Werkzeuge stehen im
+   * Kopf-Menue, das Segment steht fest, und der Rest der Breite gehoert der
+   * Chip-Spur mit ihrem Fade. Mobil faellt nur die Naht zwischen Segment und
+   * Spur schmaler aus, und das Segment rueckt enger zusammen, damit neben
+   * "Archiviert" noch ein Chip ins Bild passt. */
   .documents-filters {
     gap: var(--space-2);
   }
