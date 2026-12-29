@@ -3922,6 +3922,8 @@
         "backupUploadFailedPushBody": "Cadangan ada di server, tetapi penyalinannya ke WebDAV gagal. Buka {{path}} untuk melihat alasannya.",
         "backupSchedulerFailedPushTitle": "Pencadangan gagal",
         "backupSchedulerFailedPushBody": "Pencadangan otomatis tidak berjalan. Buka {{path}} untuk melihat alasannya.",
+        "calendarReauthPushTitle": "Kalender perlu dihubungkan ulang",
+        "calendarReauthPushBody": "{{provider}} tidak lagi menerima proses masuk yang tersimpan, sehingga sinkronisasi kalender dijeda. Hubungkan ulang di {{path}}.",
         "twoFactorAlreadyEnabled": "Autentikasi dua faktor sudah aktif. Muat ulang halaman untuk melihat status terkini.",
         "twoFactorSetupExpired": "Penyiapan sudah kedaluwarsa. Batalkan dan mulai lagi.",
         "oidcLinkErrorNotConfigured": "SSO tidak lagi disiapkan di server ini.",
