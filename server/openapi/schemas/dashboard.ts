@@ -118,6 +118,7 @@ export const dashboardSchemas = {
       recipe_url: { type: ['string', 'null'] },
       recipe_id: { type: ['integer', 'null'] },
       recurrence_template_id: { type: ['integer', 'null'] },
+      recurrence_date: { type: ['string', 'null'], format: 'date', description: 'The day the weekly series planned this meal for; it stays when the meal is moved.' },
       cook_user_id: { type: ['integer', 'null'] },
       cook_name: { type: ['string', 'null'] },
       cook_color: { type: ['string', 'null'] },
