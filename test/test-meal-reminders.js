@@ -1,7 +1,7 @@
 /**
  * Test: planned-meal reminders (#1702)
  * Covers:
- *   1. Migration 0301: foreignKeysOff rebuild preserves existing reminders and
+ *   1. Migration 0334: foreignKeysOff rebuild preserves existing reminders and
  *      notification_deliveries, adds nullable `note`, widens entity_type CHECK
  *      to include 'meal', and installs trg_reminders_meals_ad.
  *   2. API lifecycle (POST/GET/PUT/DELETE/pending/upcoming/dismiss) with
@@ -37,7 +37,7 @@ const { ORIGIN_MODULE } = await import('../server/services/reminder-origins.js')
 const { processDueNotifications } = await import('../server/services/notifications.js');
 const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
 
-const V301 = MIGRATIONS.find((m) => m.version === 301);
+const V334 = MIGRATIONS.find((m) => m.version === 334);
 
 function buildDb() {
   const database = new Database(':memory:');
@@ -55,14 +55,14 @@ function buildDb() {
   return database;
 }
 
-function buildPreV301Db() {
+function buildPreV334Db() {
   const database = new Database(':memory:');
   database.pragma('foreign_keys = ON');
   database.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY, description TEXT NOT NULL,
     applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`);
   for (const m of MIGRATIONS) {
-    if (m.version >= 301) break;
+    if (m.version >= 334) break;
     if (m.foreignKeysOff) database.pragma('foreign_keys = OFF');
     if (typeof m.up === 'function') m.up(database); else database.exec(m.up);
     if (typeof m.afterUp === 'function') m.afterUp(database);
@@ -162,7 +162,7 @@ function makeMeal(database, owner, overrides = {}) {
 }
 
 // --------------------------------------------------------------------------
-// 1. Metadata & Migration 0301
+// 1. Metadata & Migration 0334
 // --------------------------------------------------------------------------
 
 test('VALID_ENTITY_TYPES, SETTABLE_ENTITY_TYPES and ORIGIN_MODULE register meal', () => {
@@ -171,10 +171,10 @@ test('VALID_ENTITY_TYPES, SETTABLE_ENTITY_TYPES and ORIGIN_MODULE register meal'
   assert.equal(ORIGIN_MODULE.meal, 'meals');
 });
 
-test('v301 keeps every reminder, delivery, index and trigger of an existing database and adds the meal ones', () => {
-  assert.ok(V301);
-  assert.equal(V301.foreignKeysOff, true);
-  const database = buildPreV301Db();
+test('v334 keeps every reminder, delivery, index and trigger of an existing database and adds the meal ones', () => {
+  assert.ok(V334);
+  assert.equal(V334.foreignKeysOff, true);
+  const database = buildPreV334Db();
   const user = makeUser(database);
   const other = makeUser(database);
   const taskId = Number(database.prepare(
@@ -213,7 +213,7 @@ test('v301 keeps every reminder, delivery, index and trigger of an existing data
   assert.equal(before.deliveries.length, types.length);
 
   database.pragma('foreign_keys = OFF');
-  database.exec(V301.up);
+  database.exec(V334.up);
   database.pragma('foreign_keys = ON');
 
   assert.deepEqual(rows(), before.rows);
@@ -438,7 +438,7 @@ test('meals module switch and permission enforcement gate meal reminders without
     });
     assert.equal(sent.length, 0);
 
-    // Re-enabling meals lets the same reminder deliver with title, note, and deep-link URL
+    // Re-enabling meals lets the same reminder deliver with title and deep-link URL
     setDisabled(database, []);
     await processDueNotifications(database, {
       now: new Date('2026-12-24T12:00:00Z'),
@@ -447,8 +447,39 @@ test('meals module switch and permission enforcement gate meal reminders without
       pushService,
     });
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].body, 'Slow-cooker chili - Start crockpot at 11:30');
+    assert.equal(sent[0].body, 'Slow-cooker chili', 'the household channel gets the meal, not the note');
     assert.equal(sent[0].url, `/meals?open=${mealId}&date=2026-12-24`);
+  });
+});
+
+test('the note of a meal reminder reaches only its owner: push and own channel, never a household channel', async () => {
+  const database = buildDb();
+  _setTestDatabase(database);
+  setDisabled(database, []);
+  const alice = makeUser(database, 'Alice');
+  const mealId = makeMeal(database, alice, { title: 'Lentil soup' });
+  database.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, note)
+    VALUES ('meal', ?, '2026-12-24T09:00:00', ?, 'Thaw the beef')
+  `).run(mealId, alice);
+  database.prepare(`
+    INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.test/a', 'k', 'a')
+  `).run(alice);
+  const store = createNotificationChannelStore({ db: database });
+  const channel = { provider: 'ntfy', enabled: true, config: { baseUrl: 'https://ntfy.test', topic: 'x' }, secrets: {} };
+  store.createChannel({ ...channel, name: 'household' });
+  store.createChannel({ ...channel, name: 'own', scope: 'user', userId: alice });
+
+  /** @type {Record<string, string>} */
+  const heard = {};
+  await processDueNotifications(database, {
+    now: new Date('2026-12-24T12:00:00Z'),
+    channelStore: store,
+    providers: /** @type {any} */ ({ ntfy: { id: 'ntfy', async send(/** @type {any} */ { channel: to, payload }) { heard[to.name] = payload.body; return { ok: true, status: 200 }; } } }),
+    pushService: /** @type {any} */ ({ async sendPushToUser(/** @type {any} */ _db, /** @type {number} */ _user, /** @type {any} */ payload) { heard.push = payload.body; return 1; } }),
+  });
+  assert.deepEqual(heard, {
+    household: 'Lentil soup', own: 'Lentil soup - Thaw the beef', push: 'Lentil soup - Thaw the beef',
   });
 });
 
@@ -529,6 +560,30 @@ test('moving a meal moves every member\'s reminder by the same days at the same 
     database.prepare(`UPDATE reminders SET pushed_at = '2099-01-01T00:00:00Z', dismissed = 1`).run();
     await call('PUT', `/api/v1/meals/${mealId}`, { body: { date: '2001-04-04' } });
     assert.ok(rows().every((/** @type {any} */ r) => r.remind_at.startsWith('2001-') && r.dismissed === 1 && r.pushed_at));
+  });
+});
+
+test('one save of a meal keeps its new time and duration and moves the reminder with the day', async () => {
+  const database = buildDb();
+  await withServer(database, async (call) => {
+    const alice = makeUser(database, 'Alice');
+    const mealId = makeMeal(database, alice, { date: '2099-12-24' });
+    database.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, note)
+      VALUES ('meal', ?, '2099-12-23T17:00:00', ?, 'Thaw the beef')`).run(mealId, alice);
+    const reminder = () => database.prepare(`SELECT remind_at, note FROM reminders WHERE entity_type = 'meal' AND entity_id = ?`).all(mealId);
+    const saved = await call('PUT', `/api/v1/meals/${mealId}`, {
+      userId: alice, body: { date: '2099-12-26', start_time: '19:15', duration_minutes: 50 },
+    });
+    assert.equal(saved.status, 200);
+    const row = database.prepare('SELECT date, start_time, duration_minutes FROM meals WHERE id = ?').get(mealId);
+    assert.deepEqual({ ...row }, { date: '2099-12-26', start_time: '19:15', duration_minutes: 50 });
+    assert.deepEqual(reminder().map((/** @type {any} */ r) => ({ ...r })), [{ remind_at: '2099-12-25T17:00:00', note: 'Thaw the beef' }]);
+
+    // A save of the time alone leaves the day, and with it the reminder, where they are.
+    await call('PUT', `/api/v1/meals/${mealId}`, { userId: alice, body: { start_time: '20:00' } });
+    const later = database.prepare('SELECT date, start_time, duration_minutes FROM meals WHERE id = ?').get(mealId);
+    assert.deepEqual({ ...later }, { date: '2099-12-26', start_time: '20:00', duration_minutes: 50 });
+    assert.equal(reminder()[0].remind_at, '2099-12-25T17:00:00');
   });
 });
 

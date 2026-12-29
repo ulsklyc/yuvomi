@@ -851,6 +851,11 @@ export async function processDueNotifications(activeDb, {
 
   for (const reminder of due) {
     const payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat);
+    // The note of a meal reminder is its owner's text (#1702). A household channel
+    // may name the meal, which everybody sees, and leaves the note out.
+    const householdPayload = reminder.note
+      ? prepareReminderPayload(activeDb, { ...reminder, note: null }, locale, dateFormat)
+      : payload;
     const targets = planReminderTargets(activeDb, store, reminder);
 
     // Ziele, die beim Senden nicht mehr zaehlen (#2942): der Vermerk `pushed_at`
@@ -898,7 +903,7 @@ export async function processDueNotifications(activeDb, {
             counters.skipped += 1;
           }
         } else {
-          await sendToChannel({ db: activeDb, channel: target.channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: activeDb, channel: target.channel, payload: target.channel.scope === 'user' ? payload : householdPayload, fetchImpl, providers });
           markSent(activeDb, delivery.id, nowIso);
           counters.sent += 1;
         }
