@@ -17,6 +17,7 @@ import { readBindAddress, selfCallHost } from '../../server/utils/bind-address.j
 /** Path roots the Express server answers itself. `/sw.js` on purpose: Vite must not serve the unbuilt worker. */
 export const PROXIED_ROOTS: readonly string[] = [
   '/api', '/auth', '/sw.js', '/openapi.json', '/docs', '/modules', '/feed', '/mcp', '/manifest.webmanifest',
+  '/oauth', '/.well-known',
 ];
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
