@@ -471,13 +471,18 @@ test('der Vorschau-Speicher lebt nur im Seitenspeicher', async () => {
       signal: new AbortController().signal, fetchImpl: net.fetchImpl,
       renderers: { pdf: async () => 'data:image/jpeg;base64,AA', image: async () => 'x', dispose() {} },
     });
-    const first = store.load(localDoc());
-    await tick();
-    assert.equal(net.calls[0].init.cache, 'no-store', 'auch der HTTP-Cache des Browsers behaelt keine Kopie');
-    net.calls[0].resolve(net.ok());
-    assert.equal(await first, 'data:image/jpeg;base64,AA');
-    assert.equal(await store.load(localDoc()), 'data:image/jpeg;base64,AA');
-    assert.equal(net.calls.length, 1, 'der zweite Blick kommt aus dem Speicher der Seite');
+    const docs = [localDoc(), localDoc({ id: 2, mime_type: 'image/png' }), localDoc({ id: 3, storage_backend: 'google_drive' })];
+    for (const [i, doc] of docs.entries()) {
+      const first = store.load(doc);
+      await tick();
+      assert.equal(net.calls[i].init.cache, 'no-store', 'auch der HTTP-Cache des Browsers behaelt keine Kopie');
+      net.calls[i].resolve(net.ok());
+      const shown = await first;
+      assert.ok(shown, `Reichweite: Dokument ${doc.id} hat eine Vorschau`);
+      assert.equal(await store.load(doc), shown);
+      assert.equal(net.calls.length, i + 1, 'der zweite Blick kommt aus dem Speicher der Seite');
+    }
+    store.clear();
   });
   assert.deepEqual(touched, []);
 });

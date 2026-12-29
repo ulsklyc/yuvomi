@@ -599,11 +599,9 @@ test('btnError: entfernt btn--shaking zuerst um Animation-Restart zu erzwingen',
  * `overflow: clip` ist visuell deckungsgleich, erzeugt aber gar keine
  * Scroll-Box. Gescrollt wird strukturell nur im Body.
  *
- * Gerechnet am gezeichneten Dialog, auf jeder Breite und unter reduzierter Bewegung. */
-
-
-
-/* Zweite Runde zu #805: der erste Fix sass nur am Panel und hat den Fehler
+ * Gerechnet am gezeichneten Dialog, auf jeder Breite und unter reduzierter Bewegung.
+ *
+ * Zweite Runde zu #805: der erste Fix sass nur am Panel und hat den Fehler
  * damit bloss eine Ebene hoeher geschoben.
  *
  * Ab 768px trug .modal-panel kein position:relative - das stand allein in der
@@ -637,7 +635,6 @@ test('#805: Overlay und Tafel haben keine Scroll-Box, der Rumpf scrollt, und die
   }
 });
 
-
 // --------------------------------------------------------
 // Focus-Restore, wenn der Ausloeser ausgetauscht wurde
 // --------------------------------------------------------
@@ -649,20 +646,14 @@ test('#805: Overlay und Tafel haben keine Scroll-Box, der Rumpf scrollt, und die
  * war der Befund: `.focus()` auf einem abgehaengten Knoten ist ein No-op, ohne
  * Fehler und ohne Spur. Die Sonden messen deshalb das ERGEBNIS.
  *
- * Gemessen wird `rememberFocus()` + `focusRestoreTarget()` und nicht der volle
- * Weg oeffnen-austauschen-schliessen: der braeuchte ein echtes DOM samt
- * HTML-Parser fuer `insertAdjacentHTML`. Die Entscheidung liegt vollstaendig in
- * diesen beiden Funktionen; dass `_doClose` sie benutzt und danach nachfasst,
- * messen die Faelle ueber `mitSeite()` am echten Dialog auf der Buehne.
+ * Die Entscheidung liegt in `rememberFocus()` + `focusRestoreTarget()` und wird
+ * dort einzeln gemessen. Den vollen Weg (oeffnen, Seite neu bauen, schliessen,
+ * nachfassen) gehen die Faelle ueber `mitSeite()` am echten Dialog auf der Buehne.
  *
  * Die Mechanik des Nachfassens ist ausserhalb dieser Suite im Browser gemessen
  * worden (Chrome 152, Puppeteer gegen eine statische Nachbau-Seite): ohne sie
  * landet der Fokus nach `closeModal(); renderGrid();` auf BODY, mit ihr auf dem
  * neu gebauten Knoten.
- *
- * ZWEI GEGENPROBEN, beide durch TOT STELLEN statt Loeschen - ein entfernter
- * Codeblock haette nur einen ReferenceError geworfen und nichts bewiesen. Die
- * Zahlen stehen bei den jeweiligen Sonden.
  */
 
 /**
@@ -909,21 +900,25 @@ test('rendert die Seite erst nach dem Schliessen, fasst das naechste Bild nach',
   assert.equal(fokus(), 'Zeile 2');
 }));
 
-test('das Nachfassen laesst eine Wahl der Seite und einen inzwischen offenen Dialog in Ruhe', async () => {
+test('das Nachfassen laesst eine Wahl der Seite und einen inzwischen offenen Dialog in Ruhe, im naechsten Bild wie per refocusAfterRender', async () => {
   await mitSeite(async ({ fokus, $, zeichne, frame, schliesse }) => {
     await schliesse();
     zeichne('1', '2');
     $('#fremd').focus();
-    frame();
-    assert.equal(fokus(), 'fremd', 'hat die Seite selbst fokussiert, ist ihre Wahl die bessere');
+    for (const [wie, fasse] of /** @type {[string, () => void][]} */ ([['Bild', frame], ['refocusAfterRender', refocusAfterRender]])) {
+      fasse();
+      assert.equal(fokus(), 'fremd', `${wie}: hat die Seite selbst fokussiert, ist ihre Wahl die bessere`);
+    }
   });
   await mitSeite(async ({ fokus, zeichne, frame, schliesse }) => {
     await schliesse();
     zeichne('1', '2');
     modalInternals.adoptOverlayForTest({ querySelector: () => null, querySelectorAll: () => [] });
     try {
-      frame();
-      assert.equal(fokus(), 'BODY', 'der Fokus gehoert dem Dialog, der in derselben Geste aufging');
+      for (const [wie, fasse] of /** @type {[string, () => void][]} */ ([['Bild', frame], ['refocusAfterRender', refocusAfterRender]])) {
+        fasse();
+        assert.equal(fokus(), 'BODY', `${wie}: der Fokus gehoert dem Dialog, der in derselben Geste aufging`);
+      }
     } finally { modalInternals.releaseOverlayForTest(); }
   });
 });
@@ -1450,7 +1445,6 @@ test('Sheet-Griff: 36x5 in der Kopfzone, an Dialog und Mehr-Blatt gleich, hell d
     assert.deepEqual([mass(tafel, 'padding-top', ''), mass(kopf, 'padding-top', '')], [0, 12]);
   });
 });
-
 
 /* DER ERSTFOKUS NIMMT KEINEN SPAETER GESETZTEN FOKUS WEG (#1156).
  *
@@ -2173,7 +2167,6 @@ test('#1976: ein Formular ohne id bekommt eine, und die Knoepfe zeigen auf genau
   assert.match(id ?? '', /^modal-form-\d+$/);
   for (const b of buttons) assert.equal(b.getAttribute('form'), id);
 });
-
 
 // ── Alle Feldfehler auf einmal (Critique R19, 2026-10-16) ───────────────────
 //
