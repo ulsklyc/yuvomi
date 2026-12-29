@@ -82,6 +82,7 @@
   "test-documents-dialogs.js": {"class":"V","sBlocks":0,"targets":["public/styles/documents.css","public/styles/reset.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-documents-list.js": {"class":"V","sBlocks":0,"targets":["public/styles/documents.css","public/styles/layout.css","public/styles/list-row.css","public/styles/panel.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-documents-ux.js": {"class":"V","sBlocks":0,"targets":["public/styles/"],"fate":"stays:cascade"},
+  "test-drawn-contrast-gaps.js": {"class":"V","sBlocks":0,"targets":["public/styles/health.css","public/styles/layout.css","public/styles/reminders.css","public/styles/tasks.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-drawn-contrast-states.js": {"class":"V","sBlocks":0,"targets":["public/styles/layout.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-drawn-contrast.js": {"class":"V","sBlocks":0,"targets":["public/styles/layout.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-drawn-edges.js": {"class":"V","sBlocks":0,"targets":["public/styles/layout.css","public/styles/tokens.css"],"fate":"stays:cascade"},
