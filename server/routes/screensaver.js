@@ -42,15 +42,29 @@ function immichUrl(baseUrl, path) {
 // #2968: /search/random only ever returns assets OWNED by the API key's own
 // user, even with albumIds set (immich-app/immich#30585) - a shared family
 // album where everyone adds their own photos then only shows the owner's.
-// GET /albums/:id used to return every participant's assets, the way
-// Immich's own UI renders the album, but Immich v3.0.0 dropped `assets` from
-// that response (only `assetCount` is left; confirmed on v4.0.1). The
-// timeline - GET /timeline/buckets then GET /timeline/bucket, both with
-// albumId and no userId - still checks album access instead of filtering by
-// owner, on an API key that only has the asset.read scope it already needs
-// for /photos/:id. Its bucket answers are parallel arrays, one entry per
-// asset at the same index in each; only `id` and `isImage` are read here, so
-// an album photo carries no date or place the way a library one does.
+// GET /albums/:id lost its `assets` in Immich v3.0.0. The timeline - GET
+// /timeline/buckets, one entry per month with its number of assets, then GET
+// /timeline/bucket for one month - checks access to the album instead of the
+// owner, and asks the key for nothing beyond the asset.read it already needs.
+
+/** Photos handed out per start of the screensaver. */
+const PHOTOS_PER_START = 30;
+/** Months read per start: an album of many years would otherwise cost one request for each. */
+const MAX_ALBUM_BUCKETS = 10;
+/** One month's answer: about 260 bytes per photo, so some 60,000 photos in a single month. */
+const MAX_BUCKET_BYTES = 16 * 1024 * 1024;
+
+/** @typedef {{ id: string, takenAt: string | null, city: string | null, country: string | null }} Photo */
+
+/** Immich answered, but not with what was asked for. */
+class ImmichStatusError extends Error {
+  /** @param {number} status */
+  constructor(status) {
+    super(`Immich returned ${status}`);
+    this.status = status;
+  }
+}
+
 /** @template T @param {T[]} array @returns {T[]} */
 function shuffled(array) {
   const copy = array.slice();
@@ -62,35 +76,96 @@ function shuffled(array) {
 }
 
 /**
- * GET /timeline/buckets?albumId=..., the response as immichFetch() gives it.
  * @param {ReturnType<typeof config>} cfg
+ * @param {string} path
  */
-function fetchTimelineBuckets(cfg) {
-  return immichFetch(immichUrl(cfg.baseUrl, `/timeline/buckets?albumId=${cfg.albumId}`), { headers: { 'x-api-key': cfg.apiKey } });
+async function albumJson(cfg, path) {
+  const response = await immichFetch(immichUrl(cfg.baseUrl, path), {
+    headers: { 'x-api-key': cfg.apiKey }, maxBytes: MAX_BUCKET_BYTES,
+  });
+  if (!response.ok) throw new ImmichStatusError(response.status);
+  return response.json();
 }
 
 /**
- * GET /timeline/bucket for one bucket GET /timeline/buckets named, as immichFetch() gives it.
+ * The months of the album that hold anything, newest first.
+ * @param {ReturnType<typeof config>} cfg
+ * @returns {Promise<{ timeBucket: string, count: number }[]>}
+ */
+async function albumBuckets(cfg) {
+  const buckets = await albumJson(cfg, `/timeline/buckets?albumId=${cfg.albumId}`);
+  return (Array.isArray(buckets) ? buckets : [])
+    .filter((bucket) => typeof bucket?.timeBucket === 'string' && Number(bucket.count) > 0)
+    .map((bucket) => ({ timeBucket: bucket.timeBucket, count: Number(bucket.count) }));
+}
+
+/**
+ * The clock time where the photo was taken, written like the `localDateTime`
+ * /search/random answers with: the timeline gives UTC and the offset in hours.
+ * @param {unknown} utc
+ * @param {unknown} offsetHours
+ */
+function localTakenAt(utc, offsetHours) {
+  if (typeof utc !== 'string') return null;
+  const time = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(utc) ? utc : `${utc.replace(' ', 'T')}Z`);
+  const local = new Date(time + (Number(offsetHours) || 0) * 3_600_000);
+  return Number.isNaN(local.getTime()) ? null : local.toISOString();
+}
+
+/**
+ * The photos of one month, without videos. The answer is parallel arrays, one
+ * place per asset. Immich leaves `city` and `country` out where metadata is hidden.
  * @param {ReturnType<typeof config>} cfg
  * @param {string} timeBucket
+ * @returns {Promise<Photo[]>}
  */
-function fetchTimelineBucket(cfg, timeBucket) {
-  return immichFetch(
-    immichUrl(cfg.baseUrl, `/timeline/bucket?albumId=${cfg.albumId}&timeBucket=${encodeURIComponent(timeBucket)}`),
-    { headers: { 'x-api-key': cfg.apiKey } },
-  );
+async function bucketPhotos(cfg, timeBucket) {
+  const page = await albumJson(cfg, `/timeline/bucket?albumId=${cfg.albumId}&timeBucket=${encodeURIComponent(timeBucket)}`);
+  const photos = /** @type {Photo[]} */ ([]);
+  (Array.isArray(page?.id) ? page.id : []).forEach((/** @type {unknown} */ id, /** @type {number} */ i) => {
+    if (page.isImage?.[i] !== true || typeof id !== 'string' || !UUID_RE.test(id)) return;
+    photos.push({
+      id,
+      takenAt: localTakenAt(page.fileCreatedAt?.[i], page.localOffsetHours?.[i]),
+      city: page.city?.[i] || null,
+      country: page.country?.[i] || null,
+    });
+  });
+  return photos;
 }
 
 /**
- * The IMAGE asset ids of an already-fetched, ok bucket response.
- * @param {Awaited<ReturnType<typeof immichFetch>>} response
- * @returns {string[]}
+ * A random selection from the whole album, old photos included. Up to
+ * MAX_ALBUM_BUCKETS months are all read and every photo has the same chance.
+ * With more months that many are drawn, a month with more photos more often,
+ * and each gives the same share, so no photo is out of reach.
+ * @param {ReturnType<typeof config>} cfg
+ * @returns {Promise<Photo[]>}
  */
-function bucketImageIds(response) {
-  const page = response.json();
-  const ids = Array.isArray(page?.id) ? page.id : [];
-  const isImage = Array.isArray(page?.isImage) ? page.isImage : [];
-  return ids.filter((/** @type {unknown} */ _id, /** @type {number} */ i) => isImage[i] === true);
+async function albumPhotos(cfg) {
+  const buckets = await albumBuckets(cfg);
+  const drawn = buckets
+    .map((bucket) => ({ ...bucket, rank: -Math.log(1 - Math.random()) / bucket.count }))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, MAX_ALBUM_BUCKETS);
+  const share = drawn.length < buckets.length ? Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS) : Infinity;
+  let picked = /** @type {Photo[]} */ ([]);
+  // What a month has beyond its share, for the months that hold fewer photos or only videos.
+  let spare = /** @type {Photo[]} */ ([]);
+  let failure = null;
+  // One after the other: at most one month is in memory as text.
+  for (const { timeBucket } of drawn) {
+    try {
+      const photos = shuffled(await bucketPhotos(cfg, timeBucket));
+      picked = picked.concat(photos.slice(0, share));
+      if (share !== Infinity) spare = spare.concat(photos.slice(share, PHOTOS_PER_START));
+    } catch (error) {
+      if (!(error instanceof AnswerTooLargeError)) throw error;
+      failure = error;
+    }
+  }
+  if (failure && !picked.length) throw failure;
+  return [...shuffled(picked), ...shuffled(spare)].slice(0, PHOTOS_PER_START);
 }
 
 // Immich usually runs next to Yuvomi, so the home network is open by default.
@@ -110,11 +185,31 @@ function staysOnServer(from, to) {
     && from.protocol === 'http:' && to.protocol === 'https:' && !from.port && !to.port;
 }
 
+/** An answer longer than its caller reads. */
+class AnswerTooLargeError extends Error {}
+
+/**
+ * @param {import('node:stream').Readable} body
+ * @param {number} maxBytes
+ */
+async function readAtMost(body, maxBytes) {
+  const chunks = [];
+  let size = 0;
+  // Leaving the loop by the throw destroys the stream, and the connection with it.
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > maxBytes) throw new AnswerTooLargeError(`Immich answered with more than ${maxBytes} bytes`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * @param {string} url
- * @param {{ method?: string, headers?: Record<string, string>, body?: string }} [options]
+ * @param {{ method?: string, headers?: Record<string, string>, body?: string, maxBytes?: number }} [options]
+ *   `maxBytes`: ends the request with an AnswerTooLargeError once the answer is longer
  */
-async function immichFetch(url, options = {}) {
+async function immichFetch(url, { maxBytes, ...options } = {}) {
   const response = await safeRequest(url, {
     ...options,
     // IMMICH_URL wins over the setting (config()), so where it is set it is the target.
@@ -123,7 +218,7 @@ async function immichFetch(url, options = {}) {
     idleTimeout: 12_000,
   });
   // Read at once: an unread answer keeps the socket open.
-  const bytes = await readBuffer(response.body);
+  const bytes = maxBytes ? await readAtMost(response.body, maxBytes) : await readBuffer(response.body);
   return {
     ok: response.ok,
     status: response.status,
@@ -200,24 +295,9 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
   }
   try {
     if (cfg.albumId) {
-      const bucketsResponse = await fetchTimelineBuckets(cfg);
-      if (bucketsResponse.status === 401 || bucketsResponse.status === 403) {
-        return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
-      }
-      if (!bucketsResponse.ok) {
-        return res.status(502).json({
-          error: `Immich returned ${bucketsResponse.status}.`,
-          code: 502,
-          reason: 'immich_http_status',
-          params: { status: bucketsResponse.status },
-        });
-      }
-      const buckets = bucketsResponse.json();
-      const first = Array.isArray(buckets) ? buckets[0] : undefined;
-      // One bucket answers whether Immich can read the album at all, the way
-      // the library path's own size:1 only checks for one photo, not a count
-      // of the whole library.
-      const photoCount = first ? bucketImageIds(await fetchTimelineBucket(cfg, first.timeBucket)).length : 0;
+      // One month answers whether the album can be read at all, as `size: 1` does below.
+      const [first] = await albumBuckets(cfg);
+      const photoCount = first ? (await bucketPhotos(cfg, first.timeBucket)).length : 0;
       return res.json({ data: { ok: true, photoCount } });
     }
     const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
@@ -225,20 +305,21 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
       headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
       body: JSON.stringify({ size: 1, type: 'IMAGE' }),
     });
-    if (response.status === 401 || response.status === 403) {
-      return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
-    }
-    if (!response.ok) {
-      return res.status(502).json({
-        error: `Immich returned ${response.status}.`,
-        code: 502,
-        reason: 'immich_http_status',
-        params: { status: response.status },
-      });
-    }
+    if (!response.ok) throw new ImmichStatusError(response.status);
     const assets = response.json();
     res.json({ data: { ok: true, photoCount: Array.isArray(assets) ? assets.length : 0 } });
   } catch (error) {
+    if (error instanceof ImmichStatusError) {
+      if (error.status === 401 || error.status === 403) {
+        return res.status(502).json({ error: 'Immich refused the API key.', code: 502, reason: 'immich_api_key_rejected' });
+      }
+      return res.status(502).json({
+        error: `Immich returned ${error.status}.`,
+        code: 502,
+        reason: 'immich_http_status',
+        params: { status: error.status },
+      });
+    }
     log.warn('Immich connection test failed:', error.message);
     res.status(502).json({ error: 'Could not connect to Immich.', code: 502, reason: 'immich_unreachable' });
   }
@@ -249,31 +330,11 @@ router.get('/photos', validateRequest(), async (_req, res) => {
   if (!cfg.enabled) return res.json({ data: { enabled: false, photos: [] } });
 
   try {
-    if (cfg.albumId) {
-      const bucketsResponse = await fetchTimelineBuckets(cfg);
-      if (!bucketsResponse.ok) throw new Error(`Immich returned ${bucketsResponse.status}`);
-      const buckets = bucketsResponse.json();
-      const ids = /** @type {string[]} */ ([]);
-      // Stop once there is enough to shuffle a full screen from - an album can
-      // span years of buckets, and the person waiting for a screensaver should
-      // not wait for all of them.
-      for (const bucket of Array.isArray(buckets) ? buckets : []) {
-        if (ids.length >= 60) break;
-        const bucketResponse = await fetchTimelineBucket(cfg, bucket.timeBucket);
-        if (!bucketResponse.ok) throw new Error(`Immich returned ${bucketResponse.status}`);
-        ids.push(...bucketImageIds(bucketResponse));
-      }
-      // The timeline's bucket answers carry no date or place (comment above
-      // fetchTimelineBuckets) - an album photo shows without them.
-      const photos = shuffled(ids).slice(0, 30)
-        .filter((id) => UUID_RE.test(id))
-        .map((id) => ({ id, takenAt: null, city: null, country: null }));
-      return res.json({ data: { enabled: true, photos } });
-    }
+    if (cfg.albumId) return res.json({ data: { enabled: true, photos: await albumPhotos(cfg) } });
     const response = await immichFetch(immichUrl(cfg.baseUrl, '/search/random'), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey },
-      body: JSON.stringify({ size: 30, type: 'IMAGE' }),
+      body: JSON.stringify({ size: PHOTOS_PER_START, type: 'IMAGE' }),
     });
     if (!response.ok) throw new Error(`Immich returned ${response.status}`);
     const assets = response.json();

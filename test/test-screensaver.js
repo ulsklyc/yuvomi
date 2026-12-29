@@ -313,7 +313,14 @@ function fakeImmichTimeline(id, isImage) {
     if ((req.url ?? '').startsWith('/api/timeline/buckets')) {
       res.end(JSON.stringify([{ timeBucket: TIME_BUCKET, count: id.length }]));
     } else {
-      res.end(JSON.stringify({ id, isImage }));
+      res.end(JSON.stringify({
+        id,
+        isImage,
+        fileCreatedAt: id.map(() => '2026-01-31T23:30:00.000'),
+        localOffsetHours: id.map(() => 5.5),
+        city: id.map((one) => (one === IMAGE_B ? null : 'Pune')),
+        country: id.map((one) => (one === IMAGE_B ? null : 'India')),
+      }));
     }
   });
 }
@@ -330,8 +337,10 @@ test('mit einer Album-Id liest /photos die Zeitleiste des Albums, nicht die auf 
     assert.equal(immich.seen[1].key, 'secret');
     const ids = r.body.data.photos.map((/** @type {any} */ p) => p.id).sort();
     assert.deepEqual(ids, [IMAGE_A, IMAGE_B], 'the non-image entry is left out, not just the broken id check');
-    const photo = r.body.data.photos.find((/** @type {any} */ p) => p.id === IMAGE_B);
-    assert.deepEqual([photo.takenAt, photo.city, photo.country], [null, null, null], 'the timeline carries no date or place');
+    const photo = (/** @type {string} */ id) => r.body.data.photos.find((/** @type {any} */ p) => p.id === id);
+    assert.deepEqual(photo(IMAGE_A), { id: IMAGE_A, takenAt: '2026-02-01T05:00:00.000Z', city: 'Pune', country: 'India' },
+      'the clock time of the place, like localDateTime of the library search');
+    assert.deepEqual([photo(IMAGE_B).city, photo(IMAGE_B).country], [null, null]);
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();
@@ -350,6 +359,103 @@ test('mit einer Album-Id prueft /test gegen den ersten Eimer der Zeitleiste', as
   } finally {
     await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
     await immich.close();
+  }
+});
+
+/**
+ * A fake Immich whose album has these months. `answer` may take a month over.
+ * @param {{ ids: string[], isImage?: boolean }[]} months
+ * @param {(res: any, month: number) => boolean} [answer]
+ */
+function fakeImmichMonths(months, answer = () => false) {
+  const key = (/** @type {number} */ i) => `${2026 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}-01`;
+  return fakeImmich((res, req) => {
+    const wanted = new URL(req.url, 'http://immich').searchParams.get('timeBucket');
+    const month = months.findIndex((_, i) => key(i) === wanted);
+    if (month >= 0 && answer(res, month)) return;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (month < 0) {
+      res.end(JSON.stringify(months.map((one, i) => ({ timeBucket: key(i), count: one.ids.length }))));
+      return;
+    }
+    const { ids, isImage = true } = months[month];
+    res.end(JSON.stringify({ id: ids, isImage: ids.map(() => isImage) }));
+  });
+}
+
+let lastPhoto = 0;
+const newIds = (/** @type {number} */ count) => Array.from({ length: count },
+  () => `aaaaaaaa-1111-4111-8111-${String(lastPhoto += 1).padStart(12, '0')}`);
+
+/** @param {{ base: string, close: () => Promise<unknown> }} immich @param {() => Promise<void>} run */
+async function withAlbum(immich, run) {
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret', albumId: ALBUM_ID })).status, 200);
+    await run();
+  } finally {
+    await call('PUT', '/config', { url: '', albumId: '', clearApiKey: true });
+    await immich.close();
+  }
+}
+
+test('a long album: every month gets its turn, old ones too, and a start costs a bounded number of requests', async () => {
+  const months = Array.from({ length: 24 }, () => ({ ids: newIds(50) }));
+  const immich = await fakeImmichMonths(months);
+  await withAlbum(immich, async () => {
+    const shown = new Set();
+    // One start leaves a given month out with 14 in 24; 40 starts in a row with less than 1 in 10^9.
+    for (let start = 0; start < 40; start += 1) {
+      immich.seen.length = 0;
+      const { photos } = (await call('GET', '/photos')).body.data;
+      assert.equal(photos.length, 30);
+      assert.equal(new Set(photos.map((/** @type {any} */ p) => p.id)).size, 30, 'no photo twice');
+      assert.equal(immich.seen.length, 11, 'the list of months and ten of them');
+      for (const photo of photos) shown.add(photo.id);
+    }
+    months.forEach((month, i) => assert.ok(month.ids.some((id) => shown.has(id)), `month ${i} never came up`));
+  });
+});
+
+test('months with only videos leave no gap', async () => {
+  const immich = await fakeImmichMonths([
+    ...Array.from({ length: 9 }, () => ({ ids: newIds(1), isImage: false })), { ids: newIds(500) }, { ids: newIds(500) },
+  ]);
+  await withAlbum(immich, async () => {
+    assert.equal((await call('GET', '/photos')).body.data.photos.length, 30);
+  });
+});
+
+test('a month that is too large to read is left out, and only an album of nothing else is an error', async () => {
+  const large = (/** @type {any} */ res, /** @type {number} */ month) => {
+    if (month !== 0) return false;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(' '.repeat(16 * 1024 * 1024 + 1));
+    return true;
+  };
+  const small = newIds(2);
+  await withAlbum(await fakeImmichMonths([{ ids: newIds(1) }, { ids: small }], large), async () => {
+    const r = await call('GET', '/photos');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.data.photos.map((/** @type {any} */ p) => p.id).sort(), small);
+  });
+  await withAlbum(await fakeImmichMonths([{ ids: newIds(1) }], large), async () => {
+    assert.equal((await call('GET', '/photos')).status, 502);
+  });
+});
+
+test('/test reports a refusal that only comes with the month itself', async () => {
+  for (const [status, reason] of /** @type {[number, string][]} */ ([[403, 'immich_api_key_rejected'], [500, 'immich_http_status']])) {
+    const immich = await fakeImmichMonths([{ ids: newIds(1) }], (res) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end('{}');
+      return true;
+    });
+    await withAlbum(immich, async () => {
+      const r = await call('POST', '/test');
+      assert.equal(r.status, 502);
+      assert.equal(r.body.reason, reason);
+      assert.equal((await call('GET', '/photos')).status, 502);
+    });
   }
 });
 

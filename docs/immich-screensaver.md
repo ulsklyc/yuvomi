@@ -12,11 +12,9 @@ later idle period.
 
 Create an Immich API key with these permissions:
 
-- `asset.read`, to select random image assets, or (if you set an album below) to read the shared
-  album's own timeline instead - Immich's random-asset search only ever returns assets owned by the
-  key's own user, even restricted to an album, so a shared album is read through its timeline,
-  which checks access to the album rather than ownership of each photo. An album photo shown this
-  way carries no date or place caption, unlike a whole-library one.
+- `asset.read`, to select random photos. With an album set (below), Yuvomi reads the album's own
+  timeline with it: Immich's random search only returns photos owned by the key's own user, so a
+  shared album would show nobody else's. The user of the key needs access to the album.
 - `asset.view`, to retrieve preview-sized thumbnails.
 
 The Immich server must be reachable from the Yuvomi server or container. A URL that works only in
