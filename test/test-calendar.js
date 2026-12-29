@@ -7563,6 +7563,43 @@ test('Marker-Termine (#2501): jede Zelle mit Baendern haelt alle Markerspuren ih
   });
 });
 
+test('issue #4172: ein Marker-Balken braucht nur seine eigene Zeile, nicht die volle 24px-Spur des normalen Balkens', () => {
+  // #4087 gibt jedem Balken 24px zum Treffen (WCAG 2.5.8) ueber `--bar-hit`,
+  // das ::before unsichtbar ausserhalb des Flusses traegt (position: absolute
+  // - zaehlt nicht zur Zeilenhoehe). Bis #4172 wanderte dieselbe Zahl aber
+  // auch in `margin-block` (der echten Lücke im Fluss), also zwang sie die
+  // Zeile auf 24px je Balken - egal ob Marker oder normaler Termin.
+  const cell = (/** @type {string} */ events) => elementOf(inPage(
+    `<div class="allday-row allday-row--week"><div class="allday-cell">${events}</div></div>`), '.allday-cell');
+
+  // Normale Termine: unveraendert. --bar-gap (die Luecke im Fluss) bleibt
+  // derselbe Ausdruck wie --bar-hit (die Trefferflaeche) - keine Regression.
+  const normalCell = cell('<div class="allday-event"></div><div class="allday-event"></div>');
+  const [firstNormal, secondNormal] = normalCell.children;
+  same(styleOf(firstNormal, '--bar-gap'), styleOf(firstNormal, '--bar-hit'), 'normaler Balken: Luecke = Trefferflaeche');
+  same(styleOf(secondNormal, 'margin-top'), 'calc(2 * ' + styleOf(secondNormal, '--bar-gap') + ')',
+    'normaler Balken: der Zeilenabstand rechnet weiter mit --bar-gap');
+
+  // Marker: die Trefferflaeche (--bar-hit, nur fuer ::before, ausserhalb des
+  // Flusses) bleibt die von #3550/#4087 - WCAG 2.5.8 gilt unveraendert weiter.
+  const markerCell = cell('<div class="allday-event allday-event--marker"></div><div class="allday-event allday-event--marker"></div>');
+  const [firstMarker, secondMarker] = markerCell.children;
+  same(styleOf(firstMarker, '--bar-hit'), styleOf(firstMarker, '--marker-hit'), 'Marker: die Trefferflaeche bleibt --marker-hit');
+
+  // Aber die echte Luecke im Fluss (--bar-gap) folgt jetzt dem duennen Balken,
+  // den der Marker wirklich zeichnet, statt der vollen Trefferflaeche.
+  const markerBarHit = px(styleOf(firstMarker, '--bar-hit', WIDE));
+  const markerBarGap = px(styleOf(firstMarker, '--bar-gap', WIDE));
+  assert(markerBarGap < markerBarHit, `--bar-gap (${markerBarGap}px) muss kleiner sein als --bar-hit (${markerBarHit}px)`);
+
+  // Zusammengerechnet (keine Zusammenfaltung: die Nachbarregel erzwingt die
+  // Summe): oben + Luecke(2x, erzwungen) + unten - das steuert jetzt direkt,
+  // wie hoch die Zeile fuer gestapelte Marker wird.
+  const markerMargins = px(styleOf(firstMarker, 'margin-top', WIDE)) + px(styleOf(secondMarker, 'margin-top', WIDE)) + px(styleOf(secondMarker, 'margin-bottom', WIDE));
+  const normalMargins = 2 * px(styleOf(firstMarker, '--marker-hit', WIDE)) * 2; // vorher: 2 Luecken je 2x --marker-hit (siehe #4172-Fehlerbild)
+  assert(markerMargins < normalMargins, `Marker-Luecken (${markerMargins}px) muessen kleiner sein als die alte, an die Trefferflaeche gebundene Summe (${normalMargins}px)`);
+});
+
 // --------------------------------------------------------
 // Issue #1561: Person marks on the month chip (one segment per assigned person)
 // --------------------------------------------------------
