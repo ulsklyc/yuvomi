@@ -1247,6 +1247,51 @@ test('Nach Laden (#2825): der Umschalter gruppiert, der Dialog haelt Plan und Ka
   });
 });
 
+test('Laeden (#2825): kennt das Geraet einen Laden nicht, laesst Speichern und Zurueckholen Plan und Kaufladen stehen', async () => {
+  const FREMD = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', planned_store_id: 77, store_id: 78 });
+  const FREMD_AB = { ...SALZ, planned_store_id: 77 };
+  await withShopping({
+    items: [BEIM_BAECKER, FREMD, FREMD_AB],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...(path.endsWith('/7') ? FREMD_AB : FREMD), .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-qty')).value = '2'; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/6').at(-1));
+    assert.equal(body.quantity, '2');
+    assert.ok(!('planned_store_id' in body), 'der unbekannte Plan wird nicht geleert');
+    assert.ok(!('store_id' in body), 'der unbekannte Kaufladen auch nicht');
+
+    await page.tap('[data-shop-filter="10"]');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    const back = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]);
+    assert.ok(back, 'Reichweite: Salz kommt zurueck');
+    assert.ok(!('planned_store_id' in back), 'der Filter ueberschreibt keinen Plan, den er nicht kennt');
+  });
+});
+
+test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...BEIM_BAECKER, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    page.menu('shopping-item-menu-5');
+    await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-planned-store')).value = ''; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/5').at(-1));
+    assert.equal(body.planned_store_id, null);
+  });
+});
+
 test('R22-F F2.1: ein Suchtreffer kommt an, auch wenn seine Zeile noch nicht gezeichnet ist', async () => {
   const { beginRowFill } = await import('../public/utils/row-fill.ts');
   await withShopping({}, async ({ doc, shop }) => {
