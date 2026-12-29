@@ -195,13 +195,13 @@ test('initialize: unbekannte Protokollversion fällt auf die neueste zurück', a
 
 // ── tools/list ───────────────────────────────────────────────────────────────
 
-test('tools/list: listet die sechs Kern-Tools plus die vier OpenAPI-Brücken-Tools', async () => {
+test('tools/list: listet die dreizehn Kern-Tools plus die vier OpenAPI-Brücken-Tools', async () => {
   const res = await rpc('tools/list');
   const names = res.result.tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    'add_shopping_item', 'call_api_operation', 'create_event', 'create_task',
-    'get_api_operation', 'list_api_operations', 'list_shopping_items',
-    'list_tasks', 'list_upcoming_events', 'read_api_operation',
+    'add_shopping_item', 'call_api_operation', 'check_shopping_item', 'complete_task', 'create_event', 'create_task',
+    'get_api_operation', 'list_api_operations', 'list_meals', 'list_shopping_items', 'list_tasks', 'list_upcoming_events',
+    'plan_meal', 'read_api_operation', 'search', 'update_event', 'update_task',
   ]);
   assert.equal(res.result.tools.length, TOOL_DEFINITIONS.length);
   for (const t of res.result.tools) {
