@@ -52,7 +52,9 @@ export function maybeMountVitals(activeRoute: string) {
  * Ansicht trotzdem unter ihm (personId = meId), und der Personen-Umschalter
  * muss dann genau diese Person nennen - nicht das erste Mitglied der Liste.
  */
-export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null, { search = globalThis.location?.search ?? '' } = {}) {
+export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null, { search }: { search?: string } = {}) {
+  const before = search ?? globalThis.location?.search ?? '';
+  const storedBefore = readHealthPerson(view.meId);
   if (!view.members.length) {
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
@@ -60,7 +62,25 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei
   // seiner eigenen Erinnerung und nicht wieder bei mir.
-  view.personId = chosenPerson(view, search);
+  // The address may have moved while the list was read (#4145): a person named or chosen since then
+  // is the newer choice, otherwise the address this call began with still counts.
+  const now = search ?? globalThis.location?.search ?? '';
+  const isNewer = readHealthPersonParam(now) != null || readHealthPerson(view.meId) !== storedBefore;
+  view.personId = chosenPerson(view, isNewer ? now : before);
+}
+
+const latestRead = new WeakMap<object, object>();
+
+/**
+ * Marks a read of the shown person as the newest of its view.
+ * @returns whether the answer may still be taken: false once a newer read began or another person is
+ * shown, so the data of one person never stand under the name of another (#4145)
+ */
+export function beginPersonRead(view: Pick<AreaState, 'personId'>): () => boolean {
+  const read = {};
+  const person = view.personId;
+  latestRead.set(view, read);
+  return () => latestRead.get(view) === read && view.personId === person;
 }
 
 /** The person a view shows, checked against its list: the address, else the choice of the session. */

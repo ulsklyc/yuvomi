@@ -470,6 +470,107 @@ test('without session storage the person of the address is still the one shown',
   }
 });
 
+/** The areas whose rows name a person: the request, the state and the list in it. */
+const AREAS = [
+  { id: 'overview', path: '/health/medications', rows: 'meds', row: { name: 'Med', active: 1, schedules: [], logs: [] } },
+  { id: 'activity', path: '/health/activities', rows: 'rows', row: { activity_type: 'run', date: '2026-01-05', duration_minutes: 5 } },
+  { id: 'nutrition', path: '/health/nutrition/entries', rows: 'entries', row: {} },
+  { id: 'prevention', path: '/health/prevention/records', rows: 'records', row: {} },
+  { id: 'cycle', path: '/health/cycle/logs', rows: 'logs', row: { date: '2026-01-05' } },
+];
+
+/**
+ * One area at `?person=7`, then back or forward to `?person=8`, with `late(path)` held until then.
+ * @param {typeof AREAS[number]} area
+ * @param {{ late: (path: string) => boolean }} options
+ */
+async function overtaken({ id, path, rows, row }, { late }) {
+  const view = /** @type {any} */ (await import(`../public/pages/health/views/${id}-model.ts`))[id];
+  Object.assign(view, { members: [], personId: null });
+  const route = id === 'overview' ? '/health' : `/health/${id}`;
+  /** @type {(value?: unknown) => void} */
+  let release = () => {};
+  const held = new Promise((resolve) => { release = resolve; });
+  const answer = (/** @type {(path: string) => unknown} */ body) => (/** @type {string} */ asked) =>
+    (late(asked) ? held.then(() => body(asked)) : body(asked));
+  let first = true;
+  /** @type {any[]} */
+  const seen = [];
+  await withHealth({ route: `${route}?person=7`, answers: {
+    '/family/members': () => {
+      const slow = first && late('/family/members');
+      first = false;
+      return slow ? held.then(() => ({ data: PEOPLE })) : { data: PEOPLE };
+    },
+    [path]: answer((asked) => ({ data: [{ id: personAsked(asked) * 10, user_id: personAsked(asked), ...row }] })),
+  } }, async (page) => {
+    const url = `${route}?person=8`;
+    history.replaceState({ path: url }, '', url);
+    /** @type {any} */ (page.stage.window).dispatchEvent({ type: 'popstate' });
+    await settle(40);
+    const now = () => ({ person: view.personId, rows: view[rows].map((/** @type {any} */ r) => r.user_id) });
+    seen.push(now());
+    release();
+    await settle(40);
+    seen.push(now(), healthPerson.readHealthPerson(1));
+  });
+  return seen;
+}
+
+for (const area of AREAS) {
+  test(`${area.id}: a slow answer for the person before never stands under the new one (#4145)`, async () => {
+    const eight = { person: 8, rows: [8] };
+    assert.deepEqual(await overtaken(area, { late: (path) => personAsked(path) === 7 && path !== '/family/members' }), [eight, eight, 8]);
+  });
+
+  test(`${area.id}: back and forward while the member list loads follow the address (#4145)`, async () => {
+    const eight = { person: 8, rows: [8] };
+    assert.deepEqual(await overtaken(area, { late: (path) => path === '/family/members' }), [eight, eight, 8]);
+  });
+}
+
+test('a list that arrives late takes neither an old address nor an old choice over the newer one (#4145)', async () => {
+  const prevStub = g.__apiStub;
+  const prevLocation = globalThis.location;
+  /** @type {(value: unknown) => void} */
+  let release = () => {};
+  g.__apiStub = { get: () => new Promise((resolve) => { release = resolve; }) };
+  /** @param {string} search @param {() => void} meanwhile */
+  const late = async (search, meanwhile) => {
+    healthPerson.writeHealthPerson(1, 1);
+    g.location = { search };
+    const view = /** @type {any} */ ({ members: [], personId: null, meId: 1 });
+    const loading = vitals.loadHealthMembers(view, { id: 1 });
+    meanwhile();
+    release({ data: PEOPLE });
+    await loading;
+    return view.personId;
+  };
+  try {
+    assert.equal(await late('?person=7', () => { g.location = { search: '?person=8' }; }), 8);
+    assert.equal(await late('?person=7', () => { g.location = { search: '' }; }), 7, 'the link still counts after a step to an address without a person');
+    assert.equal(await late('?person=7', () => { g.location = { search: '' }; healthPerson.writeHealthPerson(1, 8); }), 8, 'a choice made meanwhile is newer than the link');
+  } finally {
+    g.location = prevLocation;
+    g.__apiStub = prevStub;
+    healthPerson.writeHealthPerson(1, 1);
+  }
+});
+
+test('choosing a person in the fasting area takes the old one out of the address (#4145)', async () => {
+  await withHealth({ route: '/health/fasting?person=7&x=1', capabilities: { health_use_fasting: 'allow' }, answers: {
+    '/family/members': { data: PEOPLE },
+    '/health/fasting/state': { data: { settings: null, active: null, history: [], canWrite: true } },
+  } }, async (page) => {
+    const item = /** @type {any} */ (page.doc.querySelector('#health-person-menu-fasting [data-person-id="8"]'));
+    assert.ok(item, 'the switcher stands');
+    item.dispatchEvent({ type: 'click', bubbles: true });
+    await settle(40);
+    assert.equal(healthPerson.readHealthPerson(1), 8);
+    assert.equal(location.search, '?x=1');
+  });
+});
+
 test('the height of the figures counts the care rows of the tallest card in each row (#1951)', () => {
   const figures = { pinnedNotes: [{ id: 1, pinned: 1, title: 'Note' }], housekeeping: { configured: true, visitsThisMonth: 2, unpaidAmount: 0 } };
   const spans = (/** @type {Record<string, unknown>} */ health) => {
