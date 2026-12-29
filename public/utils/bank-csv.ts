@@ -62,7 +62,7 @@ interface ImportRow {
   subcategory: string;
   pending: boolean;
   key: string;
-  /** Whether the file itself says the currency; without it the one in `key` is only the household's or the account's of that day. */
+  /** Whether the file itself says the currency (a code or "€"; "$" is every dollar); without it the one in `key` is only the household's or the account's of that day. */
   names_currency: boolean;
 }
 
@@ -613,7 +613,7 @@ export function mapRows(
       // With the currency it is booked in, not the column naming it: choosing
       // another column must not make the rows already imported new ones.
       key: JSON.stringify([currency, ...identity]),
-      names_currency: named.some(Boolean),
+      names_currency: named.some((name) => name === '€' || /^[A-Z]{3}$/i.test(name)),
     });
   }
   return { rows, failed };

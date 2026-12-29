@@ -123,13 +123,62 @@ test('after a change of the household currency a file that names none adds nothi
   }
 });
 
+const unnamed = (/** @type {string} */ currency, line = 2) => row({ line, key: JSON.stringify([currency, '2026-03-01', 'Coffee', '-4.5']), names_currency: false });
+
+test('after a currency change the accounts stay apart, and an account follows its own currency (#4017)', async () => {
+  const imported = async (/** @type {object} */ body) => (await send(body)).body.data.imported;
+  try {
+    setCurrency('EUR');
+    const one = account('one');
+    const two = account('two');
+    assert.equal(await imported({ account_id: one, rows: [unnamed('EUR')] }), 1);
+    setCurrency('CHF');
+    assert.equal(await imported({ account_id: two, rows: [unnamed('CHF')] }), 1, 'another account');
+    assert.equal(await imported({ account_id: one, rows: [unnamed('CHF')] }), 0, 'the same account, in the currency of the household');
+    db.prepare("UPDATE budget_accounts SET currency = 'USD' WHERE id = ?").run(one);
+    assert.equal(await imported({ account_id: one, rows: [unnamed('USD')] }), 0, 'its own currency was changed');
+  } finally {
+    setCurrency(null);
+  }
+});
+
+test('after a currency change a skip tells nothing about somebody else\'s hidden entry (#4017)', async () => {
+  setMode('personal');
+  try {
+    for (const visibility of ['private', 'shared_amount', 'shared']) {
+      db.exec('DELETE FROM budget_entries');
+      setCurrency('EUR');
+      actor = A;
+      await send({ rows: [unnamed('EUR')] });
+      db.prepare('UPDATE budget_entries SET visibility = ?').run(visibility);
+      setCurrency('CHF');
+      actor = B;
+      const { data } = (await send({ rows: [unnamed('CHF')] })).body;
+      assert.deepEqual([data.imported, data.skipped.length], visibility === 'shared' ? [0, 1] : [1, 0], visibility);
+    }
+  } finally {
+    setCurrency(null);
+  }
+});
+
+test('a row that names its currency is not used up by one of another currency (#4017)', async () => {
+  try {
+    setCurrency('EUR');
+    await send({ rows: [unnamed('EUR')] });
+    setCurrency('CHF');
+    const { data } = (await send({ rows: [{ ...unnamed('CHF', 2), names_currency: true }, unnamed('CHF', 3)] })).body;
+    assert.deepEqual([data.imported, data.skipped.map((/** @type {any} */ s) => s.line)], [1, [3]]);
+  } finally {
+    setCurrency(null);
+  }
+});
+
 test('an entry booked in the currency of its account is not taken for one of the household (#4017)', async () => {
   const euros = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('euros', 'checking', 'EUR', ?)").run(A).lastInsertRowid;
-  const line = (/** @type {string} */ currency) => row({ key: JSON.stringify([currency, '2026-03-01', 'Coffee', '-4.5']), names_currency: false });
   try {
-    await send({ account_id: euros, rows: [line('EUR')] });
+    await send({ account_id: euros, rows: [unnamed('EUR')] });
     setCurrency('CHF');
-    assert.equal((await send({ rows: [line('CHF')] })).body.data.imported, 1);
+    assert.equal((await send({ rows: [unnamed('CHF')] })).body.data.imported, 1);
   } finally {
     setCurrency(null);
   }

@@ -167,11 +167,12 @@ test('the own export: the same booking in two currencies is two bookings', () =>
 });
 
 test('a row says whether the file names its currency (#4017)', () => {
-  const named = (/** @type {string} */ text) => {
+  const named = (/** @type {string} */ text, currency = 'EUR') => {
     const table = readTable(text);
-    return mapRows(table, assignColumn(table, guessMapping(table), 'amount', 2), none, 'EUR').rows.map((r) => r.names_currency);
+    return mapRows(table, assignColumn(table, guessMapping(table), 'amount', 2), none, currency).rows.map((r) => r.names_currency);
   };
   assert.deepEqual(named('Date;Text;Amount\n2026-12-13;Shop;-1,00\n2026-12-14;Bar;-1,00 €\n'), [false, true]);
+  assert.deepEqual(named('Date;Text;Amount\n2026-12-13;Shop;-1,00 $\n2026-12-14;Bar;-1,00 USD\n', 'USD'), [false, true], '"$" is every dollar');
   assert.deepEqual(named('Date;Text;Amount;Currency\n2026-12-13;Shop;-1,00;EUR\n2026-12-14;Bar;-1,00;EUR\n'), [true, true]);
 });
 

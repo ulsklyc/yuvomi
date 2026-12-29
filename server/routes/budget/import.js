@@ -137,9 +137,10 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
     // entry carries none of its own: it follows its account, and without one there the household.
     const home = householdCurrency(db.get());
     const booked = (accountId && db.get().prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(accountId)?.currency) || home;
+    // CROSS JOIN keeps the order: with an account SQLite would read all of its entries for every row.
     const countOther = db.get().prepare(`
       SELECT COUNT(*) AS n FROM budget_import_fingerprints f
-      JOIN budget_entries b ON b.id = f.entry_id
+      CROSS JOIN budget_entries b ON b.id = f.entry_id
       LEFT JOIN budget_accounts a ON a.id = b.account_id
       WHERE f.fingerprint IN (SELECT value FROM json_each(?)) AND COALESCE(NULLIF(a.currency, ''), ?) = ?${accountClause} AND ${detailsVisible}
     `);
@@ -156,6 +157,13 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
      * row is a duplicate only as often as it is already stored: the count is
      * taken before the first insert of its fingerprint and used up row by row. */
     const stored = new Map();
+    // The same for the matches under another currency, which only a row that names none may use up.
+    const storedOther = new Map();
+    const use = (/** @type {Map<string, number>} */ left, /** @type {string} */ fingerprint) => {
+      const n = left.get(fingerprint) ?? 0;
+      if (n > 0) left.set(fingerprint, n - 1);
+      return n > 0;
+    };
     let imported = 0;
     for (const raw of req.body.rows) {
       const line = Number.isInteger(raw.line) ? raw.line : 0;
@@ -165,13 +173,13 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
         continue;
       }
       if (!stored.has(row.fingerprint)) {
-        const others = row.otherFingerprints.length
-          ? countOther.get(JSON.stringify(row.otherFingerprints), home, booked, ...accountParams, ...detailsParams).n : 0;
-        stored.set(row.fingerprint, count.get(row.fingerprint, ...accountParams, ...detailsParams).n + others);
+        stored.set(row.fingerprint, count.get(row.fingerprint, ...accountParams, ...detailsParams).n);
       }
-      const left = stored.get(row.fingerprint);
-      if (left > 0) {
-        stored.set(row.fingerprint, left - 1);
+      const others = row.otherFingerprints;
+      if (others.length && !storedOther.has(row.fingerprint)) {
+        storedOther.set(row.fingerprint, countOther.get(JSON.stringify(others), home, booked, ...accountParams, ...detailsParams).n);
+      }
+      if (use(stored, row.fingerprint) || (others.length && use(storedOther, row.fingerprint))) {
         skipped.push({ line, title: row.title });
         continue;
       }
