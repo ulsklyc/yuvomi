@@ -76,7 +76,7 @@
     "test:dashboard-clarity": "node --test test/test-dashboard-clarity.js",
     "test:dashboard-rewards": "node --test test/test-dashboard-rewards.js",
     "test:screensaver": "node --test test/test-screensaver.js",
-    "test:screensaver-idle": "node --loader ./test/test-browser-loader.mjs --test test/test-screensaver-idle.js",
+    "test:screensaver-idle": "node --loader ./test/test-browser-loader.mjs --test test/test-screensaver-idle.js test/test-screensaver-next-batch.js",
     "test:screensaver-device": "node --loader ./test/test-browser-loader.mjs --test test/test-screensaver-device.js",
     "test:multi-assignment": "node test/test-multi-assignment.js",
     "test:visibility": "node test/test-visibility.js",
