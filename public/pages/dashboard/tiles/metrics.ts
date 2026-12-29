@@ -198,7 +198,14 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
       const h = data.health ?? ({} as MetricsHealth);
       const caredFor = visibleCaredFor(h, healthOptions);
       const ownDue = Boolean(h.hasMeds && h.dosesTotal > 0);
+      // Ohne eigene Medikamente und ohne offene Dosen betreuter Personen hat die
+      // Kachel keine Kennzahl - und der Zyklus ist bewusst NICHT ihr Ersatz: er
+      // haengt an expliziten Grants (#584), und eine Kachel, die je nach
+      // Berechtigung etwas anderes zeigt, ist zwei Kacheln mit einem Namen.
       if (!ownDue && !caredFor.length) return null;
+      // Nennt das Heute-Blatt die offenen Dosen schon, waere „2 offen" hier
+      // dieselbe Zahl ein zweites Mal - ausser eine Packung muss nachbestellt
+      // werden, das sagt das Blatt nicht.
       if (sheetSpeaks.has('doses') && !(h.lowStockCount > 0)) return null;
       if (!ownDue) {
         return {
@@ -210,7 +217,15 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
       const offen = h.dosesTotal - (h.dosesTaken ?? 0) - (h.dosesSkipped ?? 0);
       return {
         id, route, icon: widgetIcon('health'), label: t('nav.health'),
+        // „2 Dosen" liess offen, ob offen oder genommen (Critique 2026-09-23,
+        // Persona Grosseltern) - der Wert nennt jetzt den Zustand („2 offen",
+        // wie „12 offen" bei den Aufgaben; „2 Dosen offen" passte mobil nicht
+        // in die nicht umbrechende Wertzeile), und die Zweitzeile nennt die
+        // naechste Dosis mit Uhrzeit statt nur dem Namen.
         value: t('dashboard.metricDoses', { count: Math.max(0, offen) }),
+        // Die Nachbestellung schlaegt die naechste Uhrzeit: eine leere Packung
+        // ist der Zustand, der eine Handlung braucht, eine faellige Dosis der,
+        // der von selbst kommt.
         note: h.lowStockCount > 0
           ? t('dashboard.healthRefill', { count: h.lowStockCount })
           : offen <= 0 || !h.nextDose?.name
@@ -326,6 +341,14 @@ function renderMetricTile(tile: MetricTile) {
   const toneClass = tile.tone ? ` metric-card--${tile.tone}` : '';
   const head = html`
       <span class="metric-card__tile-head">
+        <!-- Der Ton gehoert AUF das Siegel, nicht auf die Karte darum: .module-seal
+             deklariert --seal-accent in seiner eigenen Regel, und eine Deklaration
+             am Element schlaegt jeden geerbten Wert. Von der Karte aus gesetzt
+             trugen alle vier Kacheln denselben violetten App-Akzent.
+             Zwei Siegel-Gesichter auf einem Board waeren zwei Wahrheiten -
+             der Satz galt erst fuer dieses Board und seit 2026-08-17 fuer die
+             ganze App: es gibt nur noch das Vollton-Gesicht, also braucht es
+             auch keine Klasse mehr, die es auswaehlt. -->
         <span class="module-seal module-seal--sm" aria-hidden="true"
               style="--seal-accent: var(--module-${tile.id}, var(--color-accent))">${foreign(moduleIconHTML(tile.icon))}</span>
         <span class="metric-card__label">${tile.label}</span>
