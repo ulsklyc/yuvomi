@@ -198,3 +198,42 @@ export function household(db) {
     },
   };
 }
+
+let connected = 0;
+
+/**
+ * A connection inside the real server/index.js: a real browser way, a real
+ * decision, a real exchange. What the consent page will do is done directly.
+ * Each comes from an address of its own (the suites run with TRUST_PROXY), so
+ * that a long suite does not meet the limit of the OAuth addresses.
+ * @param {{ port: number, clientId: string, redirectUri: string, userId: number, modules: Record<string, string>, scope?: string }} options
+ * @returns {Promise<{ token: string, bearer: { Authorization: string }, id: number }>}
+ */
+export async function connectApp({ port, clientId, redirectUri, userId, modules, scope }) {
+  const { decideRequest } = await import('../../server/oauth/http.ts');
+  const { get } = await import('../../server/db.js');
+  const browser = createBrowser();
+  connected += 1;
+  const from = { 'X-Forwarded-For': `2001:db8:${connected.toString(16)}::1` };
+  const { verifier, challenge } = pkce();
+  const query = new URLSearchParams({
+    response_type: 'code', client_id: clientId, redirect_uri: redirectUri, code_challenge: challenge, code_challenge_method: 'S256',
+    scope: scope ?? Object.entries(modules).map(([module, level]) => `${module}:${level}`).join(' '), resource: RESOURCE,
+  });
+  const opened = browser.keep(await send(port, 'GET', `/oauth/authorize?${query}`, { headers: from }));
+  const id = String(opened.headers.location).split('=')[1];
+  const req = /** @type {any} */ ({ headers: { cookie: browser.headers().Cookie }, originalUrl: '/connect', socket: {} });
+  const res = /** @type {any} */ ({ setHeader() {}, getHeader() {} });
+  const decided = /** @type {any} */ (await decideRequest(req, res, { id, userId, modules: /** @type {any} */ (modules) }));
+  if (decided.status !== 'approved') throw new Error(`not approved: ${decided.status} (${opened.status} ${opened.headers.location ?? opened.text})`);
+  const back = browser.keep(await send(port, 'GET', decided.redirectTo, { headers: { ...browser.headers(), ...from } }));
+  const code = String(new URL(String(back.headers.location)).searchParams.get('code'));
+  const answered = await send(port, 'POST', '/oauth/token', {
+    headers: from,
+    form: { grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier, client_id: clientId },
+  });
+  if (answered.status !== 200) throw new Error(`no token: ${answered.status} ${answered.text}`);
+  const token = String(answered.json.access_token);
+  const row = /** @type {any} */ (get()).prepare('SELECT id FROM oauth_connections WHERE user_id = ? ORDER BY id DESC').get(userId);
+  return { token, bearer: { Authorization: `Bearer ${token}` }, id: Number(row.id) };
+}

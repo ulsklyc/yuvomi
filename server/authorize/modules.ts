@@ -59,6 +59,24 @@ export function buildSessionModuleAccess(
 }
 
 /**
+ * NO MODULE AT ALL, also none this server does not know: what a request gets
+ * whose rights could not be read (resolveRequestModuleAccess() in actor.ts,
+ * #4197). The map is a deny list, so an empty one would open everything. The
+ * key is no module key; both readers below know it, and nothing else reads the map.
+ */
+const EVERY_MODULE = '*';
+export const CLOSED_MODULE_ACCESS: Readonly<Record<string, 'none'>> = Object.freeze({ [EVERY_MODULE]: 'none' });
+
+/** Holds every module, for the callers that ask `has()`. */
+class EveryModule extends Set<string> {
+  has(): boolean {
+    return true;
+  }
+}
+
+const isClosed = (access: ModuleAccessInput): boolean => access != null && Object.hasOwn(access, EVERY_MODULE);
+
+/**
  * Die Module, die einem Betrachter GANZ entzogen sind — als Set.
  *
  * Eingabe ist `req.sessionModuleAccess`, also genau das, was die Middleware in
@@ -80,7 +98,7 @@ export function buildSessionModuleAccess(
  * @returns {Set<string>}
  */
 export function deniedModules(sessionModuleAccess: ModuleAccessInput): Set<string> {
-  const out = new Set<string>();
+  const out = isClosed(sessionModuleAccess) ? new EveryModule() : new Set<string>();
   for (const [key, level] of Object.entries(sessionModuleAccess || {})) {
     if (level === 'none') out.add(key);
   }
@@ -110,7 +128,8 @@ export function deniedModules(sessionModuleAccess: ModuleAccessInput): Set<strin
 export function hiddenModulesFor(req: PermissionRequest, moduleKeys: Iterable<string>): Set<string> {
   const hidden = deniedModules(req.sessionModuleAccess);
   for (const key of moduleKeys) {
-    if (!tokenAllows(req.authScopes as string[] | null, key, 'read')) hidden.add(key);
+    // `has` first: a closed access names no module, and a caller may copy the set.
+    if (hidden.has(key) || !tokenAllows(req.authScopes as string[] | null, key, 'read')) hidden.add(key);
   }
   return hidden;
 }
@@ -182,6 +201,7 @@ export function moduleAccessVerdict(
   access: string,
 ): 'allow' | 'none' | 'read-only' {
   if (!sessionModuleAccess) return MODULE_ACCESS_ALLOW;
+  if (isClosed(sessionModuleAccess)) return MODULE_ACCESS_DENIED;
   if (!moduleKey || !(moduleKey in sessionModuleAccess)) return MODULE_ACCESS_ALLOW;
   const level = sessionModuleAccess[moduleKey];
   if (level === 'none') return MODULE_ACCESS_DENIED;
@@ -326,8 +346,9 @@ export function requestHasCapability(database: Database, req: PermissionRequest 
 
 /**
  * Does this request act as a member, whatever role its account has (#4174)? Yes
- * with the marker `authActsAsMember`, which requireAuth sets for a signed-in
- * device. A device id without the marker counts as well: the answer that takes
+ * with the marker `authActsAsMember`, set for a signed-in device (requireAuth)
+ * and for a connected AI app (server/oauth/access.ts). A device id without the
+ * marker counts as well: the answer that takes
  * rights away is the safe one. Every place that resolves a role for a request
  * asks here; `authDeviceId` itself answers only what is about the device.
  * A wall display is not meant: `authMethod === 'display'` has its own rule.

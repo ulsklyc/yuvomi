@@ -313,14 +313,15 @@ const CAT_GONE = '`tasks_category_not_found` (404, the category does not exist -
 const CAT_DELETE = '`category_in_use` (409, tasks still use the category; `count` carries how many of them you can see, which may be 0), `category_last` (409, the last category cannot be deleted)';
 const TAG_GONE = '`tasks_tag_not_found` (404, renamed or removed in the meantime)';
 const FOREIGN_SERIES = '`task_foreign_series` (409, the task repeats in another app with a rule Yuvomi cannot follow - it is in `external_rrule` - and is ticked off there, #2506)';
+const VISIT_PAYMENT = '`cross_module_access` (403, only for a connected AI app: the task pays a visit of the household help, so its status belongs to a module no app can be given)';
 
 const CASE_REASONS = {
   '/api/v1/tasks/tags/{tag}': { put: TAG_GONE, delete: TAG_GONE },
   '/api/v1/tasks': { post: PARENT_GONE },
   '/api/v1/tasks/reorder': { patch: `${TASK_GONE}, ${REORDER_DENIED}` },
   '/api/v1/tasks/reorder/reset': { post: `${TASK_GONE}, ${REORDER_DENIED}` },
-  '/api/v1/tasks/{id}': { get: TASK_GONE, put: `${TASK_GONE}, ${FOREIGN_SERIES}`, delete: TASK_GONE },
-  '/api/v1/tasks/{id}/status': { patch: `${TASK_GONE}, \`display_action\` (403, a paired display can only tick a task off), ${FOREIGN_SERIES}` },
+  '/api/v1/tasks/{id}': { get: TASK_GONE, put: `${TASK_GONE}, ${FOREIGN_SERIES}, ${VISIT_PAYMENT}`, delete: TASK_GONE },
+  '/api/v1/tasks/{id}/status': { patch: `${TASK_GONE}, \`display_action\` (403, a paired display can only tick a task off), ${FOREIGN_SERIES}, ${VISIT_PAYMENT}` },
   '/api/v1/tasks/{id}/archive': { patch: TASK_GONE },
   '/api/v1/tasks/{id}/check': { patch: TASK_GONE },
   '/api/v1/tasks/{id}/documents': {

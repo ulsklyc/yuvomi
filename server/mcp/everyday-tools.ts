@@ -50,6 +50,8 @@ export type ToolDeps = {
   TASK_FIELDS: readonly string[],
   ITEM_FIELDS: readonly string[],
   EVENT_FIELDS: readonly string[],
+  /** May `search` show hits of this module to this caller? Narrows a connected AI app only (#4197). */
+  mayFind: (actor: any, module: string) => boolean,
 };
 
 /** One entry of the registry in tools.js. */
@@ -560,7 +562,7 @@ function mealTools(deps: ToolDeps): EverydayTool[] {
 }
 
 function searchTools(deps: ToolDeps): EverydayTool[] {
-  const { internalApiRequest, ToolError, pickFields, asText, READS } = deps;
+  const { internalApiRequest, ToolError, pickFields, asText, READS, mayFind } = deps;
 
   /** An event hit that belongs to a series says so, in the words of list_upcoming_events. */
   function eventHit(ctx: ToolContext, hit: Row, fields: readonly string[]): Row {
@@ -581,7 +583,7 @@ function searchTools(deps: ToolDeps): EverydayTool[] {
     const data = await internalApiRequest(ctx, 'GET', '/api/v1/search', { query: { q: query } });
     const answer: Record<string, Row[]> = {};
     for (const [bucket, { module, fields }] of Object.entries(SEARCH_BUCKETS)) {
-      if (!isAiScopeModule(module)) continue;
+      if (!isAiScopeModule(module) || !mayFind(ctx.actor, module)) continue;
       const hits: Row[] = Array.isArray(data?.[bucket]) ? data[bucket] : [];
       answer[bucket] = hits.map((hit) => (bucket === 'events' ? eventHit(ctx, hit, fields) : pickFields(hit, fields)));
     }

@@ -31,6 +31,7 @@ export {
   authorize,
   buildSessionModuleAccess,
   clientPermissions,
+  CLOSED_MODULE_ACCESS,
   deniedModules,
   hiddenModulesFor,
   mayChangeRecord,

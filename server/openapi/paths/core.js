@@ -324,14 +324,14 @@ function coreMcpPaths() {
       post: op({
         summary: 'Send MCP JSON-RPC request',
         tag: 'MCP',
-        description: 'Stateless MCP Streamable HTTP endpoint. Intended for Bearer API-token authentication; session auth is also accepted by the shared auth middleware. An Origin header must be the origin of BASE_URL or name the host of the request; an MCP-Protocol-Version header must name a supported version, except on `initialize`.',
+        description: 'Stateless MCP Streamable HTTP endpoint. Intended for Bearer API-token authentication; session auth is also accepted by the shared auth middleware. While AI connections are switched on it also accepts the access token of a connected AI app, and a 401 carries `WWW-Authenticate` with the address of the protected-resource metadata (and `error="invalid_token"` if a Bearer value was sent). An Origin header must be the origin of BASE_URL or name the host of the request; an MCP-Protocol-Version header must name a supported version, except on `initialize`.',
         requestBody: jsonBody(null, 'JSON-RPC 2.0 request body'),
         responses: {
           200: { description: 'JSON-RPC response' },
           202: { description: 'JSON-RPC notification accepted' },
           400: { description: 'Invalid JSON-RPC request body, or unsupported MCP-Protocol-Version header' },
           401: { $ref: '#/components/responses/Unauthorized' },
-          403: { description: 'Origin header of a foreign site' },
+          403: { description: 'Origin header of a foreign site, or a connected AI app calls a tool whose scope it was not given (`WWW-Authenticate` with `error="insufficient_scope"` and the scopes to ask for)' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),

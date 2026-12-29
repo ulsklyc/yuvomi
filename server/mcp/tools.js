@@ -39,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { buildOpenApiSpec } from '../openapi.js';
 import { authorize, visibleWhere } from '../authorize/index.ts';
+import { AI_SCOPE_MODULES, isAiScopeModule, tokenAllows } from '../scopes.js';
 import { todayKey } from '../utils/timezone.js';
 import { taskScopeNeedsToday, taskScopeWhere } from '../services/task-scope.js';
 import { getUpcomingEvents } from '../services/calendar-event-reader.js';
@@ -705,10 +706,24 @@ function jsonObjectArg(value, label) {
   return value;
 }
 
-function internalBaseUrl() {
+/**
+ * How a connected AI app signs an internal call in: headers for exactly this
+ * method and target (path and query), and `done` for when it is over.
+ * @typedef {(method: string, target: string) => { headers: Record<string, string>, done: () => void }} InternalPass
+ */
+
+/** Is this a connected AI app (#4197)? @param {any} actor */
+const isConnection = (actor) => actor?.connectionId != null;
+
+/**
+ * @param {{ direct?: boolean }} [options] `direct`: never by way of BASE_URL. For a
+ *   connected AI app that is always the public address, and its one-time pass has
+ *   no business in front of a proxy that may log it.
+ */
+function internalBaseUrl({ direct = false } = {}) {
   return (
     process.env.MCP_INTERNAL_BASE_URL
-    || process.env.BASE_URL
+    || (direct ? '' : process.env.BASE_URL)
     // Dieselbe Adresse, auf der server/index.js lauscht: bindet der Server nur
     // an eine LAN-Adresse, ginge ein Aufruf an 127.0.0.1 ins Leere.
     || `http://${selfCallHost(readBindAddress(process.env.BIND_ADDRESS))}:${process.env.PORT || 3000}`
@@ -781,8 +796,21 @@ async function readCappedBinary(response, cap = MAX_BINARY_RESPONSE_BYTES) {
 const EXTRA_REQUEST_HEADERS = new Set(['idempotency-key']);
 
 /**
+ * The sign-in of one loopback call. A connected AI app gets its one-time pass and
+ * nothing that came in with its request; without a pass it signs in as nobody.
+ * @param {{ actor?: any, requestHeaders?: object, internalPass?: InternalPass }} ctx
+ * @param {string} method @param {URL} url
+ * @returns {{ headers: Record<string, string>, done: () => void }}
+ */
+function loopbackSignIn(ctx, method, url) {
+  if (!isConnection(ctx.actor)) return { headers: forwardedAuthHeaders(ctx), done: () => {} };
+  if (!ctx.internalPass) throw new Error('A connected AI app has no pass for an internal call.');
+  return ctx.internalPass(method, `${url.pathname}${url.search}`);
+}
+
+/**
  * Ein authentifizierter Loopback-Aufruf auf die eigene REST-API.
- * @param {{ requestHeaders?: object }} ctx
+ * @param {{ actor?: any, requestHeaders?: object, internalPass?: InternalPass }} ctx
  * @param {string} method
  * @param {string} path
  * @param {{ query?: object, payload?: any, contentData?: string, contentType?: string, headers?: object }} [options]
@@ -792,7 +820,8 @@ const EXTRA_REQUEST_HEADERS = new Set(['idempotency-key']);
 async function internalApiRequest(ctx, method, path, {
   query, payload, contentData, contentType, headers: extraHeaders,
 } = {}) {
-  const url = new URL(path, `${internalBaseUrl()}/`);
+  const direct = isConnection(ctx.actor);
+  const url = new URL(path, `${internalBaseUrl({ direct })}/`);
   for (const [key, value] of Object.entries(query || {})) {
     if (value === undefined || value === null) continue;
     if (Array.isArray(value)) {
@@ -810,8 +839,10 @@ async function internalApiRequest(ctx, method, path, {
   for (const [name, value] of Object.entries(extraHeaders || {})) {
     if (EXTRA_REQUEST_HEADERS.has(name.toLowerCase())) allowed[name] = value;
   }
-  const headers = { ...allowed, ...forwardedAuthHeaders(ctx) };
-  const options = { method, headers };
+  /** @type {Record<string, string>} */
+  const headers = { ...allowed };
+  /** @type {RequestInit} */
+  const options = { method, headers, ...(direct ? { redirect: 'error' } : {}) };
   if (contentData !== undefined && contentData !== null) {
     options.body = contentBytes(contentData);
     headers['Content-Type'] = contentType || 'application/octet-stream';
@@ -833,10 +864,12 @@ async function internalApiRequest(ctx, method, path, {
   // Zugangsdaten aus der URL, und keine Koepfe - die tragen das weitergereichte
   // Token oder den Session-Cookie. Pfad und Query der Anfrage bleiben draussen.
   let response;
+  const signIn = loopbackSignIn(ctx, method, url);
+  Object.assign(headers, signIn.headers);
   try {
     response = await fetch(url, options);
   } catch (cause) {
-    const base = new URL(`${internalBaseUrl()}/`);
+    const base = new URL(`${internalBaseUrl({ direct })}/`);
     base.username = '';
     base.password = '';
     base.search = '';
@@ -854,6 +887,12 @@ async function internalApiRequest(ctx, method, path, {
       + '(for example http://127.0.0.1:3000).',
       { cause },
     );
+  } finally {
+    signIn.done();
+  }
+  if (direct && response.status === 401) {
+    throw new ToolError('Yuvomi did not accept its own internal request. Either this connection has just ended, or '
+      + 'the request did not arrive as it was sent: then set MCP_INTERNAL_BASE_URL to an address without a proxy in between.');
   }
   const responseContentType = response.headers.get('content-type') || '';
   let data;
@@ -1179,6 +1218,7 @@ const CALL_API_ARGUMENTS = new Set(Object.keys(
 const EVERYDAY_TOOLS = createEverydayTools({
   internalApiRequest, ToolError, pickFields, passedFields, asText, idempotencyHeader,
   IDEMPOTENCY_KEY_SCHEMA, READS, ADDS, TASK_FIELDS, ITEM_FIELDS, EVENT_FIELDS,
+  mayFind: (actor, module) => !isConnection(actor) || authorize(actor, 'read', { module }).allowed,
 });
 
 const ALL_TOOLS = [...CORE_TOOLS, ...EVERYDAY_TOOLS, ...OPENAPI_TOOLS];
@@ -1251,6 +1291,7 @@ function toolAllowed(actor, tool) {
   // `unresolved`: a lookup that decides the kind failed or contradicts the other
   // (server/authorize/) - closed like a display, as the old lookups said true then.
   if (actor && (actor.kind === 'display' || actor.unresolved)) return false;
+  if (isConnection(actor)) return connectionMayUse(actor, tool);
   if (!tool.scope) return true;
   // Gast-Konten für geteilte Ausgaben erreichen unter /api/v1 nur
   // /split-expenses; kein Kern-Tool liegt dort, also alle gesperrt.
@@ -1262,6 +1303,34 @@ function toolAllowed(actor, tool) {
   // Token scopes, then the module rights - the module verdict of server/authorize/.
   const verdict = authorize(/** @type {import('../authorize/index.ts').Actor} */ (actor), tool.scope.access, { module: tool.scope.module });
   return verdict.allowed;
+}
+
+/**
+ * A connected AI app reaches the tools of the modules it can be given, each with
+ * its scope and the right of the person, and `search` as soon as one of these
+ * modules may be read. A tool without a scope is the bridge to the whole API: never.
+ * @param {any} actor @param {any} tool
+ */
+function connectionMayUse(actor, tool) {
+  if (actor.kind !== 'token' || !tool.scope) return false;
+  const { module, access } = tool.scope;
+  if (module === 'search') return AI_SCOPE_MODULES.some((key) => authorize(actor, 'read', { module: key }).allowed);
+  return isAiScopeModule(module) && authorize(actor, access, { module }).allowed;
+}
+
+/**
+ * The scope a connected AI app would have to ask for to use this tool. Null when
+ * it has it, and when asking would not help: the person may not do it either, or
+ * no app can be given it.
+ * @param {any} actor @param {unknown} name
+ * @returns {string|null}
+ */
+function missingToolScope(actor, name) {
+  const tool = /** @type {any} */ (typeof name === 'string' ? TOOL_MAP.get(name) : undefined);
+  const scope = tool?.scope;
+  if (!scope || !isAiScopeModule(scope.module) || tokenAllows(actor.scopes, scope.module, scope.access)) return null;
+  if (!authorize({ ...actor, scopes: null }, scope.access, { module: scope.module }).allowed) return null;
+  return `${scope.module}:${scope.access}`;
 }
 
 /**
@@ -1278,7 +1347,7 @@ function listToolDefinitions(actor = null) {
 
 /**
  * Führt ein Tool aus.
- * @param {{ db: object, actor: { kind?: string, userId: number|null, role?: string|null, familyRole?: string|null, scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean }, requestHeaders?: object }} ctx
+ * @param {{ db: object, actor: { kind?: string, userId: number|null, role?: string|null, familyRole?: string|null, scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean, connectionId?: number }, requestHeaders?: object, internalPass?: InternalPass }} ctx
  * @param {string} name  - Tool-Name
  * @param {object} args  - Tool-Argumente
  * @returns {Promise<any>} rohes Ergebnis (wird vom Protokoll-Layer serialisiert)
@@ -1296,4 +1365,4 @@ async function callTool(ctx, name, args = {}) {
   return tool.handler(ctx, args || {});
 }
 
-export { READ_DENIED_PATHS, TOOL_DEFINITIONS, listToolDefinitions, callTool, ToolError, MAX_IDEMPOTENCY_KEY_LENGTH };
+export { READ_DENIED_PATHS, TOOL_DEFINITIONS, listToolDefinitions, callTool, missingToolScope, ToolError, MAX_IDEMPOTENCY_KEY_LENGTH };

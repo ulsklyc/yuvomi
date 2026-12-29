@@ -48,6 +48,8 @@ import { startScheduler as startRecipeProviderScheduler } from './services/recip
 import { startWasteSourceScheduler } from './services/waste-source-scheduler.js';
 import { startOAuthCleanup } from './oauth/cleanup.ts';
 import { oauthHandler } from './oauth/http.ts';
+import { hasGoodInternalPass } from './oauth/internal-pass.ts';
+import { createMcpAccess } from './oauth/mcp-access.ts';
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
 import { ssoProviderNotice } from './auth/sso-provider.ts';
@@ -290,8 +292,10 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests. Please wait a moment.', code: 429 },
-  // Health-Check ausgenommen; Bildabrufe zaehlt der imageLimiter.
-  skip: (req) => req.path === '/health' || isImageRead(req),
+  // Health-Check ausgenommen; Bildabrufe zaehlt der imageLimiter. The internal
+  // call of a connected AI app was counted at /mcp for its connection (#4197);
+  // the header alone is not enough, a guess counts.
+  skip: (req) => req.path === '/health' || isImageRead(req) || hasGoodInternalPass(req),
 });
 
 // 1200 je Minute und Adresse: ein kalter Durchlauf durch eine Liste mit 500
@@ -599,7 +603,7 @@ app.use('/feed', icsFeedsRouter);
 
 // MCP-Endpoint (Streamable HTTP, stateless): Auth über bestehende Bearer-API-Tokens.
 // Eigener Namespace außerhalb von /api/v1 → kein CSRF, kein Guest-Guard.
-app.use('/mcp', apiLimiter, requireAuth, trackAdmittedWrite, mcpRouter);
+app.use('/mcp', apiLimiter, createMcpAccess(requireAuth), trackAdmittedWrite, mcpRouter);
 
 // OAuth server for AI app connections (#4175): exact addresses only, with its own
 // limiter, switch and restore gate (server/oauth/http.ts). Before the 404 rule for
