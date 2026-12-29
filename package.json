@@ -762,7 +762,7 @@
     "test:tasks-page": "node --loader ./test/test-browser-loader.mjs --test test/test-tasks-page.js",
     "test:documents": "node test/test-documents.js",
     "test:documents-viewer-focus": "node --loader ./test/test-browser-loader.mjs --test test/test-documents-viewer-focus.js",
-    "test:documents-ux": "node --test test/test-documents-ux.js",
+    "test:documents-ux": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-documents-ux.js",
     "test:documents-list": "node --loader ./test/test-browser-loader.mjs --test test/test-documents-list.js",
     "test:documents-dialogs": "node --loader ./test/test-browser-loader.mjs --test test/test-documents-dialogs.js",
     "test:seed-demo-pdfs": "node --test test/test-seed-demo-pdfs.js",
