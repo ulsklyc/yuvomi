@@ -1723,6 +1723,7 @@ test('the bulk pill stands for the "low" products and leaves when no subset is l
     __test.state.filter = 'low';
     __test.renderList();
     assert.equal(layer.children.length, 1, 'two products are low: the pill stands');
+    assert.equal(textOf(byClass(layer, 'list-bulkbar__action-count')[0]), '2', 'the capsule carries the number: on a narrow pill the subject is gone');
 
     // No subset: the pill goes, also where the user may write to the shopping list.
     __test.state.filter = 'all';

@@ -759,6 +759,35 @@ test('only during the night hours: a start by hand works by day and stays, and e
   }
 });
 
+test('the caption names the day the photo was taken, in a household east and west of UTC (#4117)', async () => {
+  await page();
+  // What the route hands out: a local clock time comes with its day, plain UTC without one.
+  const local = (/** @type {string} */ time) => ({ id: 'p1', takenAt: `${time}.000Z`, takenOn: time.slice(0, 10) });
+  const utc = (/** @type {string} */ time) => ({ id: 'p1', takenAt: `${time}.000Z`, takenOn: null });
+  const text = async (/** @type {any} */ photo) => {
+    gesture();
+    requests.length = 0;
+    mock.timers.tick(300_000);
+    requests[0].resolve({ data: { enabled: true, photos: [photo] } });
+    await flush();
+    return caption(overlay()).textContent;
+  };
+  try {
+    for (const [zone, late, early] of [['Europe/Berlin', '2026-02-01', '2026-01-31'], ['America/New_York', '2026-01-31', '2026-01-30']]) {
+      setZone(zone);
+      assert.equal(await text(local('2026-01-31T23:30:00')), '2026-01-31', `${zone}, late in the evening`);
+      assert.equal(await text(local('2026-01-31T03:00:00')), '2026-01-31', `${zone}, at night`);
+      assert.equal(await text(utc('2026-01-31T23:30:00')), late, `${zone}, UTC is read in the household's zone`);
+      assert.equal(await text(utc('2026-01-31T03:00:00')), early, `${zone}, UTC is read in the household's zone`);
+    }
+    assert.equal(await text({ id: 'p1', takenAt: 'yesterday', city: 'Oslo' }), 'Oslo');
+    assert.equal(await text({ id: 'p1', city: 'Oslo' }), 'Oslo');
+  } finally {
+    gesture();
+    setZone(null);
+  }
+});
+
 test('at night photo, clock and caption dim alike, and glide only with motion allowed', async () => {
   await page();
   setZone('UTC');

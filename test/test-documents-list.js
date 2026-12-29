@@ -862,6 +862,7 @@ test('Mehrfachauswahl ist opt-in, ihre Leiste ist die Pille der Shell: ohne Wahl
     assert.equal(menuItem('select-archive').disabled, false);
     const del = /** @type {FakeEl} */ ([...(pill()?.querySelectorAll('.list-bulkbar__action') ?? [])].find((el) => el.textContent?.includes('common.delete')));
     assert.equal(del.querySelector('.list-bulkbar__action-count')?.textContent, '1', 'Loeschen traegt die Zahl');
+    assert.ok(del.classList.contains('list-bulkbar__action--danger'), 'und sieht nicht aus wie Verschieben daneben');
     del.click();
     await settle();
     assert.equal(pill()?.querySelector('.list-bulkbar__subject')?.textContent, 'documents.bulkDeleteConfirm{"count":1}', 'die Rueckfrage steht in der Pille, kein Modal');

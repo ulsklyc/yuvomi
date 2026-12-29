@@ -151,9 +151,15 @@ export function writeHistory(
   booking: { title: string; amount: number; accountId: number | null },
 ): boolean {
   if (!payments.length) return false;
-  for (const { date, pending } of payments) {
+  for (const { date, pending, counted } of payments) {
     const entryId = insertSubscriptionEntry(database, subscription, { ...booking, date, pending });
     recordSubscriptionPayment(database, subscription.id, date, entryId);
+    // A counted day can be booked on the day the month-end clamp moved it to.
+    // The old marker stays on the day it was counted. The entry goes with its
+    // payment row, so the day it was booked on needs its own marker (#4111).
+    if (counted) {
+      database.prepare('INSERT OR IGNORE INTO subscription_unbooked_payments (subscription_id, due_date) VALUES (?, ?)').run(subscription.id, date);
+    }
   }
   const done = Number(subscription.occurrences_done || 0) + payments.filter((payment) => !payment.counted).length;
   database.prepare('UPDATE budget_subscriptions SET occurrences_done = ? WHERE id = ?').run(done, subscription.id);

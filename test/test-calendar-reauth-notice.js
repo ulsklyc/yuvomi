@@ -217,6 +217,73 @@ describe('both at once', () => {
   });
 });
 
+describe('a notice that finishes late', () => {
+  /** Runs `meanwhile` while the first push hangs, then lets it finish. @param {() => unknown} meanwhile */
+  async function during(meanwhile) {
+    const deliver = pushService.sendPushToUser;
+    /** @type {() => void} */
+    let release = () => {};
+    const held = new Promise((resolve) => { release = () => resolve(undefined); });
+    let first = true;
+    pushService.sendPushToUser = async (...args) => {
+      if (first) { first = false; await held; }
+      return deliver(...args);
+    };
+    try {
+      const late = announceReauthNeeded(db);
+      await meanwhile();
+      release();
+      await late;
+    } finally {
+      release();
+      pushService.sendPushToUser = deliver;
+    }
+  }
+  const marks = () => db.prepare("SELECT key FROM sync_config WHERE key LIKE '%reauth_notified%'").all();
+
+  it('does not replace the mark of a newer Google sign-in', async () => {
+    connectGoogle('refresh-1');
+    cfg('google_needs_reauth', '1');
+    await during(async () => {
+      connectGoogle('refresh-2');
+      cfg('google_needs_reauth', '1');
+      await announceReauthNeeded(db);
+    });
+    assert.equal(pushes.length, 2, 'one for each sign-in');
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2, 'the newer one is not told about again');
+  });
+
+  it('does not replace the mark of a newer Outlook sign-in', async () => {
+    const id = outlookAccount('a@example.com', 'old');
+    const refuse = db.prepare('UPDATE outlook_accounts SET refresh_token = ?, needs_reauth = 1 WHERE id = ?');
+    refuse.run('old', id);
+    await during(async () => {
+      refuse.run('new', id);
+      await announceReauthNeeded(db);
+    });
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2);
+  });
+
+  it('leaves no mark for a sign-in that works again', async () => {
+    connectGoogle('refresh-1');
+    cfg('google_needs_reauth', '1');
+    await during(() => connectGoogle('refresh-1'));
+    assert.deepEqual(marks(), []);
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2, 'refused once more, told once more');
+  });
+
+  it('leaves no mark for an account that was removed meanwhile', async () => {
+    const id = outlookAccount('a@example.com');
+    db.prepare('UPDATE outlook_accounts SET needs_reauth = 1 WHERE id = ?').run(id);
+    await during(() => db.prepare('DELETE FROM outlook_accounts WHERE id = ?').run(id));
+    assert.deepEqual(marks(), []);
+  });
+});
+
 describe('reconnecting', () => {
   const tokens = (/** @type {string} */ refresh) => ({ access_token: 'new', refresh_token: refresh, expires_in: 1 });
   const answer = (/** @type {any} */ body, status = 200) => ({

@@ -590,3 +590,85 @@ test('a head band with nothing to say still stands while customizing, or its swi
     assert.ok(page.doc.querySelector('.today-cockpit [data-glance-hide]'), 'its hide button is reachable');
   });
 });
+
+test('leaving the overview ends what it started: no late picture, no timer, no question afterwards, also after a rebuild of its own (#976, #977)', async () => {
+  // The first answer comes after the page was left: nothing is drawn over the page that stands now.
+  await withOverview({ user: ADMIN, hold: true, dashboard: { upcomingEvents: [], marker: 'late' } }, async (page) => {
+    page.leave();
+    const before = page.html();
+    await page.loaded();
+    assert.equal(page.html(), before, 'the late answer drew');
+  });
+  /** @type {Set<unknown>} */
+  const ticking = new Set();
+  const { setInterval: start, clearInterval: stop } = globalThis;
+  /** @type {any} */ (globalThis).setInterval = (/** @type {any} */ fn, /** @type {number} */ ms) => { const id = start(fn, ms); ticking.add(id); return id; };
+  /** @type {any} */ (globalThis).clearInterval = (/** @type {any} */ id) => { ticking.delete(id); stop(id); };
+  try {
+    let down = true;
+    const dashboard = () => { if (down) throw Object.assign(new Error('down'), { status: 500 }); return { upcomingEvents: [] }; };
+    await withOverview({ user: ADMIN, dashboard }, async (page) => {
+      down = false;
+      await page.click('dashboard-retry');
+      assert.equal(page.byId('dashboard-retry'), null, 'reach: the page built itself again');
+      assert.ok(ticking.size > 0, 'reach: the page keeps itself up to date');
+      page.leave();
+      assert.equal(ticking.size, 0, 'the rebuilt page runs on: it did not get the signal of the route');
+    });
+  } finally {
+    for (const id of ticking) stop(/** @type {any} */ (id));
+    Object.assign(globalThis, { setInterval: start, clearInterval: stop });
+  }
+});
+
+test('a silent refresh that ends after leaving draws nothing, and nothing asks to draw any more (#977)', async () => {
+  await withStage({}, async () => {
+    for (const leave of [false, true]) {
+      const { ses, log, abort } = await overviewSession();
+      /** @type {(value?: unknown) => void} */
+      let answer = () => {};
+      const held = new Promise((resolve) => { answer = resolve; });
+      const api = /** @type {any} */ (globalThis).__apiStub;
+      /** @type {any} */ (globalThis).__apiStub = { ...api, get: async (/** @type {string} */ path) => { if (path.startsWith('/dashboard')) await held; return path.startsWith('/dashboard') ? { upcomingEvents: [] } : { data: [] }; } };
+      try {
+        const running = ses.refreshDashboardData();
+        await settle();
+        if (leave) abort();
+        answer();
+        await running;
+        assert.equal(log.includes('draw'), !leave, leave ? 'drawn after leaving' : 'reach: the refresh draws while the page stands');
+        log.length = 0;
+        ses.rebuildDashboard(ses.widgetConfig);
+        assert.equal(log.includes('draw'), !leave, 'the one narrow place for every late rebuild');
+      } finally { /** @type {any} */ (globalThis).__apiStub = api; }
+    }
+  });
+});
+
+test('the weather asked for by hand says nothing on the next page when its answer comes after leaving (#977)', async () => {
+  /** @type {unknown[][]} */
+  const toasts = [];
+  await withStage({ yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); } } }, async (s) => {
+    const { wireWeatherRefresh } = await import('../public/pages/dashboard/weather.ts');
+    const api = /** @type {any} */ (globalThis).__apiStub;
+    try {
+      for (const leave of [false, true]) {
+        toasts.length = 0;
+        /** @type {(value?: unknown) => void} */
+        let answer = () => {};
+        const held = new Promise((resolve) => { answer = resolve; });
+        /** @type {any} */ (globalThis).__apiStub = { ...api, get: async () => { await held; return { data: null }; } };
+        const root = s.doc.createElement('div');
+        root.insertAdjacentHTML('beforeend', '<button id="weather-refresh-btn"></button>');
+        const page = new AbortController();
+        wireWeatherRefresh(/** @type {any} */ (root), null, page.signal);
+        /** @type {any} */ (root.querySelector('#weather-refresh-btn')).click();
+        await settle();
+        if (leave) page.abort();
+        answer();
+        await settle();
+        assert.equal(toasts.length, leave ? 0 : 1, leave ? 'a toast on the page that stands now' : 'reach: a failed refresh by hand is told');
+      }
+    } finally { /** @type {any} */ (globalThis).__apiStub = api; }
+  });
+});

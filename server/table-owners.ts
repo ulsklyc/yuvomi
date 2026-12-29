@@ -124,8 +124,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   google_calendar_selection: 'calendar',
   health_activities: 'health',
   health_care_grants: 'health',
+  health_changes: 'health',
   health_fasting_settings: 'health',
   health_fasts: 'health',
+  health_feed_state: 'health',
   health_lab_reports: 'health',
   health_lab_results: 'health',
   health_nutrition_entries: 'health',
@@ -183,7 +185,6 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   password_resets: 'auth',
   push_subscriptions: 'delivery',
   quick_links: 'dashboard', // server/scopes.js gates its route under the dashboard key
-  recipe_ingredient_pantry_matches: 'meals',
   recipe_ingredients: 'meals',
   recipe_provider_accounts: 'meals',
   recipes: 'meals',

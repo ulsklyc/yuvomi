@@ -316,6 +316,8 @@ test('currencies and zones fit into the closed select in every language, and no 
   for (const locale of locales) {
     await sheet.page.evaluate(async (l, path) => { await (await import(path)).setLocale(l); }, locale, '/i18n.js');
     await openAppearance({ currency: 'AED', region: 'ar-AE' });
+    // The zones follow the first picture (#2359).
+    await sheet.until('every zone', () => document.querySelectorAll('#timezone-select optgroup > option').length > 300);
     const seen = await sheet.page.evaluate(() => {
       const texts = (/** @type {Element} */ el) => [...el.querySelectorAll(':scope > option')].map((o) => o.textContent ?? '');
       const zones = /** @type {Element} */ (document.querySelector('#timezone-select'));
