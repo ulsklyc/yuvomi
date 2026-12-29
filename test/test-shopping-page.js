@@ -1430,6 +1430,19 @@ test('Liste loeschen (#2825): das Rueckgaengig wartet nicht auf die Laeden der N
   });
 });
 
+test('Listenwechsel (#4148): ein anderswo geloeschter Laden faellt beim Zurueckwechseln auf "Alle" zurueck', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }, { id: 30, name: 'Eisenwaren' }];
+  const items = [itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })];
+  const opts = { lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })], items, answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) } };
+  await withShopping(opts, async (page) => {
+    const c = page.container;
+    await page.shop.switchList(2, c); await page.quiet(); await page.tap('[data-shop-filter="30"]');
+    await page.shop.switchList(1, c); await page.quiet();
+    stores.pop(); items[0].planned_store_id = null; await page.shop.switchList(2, c); await page.quiet(); // ein anderes Geraet loescht den Laden
+    assert.ok(!c.querySelector('[data-shop-filter="30"]'), 'der Filter-Chip des geloeschten Ladens steht nicht mehr');
+    assert.equal(/** @type {any} */ (page.state).shopFilter, 'all', 'die Auswahl faellt auf "Alle" zurueck'); assert.deepEqual(rowIds(c), [8], 'der Artikel steht, obwohl sein Laden weg ist');
+  }); });
+
 test('Listenwechsel: ein ueberholter Wechsel nimmt dem juengeren die Fehlerkarte nicht weg', async () => {
   /** @type {() => void} */
   let release = () => {};

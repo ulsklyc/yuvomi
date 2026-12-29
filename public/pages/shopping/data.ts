@@ -315,13 +315,22 @@ export async function switchList(listId: number, container: HTMLElement) {
   state.activeListId = listId;
   state.collapsedCategories = loadCollapsedCategories(state.currentUserId, listId);
   state.collapsedShops = new Set();
-  state.shopFilter = sanitizeShopFilter(loadShopFilter(state.currentUserId, listId), state.stores);
+  const storedShopFilter = loadShopFilter(state.currentUserId, listId);
+  state.shopFilter = sanitizeShopFilter(storedShopFilter, state.stores);
   state.groupMode = loadGroupMode(state.currentUserId, listId);
   state.tickedOpen = loadTickedOpen(state.currentUserId, listId);
   renderTabs(container);
   // Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt (CSS), meldet
   // Screenreadern „busy" — bis renderListContent den neuen Inhalt setzt.
   container.querySelector<HTMLElement>('#list-content')?.setAttribute('aria-busy', 'true');
+  // Der gemerkte Filter kann einen Laden nennen, den ein anderes Geraet seither
+  // geloescht hat (#4148): oben wird er noch gegen den alten `state.stores`
+  // geprueft, und der geloeschte Laden "besteht" die Pruefung trotzdem, weil
+  // dieses Geraet ihn lokal noch kennt. Nur eine frische Ladenliste deckt das
+  // auf - parallel zu den Artikeln angefragt, damit der Wechsel nicht
+  // zusaetzlich wartet. `loadStores` sanitisiert `state.shopFilter` selbst
+  // erneut, sobald sie eintrifft.
+  const storesRefresh = typeof storedShopFilter === 'number' ? loadStores({ keepOnError: true }) : null;
   // Inzwischen weitergewechselt: Fehlerstand und Zeichnen gehoeren dem juengeren Wechsel.
   try {
     await loadItems(listId, { storesLater: true });
@@ -334,6 +343,8 @@ export async function switchList(listId: number, container: HTMLElement) {
     state.activeList = state.lists.find((l) => l.id === listId) ?? null;
     state.itemsError = err;
   }
+  if (storesRefresh) await storesRefresh;
+  if (state.activeListId !== listId) return;
   renderListContent(container);
   shopHooks.wireListContentEvents!(container);
   // Erst die Zeilen, dann ein unbekannter Laden - und ohne darauf zu warten: das

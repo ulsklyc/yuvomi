@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A shopping list filtered by a shop deleted elsewhere no longer shows empty** (#4148). Switching
+  back to a list whose shop filter was set on this device, after another device deleted that shop,
+  now re-fetches the shop list and falls back to "All" instead of staying stuck on the deleted
+  shop's filter chip with no rows shown.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added
