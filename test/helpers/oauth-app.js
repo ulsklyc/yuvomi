@@ -142,7 +142,7 @@ export async function startOAuthApp(oauth) {
     res.json({ request: await oauth.readRequest(req, res, req.body.id) });
   });
   app.post('/page/decide', async (/** @type {any} */ req, /** @type {any} */ res) => {
-    res.json(await oauth.decideRequest(req, res, req.body));
+    res.json(await oauth.decideRequest(req, res, { ...req.body, stillSignedIn: () => true }));
   });
   app.use('/oauth', oauth.oauthHandler);
   app.use('/.well-known', oauth.oauthHandler);
@@ -253,7 +253,7 @@ export async function connectApp({ port, clientId, redirectUri, userId, modules,
   const id = String(opened.headers.location).split('=')[1];
   const req = /** @type {any} */ ({ headers: { cookie: browser.headers().Cookie }, originalUrl: '/connect', socket: {} });
   const res = /** @type {any} */ ({ setHeader() {}, getHeader() {} });
-  const decided = /** @type {any} */ (await decideRequest(req, res, { id, userId, modules: /** @type {any} */ (modules) }));
+  const decided = /** @type {any} */ (await decideRequest(req, res, { id, userId, modules: /** @type {any} */ (modules), stillSignedIn: () => true }));
   if (decided.status !== 'approved') throw new Error(`not approved: ${decided.status} (${opened.status} ${opened.headers.location ?? opened.text})`);
   const back = browser.keep(await send(port, 'GET', decided.redirectTo, { headers: { ...browser.headers(), ...from } }));
   const code = String(new URL(String(back.headers.location)).searchParams.get('code'));

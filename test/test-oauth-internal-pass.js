@@ -141,11 +141,11 @@ test('the limit per address does not count a good pass, and counts everything el
 test('a request with the header is a 401 unless the pass is good, whatever else it carries', async () => {
   const browser = createBrowser();
   const signedIn = browser.keep(await send(port, 'POST', '/api/v1/auth/login', { json: { username: 'first', password: PASSWORD } }));
-  const apiToken = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
-  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('t', ?, 'yuvomi_', ?)").run(hashApiToken(apiToken), admin);
+  const token = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
+  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('t', ?, 'yuvomi_', ?)").run(hashApiToken(token), admin);
   const oauth = await connectApp({ port, clientId, redirectUri: REDIRECT, userId: admin, modules: ALL });
   /** @type {[string, Record<string, string>][]} */
-  const others = [['session', { ...browser.headers(), 'X-CSRF-Token': signedIn.json.csrfToken }], ['API token', { Authorization: `Bearer ${apiToken}` }], ['API key', { 'X-API-Key': apiToken }]];
+  const others = [['session', { ...browser.headers(), 'X-CSRF-Token': signedIn.json.csrfToken }], ['API token', { Authorization: `Bearer ${token}` }], ['API key', { 'X-API-Key': token }]];
   const addresses = [['GET', '/api/v1/tasks'], ['GET', '/api/v1/notes'], ['GET', '/api/v1/auth/me'], ['GET', '/api/v1/version'], ['GET', '/openapi.json'], ['GET', '/api/v1/openapi.json'], ['GET', '/docs']];
   for (const [name, headers] of others) {
     for (const [method, path] of addresses) {
@@ -309,9 +309,9 @@ test('no address lets a connection move the payment of a visit of the household 
   const plain = Number(db.prepare("INSERT INTO tasks (title, created_by) VALUES ('Plain', ?)").run(admin).lastInsertRowid);
   assert.equal((await pass(who, 'PATCH', `/api/v1/tasks/${plain}/status`, { json: { status: 'done' } })).status, 200);
   // An API token of the same person keeps its way.
-  const apiToken = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
-  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('p', ?, 'yuvomi_', ?)").run(hashApiToken(apiToken), admin);
-  const byToken = await send(port, 'PATCH', `/api/v1/tasks/${id}/status`, { headers: { Authorization: `Bearer ${apiToken}` }, json: { status: 'done' } });
+  const token = `yuvomi_${crypto.randomBytes(16).toString('hex')}`;
+  db.prepare("INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES ('p', ?, 'yuvomi_', ?)").run(hashApiToken(token), admin);
+  const byToken = await send(port, 'PATCH', `/api/v1/tasks/${id}/status`, { headers: { Authorization: `Bearer ${token}` }, json: { status: 'done' } });
   assert.equal(byToken.status, 200, byToken.text);
   assert.ok(state(id).paid_at);
 });
