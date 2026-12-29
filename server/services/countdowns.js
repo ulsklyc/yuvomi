@@ -47,7 +47,7 @@
 
 import { localCalendarColorSql, localCalendarIdSql } from './local-calendars.js';
 
-import { expandRecurringEvents, loadEventExceptions, MAX_EXPANSION_ITERATIONS } from './calendar-events.js';
+import { expandRecurringEvents, LAST_DATE_KEY, loadEventExceptions, MAX_EXPANSION_ITERATIONS } from './calendar-events.js';
 import { modulesLeftOut, notBirthdayEventSql } from './household-modules.js';
 import { eventProjectionSql, resolveProjectedEventRows } from './calendar-event-reader.js';
 import { notCancelledEventSql } from './reminder-deleted-occurrence.js';
@@ -68,12 +68,6 @@ const DEFAULT_LIMIT = 5;
 // Die Standard-Nachfrist (#969, sieben Tage) steht beim Register der
 // Einstellung `countdown_grace_days` (server/settings/values.ts) - eine Antwort,
 // nicht zwei (docs/DECISIONS.md #2).
-
-// Das Ende des Fensters, in dem die Kachel das naechste Vorkommen sucht: keine
-// fachliche Grenze, sondern der letzte Tag, der als YYYY-MM-DD noch richtig
-// sortiert (die Expansion haengt zwei Tage an). Die Serie endet vorher an ihrer
-// Regel oder an der Iterationsgrenze der Expansion (#1998).
-const LAST_DAY = '9999-12-29';
 
 /**
  * Ganze Tage zwischen zwei Datumsschlüsseln (YYYY-MM-DD).
@@ -192,7 +186,7 @@ export function nextEventDate(event, todayKey, exceptions = null, { graceDays = 
   let next;
   try {
     [next] = expandRecurringEvents(
-      [event], floor, LAST_DAY, new Map([[event.id, exceptions]]),
+      [event], floor, LAST_DATE_KEY, new Map([[event.id, exceptions]]),
       {
         householdZone: tz,
         maxIterations: MAX_EXPANSION_ITERATIONS,

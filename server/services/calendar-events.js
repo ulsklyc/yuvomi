@@ -17,6 +17,10 @@ import { sqlInList } from '../utils/sql-in-list.ts';
 
 const DEFAULT_EXPANSION_ITERATIONS = 1000;
 export const MAX_EXPANSION_ITERATIONS = 100000;
+// The last day that still sorts as text: a day in the year 10000 is written
+// "+010000-01-01" and lies before every other key (#4185). The `to` of a window
+// without an end.
+export const LAST_DATE_KEY = '9999-12-31';
 
 // Zugewiesene Personen eines Events als JSON-Array (Multi-Assignment).
 export const ASSIGNED_USERS_SQL = `(
@@ -513,9 +517,14 @@ export function expandRecurringEvents(
      * Die Schleife laeuft dafuer zwei Tage ueber `to` hinaus: weiter als zwei
      * Kalendertage koennen zwei Zonen nicht auseinanderliegen (-12 bis +14).
      * Das Fenster selbst bleibt exakt. NUR das Fenster: Schluessel, EXDATE und
-     * Ausgabe bleiben, wie sie sind (`utcTagFuer`, #2034 Schritt 4). */
+     * Ausgabe bleiben, wie sie sind (`utcTagFuer`, #2034 Schritt 4).
+     *
+     * AN EINEM OFFENEN FENSTER ENDET SIE AM LETZTEN TAG (#4185): zwei Tage hinter
+     * dem 9999-12-31 stehen im Jahr 10000, als Text vor jedem Datum, und die
+     * Schleife lief kein einziges Mal. */
     const fensterZone = windowZone && (lokalRechnen || tzAware) ? windowZone : null;
-    const schleifenEnde = fensterZone ? shiftDateKey(to, 2) : to;
+    const zweiTageWeiter = fensterZone ? shiftDateKey(to, 2) : to;
+    const schleifenEnde = zweiTageWeiter.startsWith('+') ? LAST_DATE_KEY : zweiTageWeiter;
 
     let currentDate = seriesStart; // YYYY-MM-DD, lokal oder UTC je nach Modus
     let iterations  = 0;
