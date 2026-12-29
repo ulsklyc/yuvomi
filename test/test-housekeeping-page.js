@@ -520,6 +520,122 @@ test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "
   assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
 });
 
+test('#4110: das Datumsfeld der Dialoge laesst dem Kalenderknopf seinen Platz', async () => {
+  await withHousekeeping({ tab: 'reports' }, async (page) => {
+    await page.tap('[data-edit-visit="31"]');
+    const { panel } = page.openDialog();
+    // Der Datumswaehler baut sein Feld erst im Browser: dasselbe Markup an seiner Stelle.
+    one(panel, 'yuvomi-datepicker').insertAdjacentHTML('beforeend', '<div class="ydp"><input class="form-input ydp__input"><button class="ydp__trigger"></button></div>');
+    const field = one(panel, '.housekeeping-field .ydp__input');
+    assert.equal(css.value(field, 'padding-right', { env: PHONE }), '40px');
+  });
+});
+
+test('Besuch: ohne Tag geht nichts raus, und ein zweiter Versuch laedt den Beleg nicht noch einmal hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {unknown[]} */
+  const reported = [];
+  /** @type {string[]} */
+  const loading = [];
+  g.__reportFieldError = (/** @type {unknown} */ _field, /** @type {unknown} */ text) => reported.push(text);
+  g.__btnLoading = () => { loading.push('+'); return () => loading.push('-'); };
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  /** @type {any[]} */
+  const linked = [];
+  try {
+    await withHousekeeping({
+      tab: 'reports',
+      write: (method, path, body) => {
+        if (path === '/documents') return { data: { id: 90 } };
+        if (method === 'PUT') {
+          linked.push(/** @type {any} */ (body).receipt_document_id);
+          if (linked.length === 1) throw Object.assign(new Error('x'), { status: 503, data: {} });
+        }
+        return { data: {} };
+      },
+    }, async (page) => {
+      const { setPermissions } = await import('../public/permissions.ts');
+      setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+      await page.tap('[data-edit-visit="31"]');
+      const { panel } = page.openDialog();
+      one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+      const written = () => page.asked.filter((path) => /^(POST|PUT) /.test(path));
+
+      await page.submit('#housekeeping-visit-form', { date: '', daily_rate: '45', extras: '0' });
+      assert.deepEqual(reported, ['common.required']);
+      assert.deepEqual(written(), [], 'auch der Beleg nicht');
+
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(loading, ['+', '-'], 'gesperrt, nach dem Fehler wieder frei');
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(written(), ['POST /documents', 'PUT /housekeeping/visits/31', 'PUT /housekeeping/visits/31']);
+      assert.deepEqual(linked, [90, 90], 'beide Versuche nennen denselben Beleg');
+    });
+  } finally {
+    delete g.__reportFieldError;
+    delete g.__btnLoading;
+    delete g.FileReader;
+  }
+});
+
+test('Besuch: nur ein Beleg, der gerade geloescht wird, geht beim naechsten Versuch neu hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  try {
+    for (const [status, reason, linked] of /** @type {Array<[number, string, number[]]>} */ ([
+      [429, 'rate_limited', [90, 90]],
+      [409, 'DOCUMENT_DELETE_IN_PROGRESS', [90, 91]],
+    ])) {
+      /** @type {any[]} */
+      const sent = [];
+      let uploads = 0;
+      await withHousekeeping({
+        tab: 'reports',
+        write: (method, path, body) => {
+          if (path === '/documents') { uploads += 1; return { data: { id: 89 + uploads } }; }
+          if (method === 'PUT') {
+            sent.push(/** @type {any} */ (body).receipt_document_id);
+            if (sent.length === 1) throw Object.assign(new Error('x'), { status, data: { reason } });
+          }
+          return { data: {} };
+        },
+      }, async (page) => {
+        const { setPermissions } = await import('../public/permissions.ts');
+        setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+        await page.tap('[data-edit-visit="31"]');
+        const { panel } = page.openDialog();
+        one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+        for (let i = 0; i < 2; i += 1) await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+        assert.deepEqual(sent, linked, reason);
+        assert.equal(uploads, new Set(linked).size, `${reason}: Uploads`);
+      });
+    }
+  } finally {
+    delete g.FileReader;
+  }
+});
+
+test('Haushaltshilfe anlegen: Speichern sperrt seinen Knopf fuer die Dauer der Anfrage', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {string[]} */
+  const loading = [];
+  g.__btnLoading = (/** @type {FakeEl} */ btn) => { loading.push(String(btn.getAttribute('type'))); return () => loading.push('frei'); };
+  try {
+    await withHousekeeping({ tab: 'staff', write: () => { throw Object.assign(new Error('x'), { status: 503, data: {} }); } }, async (page) => {
+      page.hk.openStaffModal(null, one(page.container, '#housekeeping-content'));
+      page.openDialog();
+      await page.submit('#housekeeping-worker-form', { display_name: 'Ana', daily_rate: '40' });
+      assert.ok(page.asked.includes('POST /housekeeping/worker'), 'Reichweite');
+      assert.deepEqual(loading, ['submit', 'frei']);
+    });
+  } finally {
+    delete g.__btnLoading;
+  }
+});
+
 test('ein Neuladen im Ruecknahmefenster holt die geloeschte Arbeit nicht zurueck, Rueckgaengig schon', async () => {
   const tasks = [1, 2, 3].map((id) => ({ id, name: `Arbeit ${id}`, area: 'Bad', frequency_days: 7, last_completed: '2026-09-01T08:00:00.000Z' }));
   /** @type {any[]} */

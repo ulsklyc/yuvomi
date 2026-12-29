@@ -655,7 +655,7 @@ test('R18: ein voller Leerzustand je Seite, Nebenabschnitte tragen die kompakte 
   // Der Platzhalter der zweiten Spalte (.split-view__empty-state) ist kein Leerzustand der Seite.
   const hidden = (/** @type {El} */ el) => el.classList.contains('split-view__empty-state') || [el, ...ancestors(el)].some((x) => x.hasAttribute('hidden'));
   const loud = states.filter(({ els }) => els.filter((el) => !el.classList.contains('empty-state--compact') && !hidden(el)).length > 1);
-  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], ['waste/admin-onboarding'], 'Bestand (#4110): der erste Schritt der Entsorgung zeigt zwei');
+  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], []);
 });
 
 test('R18: die Brettspalte ist in beiden Themes eine Mulde unter ihren Karten', () => {
@@ -679,7 +679,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
   assert.deepEqual(offenders('.ydp__input', 60, (el, read) => {
     const [left, right] = ['padding-left', 'padding-right'].map((p) => len(read(el, p, PHONE) ?? '0px'));
     return right < 32 && `rechts ${right}, links ${left}`;
-  }), ['housekeeping: <input class="form-input ydp__input"> rechts 12, links 12']); // Bestand: `.housekeeping-field input` nimmt den Platz (#4110); der Eintrag faellt mit dem Fix
+  }), []);
   const rules = css.rules.filter((rule) => rule.selectors.some((s) => /\.ydp__input(?![\w-])/.test(s)) && rule.decls.some((d) => /^padding-inline/.test(d.short ?? d.prop)));
   assert.deepEqual(rules.flatMap((rule) => rule.selectors), []);
   // "120 / 80 mmHg" ist eine Zahlenfolge, kein Satz.
