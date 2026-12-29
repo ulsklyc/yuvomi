@@ -53,11 +53,9 @@ export const spec = {
     // The page's own dialogs (plan E3). Subscription 1 is the stream of the seed below.
     'admin-view': { role: 'admin', actions: [VIEW_STREAM] },
     'member-read-view': { role: 'member_read', actions: [VIEW_STREAM] },
-    // Edit closes the read view first and opens the dialog once its exit has run (up to
-    // MODAL_EXIT_FALLBACK_MS, 400 ms, modal.js): longer than the harness's quiet span, so
-    // the trail would settle on the closing sheet. The last step clicks the list title,
-    // which does nothing, and waits a second quiet span.
-    'admin-edit': { role: 'admin', actions: [VIEW_STREAM, '#subscription-read-edit', '#subscriptions-list-title'] },
+    // Edit closes the read view first and opens the dialog once its exit has run;
+    // the harness waits for that animation (waitSettled).
+    'admin-edit': { role: 'admin', actions: [VIEW_STREAM, '#subscription-read-edit'] },
     'admin-new': {
       role: 'admin',
       stubs: [['GET', '/api/v1/budget/subscriptions', { data: { subscriptions: [], summary: null, rates: null } }, 200]],

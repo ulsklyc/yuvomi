@@ -121,6 +121,11 @@ export function listToolsMenu(): Markup {
         <i data-lucide="tags" class="icon-md" aria-hidden="true"></i>
         <span>${t('budget.manageCategories')}</span>
       </button>`);
+    items.push(html`
+      <button type="button" role="menuitem" class="popover-menu__item" id="budget-import-csv">
+        <i data-lucide="upload" class="icon-md" aria-hidden="true"></i>
+        <span>${t('budget.importCsv')}</span>
+      </button>`);
   }
   if (state.entries.length) {
     const href = `/api/v1/budget/export?month=${encodeURIComponent(state.month)}${state.budgetMode === 'personal' ? `&scope=${encodeURIComponent(state.scope)}` : ''}`;

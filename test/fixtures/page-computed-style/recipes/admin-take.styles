@@ -701,6 +701,75 @@ main#component-root.has-kitchen-tabs
                 display: block
                 box-sizing: border-box
                 user-select: none
+    div#recipes-cookable-filters.filter-chips.recipes-cookable-filters
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 8px
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
+      button.filter-chip.filter-chip--sm
+        display: inline-flex
+        min-height: 40px
+        padding-top: 4px
+        padding-right: 12px
+        padding-bottom: 4px
+        padding-left: 12px
+        border-top-width: 1px
+        border-right-width: 1px
+        border-bottom-width: 1px
+        border-left-width: 1px
+        border-top-style: solid
+        border-right-style: solid
+        border-bottom-style: solid
+        border-left-style: solid
+        border-top-color: rgb(228, 224, 215)
+        border-right-color: rgb(228, 224, 215)
+        border-bottom-color: rgb(228, 224, 215)
+        border-left-color: rgb(228, 224, 215)
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgb(255, 255, 255)
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        color: rgb(99, 97, 91)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        white-space: nowrap
+        cursor: pointer
+        i.icon-md
+          display: block
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          flex-shrink: 0
+          pointer-events: none
+          font-style: italic
+        span
+          display: block
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+        span.filter-chip__count
+          display: block
+          box-sizing: border-box
+          min-width: 15px
+          min-height: auto
+          padding-right: 4px
+          padding-left: 4px
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+          font-size: 12px
+          font-variant-numeric: tabular-nums
+          line-height: 17.64px
     div.split-view
       display: grid
       box-sizing: border-box
@@ -895,6 +964,16 @@ main#component-root.has-kitchen-tabs
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
                       overflow-wrap: break-word
+                    span.recipe-row__stock.recipe-row__stock--out_of_stock
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      color: rgb(215, 0, 21)
+                      font-variant-numeric: tabular-nums
+                      ::before content: "·"
+                        box-sizing: border-box
+                        margin-right: 4px
+                        margin-left: 4px
+                        color: rgb(107, 103, 95)
               div.list-row__actions
                 display: flex
                 box-sizing: border-box
@@ -1125,6 +1204,16 @@ main#component-root.has-kitchen-tabs
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
                       overflow-wrap: break-word
+                    span.recipe-row__stock.recipe-row__stock--unknown
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      color: rgb(99, 97, 91)
+                      font-variant-numeric: tabular-nums
+                      ::before content: "·"
+                        box-sizing: border-box
+                        margin-right: 4px
+                        margin-left: 4px
+                        color: rgb(107, 103, 95)
               div.list-row__actions
                 display: flex
                 box-sizing: border-box
@@ -1910,6 +1999,24 @@ main#component-root.has-kitchen-tabs
                       flex-shrink: 0
                       pointer-events: none
                       font-style: italic
+              p.recipe-detail__cookability
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-top: 0px
+                margin-bottom: 0px
+                color: rgb(99, 97, 91)
+                font-size: 15px
+                font-variant-numeric: tabular-nums
+                line-height: 22.05px
+                span.recipe-detail__cookability-part--in_stock
+                  box-sizing: border-box
+                  color: rgb(30, 123, 53)
+                span.recipe-detail__cookability-part--out_of_stock
+                  box-sizing: border-box
+                  color: rgb(215, 0, 21)
+                span.recipe-detail__cookability-part--unknown
+                  box-sizing: border-box
               ul.recipe-detail__ingredients
                 display: grid
                 box-sizing: border-box
@@ -1950,29 +2057,48 @@ main#component-root.has-kitchen-tabs
                     min-height: auto
                     overflow-wrap: break-word
                     hyphens: auto
-                  button.recipe-detail__ingredient-match
-                    display: block
+                  span.recipe-detail__ingredient-pantry
+                    display: flex
+                    box-sizing: border-box
                     min-width: auto
                     min-height: auto
-                    padding-top: 0px
-                    padding-right: 0px
-                    padding-bottom: 0px
-                    padding-left: 0px
-                    border-top-width: 0px
-                    border-right-width: 0px
-                    border-bottom-width: 0px
-                    border-left-width: 0px
-                    border-top-style: none
-                    border-right-style: none
-                    border-bottom-style: none
-                    border-left-style: none
-                    background-color: rgba(0, 0, 0, 0)
-                    text-decoration-line: underline
-                    color: rgb(107, 103, 95)
-                    font-size: 13px
-                    line-height: 19.11px
-                    text-align: right
-                    cursor: pointer
+                    flex-wrap: wrap
+                    justify-content: flex-end
+                    align-items: baseline
+                    row-gap: 4px
+                    column-gap: 8px
+                    button.recipe-detail__ingredient-match
+                      display: block
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      text-decoration-line: underline
+                      color: rgb(107, 103, 95)
+                      font-size: 13px
+                      line-height: 19.11px
+                      text-align: right
+                      cursor: pointer
+                    span.recipe-detail__ingredient-stock.recipe-detail__ingredient-stock--in_stock
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(30, 123, 53)
+                      font-size: 13px
+                      line-height: 19.11px
+                      white-space: nowrap
                 li.recipe-detail__ingredient
                   display: grid
                   box-sizing: border-box
@@ -2001,29 +2127,48 @@ main#component-root.has-kitchen-tabs
                     min-height: auto
                     overflow-wrap: break-word
                     hyphens: auto
-                  button.recipe-detail__ingredient-match
-                    display: block
+                  span.recipe-detail__ingredient-pantry
+                    display: flex
+                    box-sizing: border-box
                     min-width: auto
                     min-height: auto
-                    padding-top: 0px
-                    padding-right: 0px
-                    padding-bottom: 0px
-                    padding-left: 0px
-                    border-top-width: 0px
-                    border-right-width: 0px
-                    border-bottom-width: 0px
-                    border-left-width: 0px
-                    border-top-style: none
-                    border-right-style: none
-                    border-bottom-style: none
-                    border-left-style: none
-                    background-color: rgba(0, 0, 0, 0)
-                    text-decoration-line: underline
-                    color: rgb(107, 103, 95)
-                    font-size: 13px
-                    line-height: 19.11px
-                    text-align: right
-                    cursor: pointer
+                    flex-wrap: wrap
+                    justify-content: flex-end
+                    align-items: baseline
+                    row-gap: 4px
+                    column-gap: 8px
+                    button.recipe-detail__ingredient-match
+                      display: block
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      text-decoration-line: underline
+                      color: rgb(107, 103, 95)
+                      font-size: 13px
+                      line-height: 19.11px
+                      text-align: right
+                      cursor: pointer
+                    span.recipe-detail__ingredient-stock.recipe-detail__ingredient-stock--out_of_stock
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(215, 0, 21)
+                      font-size: 13px
+                      line-height: 19.11px
+                      white-space: nowrap
                 li.recipe-detail__ingredient
                   display: grid
                   box-sizing: border-box

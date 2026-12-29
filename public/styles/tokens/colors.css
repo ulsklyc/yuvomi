@@ -1,5 +1,5 @@
 /* Part of tokens.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer tokens {
 
 :root {
   /* DAS FARBSCHEMA GEHT MIT DEN TOKENS (#2022). Was der Browser selbst malt -
@@ -18,22 +18,16 @@
    *    Yuvomis WARME Neutral-Rampe. Private --_neutral-* für
    *    Dark-Mode-Überschreibungen; öffentliche --neutral-* sind die stabile API.
    *
-   * WARUM WARM, UND WARUM DAS EINE KORREKTUR IST (2026-08-10).
-   * Bis v2.1.0 stand hier Apples kuehle System-Grau-Rampe (#F2F2F7 systemGray6
-   * hell, #0A0A0C dunkel). Sie war der Preis dafuer, den Plattform-Kanon
-   * woertlich zu nehmen - und sie war die eine Uebernahme, die Yuvomi nicht
-   * gutgetan hat: die App stand ab da auf Apples Buehne statt auf ihrer
-   * eigenen. Die Rampe ist deshalb warm zurueckgeholt (Hue ~40°, Chroma
-   * niedrig), die STRUKTUR aber unveraendert: Grouped-Grund plus Surface,
-   * dieselben Stufen, dieselben Rollen.
+   * WARUM WARM (2026-08-10): Apples kuehle System-Grau-Rampe stellte die App
+   * auf Apples Buehne statt auf ihre eigene. Hue ~40°, Chroma niedrig; die
+   * STRUKTUR ist die der Plattform: Grouped-Grund plus Surface, dieselben
+   * Stufen, dieselben Rollen.
    *
-   * DIE LUMINANZ IST GEHALTEN, NICHT GESCHAETZT. Der neue Grund #F5F3ED liegt
-   * bei L=0.8962, der alte #F2F2F7 bei L=0.8910 - 0,6 % HELLER. Damit kann
-   * kein dokumentierter AA-Wert der App durch den Tausch fallen; alle
-   * Text/Grund-Kontraste steigen minimal. Das war die Bedingung, unter der die
-   * Rampe ueberhaupt tauschbar war: die Pro-Hintergrund-Regel misst gegen den
-   * REALEN Grund, und sieben Modultoene liegen bei 4,55:1 - ein dunklerer
-   * Grund haette sie unter AA gezogen.
+   * DIE LUMINANZ IST GEHALTEN, NICHT GESCHAETZT: der Grund #F5F3ED liegt bei
+   * L=0.8962, nicht unter dem der kuehlen Rampe (0.8910). Das ist die Bedingung
+   * fuer jede Aenderung an ihm: die Pro-Hintergrund-Regel misst gegen den
+   * REALEN Grund, und sieben Modultoene liegen bei 4,55:1 - ein dunklerer Grund
+   * zoege sie unter AA.
    * -------------------------------------------------------- */
   --_neutral-50:  #FBFAF7;
   --neutral-50:   var(--_neutral-50);
@@ -378,32 +372,15 @@
    *    Das Violett der Bildmarke (#6C3AED). 6.10:1 auf weiß, 5.49:1 auf
    *    --color-bg — WCAG AA auf beiden Gruenden.
    *
-   * WARUM ZURUECK ZUM VIOLETT (2026-08-10). Hier stand Apple Indigo #4F4DC9.
-   * Es war korrekt gemessen und trotzdem die falsche Farbe: die Bildmarke ist
-   * violett und laut PRODUCT.md als Marke gesetzt, die App war es nicht mehr.
-   * Logo und Oberflaeche sprachen zwei Farben - und weil zusaetzlich jedes
-   * Modul das Chrome umfaerbte (siehe Die-Eine-Stimme-Regel, Abschnitt 4),
-   * kam das Indigo ohnehin nur auf dem Dashboard vor. Es gab damit KEINE
-   * Farbe, die app-weit "Yuvomi" hiess.
-   *
-   * Der Ton ist der Marken-Ton, nicht der alte Token: geprueft gegen die neue
-   * warme Buehne, nicht gegen die alte kuehle. Auf dem Grouped-Grund #F5F3ED
-   * liegt er bei 5.49:1.
+   * Logo und Oberflaeche sprechen EINE Farbe (PRODUCT.md setzt das Violett als
+   * Marke); sie ist die Farbe, die app-weit "Yuvomi" heisst, waehrend die
+   * Modultoene nur den Raum nennen (Die-Eine-Stimme-Regel, Abschnitt 4).
    * -------------------------------------------------------- */
   --_color-accent:            #6C3AED;
   --color-accent:             var(--_color-accent);
   --_color-accent-hover:      #5B2FD4;
   --color-accent-hover:       var(--_color-accent-hover);
-  /* --color-accent-deep ist mit dem Wetter-Widget entfallen (Runde 3): es hatte
-   * genau einen Nutzer, den Verlauf dieses Widgets, und Verläufe auf Inhalt
-   * kennt diese Welt nicht mehr. */
 
-  /* Die --greeting-*-Gradiententokens sind mit dem HIG-Rollout entfallen.
-   * Sie speisten den Tageszeit-Verlauf des Dashboard-Grusses; DESIGN.md
-   * verbietet Gradient-Text („Large Titles tragen immer Label-Farbe"), und die
-   * Tageszeit spricht seither allein über den Grusstext. Nach dem Umbau stand
-   * die Reihe in drei Blöcken (Light, Dark, forced-dark) ohne einen einzigen
-   * Nutzer im CSS oder JS. */
   /* DIE BILDMARKE (utils/brand-mark.ts): der Verlauf ihrer Kachel, von oben
    * links nach unten rechts - die Werte von docs/logo.svg und den App-Icons.
    * BEWUSST OHNE DARK-ZWILLING: eine Marke kippt nicht mit dem Theme. Solange
@@ -616,18 +593,14 @@
    *
    * Das Material ist in beiden Themes dunkel (oben), die semantischen Farben
    * drehen sich aber mit dem Thema: `var(--color-danger)` waere als Tinte hier
-   * falsch - gerechnet #D70015 auf #2D2A25 = 2,69:1. Die Gefahr bekommt
-   * deshalb eine eigene, helle Tinte, die in BEIDEN Themes gilt. Bis R16 lief
-   * sie der Themenlage entgegen (dunkel #9B000F auf dem damals hellen Grund);
-   * mit dem dunklen Material ist diese Gegendrehung entfallen.
+   * falsch - gerechnet #D70015 auf #2D2A25 = 2,69:1. Die Gefahr bekommt deshalb
+   * eine eigene, helle Tinte, die in BEIDEN Themes gilt.
    *
-   * UND DER GRUND IST NICHT DER TOKEN, SONDERN DAS, WAS DARAUS WIRD.
-   * glass.css mischt die Fläche mit 90 % Deckung (`color-mix(… 90%,
-   * transparent)` plus backdrop-filter), also scheint ein Zehntel der Seite
-   * durch. Gegen den puren Token gerechnet hielt #FF6961 mit 5,13:1 - gegen
-   * den echten Grund sind es 3,78:1. Genau diese Differenz ist der Grund, aus
-   * dem die Pro-Hintergrund-Regel den ECHTEN Hintergrund meint und nicht den
-   * deklarierten.
+   * GEMESSEN WIRD NICHT DER TOKEN, SONDERN DAS, WAS DARAUS WIRD. glass.css
+   * mischt die Fläche mit 90 % Deckung (`color-mix(… 90%, transparent)` plus
+   * backdrop-filter), also scheint ein Zehntel der Seite durch. Genau diese
+   * Differenz ist der Grund, aus dem die Pro-Hintergrund-Regel den ECHTEN
+   * Hintergrund meint und nicht den deklarierten.
    *
    * Gerechnet gegen beide Fassungen, weil beide vorkommen (ohne
    * backdrop-filter-Unterstützung bleibt der opake Token stehen):
@@ -636,9 +609,9 @@
    *          opak #37332E = 6,14:1
    *
    * WARUM NICHT ÜBER --color-danger-ink: das ist die Tinte auf der eigenen
-   * hellen Füllung (--color-danger-light) und dreht mit dem Thema. Zwei
-   * Tokens, die im hellen Modus verwandt aussehen, sind hier kein Duplikat,
-   * sondern zwei Aussagen, die im dunklen auseinanderlaufen. */
+   * hellen Füllung (--color-danger-light) und dreht mit dem Thema. Zwei Tokens,
+   * die im hellen Modus verwandt aussehen, sind hier kein Duplikat, sondern
+   * zwei Aussagen, die im dunklen auseinanderlaufen. */
   --_shell-danger-ink:   #FF9A91;
   --shell-danger-ink:    var(--_shell-danger-ink);
 
@@ -654,31 +627,30 @@
   --_shell-success-ink:  #6ADE87;
   --shell-success-ink:   var(--_shell-success-ink);
 
-  /* Datenreihen-Palette für Diagramme (Donut, Kategorie-Segmente).
-   * Bewusst eigene Tokens statt geborgter Modul-Akzente: Modulfarben tragen
-   * eine Bedeutung ("das ist Einkauf"), die in einem Ausgaben-Donut falsch ist.
+  /* Datenreihen-Palette für Diagramme (Donut, Kategorie-Segmente). Bewusst
+   * eigene Tokens statt geborgter Modul-Akzente: Modulfarben tragen eine
+   * Bedeutung ("das ist Einkauf"), die in einem Ausgaben-Donut falsch ist.
    * Sieben klar getrennte Farbtöne — mehr Segmente sind ohnehin nicht mehr
    * unterscheidbar, die Views fassen den Rest zu „Sonstige" zusammen.
    *
-   * WO DIESE PALETTE LÄUFT, entscheidet, welche Deckung ein Verstoß ist: nur
-   * budget/accounts.ts, budget/stats.ts und subscriptions beziehen --chart-series-*,
-   * und alle drei liegen in der Familie money. Küche und Aufgaben haben keine
-   * Diagramme. Gemessen (CIEDE2000, 2026-08-11) deckten sich DREI Serien mit
-   * Familientönen: Serie 2 mit money (dE 0.0), Serie 3 mit kitchen (dE 0.0) und
-   * Serie 7 mit work (dE 1.9, unter der Wahrnehmungsschwelle 2.3). Bewegt wurde
-   * nur Serie 2 - sie ist die einzige, die ihr Spender-Chrome je trifft: die
-   * Serien sind zugleich die nutzerwählbaren Kontofarben (ACCOUNT_COLORS in
-   * budget.js), und ein Konto in „Türkis" war im Budget nicht vom Modulton des
-   * umgebenden Chrome zu unterscheiden.
+   * WO DIESE PALETTE LÄUFT, entscheidet, welche Deckung ein Verstoß ist: Budget,
+   * Kostenteilung und Abos (budget/accounts.ts, utils/budget-category-colors.ts,
+   * subscriptions.css; Familie money), dazu das Zahlungsdiagramm der
+   * Haushaltshilfe (nur Serie 1) und der Fastenring (Serie 1-3). Küche und
+   * Aufgaben haben keine Diagramme. Serie 2 muss sich vom Familienton money
+   * absetzen: die Serien sind zugleich die nutzerwählbaren Kontofarben
+   * (ACCOUNT_COLORS), und ein Konto in „Türkis" wäre sonst nicht vom Chrome des
+   * Budgets zu unterscheiden.
    *
-   * Serie 3 und 7 bleiben bewusst auf ihren Familienwerten: sichtbar wird die
-   * Deckung erst, wenn Küche oder Aufgaben ein Diagramm bekommen - DANN müssen
-   * sie weichen. Ihr Preis wäre sonst zwei Namensänderungen über 18 Locales
-   * (die Serien tragen Namen: colorOrange, colorGreen), denn der freie Farbraum
-   * liegt bei Oliv (~58 Grad) und Rot (~355 Grad), und Rot ist im Finanzkontext
-   * mit --color-danger vorbelastet. Serie 1 (Indigo) steht mit dE 7.5 zum
-   * Akzent-Violett am weitesten von allen dreien entfernt und heißt in der
-   * Farbwahl ohnehin „Violett" - dort ist die Nähe die Zusage, nicht der Fehler. */
+   * Serie 3 und 7 stehen bewusst auf den Familienwerten von kitchen und work:
+   * sichtbar wird die Deckung erst, wenn Küche oder Aufgaben ein Diagramm
+   * bekommen - DANN müssen sie weichen. Ihr Preis wäre sonst zwei
+   * Namensänderungen über alle Locales (die Serien tragen Namen: colorOrange,
+   * colorGreen), denn der freie Farbraum liegt bei Oliv (~58 Grad) und Rot
+   * (~355 Grad), und Rot ist im Finanzkontext mit --color-danger vorbelastet.
+   * Serie 1 (Indigo) steht mit dE 7.5 zum Akzent-Violett am weitesten von allen
+   * dreien weg und heißt in der Farbwahl ohnehin „Violett" - dort ist die Nähe
+   * die Zusage, nicht der Fehler. */
   --_chart-series-1: #4F4DC9;   /* Indigo   */
   /* Petrol statt Teal-700: dE 11.3 zu --_family-money, 11.5 zu --_family-time,
    * 20.6 zur nächsten Serie (S4); 5.01:1 auf der Karte, im Band der Geschwister
@@ -740,17 +712,12 @@
    *    Die Dark-Bloecke ueberschreiben ausschliesslich --_family-*.
    * -------------------------------------------------------- */
   --_family-overview: #6C3AED;  /* Violett - Uebersicht (= --color-accent, bewusster Share) */
-  --_family-time:     #00668F;  /* Azur - Kalender, Erinnerungen; 6.37:1 auf weiss,
-                                 * 5.74:1 auf --color-bg.
-                                 * ZOG UM, ALS DER AKZENT VIOLETT WURDE (2026-08-10).
-                                 * Hier stand Violett-700 #6D28D9 - neben dem Indigo-Akzent
-                                 * eine gebilligte 20-Grad-Trennung, neben dem Violett-Akzent
-                                 * #6C3AED aber derselbe Ton (Kontrast der beiden zueinander:
-                                 * 1.08). Der Kalender haette ausgesehen wie "das Modul der
-                                 * Marke", genau da, wo die Eine-Stimme-Regel Stimme und Ton
-                                 * gerade trennt. Azur 197 Grad ist die einzige Luecke, die
-                                 * zu BEIDEN Nachbarn >=20 Grad haelt (money 175, records 218)
-                                 * und dazu in der Saettigung klar von beiden absteht. */
+  --_family-time:     #00668F;  /* Azur - Kalender, Erinnerungen; 6.37:1 auf weiss, 5.74:1 auf
+                                 * --color-bg. Kein Violett: neben dem Akzent #6C3AED saehe der
+                                 * Kalender aus wie "das Modul der Marke". Azur 197 Grad ist
+                                 * die einzige Luecke, die zu BEIDEN Nachbarn >=20 Grad haelt
+                                 * (money 175, records 218) und dazu in der Saettigung klar von
+                                 * beiden absteht. */
   --_family-work:     #157F3D;  /* Gruen - Aufgaben, Haushaltshilfe, Belohnungen (der
                                  * Verbund Erledigen -> Punkte -> Belohnung). 1 G-Stufe
                                  * unter Bestand #15803D: der kuehle Grouped-Grund
@@ -1147,39 +1114,37 @@
    * mit <Akzent> = `var(--module-accent, var(--color-accent))`, in der
    * Sub-Tab-Leiste `var(--active-module-accent, var(--color-accent))`. Dass
    * alle Fundstellen dieselbe Zeile führen, hält der Guard „das aktive Segment
-   * ist überall dieselbe Pille" in test/test-frontend-audit.js - eine geteilte
+   * ist ueberall dieselbe Pille" in test/test-control-cascade.js - eine geteilte
    * Regel ohne Guard ist eine wandernde Annahme.
    * -------------------------------------------------------- */
-  /* DER DAUMEN IST DIE HELLERE FLAECHE, IN BEIDEN THEMES (R18). Hier stand
-   * `var(--color-surface)`. Hell stimmt das: Weiss auf der Bahn #EDEAE3,
-   * 1,20:1. Dunkel ist --color-surface (#2B2825) aber die Stufe UNTER der
-   * Bahn (--color-fill-well / --color-surface-3, #37332E) - der gewaehlte
-   * Daumen lag als Mulde in seiner Bahn (gemessen Bahn rgb(55,51,46), Daumen
-   * rgb(43,40,37)), und der Schatten darunter ist auf Kohle wirkungslos.
+  /* DER DAUMEN IST DIE HELLERE FLAECHE, IN BEIDEN THEMES (R18). Hell ist das
+   * --color-surface: Weiss auf der Bahn #EDEAE3, 1,20:1. Dunkel ist
+   * --color-surface (#2B2825) aber die Stufe UNTER der Bahn (--color-fill-well
+   * / --color-surface-3, #37332E), der Daumen laege als Mulde in seiner Bahn.
    * Dunkel traegt er deshalb die Stufe UEBER der Bahn (--_neutral-250,
    * #443E37): 1,19:1, derselbe Abstand wie hell, nur nach oben. Tinte darauf:
-   * Text 9,51:1; die Modulton-Tinte (70 % Ton in --color-text-primary) haelt
-   * AA ueber alle neun Familien, knappster Wert Gesundheit 4,51:1, Kontakte
-   * 5,05, Dokumente 5,08, Uebersicht 5,16. Heller geht nicht: --_neutral-300
-   * druckte Gesundheit auf 3,68. Guard: test-frontend-audit.js, "der
-   * Segmentdaumen ist heller als seine Bahn".
+   * Text 9,51:1; die Modulton-Tinte (70 % Ton in --color-text-primary) haelt AA
+   * ueber alle neun Familien, knappster Wert Gesundheit 4,51:1, Kontakte 5,05,
+   * Dokumente 5,08, Uebersicht 5,16. Heller geht nicht: --_neutral-300 druckte
+   * Gesundheit auf 3,68. Guard: test-frontend-audit.js, "der Segmentdaumen ist
+   * heller als seine Bahn".
    *
    * DUNKEL TRAEGT DER DAUMEN EINE KANTE (R23, Critique G6-1). 1,19:1 ist ein
    * Abstand, kein Zustand: die Grenze des gewaehlten Segments muss als Grafik
    * 3:1 halten (WCAG 1.4.11), und der Schatten, der hell die Kante zeichnet,
    * ist auf Kohle wirkungslos. Die Kante ist die Feldkante
    * (--color-border-control, #857F76): 3,16:1 gegen die Bahn #37332E. Heller
-   * fuellen geht nicht (siehe oben, die Tinte darauf), also zeichnet ein 1px-
-   * Innenring die Form.
+   * fuellen geht nicht (siehe oben, die Tinte darauf), also zeichnet ein
+   * 1px-Innenring die Form.
    *
    * HELL TRAEGT ER DIESELBE KANTE (R23 S11). Weiss auf der Bahn #EDEAE3 ist
    * 1,20:1, und der Schatten zeichnet die Form nur optisch - als Grenze eines
    * Zustands zaehlt er nicht (WCAG 1.4.11 gilt fuer beide Themes). Die helle
-   * Feldkante (--color-border-control, #8C8880) haelt gegen die Bahn nur
-   * 2,94:1 - sie ist gegen Weiss gerechnet. Der Ring nimmt deshalb in beiden
-   * Themes dieselbe Farbe #857F76: hell 3,30:1 gegen die Bahn, 3,97:1 gegen
-   * den Daumen; der Schatten bleibt als Tiefe. Guard: test-frontend-audit.js,
-   * "der Segmentdaumen hat in jedem Theme eine 3:1-Kante". */
+   * Feldkante (--color-border-control, #8C8880) haelt gegen die Bahn nur 2,94:1
+   * - sie ist gegen Weiss gerechnet. Der Ring nimmt deshalb in beiden Themes
+   * dieselbe Farbe #857F76: hell 3,30:1 gegen die Bahn, 3,97:1 gegen den
+   * Daumen; der Schatten bleibt als Tiefe. Guard: test-frontend-audit.js, "der
+   * Segmentdaumen hat in jedem Theme eine 3:1-Kante". */
   --_seg-active-ring:  #857F76;
   --_seg-active-bg:    var(--_color-surface);
   --seg-active-bg:     var(--_seg-active-bg);

@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { escapeICSText, foldLine, emptyFeed, findUserIdByFeedToken as sharedFindUserIdByFeedToken } from './ics-export.js';
 import { eventTitle, nameDayEventTitle } from './birthdays.js';
+import { isBirthdayKind, normalizeYearlyDayKind } from '../../public/shared/yearly-day-kinds.ts';
 import { resolveHouseholdFormats, translate } from '../utils/i18n.js';
 
 const PRODID = '-//Yuvomi//Birthdays//EN';
@@ -12,10 +13,13 @@ export function buildBirthdayFeed(database, now = new Date()) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${PRODID}`,
     'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeICSText(translate(locale, 'nav.birthdays'))}`];
-  for (const birthday of database.prepare('SELECT id, name, birth_date, name_day FROM birthdays ORDER BY id').all()) {
+  for (const birthday of database.prepare('SELECT id, name, birth_date, name_day, kind FROM birthdays ORDER BY id').all()) {
+    const entryKind = normalizeYearlyDayKind(birthday.kind);
     const dates = [
-      { kind: 'birthday', day: birthday.birth_date?.slice(5, 10), title: eventTitle(birthday.name, locale) },
-      { kind: 'name-day', day: birthday.name_day, title: nameDayEventTitle(birthday.name, locale) },
+      { kind: entryKind, day: birthday.birth_date?.slice(5, 10), title: eventTitle(birthday.name, locale, entryKind, null) },
+      ...(isBirthdayKind(entryKind)
+        ? [{ kind: 'name-day', day: birthday.name_day, title: nameDayEventTitle(birthday.name, locale) }]
+        : []),
     ];
     for (const entry of dates) {
       if (!entry.day) continue;

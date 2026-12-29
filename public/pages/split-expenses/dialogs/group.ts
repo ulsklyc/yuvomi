@@ -4,14 +4,16 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, beginModalOpen, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, readOnly } from '../common.ts';
+import { dialogBody, loadedGroupId, readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
 import { participantChip } from './split-form.ts';
 import { collectGroupDefaults, renderGroupDefaults, updateGroupDefaults } from './group-defaults.ts';
@@ -36,11 +38,8 @@ function renderGroupMemberEditor(candidates: MemberCandidate[] = []): Markup {
   `;
 }
 
-async function syncEditedGroupMembers(group: SplitGroup | null, form: HTMLElement): Promise<void> {
-  if (!group) return;
+async function syncEditedGroupMembers(group: SplitGroup, form: HTMLElement, candidates: MemberCandidate[], currentUserIds: Set<number>): Promise<void> {
   const selected = new Set([...form.querySelectorAll<HTMLInputElement>('input[name="group_members"]:checked')].map((input) => input.value));
-  const candidates = state.memberCandidates || [];
-  const currentUserIds = new Set(state.groupMembers.map((member) => Number(member.user_id)));
   for (const candidate of candidates) {
     if (candidate.source === 'user') {
       const userId = Number(candidate.user_id);
@@ -60,14 +59,15 @@ async function syncEditedGroupMembers(group: SplitGroup | null, form: HTMLElemen
 }
 
 export async function openGroupModal(group: SplitGroup | null = null): Promise<void> {
-  if (readOnly()) return;
+  if (readOnly() || (group && group.id !== loadedGroupId())) return;
   const currency = state.meta?.default_currency || 'EUR';
   const isEdit = Boolean(group);
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const wish = beginModalOpen();
   const candidates = isEdit ? await loadMemberCandidates() : [];
-  if (wish.aborted) return;
+  if (wish.aborted || (group && group.id !== loadedGroupId())) return;
+  const currentUserIds = new Set(state.groupMembers.map((member) => Number(member.user_id)));
   openSharedModal({
     title: isEdit ? t('splitExpenses.editGroup') : t('splitExpenses.addGroup'),
     initialFocus: isEdit ? 'edit' : 'first-field',
@@ -94,7 +94,7 @@ export async function openGroupModal(group: SplitGroup | null = null): Promise<v
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         if (!updateGroupDefaults(panel)) {
           const first = panel.querySelector('.split-default-value:not([hidden])');
@@ -107,13 +107,13 @@ export async function openGroupModal(group: SplitGroup | null = null): Promise<v
         const dialog = captureModalContext();
         if (isEdit) await api.patch(`/split-expenses/groups/${group!.id}`, data);
         else await api.post('/split-expenses/groups', data);
-        if (isEdit) await syncEditedGroupMembers(group, form);
+        if (group) await syncEditedGroupMembers(group, form, candidates, currentUserIds);
         // Neue Gruppen sind aktiv - aus dem Archiv heraus angelegt bliebe die
         // Liste sonst leer, obwohl die Gruppe existiert.
         if (!isEdit) state.groupStatus = 'active';
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await loadGroups();
         await loadGroupData();

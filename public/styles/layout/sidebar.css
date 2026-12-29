@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ================================================================
  * Sidebar Navigation - Desktop (≥ 1024px)
  *
@@ -166,35 +166,22 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    /* SICHTBARER BALKEN AB HIER, und das ist eine Rücknahme (#970).
-     *
-     * Bis v2.64.1 stand hier `scrollbar-width: none` samt verstecktem
-     * `::-webkit-scrollbar`, und der Fade darunter war der Ersatz. Der Anlass
-     * dafür war ein anderer als der, den das Verstecken verursacht hat: der
-     * Fade beantwortet „ist da noch mehr?" (Audit F-01, sonst waren Budget/
-     * Gesundheit/Einstellungen auf 800er-Laptops unauffindbar) - er beantwortet
-     * nicht „womit ziehe ich?". Ein Anriss ist eine Andeutung, kein Griff.
-     * Am Telefon ist das gleichgültig, weil dort die Geste zieht; am Desktop
-     * mit Maus ist der Balken das Bedienelement, und diese Regel steht in
-     * `@media (min-width: 1024px)` - sie hat ihn genau dort weggenommen, wo er
-     * gebraucht wird. Beides zusammen ist kein Widerspruch: der Fade sagt, DASS
-     * mehr da ist, der Balken sagt, WO man ist und lässt einen hin.
+    /* SICHTBARER BALKEN AB HIER (#970): der Fade sagt, DASS mehr da ist, der
+     * Balken sagt, WO man ist, und lässt einen hin. Am Desktop mit Maus ist er
+     * das Bedienelement; am Telefon zieht die Geste.
      *
      * `--tint-hint` ist laut tokens.css die Stufe für „Kante, Linie,
      * Scrollbar-Daumen"; die Schreibweise folgt den Modul-Scrollbars in
      * budget.css, nur ohne `--module-accent` - die Seitenleiste gehört keinem
      * Modul und darf nicht die Farbe des gerade offenen annehmen.
      *
-     * OFFEN, und bewusst nicht behauptet: die `mask-image`-Fades weiter unten
-     * liegen auf DIESEM Element, und eine Maske erfasst die Elementbox samt
-     * Scrollbalken. Auf Plattformen mit klassischem, Platz nehmendem Balken
-     * (Windows - dort kam die Meldung her) verblasst sein unterstes Stück
-     * deshalb im Fade-Bereich. Die Bedienung bleibt: eine Maske ändert die
-     * Deckkraft, nicht das Hit-Testing. Nachgemessen werden konnte es hier
-     * nicht - macOS zeichnet Overlay-Balken, die dabei gar nicht erscheinen.
-     * Wenn es stört, ist der Weg nicht `scrollbar-width: none` zurück, sondern
-     * den Fade von der Maske auf ein überlagertes Gradient-Pseudoelement
-     * umzustellen; dann liegt er über dem Inhalt statt über der Box. */
+     * OFFEN: die `mask-image`-Fades weiter unten liegen auf DIESEM Element, und
+     * eine Maske erfasst die Elementbox samt Scrollbalken. Auf Plattformen mit
+     * klassischem, Platz nehmendem Balken (Windows) verblasst sein unterstes
+     * Stück deshalb im Fade-Bereich; nachgemessen ist das nicht. Die Bedienung
+     * bleibt: eine Maske ändert die Deckkraft, nicht das Hit-Testing. Wenn es
+     * stört, gehört der Fade von der Maske auf ein überlagertes
+     * Gradient-Pseudoelement; dann liegt er über dem Inhalt statt über der Box. */
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--color-border) var(--tint-hint), transparent) transparent;
   }
@@ -399,14 +386,13 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  /* DRUCK OHNE SCHRUMPFEN (Nav-Polish 2026-10-15). Hier stand `scale(0.97)`
-   * an der Zeile: sie zog Text und Mulde zusammen, waehrend die Hover-Flaeche
-   * (`.nav-sidebar__hover`, ein eigenes Element) stehen blieb - das las sich
-   * als Wackeln. Eine Mac-Seitenleiste skaliert ihre Zeilen nicht; der Druck
-   * ist dort eine Flaeche, die eine Stufe kraeftiger wird. Genau das tut jetzt
-   * die Hover-Flaeche unter der gedrueckten Zeile (Press-Baustein: hinein
-   * `--duration-2xs`, heraus die Dauer der Ruhe-Regel). Mobil bleibt der
-   * Druck an der Mulde (`.nav-bottom .nav-item:active`). */
+  /* DRUCK OHNE SCHRUMPFEN (Nav-Polish 2026-10-15). Ein `scale()` an der Zeile
+   * zoege Text und Mulde zusammen, waehrend die Hover-Flaeche
+   * (`.nav-sidebar__hover`, ein eigenes Element) stehen bliebe - das liest sich
+   * als Wackeln. Der Druck ist wie in einer Mac-Seitenleiste eine Flaeche, die
+   * eine Stufe kraeftiger wird: die Hover-Flaeche unter der gedrueckten Zeile
+   * (Press-Baustein: hinein `--duration-2xs`, heraus die Dauer der Ruhe-Regel).
+   * Mobil sitzt der Druck an der Mulde (`.nav-bottom .nav-item:active`). */
   .nav-sidebar__items:has(.nav-item:active:not([aria-current="page"])) .nav-sidebar__hover {
     background: color-mix(in srgb, var(--color-text-primary) var(--tint-wash), var(--color-surface-3));
     transition:

@@ -2,7 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { t } from '/i18n.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
@@ -162,6 +162,9 @@ export const BUDGET_REFUSALS = new Map([
   ['entry_end_date_invalid', ['#bm-end-date', 'calendar.invalidDate']],
   ['entry_account_invalid', ['#bm-account', 'budget.accountNotFound']],
   ['entry_responsible_invalid', [null, 'budget.responsibleNotMember']],
+  ['entry_split_invalid', ['#bm-split-group', 'budget.splitFailed']],
+  ['entry_split_archived', ['#bm-split-group', 'budget.splitGroupArchived']],
+  ['entry_split_not_member', ['#bm-split-group', 'budget.splitNotMember']],
   ['series_start_too_early', ['#bm-date', 'budget.seriesStartTooEarly']],
   ['series_end_before_start', ['#bm-end-date', 'calendar.endBeforeStart']],
   ['entry_recurrence_invalid', ['#bm-interval', BUDGET_SAVE_FAILED]],

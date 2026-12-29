@@ -133,6 +133,7 @@ const testDoor = {
   wireLiveUpdates,
   acknowledgeOwnChange,
   getLiveFeedForTest: () => shopState._liveFeed,
+  setLiveFeedForTest: (feed: any) => { shopState._liveFeed = feed; },
   abortLiveUpdatesForTest: () => { shopState._liveController?.abort(); shopState._liveController = null; shopState._liveFeed = null; },
   // #1290: die Uebernahme aus dem Essensplan braucht auch `meals: write` -
   // Menue und Einstieg werden als Programm gefahren (test-kitchen-transfer-ui.js).

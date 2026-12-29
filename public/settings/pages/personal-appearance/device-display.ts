@@ -17,16 +17,19 @@ import {
   getScreensaverIdleSeconds,
   isScreensaverClockOn,
   isScreensaverCoverOn,
+  isScreensaverNightOnly,
   setScreensaverClockOn,
   setScreensaverCoverOn,
   setScreensaverIdleSeconds,
+  setScreensaverNightOnly,
 } from '/utils/screensaver-idle.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.ts';
 
-// Minutes in the UI language (CLDR via formatUnit), so the five steps need no
-// plural keys of their own in 26 locales.
+// Minutes in the UI language (CLDR via formatUnit), so the steps need no plural
+// keys of their own in every locale; only "never" is a word.
 function screensaverIdleText(seconds: number): string {
+  if (!seconds) return t('settings.screensaverIdleNever');
   return formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' });
 }
 
@@ -37,8 +40,8 @@ function screensaverIdleOptions(): Markup[] {
 }
 
 /**
- * The clock and full-bleed switches (#1766). Device-local like the select
- * above; the screensaver reads both when it next starts, which is what the
+ * The night-only (#2590), clock and full-bleed switches (#1766). Device-local like the select
+ * above; the screensaver reads them when it next starts, which is what the
  * toast says, since nothing on this page changes visibly.
  */
 function bindScreensaverSwitch(toggle: HTMLInputElement | null, store: (on: boolean) => unknown): void {
@@ -144,6 +147,14 @@ function deviceDisplayRows({ screensaverOn = true, isAdmin = false }: { screensa
             ${screensaverIdleOptions()}
           </select>`,
         })}
+        ${settingSwitchRowTemplate({
+          label: t('settings.screensaverNightOnlyLabel'),
+          checked: isScreensaverNightOnly(),
+          icon: 'moon',
+          description: t('settings.screensaverNightOnlyHint'),
+          descriptionId: 'screensaver-night-only-hint',
+          attrs: { id: 'screensaver-night-only-toggle', 'aria-describedby': 'screensaver-night-only-hint' },
+        })}
         ${/* What the screensaver shows, on this device too (#1766). */ ''}
         ${settingSwitchRowTemplate({
           label: t('settings.screensaverClockLabel'),
@@ -228,6 +239,7 @@ function bindDeviceDisplay(container: HTMLElement) {
 
   bindNightHoursSelects(container.querySelector<HTMLSelectElement>('#night-hours-from'), container.querySelector<HTMLSelectElement>('#night-hours-until'));
   bindScreensaverIdleSelect(container.querySelector('#screensaver-idle-select'));
+  bindScreensaverSwitch(container.querySelector('#screensaver-night-only-toggle'), setScreensaverNightOnly);
   bindScreensaverSwitch(container.querySelector('#screensaver-clock-toggle'), setScreensaverClockOn);
   bindScreensaverSwitch(container.querySelector('#screensaver-cover-toggle'), setScreensaverCoverOn);
 }

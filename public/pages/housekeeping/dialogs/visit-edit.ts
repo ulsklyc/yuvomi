@@ -9,7 +9,8 @@ import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { btnLoading, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
@@ -126,11 +127,14 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
       </form>
     `),
     onSave: (panel: HTMLElement) => {
+      // The receipt this dialog already uploaded: after a failed save the next
+      // try links it instead of storing the same file a second time.
+      let uploaded: { file: File; id: number } | null = null;
       panel.querySelector<HTMLFormElement>('#housekeeping-visit-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const form = event.currentTarget as HTMLFormElement;
         const fields = form.elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
@@ -142,6 +146,7 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
         // Feld benannt, nie still 1,2. 0 ist erlaubt, leer zaehlt als 0. Ein
         // Bestandswert neben dem Raster bleibt unangetastet speicherbar.
         if (reportFieldErrors([
+          !dateValue && [fields.date, t('common.required')],
           visit.rate_type !== 'hourly' && amountFieldError(fields.daily_rate, state.currency, { sign: 'nonNegative', original: visit.daily_rate ?? null }),
           amountFieldError(fields.extras, state.currency, { sign: 'nonNegative', original: visit.extras ?? null }),
         ])) return;
@@ -166,9 +171,13 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
           return;
         }
         let receiptDocumentId = visit.receipt_document_id || null;
+        const submit = panel.querySelector<HTMLButtonElement>('[type="submit"]');
+        const stopLoading = submit ? btnLoading(submit) : () => {};
         const modalContext = captureModalContext();
         try {
-          if (file) {
+          if (file && uploaded?.file === file) {
+            receiptDocumentId = uploaded.id;
+          } else if (file) {
             const receipt = await api.post('/documents', {
               name: t('housekeeping.receiptDocumentName', {
                 name: worker?.display_name || t('housekeeping.unnamedWorker'),
@@ -188,6 +197,7 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
               folder_name: t('documents.housekeepingFolder'),
             });
             receiptDocumentId = receipt.data?.id || receiptDocumentId;
+            if (receipt.data?.id) uploaded = { file, id: receipt.data.id };
           }
           await api.put(`/housekeeping/visits/${visit.id}`, {
             date: dateValue,
@@ -206,6 +216,9 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
           closeModal({ force: true, context: modalContext });
           (onDone || renderStaff)(content!);
         } catch (err) {
+          stopLoading();
+          // The receipt is being deleted right now: linked again, the visit would be saved without it.
+          if ((err as { data?: { reason?: string } })?.data?.reason === 'DOCUMENT_DELETE_IN_PROGRESS') uploaded = null;
           // Der Dialog bleibt offen mit der Eingabe; nur der Satz (#1909).
           showToast(errorSentence(err), 'danger');
         }

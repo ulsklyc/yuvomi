@@ -97,7 +97,7 @@ function zustand() {
   waste.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
   waste.setStateForTest({
     types: [TYPE(), TYPE_B()], schedules: [SCHEDULE()], occurrences: [OCCURRENCE()], sources: [SOURCE()],
-    loading: false, error: null,
+    loading: false, loaded: true, error: null,
   });
 }
 
@@ -680,6 +680,22 @@ async function assistentMitVorschau(entscheidungen) {
   return { d, zeilen, fokus };
 }
 
+test('Import uebernehmen sperrt seinen Knopf fuer die Dauer der Anfrage, ein Fehler gibt ihn frei', async () => {
+  zustand();
+  const { d } = await assistentMitVorschau([['papier', [2]]]);
+  /** @type {string[]} */
+  const stand = [];
+  /** @type {any} */
+  const g = globalThis;
+  g.__btnLoading = () => { stand.push('gesperrt'); return () => stand.push('frei'); };
+  try {
+    await mit({ post: async () => { stand.push('Anfrage'); throw fehler(500); } }, () => d.klick('#wiz-commit'));
+  } finally {
+    delete g.__btnLoading;
+  }
+  assert.deepEqual(stand, ['gesperrt', 'Anfrage', 'frei']);
+});
+
 test('Import uebernehmen, eine Bezeichnung zeigt auf eine geloeschte Abfallart: der Assistent bleibt, jede Entscheidung bleibt, die Auswahl zeigt den frischen Stand', async () => {
   zustand();
   // Bio -> Art 1 (wird geloescht), Bio+Papier -> 1 und 2 (2 bleibt), Papier -> Art 2,
@@ -956,7 +972,7 @@ test('Woechentlich ohne Tag: die Meldung steht an der Tagesgruppe, der Fokus auf
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Erfolgsweg der Seite reicht den VOR der
 // Anfrage (bei einer Rueckfrage: vor der Rueckfrage) gemerkten Kontext hinein.
 // Gefahren wird je Weg der echte Handler; die Antwort auf die schreibende

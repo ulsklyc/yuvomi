@@ -1,7 +1,7 @@
 /**
  * Modul: Die Startkette (Critique R19, optimize)
  * Zweck: Was index.html vor dem ersten Bild anfordert, ist gemessen und bleibt so.
- * Ausfuehren: node --test test/test-startup-preload.js
+ * Ausfuehren: npm run test:startup-preload (liest dist/, vorher npm run build)
  *
  * 1. MODULEPRELOAD IST DER GRAPH, NICHT EINE SCHAETZUNG. Ohne die Liste fand der
  *    Browser die Module Ebene fuer Ebene (sieben Rundreisen bis zur Uebersicht,
@@ -22,52 +22,28 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
-import { posix } from 'node:path';
-import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
-import { eachRule } from './css-rules.js';
+import { readdirSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { runInNewContext } from 'node:vm';
+import { DESKTOP, parseHtml, stylesheet } from './css-cascade.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
-import { appSources } from './app-sources.js';
-import { routerSource } from './page-files.js';
-import { readFileSync } from './read-source.js';
+import { masters, one } from './drawn-app.js';
+import { markupOf } from './lit-markup.js';
+import { awayPage, settle, withStage } from './overview-harness/index.js';
+
+// `vite dev` setzt import.meta.env.DEV; in Node fehlt es. `?vite-dev` laedt die Datei ganz, mit dem Schalter davor.
+registerHooks({
+  load(url, context, nextLoad) {
+    const loaded = nextLoad(url, context);
+    return url.includes('?vite-dev=') ? { ...loaded, source: `import.meta.env = { DEV: true };${String(loaded.source)}` } : loaded;
+  },
+});
 
 const PUBLIC = new URL('../public/', import.meta.url);
-const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
-const html = withoutHtmlComments(read('index.html'));
-const head = html.slice(0, html.indexOf('</head>'));
-
-/** Statischer Importgraph ab `entries`, in Breitensuche; ohne die schon bekannten. */
-function closure(entries, known = new Set()) {
-  const out = [];
-  const queue = [];
-  for (const entry of entries) {
-    if (known.has(entry)) continue;
-    known.add(entry);
-    out.push(entry);
-    queue.push(entry);
-  }
-  while (queue.length) {
-    const current = queue.shift();
-    assert.ok(existsSync(new URL(current.replace(/^\//, ''), PUBLIC)), `${current} existiert nicht`);
-    for (const spec of moduleSpecifiers(read(current)).static) {
-      const dep = spec.startsWith('/') ? spec : posix.resolve(posix.dirname(current), spec);
-      if (known.has(dep)) continue;
-      known.add(dep);
-      out.push(dep);
-      queue.push(dep);
-    }
-  }
-  return out;
-}
-
-const moduleScripts = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
-
-test('public/index.html traegt keine Vorab-Ladung von Hand: die schreibt der Build', () => {
-  assert.ok(moduleScripts.includes('/router.ts') && moduleScripts.includes('/api.js'), 'index.html laedt router.ts/api.js nicht mehr als Modul');
-  const raw = read('index.html');
-  const byHand = raw.split('\n').filter((line) => /modulepreload/i.test(line));
-  assert.deepEqual(byHand, [], 'modulepreload in public/index.html - Vite schreibt die Liste aus dem Graphen, eine Hand-Zeile zeigt auf eine ungebaute Datei');
-});
+/** Der Kopf der ausgelieferten Seite, gelesen wie im Browser: was darin auskommentiert ist, steht nicht da. */
+const builtDocument = () => /** @type {any} */ (parseHtml(readDist('index.html')));
+/** Der Pfad einer Adresse ohne die Version, die der Build anhaengt. @param {any} el @param {string} attr */
+const plain = (el, attr) => String(el.getAttribute(attr) ?? '').split('?')[0];
 
 /**
  * Die gebaute Fassung. `imports` im Manifest sind die statischen Kanten eines
@@ -94,7 +70,7 @@ function builtStart() {
   assert.ok(manifest['pages/dashboard/index.ts'], 'die Startseite fehlt im Manifest');
   const shell = staticClosure('index.html').slice(1);
   const dashboard = staticClosure('pages/dashboard/index.ts').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
-  const preloads = [...builtHead.matchAll(/<link rel="modulepreload"([^>]*)>/g)]
+  const preloads = [...builtHead.matchAll(/<link\b([^>]*\bmodulepreload\b[^>]*)>/gi)]
     .map((m) => ({ href: m[1].match(/\bhref="([^"]+)"/)?.[1] ?? '', low: /fetchpriority="low"/.test(m[1]), index: m.index }));
   return { entry, builtHead, shell, dashboard, preloads };
 }
@@ -111,48 +87,61 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
 });
 
 /**
+ * Was `prefetchRoute()` fuer diese Adressen in den Kopf haengt, mit `table` als #yuvomi-page-urls.
+ * @param {Record<string, string>} table
+ * @param {string[]} paths
+ * @param {{ modules?: object[], dev?: boolean }} [options] `dev`: wie `vite dev`, das die Quellen ausliefert
+ * @returns {Promise<(string | undefined)[]>} je Adresse die vorgewaermte Datei
+ */
+async function warmed(table, paths, { modules = [], dev = false } = {}) {
+  return withStage({ globals: { setInterval: () => 0 } }, async ({ doc }) => {
+    doc.head.insertAdjacentHTML('beforeend', '<script type="application/json" id="yuvomi-page-urls"></script>');
+    one(doc.head, '#yuvomi-page-urls').textContent = JSON.stringify(table);
+    const { shellState } = await import('../public/shell/router/state.ts');
+    const before = shellState._thirdPartyModules;
+    shellState._thirdPartyModules = /** @type {any} */ (modules);
+    try {
+      // Eine frische Fassung je Liste: das Modul merkt sich Liste und Vorgewaermtes.
+      const { prefetchRoute } = await import(/** @type {any} */ (`../public/shell/router/page-loader.ts?${dev ? 'vite-dev' : 'built'}=${warmed.runs += 1}`));
+      return paths.map((path) => {
+        const known = doc.head.querySelectorAll('link').length;
+        prefetchRoute(path);
+        return doc.head.querySelectorAll('link').slice(known).filter((l) => l.rel === 'modulepreload').map((l) => l.href)[0];
+      });
+    } finally { shellState._thirdPartyModules = before; }
+  });
+}
+warmed.runs = 0;
+
+/**
  * Die Adresse, die das Vorwaermen in `link.href` schreibt, kommt aus DOM-Text
  * (#yuvomi-page-urls). Angenommen wird nur, was wie ein gebauter Chunk aussieht;
  * alles andere faellt auf den Quellpfad der Route zurueck (CodeQL auf #2631).
  */
-test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
-  const router = routerSource();
-  const start = router.indexOf('function pageModuleUrl(');
-  assert.ok(start > 0, 'pageModuleUrl fehlt in shell/router/page-loader.ts');
-  const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
-  /**
-   * @param {Record<string, string>} table
-   * @param {boolean} [dev] true = `vite dev`, which serves the sources
-   */
-  const make = (table, dev = false) => new Function('document', `let _pageUrls = null;\nconst VITE_DEV_SERVER = ${dev};\n${fn}\nreturn pageModuleUrl;`)({
-    getElementById: () => ({ textContent: JSON.stringify(table) }),
-  });
-  const pick = make({
-    '/pages/tasks.js': '/assets/tasks-B4py-J9e.js',
-    '/pages/a.js': 'javascript:alert(1)',
-    '/pages/b.js': '//evil.example/x.js',
-    '/pages/c.js': 'https://evil.example/assets/x.js',
-    '/pages/d.js': '/assets/../api/v1/x.js',
-    '/pages/e.js': '/assets/x.js?y=1',
-  });
-  assert.equal(pick('/pages/tasks.js'), '/assets/tasks-B4py-J9e.js');
-  for (const page of ['/pages/a.js', '/pages/b.js', '/pages/c.js', '/pages/d.js', '/pages/e.js']) {
-    assert.equal(pick(page), page, `${page}: eine fremde Adresse landete im href`);
-  }
-  assert.equal(pick('/api/v1/modules/assets/x/index.js'), '/api/v1/modules/assets/x/index.js', 'Drittmodule laufen unveraendert durch');
-  // The test layout (build:browser-tests) has no list and keeps the source
-  // paths, compiled: a page folder's index.ts is index.js there. Only
-  // `vite dev` serves the .ts itself.
-  const layout = make({});
-  assert.equal(layout('/pages/dashboard/index.ts'), '/pages/dashboard/index.js', 'built app without a list warms the compiled entry, not the source');
-  assert.equal(layout('/pages/tasks.js'), '/pages/tasks.js');
-  assert.equal(layout('/pages/x/../index.ts'), '/pages/x/../index.ts', 'only a page folder entry is renamed');
-  assert.equal(make({}, true)('/pages/dashboard/index.ts'), '/pages/dashboard/index.ts', 'vite dev serves the source');
+test('das Vorwaermen nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', async () => {
+  const table = {
+    '/pages/tasks/index.ts': '/assets/tasks-B4py-J9e.js',
+    '/pages/notes/index.ts': 'javascript:alert(1)',
+    '/pages/budget/index.ts': '//evil.example/x.js',
+    '/pages/contacts/index.ts': 'https://evil.example/assets/x.js',
+    '/pages/documents/index.ts': '/assets/../api/v1/x.js',
+    '/pages/inventory/index.ts': '/assets/x.js?y=1',
+  };
+  const module = { id: 'x', enabled: true, status: 'enabled', route: { path: '/m/x', entry: '/api/v1/modules/assets/x/index.js' } };
+  // Ohne gueltigen Eintrag bleibt der Pfad der Seite, als `.js`: so liegt sie in der Testanordnung
+  // (build:browser-tests), die keine Liste hat und kompiliert.
+  assert.deepEqual(await warmed(table, ['/tasks', '/notes', '/budget', '/contacts', '/documents', '/inventory', '/', '/m/x'], { modules: [module] }), [
+    '/assets/tasks-B4py-J9e.js', '/pages/notes/index.js', '/pages/budget/index.js', '/pages/contacts/index.js', '/pages/documents/index.js',
+    '/pages/inventory/index.js', '/pages/dashboard/index.js', '/api/v1/modules/assets/x/index.js',
+  ]);
+  assert.deepEqual(await warmed({}, ['/tasks'], { dev: true }), ['/pages/tasks/index.ts'], 'vite dev serves the source');
   // Die Muster muessen zu dem passen, was der Build schreibt.
-  const built = Object.values(JSON.parse(readDist('index.html').match(/<script type="application\/json" id="yuvomi-page-urls">(.*?)<\/script>/)?.[1] ?? '{}'));
-  assert.ok(built.length >= 25, `nur ${built.length} gebaute Seiten in der Liste`);
-  const real = make(Object.fromEntries(built.map((url, i) => [`/p${i}`, url])));
-  assert.deepEqual(built.filter((url, i) => real(`/p${i}`) !== url), [], 'gebaute Adressen werden abgewiesen - Muster und vite.config passen nicht zusammen');
+  const built = JSON.parse(one(builtDocument(), '#yuvomi-page-urls').textContent);
+  assert.ok(Object.keys(built).length >= 25, `nur ${Object.keys(built).length} gebaute Seiten in der Liste`);
+  const routes = await routeTable();
+  const byPage = new Map(routes.filter((r) => r.page in built).map((r) => [r.page, r.path]));
+  assert.ok(byPage.size >= 25, `nur ${byPage.size} Seiten mit Adresse`);
+  assert.deepEqual(await warmed(built, [...byPage.values()]), [...byPage.keys()].map((page) => built[page]), 'gebaute Adressen werden abgewiesen - Muster und vite.config passen nicht zusammen');
 });
 
 test('der Teil der Uebersicht laedt mit niedriger Prioritaet, hinter dem der Shell', () => {
@@ -175,121 +164,202 @@ test('die Vorab-Ladungen stehen hinter den Blaettern und den Startskripten', () 
 });
 
 test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte warten auf sie', () => {
-  const deferred = [...head.matchAll(/<script\b[^>]*\bdefer\b[^>]*>/g)].map((m) => m[0]);
-  assert.ok(deferred.length >= 2, 'lucide.min.js und lucide-scope.js nicht mehr als defer im Kopf');
-  for (const tag of deferred) assert.match(tag, /fetchpriority="high"/, `${tag}: ohne hohe Prioritaet laedt es hinter allen modulepreloads`);
+  const deferred = builtDocument().querySelectorAll('head script[defer]');
+  // Die Reihenfolge ist die Zusage: lucide-scope.js biegt das createIcons des Bundles um und steigt still aus,
+  // wenn es davor laeuft - dann durchsucht jeder `createIcons({ el })` wieder das ganze Dokument.
+  assert.deepEqual(deferred.map((/** @type {any} */ el) => plain(el, 'src')), ['/lucide.min.js', '/lucide-scope.js']);
+  assert.deepEqual(deferred.filter((/** @type {any} */ el) => el.getAttribute('async') !== null), [], '`async` schlaegt `defer` und gibt die Reihenfolge auf');
+  const every = [...builtDocument().querySelectorAll('script[src]')].map((/** @type {any} */ el) => plain(el, 'src'));
+  for (const src of ['/lucide.min.js', '/lucide-scope.js']) assert.equal(every.filter((s) => s === src).length, 1, `${src}: ein zweites Bundle ueberschreibt den Patch`);
+  const early = every.slice(0, every.indexOf('/lucide-scope.js'));
+  assert.ok(every.filter((s) => /^\/assets\//.test(s)).every((s) => !early.includes(s)), 'ein Modul vor dem Patch zeichnet noch mit dem ungepatchten Bundle');
+  for (const el of deferred) assert.equal(el.getAttribute('fetchpriority'), 'high', `${plain(el, 'src')}: ohne hohe Prioritaet laedt es hinter allen modulepreloads`);
 });
 
 // --------------------------------------------------------
 // 2. Komponenten-Blaetter
 // --------------------------------------------------------
 
-const LAZY = {
-  datepicker: ['/components/datepicker/index.ts'],
-  'category-manager': ['/components/category-manager/index.ts', '/components/category-manager/scope-help.ts', '/components/tag-manager.ts'],
-  'icon-picker': ['/components/icon-picker.ts'],
-  'document-attach': ['/components/document-attach.ts'],
-  screensaver: ['/components/photo-screensaver.ts'],
-};
+const LAZY = ['datepicker', 'category-manager', 'icon-picker', 'document-attach', 'screensaver'];
 
 test('die Blaetter geteilter Komponenten stehen nicht im Start, ihr Platz schon', () => {
-  const linked = [...head.matchAll(/<link rel="stylesheet" href="\/styles\/([\w-]+)\.css"/g)].map((m) => m[1]);
-  for (const name of [...Object.keys(LAZY), 'auth']) assert.ok(!linked.includes(name), `${name}.css steht wieder in index.html`);
-  const slot = head.match(/<meta name="component-styles" content="([^"]*)"/);
-  assert.ok(slot, 'der Platzhalter <meta name="component-styles"> fehlt - nachgeladene Blaetter stuenden hinter Seitenblatt und typography.css');
-  assert.deepEqual(slot[1].split(/\s+/).sort(), Object.keys(LAZY).sort());
+  const order = builtDocument().querySelectorAll('head link[rel="stylesheet"], head meta[name="component-styles"]');
+  const names = order.map((/** @type {any} */ el) => (el.getAttribute('content') !== null ? 'PLATZ' : plain(el, 'href').replace(/^.*\/|\.css$/g, '')));
+  assert.ok(names.length > 10, `nur ${names.length} Blaetter im Start`);
+  assert.deepEqual(names.filter((/** @type {string} */ name) => [...LAZY, 'auth'].includes(name)), [], 'diese Blaetter stehen wieder in index.html');
+  const slot = names.indexOf('PLATZ');
+  assert.ok(slot >= 0, 'der Platzhalter <meta name="component-styles"> fehlt - nachgeladene Blaetter stuenden hinter Seitenblatt und typography.css');
+  assert.deepEqual(order[slot].getAttribute('content').split(/\s+/).sort(), [...LAZY].sort());
   // Die Kaskade: der Platz liegt, wo die Links standen - vor detail-view und typography.
-  assert.ok(slot.index < head.indexOf('/styles/typography.css') && slot.index < head.indexOf('/styles/detail-view.css'));
+  assert.ok(slot < names.indexOf('typography') && slot < names.indexOf('detail-view'));
 });
 
-test('jede dieser Komponenten stellt ihr Blatt selbst sicher', () => {
-  for (const [name, files] of Object.entries(LAZY)) {
-    for (const file of files) {
-      const src = withoutHtmlComments(read(file));
-      const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-      assert.match(code, /from '\/utils\/component-style\.(?:js|ts)'/, `${file} importiert component-style.js nicht`);
-      assert.ok(code.includes(`/styles/${name}.css`), `${file} nennt /styles/${name}.css nicht`);
-      assert.match(code, /\b(ensureStyle|holdUntilStyled)\(/, `${file} wartet nicht auf sein Blatt`);
-    }
+/**
+ * `fn` auf einer Buehne, deren Kopf kein Blatt laedt; liefert die Blaetter, die es dort anfordert.
+ * @param {(doc: any) => unknown} fn
+ * @param {Record<string, unknown>} [globals]
+ */
+async function requested(fn, globals = {}) {
+  return withStage({ globals: { HTMLElement: BareElement, customElements: { get() {}, define: (/** @type {string} */ name, /** @type {any} */ C) => elements.set(name, C) }, ...globals } }, async ({ doc }) => {
+    await fn(doc);
+    await settle(5);
+    const links = doc.head.querySelectorAll('link').filter((l) => l.rel === 'stylesheet');
+    const hrefs = links.map((l) => l.href.replace(/^\/styles\/|\.css$/g, ''));
+    doc.body.replaceChildren(); // die Seite ist gegangen: wer auf sein Blatt wartet, gibt auf
+    // Das Modul merkt sich offene Abrufe ueber die Buehne hinaus: mit einem Fehler gibt es sie frei.
+    for (const link of links) link.dispatchEvent(/** @type {any} */ ({ type: 'error' }));
+    await settle(2);
+    return hrefs;
+  });
+}
+/** @type {Map<string, any>} */
+const elements = new Map();
+/** Das Noetigste eines Elements: Attribute. */
+class BareElement extends EventTarget {
+  attrs = new Map();
+  setAttribute(/** @type {string} */ k, /** @type {string} */ v) { this.attrs.set(k, v); }
+  removeAttribute(/** @type {string} */ k) { this.attrs.delete(k); }
+  getAttribute(/** @type {string} */ k) { return this.attrs.get(k) ?? null; }
+  hasAttribute(/** @type {string} */ k) { return this.attrs.has(k); }
+}
+const hidden = (/** @type {any} */ el) => el.hasAttribute('data-style-pending');
+
+test('jede dieser Komponenten stellt ihr Blatt selbst sicher und zeigt sich nicht davor', async () => {
+  /** Ein eigenes Element; was es zeichnet, ist hier nicht die Frage. @param {string} name @param {string} file @param {(el: any) => void} mount */
+  const custom = (name, file, mount) => async () => {
+    await import(`../public/components/${file}.ts`);
+    const C = elements.get(name);
+    assert.ok(C, `${name} meldet sich an`);
+    const el = new C();
+    for (const draw of ['_render', '_renderShell', '_load', 'load', '_syncDisabled']) if (typeof el[draw] === 'function') el[draw] = async () => {};
+    mount(el);
+    assert.ok(hidden(el), `${name} zeigt sich vor seinem Blatt`);
+  };
+  /** @type {Record<string, [string, (doc: any) => unknown, Record<string, unknown>?]>} */
+  const ways = {
+    Datumsfeld: ['datepicker', custom('yuvomi-datepicker', 'datepicker/index', (el) => el.connectedCallback())],
+    Kategorien: ['category-manager', custom('yuvomi-category-manager', 'category-manager/index', (el) => el.configure({ basePath: '/x' }))],
+    Schlagworte: ['category-manager', custom('yuvomi-tag-manager', 'tag-manager', (el) => el.connectedCallback())],
+    Bereichshilfe: ['category-manager', async (doc) => {
+      const { wireCategoryScopeHelp } = await import('../public/components/category-manager/scope-help.ts');
+      doc.body.insertAdjacentHTML('beforeend', '<div id="r"><button class="category-scope-help"></button></div>');
+      wireCategoryScopeHelp(doc.querySelector('#r'));
+      assert.ok(hidden(one(doc, '.category-scope-help')));
+    }],
+    Dokumentanhang: ['document-attach', async (doc) => {
+      const { renderDocumentAttachField, bindDocumentAttachField } = await import('../public/components/document-attach.ts');
+      doc.body.insertAdjacentHTML('beforeend', `<div id="r">${markupOf(renderDocumentAttachField())}</div>`);
+      bindDocumentAttachField(/** @type {any} */ (doc.querySelector('#r')));
+      assert.ok(hidden(one(doc, '[data-doc-attach]')));
+    }],
+    Symbolauswahl: ['icon-picker', async (doc) => {
+      /** @type {any} */ (globalThis.window).lucide = { icons: { Star: [['path', { d: 'M0 0' }]] }, createIcons() {} };
+      const { openIconPicker } = await import('../public/components/icon-picker.ts');
+      void openIconPicker(null, { owner: doc.body.appendChild(doc.createElement('button')) });
+    }],
+    Bildschirmschoner: ['screensaver', async (doc) => {
+      const { preview } = await import('../public/components/photo-screensaver.ts');
+      /** @type {any} */ (globalThis).__apiStub = { get: async () => ({ data: { enabled: true, photos: [{ url: '/x.jpg' }] } }) };
+      void preview();
+      await settle(5);
+      assert.equal(doc.querySelectorAll('.photo-screensaver').length, 0, 'wartet auf sein Blatt');
+    }],
+  };
+  for (const [name, [sheet, open, globals]] of Object.entries(ways)) {
+    try { assert.deepEqual(await requested(open, globals), [sheet], name); } finally { delete /** @type {any} */ (globalThis).__apiStub; }
   }
+  assert.deepEqual([...new Set(Object.values(ways).map(([sheet]) => sheet))].sort(), [...LAZY].sort(), 'jedes nachgeladene Blatt hat seinen Weg');
 });
 
 /*
  * NICHT NUR DIE KOMPONENTE RENDERT IHRE KLASSEN. Kalender, Dokumente und
- * Hauswirtschaft bauen die Ablage `.document-dropzone` selbst, der
- * Notizen-Editor den Knopf `.category-scope-help` - die Regeln dafuer stehen im
- * Blatt der Komponente. Der Guard oben sah nur die Komponente; auf /documents
- * stand die Ablage danach ohne Rahmen und Polster da, solange kein
- * Anhangsfeld das Blatt zufaellig vorher geladen hatte (test:calendar fand es
- * am Termin-Dialog). Deshalb: jede Datei, die eine Klasse rendert, die NUR in
- * einem nachgeladenen Blatt eine Regel hat, ruft einen Halter dieses Blatts
- * auf - `ensureStyle`/`holdUntilStyled` mit seinem Pfad oder einen der
- * benannten Halter der Komponente, die ihrerseits `holdUntilStyled` rufen.
+ * Hauswirtschaft bauen die Ablage `.document-dropzone` selbst - die Regeln
+ * dafuer stehen im Blatt der Komponente. Auf /documents stand die Ablage
+ * danach ohne Rahmen und Polster da, solange kein Anhangsfeld das Blatt
+ * zufaellig vorher geladen hatte (test:calendar fand es am Termin-Dialog).
+ * Grenze: gefragt werden die drei Dialoge und jeder Abzug des Seiten-Golden-Masters. Ein neuer Dialog
+ * ohne Abzug, der sich Klassen leiht, gehoert in BORROWERS.
  */
-const HOLDERS = {
-  'document-attach': ['holdDocumentAttachStyle'],
-  'category-manager': ['wireCategoryScopeHelp'],
-};
+/**
+ * Wer eine Klasse eines nachgeladenen Blatts ausserhalb der Komponente zeichnet, und wie sein Dialog aufgeht.
+ * VON HAND: ein neuer Dialog, der sich solche Klassen leiht, gehoert in diese Liste. Der Fall darunter
+ * findet ihn nur, wenn ein Abzug des Seiten-Golden-Masters ihn zeigt.
+ */
+const BORROWERS = /** @type {Record<string, () => Promise<any>>} */ ({
+  '#modal-attachment-dropzone': async () => {
+    const { openEventModal } = await import('../public/pages/calendar/event-form.ts');
+    return dialogOf(() => openEventModal(/** @type {any} */ ({ mode: 'create', date: '2026-10-08' })));
+  },
+  '#document-dropzone': async () => {
+    const { openDocumentModal } = await import('../public/pages/documents/dialogs/document.ts');
+    return dialogOf(() => openDocumentModal());
+  },
+  '#housekeeping-receipt-dropzone': async () => {
+    const { openVisitEditModal } = await import('../public/pages/housekeeping/dialogs/visit-edit.ts');
+    return dialogOf(() => openVisitEditModal(/** @type {any} */ ({ id: 1, check_in: '2026-10-08T08:00', check_out: '2026-10-08T10:00', can_edit: true, daily_rate: 10, extras: 0 }), null));
+  },
+});
+/** Das Panel des Dialogs, den `open` oeffnet, gezeichnet und verdrahtet wie im Modal. @param {() => unknown} open */
+function dialogOf(open) {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any} */
+  let panel = null;
+  // Gezeichnet wird im Aufruf selbst: der Einsatz-Dialog greift gleich danach nach seinem Panel.
+  g.__openModal = (/** @type {any} */ dialog) => {
+    g.document.body.insertAdjacentHTML('beforeend', `<div class="modal-panel"><div class="modal-panel__body">${typeof dialog.mount === 'function' ? '' : dialog.content}</div></div>`);
+    panel = g.document.querySelectorAll('.modal-panel').at(-1);
+    if (typeof dialog.mount === 'function') dialog.mount(one(panel, '.modal-panel__body'), { signal: new AbortController().signal });
+    dialog.onSave?.(panel);
+  };
+  try { open(); } finally { delete g.__openModal; }
+  assert.ok(panel, 'der Dialog geht auf');
+  return panel;
+}
 
-test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', () => {
+test('wer Klassen eines nachgeladenen Blatts selbst zeichnet, stellt das Blatt sicher', async () => {
+  for (const [selector, open] of Object.entries(BORROWERS)) {
+    const sheets = await requested(async () => { assert.ok(hidden(one(await open(), selector)), `${selector} steht ohne sein Blatt da`); });
+    assert.ok(sheets.includes('document-attach'), `${selector}: ${sheets}`);
+  }
+});
+
+test('kein anderes gezeichnetes Element leiht sich Klassen eines nachgeladenen Blatts', async () => {
   // Eigen sind Klassen, die AUSSER im Blatt der Komponente nirgends eine Regel
   // haben - weder in einem Startblatt noch in einem Seitenblatt (`is-today`
   // gestaltet health.css auch fuer seinen eigenen Zykluskalender).
-  const others = readdirSync(new URL('styles/', PUBLIC)).filter((f) => f.endsWith('.css') && !(f.slice(0, -4) in LAZY));
-  const always = new Set();
-  for (const file of others) {
-    for (const { selector } of eachRule(read(`styles/${file}`))) {
-      for (const m of selector.matchAll(/\.([\w-]+)/g)) always.add(m[1]);
-    }
-  }
-  const sources = appSources().map((file) => `/${file}`);
-  const code = new Map(sources.map((f) => [f, withoutCommentsKeepingLines(read(f))]));
-
-  // Die Halter selbst muessen halten - sonst ist der Name nur ein Versprechen.
-  for (const [name, holders] of Object.entries(HOLDERS)) {
-    for (const holder of holders) {
-      const owner = LAZY[name].map((f) => code.get(f)).find((src) => new RegExp(`export function ${holder}\\b`).test(src));
-      assert.ok(owner, `${holder} ist in ${LAZY[name].join('/')} nicht exportiert`);
-      const body = owner.slice(owner.search(new RegExp(`export function ${holder}\\b`)));
-      const fn = body.slice(0, body.indexOf('\n}') + 2);
-      assert.match(fn, /holdUntilStyled\(/, `${holder} haelt sein Element nicht, bis ${name}.css da ist`);
-    }
-  }
-
-  const missing = [];
-  for (const [name, owners] of Object.entries(LAZY)) {
-    // A component that is a folder (an owner index.ts plus its parts): the parts draw only
-    // inside the element, and the element holds itself until its sheet is there. Only the
-    // direct siblings of an owner index.ts count; a file in a subfolder or outside does not.
-    const folders = owners.filter((f) => f.endsWith('/index.ts')).map((f) => f.slice(0, -'index.ts'.length));
-    const part = (/** @type {string} */ file) => folders.some((dir) => file.startsWith(dir) && !file.slice(dir.length).includes('/'));
-    const own = new Set();
-    for (const { selector } of eachRule(read(`styles/${name}.css`))) {
-      for (const m of selector.matchAll(/\.([\w-]+)/g)) if (!always.has(m[1])) own.add(m[1]);
-    }
-    for (const [file, src] of code) {
-      if (owners.includes(file) || part(file) || file === '/utils/component-style.ts') continue;
-      const used = [...own].filter((cls) => new RegExp(`['"\`\\s.]${cls}(?![\\w-])`).test(src));
+  const classesOf = (/** @type {string[]} */ files) => new Set(files.flatMap((file) => stylesheet(`../public/styles/${file}`).rules
+    .flatMap((rule) => rule.selectors.flatMap((/** @type {string} */ sel) => [...sel.matchAll(/\.([\w-]+)/g)].map((m) => m[1])))));
+  const others = classesOf(readdirSync(new URL('styles/', PUBLIC)).filter((f) => f.endsWith('.css') && !LAZY.includes(f.slice(0, -4))));
+  const own = classesOf(LAZY.map((name) => `${name}.css`)).difference(others);
+  assert.ok(own.size > 40, `nur ${own.size} eigene Klassen`);
+  /** Was das Blatt haelt: die Komponente selbst oder eine der Ablagen oben. */
+  const held = ['yuvomi-datepicker', '.ydp-popover', 'yuvomi-category-manager', 'yuvomi-tag-manager', '[data-doc-attach]', '.doc-attach-picker', '.icon-picker', '.photo-screensaver', ...Object.keys(BORROWERS)].join(', ');
+  const found = new Set();
+  const strays = new Set();
+  for (const { page, state, root } of await masters(() => true)) {
+    for (const el of root.querySelectorAll('[class]')) {
+      const used = [...el.classList].filter((name) => own.has(name));
       if (!used.length) continue;
-      const ensures = src.includes(`/styles/${name}.css`) && /\b(ensureStyle|holdUntilStyled)\(/.test(src);
-      const holds = (HOLDERS[name] ?? []).some((h) => new RegExp(`\\b${h}\\(`).test(src));
-      if (!ensures && !holds) missing.push(`${file}: ${used.join(', ')} (${name}.css)`);
+      used.forEach((name) => found.add(name));
+      if (!el.closest(held)) strays.add(`${page}/${state}: ${used.join(', ')}`);
     }
   }
-  assert.deepEqual(missing, [], 'diese Dateien rendern Klassen eines nachgeladenen Blatts, ohne es sicherzustellen - ohne das Blatt fallen sie auf Browser-Vorgaben zurueck');
+  assert.ok(found.size > 20, `Reichweite: nur ${found.size} dieser Klassen in den Abzuegen`);
+  assert.deepEqual([...strays], [], 'hier fehlt der Halter - ohne das Blatt fallen sie auf Browser-Vorgaben zurueck');
 });
 
-test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
-  const router = routerSource();
-  assert.match(router, /const AUTH_STYLE = '\/styles\/auth\.css';/);
+/** Die Routentabelle des Routers. */
+const routeTable = () => withStage({ globals: { setInterval: () => 0 } }, async () => (await import('../public/shell/router/routes.ts')).allRoutes());
+
+test('auth.css ist das Seitenblatt jeder Zugangsseite', async () => {
+  const routes = await routeTable();
   for (const path of ['/login', '/setup', '/forgot-password', '/reset-password', '/join', '/pair']) {
-    const row = router.match(new RegExp(`\\{ path: '${path}',[^}]*\\}`))?.[0] ?? '';
-    assert.match(row, /style: AUTH_STYLE/, `${path} laedt auth.css nicht mehr`);
+    assert.equal(routes.find((r) => r.path === path)?.style, '/styles/auth.css', `${path} laedt auth.css nicht mehr`);
   }
 });
 
 test('der Service Worker haelt jedes nachgeladene Blatt offline bereit', () => {
-  for (const name of [...Object.keys(LAZY), 'auth']) assert.ok(isPrecachedSource(`/styles/${name}.css`), `${name}.css fehlt im Precache`);
+  for (const name of [...LAZY, 'auth']) assert.ok(isPrecachedSource(`/styles/${name}.css`), `${name}.css fehlt im Precache`);
   assert.ok(isPrecachedSource('/utils/component-style.ts'));
 });
 
@@ -398,25 +468,38 @@ test('ensureStyle: nach einem Ladefehler versucht der naechste Aufruf es neu', a
   }
 });
 
-test('das Haltezeichen hat eine Regel im globalen Blatt', () => {
-  const layout = read('styles/layout.css');
-  assert.match(layout, /\[data-style-pending\]\s*\{\s*visibility:\s*hidden;\s*\}/);
-  assert.ok(head.includes('href="/styles/layout.css"'));
+test('was auf sein Blatt wartet, ist unsichtbar - schon mit den Blaettern des Starts', () => {
+  const start = builtDocument().querySelectorAll('head link[rel="stylesheet"]').map((/** @type {any} */ el) => plain(el, 'href').replace('/styles/', ''));
+  const css = stylesheet('../public/styles/layout.css');
+  assert.ok(start.includes('layout.css'));
+  const [waiting, ready] = parseHtml('<div><div class="document-dropzone" data-style-pending></div><div class="document-dropzone"></div></div>').querySelectorAll('.document-dropzone');
+  assert.equal(css.value(waiting, 'visibility', { env: DESKTOP }), 'hidden');
+  assert.notEqual(css.value(ready, 'visibility', { env: DESKTOP }), 'hidden');
 });
 
 // --------------------------------------------------------
 // 3. Sprache
 // --------------------------------------------------------
 
-test('die Sprachdateien kommen mit dem Start und gleichzeitig', () => {
-  assert.match(head, /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin \/>/, 'die Rueckfallsprache wird nicht vorab angefordert');
-  assert.match(readDist('index.html'), /<link rel="preload" href="\/locales\/de\.json" as="fetch" crossorigin\s*\/>/, 'die gebaute Fassung fragt die Rueckfallsprache nicht mehr unter ihrem Pfad an (markNonModuleTags in scripts/build/vite-plugins.ts)');
-  const lang = read('lang-init.js');
-  assert.match(lang, /hint\.rel = 'preload';[\s\S]*?hint\.as = 'fetch';[\s\S]*?hint\.crossOrigin = 'anonymous';[\s\S]*?'\/locales\/' \+ locale \+ '\.json'/);
-  const i18n = read('i18n.ts');
-  const init = i18n.slice(i18n.indexOf('export async function initI18n'), i18n.indexOf('export function whenI18nReady'));
-  assert.ok(init.indexOf('loadLocale(currentLocale)') < init.indexOf('await loadLocale(DEFAULT_LOCALE)'),
-    'die eigene Sprache wird erst nach der Rueckfallsprache angefragt - eine Rundreise mehr fuer jede Sprache ausser Deutsch');
+test('die eigene Sprachdatei kommt mit dem Start, die deutsche nicht daneben', () => {
+  // Die gebaute Datei jeder Sprache ist vollstaendig (scripts/build/locale-files.ts):
+  // ein Vorablink auf de.json kostete jede andere Sprache 100 KB.
+  const links = builtDocument().querySelectorAll('link').map((/** @type {any} */ el) => plain(el, 'href'));
+  assert.ok(links.length > 10);
+  assert.deepEqual(links.filter((/** @type {string} */ href) => href.startsWith('/locales/')), []);
+  // lang-init.js laeuft ganz, wie im <head>. Welche Sprache und welche Adresse: test:lang-init. Hier,
+  // dass der Browser den Hinweis fuer fetch() der i18n.js wiederverwenden kann (sonst zweimal 100 KB).
+  /** @type {any[]} */
+  const hints = [];
+  runInNewContext(readDist('lang-init.js'), {
+    document: { documentElement: { hasAttribute: () => false }, createElement: (/** @type {string} */ tag) => ({ tag }), head: { appendChild: (/** @type {any} */ el) => hints.push(el) } },
+    navigator: { languages: ['fr'] },
+    localStorage: { getItem: () => null },
+  });
+  assert.deepEqual(hints.map((h) => ({ ...h })), [{ tag: 'link', rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: '/locales/fr.json' }]);
+  for (const file of readdirSync(new URL('../dist/locales/', import.meta.url))) {
+    if (file !== 'de.json') assert.equal(JSON.parse(readDist(`locales/${file}`))._complete, true, `${file} ist nicht als vollstaendig markiert`);
+  }
 });
 
 /*
@@ -474,12 +557,103 @@ test('lendPageStyle: am Ende von <head>, einmal je Blatt, geht mit dem Signal de
   }
 });
 
-test('lendPageStyle: Termin und Notiz leihen ihr Seitenblatt, bevor ihr Formular ueber einer fremden Seite aufgeht', () => {
-  for (const [file, fn, href] of [['pages/calendar/detail.ts', 'openNewEvent', '/styles/calendar.css'], ['pages/notes/index.ts', 'openNewNote', '/styles/notes.css']]) {
-    const src = read(file);
-    const at = src.indexOf(`export async function ${fn}(`);
-    assert.ok(at >= 0, `${file} exportiert ${fn} nicht`);
-    const body = src.slice(at, src.indexOf('\n}\n', at));
-    assert.ok(body.includes(`lendPageStyle('${href}', signal)`), `${fn} leiht ${href} nicht - das Formular stuende ueber der Uebersicht ohne seine Regeln`);
+test('Termin und Notiz leihen ihr Seitenblatt, bevor ihr Formular ueber einer fremden Seite aufgeht', async () => {
+  const away = awayPage({ get: (/** @type {string} */ path) => (path === '/preferences' ? { data: {} } : { data: [], meta: {} }) });
+  try {
+    const { openNewEvent } = await import('../public/pages/calendar/index.ts');
+    const { openNewNote } = await import('../public/pages/notes/index.ts');
+    for (const [open, href] of /** @type {const} */ ([[openNewEvent, '/styles/calendar.css'], [openNewNote, '/styles/notes.css']])) {
+      away.modals.length = 0;
+      const page = new AbortController();
+      const opened = open({ user: /** @type {any} */ ({ id: 1, role: 'admin' }), signal: page.signal });
+      await settle(20);
+      const lent = away.head.filter((/** @type {any} */ el) => el.href === href);
+      assert.equal(lent.length, 1, `${href} haengt einmal im Kopf`);
+      assert.equal(away.modals.length, 0, `${href}: das Formular wartet - es stuende sonst ohne seine Regeln ueber der Uebersicht`);
+      lent[0].dispatchEvent({ type: 'load', bubbles: false });
+      await opened;
+      assert.equal(away.modals.length, 1, `${href}: dann geht es auf`);
+      page.abort();
+      assert.equal(lent[0].isConnected, false, `${href}: mit der Seite geht das geliehene Blatt`);
+    }
+  } finally { away.restore(); }
+});
+
+test('warming a page names every chunk its opening waits for', () => {
+  const manifest = distManifest();
+  const { entry, shell, dashboard } = builtStart();
+  const started = new Set([`/${entry.file}`, ...shell, ...dashboard]);
+  const html = readDist('index.html');
+  const block = (/** @type {string} */ id) => JSON.parse(html.match(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`))?.[1] ?? '{}');
+  const urls = block('yuvomi-page-urls');
+  const { files, pages } = block('yuvomi-page-imports');
+  assert.deepEqual(Object.keys(pages).sort(), Object.keys(urls).sort());
+  let named = 0;
+  for (const [page, url] of Object.entries(urls)) {
+    const listed = new Set(pages[page].map((/** @type {number} */ at) => files[at]));
+    named += listed.size;
+    const key = Object.keys(manifest).find((k) => `/${manifest[k].file}` === url);
+    const queue = [String(key)];
+    for (const at of queue) {
+      for (const dep of manifest[at].imports ?? []) if (!queue.includes(dep)) queue.push(dep);
+    }
+    const needed = queue.slice(1).map((k) => `/${manifest[k].file}`).filter((file) => !started.has(file));
+    assert.deepEqual([...listed].sort(), needed.sort(), page);
   }
+  assert.ok(named > 20, `only ${named} imports named`);
+});
+
+/**
+ * Laedt den Seitenlader frisch und gibt zurueck, was `run` in den Kopf haengt.
+ * @param {(loader: any) => unknown} run
+ * @param {{ imports?: object, stage?: object }} [options]
+ */
+async function headLinks(run, { imports = {}, stage: stageOptions = {} } = {}) {
+  return withStage({ ...stageOptions, globals: { setInterval: () => 0, .../** @type {any} */ (stageOptions).globals } }, async ({ doc }) => {
+    doc.head.insertAdjacentHTML('beforeend', '<script type="application/json" id="yuvomi-page-imports"></script>');
+    one(doc.head, '#yuvomi-page-imports').textContent = JSON.stringify(imports);
+    const loader = await import(/** @type {any} */ (`../public/shell/router/page-loader.ts?head=${warmed.runs += 1}`));
+    await run(loader);
+    return doc.head.querySelectorAll('link').map((/** @type {any} */ l) => ({ rel: l.rel, as: l.as, href: String(l.href).split('?')[0], priority: l.fetchPriority || null }));
+  });
+}
+
+test('das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet, samt Importen, einen geteilten einmal; eine Absicht nicht', async () => {
+  const imports = { files: ['/assets/shared-AAAAAAAA.js', '/assets/tasks-part-BBBBBBBB.js'], pages: { '/pages/tasks/index.ts': [0, 1], '/pages/notes/index.ts': [0], '/pages/budget/index.ts': [0] } };
+  /** @type {(() => void)[]} */
+  const idle = [];
+  const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+  registerRouterPorts(/** @type {any} */ ({ navItems: () => [{ path: '/tasks' }, { path: '/notes' }, { path: '/budget' }] }));
+  const warm = await headLinks((loader) => {
+    /** @type {any} */ (window).requestIdleCallback = /** @type {any} */ (globalThis).requestIdleCallback = (/** @type {() => void} */ fn) => { idle.push(fn); };
+    loader.warmPrimaryRoutes();
+    assert.equal(idle.length, 1, 'erst im Leerlauf');
+    idle[0]();
+  }, { imports });
+  const modules = warm.filter((l) => l.rel === 'modulepreload');
+  assert.ok(modules.filter((l) => l.href.startsWith('/pages/')).length === 3, `Reichweite: ${modules.map((l) => l.href)}`);
+  assert.deepEqual([...new Set(modules.map((l) => l.priority))], ['low'], 'nichts davon verdraengt, was die offene Seite braucht');
+  assert.equal(modules.filter((l) => l.href === '/assets/shared-AAAAAAAA.js').length, 1);
+  assert.ok(modules.some((l) => l.href === '/assets/tasks-part-BBBBBBBB.js'));
+  const intent = await headLinks((loader) => loader.prefetchRoute('/budget'), { imports });
+  assert.deepEqual(intent.filter((l) => l.rel === 'modulepreload').map((l) => [l.href, l.priority]), [['/pages/budget/index.js', null], ['/assets/shared-AAAAAAAA.js', null]], 'Zeiger und Fokus bleiben beim Standard');
+});
+
+test('ein @import kostet keine eigene Rundreise: das Seitenblatt und die Startroute laden jeden gleich mit', async () => {
+  // Der Browser sieht einen @import erst, wenn das Blatt darueber gelesen ist (Modern-Web-Guidance-Audit, Befund 12).
+  const sheets = readdirSync(new URL('../dist/styles/', import.meta.url)).filter((f) => f.endsWith('.css'));
+  let seen = 0;
+  for (const file of sheets) {
+    const wanted = [...readDist(`styles/${file}`).matchAll(/@import\s*(?:url\()?["']([^"'?]+)/g)].map((m) => m[1]);
+    const got = await withStage({ globals: { setInterval: () => 0 } }, async ({ doc }) => {
+      const { loadPageStyle } = await import(/** @type {any} */ (`../public/shell/router/page-style.ts?style=${warmed.runs += 1}`));
+      loadPageStyle(null, `/styles/${file}`);
+      return doc.head.querySelectorAll('link').filter((/** @type {any} */ l) => l.rel === 'preload').map((/** @type {any} */ l) => String(l.href).split('?')[0]);
+    });
+    assert.deepEqual(got, wanted, file);
+    seen += wanted.length;
+  }
+  assert.ok(seen >= 6, `Reichweite: ${seen} @import`);
+  const start = await headLinks((loader) => loader.prefetchRoute('/budget', { now: true }));
+  assert.deepEqual(start.filter((l) => l.as === 'style').map((l) => l.href), ['/styles/budget.css', '/styles/split-expenses.css', '/styles/subscriptions.css']);
 });

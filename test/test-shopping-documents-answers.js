@@ -1386,7 +1386,7 @@ test('sink: the category and item reorder keep their list check', async () => {
 
 test('sink: undo-transfer, the ticked clean-up and the pantry import keep their list checks', async () => {
   for (const raw of ['x', { length: 1e9 }]) {
-    assert.deepEqual((await callBare('shopping/index.ts', 'post', '/items/undo-transfer', { body: { ids: raw, ingredient_ids: raw } })).body, { data: { removed: 0 } }, `undo ${JSON.stringify(raw)}`);
+    assert.deepEqual((await callBare('shopping/index.ts', 'post', '/items/undo-transfer', { body: { ids: raw, ingredient_ids: raw, updated_items: raw } })).body, { data: { removed: 0, restored: 0 } }, `undo ${JSON.stringify(raw)}`);
     assert.deepEqual((await callBare('shopping/index.ts', 'delete', '/:listId/items/checked', { body: { ids: raw }, params: { listId: sink().list } })).body,
       sentence('ids must be a non-empty array of item ids.'), `checked ${JSON.stringify(raw)}`);
     assert.deepEqual((await callBare('shopping/index.ts', 'post', '/:listId/import-pantry', { body: { items: raw }, params: { listId: sink().list } })).body,

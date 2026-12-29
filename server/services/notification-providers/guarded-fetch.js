@@ -21,10 +21,11 @@
  *        demselben Default: aus. Ein Deploy-Schalter statt einer App-Einstellung,
  *        weil die Grenze zwischen App-Admin und Host-Betreiber genau hier verlaeuft.
  *
- * Abhaengigkeiten: utils/http.js, utils/ssrf.js
+ * Abhaengigkeiten: utils/http.js, utils/remote-fetch.js (readBody), utils/ssrf.js
  */
 
 import { safeRequest } from '../../utils/http.js';
+import { readBody } from '../../utils/remote-fetch.js';
 import { createGuardedLookup, readPrivateNetworkOptIn } from '../../utils/ssrf.js';
 import { NotificationProviderError } from './provider-error.js';
 
@@ -40,20 +41,7 @@ export function isPrivateNetworkAllowed() {
   return readPrivateNetworkOptIn(ENV_ALLOW_PRIVATE_NETWORK);
 }
 
-async function drainBody(body) {
-  const chunks = [];
-  let total = 0;
-  for await (const value of body) {
-    const chunk = Buffer.from(value);
-    total += chunk.byteLength;
-    if (total > MAX_RESPONSE_BYTES) {
-      body.destroy();
-      throw new NotificationProviderError('Notification target response exceeds the 1 MB limit.');
-    }
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks, total);
-}
+const tooLarge = () => new NotificationProviderError('Notification target response exceeds the 1 MB limit.');
 
 /**
  * fetch-aehnlicher POST/GET mit SSRF-Schutz.
@@ -81,7 +69,7 @@ export async function guardedFetch(url, { method = 'GET', headers = {}, body, si
   const res = await safeRequest(url, opts);
   // Eifrig lesen: eine ungelesene Antwort haelt den Socket offen, und die
   // Provider fragen den Body nur bei Gotify ueberhaupt ab.
-  const buffer = await drainBody(res.body);
+  const buffer = await readBody(res.body, MAX_RESPONSE_BYTES, tooLarge);
   const text = buffer.toString('utf8');
   return {
     ok: res.ok,

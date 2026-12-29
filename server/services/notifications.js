@@ -8,7 +8,7 @@ import { activeAccountSql } from './account-state.js';
 import { pushService as defaultPushService } from './push.js';
 import { createNotificationChannelStore } from './notification-channels.js';
 import { defaultProviders, sendToChannel } from './channel-delivery.js';
-import { syncAllBirthdayReminders } from './birthdays.js';
+import { syncAllBirthdayReminders, withYearlyDayCounts } from './birthdays.js';
 import { resolveHouseholdFormats, formatDateKey, translate } from '../utils/i18n.js';
 import { moveNoticeFields } from './shopping-move-notices.js';
 import { warrantyEndDate } from './inventory-deadlines.js';
@@ -24,6 +24,8 @@ import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { todayKey } from '../utils/timezone.js';
+import { moveRoutinesOn } from './routines.ts';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -92,14 +94,14 @@ function subscriptionBody(reminder) {
  * der ersten wegdriften kann. Push ist der zeitkritischste Pfad der App: wer
  * eine Erinnerung antippt, will an das Ding, nicht an eine Uebersicht.
  *
- * Abonnements zeigen auf `/budget` und nicht auf ihren Tab darin - einen
- * Deep-Link auf `budget.activeTab` gibt es nicht (geprueft). Das Modul ist die
- * genaueste Antwort, die das Ziel heute geben kann, und immer noch eine.
+ * Abonnements zeigen auf ihren Reiter: `/budget` allein oeffnet den zuletzt
+ * benutzten. Der Toast fuehrt auf dieselben Seiten (REMINDER_ORIGINS in
+ * public/reminders.ts, verglichen in test:fasting-reminders).
  */
 export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },
   event:                  { titleKey: 'nav.calendar',           url: '/calendar' },
-  subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget' },
+  subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget?tab=subscriptions' },
   inventory_item:         { titleKey: 'nav.inventory',          url: '/inventory' },
   inventory_tracked_date: { titleKey: 'nav.inventory',          url: '/inventory' },
   pantry_item:            { titleKey: 'nav.pantry',             url: '/pantry' },
@@ -109,8 +111,7 @@ export const REMINDER_ORIGINS = {
   cycle_period:           { titleKey: 'health.cycle.title',     url: '/health' },
   cycle_log_nudge:        { titleKey: 'health.cycle.title',     url: '/health' },
   // '/schedule/patterns', nicht bloss '/schedule' (S-10, UX-Audit): Schedule
-  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.ts), anders
-  // als die obige Budget-Begruendung das fuer Abonnements noch feststellt -
+  // hat einen Tab-Deep-Link (public/utils/schedule-tabs.ts) -
   // die Planung ist der Tab, auf dem sowohl die eigene Schicht (Heute-Karte)
   // als auch ihre Ausnahmen/Zusatzschichten stehen.
   schedule_entry:         { titleKey: 'nav.schedule',           url: '/schedule/patterns' },
@@ -309,6 +310,10 @@ function reminderPayload(reminder, locale, dateFormat) {
     body,
     url,
     tag: `reminder-${reminder.id}`,
+    // The row keeps its id when its time moves (#3734): the message for the new
+    // time replaces the one still on screen, and has to alert again. A time that
+    // was served is not sent twice, so nothing rings again for the same one.
+    renotify: true,
     priority: 'default',
   };
 }
@@ -614,10 +619,10 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
   // diese Zeile noch einmal - synchron, ohne `await` bis zum Festhalten der
   // Zustellung. Eine Funktion fuer beide Fragen, damit sie nie auseinanderlaufen.
   /** @param {number | null} [onlyId] */
-  const dueNow = (onlyId = null) => withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
+  const dueNow = (onlyId = null) => withYearlyDayCounts(activeDb, withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
     activeDb,
     withoutSwitchedOffModules(activeDb, dueStatement.all(remindAtCompareKey(nowIso), onlyId, onlyId)),
-  )).filter((row) => !fastingSyncFailed
+  ))).filter((row) => !fastingSyncFailed
     || (row.entity_type !== 'fasting_goal' && row.entity_type !== 'fasting_next_start'));
   return dueNow;
 }
@@ -788,6 +793,15 @@ export async function processDueNotifications(activeDb, {
     syncAllPreventionReminders(activeDb, now);
   } catch (err) {
     log.error('Prevention reminder sync failed:', err?.message || err);
+  }
+
+  // A routine whose turn has passed takes its reminders along (#1713), with or
+  // without anybody opening the app. One that is due and not sent yet goes out
+  // first, in this run; its routine moves on in the next.
+  try {
+    moveRoutinesOn(activeDb, todayKey(activeDb, now), now);
+  } catch (err) {
+    log.error('Moving routines on failed:', err instanceof Error ? err.message : err);
   }
 
   // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die

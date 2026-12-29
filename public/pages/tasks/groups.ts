@@ -134,7 +134,8 @@ export function groupBy(tasks: Task[], mode: string, categories: TaskCategory[] 
       const diff = Math.round(
         ((parseLocalDateKey(task.due_date) as any) - (parseLocalDateKey(todayKey()) as any)) / 86400000,
       );
-      if (diff < 0)       key = groupOverdue;
+      // A routine is never overdue (#1713): a waiting one stands under today.
+      if (diff < 0)       key = task.is_routine ? groupToday : groupOverdue;
       else if (diff === 0) key = groupToday;
       else if (diff <= 3)  key = groupThisWeek;
       else if (diff <= 7)  key = groupNextWeek;

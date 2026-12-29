@@ -5,7 +5,7 @@
  *        24px breit ist.
  * Ausfuehren: npm run test:kitchen-tabs-fit-browser (haengt an test:document-guards)
  *
- * WARUM IM BROWSER. Die Unit-Probe in test-kitchen-tabs.js rechnet mit
+ * WARUM IM BROWSER. Die Unit-Probe in test-kitchen-cascade.js rechnet mit
  * Deklarationen, und genau daran ist der erste Versuch vorbeigelaufen: das
  * Modul deckelte den Knopf mit `max-width: 24px`, waehrend `.btn--icon` in
  * layout.css `min-width: var(--target-base)` setzt. In CSS gewinnt `min-width`
@@ -30,7 +30,7 @@
  * installierte Ersatzschrift. Die ist breiter, und die Leiste laeuft in dieser
  * Sonde deshalb auch mit den 24px ueber. Eine absolute Breitenzusage waere hier
  * also eine Zusage ueber die Schriften des Runners, nicht ueber die App. Die
- * kalibrierten Wortbreiten stehen in test-kitchen-tabs.js (`WORD`), gemessen in
+ * kalibrierten Wortbreiten stehen in test-kitchen-cascade.js (`WORD`), gemessen in
  * der echten Schrift; diese Sonde haelt das, was von der Maschine unabhaengig
  * ist: die GERENDERTE Breite des Knopfes, die Trefferflaeche, und dass die
  * Variante der Leiste genau die Differenz der beiden Zielgroessen spart.
@@ -95,7 +95,9 @@ ${bar('host-tight', 'btn--icon-tight')}
 ${bar('host-plain', '')}
 </body></html>`;
 
+/** @type {any} */
 let browser;
+/** @type {string} */
 let url;
 
 before(async () => {
@@ -211,4 +213,132 @@ test('die Gegenprobe: ohne die Variante kostet der Schalter die Leiste genau die
     `die Variante muss der Leiste ${erwartet}px sparen, gemessen: ${gewinn}px `
     + `(${plain.barScrollWidth}px ohne, ${tight.barScrollWidth}px mit). Spart sie nichts, `
     + 'steht der Knopf nicht in der Zone, die die Breite der Leiste bestimmt.');
+});
+
+/* DIE ZONE DECKT NUR AB, WAS HINTER IHR DURCHSCROLLT (#3848). Ihr Grund und ihr
+ * weicher Rand lagen auch dann auf dem letzten Tab, wenn die Leiste Platz hatte
+ * und nichts scrollte. Den Zustand meldet dieselbe Klasse wie in der App
+ * (`has-fade-end`, utils/scroll-fade.ts); hier setzt ihn die Sonde nach der
+ * gemessenen Breite. */
+/** @param {number} width @param {string} [dir] */
+async function cover(width, dir = 'ltr') {
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width, height: 760, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    return await page.evaluate((/** @type {string} */ dir) => {
+      document.documentElement.dir = dir;
+      const nav = /** @type {HTMLElement} */ (document.querySelector('#host-tight .kitchen-tabs-bar'));
+      const zone = /** @type {HTMLElement} */ (nav.querySelector('.kitchen-tabs-bar__trailing'));
+      const read = () => {
+        const hidden = nav.scrollWidth - nav.clientWidth - Math.abs(nav.scrollLeft);
+        nav.classList.toggle('has-fade-end', hidden > 0.5);
+        const style = getComputedStyle(zone);
+        return { hidden, shadow: style.boxShadow, ground: style.backgroundColor };
+      };
+      const start = read();
+      nav.scrollLeft = (dir === 'rtl' ? -1 : 1) * nav.scrollWidth;
+      return { start, end: read() };
+    }, dir);
+  } finally {
+    await page.close();
+  }
+}
+
+const CLEAR = 'rgba(0, 0, 0, 0)';
+
+test('#3848: hat die Leiste Platz, liegt nichts von der Zone auf dem letzten Tab', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const { start } = await cover(600, dir);
+    assert.ok(start.hidden <= 0.5, `bei 600px darf nichts ueberlaufen, gemessen: ${start.hidden}px`);
+    assert.deepEqual([start.shadow, start.ground], ['none', CLEAR], dir);
+  }
+});
+
+test('#3848: scrollt die Leiste, deckt die Zone die Tabs ab, bis das Ende erreicht ist', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const { start, end } = await cover(300, dir);
+    assert.ok(start.hidden > 2, `bei 300px muss die Leiste ueberlaufen, gemessen: ${start.hidden}px`);
+    assert.notEqual(start.shadow, 'none', dir);
+    assert.notEqual(start.ground, CLEAR, dir);
+    // Der weiche Rand liegt auf der Seite der Tabs: links, von rechts nach links rechts.
+    const x = Number(/(-?[\d.]+)px/.exec(start.shadow.replace(/^\w+\([^)]*\)/, ''))?.[1]);
+    assert.ok(dir === 'rtl' ? x > 0 : x < 0, `${dir}: ${start.shadow}`);
+    assert.ok(end.hidden <= 0.5);
+    assert.deepEqual([end.shadow, end.ground], ['none', CLEAR], `${dir}: am Ende steht der letzte Tab frei`);
+  }
+});
+
+/* DIE LUPE STEHT AM ENDE DER LEISTE (#3861). Mit Platz liegt er zwischen dem letzten
+ * Tab und der Lupe, sonst beruehrt sie die Kapsel eines aktiven "Vorrat". Ohne
+ * Platz bleibt alles, wie es war: die Zone waechst nicht, die Leiste wird nicht
+ * breiter. Gemessen je Tab der Kueche; Mahlzeiten und Einkauf haben keine Lupe. */
+/** @param {number} width @param {number} active @param {string} dir */
+async function place(width, active, dir) {
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width, height: 760, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    return await page.evaluate((/** @type {number} */ active, /** @type {string} */ dir) => {
+      document.documentElement.dir = dir;
+      const host = /** @type {HTMLElement} */ (document.querySelector('#host-tight'));
+      // As in the app: the bar spans the window and carries the inline pad itself.
+      host.style.padding = '0';
+      const nav = /** @type {HTMLElement} */ (host.querySelector('.kitchen-tabs-bar'));
+      const tabs = [...nav.querySelectorAll('.sub-tab')];
+      tabs.forEach((el, i) => {
+        el.classList.toggle('sub-tab--active', i === active);
+        const badge = /** @type {HTMLElement} */ (el.querySelector('.sub-tab__badge'));
+        badge.hidden = i === active || !badge.textContent;
+      });
+      const zone = /** @type {HTMLElement} */ (nav.querySelector('.kitchen-tabs-bar__trailing'));
+      const lens = zone.querySelector('.btn--icon');
+      if (active === 0 || active === 2) zone.replaceChildren();
+      nav.scrollLeft = (dir === 'rtl' ? -1 : 1) * nav.scrollWidth;
+      const last = tabs[tabs.length - 1].getBoundingClientRect();
+      const box = lens?.isConnected ? lens.getBoundingClientRect() : null;
+      const bar = nav.getBoundingClientRect();
+      const px = (/** @type {number} */ value) => Math.round(value * 10) / 10;
+      return {
+        overflow: nav.scrollWidth - nav.clientWidth,
+        zone: px(zone.getBoundingClientRect().width),
+        pad: parseFloat(getComputedStyle(nav).paddingInlineEnd),
+        pill: parseFloat(getComputedStyle(nav).getPropertyValue('--space-1')),
+        gap: box ? px(dir === 'rtl' ? last.left - box.right : box.left - last.right) : null,
+        edge: box ? px(dir === 'rtl' ? box.left - bar.left : bar.right - box.right) : null,
+      };
+    }, active, dir);
+  } finally {
+    await page.close();
+  }
+}
+
+test('#3861: hat die Leiste Platz, steht die Lupe am Seitenrand und frei neben dem letzten Tab', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    for (const active of [1, 3]) {
+      const m = await place(600, active, dir);
+      const name = `${dir}, Tab ${active}: ${JSON.stringify(m)}`;
+      assert.equal(m.overflow, 0, name);
+      assert.ok(Math.abs(Number(m.edge) - m.pad) < 1, name);
+      assert.ok(Number(m.gap) > m.pill, name);
+    }
+  }
+});
+
+test('#3861: ohne Platz bleibt die Zone so breit wie die Lupe mit ihrem Rand, ohne Lupe nimmt sie keinen', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    for (const active of [1, 3]) {
+      const m = await place(280, active, dir);
+      const name = `${dir}, Tab ${active}: ${JSON.stringify(m)}`;
+      assert.ok(m.overflow > 2, name);
+      assert.equal(m.zone, 24 + m.pad, name);
+      assert.ok(Math.abs(Number(m.edge) - m.pad) < 1, name);
+      assert.ok(Math.abs(Number(m.gap) + 2) < 1, `${name} - am Ende der Leiste liegt die Lupe wie bisher am letzten Tab`);
+    }
+    for (const active of [0, 2]) {
+      for (const width of [280, 600]) assert.equal((await place(width, active, dir)).zone, 0, `${dir}, Tab ${active}, ${width}px`);
+    }
+  }
 });

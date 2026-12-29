@@ -3,6 +3,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
+import { accountKey } from '/utils/account-storage.ts';
 import type { ScheduleModuleState, ScheduleHooks } from './types.ts';
 // Die drei Berichtszeitraeume der Auswertung - EINE Liste fuer Segment und
 // Auswahlfeld (R9 M11), damit beide nie verschiedene Wahlen anbieten.
@@ -41,9 +42,11 @@ export function normalizeOverviewSelection(rawIds: unknown, eligibleIds: readonl
   return [...eligibleIds].filter((id) => chosen.has(id));
 }
 
-export function loadSavedOverviewSelection() {
+export function loadSavedOverviewSelection(userId: number | null | undefined) {
+  const key = accountKey(OVERVIEW_SELECTION_KEY, userId);
+  if (!key) return [];
   try {
-    const raw = localStorage.getItem(OVERVIEW_SELECTION_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.map(Number) : [];
   } catch { return []; }
@@ -52,8 +55,10 @@ export function loadSavedOverviewSelection() {
 /* Hat die Person je selbst gewaehlt? Eine gespeicherte LEERE Auswahl ist eine
  * Wahl ("Auswahl leeren") und bleibt leer; nur wer nie gewaehlt hat, bekommt
  * die Vorgabe aus initialOverviewSelection(). */
-export function hasSavedOverviewSelection() {
-  try { return localStorage.getItem(OVERVIEW_SELECTION_KEY) !== null; } catch { return false; }
+export function hasSavedOverviewSelection(userId: number | null | undefined) {
+  const key = accountKey(OVERVIEW_SELECTION_KEY, userId);
+  if (!key) return false;
+  try { return localStorage.getItem(key) !== null; } catch { return false; }
 }
 
 /**
@@ -74,7 +79,9 @@ export function initialOverviewSelection({ saved, hasSaved, eligibleIds, ownId }
 }
 
 export function saveOverviewSelection(ids: number[]) {
-  try { localStorage.setItem(OVERVIEW_SELECTION_KEY, JSON.stringify(ids)); } catch {}
+  const key = accountKey(OVERVIEW_SELECTION_KEY, scheduleMod.currentUserId);
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch {}
 }
 
 // --------------------------------------------------------

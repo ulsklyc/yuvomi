@@ -32,10 +32,9 @@ import { sendNotAuthenticated } from '../../middleware/require-admin.js';
 import { gateRefusalNow, RefusedNowError } from '../../middleware/gate-now.js';
 import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { TWO_FACTOR_WINDOW_MS } from '../limits.ts';
 import { canSignIn, hasSplitExpenseGuests, isPasswordLoginEnabled } from '../users-shared.ts';
 import { findOrCreateOidcUser, linkOidcAccount, unlinkOidcAccount } from '../oidc-accounts.ts';
-import { setupAuthSession } from '../require-auth.ts';
+import { beginPendingTwoFactor, requireBrowserSession, setupAuthSession } from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
@@ -48,10 +47,9 @@ type TargetRouter = any;
  * Fassung dieses Schritts haette die Pruefung unten schon einmal verloren
  * (der Home-Assistant-Start, #3006).
  *
- * Ein angemeldeter Lauf (Verknuepfen) speichert die GANZE Sitzung zurueck,
- * und `set()` ist ein INSERT OR REPLACE (#2626): wurde sie waehrend der
- * awaits widerrufen ("Auf anderen Geraeten abmelden", Passwortwechsel,
- * Deaktivieren), legte das Speichern die geloeschte Zeile neu an. Gefragt
+ * Ein angemeldeter Lauf (Verknuepfen) kann waehrend der awaits seine Sitzung
+ * verloren haben ("Auf anderen Geraeten abmelden", Passwortwechsel,
+ * Deaktivieren, #2626). Dann soll er nicht zum Anbieter weiterleiten. Gefragt
  * wird nach dem letzten await im selben synchronen Schritt wie das Ablegen;
  * die Absage ist die 401 von requireAuth, und die Sitzung bleibt unberuehrt
  * (kein Speichern).
@@ -215,7 +213,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    *
    * Response: { url: string }
    */
-  targetRouter.post('/oidc/link/start', requireAuth, csrfMiddleware, validateRequest(), async (req: any, res: any) => {
+  targetRouter.post('/oidc/link/start', requireAuth, csrfMiddleware, requireBrowserSession('linkSso'), validateRequest(), async (req: any, res: any) => {
     try {
       const config = await getOidcConfig();
       if (!config) return res.status(404).json({ error: 'OIDC is not configured.', code: 404, reason: 'oidc_not_configured' });
@@ -242,6 +240,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
   targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, validateRequest(), (req: any, res: any) => {
     const result = unlinkOidcAccount(db.get(), req.authUserId, {
       userAgent: req.get('User-Agent'), fingerprint: req.get('X-Push-Subscription-Fingerprint'),
+      exceptSid: req.sessionID,
     });
     if (result.ok) return res.json({ ok: true });
 
@@ -422,7 +421,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // Der Wartezustand ist derselbe wie beim Passwort-Login, deshalb landet
       // der Browser auf der Anmeldeseite und wird dort nach dem Code gefragt.
       if (twoFactor.isEnabled(db.get(), user.id)) {
-        req.session.pendingTwoFactor = { userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS };
+        await beginPendingTwoFactor(req, user as { id: number, password_hash: string });
         return res.redirect('/login?two_factor=1');
       }
 

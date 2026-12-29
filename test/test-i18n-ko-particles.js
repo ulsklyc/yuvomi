@@ -28,6 +28,7 @@ import {
   resolveKoreanParticles,
 } from '../public/shared/korean-particles.ts';
 import { REMINDER_ORIGINS } from '../server/services/notifications.js';
+import { DEFAULT_CATEGORY_I18N } from '../public/shared/shopping-category-keys.ts';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -558,7 +559,25 @@ const DYNAMIC_KEY_SITES = {
   // die zwei Ausgaenge.
   'services/reward-notices.js|key': () => ['Reward', 'Withdrawal', 'Deposit']
     .flatMap((kind) => ['Request', 'Approved', 'Rejected'].map((what) => `rewards.notify${kind}${what}`)),
+  // buildMealsFeed() (#1759): der Name der Mahlzeit, solange der Haushalt keinen eigenen gesetzt hat.
+  'services/meals-ics.js|(TYPE_LABEL_KEYS)[meal.meal_type]': () => ['meals.typeBreakfast', 'meals.typeLunch', 'meals.typeDinner', 'meals.typeSnack'],
+  // householdCategories(): `translate(locale, DEFAULT_CATEGORY_I18N[name])` -
+  // die Namen der eingebauten Einkaufskategorien, importiert statt aus dem Text geschnitten.
+  'services/recipe-providers/household-categories.js|DEFAULT_CATEGORY_I18N[name]': () => Object.values(DEFAULT_CATEGORY_I18N),
+  // notifyAdmins(): title and page names, the provider's name, and the body - read from its callers.
+  'services/admin-notices.js|key': () => [
+    ...adminNoticeKeys(/\btitleKey: ('[^']+')/g), ...adminNoticeKeys(/\bpathKeys: \[([^\]]+)\]/g),
+    'settings.googleCalendar', 'settings.outlookCalendar',
+  ],
+  'services/admin-notices.js|bodyKey': () => adminNoticeKeys(/\bbodyKey: ('[^']+')/g),
 };
+
+/** The keys the callers of notifyAdmins() write behind one property. @param {RegExp} property */
+function adminNoticeKeys(property) {
+  return serverSourceFiles().map((url) => readFileSync(url, 'utf8')).filter((code) => code.includes('notifyAdmins('))
+    .flatMap((code) => [...code.matchAll(property)])
+    .flatMap(([, list]) => [...list.matchAll(/'([^']+)'/g)].map(([, key]) => key));
+}
 
 function serverSourceFiles(dir = SERVER_DIR, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

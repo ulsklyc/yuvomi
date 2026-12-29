@@ -11,7 +11,7 @@ export const order = 36;
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = settingsSheet('/settings/modules/navigation', {
   ...widths(),
-  // The third-party rows are the admin's.
+  // A member gets the enabled third-party modules (#3781); none is installed here.
   'member': { role: 'member' },
   'admin-error': { role: 'admin', stubs: failing('/preferences') },
   'admin-kitchen-open': { role: 'admin', actions: ['[data-kitchen-expand]'] },

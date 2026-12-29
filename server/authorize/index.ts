@@ -53,9 +53,10 @@ export type { PermissionRequest } from './modules.ts';
 // rowVisible (B8b) is the same rule for one row a caller has already loaded.
 export { filterVisible, rowVisible, visibleWhere } from './rows/index.ts';
 export { canEditQuickLink } from './rows/quick-links.ts';
-export { normalizeVisibility, VISIBILITY_VALUES } from './rows/assignees.ts';
+export { normalizeVisibility, sameEventAudience, VISIBILITY_VALUES } from './rows/assignees.ts';
 export { householdTasksVisibleWhere, householdTaskVisible } from './rows/tasks.ts';
 export { categoryVisibleTo } from './rows/notes.ts';
+export { templateTaskVisibility } from './rows/task-templates.ts';
 export { icsSubscriptionSharedWhere } from './rows/ics-subscriptions.ts';
 export {
   asksHouseholdAudience,

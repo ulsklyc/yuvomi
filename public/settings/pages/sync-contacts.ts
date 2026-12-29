@@ -11,8 +11,10 @@ import {
   closeModal,
   confirmModal,
   openModal,
-  validateAll,
-  wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+  dialogInitialFocus,
+} from '/components/modal/index.ts';
+import { validateAll, wireBlurValidation } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import {
   createDisclosure,
   createInlineError,
@@ -300,6 +302,7 @@ function accountCard(account: CardDAVAccount, addressbooks: CardDAVAddressbook[]
 
   const summary = createStatusSummary({
     title: account.name,
+    level: 2,
     status: statusText(enabledCount),
     details,
     action: syncBtn,
@@ -395,6 +398,7 @@ function unreachableCard(account: CardDAVAccount, err: unknown, reload: () => Pr
   const [card] = elementsOf(html`<article class="caldav-account-item"
     >${createStatusSummary({
       title: account.name,
+      level: 2,
       status: t('settings.notReachable'),
       details: account.cardavUrl
         ? [account.cardavUrl, lastSyncDetail(account.lastSync)]

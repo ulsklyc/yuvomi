@@ -293,6 +293,18 @@ test('Seed (de): Darreichungsformen stehen auf Deutsch', () => {
   assert.deepEqual(english, [], `englische Formen in der deutschen Demo: ${english.join(', ')}`);
 });
 
+test('Seed: die Abfuhr hat Abfallarten, jede mit einem laufenden Plan (#1511)', () => {
+  for (const [locale, first] of [['de', 'Restmüll'], ['en', 'Residual waste']]) {
+    /** @type {{ name: string, plans: number }[]} */
+    const rows = readSeeded(locale, (/** @type {any} */ db) => db.prepare(`SELECT t.name, COUNT(s.id) AS plans FROM waste_types t
+      LEFT JOIN waste_schedules s ON s.type_id = t.id AND s.active = 1 GROUP BY t.id ORDER BY t.sort_order`).all());
+    // `seed` laeuft mehrfach auf derselben Datei: ohne Leeren verdoppelten sich die Arten.
+    assert.equal(rows.length, 4, `${locale}: vier Arten, gefunden ${rows.map((r) => r.name).join(', ')}`);
+    assert.equal(rows[0].name, first);
+    assert.deepEqual(rows.filter((r) => r.plans !== 1), [], `${locale}: jede Art hat genau einen Plan`);
+  }
+});
+
 test('Seed: Kinder starten mit den Kinder-Startrechten der App', () => {
   const { children, rows, prefs } = readSeeded('en', (db) => ({
     children: db.prepare("SELECT id, username FROM users WHERE family_role = 'child'").all(),

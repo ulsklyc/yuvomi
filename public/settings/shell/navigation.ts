@@ -15,6 +15,7 @@ import {
   settingsSectionUrl,
   settingsSheetsForDomain,
   settingsLeafLabel,
+  warmSettingsLeaf,
   type SettingsDomain,
   type SettingsLeaf,
   type SettingsUser,
@@ -156,6 +157,13 @@ export function createNavigation(domains: readonly SettingsDomain[], user: Setti
     >${sheetSkipLink()}${navigationSearch()}${domains.map(group)}${navigationIndex(domains)}</nav>`);
   wireNavigationSearch(navigation, domains, user, activeLeaf);
   wireNavigationIndex(navigation);
+  const warmLink = (event: Event) => {
+    if (event instanceof PointerEvent && event.button > 0) return;
+    const link = (event.target as Element | null)?.closest?.<HTMLElement>('.settings-shell__navigation-link');
+    if (link?.dataset.leafId) warmSettingsLeaf(link.dataset.leafId, user);
+  };
+  navigation.addEventListener('pointerdown', warmLink, { passive: true });
+  navigation.addEventListener('focusin', warmLink);
   return navigation;
 }
 

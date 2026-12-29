@@ -8,10 +8,6 @@
 // stehen Uebersicht + Bereiche links und der Bereich rechts (Liste + Detail,
 // utils/master-detail.ts). Das Seitenmodul tauscht nur das aktive Panel aus
 // (Soft-Navigation, kein Full-Reload).
-//
-// HEALTH_ROUTES bleibt das ERSTE `Object.freeze([` dieser Datei: der
-// Push-Ziel-Guard in test-frontend-audit.js liest die Routen per Textscan aus
-// genau diesem Array.
 export const HEALTH_ROUTES = Object.freeze([
   '/health',
   '/health/vitals',

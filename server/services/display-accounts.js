@@ -309,6 +309,19 @@ export function issuePairingCode(db, userId, createdBy) {
 }
 
 /**
+ * Does this code pair a display right now? Asks without using it up; whether it
+ * still counts is decided by `redeemPairingCode`.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {string} rawCode
+ */
+export function pairingCodeIsOpen(db, rawCode) {
+  const code = normalizePairingCode(rawCode);
+  return code.length === CODE_LENGTH && !!db.prepare(`
+    SELECT 1 FROM display_pairing_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?
+  `).get(hash(code), nowIso());
+}
+
+/**
  * Einen Kopplungscode gegen ein Geraete-Credential tauschen.
  *
  * DIE PRUEFUNG UND DAS ENTWERTEN SIND EINE EINHEIT. Beide stehen in derselben

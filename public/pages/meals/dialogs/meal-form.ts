@@ -11,10 +11,11 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPicker } from './meal-cook.ts';
+import { mealTimeFields } from './meal-time.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -85,6 +86,7 @@ export function recipeIngredientsToRows(panel: HTMLElement, ingredients: MealIng
       category: ing.category ?? DEFAULT_CATEGORY_NAME,
       categories: mealCategories(),
     })).join(''));
+    numberIngredientRows(list);
     if (window.lucide) window.lucide.createIcons({ el: list });
   }
   block.querySelector('.meal-recipe-ingredients__head')?.remove();
@@ -229,6 +231,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
       <label class="form-label" for="modal-date">${t('meals.dateLabel')}</label>
       <yuvomi-datepicker type="date" id="modal-date" value="${formatDateInput(date)}"></yuvomi-datepicker>
     </div>
+    ${mealTimeFields(isEdit ? meal : null, chosenType ?? '')}
 `;
   const name = html`
     <div class="form-group" style="position:relative;">

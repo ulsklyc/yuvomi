@@ -118,12 +118,9 @@
 
 /* Marken-Anker: die Bildmarke selbst (utils/brand-mark.ts) - dieselbe Kachel
  * wie in der Seitenleiste und auf dem Homescreen, in beiden Themes dieselbe.
- *
- * Hier stand eine akzentfarbene Kachel mit den Kreisen in `currentColor` bei
- * 55 %: im Dark dunkle Punkte auf Flieder, und die Kreise fuellten rund 30 %
- * der Kachel statt der Haelfte (19px in 64px, R18). Der Traeger gibt jetzt nur
- * noch Groesse und Schatten; die Rundung ist das Verhaeltnis der Marke
- * (36 auf 160), damit der Schatten ihrer Kante folgt - in jeder Groesse. */
+ * Der Traeger gibt nur Groesse und Schatten; die Rundung ist das Verhaeltnis
+ * der Marke (36 auf 160), damit der Schatten ihrer Kante folgt - in jeder
+ * Groesse. */
 .auth-hero__mark {
   display: inline-block;
   width: var(--space-16);
@@ -175,13 +172,12 @@
   text-wrap: balance;
 }
 
-/* Die Karte ist nur noch die Huelle des Formulars: Flaeche, Schatten, Radius
- * und Polster traegt die Tafel (`.auth-page`). Eine Karte IN der Tafel waere
- * Flaeche auf Flaeche. `overflow: visible`, weil `.card` clippt - der
- * Fokusring eines Felds an der Kante gehoert nicht abgeschnitten.
- * Zwei Klassen im Selektor: `.card` und `.card--padded` stehen in layout.css
- * und laden frueher, aber mit gleicher Spezifitaet waere das eine Wette auf
- * die Ladereihenfolge. */
+/* Die Karte ist nur die Huelle des Formulars: Flaeche, Schatten, Radius und
+ * Polster traegt die Tafel (`.auth-page`). Eine Karte IN der Tafel waere
+ * Flaeche auf Flaeche. `overflow: visible`, weil `.card` clippt - der Fokusring
+ * eines Felds an der Kante gehoert nicht abgeschnitten. Zwei Klassen im
+ * Selektor: `.card` und `.card--padded` haben dieselbe Spezifitaet wie
+ * `.auth-card` allein, und die Ladereihenfolge soll nicht entscheiden. */
 .auth-page .auth-card {
   width: 100%;
   padding: 0;
@@ -242,14 +238,15 @@
   cursor: default;
 }
 
-/* Caps-Lock-Hinweis am Passwortfeld */
+/* Caps-Lock-Hinweis am Passwortfeld. `-ink`, weil er auf der Glastafel ueber
+ * dem Lichtfeld steht: `--color-warning` faellt dort auf 4,35:1. */
 .auth-capslock {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
 }
 
 /* Der Rueckweg unter dem Formular ("Zurueck zur Anmeldung", "Passwort

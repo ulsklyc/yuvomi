@@ -2,7 +2,7 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { closeModal, captureModalContext } from '/components/modal.js';
+import { closeModal, captureModalContext } from '/components/modal/index.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { shopState, state } from './state.ts';

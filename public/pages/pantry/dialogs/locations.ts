@@ -5,7 +5,8 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, beginModalOpen, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
@@ -60,6 +61,7 @@ export async function openLocationManager() {
       // PATCH /reorder).
       manager.configure({
         basePath: '/pantry/locations',
+        iconFallback: 'package',
         labelResolver: (loc: PantryLocation) => locationLabel(loc.name),
         titleKey: 'pantry.manageLocations',
         hintKey: 'pantry.manageLocationsHint',

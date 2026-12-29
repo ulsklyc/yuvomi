@@ -15,11 +15,11 @@ import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import { areaEmptyHtml } from '../common.ts';
 import { fmtVitalDelta, vitalCardValue, type VitalMetric } from '../format.ts';
-import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
+import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { overview } from './overview-model.ts';
 import { activity } from './activity-model.ts';
-import { vitals } from '../vitals-state.ts';
+import { vitals, vitalPeriodReady } from '../vitals-state.ts';
 import { syncHoists } from '../detail-chrome.ts';
 import { chartMarkup } from './vital-chart.ts';
 import { openVitalModal } from '../dialogs/vital.ts';
@@ -42,7 +42,8 @@ const cardRange = (): VitalRange => (vitals.range === 'day' ? 'week' : vitals.ra
 
 export function renderCards() {
   const host = vitals.root!.querySelector('#health-vitals-cards');
-  if (!host) return;
+  // A period still on its way keeps what is drawn; its answer draws it.
+  if (!host || !vitalPeriodReady()) return;
   watchPhoneQuery();
   const phone = isPhone();
   const empty: VitalMetric[] = [];
@@ -50,7 +51,7 @@ export function renderCards() {
   const all = VITAL_METRICS.map((metric) => ({
     metric,
     // Die Trendlinie der Kachel braucht einen Verlauf; am Tag zeigt sie die Woche.
-    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }) as unknown as VitalSeries,
+    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor, unitCounts: vitals.unitCounts }),
   }));
   for (const entry of all) (entry.series.latest ? measured : empty).push(entry.metric);
   // Die gewaehlte Messart ist eine gemessene - sonst zeigte das Diagramm
@@ -215,7 +216,7 @@ export function drawHealthCharts(root: ParentNode | null, prefix: string) {
 // Mini-Trendlinie für die Metrik-Karte: gibt der Karte Sub-Domänen-Charakter, ohne
 // den vollen Chart zu wiederholen. Rein dekorativ (aria-hidden) — die exakten Werte
 // liefern Karte, Detail-Chart und Screenreader-Tabelle. Nur bei ≥2 Datenpunkten.
-export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metric: VitalMetric) {
+export function sparklineMarkup(points: VitalSeries['points'], key: ChannelKey, metric: VitalMetric) {
   const withVal = points
     .map((p, i) => ({ v: p[key], i }))
     .filter((o) => o.v !== null && o.v !== undefined);
@@ -303,14 +304,14 @@ function watchVitalDetailWidth(host: HTMLElement, drawnH: number) {
 
 export function renderDetail() {
   const host = vitals.root!.querySelector<HTMLElement>('#health-vitals-detail');
-  if (!host) return;
+  if (!host || !vitalPeriodReady()) return;
   // Ohne jede Messung gibt es nichts zu zeichnen (R21, D6): die ruhige Zeile
   // ueber dem Diagramm sagt es, ein leeres Diagramm darunter nicht noch einmal.
   if (vitals.root!.classList.contains('health-vitals--empty')) { host.replaceChildren(); return; }
   const metric = vitalMetric(vitals.selectedType) || VITAL_METRICS[0];
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
-  }) as unknown as VitalSeries;
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor, unitCounts: vitals.unitCounts,
+  });
 
   const geo = vitalDetailGeometry(host);
   watchVitalDetailWidth(host, geo.H);

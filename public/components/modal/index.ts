@@ -16,54 +16,31 @@
  *   confirmOverModal(message, opts) → Promise<boolean>   (parkt es und gibt es zurück)
  *   askOverModal(ask) → Promise<Antwort>                 (dasselbe für einen eigenen Dialog)
  *
- * Nachträglich gemountete Panes (Detailansicht → Formular, detail-view.ts)
- *   mountFooter(panel)             → hebt eine neu gerenderte Fußzeile ans Panel
- *   decorateFooterDelete(footer)   → erkennt Löschen im Fuß (mobil Icon-Knopf)
- *   refreshDirtySnapshot()         → Dirty-Basis auf den jetzigen Stand setzen
+ * Im offenen Formular
  *   swapFieldsKeepingDirtyBase(panel, swap) → Felder im offenen Formular
  *                                    tauschen, ohne dass der Tausch als Eingabe zählt
- *   focusFirstField(panel)         → Fokus nach dem Pane-Wechsel, touch-bewusst
- *   updateHeaderAction(panel, …)   → Beschriftung/Handler des Kopf-Buttons tauschen
+ *
+ * NICHT AN DER TÜR: was nur einzelne Bausteine brauchen, importieren sie aus dem Teil. Die
+ * Decke der Namen hier hält test:modal-utils, sie sinkt nur.
+ *   ../dialog-focus.ts   Fokus beim Öffnen, Schließen und Neuzeichnen
+ *   ../form-feedback.ts  Feldfehler, Knopfzustände
+ *   ./footer.ts     mountFooter, updateHeaderAction, decorateFooterDelete
+ *   ./dirty.ts      refreshDirtySnapshot
+ *   ./dock.ts       dockNextModal
+ *   ./lifecycle.ts  leaveModalRoute, bindModalsToPage (Router)
+ *   ./advanced-section.ts  advancedSection
  */
 
-import { registerDialogOpenProbe } from '/components/dialog-focus.ts';
+import { registerDialogOpenProbe } from '../dialog-focus.ts';
 import { modal } from './state.ts';
 
 registerDialogOpenProbe(() => Boolean(modal.overlay));
 
-export { advancedSection } from './advanced-section.ts';
-export { armPointerDeadTime } from './dead-time.ts';
 export { closeModal, confirmModal, openModal } from './dialog.ts';
-export { refreshDirtySnapshot, swapFieldsKeepingDirtyBase } from './dirty.ts';
-export { dockNextModal } from './dock.ts';
+export { swapFieldsKeepingDirtyBase } from './dirty.ts';
 export { dialogInitialFocus } from './focus-trap.ts';
-export { FOOTER_DELETE_SELECTOR, collapseEmptyBody, decorateFooterDelete, mountFooter, updateHeaderAction } from './footer.ts';
-export { beginModalOpen, bindModalsToPage, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen, leaveModalRoute } from './lifecycle.ts';
+export { beginModalOpen, captureModalContext } from './lifecycle.ts';
 export { askOverModal, confirmOverModal, promptModal, selectModal } from './questions.ts';
-export { __test } from './test-hooks.ts';
-export type { DialogHandle, DialogLifecycle, ModalOptions } from './types.ts';
+export { isModalParked } from './suspend.ts';
+export type { DialogHandle } from './types.ts';
 export { whenModalClosed } from './waiters.ts';
-
-// Dialog focus and form feedback: own components since phase 4, B3.
-export {
-  firstEntryField,
-  lastInputWasKeyboard,
-  focusFirstField,
-  rememberFocus,
-  focusRestoreTarget,
-  refocusAfterRender,
-  renderKeepingFocus,
-  forgetRestore,
-  restoreFocusAfterClose,
-} from '/components/dialog-focus.ts';
-export {
-  wireBlurValidation,
-  validateAll,
-  reportFieldError,
-  clearFieldError,
-  reportFieldErrors,
-  constraintErrors,
-  btnSuccess,
-  btnLoading,
-  btnError,
-} from '/components/form-feedback.ts';

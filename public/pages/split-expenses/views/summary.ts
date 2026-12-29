@@ -96,9 +96,8 @@ export function renderSummary() {
   // Aussage ueber eine Gruppe, die es in diesem Bild nicht gibt.
   const { owed, owing } = isGroupSearchMiss() && !isArchivedView() ? allGroupsBalance() : ownGroupBalance();
   renderGroupsTotal();
-  // Geteilte Kennzahlkarte des Budget-Moduls (budget.css). Die frühere eigene
-  // .split-summary-card war die dritte von fünf Bauarten im selben Modul
-  // (Critique 2026-07-30, P0).
+  // Die Karte ist die app-weite Kennzahlkarte (`.metric-card`, panel.css), keine
+  // eigene Bauart.
   // Rolle `total`: die Richtung steht im Label („Du bekommst" / „Du schuldest"),
   // nicht im Vorzeichen - deshalb der Ton explizit statt aus der Zahl.
   // Die Zahl der Gruppen steht auch am Kopf der Liste, die sie zaehlt - mobil
