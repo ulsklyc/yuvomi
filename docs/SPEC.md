@@ -795,6 +795,7 @@ decision (remembered until the server restarts).
 | price_cents | INTEGER | Optional price in whole minor units of the household currency (migration v193, #1003) |
 | estimated_price_cents | INTEGER | Read-only, computed, nullable (#1003): the `price_cents` of the newest row in Shopping Purchases whose `item_name` equals the item name (`COLLATE NOCASE`), newest `purchased_at`/`id` first; `NULL` without a purchase. Not stored; every item answer carries it |
 | store_id | INTEGER | FK → Shopping Stores, nullable, ON DELETE SET NULL (migration v193, #1003) |
+| planned_store_id | INTEGER | FK → Shopping Stores, nullable, ON DELETE SET NULL (migration v333, #2825) - where the household plans to buy the item. An intention, not a purchase: it is never copied into `store_id` or Shopping Purchases |
 | external_uid / external_source / external_account_id / external_object_url / outbound_dirty / outbound_attempts | TEXT / INTEGER | CalDAV mirror and outbound state, as on [Tasks](#tasks) |
 | outbound_move / outbound_move_attempts / outbound_move_since / outbound_move_by | INTEGER / TEXT | A pending move of a mirrored item to another reminder list (#1700, #1911): flag, refused attempts, when it began, and who moved it (FK → Users, SET NULL). Five refusals, or seven days waiting for a switched-off source list, return the item and leave a `shopping_move_returned` notice |
 | seen_on_server | INTEGER | NOT NULL DEFAULT 0 (migration v266, #1839) - 1 once an inbound CalDAV or iCloud run has found the item's object on the server. Set only by the inbound prune, never by an upload (an answered PUT is no proof); a booked upload sets it back to 0. The prune deletes only seen rows whose object is gone; a row never seen whose UID this installation made for it (the current pattern with its installation id) goes back to local, keeps its target and is uploaded again under the same UID; any other unseen row stays. Existing rows start at 0 |
@@ -885,7 +886,7 @@ shopping routes, the meal-plan and recipe imports, housekeeping, MCP, the CalDAV
 counts without knowing about it; `GET /api/v1/shopping/versions` reads this table and nothing
 else. The update trigger carries a `WHEN` that compares the columns a client shows (`list_id`,
 `name`, `quantity`, `category`, `is_checked`, `notes`, `url`, `sort_order`, `price_cents`,
-`store_id`; `IS NOT`, so NULL equals NULL): bookkeeping does not count - not the `outbound_dirty`
+`store_id`, `planned_store_id` since migration v333; `IS NOT`, so NULL equals NULL): bookkeeping does not count - not the `outbound_dirty`
 flag the CalDAV push sets after an own tap and clears after the upload (two steps no receipt could
 cover, so an own tap on a mirrored list would have cost a reload), not the second UPDATE
 `trg_shopping_items_updated_at` runs after every change (which doubled every step), and not the
@@ -904,7 +905,8 @@ gone. Deviates from the entity-table rule (no `id`, no timestamps) as a key/valu
 `POST /shopping/{listId}/duplicate` copies a list's items into a brand-new list in one transaction.
 Body: `{ name, resetChecked?, keepQuantities?, keepNotes? }`, all three flags default to `true`.
 
-Category assignment and the manual per-category `sort_order` are **always** carried over verbatim —
+Category assignment, the manual per-category `sort_order` and the planned shop `planned_store_id` (#2825,
+an intention rather than a fact about a purchase) are **always** carried over verbatim —
 that is the entire point of duplicating a list, not something to make optional. `sort_order` is
 copied explicitly rather than left to the `AFTER INSERT` trigger (which would append every copied row
 to the end of its category and destroy the order being preserved).
