@@ -472,6 +472,22 @@ export function stylesheet(rel, cssText) {
   });
   /** @type {WeakMap<object, Map<string, Map<string, CssDecl>>>} */
   const memo = new WeakMap();
+  /** @type {Map<string, { rule: typeof rules[0], open: string | undefined }[]>} */
+  const standing = new Map();
+  /**
+   * Die Regeln, deren At-Praeambeln in der Umgebung gelten. Das haengt an ihr allein, nicht am Element:
+   * einmal je Umgebung gefragt (die Frage je Element und Regel war drei Viertel der Laufzeit).
+   * @param {CssEnv} env @param {string} place die Umgebung als Schluessel
+   */
+  function rulesAt(env, place) {
+    let found = standing.get(place);
+    if (!found) {
+      found = rules.filter((rule) => rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env)))
+        .map((rule) => ({ rule, open: rule.at.find((preamble) => asksUnknownContainer(preamble, env)) }));
+      standing.set(place, found);
+    }
+    return found;
+  }
 
   /**
    * Die gewinnenden Deklarationen eines Elements (oder seines Pseudo-Elements): prop -> Deklaration.
@@ -482,15 +498,15 @@ export function stylesheet(rel, cssText) {
    * @returns {Map<string, CssDecl>}
    */
   function cascaded(el, env, state, pseudo = '') {
-    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${idOf(env.supports)}|${JSON.stringify(env)}`;
+    // Die Regelzahl gehoert dazu: manche Suite streicht oder ergaenzt `rules` nach dem Lesen.
+    const place = `${rules.length}|${idOf(env.supports)}|${JSON.stringify(env)}`;
+    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${place}`;
     const known = key == null ? undefined : memo.get(el)?.get(key);
     if (known) return known;
     const tail = new RegExp(`::?${pseudo}$`);
     /** @type {(CssDecl & { rank: number[], spec: number, order: number })[]} */
     const hits = [];
-    for (const rule of rules) {
-      const open = rule.at.find((preamble) => asksUnknownContainer(preamble, env));
-      if (!rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env))) continue;
+    for (const { rule, open } of rulesAt(env, place)) {
       const matched = rule.selectors.filter((s) => (pseudo
         ? tail.test(s) && matchesComplex(s.replace(tail, '') || '*', el, state)
         : matchesComplex(s, el, state)));
