@@ -66,6 +66,7 @@
         "errorOffline": "İnternet bağlantısı yok. Lütfen ağınızı kontrol edin.",
         "errorModuleNoAccess": "Bu modüle erişiminiz yok.",
         "errorNoPermission": "Bunu yapmak için yetkiniz yok.",
+        "errorCrossModuleAccess": "Bunun için gereken modüllerden birinde yetkiniz yok.",
         "errorFormExpired": "Sayfa çok uzun süre açık kaldı. Sayfayı yeniden yükleyip tekrar deneyin.",
         "unknownAddress": "Bu adres mevcut değil. Bunun yerine en yakın sayfa gösteriliyor.",
         "errorNotFound": "Kayıt bulunamadı.",

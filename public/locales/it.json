@@ -66,6 +66,7 @@
         "errorOffline": "Nessuna connessione internet. Controlla la tua rete.",
         "errorModuleNoAccess": "Non hai accesso a questo modulo.",
         "errorNoPermission": "Non hai l'autorizzazione per farlo.",
+        "errorCrossModuleAccess": "Non hai l'autorizzazione in uno dei moduli necessari per farlo.",
         "errorFormExpired": "La pagina è rimasta aperta troppo a lungo. Ricaricala e riprova.",
         "unknownAddress": "Questo indirizzo non esiste. Al suo posto vedi la pagina più vicina.",
         "errorNotFound": "La voce non è stata trovata.",

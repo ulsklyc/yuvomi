@@ -68,6 +68,7 @@
         "errorOffline": "Brak połączenia z internetem. Sprawdź sieć.",
         "errorModuleNoAccess": "Nie masz dostępu do tego modułu.",
         "errorNoPermission": "Nie masz do tego uprawnień.",
+        "errorCrossModuleAccess": "Nie masz uprawnień w jednym z modułów, które są do tego potrzebne.",
         "errorFormExpired": "Strona była otwarta zbyt długo. Załaduj ją ponownie i spróbuj jeszcze raz.",
         "unknownAddress": "Ten adres nie istnieje. Zamiast niego widzisz najbliższą stronę.",
         "errorNotFound": "Wpis nie został znaleziony.",

@@ -66,6 +66,7 @@
         "errorOffline": "Geen internetverbinding. Controleer uw netwerk.",
         "errorModuleNoAccess": "Je hebt geen toegang tot deze module.",
         "errorNoPermission": "Je hebt hiervoor geen toestemming.",
+        "errorCrossModuleAccess": "Je hebt geen toestemming in een van de modules die hiervoor nodig zijn.",
         "errorFormExpired": "De pagina heeft te lang opengestaan. Laad de pagina opnieuw en probeer het nog eens.",
         "unknownAddress": "Dit adres bestaat niet. Je ziet in plaats daarvan de dichtstbijzijnde pagina.",
         "errorNotFound": "De vermelding is niet gevonden.",

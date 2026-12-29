@@ -684,7 +684,7 @@ test('Geburtstage: die Kontakte zum Import laden nicht - der Satz der Stelle ode
   for (const [err, expected] of [
     [fehler(500), 'common.errorServer'],
     [fehler(400), 'common.errorGeneric'],
-    [fehler(403, 'cross_module_access'), 'common.errorNoPermission'],
+    [fehler(403, 'cross_module_access'), 'common.errorCrossModuleAccess'],
   ]) {
     await mitGeburtstagen(() => mit({ get: () => { throw err; } }, () => birthdays.openImportModal()));
     assert.deepEqual(toasts, [[expected, 'danger']], `${err.status}`);

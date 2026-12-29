@@ -66,6 +66,7 @@
         "errorOffline": "Pas de connexion internet. Vérifiez votre réseau.",
         "errorModuleNoAccess": "Vous n'avez pas accès à ce module.",
         "errorNoPermission": "Vous n'avez pas l'autorisation de faire cela.",
+        "errorCrossModuleAccess": "Vous n'avez pas l'autorisation dans l'un des modules nécessaires pour faire cela.",
         "errorFormExpired": "La page est restée ouverte trop longtemps. Rechargez-la et réessayez.",
         "unknownAddress": "Cette adresse n'existe pas. La page la plus proche s'affiche à la place.",
         "errorNotFound": "L'entrée n'a pas été trouvée.",

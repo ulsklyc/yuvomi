@@ -66,6 +66,7 @@
         "errorOffline": "Nincs internetkapcsolat. Ellenőrizze a hálózati kapcsolatot.",
         "errorModuleNoAccess": "Nincs hozzáférésed ehhez a modulhoz.",
         "errorNoPermission": "Ehhez nincs jogosultságod.",
+        "errorCrossModuleAccess": "Ehhez az egyik szükséges modulban nincs jogosultságod.",
         "errorFormExpired": "Az oldal túl sokáig volt nyitva. Töltsd újra, és próbáld meg még egyszer.",
         "unknownAddress": "Ez a cím nem létezik. Helyette a legközelebbi oldalt látod.",
         "errorNotFound": "A bejegyzés nem található.",
