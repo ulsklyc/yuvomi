@@ -216,7 +216,9 @@ test('X-Forwarded-Host does not make an origin a known one', async () => {
 });
 
 test('sign-in stays in front: without a token it is a 401, whatever the headers say', async () => {
-  for (const headers of [{}, { Origin: 'https://evil.example' }, { 'MCP-Protocol-Version': '1999-01-01' }]) {
+  /** @type {Record<string, string>[]} */
+  const cases = [{}, { Origin: 'https://evil.example' }, { 'MCP-Protocol-Version': '1999-01-01' }];
+  for (const headers of cases) {
     assert.equal((await send('POST', '/mcp', { headers, body: rpc('ping') })).status, 401, JSON.stringify(headers));
   }
 });

@@ -835,7 +835,7 @@ app.get('/health', (req, res, next) => {
 // der dort Metadaten sucht, läse aus der Shell mit 200 eine kaputte Antwort.
 // Handler für einzelne Adressen gehören DAVOR.
 // --------------------------------------------------------
-app.use('/.well-known', (_req, res) => {
+app.use('/.well-known', (/** @type {unknown} */ _req, /** @type {any} */ res) => {
   res.status(404).json({ error: 'Not found.', code: 404 });
 });
 
