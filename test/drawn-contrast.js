@@ -61,6 +61,17 @@ function placeOf(el) {
 const START = /** @type {Spot} */ ({ key: '', ground: [255, 255, 255], ink: '#000000', alpha: 1, off: false, el: null });
 const ownText = (/** @type {any} */ el) => (el.childNodes ?? []).some((/** @type {any} */ c) => c.nodeType === 3 && String(c.textContent).trim());
 
+/**
+ * Grund und Schrift eines Elements, durch alle Vorfahren gemalt.
+ * @param {ReturnType<typeof appCss>} css @param {El} el @param {any} env @param {any} state
+ */
+export function spotOf(css, el, env, state) {
+  /** @type {El[]} */
+  const chain = [];
+  for (let node = /** @type {El | null} */ (el); node && node.tag !== '#root'; node = /** @type {El | null} */ (node.parentElement)) chain.unshift(node);
+  return chain.reduce((spot, node) => paint(css, node, spot, env, state, ''), START);
+}
+
 /** @param {Spot} spot */
 function ratioOf({ ink, ground, alpha }) {
   const [r, g, b, a] = color(ink);
@@ -203,11 +214,7 @@ export function weakGestures(theme) {
           const state = Object.assign(live(held), { snapshot: true });
           if (!matchesComplex(selector, el, /** @type {any} */ (state))) continue;
           met.add(id);
-          /** @type {El[]} */
-          const chain = [];
-          for (let node = /** @type {El | null} */ (el); node && node.tag !== '#root'; node = /** @type {El | null} */ (node.parentElement)) chain.unshift(node);
-          let spot = START;
-          for (const node of chain) spot = paint(css, node, spot, env, state, '');
+          const spot = spotOf(css, el, env, state);
           const below = (/** @type {El} */ node, /** @type {Spot} */ at) => {
             if (at.off || SILENT.test(node.tag)) return;
             if (ownText(node)) {
@@ -324,11 +331,7 @@ export function weakUndrawn(theme) {
       // Ein Paar steht hier nur, wenn das Element beides selbst setzt; sonst entscheidet sein Ort, und den gibt es nicht.
       if (inherits(read('color')) || inherits(read('background-color')) || read('background-color') === 'transparent') continue;
       measured.add(selector);
-      /** @type {El[]} */
-      const chain = [];
-      for (let node = /** @type {El | null} */ (built.el); node && node.tag !== '#root'; node = /** @type {El | null} */ (node.parentElement)) chain.unshift(node);
-      let spot = START;
-      for (const node of chain) spot = paint(css, node, spot, env, built.state, '');
+      const spot = spotOf(css, built.el, env, built.state);
       const ratio = ratioOf(spot);
       if (ratio != null && ratio + 0.005 < 4.5 && !(ratio >= 3 && (GLYPHS.includes(selector) || isLarge(css, built.el, env)))) weak.set(selector, `${sheet}: ${ratio.toFixed(2)}`);
     }
