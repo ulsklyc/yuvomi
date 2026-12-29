@@ -330,6 +330,25 @@ test('booked again with the date set back: the day gets its entry and is not cou
   assert.deepEqual(entries(), ['2025-09-15 -10', '2025-10-15 -10']);
 });
 
+test('a counted day booked after a February stays counted once its entry is deleted (#4111)', async () => {
+  const sub = await create({ next_payment_date: '2025-01-31', end_type: 'after_count', occurrence_count: 5 });
+  await renew(sub.id);
+  assert.equal(row(sub.id).occurrences_done, 1);
+  await put(sub.id, { book_expense: true });
+  const range = { from: '2025-01-01', to: '2025-01-31', amount: 10, currency: 'EUR' };
+  const { rows } = (await call('POST', `/subscriptions/${sub.id}/history/preview`, range)).body.data;
+  assert.deepEqual(rows.map((/** @type {any} */ r) => `${r.date} ${r.status}`), ['2025-01-28 counted']);
+  const booked = await call('POST', `/subscriptions/${sub.id}/history`, { ...range, booking_currency: 'EUR', account_id: null,
+    rows: rows.map((/** @type {any} */ r) => ({ date: r.date, status: 'paid', shown: r.status, counted: r.counted === true })) });
+  assert.equal(booked.status, 200, JSON.stringify(booked.body));
+  assert.equal(row(sub.id).occurrences_done, 1);
+  db.prepare("DELETE FROM budget_entries WHERE date = '2025-01-28'").run();
+  await put(sub.id, { next_payment_date: '2025-01-28', book_expense: true });
+  const again = await renew(sub.id);
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(row(sub.id).occurrences_done, 1);
+});
+
 test('booked again after a February: the 31st that was counted is not offered as missing', async () => {
   const sub = await create({ next_payment_date: '2025-01-31', end_type: 'after_count', occurrence_count: 12 });
   for (let i = 0; i < 3; i += 1) await renew(sub.id);

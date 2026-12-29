@@ -291,7 +291,7 @@ export interface CalendarPageVars {
   calendarsBtnWidth: number;
   statusTextWidth: number;
   labelFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
-  periodTitleMeasure: { key: string; px: number };
+  periodTitleMeasure: { key: string; px: Partial<Record<CalendarView, number>> };
   _monthGridResizeObserver: ResizeObserver | null;
   _blocksResizeObserver: ResizeObserver | null;
   _monthFitRaf: number;
@@ -439,7 +439,7 @@ export const calState: CalendarPageVars = {
    * (zwoelf Monate, sieben Wochentage) - gemessen einmal je Ansicht, Sprache und
    * Jahr, nicht bei jedem Schritt.
    */
-  periodTitleMeasure: { key: '', px: 0 },
+  periodTitleMeasure: { key: '', px: {} },
   _monthGridResizeObserver: null,
   _blocksResizeObserver: null,
   _monthFitRaf: 0,

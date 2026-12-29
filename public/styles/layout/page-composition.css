@@ -312,7 +312,7 @@
  * keine Entscheidung, sondern ein Zwischenstand: es liess bei 1440px 228px
  * leer, ohne dass die Flaeche etwas trug. Keine Kernseite fuehrt es mehr;
  * `.app-page--data` bleibt nur fuer Erweiterungs-Manifeste, die es erklaeren
- * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-frontend-audit.
+ * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-page-frame.js.
  * -------------------------------------------------------- */
 
 /* LISTE + DETAIL (Regime 2) - der geteilte Baustein, utils/master-detail.ts.

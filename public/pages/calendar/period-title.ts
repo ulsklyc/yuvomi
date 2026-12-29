@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
-import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
+import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, offeredViews, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
 
 /**
@@ -133,13 +133,50 @@ function setPeriodTitle(lbl: HTMLElement, text: string): void {
   lbl.replaceChildren(parts.before, year, parts.after);
 }
 
-function periodTitleCandidates(year: number): string[] | null {
-  if (state.view === 'month') return Array.from({ length: 12 }, (_, i) => formatMonthYear(year, i + 1));
-  if (state.view === 'week') return MONTH_NAMES().map((month) => t('calendar.weekNumberLabel', { week: 52, month, year }));
-  if (state.view === 'day') {
+function periodTitleCandidates(view: CalendarView, year: number): string[] {
+  if (view === 'month') return Array.from({ length: 12 }, (_, i) => formatMonthYear(year, i + 1));
+  if (view === 'week') return MONTH_NAMES().map((month) => t('calendar.weekNumberLabel', { week: 52, month, year }));
+  if (view === 'day') {
     return Array.from({ length: 7 }, (_, i) => dayHeadingText(addDays(state.cursor!, i), { long: true, year: true }));
   }
-  return null;
+  // Agenda, Blocks, People: a span. Two digits on both days are its widest form.
+  return Array.from({ length: 12 }, (_, i) => {
+    const from = `${year}-${String(i + 1).padStart(2, '0')}-28`;
+    return rangeTitle(from, view === 'agenda' ? getAgendaRange(from).to : addDays(from, 6));
+  });
+}
+
+/** Views whose title keeps the width of its widest form; a span stands in its own. */
+const STEADY_TITLES: CalendarView[] = ['month', 'week', 'day'];
+
+/**
+ * The widest title of every offered view, measured in one go: a change of view then
+ * measures nothing, and the head can keep room for the widest of them (#2358).
+ */
+function measurePeriodTitles(lbl: HTMLElement): Partial<Record<CalendarView, number>> {
+  const year = Number(state.cursor!.slice(0, 4));
+  const key = `${offeredViews().join()}|${document.documentElement.lang}|${year}`;
+  if (calState.periodTitleMeasure.key === key) return calState.periodTitleMeasure.px;
+  const probes = offeredViews().map((view) => ({ view, spans: periodTitleCandidates(view, year).map((text) => {
+    const probe = document.createElement('span');
+    probe.className = `${lbl.className} page-toolbar__period-probe`;
+    probe.setAttribute('aria-hidden', 'true');
+    setPeriodTitle(probe, text);
+    return probe;
+  }) }));
+  const all = probes.flatMap(({ spans }) => spans);
+  lbl.after(...all);
+  const px: Partial<Record<CalendarView, number>> = {};
+  for (const { view, spans } of probes) px[view] = Math.ceil(Math.max(...spans.map((p) => p.getBoundingClientRect().width)));
+  all.forEach((p) => p.remove());
+  calState.periodTitleMeasure = { key, px };
+  return px;
+}
+
+/** The widest title any offered view can show here, 0 without a layout. */
+export function widestPeriodTitle(lbl: HTMLElement | null): number {
+  if (!lbl?.style || !lbl.isConnected) return 0;
+  return Math.max(0, ...Object.values(measurePeriodTitles(lbl)));
 }
 
 function syncPeriodTitleWidth(lbl: HTMLElement): void {
@@ -149,26 +186,8 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
     lbl.style.removeProperty('--period-title-min');
     return;
   }
-  const year = Number(state.cursor!.slice(0, 4));
-  const key = `${state.view}|${document.documentElement.lang}|${year}`;
-  if (calState.periodTitleMeasure.key !== key) {
-    const texts = periodTitleCandidates(year);
-    let px = 0;
-    if (texts) {
-      const probes = texts.map((text) => {
-        const probe = document.createElement('span');
-        probe.className = `${lbl.className} page-toolbar__period-probe`;
-        probe.setAttribute('aria-hidden', 'true');
-        setPeriodTitle(probe, text);
-        lbl.after(probe);
-        return probe;
-      });
-      px = Math.ceil(Math.max(...probes.map((p) => p.getBoundingClientRect().width)));
-      probes.forEach((p) => p.remove());
-    }
-    calState.periodTitleMeasure = { key, px };
-  }
-  if (calState.periodTitleMeasure.px > 0) lbl.style.setProperty('--period-title-min', `${calState.periodTitleMeasure.px}px`);
+  const px = STEADY_TITLES.includes(state.view) ? measurePeriodTitles(lbl)[state.view] ?? 0 : 0;
+  if (px > 0) lbl.style.setProperty('--period-title-min', `${px}px`);
   else lbl.style.removeProperty('--period-title-min');
 }
 
@@ -178,6 +197,11 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
  */
 function sevenDaysTitle(): string {
   const { from, to } = getRangeForView(state.view, state.cursor!);
+  return rangeTitle(from, to);
+}
+
+/** Two days as one title; the first names its year only where it differs. */
+function rangeTitle(from: string, to: string): string {
   return t('calendar.dayRangeLabel', {
     from: from.slice(0, 4) === to.slice(0, 4) ? formatDayMonth(from) : dateText(from, { year: true }),
     to: dateText(to, { year: true }),

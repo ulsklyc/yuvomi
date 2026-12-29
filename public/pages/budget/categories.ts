@@ -96,5 +96,5 @@ export function categoryPlaceholderOption(selected: boolean | string | null | un
 export function getMonthName(monthIndex: number): string {
   // monthIndex: 0-based (0=Januar, 11=Dezember)
   const date = new Date(2000, monthIndex, 1);
-  return new Intl.DateTimeFormat(getLocale(), { month: 'long' }).format(date);
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long' }).format(date);
 }

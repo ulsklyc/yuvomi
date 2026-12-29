@@ -1854,7 +1854,7 @@ angedockte Primaerknopf sprang mit (Belohnungen 271/431px). Seitdem gilt:
 - Unter der Schwelle steht alles einspaltig in Quelltextreihenfolge auf dem Lesemass.
 
 Gemessen 1280 / 1440: Liste 612 / 720px, Seitenspalte 360 / 412px, Kopfkante 1248 / 1408 in
-allen Reitern. Guard: PAGE-020 in `test:frontend-audit`.
+allen Reitern. Guard: PAGE-020 in `test:page-frame`.
 
 **Das Budget folgt derselben Regel mit seiner eigenen Bahn** (`--budget-lane`, Lesemass +
 Abstand + Seitenleiste; die Variable steht an `.budget-page`, damit der Kopf sie liest). Der
@@ -1922,7 +1922,7 @@ Jede Adresse von vor R10 leitet per `replaceState` auf Blatt plus `?section=<abs
 eigene Links zeigen direkt auf das neue Blatt (test:settings-navigation). Ab der Split-Schwelle
 steht links die Liste (`--layout-nav-list`, 320px, Suche klebt an ihrer Kante), rechts das
 Blatt im Lesemass, das erste Blatt vorgewaehlt. Eigene Shell statt Baustein, weil jedes Blatt
-eine Router-Route mit Dirty-Guard ist - PAGE-017 fuehrt sie in `OWN_LIST_DETAIL_SHELL`.
+eine Router-Route mit Dirty-Guard ist - PAGE-017 zaehlt `.settings-shell` als Liste + Detail.
 Geprueft in R19 (2026-10-16, Befund „1920: rechts 426px leer“): die Liste fluchtet mit dem
 Kopf (x 430) wie jedes Modul, das Blatt ist ein Formular und bleibt im Lesemass (774-1494). Der
 Rest rechts ist das Lesemass, kein Loch - ein breiteres Blatt zoege die Felder auf 900px, und eine
@@ -2027,10 +2027,9 @@ die getoenten Kacheln der Seitenleiste, die Module nennen. Guards: `test:health-
 P2-2"), `test:health-nav-areas` ("R24 G5 P2-7"),
 `test:health-cycle`, `test:control-dialect` (Dialogfuesse ohne Inline-Stil).
 
-Guard: PAGE-017 bis PAGE-019 in `test/test-frontend-audit.js` - jede Seite steht genau einmal in
-dieser Tabelle, keine Kernseite fuehrt `data`, eine Lesemass-Seite fuehrt `reading`/`form`, eine
-Liste-+-Detail-Seite haengt den Baustein ein (Ausnahmeliste, die nur schrumpft, bis die Module
-ihn eingehaengt haben), und jede Split-Abfrage in `public/styles/` steht an der Schwelle aus
+Guard: PAGE-017 bis PAGE-019 in `test/test-page-frame.js`, gemessen an den gezeichneten Seiten - jede
+Seite steht genau einmal in dieser Tabelle, keine Kernseite fuehrt `data`, der gezeichnete Modus
+passt zum Regime, und jede Split-Abfrage der geladenen Blaetter steht an der Schwelle aus
 tokens.css.
 
 ## Elevation & Depth
@@ -2113,7 +2112,7 @@ ist eine Bedienung fuer die Liste darunter, keine Meldung; ueber „In den Vorra
 zweite Fusszeile, deren Löschen ins Leere griff. `html:has(.modal-overlay | .more-sheet |
 .search-overlay--visible) .bulk-pill-layer { display: none }` (layout.css), generisch statt
 je Aufrufer; sie kehrt mit dem Schliessen zurueck, wenn ihre Teilmenge noch besteht (Guard
-`test:frontend-audit` "die Sammel-Pille steht nie über einem Dialog"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
+`test:control-cascade` "Sammel-Pille: sie tritt vor Dialog, Mehr-Blatt und Suche ab"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
 genau auf "Speichern" des Kalenderdialogs, der Klick verwarf die Erinnerung und speicherte
 nichts. `pointer-events: none` am Toast waere keine Antwort (der Knopf bliebe verdeckt, und
 der Erinnerungs-Toast ist selbst bedienbar); CSS-Ankerpositionierung auch nicht (iOS vor 26
@@ -3632,7 +3631,9 @@ versteckt, nie per `display`/`visibility`. Das Siegel bleibt der Absender und st
 Zeitraum. Die Pfeile stehen direkt am Titel - VOR ihm, damit sie bei wechselnder Textbreite
 stillstehen -, „Heute" folgt als Kapsel. Was hinter dem Titel steht, steht ebenfalls still: das
 Modul misst je Ansicht, Sprache und Jahr die laengste Fassung (zwoelf Monate, sieben Wochentage)
-und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Kennklasse
+und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Ueber die Ansichten hinweg
+haelt der Zeitraum-Slot Platz fuer die breiteste von allen (`--period-room`, #2358), soweit die
+eine Zeile ihn uebrig hat: die Ansichts-Tabs dahinter wandern beim Wechsel nicht mehr. Kennklasse
 `page-toolbar--period-as-title` (layout.css, Rolle in typography.css); unter 1024px gilt der
 Kopf der kompakten Klasse unveraendert (Large Title mit Modulnamen). Traeger: Kalender. Agenda-
 und Schichtplan-Koepfe koennen sie spaeter nehmen. Guard: `test:calendar` "#1797", Messung
@@ -4318,14 +4319,13 @@ wie eine Marge von 0. Seit der Kopfregel mobil (2026-09-26) traegt dort aber die
 selbst einen Summanden (`--nav-tail`): sie liegt ueber dem Inhalt statt unter ihm.
 
 Pruefebene: **Dokument** (`Sonde 18 - am Scroll-Ende liegt nichts Bedienbares unter dem FAB`,
-test-document-guards.js, beide Geraetewelten) plus **Struktur** (`der FAB weicht der Zeile,
-statt eine Gasse zu reservieren`, test-frontend-audit.js), der die Marge ausdruecklich
-verbietet. Seit 2026-08-20 dazu drei Guards ueber die Rolle: `wer seinen eigenen Scrollport
-mitbringt, markiert ihn` (Kriterium ist die Bauart des Modul-Roots, keine Modulliste),
-`die Scrollport-Rolle sitzt an einer Box mit Ueberlauf` (Gegenrichtung) und `die Pillenzone
-steht nur am markierten Scrollport` (Abwesenheit an `.app-content`). Der letzte ist die Lehre
-aus dem Vorgaenger, den er ersetzt: der forderte die falsche Bauart ausdruecklich ein und
-zementierte damit den Defekt, den er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
+test-document-guards.js, beide Geraetewelten) plus **Kaskade** (`der Nachlauf der Shell haengt
+am innersten Scrollport der Seite, genau einmal, und nie an der Box um ihn herum`,
+test-control-cascade-pages.js): an jeder gezeichneten Seite kommt der Nachlauf am Boden des
+innersten Ports an, an `.app-content` weder als Polster noch als Marge, sobald die Seite einen
+eigenen Port hat, und ein Modul-Root, der clippt, traegt einen markierten Port in sich. Ein
+Vorgaenger forderte die falsche Bauart ausdruecklich ein und zementierte damit den Defekt, den
+er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
 `contact-more-menu__trigger` (64 %) und `row-action--danger` (45 %). **Und sie hatte selbst
 zwei blinde Fassungen** - die erste suchte den Scroller an seinem Namen statt an seinem
 Overflow und meldete Zwischenstaende als Ende, die zweite zaehlte Ziele mit, die der Scrollport
@@ -4499,10 +4499,9 @@ erscheinen. Wenn es stoert, ist der Weg nicht `scrollbar-width: none` zurueck, s
 Fade von der Maske auf ein ueberlagertes Gradient-Pseudoelement; dann liegt er ueber dem
 Inhalt statt ueber der Box.
 
-Pruefebene: **Struktur**, zwei Guards. `Seitenmenue: der Scrollbalken ist am Desktop
-sichtbar (#970)` (test-frontend-audit.js) misst den Zustand IN der Desktop-Query statt das
-Vorkommen einer Zeichenfolge in der Datei, verbietet dort `scrollbar-width: none` und das
-versteckte Pseudo-Element und besteht auf `scrollbar-color` aus Tokens statt als Literal.
+Pruefebene: **Struktur**, zwei Guards. `Seitenleiste: der Scrollbalken ist mit der Maus zu
+greifen (#970) ...` (test-mobile-chrome.js) misst den geltenden Wert an der gezeichneten
+Seitenleiste am Desktop: duenn, getoent, und das Pseudo-Element ist nicht versteckt.
 `Der Listen-Scroller traegt einen duennen, getoenten Scrollbalken (#1039)`
 (test-shopping.js) haelt beide Engine-Fassungen und den Hover fest. Das Vorbild in
 budget.css hat keinen - der Guard haengt an der Kopie, nicht am Original.

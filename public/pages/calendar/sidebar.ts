@@ -80,7 +80,7 @@ export function miniMonthHtml() {
   const d = new Date(`${monthStart}T00:00:00`);
   const title = formatMonthYear(d.getFullYear(), d.getMonth() + 1);
   const narrow = new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow', timeZone: 'UTC' });
-  const longDay = new Intl.DateTimeFormat(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const longDay = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const heads = weekdayOrder(state.weekStart).map((dow) => (
     `<span class="cal-mini__dow" aria-hidden="true">${esc(narrow.format(new Date(Date.UTC(2024, 0, 7 + dow))))}</span>`
   )).join('');
@@ -158,7 +158,7 @@ export function upNextHtml() {
   if (!rows.length) {
     return `<section class="cal-sidebar__group cal-upnext">${title}<p class="cal-upnext__empty">${esc(t('calendar.upNextEmpty'))}</p></section>`;
   }
-  const dayFmt = new Intl.DateTimeFormat(getLocale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dayFmt = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   return `
     <section class="cal-sidebar__group cal-upnext">
       ${title}

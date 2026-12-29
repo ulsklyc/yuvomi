@@ -151,7 +151,8 @@ export async function renderCalendar({
     s.restore();
   };
   const quiet = async () => {
-    for (let calm = 0, round = 0; calm < 3; round += 1) {
+    // Calm for longer than a staged change of view waits: a frame and a timer per part.
+    for (let calm = 0, round = 0; calm < 10; round += 1) {
       if (round > 400) throw new Error('die Seite kommt nicht zur Ruhe');
       await new Promise((resolve) => { setTimeout(resolve, 1); });
       await settle(5);

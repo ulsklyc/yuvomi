@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 
-import { PHONE, at, px } from './css-cascade.js';
+import { DESKTOP, PHONE, at, px } from './css-cascade.js';
 import { appCss, flat, live, masters, nameOf, withShell } from './drawn-app.js';
 import { FakeElement } from './fake-dom.js';
 import { createNavigateHarness } from './router-navigate-harness.js';
@@ -29,12 +29,14 @@ const rect = (/** @type {any} */ left, /** @type {any} */ top, /** @type {any} *
 test('mobile scrolling keeps navigation and fixed layers stable', async () => {
   await withShell({}, ({ doc, $ }) => {
     const [html, main, nav] = [doc.documentElement, $('#main-content'), $('.nav-bottom')];
-    doc.body.insertAdjacentHTML('beforeend', '<div id="page-fab-layer" class="page-fab-layer"><button class="page-fab"></button></div>');
-    const fab = /** @type {any} */ (doc.body.querySelector('.page-fab'));
+    // Wie im Leben: die Shell hat ihn aus der Seite in ihre Ebene gehoben (adoptPageFab).
+    $('#fab-layer').insertAdjacentHTML('beforeend', '<button class="page-fab"></button>');
+    const fab = /** @type {any} */ ($('#fab-layer .page-fab'));
     // `live()` je Blick: ohne Zustand merkt sich die Kaskade ihr Ergebnis und saehe den Klassenwechsel nicht.
     const look = (query = { ...phone, state: live() }) => [
       ...['position', 'display', 'visibility', 'bottom', 'translate', 'transform'].map((prop) => css.value(nav, prop, query)),
-      ...['position', 'display', 'visibility', 'bottom', 'transform'].map((prop) => css.value(fab, prop, query)),
+      // #634: ein Zustand, der ihn beim Lesen ausblendet, nahm der Seite ihre Primaeraktion.
+      ...['position', 'display', 'visibility', 'bottom', 'transform', 'opacity', 'pointer-events', 'scale'].map((prop) => css.value(fab, prop, query)),
     ];
     const before = look();
     assert.notEqual(before[1], 'none', 'Reichweite: die Leiste steht');
@@ -598,5 +600,88 @@ test('R24 S12: Pille, Tastatur-Abgleich und Port-Merker messen kein Layout, das 
     } finally {
       globalThis.Element = saved;
     }
+  });
+});
+
+// #634, zweite Runde: ein Zustand, der die Primaeraktion verbirgt, braucht einen Rueckweg, der sicher kommt.
+test('#634: die Tastatur gilt nur mit Tippfeld UND geschrumpftem Ausschnitt, und der Fokusverlust loest sie immer', async () => {
+  await withShell({}, async ({ doc, $ }) => {
+    const win = /** @type {any} */ (window);
+    Object.defineProperty(win, 'innerHeight', { configurable: true, value: 844 });
+    win.visualViewport = { height: 420, addEventListener() {} };
+    await import(`../public/shell/router/viewport.ts?fresh=${Math.random()}`);
+    const main = $('#main-content');
+    main.insertAdjacentHTML('beforeend', '<button id="kb-none"></button><textarea id="kb-text"></textarea>');
+    // rAF ruht in verborgenen Tabs: der Abgleich darf nicht darauf warten.
+    const saved = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 0;
+    const after = async (/** @type {string} */ type, /** @type {any} */ el) => {
+      if (type === 'focusin') el.focus(); else $('#kb-none').focus();
+      doc.dispatchEvent({ type, target: el });
+      await new Promise((r) => setTimeout(r, 5));
+      return doc.body.classList.contains('keyboard-visible');
+    };
+    try {
+      const text = $('#kb-text');
+      assert.equal(await after('focusin', text), true, 'Reichweite: Tippfeld und geschrumpfter Ausschnitt');
+      assert.equal(await after('focusout', text), false, 'focusout nimmt den Zustand zurueck');
+      win.visualViewport.height = 844;
+      assert.equal(await after('focusin', text), false, 'ein Tippfeld bei vollem Ausschnitt (Hardware-Tastatur) verbirgt den FAB nicht');
+      win.visualViewport.height = 420;
+      for (const type of ['date', 'checkbox', 'radio', 'color', 'file', 'range']) {
+        main.insertAdjacentHTML('beforeend', `<input id="kb-${type}" type="${type}">`);
+        assert.equal(await after('focusin', $(`#kb-${type}`)), false, `input[type=${type}] oeffnet keine Tastatur`);
+      }
+    } finally {
+      globalThis.requestAnimationFrame = saved;
+    }
+  });
+});
+
+// #634, dritte Runde: ein fixiertes Kind eines Scrollers wandert auf iOS mit der Liste aus dem Bild.
+test('#634: der FAB einer Seite haengt in der Shell, hinter dem Scrollport und vor der Leiste', async () => {
+  const { adoptPageFab, clearPageFab } = await import('../public/shell/router/fab-dock.ts');
+  await withShell({ page: '<div class="page-transition"><button class="page-fab" id="own-fab"></button></div>' }, ({ app, $ }) => {
+    const order = app.children.map((/** @type {any} */ el) => el.id || el.className.split(' ')[0]);
+    const [main, layer, nav] = ['main-content', 'fab-layer', 'nav-bottom'].map((name) => order.indexOf(name));
+    assert.ok(main >= 0 && main < layer && layer < nav, `${order}`);
+    assert.equal(css.value($('#fab-layer'), 'position', phone), 'absolute', 'die Ebene hat einen eigenen Kasten an der Shell');
+    adoptPageFab();
+    assert.ok($('#own-fab').closest('#fab-layer'), 'aus dem Scrollport gehoben');
+    assert.equal($('#own-fab').closest('#main-content'), null);
+    clearPageFab();
+    assert.equal(app.querySelector('.page-fab'), null, 'mit der Seite geht auch ihr Knopf');
+  });
+});
+
+test('der FAB sitzt schmal konzentrisch in der Kapsel und haelt breit seinen Platz am Scroll-Ende frei - nur, solange er zu sehen ist', async () => {
+  await withShell({ page: '<div class="page-transition"><div class="app-page"></div></div>' }, ({ doc, app, $ }) => {
+    const html = doc.documentElement;
+    const wide = { env: at(DESKTOP, { width: 1440 }) };
+    $('#fab-layer').insertAdjacentHTML('beforeend', '<button class="page-fab"></button>');
+    const fab = $('.page-fab');
+    const read = (/** @type {any} */ el, /** @type {string} */ prop, /** @type {any} */ q) => px(flat(css.value(el, prop, { ...q, state: live() }) ?? '0px'));
+    // Mit zweizeiligen Labels (el, fil) waechst die Kapsel auf 72px, und der Knopf waechst mit ihr aus der Mitte.
+    for (const height of [64, 72]) {
+      html.setAttribute('style', `--nav-capsule-height: ${height}px; --nav-capsule-inset: 0px`);
+      const air = (height - read(fab, 'height', phone)) / 2;
+      assert.ok(air > 0, 'Reichweite');
+      assert.deepEqual([read(fab, 'bottom', phone) - read($('.nav-bottom'), 'padding-bottom', phone), read(fab, 'inset-inline-end', phone)], [air, air], `Kapsel ${height}px: unten und hinten derselbe Abstand`);
+    }
+    html.removeAttribute('style');
+    const tail = (/** @type {any} */ q) => read($('#main-content'), '--shell-tail', q);
+    const [narrow, broad] = [tail(phone), tail(wide)];
+    assert.ok(broad >= read(fab, 'height', wide) + read(fab, 'bottom', wide), `sonst liegt die letzte Zeile unter ihm (${broad}px)`);
+    for (const [name, hide, show] of /** @type {[string, () => void, () => void][]} */ ([
+      ['hidden', () => fab.setAttribute('hidden', ''), () => fab.removeAttribute('hidden')],
+      ['nur lesen', () => html.setAttribute('data-module-readonly', ''), () => html.removeAttribute('data-module-readonly')],
+      ['Mehrfachauswahl', () => $('.app-page').classList.add('is-selecting'), () => $('.app-page').classList.remove('is-selecting')],
+    ])) {
+      hide();
+      assert.deepEqual([tail(phone), tail(wide)], [narrow, 0], `${name}: ein Knopf ohne Flaeche haelt keinen Platz frei; schmal sitzt er ohnehin in der Leiste`);
+      show();
+    }
+    assert.equal(tail(wide), broad);
+    assert.equal(app.querySelectorAll('.page-fab').length, 1);
   });
 });
