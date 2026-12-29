@@ -3949,6 +3949,7 @@
         "remoteErrorFailed": "Begäran till servern misslyckades.",
         "caldavSyncCalendarUnreadable": "En kalender eller lista kunde inte läsas. Resten av kontot synkroniserades normalt.",
         "caldavSyncNothingListed": "Servern angav inga kalendrar eller listor, trots att några är valda. Ingenting synkroniserades.",
+        "caldavSyncNotSent": "Ändringar som gjorts här kunde inte skickas till servern. De finns kvar och ett nytt försök görs vid nästa synkronisering.",
         "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
         "caldavErrorPasswordRequired": "En annan server eller ett annat användarnamn kräver lösenordet igen.",
         "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",

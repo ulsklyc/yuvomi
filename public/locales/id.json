@@ -3968,6 +3968,7 @@
         "remoteErrorFailed": "Permintaan ke server gagal.",
         "caldavSyncCalendarUnreadable": "Satu kalender atau daftar tidak dapat dibaca. Sisa akun disinkronkan secara normal.",
         "caldavSyncNothingListed": "Server tidak mencantumkan kalender atau daftar apa pun, padahal ada yang dipilih. Tidak ada yang disinkronkan.",
+        "caldavSyncNotSent": "Perubahan yang dibuat di sini tidak dapat dikirim ke server. Perubahan tetap disimpan dan dicoba lagi pada sinkronisasi berikutnya.",
         "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
         "caldavErrorPasswordRequired": "Server atau nama pengguna yang berbeda memerlukan kata sandi lagi.",
         "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",

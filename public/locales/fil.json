@@ -3968,6 +3968,7 @@
         "remoteErrorFailed": "Nabigo ang kahilingan sa server.",
         "caldavSyncCalendarUnreadable": "Isang kalendaryo o listahan ang hindi mabasa. Normal na nag-sync ang iba pang bahagi ng account.",
         "caldavSyncNothingListed": "Walang inilistang kalendaryo o listahan ang server, kahit may mga napili. Walang na-sync.",
+        "caldavSyncNotSent": "Hindi naipadala sa server ang mga pagbabagong ginawa rito. Nananatili ang mga ito at susubukan ulit sa susunod na pag-sync.",
         "caldavErrorAccountChanged": "Kababago lang ng account sa ibang lugar. Pakisave muli.",
         "caldavErrorPasswordRequired": "Kailangang ilagay muli ang password para sa ibang server o username.",
         "caldavErrorAccountGone": "Wala na ang CalDAV account na ito.",

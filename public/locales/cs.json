@@ -4072,6 +4072,7 @@
         "remoteErrorFailed": "Požadavek na server selhal.",
         "caldavSyncCalendarUnreadable": "Jeden kalendář nebo seznam se nepodařilo načíst. Zbytek účtu se synchronizoval normálně.",
         "caldavSyncNothingListed": "Server neuvedl žádné kalendáře ani seznamy, přestože jsou některé vybrané. Nic se nesynchronizovalo.",
+        "caldavSyncNotSent": "Změny provedené zde se nepodařilo odeslat na server. Zůstávají uložené a při příští synchronizaci se odešlou znovu.",
         "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
         "caldavErrorPasswordRequired": "Pro jiný server nebo uživatelské jméno zadej heslo znovu.",
         "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",

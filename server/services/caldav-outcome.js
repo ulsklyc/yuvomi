@@ -21,6 +21,9 @@ const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
 /** @type {SyncFailure} */
 const RUN_FAILED = { reason: 'caldav_sync_failed' };
 
+/** Local changes stay waiting: the server took none, or sending broke off. @type {SyncFailure} */
+const NOT_SENT = { reason: 'caldav_sync_not_sent' };
+
 /** The server names no collection although some are selected: an incomplete answer. @type {SyncFailure} */
 export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
 
@@ -46,6 +49,19 @@ export function syncFailureOf(err) {
 export function fetchFailureOf(errors, read) {
   if (errors.length === 0) return null;
   return read > 0 ? PART_UNREADABLE : syncFailureOf(errors.at(-1));
+}
+
+/**
+ * The case of a run that read but could not send (#4080). Only what stops the whole
+ * account counts: a refused sign-in, a rate limit, a 5xx, the network, or an error of
+ * the pass itself. An entry or a read-only calendar the server refuses on its own does
+ * not, or that one entry would keep the account in an error state.
+ * @param {{ blocks: () => boolean }} stop  the stop signal of the run (`createRefusalStop`)
+ * @param {boolean} brokeOff  a sending phase ended with an error of its own
+ * @returns {SyncFailure | null}
+ */
+export function sendFailureOf(stop, brokeOff) {
+  return brokeOff || stop.blocks() ? NOT_SENT : null;
 }
 
 // Written out per direction, so that no column name comes from a variable.

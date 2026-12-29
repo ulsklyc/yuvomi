@@ -2331,7 +2331,9 @@ How the last run of an account ended stands in `last_sync_error_*` (events) and 
 account and never clear each other's failure. Stored is the case, not the text of the server, which carries its
 address. `POST /caldav/sync` and `POST /caldav/reminders/sync` still answer 200 and name the accounts that failed
 in `failedAccounts`. A skipped run (no collection named) and a single unreadable calendar or list count as a
-failure; when every selected one fails, the error itself is kept. A clean run or a new sign-in the server accepts
+failure; when every selected one fails, the error itself is kept. A run that read everything but could not send
+local changes counts too, as `caldav_sync_not_sent` (#4080): after a refusal that concerns the whole account (sign-in,
+rate limit, 5xx, network), not after one of a single entry or a read-only calendar. A clean run or a new sign-in the server accepts
 clears it, and so does the next run after every calendar or list of the direction was switched off. A run that
 still waited for the server while the account got another address or sign-in writes no outcome, but
 `failedAccounts` names the account with `caldav_sync_failed`, so it does not read as a success. A paired display

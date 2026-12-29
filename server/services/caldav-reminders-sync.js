@@ -9,7 +9,7 @@
  */
 
 import { createLogger } from '../logger.js';
-import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from './caldav-outcome.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, sendFailureOf, settleOutcome, syncFailureOf } from './caldav-outcome.js';
 const log = createLogger('CalDAV-Reminders');
 
 import { withTx } from '../db/tx.ts';
@@ -971,6 +971,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
   // Ein Stoppsignal für jede schreibende Phase aller Module dieses Kontos
   // (#1863, #2135): Löschen, Ändern, Aufräumen, Uploads und Mitnahmen.
   const stop = createRefusalStop();
+  let sendingBrokeOff = false;
   for (const module of ['tasks', 'shopping']) {
     const complete = !acc.incompleteModules.has(module);
     try {
@@ -984,6 +985,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       if (removed) log.info(`${removed} pending VTODO deletion(s) applied on the server.`);
       if (pushed)  log.info(`${pushed} local VTODO change(s) pushed to the server.`);
     } catch (err) {
+      sendingBrokeOff = true;
       log.error(`Outbound VTODO changes failed for account ${account.id} (${module}):`, err.message);
     }
   }
@@ -997,6 +999,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     const cleared = await todoOutbound.releaseLeftoverTodoUploads(conn, client, account.id, { clientFor, stop });
     if (cleared) log.info(`${cleared} leftover(s) of unconfirmed uploads removed from the server.`);
   } catch (err) {
+    sendingBrokeOff = true;
     log.error(`Removing leftovers of unconfirmed uploads failed for account ${account.id}:`, err.message);
   }
 
@@ -1018,6 +1021,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     run.tally.pushed += created;
     if (created) log.info(`${created} locally created task(s) uploaded to the server.`);
   } catch (err) {
+    sendingBrokeOff = true;
     log.error(`Uploading local tasks failed for account ${account.id}:`, err.message);
   }
 
@@ -1042,6 +1046,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     run.tally.pushed += created;
     if (created) log.info(`${created} locally created shopping item(s) uploaded to the server.`);
   } catch (err) {
+    sendingBrokeOff = true;
     log.error(`Uploading local shopping items failed for account ${account.id}:`, err.message);
   }
 
@@ -1067,12 +1072,13 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     run.tally.pushed += carried;
     if (carried) log.info(`${carried} moved shopping item(s) carried to their new list on the server.`);
   } catch (err) {
+    sendingBrokeOff = true;
     log.error(`Carrying moved shopping items failed for account ${account.id}:`, err.message);
   }
 
   conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
-  return { failure: fetchFailureOf(fetchErrors, fetchedCount) };
+  return { failure: fetchFailureOf(fetchErrors, fetchedCount) ?? sendFailureOf(stop, sendingBrokeOff) };
 }
 
 /**
