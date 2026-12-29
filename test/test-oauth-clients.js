@@ -176,7 +176,7 @@ test('a signed assertion from anybody leaves a small row that is gone soon', asy
   assert.equal((await ask({ exp: now + 600 })).json.error, 'invalid_grant');
   const [row, ...others] = replayRows();
   assert.equal(others.length, 0);
-  assert.ok(!row.payload.includes('rows.example.net'), row.payload.slice(0, 200));
+  assert.deepEqual(Object.keys(JSON.parse(row.payload)).sort(), ['exp', 'iat', 'kind'], 'nothing the sender chose');
   mock.timers.enable({ apis: ['Date'], now: Date.now() + 12 * 60_000 });
   removeExpired(db);
   assert.equal(replayRows().length, 0);
