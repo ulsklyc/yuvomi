@@ -327,6 +327,7 @@ export const ROWS = [
     ['tasks_show_creator', 'x'],
     ['tasks_default_points', 'x'],
     ['tasks_late_decay_enabled', 'x'],
+    ['ai_connect_enabled', 'x'],
     ['countdown_grace_days', 'x'],
     ['weather_units', 'x'],
     ['holiday_public_color', 'x'],

@@ -88,7 +88,8 @@ type CorePermissionModule = PermissionModule & { labelKey: string; icon: string;
 
 type PermissionWidget = { id: string; module: string | null; label?: string | null; labelKey?: string | null };
 
-type PermissionCapability = { key: string; module: string; labelKey: string; default: GrantLevel };
+/** `module: null` = belongs to no module; the permission sheet lists it under "General". */
+type PermissionCapability = { key: string; module: string | null; labelKey: string; default: GrantLevel };
 
 /** A stored row of `access_permissions`, as read here. */
 type PermissionRow = { resource_type: string; resource_key: string; access: string };
@@ -250,6 +251,15 @@ export const PERMISSION_CAPABILITIES: readonly PermissionCapability[] = Object.f
     labelKey: 'settings.permCapabilityTasksReorder',
     default: 'allow',
   },
+  // Connecting an AI app to the household (#4167). It belongs to no module. The
+  // right alone opens nothing: mayUseAiConnection() (ai-access.ts) decides, with
+  // the household switch, the address and the household membership.
+  {
+    key: 'ai_connect',
+    module: null,
+    labelKey: 'settings.permCapabilityAiConnect',
+    default: 'none',
+  },
 ]);
 
 const MODULE_ACCESS_LEVELS = Object.freeze(['none', 'read', 'write']);
@@ -315,8 +325,14 @@ export const CHILD_START_PERMISSIONS = Object.freeze({
     inventory_edit_others: 'none',
     inventory_view_prices: 'none',
     tasks_reorder_family: 'none',
+    ai_connect: 'none',
   }),
 });
+
+// Written for a new child even where it tightens nothing today (#4167): with the
+// default `none` no row would appear, and a role profile that allows it later
+// would take the child along. The member row wins over the profile.
+const CHILD_START_ALWAYS_WRITTEN: readonly string[] = Object.freeze(['ai_connect']);
 
 // Persoenliche Vorgaben eines NEUEN Kinderkontos (R21, Critique 2026-10-21,
 // D6): der Zyklus-Tab startet ausgeblendet. Er ist kein Recht, sondern die
@@ -677,7 +693,8 @@ export function invitePresetPermissions(
  *
  * Laeuft NACH einer Einladungsvorlage und liest den aufgeloesten Stand, damit
  * nur Zeilen entstehen, die wirklich verschaerfen (siehe
- * CHILD_START_PERMISSIONS). Ein Admin umgeht die Rechte ohnehin.
+ * CHILD_START_PERMISSIONS) - ausser CHILD_START_ALWAYS_WRITTEN, das immer
+ * geschrieben wird. Ein Admin umgeht die Rechte ohnehin.
  *
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {{ id: number, role: string, family_role?: string|null }} user
@@ -700,7 +717,8 @@ export function applyChildStartPermissions(database: Database, user: PermissionU
   }
   for (const [key, access] of Object.entries(CHILD_START_PERMISSIONS.capabilities)) {
     if (!(key in current.capabilities)) continue;
-    if (CAPABILITY_ACCESS_RANK[access] >= CAPABILITY_ACCESS_RANK[current.capabilities[key]]) continue;
+    if (!CHILD_START_ALWAYS_WRITTEN.includes(key)
+      && CAPABILITY_ACCESS_RANK[access] >= CAPABILITY_ACCESS_RANK[current.capabilities[key]]) continue;
     upsert.run(String(user.id), 'capability', key, access);
     written += 1;
   }

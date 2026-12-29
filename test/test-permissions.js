@@ -383,7 +383,11 @@ test('permissionCatalog liefert Module, Widgets, Rollen, Levels', () => {
   assert.deepEqual(PERMISSION_CAPABILITIES.map((item) => item.key), [
     'notes_manage_household_categories', 'health_use_fasting', 'housekeeping_view_amounts',
     'calendar_edit_others', 'notes_edit_others', 'inventory_edit_others', 'inventory_view_prices', 'tasks_reorder_family',
+    'ai_connect',
   ]);
+  // Belongs to no module and is off until somebody allows it (#4167).
+  assert.deepEqual(cat.capabilities.find((item) => item.key === 'ai_connect'),
+    { key: 'ai_connect', module: null, labelKey: 'settings.permCapabilityAiConnect', default: 'none' });
 });
 
 test('capability summary compares against each capability default', () => {
