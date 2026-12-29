@@ -219,3 +219,21 @@ test('a start that gets no photos knocks again, ten minutes later at the earlies
   assert.equal(requests.length, 2, 'not where no Immich is set up');
   gesture();
 });
+
+test('after an empty answer a longer delay of the device still counts, and never stays never', async () => {
+  const device = /** @type {any} */ (pageRoot.dataset);
+  for (const [idle, wait] of [['900', 900_000], ['0', Infinity]]) {
+    gesture();
+    requests.length = 0;
+    mock.timers.tick(IDLE_MS);
+    device.screensaverIdle = idle; // chosen while the request is open
+    requests[0].resolve(batch());
+    await flush();
+    mock.timers.tick(Math.min(Number(wait), 3_600_000) - 1);
+    assert.equal(requests.length, 1, `${idle}: too early`);
+    mock.timers.tick(1);
+    assert.equal(requests.length, wait === Infinity ? 1 : 2, `${idle}: after its own delay`);
+    delete device.screensaverIdle;
+  }
+  gesture();
+});
