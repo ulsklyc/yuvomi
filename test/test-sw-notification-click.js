@@ -15,7 +15,7 @@
  * InvalidAccessError a real browser throws (#4054 review) - a stand-in that allowed any
  * number of calls could not see a fix that calls openWindow() after focus() by mistake.
  */
-import { after, test } from 'node:test';
+import { after, test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
@@ -27,6 +27,9 @@ const SRC = renderServiceWorker(readFileSync(new URL('../public/sw.js', import.m
   release: '0.0.0',
   revision: 'sw-notification-click-test',
 });
+
+// With a limit: a worker that waits for an answer nobody gives turns the case red, not the chain mute.
+const test = (/** @type {string} */ name, /** @type {() => Promise<void>} */ fn) => nodeTest(name, { timeout: 5000 }, fn);
 
 // The port of a window that never answers would keep this process alive.
 /** @type {MessagePort[]} */
@@ -162,6 +165,7 @@ test('a window that does not answer by the deadline is left focused, not loaded 
   await settle();
   assert.equal(win.focused, 1);
   assert.deepEqual(win.messages, [{ type: 'OPEN_PAGE', url: '/tasks' }]);
+  assert.ok(sw.waits[1] >= 5000, 'a page that is still starting needs seconds to answer');
   sw.passDeadline();
   await tap.done;
   assert.deepEqual(win.loaded, [], 'a load would throw away an unsaved form a frozen tab had no time to ask about');
