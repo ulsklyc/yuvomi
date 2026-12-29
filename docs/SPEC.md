@@ -2325,7 +2325,8 @@ address. `POST /caldav/sync` and `POST /caldav/reminders/sync` still answer 200 
 in `failedAccounts`. A skipped run (no collection named) and a single unreadable calendar or list count as a
 failure; when every selected one fails, the error itself is kept. A clean run or a new sign-in the server accepts
 clears it, and so does the next run after every calendar or list of the direction was switched off. A run that
-still waited for the server while the account got another address or sign-in writes no outcome. A paired display
+still waited for the server while the account got another address or sign-in writes no outcome, but
+`failedAccounts` names the account with `caldav_sync_failed`, so it does not read as a success. A paired display
 or a scoped token gets the status without these fields.
 
 **UIDs of uploaded objects (`server/utils/own-uid.js`).** An entry created in Yuvomi goes up under
