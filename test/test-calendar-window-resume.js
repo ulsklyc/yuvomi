@@ -231,6 +231,19 @@ test('das Fenster findet, was hineinreicht, und liest nur das', () => {
   assert.equal(strip.includes(longTrip) && strip.includes(margin), true);
 });
 
+test('a day no month has is still found on the day SQLite reads it as', () => {
+  // The API and a feed both let 2031-02-31 in; DATE() reads it as 3 March, and
+  // with an offset the written text lies one more day before that.
+  const add = (/** @type {string} */ start, /** @type {string} */ end) => insertSeries({ title: 'Tag ohne Monat', start, end: /** @type {any} */ (end), rule: /** @type {any} */ (null) }).id;
+  const allDay = add('2031-02-31', '2031-02-31');
+  const shifted = add('2031-02-31T23:00-05:00', '2031-02-31T23:30-05:00');
+  const read = (/** @type {string} */ day) => getEventsOverlappingDays(db, { userId: 1, fromKey: day, days: 1 }).map((/** @type {any} */ row) => row.id);
+  assert.equal(read('2031-03-03').includes(allDay), true);
+  const { sql, params } = eventWindowSql('2031-03-04', '2031-03-04');
+  const kept = db.prepare(`SELECT e.id FROM calendar_events e WHERE ${sql}`).all(...params).map((/** @type {{ id: number }} */ row) => row.id);
+  assert.equal(kept.includes(shifted), true);
+});
+
 test('ein offenes oder unlesbares Ende der Frage schliesst nichts aus', () => {
   assert.deepEqual(eventWindowSql('abc', '9999-12-31', { reach: 'start' }).params, ['', '~']);
 });

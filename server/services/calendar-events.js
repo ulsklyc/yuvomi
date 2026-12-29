@@ -70,8 +70,9 @@ export const SOURCE_CALENDAR_COLUMNS = `src.id    AS source_calendar_ref_id,
  * of a walk over every event ever stored: all series, plus the single events
  * whose stored text reaches the window. It only narrows - the caller keeps its
  * own `DATE()` condition, which this is always weaker than. `DATE()` reads an
- * instant as its UTC day (#824), at most one day off the written one, hence the
- * margin. An unreadable day key leaves that side open.
+ * instant as its UTC day (#824), at most one day off the written one, and a day
+ * no month has (`02-31`) as up to three days later, hence the margins. An
+ * unreadable day key leaves that side open.
  *
  * The caller orders by `+e.start_datetime, ..., e.id`: the order the walk over
  * idx_calendar_start gave ties, and no invitation to walk that index again.
@@ -90,7 +91,7 @@ export function eventWindowSql(from, to, { reach = 'end', endless = false } = {}
     const shifted = shiftDateKey(key, days);
     return /^\d{4}-/.test(shifted) ? shifted : open;
   };
-  const lo = bound(from, -1, '');
+  const lo = bound(from, -4, '');
   const hi = bound(to, 2, '~');
   const single = 'SELECT id FROM calendar_events WHERE recurrence_rule IS NULL AND';
   let branches;
