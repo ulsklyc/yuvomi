@@ -408,6 +408,11 @@ type SwitchState = { disabled: Set<string>; confirmed: string[]; touched: HTMLIn
  * no save undoes another. Beyond the sheet, because it can be left and opened again meanwhile.
  */
 let saving: Promise<unknown> = Promise.resolve();
+/** The switches that are being saved, apart from `disabled`: a repaired module is locked too. */
+const savingInputs = new Set<HTMLInputElement>();
+/** The module lists that were asked for, in order. An older answer is not drawn. */
+let readSeq = 0;
+let drawnSeq = 0;
 /**
  * After this long without an answer the next one goes ahead. Whether the server took the late one is
  * open then, so the next one asks for the list first (`unanswered`), and only the save that began
@@ -445,12 +450,21 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
   const focused = document.activeElement === input;
   if (focused) state.touched = input;
   input.disabled = true;
+  savingInputs.add(input);
   let switched = false;
   const save = async () => {
     const mine = ++newest;
     if (unanswered > 1 || unsure) {
       resetPreferencesCache();
-      const { disabled_modules: ids } = await getPreferences();
+      let ids: string[] | undefined;
+      try {
+        ({ disabled_modules: ids } = await getPreferences());
+      } catch (error) {
+        // Nothing was sent. A save that began before this one stays the newest,
+        // so its late answer is still taken over (#4108).
+        if (mine === newest) newest -= 1;
+        throw error;
+      }
       // A later switch went ahead meanwhile: this list is out of date, and nothing was sent yet.
       if (mine !== newest) throw new Error('superseded');
       state.confirmed = ids ?? state.confirmed;
@@ -495,6 +509,7 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     // The module is switched, only the list was not saved: show what the server says.
     if (switched && input.checked !== enabled) await rerender(true);
   }
+  savingInputs.delete(input);
   if (focused && state.touched === input && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
 }
 
@@ -600,6 +615,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
   const afterSwitch = async (input: HTMLInputElement, refused = false) => {
     const extra = input.dataset.thirdPartyModuleToggle;
     if (extra) {
+      const mine = ++readSeq;
       const list = await api.get('/modules?admin=1').then((res) => res?.data as ThirdPartyModule[]).catch(() => null);
       // Without the list the row cannot say what the module is now: load the sheet again, once
       // nothing is being saved. Not after a refusal: then nothing else would load either.
@@ -608,10 +624,15 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
         void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
+      // A later switch drew its own list meanwhile. This one is older.
+      if (mine < drawnSeq) return;
+      drawnSeq = mine;
       modules = list;
       for (const module of modules) {
         const box = container.querySelector<HTMLInputElement>(`[data-third-party-module-toggle="${CSS.escape(module.id)}"]`);
-        if (!box || (box.disabled && box !== input)) continue;
+        // Another switch that is being saved keeps what was set on it. This one
+        // is drawn, and so is a locked one that is not being saved: an error.
+        if (!box || (savingInputs.has(box) && box !== input)) continue;
         box.checked = Boolean(module.enabled && module.status === 'enabled');
         box.disabled = module.status === 'error';
       }

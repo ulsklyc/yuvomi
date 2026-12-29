@@ -2489,6 +2489,7 @@ async function withActiveModules(context, run) {
   const held = {};
   const api = apiStub({
     get: async (path) => {
+      if (path === '/preferences' && held.getFails) { delete held.getFails; throw new Error('no preferences'); }
       if (path === '/preferences' && held.get) {
         const [wait, then] = [held.get, [...on.server]];
         delete held.get;
@@ -2496,11 +2497,20 @@ async function withActiveModules(context, run) {
         return { data: { disabled_modules: then } };
       }
       if (path === '/preferences') return { data: { disabled_modules: [...on.server] } };
+      if (path === '/modules') return { data: [{ ...on.lamp }] };
       if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
+      if (held.modules) { const wait = held.modules; delete held.modules; await wait; }
       if (on.listFails) throw new Error('no list');
-      return { data: [{ ...on.lamp }] };
+      // `shown` is the lamp as a patch found it. A list that is already on its way keeps that.
+      return { data: [{ ...(on.shown ?? on.lamp) }] };
     },
-    patch: async (_path, body) => { const wait = held.patch; delete held.patch; await wait; if (on.patchFails) throw new Error('busy'); Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
+    patch: async (_path, body) => {
+      const wait = held.patch; delete held.patch; await wait;
+      if (on.patchFails) throw new Error('busy');
+      if (on.keepShown) on.shown = { ...on.lamp };
+      Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body);
+      return { data: {} };
+    },
     put: (_path, body) => new Promise((resolve, reject) => {
       const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
       puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
@@ -2712,6 +2722,55 @@ test('a late or lost answer to a module switch undoes nothing (#3967)', (context
   await puts[0].answer(true);
   sheet.agrees('own module switched late');
   assert.equal(sheet.box('lamp').checked, on.lamp.enabled);
+}));
+
+// Three ways the sheet can show a switch that the server no longer has (#4108).
+test('a late module list, a repaired module, and a failed question leave the switches as the server has them (#4108)', (context) => withActiveModules(context, async ({ open, puts, held, on }) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  // The list of the first switch arrives after the second one was drawn.
+  let sheet = await open();
+  let letGo = () => {};
+  held.modules = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('lamp');
+  context.mock.timers.tick(8000);
+  on.lamp = { ...on.lamp, enabled: false, status: 'disabled' };
+  await sheet.flip('lamp');
+  letGo();
+  await settle();
+  await puts[0].answer(true);
+  await puts[1].answer(true);
+  assert.equal(sheet.box('lamp').checked, false, 'the older list is not drawn over the newer one');
+
+  // A module with an error is repaired while the sheet is open. The patch is
+  // held until the switch is drawn, and the list keeps the lamp it found.
+  sheet = await open();
+  on.keepShown = true;
+  on.lamp = { ...on.lamp, enabled: false, status: 'error' };
+  held.patch = new Promise((resolve) => { letGo = () => resolve(); });
+  const flipping = sheet.flip('lamp');
+  await settle();
+  letGo();
+  await flipping;
+  for (let turn = 0; puts.length < 1 && turn < 20; turn += 1) await settle();
+  await puts[0].answer(true);
+  assert.equal(sheet.box('lamp').disabled, true, 'an error locks the switch');
+  delete on.shown;
+  on.lamp = { ...on.lamp, enabled: true, status: 'enabled' };
+  // The repair is what the next list of this module says. A built-in switch does not ask for it.
+  await sheet.flip('lamp');
+  for (let turn = 0; puts.length < 2 && turn < 20; turn += 1) await settle();
+  await puts[1].answer(true);
+  assert.deepEqual([sheet.box('lamp').checked, sheet.box('lamp').disabled], [true, false], 'the repaired module is drawn');
+
+  // The question for the list fails, and the first save is answered after it.
+  sheet = await open();
+  await sheet.flip('tasks');
+  context.mock.timers.tick(8000);
+  held.getFails = true;
+  await sheet.flip('notes');
+  await settle();
+  await puts[0].answer(true);
+  sheet.agrees('the late answer still counts');
 }));
 
 test('all locales contain the settings IA translation foundation', async () => {
