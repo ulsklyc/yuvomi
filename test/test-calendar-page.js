@@ -287,6 +287,38 @@ test('phone month: a list just built is not scrolled to its top, which would for
   }
 });
 
+test('phone month: one drag of the finger folds or opens the grid at most once, and only on purpose (#3576)', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    const rows = page.at('#month-list-rows');
+    const collapsed = () => page.at('.month-view').classList.contains('month-view--collapsed');
+    Object.defineProperties(rows, { scrollHeight: { value: 2000 }, clientHeight: { value: 300 } });
+    page.calState._monthListQuietUntil = 0;
+    const touch = (/** @type {string} */ type, /** @type {number} */ y, x = 100) => {
+      const at = [{ clientX: x, clientY: y }];
+      rows.dispatchEvent({ type, touches: type === 'touchend' ? [] : at, changedTouches: at });
+    };
+    const scroll = (/** @type {number} */ top) => { page.calState._monthListQuietUntil = 0; rows.scrollTop = top; rows.dispatchEvent({ type: 'scroll' }); };
+
+    touch('touchstart', 600); touch('touchmove', 570); scroll(24);
+    assert.equal(collapsed(), false, 'a nudge of 30px leaves the month');
+    touch('touchmove', 540); scroll(60);
+    assert.equal(collapsed(), true, 'a drag up folds it to the week');
+    touch('touchmove', 700); scroll(0); touch('touchend', 700);
+    assert.equal(collapsed(), true, 'the same finger going back does not open it again');
+
+    scroll(200);
+    touch('touchstart', 400); touch('touchmove', 700); scroll(0); touch('touchend', 700); scroll(0);
+    assert.equal(collapsed(), true, 'reading back to the first event does not open it');
+    touch('touchstart', 400); touch('touchmove', 460, 300); touch('touchend', 460, 300);
+    assert.equal(collapsed(), true, 'a sideways drag does not open it');
+    touch('touchstart', 400); touch('touchend', 460);
+    assert.equal(collapsed(), false, 'a pull at the top opens it, also one too quick for a move');
+
+    rows.dispatchEvent({ type: 'wheel' }); scroll(20); scroll(40);
+    assert.equal(collapsed(), true, 'the wheel folds by scrolling as before');
+  });
+});
+
 // --------------------------------------------------------
 // Zeitraum
 // --------------------------------------------------------
