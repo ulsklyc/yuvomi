@@ -25,6 +25,15 @@ const RUN_FAILED = { reason: 'caldav_sync_failed' };
 export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
 
 /**
+ * Reading worked, but the server refused to accept local changes (#4080): a
+ * dedicated reason, so the text names what actually happened - not "sign-in
+ * refused" (that is `remote_auth_failed`, from a failed fetch) and not
+ * "nothing was read" (that is `caldav_sync_calendar_unreadable`/`_nothing_listed`).
+ * @type {SyncFailure}
+ */
+const OUTBOUND_FAILED = { reason: 'caldav_sync_outbound_failed' };
+
+/**
  * The case of a failed run. An error of the database is none of the remote ones
  * and gets the general case.
  * @param {unknown} err
@@ -46,6 +55,29 @@ export function syncFailureOf(err) {
 export function fetchFailureOf(errors, read) {
   if (errors.length === 0) return null;
   return read > 0 ? PART_UNREADABLE : syncFailureOf(errors.at(-1));
+}
+
+/**
+ * The case of a run whose outbound phase (deletions, updates, uploads) met an
+ * account-wide refusal (#4080): a network error, a timeout, 401, 429 or 5xx -
+ * `isAccountWideRefusal`, server/utils/caldav-client.js, the same positive list
+ * `davFailureAction` already uses to decide whether a refusal waits instead of
+ * spending one of an entry's five attempts. A refusal that hangs on ONE entry
+ * (400/403/409/412/413/415/422) never reaches here: the outbound queue already
+ * logs it and, for a permanent-looking rejection (400) or after five attempts,
+ * gives up on that one entry without touching the rest of the account - the
+ * judgment call #4080 asks for. Counting that kind here would let a single
+ * event the server will never accept keep the whole account in an error state
+ * forever.
+ *
+ * `stop` is the `createRefusalStop()` shared by every writing phase of the
+ * account's run (deletions, updates, leftover cleanup, uploads): read it only
+ * after all of them ran, so a refusal from any phase counts.
+ * @param {{ reason: (collectionUrl?: string) => unknown }} stop
+ * @returns {SyncFailure | null}
+ */
+export function outboundFailureOf(stop) {
+  return stop.reason() != null ? OUTBOUND_FAILED : null;
 }
 
 // Written out per direction, so that no column name comes from a variable.

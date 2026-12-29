@@ -613,6 +613,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['caldav_sync_failed', 'settings.caldavSyncFailed'],
   ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
   ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
+  // Reading worked, but the server refused what Yuvomi tried to send (#4080): a
+  // dedicated text, so it does not read as a refused sign-in or as nothing read.
+  ['caldav_sync_outbound_failed', 'settings.caldavSyncOutboundFailed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],

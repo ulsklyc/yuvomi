@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "La sol·licitud al servidor ha fallat.",
         "caldavSyncCalendarUnreadable": "No s'ha pogut llegir un calendari o una llista. La resta del compte s'ha sincronitzat amb normalitat.",
         "caldavSyncNothingListed": "El servidor no ha indicat cap calendari ni cap llista, tot i que n'hi ha de seleccionats. No s'ha sincronitzat res.",
+        "caldavSyncOutboundFailed": "La lectura del compte ha funcionat, però el servidor ha rebutjat els canvis locals. Es mantenen locals i es tornaran a provar la pròxima vegada.",
         "caldavErrorAccountChanged": "El compte s'acaba de canviar en un altre lloc. Torna-ho a desar.",
         "caldavErrorPasswordRequired": "Si canvies de servidor o de nom d'usuari, cal tornar a introduir la contrasenya.",
         "caldavErrorAccountGone": "Aquest compte de CalDAV ja no existeix.",

@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
         "caldavSyncCalendarUnreadable": "1つのカレンダーまたはリストを読み込めませんでした。アカウントの残りは通常どおり同期されました。",
         "caldavSyncNothingListed": "選択されているものがあるのに、サーバーはカレンダーもリストも返しませんでした。何も同期されていません。",
+        "caldavSyncOutboundFailed": "アカウントの読み取りは成功しましたが、サーバーがローカルの変更を拒否しました。変更はローカルに残り、次回再試行されます。",
         "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
         "caldavErrorPasswordRequired": "別のサーバーまたはユーザー名にはパスワードを再入力してください。",
         "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",

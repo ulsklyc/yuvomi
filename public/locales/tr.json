@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
         "caldavSyncCalendarUnreadable": "Bir takvim veya liste okunamadı. Hesabın geri kalanı normal şekilde senkronize edildi.",
         "caldavSyncNothingListed": "Bazıları seçili olmasına rağmen sunucu hiçbir takvim veya liste bildirmedi. Hiçbir şey senkronize edilmedi.",
+        "caldavSyncOutboundFailed": "Hesabı okuma başarılı oldu, ancak sunucu yerel değişiklikleri reddetti. Değişiklikler yerel kalır ve bir sonraki seferde tekrar denenir.",
         "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
         "caldavErrorPasswordRequired": "Farklı bir sunucu veya kullanıcı adı için parolayı yeniden gir.",
         "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",

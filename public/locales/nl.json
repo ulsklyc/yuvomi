@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "Het verzoek aan de server is mislukt.",
         "caldavSyncCalendarUnreadable": "Eén agenda of lijst kon niet worden gelezen. De rest van het account is normaal gesynchroniseerd.",
         "caldavSyncNothingListed": "De server noemde geen agenda's of lijsten, hoewel er wel zijn geselecteerd. Er is niets gesynchroniseerd.",
+        "caldavSyncOutboundFailed": "Het lezen van het account is gelukt, maar de server heeft lokale wijzigingen geweigerd. Ze blijven lokaal en worden de volgende keer opnieuw geprobeerd.",
         "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op.",
         "caldavErrorPasswordRequired": "Voor een andere server of gebruikersnaam moet je het wachtwoord opnieuw invoeren.",
         "caldavErrorAccountGone": "Dit CalDAV-account bestaat niet meer.",

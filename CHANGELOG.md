@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A CalDAV sync that cannot send your changes no longer reports success** (#4080). If the account's
+  calendar or reminder list read fine but the server refused a change or a deletion you made (server
+  down, network trouble), the account now shows an error instead of a clean sync - the change itself
+  was never lost; it stayed queued and retries on the next sync, but you could not tell from the
+  account card. A single entry the server will never accept (a validation error on just that item)
+  does not hold the whole account in an error state: Yuvomi gives up on that one entry and carries on.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

@@ -3956,6 +3956,7 @@
         "remoteErrorFailed": "La richiesta al server non è riuscita.",
         "caldavSyncCalendarUnreadable": "Non è stato possibile leggere un calendario o un elenco. Il resto dell'account si è sincronizzato normalmente.",
         "caldavSyncNothingListed": "Il server non ha indicato calendari o elenchi, anche se alcuni sono selezionati. Non è stato sincronizzato nulla.",
+        "caldavSyncOutboundFailed": "La lettura dell'account è riuscita, ma il server ha rifiutato le modifiche locali. Restano locali e verranno ritentate la prossima volta.",
         "caldavErrorAccountChanged": "L’account è appena stato modificato altrove. Salva di nuovo.",
         "caldavErrorPasswordRequired": "Per un altro server o un altro nome utente inserisci di nuovo la password.",
         "caldavErrorAccountGone": "Questo account CalDAV non esiste più.",

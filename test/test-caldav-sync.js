@@ -3102,3 +3102,142 @@ describe('CalDAV: how the last run ended stands at the account, per direction (#
     assert.deepEqual([events(d), reminders(d)], [[null, null], [null, null]]);
   }));
 });
+
+// A sync that cannot send local changes is not a clean run either (#4080): reading
+// worked, but the server refused a PUT and a DELETE. Before the fix both outcomes
+// stayed [null, null] - only `fetchFailureOf` (what was READ) decided the account's
+// outcome, and a refused send was only a log line (`caldav-sync/uploads.js`,
+// `caldav-outbound.js`). Its own describe block, so the fixtures below (shared with
+// the suite above by copy, not by reference) don't push either block over the
+// per-function line limit.
+describe('CalDAV: a sync that cannot send changes counts against the account (#4080)', () => {
+  const URL_1 = 'https://dav.example/cal-1/';
+  const LIST  = 'https://dav.example/todo/';
+
+  /** @param {(d: ReturnType<typeof openSchemaDb>) => Promise<void>} run */
+  async function withAccount(run) {
+    const d = openSchemaDb();
+    d.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner', 'Owner', 'x', 'admin')`).run();
+    d.prepare(`INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Radicale', 'https://dav.example/', 'u', 'p')`).run();
+    d.prepare(`INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled) VALUES (1, ?, 'Cal', '#4A90E2', 1)`).run(URL_1);
+    d.prepare(`INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled) VALUES (1, ?, 'Todo', 'tasks', 1)`).run(LIST);
+    _setTestDatabase(d);
+    try { await run(d); } finally { _resetTestDatabase(); d.close(); }
+  }
+
+  const refusal = (status) => Object.assign(new Error(`PROPFIND https://dav.example/ returned ${status}`), { status });
+  const refuses = (/** @type {Error} */ err) => async () => { throw err; };
+  const answers = () => async () => ({
+    fetchCalendars: async () => [URL_1, LIST].map((url) => ({ url, displayName: 'x', components: url === LIST ? ['VTODO'] : ['VEVENT'] })),
+    fetchCalendarObjects: async () => [],
+    createCalendarObject: async () => ({}),
+  });
+  const outcome = ({ lastErrorReason, lastErrorParams }) => [lastErrorReason, lastErrorParams];
+  const events    = (/** @type {any} */ d) => outcome(listAccounts(d)[0]);
+  const reminders = (/** @type {any} */ d) => outcome(reminderStatus(d).accounts[0]);
+
+  it('a send refused for the whole account (503 on PUT and DELETE) is not a clean run - events', () => withAccount(async (d) => {
+    const calRefId = upsertExternalCalendar(d, 'caldav', URL_1, 'Cal', null);
+    const changedUrl = `${URL_1}evt-1.ics`;
+    const deletedUrl = `${URL_1}evt-2.ics`;
+    d.prepare(`
+      INSERT INTO calendar_events
+        (title, start_datetime, end_datetime, external_calendar_id, external_source,
+         external_object_url, caldav_account_id, calendar_ref_id, outbound_dirty, created_by)
+      VALUES ('New title', '2035-03-10T09:00:00.000Z', '2035-03-10T10:00:00.000Z',
+              'evt-1@test', 'caldav', ?, 1, ?, 1, 1)
+    `).run(changedUrl, calRefId);
+    d.prepare(`
+      INSERT INTO calendar_pending_deletions (source, calendar_external_id, event_external_id, object_url, caldav_account_id, etag)
+      VALUES ('caldav', ?, 'evt-2@test', ?, 1, '"old"')
+    `).run(URL_1, deletedUrl);
+    const ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:evt-1@test',
+      'SUMMARY:Old title', 'DTSTART:20350310T090000Z', 'DTEND:20350310T100000Z', 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+
+    const factory = async () => ({
+      ...(await answers()()),
+      fetchCalendarObjects: async ({ calendar }) => (
+        calendar.url === URL_1 ? [{ url: changedUrl, etag: '"abc"', data: ics }] : []
+      ),
+      updateCalendarObject: refuses(refusal(503)),
+      deleteCalendarObject: refuses(refusal(503)),
+    });
+
+    const answer = await sync({ createClient: factory });
+    assert.deepEqual(answer.failedAccounts, [{ id: 1, name: 'Radicale', reason: 'caldav_sync_outbound_failed' }]);
+    assert.deepEqual(events(d), ['caldav_sync_outbound_failed', null],
+      'reading worked, but the account still shows a clean sync although a PUT and a DELETE were refused');
+
+    // Nothing was actually dropped: the change still waits, and so does the tombstone.
+    assert.equal(d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test').outbound_dirty, 1);
+    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM calendar_pending_deletions WHERE event_external_id = 'evt-2@test'").get().n, 1);
+  }));
+
+  it('a send refused for the whole account (503 on PUT and DELETE) is not a clean run - reminders/shopping', () => withAccount(async (d) => {
+    const changedUrl = `${LIST}task-1.ics`;
+    const deletedUrl = `${LIST}task-2.ics`;
+    d.prepare(`
+      INSERT INTO tasks (title, created_by, external_uid, external_source, external_account_id, external_object_url, outbound_dirty)
+      VALUES ('New title', 1, 'task-1@test', 'caldav', 1, ?, 1)
+    `).run(changedUrl);
+    d.prepare(`
+      INSERT INTO caldav_todo_pending_deletions (account_id, module, uid, object_url)
+      VALUES (1, 'tasks', 'task-2@test', ?)
+    `).run(deletedUrl);
+    const vtodo = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:task-1@test',
+      'DTSTAMP:20260701T080000Z', 'SUMMARY:Old title', 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR',
+    ].join('\r\n');
+
+    const factory = async () => ({
+      ...(await answers()()),
+      fetchCalendarObjects: async ({ calendar }) => (
+        calendar.url === LIST ? [{ url: changedUrl, etag: '"abc"', data: vtodo }] : []
+      ),
+      updateCalendarObject: refuses(refusal(503)),
+      deleteCalendarObject: refuses(refusal(503)),
+    });
+
+    const answer = await syncReminders({ createClient: factory });
+    assert.deepEqual(answer.failedAccounts, [{ id: 1, name: 'Radicale', reason: 'caldav_sync_outbound_failed' }]);
+    assert.deepEqual(reminders(d), ['caldav_sync_outbound_failed', null],
+      'reading worked, but the account still shows a clean reminders sync although a PUT and a DELETE were refused');
+
+    assert.equal(d.prepare("SELECT outbound_dirty FROM tasks WHERE external_uid = 'task-1@test'").get().outbound_dirty, 1);
+    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE uid = 'task-2@test'").get().n, 1);
+  }));
+
+  it('a single entry the server will never accept (400 on PUT) does not fail the account', () => withAccount(async (d) => {
+    const calRefId = upsertExternalCalendar(d, 'caldav', URL_1, 'Cal', null);
+    const changedUrl = `${URL_1}evt-1.ics`;
+    d.prepare(`
+      INSERT INTO calendar_events
+        (title, start_datetime, end_datetime, external_calendar_id, external_source,
+         external_object_url, caldav_account_id, calendar_ref_id, outbound_dirty, created_by)
+      VALUES ('New title', '2035-03-10T09:00:00.000Z', '2035-03-10T10:00:00.000Z',
+              'evt-1@test', 'caldav', ?, 1, ?, 1, 1)
+    `).run(changedUrl, calRefId);
+    const ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:evt-1@test',
+      'SUMMARY:Old title', 'DTSTART:20350310T090000Z', 'DTEND:20350310T100000Z', 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+
+    const factory = async () => ({
+      ...(await answers()()),
+      fetchCalendarObjects: async ({ calendar }) => (
+        calendar.url === URL_1 ? [{ url: changedUrl, etag: '"abc"', data: ics }] : []
+      ),
+      updateCalendarObject: refuses(refusal(400)),
+    });
+
+    const answer = await sync({ createClient: factory });
+    assert.deepEqual(answer.failedAccounts, [], 'one entry the server will never accept does not fail the account');
+    assert.deepEqual(events(d), [null, null]);
+    assert.equal(
+      d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test').outbound_dirty, 0,
+      'a permanent (400) rejection gives up on this one entry instead of waiting forever'
+    );
+  }));
+});
