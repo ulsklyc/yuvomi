@@ -3631,7 +3631,9 @@ versteckt, nie per `display`/`visibility`. Das Siegel bleibt der Absender und st
 Zeitraum. Die Pfeile stehen direkt am Titel - VOR ihm, damit sie bei wechselnder Textbreite
 stillstehen -, „Heute" folgt als Kapsel. Was hinter dem Titel steht, steht ebenfalls still: das
 Modul misst je Ansicht, Sprache und Jahr die laengste Fassung (zwoelf Monate, sieben Wochentage)
-und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Kennklasse
+und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Ueber die Ansichten hinweg
+haelt der Zeitraum-Slot Platz fuer die breiteste von allen (`--period-room`, #2358), soweit die
+eine Zeile ihn uebrig hat: die Ansichts-Tabs dahinter wandern beim Wechsel nicht mehr. Kennklasse
 `page-toolbar--period-as-title` (layout.css, Rolle in typography.css); unter 1024px gilt der
 Kopf der kompakten Klasse unveraendert (Large Title mit Modulnamen). Traeger: Kalender. Agenda-
 und Schichtplan-Koepfe koennen sie spaeter nehmen. Guard: `test:calendar` "#1797", Messung
