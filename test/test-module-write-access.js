@@ -226,7 +226,7 @@ test('Drift-Guard: die benannten Ausnahmen sind eine exakte Kopie von READ_LEVEL
   }));
   assert.deepEqual(plain(access.READ_LEVEL_WRITES), plain(serverScopes.READ_LEVEL_WRITES),
     'public/utils/module-access.ts muss server/scopes.js folgen - dort geaendert, hier nachziehen');
-  assert.deepEqual(serverScopes.READ_LEVEL_WRITES.map((e) => e.id), ['paperless-personal-token', 'schedule-preferences', 'recipe-to-shopping'],
+  assert.deepEqual(serverScopes.READ_LEVEL_WRITES.map((e) => e.id), ['paperless-personal-token', 'schedule-preferences', 'recipe-to-shopping', 'own-feed-end'],
     'eine neue Ausnahme ist eine Entscheidung - diese Liste haelt fest, welche Ausnahmen bewusst erlaubt sind');
 });
 
@@ -246,6 +246,9 @@ function pfadKorpus() {
     '/shopping/items/undo-transfer', '/documents#x',
     '/recipes/1/to-shopping-list', '/Recipes/1/To-Shopping-List/', '/recipes/1/to-shopping-listX',
     '/recipes/x/to-shopping-list', '/recipes/1', '/meals/1/to-shopping-list',
+    '/birthdays/feed', '/calendar/feed', '/health/cycle/feed', '/inventory/deadlines-feed', '/meals/feed', '/schedule/feed', '/waste/feed',
+    '/meals/feed/', '/Meals/feed', '/meals/feed/regenerate', '/meals/feedX', '/waste/feed/types', '/calendar/calendars/1/feed',
+    '/documents/dms/paperless/live-settings/1/token',
   ]);
   const aufruf = /\bapi\.(?:get|getWithSource|post|put|patch|delete)\(\s*(['"`])/g;
   for (const { src } of SOURCES) {
@@ -300,10 +303,12 @@ test('Drift-Guard: dasselbe Urteil fuer jeden Pfad, je Modul und Stufe', () => {
     const session = serverPerms.buildSessionModuleAccess(resolved);
     for (const pfad of KORPUS) {
       const reqPfad = pfad.split(/[?#]/, 1)[0];
-      const req = serverScopes.sessionModuleAccessRequirement(reqPfad, 'POST');
-      const schreiben = serverPerms.moduleAccessVerdict(session, req.moduleKey, req.access) === serverPerms.MODULE_ACCESS_ALLOW;
       const lesen = serverPerms.moduleAccessVerdict(session, serverScopes.moduleForPath(reqPfad), 'read') === serverPerms.MODULE_ACCESS_ALLOW;
-      if (access.mayWritePath(pfad) !== schreiben) abweichend.push(`${name} schreiben ${pfad}`);
+      for (const methode of /** @type {const} */ (['POST', 'PUT', 'PATCH', 'DELETE'])) {
+        const req = serverScopes.sessionModuleAccessRequirement(reqPfad, methode);
+        const schreiben = serverPerms.moduleAccessVerdict(session, req.moduleKey, req.access) === serverPerms.MODULE_ACCESS_ALLOW;
+        if (access.mayWritePath(pfad, methode) !== schreiben) abweichend.push(`${name} ${methode} ${pfad}`);
+      }
       if ((access.pathAccess(pfad) !== 'none') !== lesen) abweichend.push(`${name} lesen ${pfad}`);
     }
   }

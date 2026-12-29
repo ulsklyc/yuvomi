@@ -2790,6 +2790,7 @@
         "feedExportRegenerateConfirmDetail": "Os dispositivos e serviços com o link antigo deixam de receber atualizações e, dependendo do aplicativo, continuam mostrando o último estado ou nada até que o novo endereço seja inserido.",
         "feedExportDisableConfirm": "Desativar o feed? As assinaturas existentes deixarão de receber atualizações.",
         "feedExportDisableConfirmDetail": "O link deixa de entregar qualquer coisa, de imediato. Reativar mais tarde cria um novo endereço que todos os assinantes terão que inserir manualmente.",
+        "feedEndReaderConfirmDetail": "O link deixa de entregar qualquer coisa, de imediato. Você tem acesso apenas de leitura e não poderá reativá-lo por conta própria.",
         "feedExportHint": "Quem souber este link pode ler os seus eventos visíveis. Compartilhe-o apenas com os seus próprios dispositivos.",
         "feedExportShowAssignees": "Mostrar as pessoas atribuídas no título",
         "feedExportShowAssigneesHint": "Adiciona os membros da família atribuídos ao título de cada evento que este feed exporta, por ex. “Festa na piscina (Mãe, Pai)”. Vale imediatamente para as assinaturas existentes.",

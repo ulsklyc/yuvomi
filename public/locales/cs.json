@@ -2961,6 +2961,7 @@
         "feedExportRegenerateConfirmDetail": "Zařízení a služby se starým odkazem už nedostanou aktualizace a podle aplikace zobrazují poslední stav, nebo nic, dokud tam nebude zadaná nová adresa.",
         "feedExportDisableConfirm": "Deaktivovat kanál? Stávající odběry již nebudou dostávat aktualizace.",
         "feedExportDisableConfirmDetail": "Odkaz okamžitě přestane cokoli vracet. Pozdější zapnutí vytvoří novou adresu, kterou musí každý odběratel zadat ručně.",
+        "feedEndReaderConfirmDetail": "Odkaz okamžitě přestane cokoli vracet. Máte přístup jen ke čtení, takže ho sami znovu nezapnete.",
         "feedExportHint": "Kdokoli zná tento odkaz, může číst vaše viditelné události. Sdílejte ho pouze se svými vlastními zařízeními.",
         "feedExportShowAssignees": "Zobrazit přiřazené osoby v názvu",
         "feedExportShowAssigneesHint": "Přidá přiřazené členy rodiny do názvu každé události, kterou tento kanál exportuje, např. „Party u bazénu (Máma, Táta)“. Projeví se ihned u stávajících odběrů.",

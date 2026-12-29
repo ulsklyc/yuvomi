@@ -243,25 +243,32 @@ export const READ_LEVEL_WRITES = Object.freeze([
     methods: Object.freeze(['POST']),
     axes: Object.freeze(['session', 'token']),
   }),
+  Object.freeze({
+    id: 'own-feed-end',
+    pattern: '^\\/(?:birthdays\\/feed|calendar\\/feed|health\\/cycle\\/feed|inventory\\/deadlines-feed|meals\\/feed|schedule\\/feed|waste\\/feed)$',
+    flags: '',
+    methods: Object.freeze(['DELETE']),
+    axes: Object.freeze(['session']),
+  }),
 ]);
 
 // Die Oberflaeche ist eine Sitzung: sie liest nur die Eintraege dieser Achse.
-// Die Methode kennt der Helfer nicht - `mayWritePath()` fragt immer nach einem
-// Schreibaufruf, und unter den Pfaden der Tabelle gibt es jeweils nur die
-// Methoden, die sie nennt.
 const SESSION_READ_LEVEL = READ_LEVEL_WRITES
   .filter((entry) => entry.axes.includes('session'))
-  .map((entry) => new RegExp(entry.pattern, entry.flags));
+  .map((entry) => ({ methods: entry.methods as readonly string[] | null, re: new RegExp(entry.pattern, entry.flags) }));
 
 /**
  * Wuerde der Server einen SCHREIBENDEN Aufruf auf diesen Pfad annehmen?
- * Fuer die Pfade aus `READ_LEVEL_WRITES` reicht `read` (nie `none`).
+ * Fuer die Aufrufe aus `READ_LEVEL_WRITES` reicht `read` (nie `none`). Die
+ * Methode entscheidet mit: `DELETE /calendar/feed` beendet die eigene Adresse
+ * und braucht `read`, `PUT` auf denselben Pfad braucht `write` (#4101).
  * @param path
+ * @param method
  * @returns
  */
-export function mayWritePath(path: string): boolean {
+export function mayWritePath(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'POST'): boolean {
   const access = pathAccess(path);
   const p = requestPath(path);
-  if (SESSION_READ_LEVEL.some((re) => re.test(p))) return access !== 'none';
+  if (SESSION_READ_LEVEL.some(({ methods, re }) => (methods === null || methods.includes(method)) && re.test(p))) return access !== 'none';
   return access === 'write';
 }
