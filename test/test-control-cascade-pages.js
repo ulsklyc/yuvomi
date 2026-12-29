@@ -1292,15 +1292,15 @@ test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und g
 test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und einen der beiden Abstaende', () => {
   // Sechs Spezifikationen standen nebeneinander; beim Durchtabben sprangen Farbe und Abstand.
   // Wer eine andere Farbe braucht, setzt `--focus-ring-color` um (Gefahr, FAB, Konto), nicht den Ring.
-  const width = token('--focus-ring-width');
-  const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
+  // `prefers-contrast` hebt die Breite: ein woertlich geschriebener Ring gleicht dem Token nur ohne diese Vorgabe.
+  const CONTRAST = { ...WIDE, media: { ...WIDE.media, 'prefers-contrast': 'more' } };
   let [rings, after] = [0, 0];
   const wrong = new Set();
   /** @type {Map<string, string[]>} */
   const rulesOf = new Map();
   const asked = new Set();
   for (const { m, css, els } of drawing('button, a[href], input, select, textarea, summary, [tabindex="0"]')) {
-    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^outline/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::(?!after)/.test(s));
+    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^(?:outline|--focus-ring-color)/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::(?!after)/.test(s));
     rulesOf.set(m.sheet, selectors);
     for (const el of els) {
       const state = live(new Map([[el, new Set(['focus', 'focus-visible'])]]));
@@ -1310,14 +1310,17 @@ test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und ein
       asked.add(key);
       // Tag im Monatsraster, Haken an der Wand und Mitgliedszeile zeichnen ihren Ring am `::after`.
       for (const pseudo of [undefined, 'after']) {
-        const read = (/** @type {string} */ prop) => val(css, el, prop, WIDE, { state, pseudo });
+        const read = (/** @type {string} */ prop, env = WIDE) => val(css, el, prop, env, { state, pseudo });
+        const ring = (/** @type {string} */ name, env = WIDE) => css.resolve(`var(--focus-ring-${name})`, el, { env, state });
         const outline = read('outline');
         if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
         if (pseudo) after += 1; else rings += 1;
-        const asks = `${width} solid ${css.resolve('var(--focus-ring-color)', el, { env: WIDE, state })}`;
-        if (outline !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${outline} statt ${asks}`);
+        for (const env of [WIDE, CONTRAST]) {
+          const asks = `${ring('width', env)} solid ${ring('color', env)}`;
+          if (read('outline', env) !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${read('outline', env)} statt ${asks}`);
+        }
         const offset = read('outline-offset');
-        if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+        if (offset != null && ![ring('offset'), ring('offset-inset')].map((v) => len(v)).includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
       }
     }
   }
