@@ -66,6 +66,37 @@ export const fetchDocument: DocumentFetch = async (address, options = {}) => {
 };
 
 /**
+ * The fields of a description that decide something here. The others are left out
+ * before the library reads them: it refuses an app for a scope this server does
+ * not have, a signature method of ID tokens or an odd logo address, none of
+ * which means anything here. `client_secret` and its end stay in because they are a reason
+ * to refuse; `keys` because one address may hold the description and the keys.
+ */
+const MEANINGFUL: ReadonlySet<string> = new Set([
+  'client_id', 'client_name', 'application_type', 'redirect_uris', 'grant_types', 'response_types',
+  'token_endpoint_auth_method', 'token_endpoint_auth_methods_supported',
+  'token_endpoint_auth_signing_alg', 'token_endpoint_auth_signing_alg_values_supported',
+  'jwks', 'jwks_uri', 'keys', 'client_secret', 'client_secret_expires_at',
+]);
+
+/** The same fetch; a description (an answer that names its own address) comes with the fields that count. */
+export function onlyMeaningful(fetchAddress: DocumentFetch): DocumentFetch {
+  return async (address, options) => {
+    const answer = await fetchAddress(address, options);
+    if (answer.status !== 200) return answer;
+    const text = await answer.text();
+    let body = text;
+    try {
+      const document = JSON.parse(text);
+      if (document?.client_id === String(address)) {
+        body = JSON.stringify(Object.fromEntries(Object.entries(document).filter(([name]) => MEANINGFUL.has(name))));
+      }
+    } catch { /* no JSON: the library refuses it */ }
+    return new Response(body, { status: answer.status, headers: answer.headers });
+  };
+}
+
+/**
  * Addresses that failed in the last half minute, the oldest dropped first when
  * there are too many. Compared as written, not normalised: another spelling of
  * a good address fails, and must not shut the good one out.

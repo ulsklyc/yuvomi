@@ -534,6 +534,7 @@ const BREAKS_WITHOUT_HYPHENS = {
   'contact-detail__link': 'NO_SYLLABLES', 'document-dropzone__file': 'NO_SYLLABLES', 'folder-upload-preview': 'NO_SYLLABLES', 'folder-upload-tree__name': 'NO_SYLLABLES',
   'fasting-widget__timer': 'NO_SYLLABLES', 'fasting-hero__timer': 'NO_SYLLABLES', 'inventory-detail-list__link': 'NO_SYLLABLES', 'caldav-calendar-source': 'NO_SYLLABLES',
   'settings-db-key__path': 'NO_SYLLABLES', 'item-details__link': 'NO_SYLLABLES', 'note-md-link': 'NO_SYLLABLES',
+  'connect-who': 'NO_SYLLABLES', 'connect-fact__value': 'NO_SYLLABLES', // the host a person checks before agreeing (#4196)
   'list-row__meta': 'DELIBERATE', // list-row.css: hyphens trennte dort auch, wo eine Leerstelle zum Umbrechen da ist
   'btn': 'LEGACY', 'calendar-all-day-label': 'LEGACY', 'contact-card__sub': 'LEGACY', 'detail-row__value': 'LEGACY', 'document-dropzone__hint': 'LEGACY',
   'documents-folder-browser__toggle-label': 'LEGACY', 'documents-folder-item__name': 'LEGACY', 'document-row__title': 'LEGACY', 'folder-upload-tree__status': 'LEGACY',

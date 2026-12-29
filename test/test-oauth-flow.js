@@ -20,7 +20,7 @@ process.env.DB_ENCRYPTION_AUTO_KEY = 'false';
 const { get } = await import('../server/db.js');
 const { createOAuthServer } = await import('../server/oauth/http.ts');
 const { createClient } = await import('../server/oauth/clients.ts');
-const { ALL, bothInside, createBrowser, household, ORIGIN, pkce, RESOURCE, send, startOAuthApp } = await import('./helpers/oauth-app.js');
+const { ALL, bothInside, createBrowser, duringTheAnswer, household, ORIGIN, pkce, RESOURCE, send, startOAuthApp } = await import('./helpers/oauth-app.js');
 
 const db = get();
 const people = household(db);
@@ -168,6 +168,25 @@ test('only what the person may do is granted, and only while they may use AI app
   const refused = await refresh(used.json.refresh_token);
   assert.equal(refused.status, 400);
   assert.equal(refused.json.error, 'invalid_grant');
+});
+
+test('a right or the permission taken away while the answer is stored: no connection', async () => {
+  const person = people.addUser();
+  const loses = {
+    'the permission': () => people.allow(person, 'none'),
+    'a module': () => db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+      VALUES ('user', ?, 'module', 'tasks', 'read')`).run(String(person)),
+    'the account': () => db.prepare('UPDATE users SET deactivated_at = ? WHERE id = ?').run(new Date().toISOString(), person),
+  };
+  for (const [name, take] of Object.entries(loses)) {
+    people.allow(person);
+    const browser = createBrowser();
+    const { id } = await app.open(browser, { ...app1, challenge: pkce().challenge });
+    const decided = await duringTheAnswer(await oauth.currentProvider(), take, () => app.decide(browser, { id, userId: person, modules: { tasks: 'write' } }));
+    assert.deepEqual(decided, { status: 'not_allowed' }, name);
+  }
+  assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS n FROM oauth_connections WHERE user_id = ?').get(person)).n, 0);
+  assert.equal(/** @type {any} */ (db.prepare("SELECT COUNT(*) AS n FROM oauth_records WHERE kind = 'Grant' AND connection_id IS NULL").get()).n, 0);
 });
 
 /**
