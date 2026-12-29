@@ -4026,6 +4026,8 @@
         "backupUploadFailedPushBody": "Záloha je na serveru, ale její zkopírování na WebDAV selhalo. Důvod najdete v {{path}}.",
         "backupSchedulerFailedPushTitle": "Záloha se nezdařila",
         "backupSchedulerFailedPushBody": "Automatická záloha neproběhla. Důvod najdete v {{path}}.",
+        "calendarReauthPushTitle": "Kalendář je třeba znovu připojit",
+        "calendarReauthPushBody": "{{provider}} už nepřijímá uložené přihlášení, takže synchronizace kalendáře je pozastavena. Připojte ho znovu v {{path}}.",
         "twoFactorAlreadyEnabled": "Dvoufázové ověření je už zapnuté. Načti stránku znovu, abys viděl aktuální stav.",
         "twoFactorSetupExpired": "Nastavení vypršelo. Zruš ho a začni znovu.",
         "oidcLinkErrorNotConfigured": "SSO už na tomto serveru není nastavené.",

@@ -5641,7 +5641,7 @@ often-but-mildly logged one — something a plain occurrence count can't show.
 **A per-symptom cycle-day pattern view** (`symptomCyclePattern()`) answers a third question neither
 of the above can: not "how often" or "how severe," but "which cycle day does this symptom
 reliably land on." It reuses `symptomFrequencyByPhase()`'s cycle-boundary reconstruction, factored
-out into a shared internal `reconstructCycles()` helper (and a shared `classifyDayPhase()` for the
+out into a shared internal `reconstructCycles()` helper (and a shared `phaseOnDay()` for the
 three-bucket classification) rather than a third copy of the same math. For up to the six most
 recent cycles it returns each cycle's actual length, which cycle-day(s) the symptom occurred on
 (1-indexed from that cycle's own start, so cycles of different lengths line up), and a per-day
@@ -7599,7 +7599,7 @@ modules/
 | `name` | | Display name shown in navigation and Settings. |
 | `version` | | Semver string, displayed in Settings. |
 | `description` | | Short description shown in Settings. |
-| `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. |
+| `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. The module colours a household chose (`--module-*`) stay above it as well (#3072). |
 | `settings.entry` | | Relative `.js` file exporting `render(container, { section, user, query, app })`; adds a sheet under Settings → Modules. The module `style` is not loaded there. |
 | `settings.sections` | with `settings` | Non-empty array of `mine` and/or `household`, no duplicates, no default. `mine` is shown to members with access to the module, `household` only to administrators. Visibility only; the module API enforces permissions. |
 | `settings.labelKey` | | i18n key for the sheet title; falls back to the navigation label. |
