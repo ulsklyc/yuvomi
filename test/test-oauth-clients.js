@@ -17,7 +17,9 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import https from 'node:https';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import http from 'node:http';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
@@ -472,4 +474,82 @@ test('only the status, the body and how long it lasts reach the library', async 
   const answer = await fetchDocument(url);
   assert.deepEqual([...answer.headers], [['cache-control', 'max-age=60'], ['expires', 'x']]);
   assert.deepEqual([answer.status, await answer.json()], [200, { a: 1 }]);
+});
+
+/**
+ * A process with a proxy in its environment. `hosts` are the names it can
+ * resolve; each leads to the pretended web. `run` returns what is reported.
+ * @param {Record<string, string[]>} hosts @param {string} run
+ * @returns {Promise<{ result: any, connections: string[], throughProxy: string[] }>}
+ */
+async function behindProxy(hosts, run) {
+  /** @type {string[]} */
+  const throughProxy = [];
+  const proxy = http.createServer((req, res) => { throughProxy.push(String(req.url)); res.writeHead(502); res.end(); });
+  proxy.on('connect', (req, socket) => { throughProxy.push(String(req.url)); socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); });
+  await new Promise((resolve) => { proxy.listen(0, '127.0.0.1', () => resolve(undefined)); });
+  const address = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (proxy.address()).port}`;
+  const module = (/** @type {string} */ path) => JSON.stringify(new URL(path, import.meta.url).href);
+  const script = `
+    const { installFakeNet } = await import(${module('./helpers/fake-net.js')});
+    const net = installFakeNet();
+    for (const [name, addresses] of Object.entries(${JSON.stringify(hosts)})) net.host(name, addresses, { 443: ${webPort} });
+    const result = await (async () => { ${run} })();
+    process.stdout.write('\\nRESULT ' + JSON.stringify({ result, connections: net.connections }) + '\\n', () => process.exit(0));
+  `;
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], {
+      timeout: 30_000,
+      env: {
+        ...process.env, DB_PATH: join(tempDir('oauth-proxy'), 'child.db'), NODE_EXTRA_CA_CERTS: certFile,
+        NODE_USE_ENV_PROXY: '1', HTTP_PROXY: address, HTTPS_PROXY: address, NO_PROXY: '',
+        // Meant for servers an administrator enters. It must not reach the OAuth server.
+        DMS_ALLOW_PRIVATE_NETWORK: 'true',
+      },
+    });
+    const line = stdout.split('\n').find((text) => text.startsWith('RESULT ')) ?? '';
+    return { ...JSON.parse(line.slice('RESULT '.length)), throughProxy };
+  } finally {
+    proxy.closeAllConnections();
+    proxy.close();
+  }
+}
+/** The OAuth server itself looks an app up. @param {string} clientId */
+const lookUp = (clientId) => `
+  const { get } = await import(${JSON.stringify(new URL('../server/db.js', import.meta.url).href)});
+  const { createOAuthServer } = await import(${JSON.stringify(new URL('../server/oauth/http.ts', import.meta.url).href)});
+  const { Client } = await createOAuthServer({ connection: () => get() }).currentProvider();
+  return Client.find(${JSON.stringify(clientId)}).then((client) => client.clientName, (error) => [error.message, error.error_description]);
+`;
+const REFUSED = ['invalid_client', 'the description of the app could not be used'];
+
+test('with a proxy in the environment the document of an app is fetched directly', async () => {
+  const clientId = 'https://direct.example.net/c.json';
+  internet.set(clientId, { body: { ...claudeCode, client_id: clientId } });
+  const { result, connections, throughProxy } = await behindProxy({ 'direct.example.net': [PUBLIC] }, lookUp(clientId));
+  assert.deepEqual(throughProxy, []);
+  assert.equal(result, 'Claude Code');
+  assert.deepEqual(connections, [`${PUBLIC}:443`]);
+});
+
+test('with a proxy in the environment a name with an address inside is refused when connecting', async () => {
+  const clientId = 'https://home.example.net/c.json';
+  internet.set(clientId, { body: { ...claudeCode, client_id: clientId } });
+  const before = asked.length;
+  const { result, connections, throughProxy } = await behindProxy({ 'home.example.net': ['192.168.1.1'] }, lookUp(clientId));
+  assert.deepEqual([result, connections, throughProxy], [REFUSED, [], []]);
+  assert.equal(asked.length, before);
+});
+
+test('with a proxy in the environment a name that does not resolve fails', async () => {
+  const { result, connections, throughProxy } = await behindProxy({}, lookUp('https://nowhere.example.net/c.json'));
+  assert.deepEqual([throughProxy, result, connections], [[], REFUSED, []]);
+});
+
+test('without direct the proxy of the environment is used', async () => {
+  const { throughProxy, connections } = await behindProxy({ 'direct.example.net': [PUBLIC] }, `
+    const { createRemoteFetch } = await import(${JSON.stringify(new URL('../server/utils/remote-fetch.js', import.meta.url).href)});
+    await createRemoteFetch('https://direct.example.net/')('https://direct.example.net/').catch(() => {});
+  `);
+  assert.deepEqual([throughProxy, connections], [['direct.example.net:443'], []]);
 });

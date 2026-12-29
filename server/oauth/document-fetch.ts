@@ -5,9 +5,10 @@
  *          from whoever opens /oauth/authorize, so this is a request to a place
  *          a stranger chose.
  *
- * The connection is that of utils/remote-fetch.js with `publicOnly`: checked
- * when the socket connects, an operator's proxy included, at most 64 KB counted
- * while reading and after decompression. HERE stands what it does not do: only
+ * The connection is that of utils/remote-fetch.js, always with `publicOnly` and
+ * `direct`: the address comes from outside, so this server connects itself, to
+ * public addresses only, and checks that when the socket connects. No setting
+ * changes either. At most 64 KB, counted while reading and after decompression. HERE stands what it does not do: only
  * https, only names (an IP address in the URL never reaches a lookup), no
  * internal name, no redirect, five seconds for all of it. There is no setting
  * to allow a private target: an app behind the household's router is registered
@@ -49,7 +50,7 @@ function assertPublicHttps(address: string | URL): URL {
 
 export const fetchDocument: DocumentFetch = async (address, options = {}) => {
   const url = assertPublicHttps(address);
-  const answer = await createRemoteFetch(url.href, { publicOnly: true, maxBytes: MAX_DOCUMENT_BYTES })(url.href, {
+  const answer = await createRemoteFetch(url.href, { publicOnly: true, direct: true, maxBytes: MAX_DOCUMENT_BYTES })(url.href, {
     headers: options.headers,
     redirect: 'manual',
     signal: AbortSignal.timeout(TIMEOUT_MS),
