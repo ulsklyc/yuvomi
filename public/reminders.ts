@@ -51,6 +51,10 @@ let _pollTimer: ReturnType<typeof setInterval> | null = null;
  * stellt dieselbe Zeile auf den naechsten Durchgang (#3813); die id allein hielte den
  * fuer schon gezeigt. */
 const _shown = new Map<number, string>();
+/** What tells one showing of a reminder from the next. A meal reminder moved within the
+ * past keeps its row under another time and was told already; moved ahead, or set anew,
+ * it is a new row (server/services/meal-reminders.js), so its id says enough (#1702). */
+const showing = (r: Reminder) => (r.entity_type === 'meal' ? 'shown' : r.remind_at ?? '');
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -302,7 +306,7 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => _shown.get(r.id) !== (r.remind_at ?? ''));
+  const newOnes = reminders.filter((r) => _shown.get(r.id) !== showing(r));
   if (!newOnes.length) return;
 
   let deferred = false;
@@ -316,7 +320,7 @@ function processReminders(reminders: Reminder[]) {
     // Aufruf. Wer sich das Ungezeigte merkt, zeigt es nie wieder - die
     // Erinnerung war für diese Sitzung verbraucht, ohne je erschienen zu sein.
     if (!showReminderToast(reminder)) { deferred = true; return; }
-    _shown.set(reminder.id, reminder.remind_at ?? '');
+    _shown.set(reminder.id, showing(reminder));
     const labelKey = REMINDER_ORIGINS[reminder.entity_type]?.labelKey;
     showBrowserNotification(
       labelKey ? t(labelKey) : t('reminders.toastTitle'),

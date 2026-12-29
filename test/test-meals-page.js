@@ -345,6 +345,58 @@ test('switching a reminder off holds when the dialog closes while the meal is be
   });
 });
 
+// A drag puts a dismissed reminder back into the future: it is active again.
+test('after a drag the card and the dialog know the reminder the server brought back', async () => {
+  const back = { id: 9, remind_at: '2026-10-07T07:00:00', note: 'Thaw the beef' };
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: false }], answers: { '/reminders': { data: back } } }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    const { mealsHooks, state } = await import('../public/pages/meals/state.ts');
+    const bell = () => page.container.querySelector('.meal-card__reminder');
+    const asked = () => page.asked.filter((path) => path.startsWith('/reminders')).length;
+    await moveMeal(1, MONDAY, 'dinner');
+    assert.equal(asked(), 0, 'another slot of the same day leaves the reminder alone');
+    await moveMeal(1, '2026-10-08', 'dinner');
+    assert.ok(bell(), 'the card shows the bell');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: state.meals[0], date: '2026-10-08', mealType: 'dinner' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    assert.equal(one(panel, '#meal-reminder-toggle').checked, true);
+    assert.equal(one(panel, '#meal-reminder-note').value, 'Thaw the beef');
+  });
+});
+
+test('two quick drags leave the bell to the last answer, a failed second one to the first', async () => {
+  /** @type {any} */
+  let stored = { id: 9, remind_at: '2026-10-07T07:00:00', note: null };
+  let puts = 0;
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: false }], answers: { '/reminders': () => ({ data: stored }) } }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    const { state } = await import('../public/pages/meals/state.ts');
+    /** @type {any} */ (globalThis).__apiStub.put = async () => { puts += 1; if (puts === 2) throw new Error('boom'); return { data: {} }; };
+    await Promise.all([moveMeal(1, '2026-10-08', 'lunch'), moveMeal(1, '2026-10-09', 'lunch')]);
+    assert.deepEqual([state.meals[0].date, state.meals[0].has_reminder], ['2026-10-08', true]);
+    stored = null;
+    await Promise.all([moveMeal(1, '2026-10-06', 'lunch'), moveMeal(1, '2026-10-07', 'lunch')]);
+    assert.deepEqual([state.meals[0].date, state.meals[0].has_reminder], ['2026-10-07', false]);
+    assert.equal(page.container.querySelector('.meal-card__reminder'), null);
+  });
+});
+
+test('a drag that is saved stays quiet when the bell cannot be read, and asks nobody without calendar', async () => {
+  const answers = { '/reminders': () => { throw new Error('offline'); } };
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: true }], answers }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    await moveMeal(1, '2026-10-08', 'lunch');
+    assert.equal(page.toasts.length, 0, 'the move itself is saved');
+    assert.ok(page.container.querySelector('.meal-card__reminder'), 'the bell stays as it was');
+    const { setPermissions } = await import('../public/permissions.ts');
+    setPermissions({ admin: false, modules: { meals: 'write', calendar: 'none' }, widgets: {}, capabilities: {} });
+    const before = page.asked.length;
+    await moveMeal(1, '2026-10-09', 'lunch');
+    assert.deepEqual(page.asked.slice(before).filter((path) => path.startsWith('/reminders')), []);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // meals.css an der gezeichneten Woche
 // ---------------------------------------------------------------------------

@@ -61,7 +61,10 @@ function defaultReminderParts(mealDate: string, startTime: string | null | undef
   return mealReminderWallParts(new Date(next).toISOString().slice(0, 19)) ?? planned;
 }
 
-/** Where the server puts a stored reminder when its meal moves by `days` (services/meal-reminders.js). */
+/**
+ * What the fields show for a stored reminder whose meal moved by `days`. The
+ * server may store another moment: without a household zone it counts in its own.
+ */
 function movedRemindAt(remindAt: string, days: number): string | null {
   const wall = days ? mealReminderWallParts(remindAt) : null;
   return wall ? mealReminderToUtc(addLocalDays(wall.date, days), wall.time) : remindAt;
@@ -285,6 +288,23 @@ export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue 
   return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid, stored: state.modal?.initialReminder };
 }
 
+/** Does the server hold what the fields say? `null`: it holds no reminder any more. */
+async function reminderIsStored(mealId: number, { stored, remindAt, note }: MealReminderFormValue, movedDays: number): Promise<boolean | null> {
+  const minute = (at: string | null | undefined) => at?.slice(0, 16);
+  const untouched = Boolean(stored) && (stored!.note ?? null) === note
+    && minute(movedRemindAt(stored!.remind_at, movedDays)) === minute(remindAt);
+  if (!untouched) return false;
+  if (!movedDays) return true;
+  // Compare with what the server made of the move, never with a forecast of it.
+  const now: MealReminder | null = (await api.get(`/reminders?entity_type=meal&entity_id=${mealId}`))?.data ?? null;
+  // Dismissed or removed elsewhere meanwhile: it stays that way.
+  if (!now) return null;
+  if (minute(now.remind_at) === minute(remindAt)) return true;
+  // Both past: it may have gone out already, and a new row would send it again.
+  const past = (at: string) => parseRemindAtAsUtc(at).getTime() <= Date.now();
+  return past(now.remind_at) && past(remindAt!);
+}
+
 /**
  * Writes only what differs from the stored reminder: a POST replaces the row, so
  * saving an unchanged one would send a delivered reminder a second time.
@@ -297,7 +317,8 @@ export async function saveMealReminder(mealId: number, value: MealReminderFormVa
   const { stored } = value;
 
   if (value.enabled && value.remindAt) {
-    if (stored && movedRemindAt(stored.remind_at, movedDays)?.slice(0, 16) === value.remindAt.slice(0, 16) && (stored.note ?? null) === value.note) return true;
+    const isStored = await reminderIsStored(mealId, value, movedDays);
+    if (isStored !== false) return isStored === true;
     await api.post('/reminders', {
       entity_type: 'meal',
       entity_id: Number(mealId),

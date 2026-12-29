@@ -184,6 +184,14 @@ async function mealReminderLeadsToItsMeal({ notifications, navigated, setPending
   await settle();
   assert.equal(navigated.at(-1), meal.target_url);
   assert.equal((await told({ id: 205, note: null })).options.body, 'Chili');
+  // A meal moved within the past keeps its row under another time: told once.
+  // Moved ahead, it comes back as a new row (services/meal-reminders.js).
+  const once = notifications.length;
+  await told({ id: 206, note: null, remind_at: '2026-12-24T08:00:00' });
+  await told({ id: 206, note: null, remind_at: '2026-12-23T08:00:00' });
+  assert.equal(notifications.length, once + 1, 'the same row is told once');
+  await told({ id: 207, note: null, remind_at: '2026-12-25T08:00:00' });
+  assert.equal(notifications.length, once + 2, 'a new row is told');
 }
 
 /**
