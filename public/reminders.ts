@@ -115,9 +115,10 @@ const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url
 
 /**
  * A tap on a push message: the service worker hands over the address (sw.js,
- * notificationclick) and loads it itself when the window does not take it or
- * does not answer. Apart from init(): the reminders do not run for every
- * account, nor before the server has confirmed the session (#3834).
+ * notificationclick) and loads it itself only when the window says that it does
+ * not take it, never when it stays silent. Apart from init(): the reminders do
+ * not run for every account, nor before the server has confirmed the session
+ * (#3834).
  */
 function answerPushTaps(isSignedIn: () => boolean): void {
   navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {

@@ -196,6 +196,10 @@ test('R22 S10: Loeschen und "Gast anlegen" stehen am Anfang des Dialogfusses, au
       && r.decls.some((d) => d.prop === 'margin-inline-end' && d.value === 'auto') && r.selectors.some((s) => el.matches(s)));
     assert.ok(holds, `${m}: der Schub haengt an einer Liste mit :has()`);
   }
+  // Steckt Loeschen in einer Gruppe, rueckt die Gruppe an den Anfang.
+  const groups = drawing('.modal-panel__footer > * > .modal-panel__delete');
+  assert.ok(groups.length > 0, 'Reichweite: eine gezeichnete Gruppe mit Loeschen');
+  for (const { m, css, els } of groups) assert.equal(val(css, /** @type {El} */ (els[0].parentElement), 'margin-right', DESKTOP), 'auto', `${m.page}/${m.state}: die Gruppe`);
 });
 
 test('Auswahlkreis: EINE Form aus der Shell, kein Modul zeichnet ihn anders (R8 H14)', () => {
@@ -1143,11 +1147,7 @@ test('F4.1 Dialog-Feldtakt: in einem Behaelter mit Luecke traegt kein Feld eine 
     }
   }
   for (const cls of ['modal-panel__body', 'form-advanced__body', 'form-stack', 'form-pair']) assert.ok(seen.has(cls), `Reichweite: .${cls} (${[...seen]})`);
-  // Bestand, den der Textleser nicht sah (er las nur Felder direkt hinter dem oeffnenden Tag): faellt ein Eintrag weg, geht er hier heraus.
-  assert.deepEqual([...doubled].sort(), [
-    'subscriptions: Feld in <div class="subscription-form__organization-grid">',
-    'subscriptions: Feld in <div class="subscriptions-filter-sheet">',
-  ], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
+  assert.deepEqual([...doubled].sort(), [], 'zwischen zwei Feldern zaehlen Luecke und Marge (16px) zusammen');
   assert.deepEqual([...inline], []);
 });
 

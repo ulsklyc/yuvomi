@@ -7,9 +7,10 @@ import { todayKey as householdToday, startOfLocalWeekKey, addLocalDays } from '.
 import { loggedPeriodPhase } from './phases.ts';
 import { projectFutureCycles, predictCycle } from './prediction.ts';
 import { sortPeriodsAsc, cycleStats, dayKey, daysBetween, pregnancyInfo } from './stats.ts';
-import { symptomCyclePattern } from './symptoms.ts';
+import { cycleReader } from './symptoms.ts';
 import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.ts';
 import type { CyclePrediction } from './prediction.ts';
+import type { CycleReader } from './symptoms.ts';
 import type { CycleDayLog, CyclePeriod, CyclePhase, CycleSettingsInput } from './vocabulary.ts';
 
 export interface CycleCalendarOptions {
@@ -258,8 +259,8 @@ export function cycleRing(prediction: CyclePrediction | null | undefined): Cycle
  * BEWUSST NUR SYMPTOME, KEINE GEFÜHLE: Tages-Logs tragen zusätzlich
  * `feelings` (Array, dieselben Werte wie MOOD_VALUES) - negative Gefühle
  * ('sad', 'irritable', 'anxious', 'sensitive') wären inhaltlich ein
- * naheliegendes zweites Signal. symptomCyclePattern() prüft `normalize
- * SymptomEntries(log.symptoms)` aber fest verdrahtet gegen EINEN Schlüssel;
+ * naheliegendes zweites Signal. cycleReader().pattern() liest aber
+ * fest verdrahtet `normalizeSymptomEntries(log.symptoms)`;
  * `feelings` dort einzubeziehen bräuchte entweder einen zweiten Parameter,
  * der eine andere Log-Eigenschaft und ein anderes Matching abfragt (die
  * Funktion ist bereits an mehreren Stellen getestet und referenziert - siehe
@@ -286,8 +287,9 @@ export function cycleRing(prediction: CyclePrediction | null | undefined): Cycle
  *        hinaus, für deterministische Aufrufe/Tests; Default wie im Rest des
  *        Moduls das echte "heute" (predictCycle()s `nextStart` hängt bei
  *        einer bereits vergangenen letzten Periode ohnehin nicht davon ab).
+ * @param reader - der Leser DERSELBEN Daten (cycleReader()).
  */
-export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PmsWindow | null {
+export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday(), reader: CycleReader = cycleReader(dayLogs, periods, settings)): PmsWindow | null {
   if (settings.show_pms === 0) return null;
   if (pregnancyInfo(settings, todayKey).active) return null;
 
@@ -296,7 +298,7 @@ export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, pe
 
   const daysBeforeBySymptom = new Map<string, number>();
   for (const key of SYMPTOM_VALUES) {
-    const pattern = symptomCyclePattern(dayLogs, periods, settings, key);
+    const pattern = reader.pattern(key);
     if (pattern.typicalDaysBeforePeriod != null) daysBeforeBySymptom.set(key, pattern.typicalDaysBeforePeriod);
   }
   if (!daysBeforeBySymptom.size) return null;

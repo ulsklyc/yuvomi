@@ -137,6 +137,32 @@ test('4a: accent and status bar colour follow the module and a theme switch with
   assert.ok(new Set(tasks.bars).size > 1, 'without a choice the two system themes differ');
 });
 
+// The sheet of an extension module comes after the chosen colours and may use a selector as
+// strong as theirs; the household's choice still holds (#3072).
+test('4a: a chosen module colour beats the sheet of an extension, in both themes and in print', async () => {
+  const tab = await app();
+  const sheet = '/api/v1/modules/assets/probe/probe.css';
+  tab.stubStyle(sheet, ':root { --probe-loaded: yes; --module-tasks: #00ff00 } :root[data-theme="dark"] { --module-tasks: #00ff00 }');
+  await tab.load('/notes');
+  await tab.page.evaluate(async (href) => {
+    const [colours, pageStyle] = ['/utils/module-color-overrides.js', '/shell/router/page-style.js'];
+    const { applyModuleColorOverrides } = await import(colours);
+    const { loadPageStyle } = await import(pageStyle);
+    applyModuleColorOverrides({ tasks: { light: '#112233', dark: '#445566' } });
+    await loadPageStyle(null, href, { extension: true }).ready;
+  }, sheet);
+  const read = () => tab.page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return [root.getPropertyValue('--probe-loaded').trim(), root.getPropertyValue('--module-tasks').trim()];
+  });
+  for (const [theme, colour] of [['light', '#112233'], ['dark', '#445566']]) {
+    await tab.page.evaluate((name) => document.documentElement.setAttribute('data-theme', name), theme);
+    assert.deepEqual(await read(), ['yes', colour], theme);
+  }
+  await tab.page.emulateMediaType('print');
+  assert.deepEqual(await read(), ['yes', '#112233'], 'print');
+});
+
 // In part: unknown-route "renderPage: ein ueberholtes Ziel ..." (the sheet left behind).
 test('4a: the sheet of the page stands before the page draws, and the one left behind goes', async () => {
   const tab = await app();

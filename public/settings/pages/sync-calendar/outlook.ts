@@ -16,7 +16,7 @@ import { loadFamilyUsers } from '/settings/family-users.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
-  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, redrawSheet, savesAtOnce, type User,
+  calendarListId, calendarSwitched, colorDot, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, providerCard, redrawSheet, savesAtOnce, type ApiError, type User,
 } from './common.ts';
 
 type Account = {
@@ -44,6 +44,9 @@ type OutlookStatus = {
 };
 
 export const OUTLOOK_PROVIDER_ID = 'sync-provider-outlook';
+
+/** The reason of a refused sign-in, as Google's card has its own. */
+const OUTLOOK_REAUTH_REASON = 'outlook_reauth_required';
 
 function calendarList(account: Account, calendars: Calendar[], user: User): HTMLElement {
   const locked = !isAdmin(user);
@@ -137,6 +140,12 @@ function accountCard(account: Account, refresh: () => Promise<boolean>, user: Us
       showToast(t('settings.calendarsRefreshed'), 'success');
       await refresh();
     } catch (err) {
+      if ((err as ApiError)?.data?.reason === OUTLOOK_REAUTH_REASON) {
+        // The stored state has changed: the sheet drawn again says so at the top and on the card (#4115).
+        showToast(t('settings.outlookReauthRequired'), 'danger');
+        await refresh().catch(() => { button.disabled = false; });
+        return;
+      }
       showToast(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'), 'danger');
       button.disabled = false;
     }

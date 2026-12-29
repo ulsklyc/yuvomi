@@ -1206,6 +1206,12 @@ test('der Router zeichnet die erste Seite erst, wenn der Polyfill steht', async 
     assert.equal(await drawn(), false, 'ohne den Polyfill steht noch keine Seite');
     ready(true);
     assert.equal(await drawn(), true, 'danach zeichnet der Router');
+    // Der einzige Fall in Node, der router.ts ganz laedt: er reicht den Modulblaettern die Reihenfolge der Seitenleiste (R14).
+    const { shellState } = await import('../public/shell/router/state.ts');
+    const { moduleOrder } = await import('../public/shell/modules.ts');
+    shellState._moduleOrder = ['tasks', 'calendar'];
+    assert.deepEqual(moduleOrder(), ['tasks', 'calendar']);
+    shellState._moduleOrder = [];
   } finally {
     s.restore();
   }

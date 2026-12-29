@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESKTOP, PHONE, at, hasState, parseHtml, px } from './css-cascade.js';
 import { appCss, candidates, flat, live, masters, nameOf, snapshot, within } from './drawn-app.js';
+import { readFileSync } from 'node:fs';
 import { COMPOSITION_PENDING } from './composition-pending.js';
 import { markupOf as litMarkup } from './lit-markup.js';
 
@@ -146,6 +147,8 @@ test('the title is text, never markup', () => {
 
 const MODES = layout.COMPOSITION_MODES;
 const DRAWN = await masters(() => true);
+/** The window of the desktop masters. */
+const DESKTOP_MASTER = DRAWN.find((m) => m.width === 1280)?.env;
 /** @param {El} el */
 const modesOf = (el) => MODES.filter((mode) => el.classList.contains(`app-page--${mode}`));
 /** @param {El} el */
@@ -155,9 +158,11 @@ const FRAMED = DRAWN.map((m) => ({ m, css: appCss(m.sheet), root: /** @type {El 
   .filter((entry) => entry.root != null)
   .map((entry) => ({ ...entry, root: /** @type {El} */ (entry.root) }));
 
+/** The pages in front of the app shell. */
+const BEFORE_SHELL = /^(?:login|setup|join|forgot-password|reset-password|pair-display)$/;
+
 test('PAGE-001/-015: every page declares exactly one mode, and a panel inside it the same one', () => {
-  // Without a frame: the pages in front of the app shell, and three pages not migrated yet - the list only shrinks.
-  const BEFORE_SHELL = /^(?:login|setup|join|forgot-password|reset-password|pair-display)$/;
+  // Without a frame: BEFORE_SHELL, and three pages not migrated yet - the list only shrinks.
   // A page nobody drew would pass unseen: every route of the shell has its masters.
   const drawn = new Set(DRAWN.map((m) => m.page.replace(/^settings-.*/, 'settings')));
   const routed = [...new Set(ROUTES.map((r) => /^\/pages\/([\w-]+)/.exec(r.page)?.[1] ?? r.page))];
@@ -350,6 +355,160 @@ test('PAGE-009/-013: split lays its two columns on the BODY by the width of the 
   assert.notEqual(read('.app-page__body', 'display', wide(700)), 'grid', 'stacked below 768px of page width');
   for (const width of [700, 900]) assert.equal(read('.app-page__body', 'padding-left', wide(width)), read('.app-page', '--page-inline-pad', wide(width)), 'the body carries the gutter, stacked too');
   for (const mode of MODES) assert.equal(framePage(mode)('.app-page', 'height'), MEASURE[mode] == null ? '100%' : null, mode);
+});
+
+// ------------------------------------------------------------------
+// The width rule (DESIGN.md, "Die Breitenregel"): one regime, one edge and one threshold per page
+// ------------------------------------------------------------------
+
+test('PAGE-017/-018: every page stands in one of the regimes of DESIGN.md and is drawn in it, none on the dropped 960px measure', () => {
+  const design = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8');
+  const from = design.indexOf('### Die Breitenregel');
+  const section = design.slice(from, design.indexOf('\n## ', from));
+  const rows = [...section.matchAll(/^\|\s*`([\w-]+)\.js`[^|]*\|\s*([^|]+?)\s*\|/gm)].map((m) => [m[1], m[2]]);
+  const regimes = ['Lesemass', 'Liste + Detail', 'Flaeche'];
+  for (const name of regimes) assert.ok(section.includes(`**${name}**`), `DESIGN.md does not define "${name}"`);
+  assert.deepEqual(rows.filter(([, regime]) => !regimes.includes(regime)), []);
+  // Complete both ways: a new page is missing on the day of its route, a row without a page is stale.
+  // Subscriptions and split expenses have masters of their own and no route: they are drawn inside the budget.
+  const drawn = DRAWN.map((m) => m.page).filter((page) => !/^(?:components-|settings-|shell$)/.test(page) && !BEFORE_SHELL.test(page));
+  const behindShell = [...new Set([...drawn, ...ROUTES.filter((r) => r.requiresAuth).map((r) => /^\/pages\/([\w-]+)/.exec(r.page)?.[1] ?? r.page)])];
+  assert.ok(behindShell.length >= 20, `reach: ${behindShell.length} pages`);
+  assert.deepEqual(rows.map(([name]) => name).sort(), behindShell.sort());
+  /** @type {string[]} */
+  const wrong = [];
+  for (const [name, regime] of rows) {
+    const states = DRAWN.filter((m) => m.page.replace(/^settings-.*/, 'settings') === name);
+    const split = states.some((m) => m.root.querySelector('.app-page--list-detail, .app-page--split, .settings-shell'));
+    if (split !== (regime === 'Liste + Detail')) wrong.push(`${name}: ${regime}, drawn ${split ? 'with' : 'without'} list and detail`);
+    const modes = new Set(states.flatMap((m) => m.root.querySelectorAll('.app-page').flatMap(modesOf)));
+    if (regime === 'Lesemass' && ![...modes].some((mode) => mode === 'reading' || mode === 'form')) wrong.push(`${name}: Lesemass, drawn as ${[...modes]}`);
+    // Extensions keep `data` (PAGE-012); housekeeping and inventory left 228px empty with it at 1440px.
+    if (modes.has('data')) wrong.push(`${name}: data (960px)`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+/** The page `mode` around a list and its detail, or around `body`. @param {string} mode @param {string} modifier @param {string} [body] */
+function surface(mode, modifier, body = '<div class="split-view"><div class="split-view__list"></div><section class="split-view__detail"></section></div>') {
+  const css = appCss('');
+  const root = /** @type {El} */ (parseHtml(`<html><body><div class="app-page app-page--${mode} ${modifier}">${layout.renderPageHeader({ title: layout.renderPageTitle('T') })}${body}</div></body></html>`));
+  const state = live();
+  return (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {number} */ width, /** @type {typeof DESKTOP} */ base = DESKTOP) => {
+    const el = root.querySelector(sel);
+    assert.ok(el, `reach: ${sel}`);
+    return css.value(el, prop, { env: within(css, base, { 'module-surface': width }), state });
+  };
+}
+/** The width at which list and detail stand side by side. */
+const SPLIT_AT = Number(px(flat(appCss('').resolve('var(--layout-split-threshold)', parseHtml('<html><body></body></html>').querySelector('body'), { env: DESKTOP }))));
+/** The width at which the split stops growing. */
+const SPLIT_CAP = Number(px(flat(surface('reading', 'app-page--list-detail')('.split-view', 'max-inline-size', SPLIT_AT))));
+
+test('PAGE-019: list and detail part at one width of the PAGE, on tracks that end where the header ends', () => {
+  const read = surface('reading', 'app-page--list-detail');
+  assert.equal(read('.app-page', 'container-name', 1200), 'module-surface', 'the query measures the page, not the window beside the sidebar');
+  assert.equal(read('.app-page', 'container-type', 1200), 'inline-size');
+  assert.equal(read('.split-view__detail', 'display', SPLIT_AT - 1), 'none', 'below the threshold there is no detail column');
+  assert.equal(read('.split-view__detail', 'display', SPLIT_AT), 'flex');
+  assert.equal(read('.split-view', 'display', SPLIT_AT), 'grid');
+  const tracks = (/** @type {number} */ width) => {
+    const [first, rest] = String(read('.split-view', 'grid-template-columns', width)).split(/\s+(?![^(]*\))/);
+    assert.equal(rest, 'minmax(0, 1fr)', `${width}px: the detail takes what is left`);
+    return [...first.matchAll(/([\d.]+)(rem|px)/g)].map((m) => Number(m[1]) * (m[2] === 'rem' ? 16 : 1));
+  };
+  // Wide enough for rows of two lines, narrow enough that the detail reads.
+  const [min, max] = tracks(SPLIT_AT);
+  assert.ok(min >= 420 && min < max && max <= 520, `list track ${min}-${max}px`);
+  // The cap is the column of the header plus the gutters list and detail pad themselves: uncapped the list began 178px left of the seal at 1920px.
+  const cap = Number(px(flat(read('.split-view', 'max-inline-size', SPLIT_AT))));
+  assert.equal(cap, Number(px(flat(read('.app-page', '--content-max-width', SPLIT_AT)))) + 2 * Number(px(flat(read('.app-page', '--page-gutter', SPLIT_AT)))));
+  assert.deepEqual([read('.split-view', 'margin-inline-start', SPLIT_AT), read('.split-view', 'margin-inline-end', SPLIT_AT)], ['auto', 'auto']);
+  // From the cap on the list takes more: at 1920px it cut its rows with room beside them.
+  assert.equal(tracks(cap - 1)[1], max);
+  const [wide, none] = tracks(cap);
+  assert.ok(none === undefined && wide > max && wide <= 720, `wide list track ${wide}px`);
+  // On a tablet the list is as wide as its header.
+  assert.equal(read('.split-view', '--page-measure', 780, at(PHONE, { width: 820 })), '100%');
+});
+
+test('PAGE-019: every sheet that asks for the width of the split asks for the same one', () => {
+  // A module that stayed behind on a change of the threshold would lay out at another width than the frame around it.
+  /** @type {Map<string, Set<string>>} */
+  const asked = new Map();
+  for (const m of new Map(DRAWN.map((d) => [d.sheet, d])).values()) {
+    for (const rule of appCss(m.sheet).rules) {
+      for (const query of rule.at) {
+        const hit = /^@container\s+(?:module|settings)-surface\s*\(min-width:\s*([\d.]+)(rem|px)\)/.exec(query);
+        if (!hit) continue;
+        const width = `${Number(hit[1]) * (hit[2] === 'rem' ? 16 : 1)}`;
+        if (Number(width) === SPLIT_CAP) assert.match(rule.selector, /split-view/, `${m.sheet}: only the split itself widens at its cap`);
+        asked.set(width, (asked.get(width) ?? new Set()).add(m.sheet));
+      }
+    }
+  }
+  assert.deepEqual([...asked.keys()].map(Number).sort((a, b) => a - b), [SPLIT_AT, SPLIT_CAP], 'the threshold and the cap of the split, no third width');
+  assert.ok((asked.get(String(SPLIT_AT))?.size ?? 0) >= 8, 'reach');
+  // The two navigation lists beside a sheet share one track.
+  const nav = appCss('').resolve('var(--layout-nav-list)', parseHtml('<html><body></body></html>').querySelector('body'), { env: DESKTOP });
+  for (const [page, sel] of [['health', '.health-split'], ['settings', '.settings-shell']]) {
+    const m = DRAWN.find((d) => d.page.startsWith(page) && d.env === DESKTOP_MASTER && d.root.querySelector(sel));
+    assert.ok(m, `reach: ${page}`);
+    const css = appCss(m.sheet);
+    const env = within(css, DESKTOP, { 'module-surface': 1100, 'settings-surface': 1100 });
+    assert.equal(css.value(/** @type {El} */ (m.root.querySelector(sel)), 'grid-template-columns', { env, state: live() }), `${nav} minmax(0, 1fr)`, page);
+  }
+});
+
+test('PAGE-020: a module keeps one outer edge - no tab changes its measure or the edge of its header', () => {
+  // Housekeeping gave its overview a wide measure of its own, rewards the header of its catalogue: header and docked button jumped by up to 431px.
+  /** @type {Map<string, Map<string, string>>} */
+  const edges = new Map();
+  for (const { m, css, root } of FRAMED) {
+    if (/^components-|^shell$/.test(m.page) || m.env !== DESKTOP_MASTER) continue;
+    const head = root.querySelectorAll('.page-toolbar').find((el) => el.closest('.app-page') === root);
+    if (!head) continue;
+    const env = within(css, DESKTOP);
+    const state = live();
+    const edge = ['--page-measure', '--page-inline-pad'].map((prop) => css.value(root, prop, { env, state })).join(' / ')
+      + ` | ${['--page-measure', 'max-width', 'padding-inline-end'].map((prop) => css.value(head, prop, { env, state })).join(' / ')}`;
+    // The calendar and the tasks change the regime with the view, on purpose (DESIGN.md).
+    const view = root.classList.contains('is-reading-measure') ? ' (reading view)' : '';
+    const seen = edges.get(m.page + view) ?? new Map();
+    edges.set(m.page + view, seen.set(edge, m.state));
+  }
+  assert.ok(edges.size >= 14, `reach: ${edges.size} pages`);
+  assert.deepEqual([...edges].filter(([, seen]) => seen.size > 1).map(([page, seen]) => `${page}: ${JSON.stringify([...seen])}`), []);
+});
+
+test('PAGE-020: a page with columns is their container and as wide as a dashboard; the list keeps the reading measure', () => {
+  const users = FRAMED.filter(({ root }) => root.querySelector('.page-columns'));
+  assert.deepEqual([...new Set(users.map(({ m }) => m.page).filter((page) => !page.startsWith('components-')))].sort(), ['housekeeping', 'rewards', 'waste']);
+  for (const { m, root } of users) {
+    assert.ok(root.classList.contains('app-page--columns'), `${m.page}/${m.state}: the columns have no container`);
+    assert.deepEqual(modesOf(root), ['dashboard'], `${m.page}/${m.state}: on the reading measure the header would end at the list`);
+  }
+  const read = surface('dashboard', 'app-page--columns', '<div class="page-columns"><div class="page-columns__main"></div><aside class="page-columns__rail"></aside></div>');
+  assert.equal(read('.app-page', 'container-name', 1200), 'module-surface');
+  assert.equal(read('.app-page', 'container-type', 1200), 'inline-size');
+  const tracks = String(read('.page-columns', 'grid-template-columns', SPLIT_AT));
+  const [, main, rail] = /^minmax\(0, ([\d.]+)rem\) minmax\(([\d.]+)rem, 1fr\)$/.exec(tracks.replace(/(\d+)px/g, (_, n) => `${n / 16}rem`)) ?? [];
+  assert.equal(Number(main) * 16, 720, tracks);
+  assert.ok(Number(rail) * 16 >= 240, tracks);
+  assert.notEqual(read('.page-columns', 'grid-template-columns', SPLIT_AT - 1), tracks, 'stacked below the threshold');
+});
+
+test('PAGE-012: a width an extension declares caps only a page that has a measure', () => {
+  const css = appCss('');
+  const widths = { reading: 720, content: 960, wide: 1200 };
+  for (const mode of MODES) {
+    for (const [name, want] of Object.entries(widths)) {
+      const root = parseHtml(`<html><body><div class="app-page app-page--${mode}" data-page-width="${name}"></div></body></html>`).querySelector('.app-page');
+      const measure = String(css.value(/** @type {El} */ (root), '--page-measure', { env: DESKTOP, state: hasState() }));
+      if (MEASURE[mode] == null) assert.equal(measure, '100%', `${mode} owns its width`);
+      else assert.equal(px(flat(measure), { percent: 2000 }), want, `${mode}, ${name}`);
+    }
+  }
 });
 
 // ------------------------------------------------------------------

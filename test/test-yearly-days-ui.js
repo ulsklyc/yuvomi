@@ -183,6 +183,30 @@ test('editor hides #bd-kind for member profile birthdays and unlocks already-imp
   });
 });
 
+test('#4107: a kind without a linkable contact drops the contact chosen before, not only the field', async () => {
+  const answers = { '/birthdays/import/candidates': { data: { withBirthday: [{ id: 50, name: 'Sam Taylor', birthday: '1988-04-20', already_imported: true }], withoutBirthday: [] } } };
+  await withBirthdays({ birthdays: [birthdayRow({ id: 11, name: 'Wedding', kind: 'anniversary', family_user_id: null })], answers }, async ({ container, opened }) => {
+    /** @type {any} */ (container.querySelector('[data-action="edit"][data-id="11"]')).click();
+    const call = opened.at(-1);
+    const panel = /** @type {any} */ (parseHtml(mountedMarkup(call)));
+    document.body.appendChild(panel);
+    call.onSave(panel);
+    await settle();
+    await settle();
+    const kind = panel.querySelector('#bd-kind');
+    const contact = panel.querySelector('#bd-contact');
+    const pick = (/** @type {string} */ value) => { kind.value = value; kind.dispatchEvent({ type: 'change', target: kind }); };
+    assert.ok(contact.children.some((/** @type {{ value: string }} */ opt) => opt.value === '50'), 'Sam can be linked to an anniversary');
+    contact.value = '50';
+    pick('birthday');
+    assert.equal(contact.closest('#bd-contact-group').hidden, true, 'nothing to link: the field is gone');
+    assert.equal(contact.value, '', 'and so is the choice');
+    pick('anniversary');
+    assert.equal(contact.closest('#bd-contact-group').hidden, false);
+    assert.ok(contact.children.some((/** @type {{ value: string }} */ opt) => opt.value === '50'), 'the way back offers Sam again');
+  });
+});
+
 test('dashboard tile and today sheet distinguish non-birthday kinds from birthdays', () => {
   const tile = renderUpcomingBirthdays([
     { id: 1, name: 'Wedding', kind: 'anniversary', days_until: 0, next_date: '2026-12-27', next_age: 10 },

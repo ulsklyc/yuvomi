@@ -625,6 +625,33 @@ test('clearApiCache leert den API-Cache auch ohne steuernden Service Worker', as
   }
 });
 
+test('clearApiCache wartet auf die Quittung des Workers, nicht nur auf das Abschicken', async () => {
+  const env = loadSw(/** @type {any} */ ({ withSession: true, fetchImpl: async () => new MockResponse(JSON.stringify({ data: 'geheim' }), { status: 200 }) }));
+  await dispatchFetch(env, new MockRequest(apiUrl('/contacts'), { method: 'GET' })).result;
+  const name = await apiCacheName(env);
+  assert.ok(name, 'Vorbedingung: der Worker haelt eine Antwort');
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const drop = env.caches.delete.bind(env.caches);
+  env.caches.delete = async (/** @type {string} */ key) => { await new Promise((r) => { setTimeout(r, 30); }); return drop(key); };
+  /** @type {MessagePort[]} */
+  const open = [];
+  const controller = { postMessage: (/** @type {unknown} */ data, /** @type {MessagePort[]} */ ports) => { open.push(...ports); env.listeners.message[0]({ data, ports, waitUntil() {} }); } };
+  Object.defineProperty(globalThis, 'navigator', { value: { serviceWorker: { controller, addEventListener() {} } }, configurable: true, writable: true });
+  /** @type {any} */ (globalThis).window ??= { addEventListener() {} };
+  /** @type {any} */ (globalThis).document ??= { addEventListener() {} };
+  try {
+    const { clearApiCache } = await import(`../public/sw-register.ts?ack=${Date.now()}`);
+    const from = Date.now();
+    await clearApiCache({ timeoutMs: 1500 });
+    assert.equal(await env.caches.has(name), false, 'die Seite geht weiter, waehrend der Cache noch steht');
+    assert.ok(Date.now() - from < 1200, 'ohne Quittung laeuft nur die Frist ab');
+  } finally {
+    // Ein offener Port hielte den Prozess am Leben.
+    for (const port of open) port.close();
+    if (nav) Object.defineProperty(globalThis, 'navigator', nav);
+  }
+});
+
 // --------------------------------------------------------
 // Der Fall des Issues (#2293), von vorne bis hinten: der echte Service Worker
 // und die echte navigate() zusammen. Die App war online offen, wurde

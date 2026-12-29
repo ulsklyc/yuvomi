@@ -439,6 +439,14 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         await zug();
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
+      // Die Art der Aktivitaet ist eine Pflicht-AUSWAHL: der Dialog nennt sie, die Regel suchte Tippfelder.
+      health.openActivityModal(null);
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, '#activity-type');
+      assert.equal(formular(opened).panel.querySelector('#activity-type')?.tagName, 'SELECT', 'Reichweite: das genannte Feld steht im Dialog');
+      health.openActivityModal(/** @type {Parameters<typeof health.openActivityModal>[0]} */ (/** @type {unknown} */ ({ id: 5, user_id: 1, type: 'walk', performed_at: `${heuteKey()}T08:00` })));
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', 'Aktivitaet bearbeiten: am Finger der Titel');
     });
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
@@ -804,6 +812,29 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
 });
 
+test('R19: Aktivitaet und Naehrwerte stehen in Formularzeilen, hoechstens die Notiz als Feld; das Medikament schaltet mit Schaltern', async () => {
+  await withHealth({ route: '/health/meds', width: 1280 }, async ({ opened }) => {
+    const gezeichnet = async (/** @type {() => unknown} */ oeffne) => {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, 'Reichweite: der Dialog oeffnet');
+      return formular([{ .../** @type {ModalOpts} */ (opened.at(-1)), onSave: undefined }]).panel;
+    };
+    for (const [name, oeffne] of /** @type {[string, () => unknown][]} */ ([
+      ['activity', () => health.openActivityModal(null)], ['nutrition', () => health.openNutritionModal(null)], ['nutrition-target', () => health.openNutritionTargetModal()],
+    ])) {
+      const panel = await gezeichnet(oeffne);
+      assert.ok(panel.querySelectorAll('.form-rows > .form-row').length >= 2, `${name}: Zeilen im Traeger`);
+      assert.equal(panel.querySelectorAll('.modal-grid').length, 0, `${name}: kein Raster gestapelter Felder`);
+      const felder = panel.querySelectorAll('.form-field').filter((el) => !el.closest('.form-rows'));
+      assert.ok(felder.length <= 1, `${name}: ${felder.length} Felder unter ihrem Etikett`);
+    }
+    const med = await gezeichnet(() => health.openMedModal(null));
+    assert.deepEqual(med.querySelectorAll('input[type="checkbox"]').map((el) => `${el.id} ${el.getAttribute('role')}`).sort(), ['med-active switch', 'med-prn switch']);
+  });
+});
+
 // #3501: the status lines of the area list are about the signed-in account
 // --------------------------------------------------------
 /**
@@ -898,4 +929,39 @@ test('#3501: without the own id the five lines stay empty instead of asking for 
       }
     });
   }
+});
+
+test('Zyklus: jedes Zeichnen ordnet die Tages-Logs genau einmal ihren Zyklen zu, und das naechste neu (#2361)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-04-05T10:00:00Z') });
+  const { renderCycleShell } = await import('../public/pages/health/views/cycle.ts');
+  const perioden = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'].map((start, i) => ({ id: i + 1, user_id: 1, start_date: start, end_date: addLocalDays(start, 4) }));
+  // Gezaehlt wird, nicht gestoppt: jede Rechnung liest die Symptome dieses Logs
+  // einmal, und der Aufrufstapel sagt, dass es die Zuordnung war.
+  let rechnungen = 0;
+  const logs = perioden.map((p, i) => ({
+    id: 90 + i, user_id: 1, log_date: addLocalDays(p.start_date, 1),
+    get symptoms() {
+      if (i === 0 && String(new Error().stack).includes('cycleHistory')) rechnungen += 1;
+      return [{ key: 'cramps', intensity: 2 }, { key: 'headache' }];
+    },
+  }));
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { '/health/cycle/periods': { data: perioden }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } } }, async ({ container }) => {
+    const zeichnen = async (/** @type {Record<string, unknown>} */ stand) => { health.setViewStateForTest('cycle', stand); rechnungen = 0; renderCycleShell(); await settle(); };
+    await zeichnen({ logs });
+    assert.ok(container.querySelector('[data-likelihood-symptom]'), 'Reichweite: die Auswahl unter dem Kalender steht');
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die Trends zeigen ein Muster');
+    assert.equal(rechnungen, 1, 'PMS-Fenster, Blase, Auswahl, Trends und Schmerzkachel lesen aus derselben Rechnung');
+    await zeichnen({ likelihoodSymptom: 'cramps' });
+    assert.ok(container.querySelector('.cycle-likelihood__sentence'), 'Reichweite: ein Symptom ist gewaehlt');
+    assert.equal(rechnungen, 1, 'auch mit gewaehltem Symptom, und wieder frisch gerechnet');
+    assert.ok(container.querySelector('[data-action="cycle-settings"]'), 'Reichweite: eigene Ansicht, PMS-Fenster und Blase rechnen mit');
+    await zeichnen({ settings: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2026-10-01' } });
+    assert.ok(container.querySelector('.cycle-preg__week'), 'Reichweite: die Schwangerschaft zeichnet ihren eigenen Zweig');
+    assert.equal(rechnungen, 1, 'der Zweig der Schwangerschaft reicht dieselbe Rechnung weiter');
+    await zeichnen({ settings: { enabled: 1 }, personId: 2 });
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die fremde Ansicht zeigt Muster');
+    assert.equal(rechnungen, 1, 'fremde Ansicht');
+    await zeichnen({ logs: [], likelihoodSymptom: null, personId: 1 });
+    assert.equal(container.querySelector('[data-likelihood-symptom]'), null, 'kein Rest vom vorigen Stand');
+  });
 });

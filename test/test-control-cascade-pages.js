@@ -655,7 +655,7 @@ test('R18: ein voller Leerzustand je Seite, Nebenabschnitte tragen die kompakte 
   // Der Platzhalter der zweiten Spalte (.split-view__empty-state) ist kein Leerzustand der Seite.
   const hidden = (/** @type {El} */ el) => el.classList.contains('split-view__empty-state') || [el, ...ancestors(el)].some((x) => x.hasAttribute('hidden'));
   const loud = states.filter(({ els }) => els.filter((el) => !el.classList.contains('empty-state--compact') && !hidden(el)).length > 1);
-  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], ['waste/admin-onboarding'], 'Bestand (#4110): der erste Schritt der Entsorgung zeigt zwei');
+  assert.deepEqual([...new Set(loud.map(({ m }) => `${m.page}/${m.state}`))], []);
 });
 
 test('R18: die Brettspalte ist in beiden Themes eine Mulde unter ihren Karten', () => {
@@ -679,7 +679,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
   assert.deepEqual(offenders('.ydp__input', 60, (el, read) => {
     const [left, right] = ['padding-left', 'padding-right'].map((p) => len(read(el, p, PHONE) ?? '0px'));
     return right < 32 && `rechts ${right}, links ${left}`;
-  }), ['housekeeping: <input class="form-input ydp__input"> rechts 12, links 12']); // Bestand: `.housekeeping-field input` nimmt den Platz (#4110); der Eintrag faellt mit dem Fix
+  }), []);
   const rules = css.rules.filter((rule) => rule.selectors.some((s) => /\.ydp__input(?![\w-])/.test(s)) && rule.decls.some((d) => /^padding-inline/.test(d.short ?? d.prop)));
   assert.deepEqual(rules.flatMap((rule) => rule.selectors), []);
   // "120 / 80 mmHg" ist eine Zahlenfolge, kein Satz.
@@ -1075,4 +1075,202 @@ test('der Grund der Seite ist deckend, und die Farbe einer Notiz faerbt ihre Kar
   assert.match(String(val(notes, card, 'background', modern)), /^color-mix\(in srgb, #FFEB3B 16%, #FFFFFF\)$/i);
   assert.equal(val(notes, card, 'color', PHONE), token('--color-text-primary'), 'die Schrift rechnet nicht mit der Zettelfarbe');
   assert.match(card.getAttribute('style') ?? '', /--note-color:/, 'sie reist als Variable');
+});
+
+// ------------------------------------------------------------------
+// Leseansichten (components/detail-view/): Popover, Zeilen, Fuss
+// ------------------------------------------------------------------
+
+test('R18, R24: der Titel eines Lese-Popovers traegt die Rolle des Blatts, und die Karte nimmt den Fokus ohne Ring', () => {
+  for (const page of ['calendar', 'meals']) {
+    const { css, el: title } = first(page, '.detail-popover__title');
+    assert.equal(val(css, title, 'font-size', DESKTOP), token('--type-section-title'), page);
+    const card = first(page, '.detail-popover').el;
+    const focused = live(new Map([[card, new Set(['focus', 'focus-visible'])]]));
+    assert.equal(val(css, card, 'outline', DESKTOP, { state: focused }), 'none', `${page}: ein Ring um eine Karte verspraeche eine Bedienung`);
+  }
+});
+
+test('Loeschen steht am Anfang des Fusses, der Rest am Ende', () => {
+  // Dass die Seite logisch geschrieben ist (RTL): test-detail-view.js.
+  assert.deepEqual(offenders('.detail-view__footer .detail-view__action--start', 6, (el, read) => {
+    const end = read(el, 'margin-inline-end', DESKTOP);
+    return end !== 'auto' && String(end);
+  }), []);
+});
+
+test('R19: schmal stehen Label und Wert einer Textzeile des Inventars in einer Zeile, der Wert am Ende', () => {
+  const { css, el: row } = first('inventory', '.detail-view--inline-rows .detail-row--text:not(.detail-row--multiline)');
+  const read = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {Env} */ env) => val(css, /** @type {El} */ (row.querySelector(sel)), prop, env);
+  assert.equal(read('.detail-row__text', 'flex-flow', PHONE), 'row wrap', 'ein langer Wert bricht unter das Label');
+  assert.equal(read('.detail-row__value', 'text-align', PHONE), 'end');
+  assert.notEqual(read('.detail-row__text', 'flex-flow', DESKTOP), 'row wrap');
+});
+
+test('Aufgabe am Telefon: Bearbeiten ist im Fuss ein Stift ohne Wort, Erledigen behaelt seins', () => {
+  const css = appCss();
+  const foot = (/** @type {string} */ id) => elementOf(`<div class="modal-panel"><div class="detail-view__footer"><button class="btn task-detail__more"></button>
+    <button class="btn btn--secondary" id="detail-view-edit"><i></i><span class="btn__label">A</span></button>
+    <button class="btn btn--primary" id="task-detail-finish"><i></i><span class="btn__label">B</span></button></div></div>`, `#${id} .btn__label`);
+  assert.equal(val(css, foot('detail-view-edit'), 'position', PHONE), 'absolute');
+  assert.notEqual(val(css, foot('task-detail-finish'), 'position', PHONE), 'absolute');
+  assert.notEqual(val(css, foot('detail-view-edit'), 'position', DESKTOP), 'absolute');
+});
+
+test('#3947: several actions of a row stay one group at its end, beside the value or below it', () => {
+  const css = appCss();
+  const row = (/** @type {string} */ sel, /** @type {string} */ actions) => elementOf(`<div class="detail-view"><div class="detail-row"><i class="detail-row__icon"></i><div class="detail-row__text"></div>${actions}</div></div>`, sel);
+  const BUTTON = '<button class="btn btn--sm detail-row__action"></button>';
+  const GROUP = `<div class="detail-row__actions">${BUTTON}${BUTTON}</div>`;
+  const read = (/** @type {El} */ el, /** @type {string[]} */ props) => Object.fromEntries(props.map((prop) => [prop, val(css, el, prop, PHONE)]));
+  assert.deepEqual(read(row('.detail-row__actions', GROUP), ['display', 'flex-wrap', 'justify-content', 'margin-inline-start', 'max-width', 'min-width', 'flex-shrink']),
+    { display: 'flex', 'flex-wrap': 'wrap', 'justify-content': 'flex-end', 'margin-inline-start': 'auto', 'max-width': '100%', 'min-width': '0', 'flex-shrink': '0' });
+  assert.ok(len(val(css, row('.detail-row__actions', GROUP), 'gap', PHONE)) > 0);
+  assert.equal(val(css, row('.detail-row__action', BUTTON), 'margin-inline-start', PHONE), 'auto', 'one action alone finds the end itself');
+  for (const nth of ['first', 'last']) {
+    assert.deepEqual(read(row(`.detail-row__action:${nth}-child`, GROUP), ['margin-inline-start', 'margin-block-start']), { 'margin-inline-start': '0', 'margin-block-start': '0' }, `the ${nth} of the group`);
+  }
+  for (const actions of [BUTTON, GROUP]) {
+    assert.equal(val(css, row('.detail-row', actions), 'flex-wrap', PHONE), 'wrap');
+    assert.equal(val(css, row('.detail-row__text', actions), 'flex', PHONE), '1 1 8rem');
+  }
+});
+
+test('ohne Bewegung oeffnet und schliesst eine Leseansicht ohne Uebergang, sonst mit', () => {
+  const css = appCss();
+  const still = { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } };
+  for (const [cls, prop] of [['modal-panel modal-panel--resizing', 'transition'], ['detail-popover', 'animation'], ['detail-pane--enter', 'animation'], ['detail-popover detail-popover--closing', 'animation']]) {
+    const el = elementOf(`<div class="${cls}"></div>`, 'div');
+    assert.equal(val(css, el, prop, still), 'none', cls);
+    assert.notEqual(val(css, el, prop, DESKTOP) ?? 'none', 'none', cls);
+  }
+});
+
+// ------------------------------------------------------------------
+// Was verborgen ist, haelt seinen Platz oder nimmt keinen Zeiger
+// ------------------------------------------------------------------
+
+/** Ein Element unter dem Zeiger (oder mit dem Fokus darin), sein Weg nach oben mit. @param {El} el @param {string} name */
+const reached = (el, name) => {
+  const more = new Map();
+  for (let at = /** @type {any} */ (el); at; at = at.parentElement) more.set(at, new Set([name]));
+  return live(more);
+};
+
+test('was erst unter dem Zeiger oder mit dem Fokus erscheint, nimmt vorher keinen Klick', async () => {
+  /** @type {Set<string>} */
+  const wrong = new Set();
+  const done = new Set();
+  /** @type {Set<string>} */
+  const revealed = new Set();
+  /** @param {string} where @param {any} css @param {any} root @param {Env} env */
+  const ask = (where, css, root, env) => {
+    const rest = live();
+    for (const el of candidates(css, root, 'opacity', /^0$/)) {
+      const key = `${where} ${el.parentElement?.className} > ${el.className}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      if (val(css, el, 'opacity', env, { state: rest }) !== '0') continue;
+      const shows = ['hover', 'focus-within'].some((name) => val(css, el, 'opacity', env, { state: reached(el, name) }) === '1');
+      if (!shows) continue;
+      // Ein Wort der eingeklappten Seitenleiste ist Text, kein Ziel.
+      if (el.classList.contains('nav-item__label') || el.classList.contains('nav-section-label')) continue;
+      revealed.add(el.className);
+      if (val(css, el, 'pointer-events', env, { state: rest }) !== 'none' && val(css, el, 'visibility', env, { state: rest }) !== 'hidden') wrong.add(`${where}: ${nameOf(el)}`);
+    }
+  };
+  for (const m of MASTERS) ask(`${m.sheet} ${m.width}`, appCss(m.sheet), m.root, m.env);
+  assert.ok(done.size >= 40, `Reichweite: ${done.size} im Ruhezustand unsichtbare Elemente gefragt`);
+  // Die eingeklappte Seitenleiste zeichnet kein Abzug.
+  await withShell({ width: 1280 }, ({ doc, app }) => {
+    /** @type {any} */ (doc.documentElement).classList.add('sidebar-collapsed');
+    ask('eingeklappte Seitenleiste', appCss(), app, DESKTOP);
+  });
+  assert.ok(revealed.has('nav-sidebar__account-chevron'), `Reichweite: eingeblendet wird ${[...revealed]}`);
+  assert.deepEqual([...wrong], []);
+});
+
+test('der Griff der Einzelzeile bleibt unsichtbar stehen: die Bedienzone springt nicht (Re-Critique 2026-10-17, A2)', () => {
+  // `display: none` rueckte Menge, Avatare und Mehr-Knopf der Einzelzeile um die Griffbreite nach rechts (Einkauf 390: 276 -> 314).
+  const seen = new Set();
+  for (const { m, css, els } of drawing('.row-carrier > .swipe-row .list-row__drag', ({ page }) => /shopping|tasks/.test(page))) {
+    // Am Telefon steht der Griff erst beim Sortieren.
+    for (const page of m.root.querySelectorAll('.tasks-page, .shopping-page')) page.classList.add('is-sorting');
+    const state = live();
+    const shown = (/** @type {El} */ el) => val(css, el, 'display', m.env, { state }) !== 'none';
+    const alone = els.filter((el) => el.closest('.row-carrier')?.children.length === 1);
+    if (!els.some((el) => !alone.includes(el) && shown(el))) continue;
+    for (const el of alone) {
+      seen.add(`${m.page} ${m.width}`);
+      assert.deepEqual([shown(el), val(css, el, 'visibility', m.env, { state })], [true, 'hidden'], `${m.page}/${m.state}`);
+      const main = /** @type {El | null} */ (el.closest('.task-card__main'));
+      const columns = main && val(css, main, 'grid-template-columns', m.env, { state });
+      if (columns && m.width < 640) assert.match(columns, /1fr\) auto auto/, `${m.page}/${m.state}: die Spalte des Griffs fehlt`);
+    }
+  }
+  for (const where of ['shopping 1280', 'tasks 1280', 'tasks 375']) assert.ok(seen.has(where), `Reichweite: ${where} in ${[...seen]}`);
+});
+
+test('der Ruecksprung auf heute ist im laufenden Zeitraum unsichtbar und haelt seinen Platz (PR #1200)', () => {
+  const hits = drawing('.btn.is-current');
+  assert.ok(new Set(hits.map(({ m }) => m.page)).size >= 5, `Reichweite: ${pagesOf(hits)}`);
+  let measured = 0;
+  for (const { m, css, els } of hits) for (const el of els) {
+    assert.equal(val(css, el, 'visibility', m.env), 'hidden', m.page);
+    const display = val(css, el, 'display', m.env);
+    el.classList.remove('is-current');
+    const [elsewhere, position] = [val(css, el, 'display', m.env), val(css, el, 'position', m.env)];
+    el.classList.add('is-current');
+    // Am Telefon liegt er auf dem Wert selbst und nimmt keinen Platz ein.
+    if (position === 'absolute') continue;
+    measured += 1;
+    // Aus dem Fluss genommen liefe der Pfeil daneben mit jedem Wechsel unter dem Finger weg.
+    assert.equal(display, elsewhere, `${m.page} ${m.width}: im laufenden Zeitraum eine andere Box`);
+  }
+  assert.ok(measured >= 20, `Reichweite: ${measured} Knoepfe im Fluss`);
+});
+
+test('der Wochenkopf der Mahlzeiten kuerzt sein Datum und haelt „Heute" am Telefon auf Pfeilbreite, in einer Zeile (PR #1200)', () => {
+  const phone = at(PHONE, { width: 320 });
+  const label = first('meals', '.week-nav__label');
+  assert.deepEqual(['overflow', 'text-overflow', 'white-space'].map((p) => val(label.css, label.el, p, phone)), ['hidden', 'ellipsis', 'nowrap'], 'sonst malt der Text unter den Pfeil');
+  const today = first('meals', '.week-nav__today');
+  assert.equal(len(val(today.css, today.el, 'min-width', phone)), len(val(today.css, today.el, 'min-height', phone)), 'schmal ein Icon-Knopf, kein Wort in der Breite der Sprache');
+  assert.notEqual(val(today.css, today.el, 'flex-basis', phone), '100%');
+  const nav = first('meals', '.week-nav');
+  for (const env of [phone, WIDE]) assert.notEqual(val(nav.css, nav.el, 'flex-wrap', env), 'wrap', 'keine eigene Zeile fuer „Heute"');
+});
+
+test('die Symbolauswahl gibt ihre Hoehe an das Raster weiter: der Fuss bleibt im Bild', () => {
+  // Die Regel stand an einer Klasse, die kein Markup trug: das Raster wuchs, und Entfernen/Abbrechen lagen unter der Kante.
+  const { css, el: results } = first('components-waste', '.icon-picker__results');
+  const phone = { ...PHONE, viewportHeight: 568 };
+  const dialog = /** @type {El} */ (results.closest('dialog'));
+  assert.notEqual(val(css, dialog, 'max-height', phone) ?? 'none', 'none', 'Vorbedingung: der Dialog ist gedeckelt');
+  assert.notEqual(results.parentElement, dialog, 'Reichweite: zwischen Dialog und Raster steht der Wrapper');
+  for (let el = results.parentElement; el && el !== dialog; el = el.parentElement) {
+    assert.deepEqual(['display', 'flex-direction', 'min-height'].map((p) => val(css, el, p, phone)), ['flex', 'column', '0'], nameOf(el));
+    assert.notEqual(val(css, el, 'max-height', phone) ?? 'none', 'none', nameOf(el));
+  }
+  assert.equal(val(css, results, 'overflow-y', phone), 'auto');
+});
+
+test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und genau EIN Rahmen umschliesst das Konto', () => {
+  const lists = drawing('.settings-sync-accounts');
+  assert.ok(pagesOf(lists).length >= 5, `Reichweite: ${pagesOf(lists)}`);
+  for (const { m, css, els } of lists) for (const el of els) assert.equal(val(css, el, 'grid-template-columns', PHONE), 'minmax(0, 1fr)', m.page);
+  for (const { m, css, els } of drawing('.settings-status-summary__details li')) for (const el of els) assert.equal(val(css, el, 'overflow-wrap', PHONE), 'anywhere', m.page);
+  const accounts = drawing('.caldav-account-item');
+  assert.ok(accounts.length >= 3, `Reichweite: ${pagesOf(accounts)}`);
+  let inner = 0;
+  for (const { m, css, els } of accounts) for (const el of els) {
+    assert.equal(val(css, el, 'border-top-style', PHONE), 'solid', m.page);
+    // Aus der Tinte gemischt: --color-border ist im dunklen Theme dunkler als die Karte (1,06:1), ein Glas-Token auf Weiss unsichtbar.
+    assert.ok(String(val(css, el, 'border-top-color', PHONE)).includes(String(token('--color-text-primary'))), m.page);
+    for (const part of el.querySelectorAll('.settings-status-summary, .settings-disclosure')) {
+      inner += 1;
+      assert.ok(['0', '0px', 'none'].some((none) => [val(css, part, 'border-left-width', PHONE), val(css, part, 'border-left-style', PHONE)].includes(none)), `${m.page}: ${nameOf(part)} rahmt ein zweites Mal`);
+    }
+  }
+  assert.ok(inner >= 3, 'Reichweite: Statuszeile und Kalenderliste im Konto');
 });

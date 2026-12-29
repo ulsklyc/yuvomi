@@ -52,20 +52,48 @@ function pendingOccurrences(conn, from, to) {
     FROM meal_recurrence_exceptions
     WHERE template_id = ? AND date = ?
   `);
+  // The second half: the meal of this day may stand on another one. The exception
+  // of a move goes when the end of the series is drawn in front of it (#4101).
   const hasMeal = conn.prepare(`
     SELECT 1
-    FROM meals
-    WHERE recurrence_template_id = ? AND date = ?
+    WHERE EXISTS (SELECT 1 FROM meals WHERE recurrence_template_id = @series AND date = @day)
+       OR EXISTS (SELECT 1 FROM meals WHERE recurrence_template_id = @series AND recurrence_date = @day)
   `);
   const pending = [];
   for (const template of templates) {
     if (!VALID_WEEKDAYS.includes(template.weekday)) continue;
     for (const date of datesForTemplateInRange(template, from, to)) {
-      if (hasException.get(template.id, date) || hasMeal.get(template.id, date)) continue;
+      if (hasException.get(template.id, date) || hasMeal.get({ series: template.id, day: date })) continue;
       pending.push({ template, date });
     }
   }
   return pending;
 }
 
-export { addDays, mealWeekday, datesForTemplateInRange, pendingOccurrences };
+/**
+ * The stored part of a series behind its new end goes: the meals after it and the
+ * skipped days. A meal moved there from a week in front of the end goes for good:
+ * its week stays skipped. A meal that stays may stand for a week behind the end (#4101).
+ * On a day of the series that no other meal stands for it takes that day over:
+ * otherwise a longer series would leave the week it stood for empty. Anywhere
+ * else it keeps its week and is not planned twice. Runs in the caller's transaction.
+ * @param {import('../authorize/index.ts').Database} conn
+ * @param {number} templateId
+ * @param {string} end
+ */
+function cutSeriesAfter(conn, templateId, end) {
+  conn.prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date > ?').run(templateId, end);
+  conn.prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date > ?').run(templateId, end);
+  conn.prepare(`
+    UPDATE meals SET recurrence_date = date
+    WHERE recurrence_template_id = ? AND recurrence_date > ?
+      AND date >= (SELECT start_date FROM meal_recurrence_templates t WHERE t.id = meals.recurrence_template_id)
+      AND (julianday(recurrence_date) - julianday(date)) % 7 = 0
+      AND NOT EXISTS (
+        SELECT 1 FROM meals other
+        WHERE other.recurrence_template_id = meals.recurrence_template_id AND other.recurrence_date = meals.date
+      )
+  `).run(templateId, end);
+}
+
+export { addDays, cutSeriesAfter, mealWeekday, datesForTemplateInRange, pendingOccurrences };
