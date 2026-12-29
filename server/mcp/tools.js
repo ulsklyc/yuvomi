@@ -9,6 +9,8 @@
  *      Standardpunkte, die eigenen Kategorien des Haushalts, der Listenstand
  *      und der Sofort-Sync entstehen dort, und eine zweite Fassung davon wich
  *      von der App ab, sobald eine von beiden sich bewegte.
+ *      Die Werkzeuge fuer alltaegliche Aenderungen (#4173) stehen in
+ *      everyday-tools.ts, auch ihre lesenden gehen durch die Route.
  *   2. EINE generische OpenAPI-Brücke (`list_api_operations`, `get_api_operation`,
  *      `read_api_operation`, `call_api_operation`), die jede dokumentierte
  *      REST-Operation erreichbar macht - ein Mechanismus statt hunderter
@@ -44,6 +46,7 @@ import { loadTagsFor, normalizeTags, tagKey } from '../utils/task-tags.js';
 import { TASK_PRIORITIES } from '../services/task-fields.js';
 import { readBindAddress, selfCallHost } from '../utils/bind-address.js';
 import { createLogger } from '../logger.js';
+import { createEverydayTools } from './everyday-tools.ts';
 
 const log = createLogger('MCP');
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
@@ -359,6 +362,13 @@ function listUpcomingEvents(db, actorId, args) {
     end_datetime: event.end_datetime,
     all_day: event.all_day,
     location: event.location,
+    // The marker of a series (#4173), with what the occurrence route needs. A
+    // moved occurrence carries its own `series_id` and `recurrence_id` below.
+    ...(event.is_occurrence_override || event.recurrence_rule ? {
+      is_recurring: true,
+      series_id: event.id,
+      recurrence_id: event.recurrence_identity,
+    } : {}),
     ...(event.is_occurrence_override ? {
       series_id: event.series_id,
       recurrence_id: event.recurrence_id,
@@ -888,7 +898,7 @@ async function internalApiRequest(ctx, method, path, {
 // aus server/authorize/ (`actorFromRequest`), die Handler lesen `actor.userId`.
 // --------------------------------------------------------
 
-// One wording for all three write tools (#2616): the same promise, so a client
+// One wording for every creating tool (#2616): the same promise, so a client
 // that learned it on one tool can use it on the next.
 const IDEMPOTENCY_KEY_SCHEMA = {
   type: 'string',
@@ -992,7 +1002,7 @@ const CORE_TOOLS = [
     name: 'list_upcoming_events',
     title: 'List upcoming events',
     annotations: READS,
-    description: 'List upcoming calendar events from today onward.',
+    description: 'List upcoming calendar events from today onward. An event with is_recurring true is one occurrence of a series: every occurrence has its own recurrence_id, and series_id is shared by all of them. An event without is_recurring stands alone. Pass id and recurrence_id on to update_event to change just that occurrence. A synced series may refuse that: then tell the user, and never change the whole series instead.',
     scope: { module: 'calendar', access: 'read' },
     inputSchema: {
       type: 'object',
@@ -1164,7 +1174,14 @@ const CALL_API_ARGUMENTS = new Set(Object.keys(
   OPENAPI_TOOLS.find((tool) => tool.name === 'call_api_operation').inputSchema.properties,
 ));
 
-const ALL_TOOLS = [...CORE_TOOLS, ...OPENAPI_TOOLS];
+// The tools for everyday changes (#4173) live in their own file and get what
+// they share with this one handed in: an import back would be a cycle.
+const EVERYDAY_TOOLS = createEverydayTools({
+  internalApiRequest, ToolError, pickFields, passedFields, asText, idempotencyHeader,
+  IDEMPOTENCY_KEY_SCHEMA, READS, ADDS, TASK_FIELDS, ITEM_FIELDS, EVENT_FIELDS,
+});
+
+const ALL_TOOLS = [...CORE_TOOLS, ...EVERYDAY_TOOLS, ...OPENAPI_TOOLS];
 
 /**
  * What a client sees of a registry entry - the one place that decides it.
