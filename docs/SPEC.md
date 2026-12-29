@@ -5216,6 +5216,35 @@ It fits all supported widget sizes and is a web/PWA widget, not a native OS widg
 | visibility | TEXT | `private` \| `family`, default `private` |
 | created_at / updated_at | TEXT | ISO 8601, default now (updated_at via trigger) |
 
+**`health_changes`** - the order in which vitals and activities were written and removed (migration
+v332, #1002), read by the change feed of `GET /health/vitals` and `GET /health/activities`
+(`updated_since`, `cursor`). Written by triggers only, so bulk changes and cascades are covered too.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| seq | INTEGER | PRIMARY KEY AUTOINCREMENT - the position a cursor names |
+| kind | TEXT | NOT NULL, CHECK IN ('vital', 'activity') |
+| row_id | INTEGER | NOT NULL - the vital or activity; no FK, the entry outlives the row |
+| removed | INTEGER | NOT NULL, default 0 - 1 for a row that was deleted or taken out of sharing |
+| user_id | INTEGER | nullable - only on a removal: whose row it was; no FK |
+| visibility | TEXT | nullable - only on a removal: the visibility the row had |
+| changed_at | TEXT | NOT NULL, ISO 8601, default now |
+
+An existing row has one entry with `removed` = 0, renewed on every change. A removal holds no health
+values. Removals are kept 90 days (`FEED_RETENTION_DAYS`) and dropped at the next deletion of a vital
+or activity or the next feed request after that, not by a timer. Until then the id of a deleted
+account stays in `user_id`, so that everyone who could read its rows learns that they are gone.
+Account ids are never given out twice (`users.id` is AUTOINCREMENT), so no later account matches it.
+
+**`health_feed_state`** - one row (`id` = 1) for the change feed, written on first use.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY, CHECK (id = 1) |
+| epoch | TEXT | NOT NULL - new after every restored backup, which makes older cursors answer 410 |
+| secret | TEXT | NOT NULL - the key that seals the cursors; it opens nothing without a session or token |
+| restored_at | TEXT | nullable, ISO 8601 - the last restore |
+
 **`health_care_grants`** — who may record for whom (#584). Directed and explicit; never derived from
 `family_role`, so an upgrade grants nobody anything until an admin says so.
 
