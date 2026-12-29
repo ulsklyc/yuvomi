@@ -336,11 +336,13 @@ export async function switchList(listId: number, container: HTMLElement) {
   }
   renderListContent(container);
   shopHooks.wireListContentEvents!(container);
-  // Erst die Zeilen, dann ein unbekannter Laden: eine Nebenanfrage haelt den Zettel nicht auf.
-  if (await loadUnknownStores() && container.isConnected
-    && state.activeListId === listId && shopState._itemsListId === listId) {
-    shopHooks.updateItemsList!(container);
-  }
+  // Erst die Zeilen, dann ein unbekannter Laden - und ohne darauf zu warten: das
+  // Loeschen einer Liste merkt sein DELETE erst nach diesem Wechsel vor.
+  loadUnknownStores().then((fresh) => {
+    if (fresh && container.isConnected && state.activeListId === listId && shopState._itemsListId === listId) {
+      shopHooks.updateItemsList!(container);
+    }
+  }).catch((err) => console.warn('[Shopping] Laeden nachladen fehlgeschlagen:', err));
 }
 /**
  * Die Daten des Seitenaufbaus: Kategorien, Laeden samt Waehrung und Listen

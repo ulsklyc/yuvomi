@@ -1409,6 +1409,27 @@ test('Listenwechsel (#2825): die Zeilen warten nicht auf die Laeden, und eine ge
   });
 });
 
+test('Liste loeschen (#2825): das Rueckgaengig wartet nicht auf die Laeden der Nachbarliste', async () => {
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => { await hold; return { data: [{ id: 10, name: 'Bäcker' }] }; } },
+  }, async (page) => {
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.tap('[data-action="delete-list"]');
+      await until(() => rowIds(page.container).includes(8), 'die Nachbarliste steht');
+      await until(() => page.undos.length === 1, 'das Loeschen ist vorgemerkt, bevor die Laeden antworten');
+    } finally {
+      release();
+    }
+  });
+});
+
 test('Listenwechsel: ein ueberholter Wechsel nimmt dem juengeren die Fehlerkarte nicht weg', async () => {
   /** @type {() => void} */
   let release = () => {};
