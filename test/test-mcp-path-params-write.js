@@ -247,7 +247,7 @@ test('call_api_operation: no dot segment inside a value, also where a proxy deco
   // MCP_INTERNAL_BASE_URL or BASE_URL may be a reverse proxy that decodes %2F and resolves "..".
   const calls = installFetchMock(() => jsonResponse({ ok: true }));
   try {
-    for (const tag of ['../x', 'x/..', 'a/../b', './x', 'a/.', '/..', '..\\x', 'a\\..\\b', '%2e%2e', '%2E', '.%2e', '%2e%2e%2fx', '..%2Fx', 'a%5c..', 'a%5C%2e%2E%5Cb', ['a/../b']]) {
+    for (const tag of ['../x', 'x/..', 'a/../b', './x', 'a/.', '/..', '..\\x', 'a\\..\\b', '%2e%2e', '%2E', '.%2e', '%2e%2e%2fx', '..%2Fx', 'a%5c..', 'a%5C%2e%2E%5Cb', ['a/../b'], '/', '//']) {
       const res = await toolCallWithHeaders('call_api_operation', { method: 'DELETE', path: '/api/v1/tasks/tags/{tag}', path_params: { tag } }, {});
       assert.deepEqual(calls.map((c) => c.url), [], `${JSON.stringify(tag)} must not reach the API`);
       assert.match(res.result.content[0].text, /leads to a different route/, JSON.stringify(tag));

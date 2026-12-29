@@ -601,7 +601,8 @@ function renderPath(operation, pathParams = {}) {
     const value = String(pathParams[name] ?? '');
     if (!value) throw new ToolError(`Missing path parameter: ${name}`);
     if (!value.isWellFormed()) throw new ToolError(`Path parameter ${name} is not valid text.`);
-    if (hasDotSegment(value)) throw new ToolError(`A path parameter of ${path} leads to a different route.`);
+    // Slashes alone are an empty segment to a proxy that decodes and merges them.
+    if (hasDotSegment(value) || /^\/+$/.test(value)) throw new ToolError(`A path parameter of ${path} leads to a different route.`);
     return encodeURIComponent(value);
   });
   if (hitsNeighbour(operation, rendered)) {

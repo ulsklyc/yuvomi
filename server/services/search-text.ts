@@ -77,7 +77,7 @@ export function narrowByWords(columns: string | readonly string[], words: readon
 
 /** How many different words of a query are searched. The search runs on the only
  *  thread and every word costs a pass over the index per result type. */
-export const QUERY_WORD_CAP = 32;
+const QUERY_WORD_CAP = 32;
 
 /**
  * Die Woerter der Eingabe, wie buildMatchQuery sie sieht - ohne Satzzeichen.

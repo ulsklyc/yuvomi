@@ -47,7 +47,10 @@ function connectedAccountFilter(req: Caller): ((payload: unknown) => unknown) | 
 
   const visit = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(visit);
-    if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    if (!value || typeof value !== 'object') return value;
+    // A Date or a Buffer is no row. A row may come without a prototype (Object.groupBy).
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== null && proto !== Object.prototype) return value;
     const row = value as Row;
     const keeps = writable.has(moduleOfRow(row) ?? '');
     const out: Row = {};

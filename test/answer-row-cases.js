@@ -82,8 +82,12 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
 
   test('answer rows: seeds one task, event and shopping item with the fields of a connected account', async () => {
     const day = new Date().toLocaleDateString('sv-SE');
+    // Tomorrow, so /calendar/upcoming still lists it when the suite runs late in the evening.
+    const next = new Date(`${day}T12:00:00`);
+    next.setDate(next.getDate() + 1);
+    const eventDay = next.toLocaleDateString('sv-SE');
     const task = await admin('POST', '/tasks', { title: 'Rowcheck', due_date: day });
-    const event = await admin('POST', '/calendar', { title: 'Rowcheck', start_datetime: `${day}T23:30:00`, end_datetime: `${day}T23:45:00` });
+    const event = await admin('POST', '/calendar', { title: 'Rowcheck', start_datetime: `${eventDay}T12:00:00`, end_datetime: `${eventDay}T12:30:00` });
     const list = await admin('POST', '/shopping', { name: 'Rowcheck' });
     const item = await admin('POST', `/shopping/${list.body.data.id}/items`, { name: 'Milch' });
     for (const res of [task, event, list, item]) assert.equal(res.status, 201, JSON.stringify(res.body));
@@ -94,7 +98,7 @@ export function registerAnswerRowCases({ base, db, admin, display, signIn }) {
     ids = { task: rows.tasks, event: rows.calendar_events };
     paths = {
       tasks: '/tasks', task: `/tasks/${ids.task}`,
-      events: `/calendar?from=${day}&to=${day}`, upcoming: '/calendar/upcoming', search: '/calendar/search?q=Rowcheck', event: `/calendar/${ids.event}`,
+      events: `/calendar?from=${eventDay}&to=${eventDay}`, upcoming: '/calendar/upcoming', search: '/calendar/search?q=Rowcheck', event: `/calendar/${ids.event}`,
       dashboard: '/dashboard', 'household dashboard': '/dashboard?audience=household',
       items: `/shopping/${list.body.data.id}/items`,
     };
