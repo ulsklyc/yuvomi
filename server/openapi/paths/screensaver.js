@@ -43,7 +43,9 @@ export function screensaverPaths() {
         summary: 'List screensaver photos',
         tag: 'Screensaver',
         description: 'The asset ids of the configured album. Readable by every member: the wall '
-          + 'display shows them, and it does not run as an administrator.',
+          + 'display shows them, and it does not run as an administrator. `takenOn` is the day at the '
+          + 'place of the photo (`YYYY-MM-DD`), or null when Immich gives no local time; '
+          + '`takenAt` is then UTC, otherwise the local clock time.',
       }),
     },
     '/api/v1/screensaver/photos/{id}': {
