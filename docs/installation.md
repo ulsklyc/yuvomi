@@ -94,6 +94,7 @@ Complete setup instructions for Yuvomi - from Docker installation to your first 
 - [Step-by-Step Installation](#step-by-step-installation)
 - [Environment Variables](#environment-variables)
 - [HTTPS / Reverse Proxy (Nginx)](#https--reverse-proxy-nginx)
+- [Connect AI Apps](#connect-ai-apps)
 - [Podman & systemd Autostart (rootless)](#podman--systemd-autostart-rootless)
 - [Updates](#updates)
 - [Backup & Restore](#backup--restore)
@@ -640,7 +641,7 @@ All configuration happens in the `.env` file. The container reads these values o
 | `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more. "Forgot password" accepts 10 requests per name or address in 15 minutes, or two times this value where that is more | `5` | No |
 | `PASSKEYS_ENABLED` | `false` hides and disables passkeys. They also need an HTTPS origin in `BASE_URL` (`http://localhost` works for development); see [Passkeys](passkeys.md). | `true` | No |
 | `ENABLE_API_DOCS` | In production the `/docs` page returns `404` unless this is `true`; set to `true` to show it to signed-in admins. The OpenAPI document at `/api/v1/openapi.json` and `/openapi.json` stays available to signed-in admins either way. | `false` (`/docs` hidden) | No |
-| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its tools call the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
+| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its tools call the REST API back over loopback. Only needed when neither default reaches the app. For a [connected AI app](#connect-ai-apps) the step over `BASE_URL` is left out. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
 
 Generate a secure `SESSION_SECRET`:
 
@@ -800,7 +801,7 @@ makes exactly that field read-only in the settings UI; empty values fall back to
 | `EMAIL_SMTP_PASS` | SMTP auth password. | - | No |
 | `EMAIL_FROM_ADDRESS` | Sender email address. | - | No |
 | `EMAIL_FROM_NAME` | Sender display name. | `Yuvomi` | No |
-| `BASE_URL` | Absolute origin used to build password-reset links, invitation links in emails, and calendar export-feed URLs, e.g. `https://yuvomi.example.com`. **Required for password-reset and invitation emails to be sent** — the request `Host` header is never trusted as a fallback, to prevent reset-link poisoning. The invite link shown in the admin UI works without it (it is built from the browser's origin); the export feed falls back to the request's protocol/host when unset. | - | No* |
+| `BASE_URL` | Absolute origin used to build password-reset links, invitation links in emails, and calendar export-feed URLs, e.g. `https://yuvomi.example.com`. **Required for password-reset and invitation emails to be sent** - the request `Host` header is never trusted as a fallback, to prevent reset-link poisoning. The invite link shown in the admin UI works without it (it is built from the browser's origin); the export feed falls back to the request's protocol/host when unset. [AI apps](#connect-ai-apps) can only connect if it is a public `https://` address without a path. | - | No* |
 
 \* Not required to start Yuvomi. Without it (or without SMTP configured) the self-service reset
 cannot deliver a mail, so the login page hides the "Forgot password" link entirely rather than
@@ -1430,6 +1431,239 @@ has an example Compose deployment with automatic Let's Encrypt certificates. Lik
 
 ---
 
+## Connect AI Apps
+
+An AI app such as Claude or ChatGPT can read and change entries in Yuvomi when you ask it to: "What is on this week?", "Put milk on the shopping list". There are two ways in, and both use the same address, `<BASE_URL>/mcp`:
+
+| | Connection with consent (OAuth) | API token |
+|---|---|---|
+| Who sets it up | Each person for themselves, on a consent page of Yuvomi | An administrator, under **Settings → Household → API access** |
+| Needs | A public `https://` address and the household switch | Only that the app reaches Yuvomi |
+| The app reaches | At most tasks, shopping, the calendar with birthdays, and meals with recipes | The modules the token is limited to; a token without a limit reaches everything its account may do |
+| Fits | Claude, ChatGPT and other apps that sign in through the browser | Programs on your own network, and apps that only take a fixed key |
+
+Without a public address, use a token. For ChatGPT, use the connection: it [cannot send a key of your own](https://developers.openai.com/apps-sdk/build/auth). The rest of this section is about the connection; tokens are covered under [API token instead](#api-token-instead).
+
+What an app reads goes to its provider. Read [section 2.9 of the privacy notes](PRIVACY-FOR-SELFHOSTERS.md#29-mcp-endpoint-ki-agent-zugriff) (in German) before you switch it on.
+
+### Before You Start
+
+1. **A public `https://` address.** claude.ai and ChatGPT call Yuvomi from their provider's servers, not from your device, so an address that only works at home is not enough. Claude Code runs on your own computer, but the sign-in still needs `https`.
+2. **`BASE_URL` is exactly that address**, with `https://` and without a path: `https://planner.example.com` works, `https://example.com/yuvomi` and `http://` do not. Restart the container after a change.
+3. **Your reverse proxy passes three paths on unchanged**, see [Reverse Proxy for AI Apps](#reverse-proxy-for-ai-apps).
+4. **An administrator turns on Allow AI apps** under **Settings → Household → API access → AI apps**. It is off by default, and while it is off the sign-in addresses answer `404`. If `BASE_URL` does not fit, the reason stands there.
+5. **An administrator allows each member** under **Settings → Household → Roles & permissions** with **Connect AI apps**. It is off for members at first; administrators may always connect. A child needs the permission on the child's own entry, the one of the role does not count. Guests, wall displays and accounts of the household help cannot connect an app.
+
+Many providers set a minimum age of their own; it stands with each app below.
+
+### Connect and Agree
+
+The address to enter in the app is shown, with a copy button, under **Settings → Account → AI apps**. That page appears once AI apps work in your household. The address is your `BASE_URL` with `/mcp` at the end:
+
+```text
+https://planner.example.com/mcp
+```
+
+The app then opens Yuvomi in your browser. After you sign in, the consent page names the app, and you choose for each area whether it may read, or read and change. The app acts as you, but never as an administrator, and never reaches more than your own account does. It also sees entries of other people that you can see. You have 30 minutes to answer.
+
+There is no tool that deletes something. The app can add and change entries, tick off tasks and shopping items, and empty fields. Clearing the due date of a task also removes the reminders of that task, including those of other members.
+
+### Claude (Web, Desktop and Mobile)
+
+> **Status:** Not tried against a real instance yet. The steps come from Anthropic's documentation.
+
+1. In Claude, open the [connectors](https://claude.ai/customize/connectors) and choose **Add → Add custom connector**. On a Team or Enterprise plan an owner adds it for the organization first.
+2. Enter the address ending in `/mcp`. If you are asked how to sign in, keep OAuth and **Claude's OAuth client (CIMD)**.
+3. Choose **Connect** and agree in Yuvomi.
+
+Claude always connects from Anthropic's servers, also from the desktop app. It needs port 443 and [a public IPv4 address](https://claude.com/docs/connectors/building/troubleshooting#hostname-resolves-to-a-private-ip). Which plans can add connectors, and how many, is in [Anthropic's guide](https://claude.com/docs/connectors/custom/add-unlisted). Anthropic [requires an age of 18](https://www.anthropic.com/legal/consumer-terms).
+
+Try: "What is on our calendar this week, and which tasks are due?" Claude lists both, and nothing changes in Yuvomi.
+
+### Claude Code
+
+> **Status:** Tried with Claude Code 2.1.358 on macOS against a local instance: signing in, renewing the access, switching off and on, signing out. A question to Claude that uses the tools, and a public instance, have not been tried yet.
+
+Add the address:
+
+```bash
+claude mcp add --transport http yuvomi https://planner.example.com/mcp
+```
+
+Then sign in; the consent page opens in your browser:
+
+```bash
+claude mcp login yuvomi
+```
+
+`claude mcp list` then shows `yuvomi` as connected. The consent page says that the answer goes to this device, because Claude Code waits for it on your computer. Agree only if you started the sign-in yourself. To end it, run `claude mcp logout yuvomi`; that ends the connection in Yuvomi as well. More in [Anthropic's documentation](https://code.claude.com/docs/en/mcp).
+
+Try: "Add milk and 500 g of flour to the shopping list." Two items appear in the first list, or in the one you name.
+
+### ChatGPT
+
+> **Status:** Not tried against a real instance yet. The steps come from OpenAI's documentation.
+
+1. Open ChatGPT in the browser and go to **Plugins**.
+2. Choose the plus button, then **Add custom MCP server**.
+3. Enter a name and the address ending in `/mcp`, and choose **OAuth**. For the client registration choose **CIMD**; Yuvomi does not offer dynamic registration (DCR).
+4. Confirm the warning, create the plugin and agree in Yuvomi.
+
+Which plans can do this, and who in a workspace may, is in [OpenAI's help article](https://help.openai.com/en/articles/12584461); the steps are in [its developer guide](https://developers.openai.com/api/docs/guides/developer-mode). OpenAI's terms for Europe [require an age of 13, or the higher one your country sets](https://openai.com/policies/eu-terms-of-use/).
+
+Try: "Plan lasagne for dinner on Thursday and add a task to buy mozzarella by Wednesday." The meal appears in the meal plan and the task in the task list. By default ChatGPT asks before it changes something.
+
+### Gemini
+
+> **Status:** Not tried, and not known to work.
+
+Google documents that Gemini [needs a registration address](https://developers.google.com/connected-apps/mcp/oauth) in the server's description for automatic registration. Yuvomi does not have one. The way left is a client ID and secret entered by hand:
+
+1. An administrator registers the app under **Settings → Household → API access → AI apps**, with the redirect address that Google names for it. Yuvomi compares this address character by character, and the pages we read do not say which one a custom app of the Gemini app uses.
+2. In Gemini, add a custom app with the address ending in `/mcp` and enter the client ID and the secret under the advanced settings.
+
+Google's [help page](https://support.google.com/gemini/answer/17209137?hl=en&co=GENIE.Platform%3DDesktop) names the conditions, among them an age of 18, a personal Google account and being in the US.
+
+### Other Apps
+
+> **Status:** No other app has been tried yet.
+
+An app fits if it speaks MCP over HTTP and signs in with OAuth and PKCE (S256). There are two ways it can identify itself:
+
+- **By the address of a description of its own** (a Client ID Metadata Document). Nothing to set up: enter the address ending in `/mcp`.
+- **With a client ID.** An administrator registers the app under **Settings → Household → API access → AI apps**: a name, its redirect addresses, and whether and how it sends a client secret. A redirect address is `https://`, or `http://` to the same computer (`localhost`). The secret is shown once.
+
+An app that can only register itself (DCR) does not work with a connection. If it accepts a fixed key, use a token.
+
+Try: "Move the dentist appointment to Friday at 3 pm." The app looks for the appointment and changes its time. For a series it has to say whether it means one date or all of them.
+
+### API Token Instead
+
+An administrator creates the token under **Settings → Household → API access**. Limit it to the modules the app needs: without a limit, the tools reach nearly the whole API with the rights of that account. The app sends it with every request:
+
+```text
+Authorization: Bearer <token>
+```
+
+For Claude Code on your own network, for example:
+
+```bash
+claude mcp add --transport http yuvomi http://192.168.1.20:3000/mcp --header "Authorization: Bearer <token>"
+```
+
+Over plain `http` everybody on the same network can read the token; prefer `https`. Claude on the web can [send a key as well](https://claude.com/docs/connectors/custom/add-unlisted#authenticate-with-request-headers), but still needs the public address. Neither the household switch nor **Connect AI apps** applies to tokens; an administrator revokes them on the same page.
+
+### Reverse Proxy for AI Apps
+
+Three paths have to reach Yuvomi as they are, with every header and without another sign-in:
+
+| Path | For |
+|---|---|
+| `/mcp` | The calls of the app |
+| `/oauth/` | The sign-in of the app |
+| `/.well-known/` | How the app finds the sign-in |
+
+A proxy that hands the whole host to Yuvomi already does this. That is how these are set up:
+
+- **Nginx:** [`nginx.conf.example`](../nginx.conf.example) has one `location /` for everything and passes the `Authorization` header on. If you have a `location` of your own for `/.well-known/`, for example for certificates, narrow it to `/.well-known/acme-challenge/`.
+- **Nginx Proxy Manager:** one proxy host for the whole address is enough. Its certificate rule only covers `/.well-known/acme-challenge/`. Do not put an **Access List** with user names on this host: it uses the same `Authorization` header as the app and removes it unless **Pass Auth to Upstream** is on. A custom location inherits the list, so it is no way around it.
+- **Caddy:** the two lines [above](#alternative-caddy) and [`deploy/caddy/`](../deploy/caddy/README.md) pass everything on.
+- **Traefik:** one router with a rule for the host only, without a path. Leave the `basicAuth` and `forwardAuth` middlewares off for the three paths, with a second router for them.
+
+- **YunoHost:** keep the app open to visitors, as the package suggests; otherwise the portal takes the app's calls. YunoHost removes `Authorization: Basic`, so register an app by hand with the secret **In the request (client_secret_post)**, not in the header.
+- **Home Assistant app:** it has no `https` of its own and needs a proxy in front like any other installation. Set its options **Public URL** and **Behind an HTTPS reverse proxy**.
+
+Tried from the first look-up to a tool call, with a test program: `nginx.conf.example`, Caddy, and the nginx template of the YunoHost package with a rebuilt sign-in rule, not on a real YunoHost. For Nginx Proxy Manager and Traefik we only read their templates and documentation.
+
+**What usually stops the app:**
+
+- **A second sign-in in front** (Authelia, Authentik, Cloudflare Access, basic auth). The app cannot fill in that page. Take the three paths out of it, and nothing else.
+- **A removed or changed `Authorization` header.** The app sends its token in it to `/mcp`, and some apps their client secret to `/oauth/token`.
+- **Bot protection.** The calls come from servers, not from a browser, and may be taken for a bot. Cloudflare's Bot Fight Mode [cannot be skipped by a rule](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) and has to be off for the domain. For a firewall, Anthropic publishes [its addresses](https://platform.claude.com/docs/en/api/ip-addresses).
+- **A redirect** to another host name, such as from `example.com` to `www.example.com`. Enter the final address, and use it in `BASE_URL`.
+
+In Authelia, [the first rule that fits wins](https://www.authelia.com/configuration/security/access-control/), so this one belongs above the rule for the same host:
+
+```yaml
+access_control:
+  rules:
+    - domain: planner.example.com
+      policy: bypass
+      resources:
+        - '^/mcp([/?].*)?$'
+        - '^/oauth([/?].*)?$'
+        - '^/\.well-known([/?].*)?$'
+```
+
+For Cloudflare Access, add [a public path](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/) for each of the three.
+
+**What still protects these paths:** anybody on the internet can then reach them without your first sign-in. `/mcp` answers only to a valid token or a signed-in session; every API token works there too, so one without a module limit is worth as much as the account behind it. `/oauth/` hands out access only after a signed-in person agreed on the consent page, which stays behind your extra sign-in. `/.well-known/` tells everybody that this is a Yuvomi with AI apps switched on, and nothing about the household. Yuvomi limits the requests per sender: 300 a minute for `/mcp`, 120 for the other two. For that, `TRUST_PROXY` has to be right; otherwise everybody shares one limit.
+
+To check from outside your network, this has to answer `200` with your address in it:
+
+```bash
+curl -i https://planner.example.com/.well-known/oauth-protected-resource/mcp
+```
+
+And this has to answer `401` with a `WWW-Authenticate` header that names the address above:
+
+```bash
+curl -i -X POST https://planner.example.com/mcp -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+```
+
+### Outgoing Proxy
+
+Only for servers that reach the internet through a proxy (`NODE_USE_ENV_PROXY=1` with `HTTP_PROXY` or `HTTPS_PROXY`):
+
+- Yuvomi calls itself when an app uses a tool. That call must not go to the proxy, so name the address it listens on in `NO_PROXY`. With `MCP_INTERNAL_BASE_URL`, name the host from there instead.
+
+  ```bash
+  NO_PROXY=127.0.0.1
+  ```
+
+- An app that describes itself is always looked up directly, never through the proxy, because the address comes from outside. If your server has no direct way out, that lookup fails. An administrator can register the app by hand instead, if it accepts a client ID.
+
+`MCP_INTERNAL_BASE_URL` is rarely needed. For a connected AI app, Yuvomi never calls itself by way of `BASE_URL`, only at the address it listens on or at this one.
+
+### Pause and End a Connection
+
+| What you do | What happens |
+|---|---|
+| **Disconnect** under **Settings → Account → AI apps** | This connection ends at once. Administrators can end those of others too. |
+| Turn off **Allow AI apps** | Every connection pauses with its next call. Turned on again, the same connections work again. Disconnecting works in between as well. |
+| **Disconnect all AI apps** under **API access → AI apps** | Every connection ends. Apps registered by hand stay registered. |
+| Take **Connect AI apps** away from a person | Their connections stop with the next call, but are not ended. If the permission comes back, the app may have to sign in again. |
+| Revoke an app registered by hand | All connections of this app end. |
+| Change or reset the password, turn on two-factor authentication, remove a passkey, unlink SSO, or "Sign out on other devices" | All connections of this person end. |
+| Deactivate or remove the account | All connections of this person end and do not come back. |
+| Restore a backup in the settings or with `scripts/restore-backup.js` | All connections end, and all apps registered by hand are revoked. |
+
+**After a restore with the Docker Compose command** under [Restore](#restore), do this yourself: that command copies the file into place, so connections and registered apps are as open as they were in the backup. Use **Disconnect all AI apps** and revoke the registered apps you no longer want; the list of these apps only appears while **Allow AI apps** is on.
+
+A connection also ends on its own: one year after you agreed, or after 90 days without use. What was ended does not come back; connect the app again. If you remove Yuvomi only in the AI app, look in Yuvomi whether the connection is gone too.
+
+Everybody in the household sees which person has connected which app, but not what it may do.
+
+### If It Does Not Work
+
+| What you see | Reason and remedy |
+|---|---|
+| The app says it cannot reach the server or finds no sign-in | Run the two checks [above](#reverse-proxy-for-ai-apps). `404` on the first one: the switch is off or `BASE_URL` does not fit; an administrator finds the reason under **Settings → Household → API access → AI apps**. A sign-in page, a `403` or a redirect: something in front of Yuvomi. |
+| "Your account may not connect AI apps" | An administrator has to allow **Connect AI apps** for this person, for a child on the child's own entry. |
+| "Nothing you can share" | The account has no access to any of the areas the app asks for. |
+| "This request no longer exists" | It is older than 30 minutes, was answered already, or was started in another browser. Start again in the app. |
+| "The app cannot be reached" | Yuvomi could not load the app's description from its provider. Wait half a minute and start again. If it stays like that, check whether your server gets out to the internet directly. |
+| "This app is not registered here" | The client ID is wrong, or the app was revoked, for example by a restore. Register it again. |
+| "The app's request is faulty" | For an app registered by hand, compare the redirect address first. |
+| It worked, and now the app asks to sign in again | The connection ended or is paused, see the table above. |
+| The app is connected, but a tool fails with "Could not reach the Yuvomi API from the server itself" | Yuvomi cannot call itself. Look at [Outgoing Proxy](#outgoing-proxy); the server log has a line `Loopback to the own API failed` with the address it tried. |
+| The app gets `429` | More than 120 calls a minute in one connection. Wait a minute. |
+| Claude Code stops after you agreed: "Existing OAuth client information is required when exchanging an authorization code" | Claude Code could not write to its store for sign-in data, on macOS because no keychain was available. This is not a fault in Yuvomi. Make the keychain available and sign in again. |
+
+The server log names only the kind of an error in the sign-in, never an address or a token.
+
+---
+
 ## Podman & systemd Autostart (rootless)
 
 On RHEL-based systems you can run Yuvomi as a rootless systemd service via Podman
@@ -1573,6 +1807,8 @@ docker compose up -d "$SERVICE"
 If your Compose service is renamed, set `SERVICE` to that name, for example `SERVICE=familyplanner`.
 
 The command first checks the backup the same way a restore from the settings page does (it has to open with this installation's `DB_ENCRYPTION_KEY`, every page is checked, and a backup from a newer Yuvomi is refused) and stops before changing anything if the check fails. If you are switching `DB_ENCRYPTION_KEY` to the key of the installation that wrote the backup, change it in `.env` before running the command, so the check opens the backup with it. The command then copies the backup next to the database and only then moves it over the database file in one step; Yuvomi removes a leftover copy on its next start. `docker compose stop` does not fold the write-ahead log into the database file, so the last changes may still be in `yuvomi.db-wal`: the command moves that file next to the pre-restore copy (as `yuvomi.db.pre-restore-<stamp>-wal`, where SQLite picks it up when the copy is opened) instead of deleting it. If the database file itself is empty (0 bytes, see the start-up message about an empty database file), the log goes to `yuvomi.db.pre-restore-<stamp>.wal-kept` instead: SQLite discards a `-wal` next to an empty file the first time that file is opened, even just for reading. An interrupted restore leaves the old database in place; only if it stops between moving the log and moving the backup in are the last changes found with the pre-restore copy instead. The restored file gets mode `0600` and the owner `node`, whatever mode the backup file had (a backup on read-only media is often `0444`, and a database with that mode could not be written). On a data volume that does not allow changing modes (some SMB or FUSE mounts on a NAS), that step is skipped and the permissions of the mount apply; the command runs as root in the container, so it cannot tell from there whether the file is writable for Yuvomi. `DB_PATH` must be a regular file, not a symlink: the restore replaces the file at that path, so a symlink there would be replaced by the restored file instead of being followed.
+
+This command also leaves connected AI apps as they were in the backup, while a restore from the settings page or with the helper below ends them. If your household uses them, see [Pause and End a Connection](#pause-and-end-a-connection).
 
 For a local CLI restore outside Docker, stop Yuvomi first, set the same environment variables used by the app and run it as the user Yuvomi runs as (or as root; the restored file must stay writable for the user or group that could write the current database, and the restore stops before replacing anything if it cannot make it so):
 

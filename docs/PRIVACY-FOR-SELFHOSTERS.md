@@ -95,7 +95,7 @@ Betreiber daraus resultieren.
 | WebDAV-Dokumentspeicher | `server/services/document-storage.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.6) |
 | Google-Drive-Dokumentspeicher | `server/services/google-drive-storage.js` | nur nach OAuth-Verbindung und expliziter Auswahl | USA/Google; DPF-Status prüfen | ja (siehe 2.7) |
 | Abonnement-Integrationen | `server/services/subscription-*` | nur wenn konfiguriert/ausgelöst | abhängig von Fixer, der Website des Dienstes (Logo-Suche) und dem Benachrichtigungsziel | abhängig vom Provider (siehe 2.8) |
-| MCP-Endpoint (KI-/Agent-Zugriff) | `server/index.js` (Mount `/mcp`), `server/mcp/*` | nur wenn Nutzer ein API-Token erstellt und einen MCP-Client anbindet | **lokaler Client: nein** · Cloud-Client: abhängig vom Anbieter | lokaler Client: nein · Cloud-Client: ggf. gegenüber dem Anbieter (siehe 2.9) |
+| MCP-Endpoint (KI-/Agent-Zugriff) | `server/index.js` (Mounts `/mcp`, `/oauth`), `server/mcp/*`, `server/oauth/*` | nein; nur wenn ein API-Token für einen MCP-Client erstellt wird **oder** ein Admin KI-Apps erlaubt und eine Person eine KI-App verbindet | **lokaler Client: nein** · Cloud-Client: abhängig vom Anbieter | lokaler Client: nein · Cloud-Client: ggf. gegenüber dem Anbieter (siehe 2.9) |
 | Web Push | `server/services/push.js` | nur wenn ein Nutzer Push auf einem Gerät aktiviert | Push-Dienst des jeweiligen Browsers (Google/Apple/Mozilla) — USA möglich; Inhalte verschlüsselt | nein (siehe 2.10) |
 | Benachrichtigungs-Kanäle (Gotify/ntfy/E-Mail …) | `server/services/notification-channels.js`, `server/services/notification-providers/` | nur wenn ein Admin einen Kanal konfiguriert | abhängig vom Ziel (meist selbst gehostet) | i. d. R. nein (siehe 2.10) |
 | E-Mail-Versand (SMTP) | `server/services/email.js` | nur wenn SMTP konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.11) |
@@ -341,24 +341,79 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 
 - **Code-Stellen:** `server/index.js` (Mount `/mcp`, nur mit
   Authentifizierung), `server/mcp/server.js`, `server/mcp/protocol.js`,
-  `server/mcp/tools.js`; Token-Verwaltung `server/scopes.js`.
+  `server/mcp/tools.js`, `server/mcp/everyday-tools.ts`; Token-Verwaltung
+  `server/scopes.js`; Verbindungen mit Zustimmung `server/oauth/`,
+  `server/authorize/ai-access.ts`.
 - **Was ist das?** Yuvomi stellt einen **MCP-Endpoint** bereit, über den ein
-  **von dir angebundener** KI-/Agent-Client (MCP-Client) per API-Token auf
+  **von dir angebundener** KI-/Agent-Client (MCP-Client) auf
   Instanzdaten zugreifen und Tools ausführen kann. Der Endpoint ist
   **provider-neutral** - er funktioniert mit einem **lokal gehosteten LLM**
   (z. B. Ollama, LM Studio, llama.cpp) genauso wie mit einem Cloud-Client
   (z. B. Claude Desktop). Yuvomi selbst ruft **keinen** KI-Anbieter auf; der
   Client verbindet sich mit dem Endpoint und zieht die Daten.
-- **Aktiv nur, wenn:** du in den Einstellungen ein **API-Token** erstellst und in
-  einem MCP-Client hinterlegst. Ohne angebundenen Client verlässt kein Datum die
-  Instanz.
+- **Zwei Wege, beide ab Werk aus:**
+  1. **API-Token:** Ein Admin erstellt es in den Einstellungen und hinterlegt es
+     in einem MCP-Client.
+  2. **Verbindung mit Zustimmung (OAuth):** Ein Admin schaltet „KI-Apps erlauben"
+     ein, und eine Person verbindet eine App wie Claude oder ChatGPT selbst auf
+     einer Zustimmungsseite von Yuvomi. Einrichtung:
+     [installation.md, „Connect AI Apps"](installation.md#connect-ai-apps).
+
+  Ohne angebundenen Client verlässt auf diesem Weg kein Datum die Instanz.
+- **Was bei einer Verbindung mit Zustimmung an den Anbieter gehen kann:** nur, was
+  die App auf eine Frage hin abruft, und nur aus den Bereichen, die die Person
+  freigegeben hat:
+  | Bereich | Was die Werkzeuge ausgeben |
+  |---|---|
+  | Aufgaben | Titel, Status, Priorität, Kategorie, Schlagwörter, Fälligkeit |
+  | Einkauf | Artikel, Menge, Kategorie, Name der Liste, abgehakt oder nicht |
+  | Kalender | Titel, Beginn, Ende und Ort von Terminen; über die Suche auch Geburtstage |
+  | Mahlzeiten | Gericht, Tag, Uhrzeit, Dauer, Name der kochenden Person; über die Suche auch Rezepttitel |
+
+  Darunter sind Einträge **anderer Personen**, soweit die verbindende Person sie
+  sehen kann, und freie Texte: Ein Termin „Zahnarzt Mia" ist auch ohne
+  Gesundheitsmodul eine Gesundheitsangabe. Beschreibungen, Notizen und Anhänge
+  gibt kein Werkzeug aus. Was jemand in der App selbst eintippt, sieht deren
+  Anbieter ohnehin.
+- **Was eine solche App nie bekommt:** Gesundheit, Budget und geteilte Ausgaben,
+  Dokumente, Kontakte, Notizen, Inventar, Vorrat, Belohnungen, Haushaltshilfe
+  und jedes andere Modul, das oben nicht steht, dazu Einstellungen und Backups.
+  Das ist eine feste Liste im Code (`AI_SCOPE_MODULES`), kein Vorschlag auf der
+  Zustimmungsseite. Private Einträge, die die Person selbst nicht sieht, sieht
+  auch ihre App nicht. **Ein API-Token hat diese Grenze nicht:** ohne
+  Einschränkung auf Module erreicht es fast alles, was das Konto darf.
+- **Wer verbinden darf:** Admins immer, andere Mitglieder erst mit dem Recht
+  „KI-Apps verbinden" (ab Werk aus). Ein Kind braucht dafür eine eigene
+  Erlaubnis, das Rollenprofil genügt nicht. Gäste, Wandtabletts und Konten der
+  Haushaltshilfe können keine App verbinden.
+- **Mindestalter:** Yuvomi prüft es nicht. Es steht in den Bedingungen des
+  Anbieters, zum Beispiel bei
+  [Anthropic](https://www.anthropic.com/legal/consumer-terms) (18 Jahre),
+  [OpenAI in Europa](https://openai.com/policies/eu-terms-of-use/) (13 Jahre oder
+  das höhere Alter, das dein Land verlangt) und
+  [Google für eigene Apps in Gemini](https://support.google.com/gemini/answer/17209137?hl=en&co=GENIE.Platform%3DDesktop)
+  (18 Jahre). Sieh dort nach, bevor du ein Kind freischaltest.
+- **Was der Haushalt sieht:** Jedes Mitglied sieht unter Einstellungen → Konto →
+  KI-Apps, wer welche App verbunden hat, aber nicht, was sie darf. Das Blatt ist
+  da, solange KI-Apps im Haushalt erlaubt sind.
+- **Was Yuvomi selbst abruft:** Verbindet sich eine App, die sich über eine eigene
+  Adresse ausweist, lädt der Server deren Beschreibung und Schlüssel von dort.
+  Der Betreiber dieser Adresse sieht die IP-Adresse deines Servers, aber keine
+  Haushaltsdaten.
+- **Was Yuvomi speichert:** Person, Name und Adresse der App, freigegebene
+  Bereiche, Beginn, letzte Nutzung und Ende der Verbindung; Zugangsschlüssel nur
+  als SHA-256-Hash. Eine Verbindung endet nach einem Jahr, nach 90 Tagen ohne
+  Nutzung oder sofort per „Trennen". Das beendet nur den Zugriff: Was der Anbieter
+  bis dahin erhalten hat, löschst du bei ihm.
 - **Datenschutz — hängt an deiner Client-Wahl:**
   | Client | Datenfluss | Pflichten |
   |---|---|---|
   | **Lokales LLM / EU-gehostet** | Daten bleiben in der Instanz bzw. im EWR | **kein Drittland, kein AVV.** Datensparsamste Option. |
-  | **Cloud-Client (z. B. US-Anbieter)** | Token-freigegebene Daten fließen an den Anbieter | Wie bei jedem Auftragsverarbeiter: **AVV (Art. 28)**, bei Drittland zusätzlich **Art. 44 ff.** (DPF/SCCs + TIA), Aufnahme in die **Datenschutzerklärung** (Art. 13). |
+  | **Cloud-Client (z. B. US-Anbieter)** | Die freigegebenen Daten fließen an den Anbieter, sobald der Client sie abruft | Wie bei jedem Auftragsverarbeiter: **AVV (Art. 28)**, bei Drittland zusätzlich **Art. 44 ff.** (DPF/SCCs + TIA), Aufnahme in die **Datenschutzerklärung** (Art. 13). |
 - **Empfehlungen:**
-  1. **Least Privilege:** Erstelle das Token **nur mit den Modulen und Rechten**,
+  1. **Least Privilege:** Gib auf der Zustimmungsseite nur die Bereiche frei, die
+     du brauchst, und „Lesen und ändern" nur, wenn die App ändern soll.
+     Erstelle ein Token **nur mit den Modulen und Rechten**,
      die der Client wirklich braucht (die Token-UI bietet Modul- und
      Lese-/Schreib-Scoping). Schließe sensible Module wie `health` oder
      `housekeeping` aus, wenn nicht zwingend nötig.
@@ -368,8 +423,15 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   3. **Nur bei Cloud-Client:** Empfänger, Zweck, Rechtsgrundlage (i. d. R.
      Art. 6 Abs. 1 lit. a oder lit. f), Drittland-Hinweis und freigegebene
      Datenkategorien in die Datenschutzerklärung aufnehmen; AVV/DPF-Status prüfen.
+     Ob der Anbieter für deinen Tarif einen AVV anbietet, wie lange er Eingaben
+     aufbewahrt und ob er sie zum Training nutzt, steht in seinen Bedingungen:
+     [Anthropic](https://www.anthropic.com/legal/privacy),
+     [OpenAI in Europa](https://openai.com/policies/eu-privacy-policy/),
+     [Google Gemini](https://support.google.com/gemini/answer/13594961).
   4. **Token widerrufbar halten:** Tokens einzeln widerrufbar; dokumentiere,
      welcher Client welches Token nutzt.
+  5. **Vorher sprechen:** Eine verbundene App liest auch Einträge der anderen.
+     Sag deinem Haushalt, dass und womit du eine App verbindest.
 
 ### 2.10 Web Push & Benachrichtigungs-Kanäle
 
@@ -837,7 +899,7 @@ konkrete Konfiguration ein und ergänze um eigene Verarbeitungen.
 | 5 | Backups | Datensicherung | Art. 6 Abs. 1 lit. f | Nutzer und alle Datensubjekte der App | Vollbackup der DB | <<WebDAV-Provider>> | <<je nach Anbieter>> | <<Aufbewahrungs-Konzept, z. B. 30 Tage rollierend>> | Datenbank-Verschlüsselung (`DB_ENCRYPTION_KEY`), AVV |
 | 6 | Dokumentablage | Gemeinsame Ablage und Kalenderanhänge | Art. 6 Abs. 1 lit. b/f | Nutzer und in Dokumenten genannte Personen | Dokumentdateien, Anhänge, Metadaten | <<lokaler Hoster, WebDAV-Provider oder Google Drive, falls aktiv>> | <<je nach Anbieter; Google ggf. USA>> | bis Löschung durch Nutzer, Provider-Papierkorb prüfen | TLS, eigener Pfad, AVV, Drive-ACL-Grenze, separates Backup |
 | 7 | Sicherheits-/Betriebs-Logs | Missbrauchserkennung, Fehlersuche | Art. 6 Abs. 1 lit. f | Nutzer / Login-Versuchende | IP bei fehlgeschlagenen Logins, Fehler-Stacktraces | nur lokal | nein | **max. 30 Tage** | Rotation, Zugangsbeschränkung |
-| 8 | MCP-/KI-Anbindung (falls genutzt) | Zugriff eines angebundenen KI-/Agent-Clients auf Instanzdaten | Art. 6 Abs. 1 lit. a/f; bei Art.-9-Daten zusätzlich Art. 9 Abs. 2 lit. a | Nutzer und in den Daten genannte Personen | je nach Token-Scope: Aufgaben, Termine, Einkauf, ggf. health/housekeeping | lokaler Client: keiner · Cloud: <<Anbieter>> | lokaler Client: nein · Cloud: <<je nach Anbieter>> | bis Token-Widerruf | Token-Scoping (Least Privilege), TLS; bei Cloud: AVV, DPF/SCCs+TIA |
+| 8 | MCP-/KI-Anbindung (falls genutzt) | Zugriff eines angebundenen KI-/Agent-Clients auf Instanzdaten | Art. 6 Abs. 1 lit. a/f; bei Art.-9-Daten zusätzlich Art. 9 Abs. 2 lit. a | Nutzer und in den Daten genannte Personen | verbundene KI-App: höchstens Aufgaben, Einkauf, Kalender mit Geburtstagen, Mahlzeiten; API-Token: je nach Scope, ggf. auch health/housekeeping | lokaler Client: keiner · Cloud: <<Anbieter>> | lokaler Client: nein · Cloud: <<je nach Anbieter>> | bis Trennen der App bzw. Token-Widerruf; Verbindung höchstens ein Jahr; beim Anbieter nach dessen Regeln | Freigabe je Person und Bereich, Token-Scoping (Least Privilege), TLS; bei Cloud: AVV, DPF/SCCs+TIA |
 | 9 | Benachrichtigungen (Web Push / Kanäle / SMTP, falls genutzt) | Zustellung von Erinnerungen und Hinweisen | Art. 6 Abs. 1 lit. a/b; bei Medikamenten-Erinnerungen Art. 9 Abs. 2 lit. a | Nutzer der Instanz | Erinnerungsinhalte (ggf. Medikamentenname), Geräte-Endpoints, E-Mail-Adressen | Push-Dienst des Browsers (Inhalte verschlüsselt) · <<Gotify/ntfy-Ziel>> · <<SMTP-Provider>> | Push: USA möglich · sonst <<je nach Ziel>> | bis Abbestellung/Geräte-Abmeldung | RFC-8291-Verschlüsselung (Push), TLS, Selbsthosting der Kanäle |
 | 10 | Gravatar-Profilbild (nur wenn `GRAVATAR_BASE_URL` gesetzt ist und ein Haushaltsmitglied es nutzt; ab Werk aus) | Einmalige Übernahme des Profilbilds von gravatar.com oder dem gewählten Spiegel | Art. 6 Abs. 1 lit. a | Nutzer der Instanz | SHA-256-Hash der E-Mail-Adresse, Server-IP | Automattic Inc. (gravatar.com) bzw. der vom Betreiber gewählte Spiegel | USA; DPF-Status prüfen | Hash: sofort nach Anfrage; Bild: bis Entfernen oder Ersetzen durch den Nutzer | TLS, SSRF-Schutz, Größen- und Typprüfung, kein Hintergrundabruf, nur Haushaltsmitglieder, `GRAVATAR_BASE_URL` ungesetzt oder leer = aus (Standard) |
 
