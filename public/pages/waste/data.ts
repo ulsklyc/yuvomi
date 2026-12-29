@@ -13,8 +13,11 @@ import { UPCOMING_WINDOW_DAYS } from './constants.ts';
 import { state, wasteHooks } from './state.ts';
 import type { ApiErrorLike } from './types.ts';
 
-export async function loadData() {
-  state.error = null;
+/**
+ * Loads everything and says whether it worked. The answer belongs to this load, not to the shared
+ * `state.error`: two loads can overlap. An aborted one (page left, new render) writes nothing.
+ */
+export async function loadData(signal?: AbortSignal): Promise<boolean> {
   try {
     const from = todayKey();
     const to = addLocalDays(from, UPCOMING_WINDOW_DAYS);
@@ -24,12 +27,17 @@ export async function loadData() {
       api.get(`/waste/occurrences?from=${from}&to=${to}`),
       api.get('/waste/sources'),
     ]);
+    if (signal?.aborted) return false;
     state.types = typesRes.data;
     state.schedules = schedulesRes.data;
     state.occurrences = occRes.data;
     state.sources = sourcesRes.data;
+    state.loaded = true;
+    state.error = null;
+    return true;
   } catch (err) {
-    state.error = err;
+    if (!signal?.aborted) state.error = err;
+    return false;
   }
 }
 
@@ -60,12 +68,12 @@ export function reportError(err: unknown, fallbackKey?: string) {
  * Nachladen nach "gibt es nicht mehr". Ein offener Dialog geht zu: er
  * bearbeitet etwas, das es nicht mehr gibt, oder bietet eine Abfallart zur
  * Wahl an, die fehlt. Der Weg ist derselbe `reloadAndRender()` wie nach jedem
- * Speichern; er meldet seine eigenen Fehler nirgends, ein scheiterndes
- * Nachladen kann also kein weiteres ausloesen.
+ * Speichern; er wirft nie, ein scheiterndes Nachladen kann also kein
+ * weiteres ausloesen.
  */
 async function reloadAfterGone() {
   await closeModal({ force: true });
-  await wasteHooks.reloadAndRender();
+  await wasteHooks.reloadAndRender({ warn: false });
   refocusAfterRender();
 }
 

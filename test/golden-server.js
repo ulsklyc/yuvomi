@@ -20,9 +20,11 @@
  *     one write after the other: AUTOINCREMENT ids are the same every run.
  *   - SQLite's own clock: column defaults and the `trg_*_updated_at` triggers
  *     stamp `strftime(..., 'now')`, which no JavaScript fake reaches.
- *     `settleSqliteClock()` rewrites every text value within two days of
- *     SQLite's real "now" to FROZEN_NOW minus two days plus `rowid` seconds,
- *     in the value's own format. A value in an unknown format fails the start.
+ *     `settleSqliteClock()` rewrites every text value stamped since this process
+ *     started to FROZEN_NOW minus two days plus `rowid` seconds, in the value's
+ *     own format. A value in an unknown format fails the start. A plain day
+ *     counts only in a column whose default writes one: anywhere else it is a
+ *     fixed day of the seed, and the real calendar reaches those one by one.
  *   - Random member colours: one colour per account from a fixed list.
  *
  * Call `startGoldenServer()` once per process, before anything imports the
@@ -46,6 +48,8 @@ export const HOUSEHOLD_ZONE = 'Europe/Berlin';
 /** Fixed member colours instead of the random draw of `POST /auth/users`. */
 const PALETTE = ['#2563EB', '#DB2777', '#059669', '#D97706', '#7C3AED', '#0891B2', '#DC2626', '#4B5563', '#65A30D', '#9333EA', '#EA580C'];
 
+const DAY_GLOB = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
+
 /**
  * Formats a SQLite clock stamp can have, and the strftime pattern that writes
  * the settled value in the same shape.
@@ -55,18 +59,24 @@ const STAMP_FORMATS = [
   ['[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z', '%Y-%m-%dT%H:%M:%fZ'],
   ['[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z', '%Y-%m-%dT%H:%M:%SZ'],
   ['[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]', '%Y-%m-%d %H:%M:%S'],
-  ['[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]', '%Y-%m-%d'],
+  [DAY_GLOB, '%Y-%m-%d'],
 ];
+
+/** A column default that writes the day of SQLite's clock, without a time. */
+const stampsDay = (/** @type {string | null} */ written) => /'now'/.test(written ?? '') && !/%[HMSfsT]|datetime|julianday|unixepoch/.test(written ?? '');
 
 /**
  * Rewrites every value SQLite stamped with its real clock (see the header).
  * @param {any} db
  * @returns {number} the number of settled cells
  */
-function settleSqliteClock(db) {
+export function settleSqliteClock(db) {
   const base = new Date(FROZEN_NOW - 2 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const nearNow = (/** @type {string} */ col) => `typeof("${col}") = 'text'
-    AND julianday("${col}") BETWEEN julianday('now', '-2 days') AND julianday('now', '+2 days')`;
+  // `performance` keeps the real clock while `Date` is faked. A minute to spare for cut-off seconds.
+  const since = Math.floor(performance.timeOrigin / 1000) - 60;
+  const stamped = (/** @type {string} */ col, /** @type {boolean} */ day) => `typeof("${col}") = 'text' AND (CASE
+    WHEN "${col}" GLOB '${DAY_GLOB}' THEN ${day ? `"${col}" BETWEEN date(@since, 'unixepoch') AND date('now')` : '0'}
+    ELSE julianday("${col}") BETWEEN julianday(@since, 'unixepoch') AND julianday('now', '+1 minute') END)`;
   const triggers = db.prepare(`
     SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%''now''%' ORDER BY name
   `).all();
@@ -83,13 +93,14 @@ function settleSqliteClock(db) {
   db.transaction(() => {
     for (const t of triggers) db.prepare(`DROP TRIGGER "${t.name}"`).run();
     for (const table of tables) {
-      for (const { name: col } of db.prepare(`PRAGMA table_info("${table}")`).all()) {
+      for (const { name: col, dflt_value: written } of db.prepare(`PRAGMA table_info("${table}")`).all()) {
+        const where = stamped(col, stampsDay(written));
         const cases = STAMP_FORMATS
           .map(([glob, fmt]) => `WHEN "${col}" GLOB '${glob}' THEN strftime('${fmt}', @base, '+' || rowid || ' seconds')`)
           .join(' ');
-        settled += db.prepare(`UPDATE "${table}" SET "${col}" = CASE ${cases} ELSE "${col}" END WHERE ${nearNow(col)}`)
-          .run({ base }).changes;
-        const left = db.prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE ${nearNow(col)}`).get().n;
+        settled += db.prepare(`UPDATE "${table}" SET "${col}" = CASE ${cases} ELSE "${col}" END WHERE ${where}`)
+          .run({ base, since }).changes;
+        const left = db.prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE ${where}`).get({ since }).n;
         if (left) unknown.push(`${table}.${col}: ${left} value(s) in an unknown stamp format`);
       }
     }
