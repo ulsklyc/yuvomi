@@ -14,7 +14,8 @@ Create an Immich API key with these permissions:
 
 - `asset.read`, to select random photos. With an album set (below), Yuvomi reads the album's own
   timeline with it: Immich's random search only returns photos owned by the key's own user, so a
-  shared album would show nobody else's. The user of the key needs access to the album.
+  shared album would show nobody else's. The user of the key needs access to the album,
+  and Immich has to be version 1.135 or newer.
 - `asset.view`, to retrieve preview-sized thumbnails.
 
 The Immich server must be reachable from the Yuvomi server or container. A URL that works only in

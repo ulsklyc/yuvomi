@@ -51,6 +51,8 @@ function immichUrl(baseUrl, path) {
 const PHOTOS_PER_START = 30;
 /** Months read per start: an album of many years would otherwise cost one request for each. */
 const MAX_ALBUM_BUCKETS = 10;
+/** More are read only while there are fewer photos than one start shows, and never more than this. */
+const MAX_EXTRA_BUCKETS = 20;
 /** One month's answer: about 260 bytes per photo, so some 60,000 photos in a single month. */
 const MAX_BUCKET_BYTES = 16 * 1024 * 1024;
 
@@ -138,23 +140,25 @@ async function bucketPhotos(cfg, timeBucket) {
  * A random selection from the whole album, old photos included. Up to
  * MAX_ALBUM_BUCKETS months are all read and every photo has the same chance.
  * With more months that many are drawn, a month with more photos more often,
- * and each gives the same share, so no photo is out of reach.
+ * and each gives the same share, so no photo is out of reach. Immich counts
+ * videos too, so months may turn out empty: then further ones are read.
  * @param {ReturnType<typeof config>} cfg
  * @returns {Promise<Photo[]>}
  */
 async function albumPhotos(cfg) {
   const buckets = await albumBuckets(cfg);
-  const drawn = buckets
+  const ranked = buckets
     .map((bucket) => ({ ...bucket, rank: -Math.log(1 - Math.random()) / bucket.count }))
     .sort((a, b) => a.rank - b.rank)
-    .slice(0, MAX_ALBUM_BUCKETS);
-  const share = drawn.length < buckets.length ? Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS) : Infinity;
+    .slice(0, MAX_ALBUM_BUCKETS + MAX_EXTRA_BUCKETS);
+  const share = buckets.length > MAX_ALBUM_BUCKETS ? Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS) : Infinity;
   let picked = /** @type {Photo[]} */ ([]);
   // What a month has beyond its share, for the months that hold fewer photos or only videos.
   let spare = /** @type {Photo[]} */ ([]);
   let failure = null;
   // One after the other: at most one month is in memory as text.
-  for (const { timeBucket } of drawn) {
+  for (const [i, { timeBucket }] of ranked.entries()) {
+    if (i >= MAX_ALBUM_BUCKETS && picked.length + spare.length >= PHOTOS_PER_START) break;
     try {
       const photos = shuffled(await bucketPhotos(cfg, timeBucket));
       picked = picked.concat(photos.slice(0, share));

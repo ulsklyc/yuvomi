@@ -416,6 +416,44 @@ test('a long album: every month gets its turn, old ones too, and a start costs a
   });
 });
 
+test('every photo of a month gets its turn, not only the first ones', async () => {
+  const months = Array.from({ length: 12 }, () => ({ ids: newIds(10) }));
+  await withAlbum(await fakeImmichMonths(months), async () => {
+    const shown = new Set();
+    // One photo stays out of a start with 3 in 4; of 100 starts in a row with less than 1 in 10^12.
+    for (let start = 0; start < 100; start += 1) {
+      for (const photo of (await call('GET', '/photos')).body.data.photos) shown.add(photo.id);
+    }
+    assert.equal(shown.size, 120);
+  });
+});
+
+test('a month with many photos comes up more often than one with a single photo', async () => {
+  const large = newIds(500);
+  const months = [...Array.from({ length: 40 }, () => ({ ids: newIds(1) })), { ids: large }];
+  await withAlbum(await fakeImmichMonths(months), async () => {
+    for (let start = 0; start < 20; start += 1) {
+      const { photos } = (await call('GET', '/photos')).body.data;
+      assert.ok(photos.some((/** @type {any} */ p) => large.includes(p.id)), `start ${start} left the large month out`);
+    }
+  });
+});
+
+test('an album of mostly videos still shows its photos, and reads a bounded number of months', async () => {
+  const immich = await fakeImmichMonths([
+    ...Array.from({ length: 20 }, () => ({ ids: newIds(500), isImage: false })), ...Array.from({ length: 20 }, () => ({ ids: newIds(2) })),
+  ]);
+  await withAlbum(immich, async () => {
+    for (let start = 0; start < 10; start += 1) {
+      immich.seen.length = 0;
+      const { photos } = (await call('GET', '/photos')).body.data;
+      // 30 months of 40 are read, so at least ten hold photos.
+      assert.ok(photos.length >= 20, `only ${photos.length} photos`);
+      assert.ok(immich.seen.length <= 31, `${immich.seen.length} requests`);
+    }
+  });
+});
+
 test('months with only videos leave no gap', async () => {
   const immich = await fakeImmichMonths([
     ...Array.from({ length: 9 }, () => ({ ids: newIds(1), isImage: false })), { ids: newIds(500) }, { ids: newIds(500) },
