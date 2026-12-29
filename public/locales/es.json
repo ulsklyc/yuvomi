@@ -66,6 +66,7 @@
         "errorOffline": "Sin conexión a internet. Por favor, revisa tu red.",
         "errorModuleNoAccess": "No tienes acceso a este módulo.",
         "errorNoPermission": "No tienes permiso para hacer eso.",
+        "errorCrossModuleAccess": "No tienes permiso en uno de los módulos necesarios para hacer eso.",
         "errorFormExpired": "La página ha estado abierta demasiado tiempo. Recárgala e inténtalo de nuevo.",
         "unknownAddress": "Esta dirección no existe. En su lugar ves la página más cercana.",
         "errorNotFound": "No se encontró el registro.",

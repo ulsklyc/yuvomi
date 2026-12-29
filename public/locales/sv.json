@@ -66,6 +66,7 @@
         "errorOffline": "Ingen internetanslutning. Kontrollera ditt nätverk.",
         "errorModuleNoAccess": "Du har inte åtkomst till denna modul.",
         "errorNoPermission": "Du har inte behörighet att göra detta.",
+        "errorCrossModuleAccess": "Du har inte behörighet i en av modulerna som behövs för detta.",
         "errorFormExpired": "Sidan har varit öppen för länge. Ladda om den och försök igen.",
         "unknownAddress": "Den här adressen finns inte. Du ser den närmaste sidan i stället.",
         "errorNotFound": "Posten hittades inte.",

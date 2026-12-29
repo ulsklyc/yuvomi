@@ -66,6 +66,7 @@
         "errorOffline": "インターネット接続がありません。ネットワークを確認してください。",
         "errorModuleNoAccess": "このモジュールへのアクセス権がありません。",
         "errorNoPermission": "この操作を行う権限がありません。",
+        "errorCrossModuleAccess": "この操作に必要なモジュールの一つで権限がありません。",
         "errorFormExpired": "ページを開いたまま時間が経ちすぎました。再読み込みして、もう一度お試しください。",
         "unknownAddress": "このアドレスは存在しません。代わりに最も近いページを表示しています。",
         "errorNotFound": "エントリが見つかりませんでした。",

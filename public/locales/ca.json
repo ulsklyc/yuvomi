@@ -66,6 +66,7 @@
         "errorOffline": "No hi ha connexió a Internet. Comprova la xarxa.",
         "errorModuleNoAccess": "No tens accés a aquest mòdul.",
         "errorNoPermission": "No tens permís per fer-ho.",
+        "errorCrossModuleAccess": "No tens permís en un dels mòduls que calen per fer-ho.",
         "errorFormExpired": "La pàgina ha estat oberta massa estona. Torna-la a carregar i prova-ho un altre cop.",
         "unknownAddress": "Aquesta adreça no existeix. Et mostrem la pàgina més pròxima.",
         "errorNotFound": "No s'ha trobat l'entrada.",

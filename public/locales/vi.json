@@ -66,6 +66,7 @@
         "errorOffline": "Không có kết nối mạng. Vui lòng kiểm tra mạng của bạn.",
         "errorModuleNoAccess": "Bạn không có quyền truy cập mô-đun này.",
         "errorNoPermission": "Bạn không có quyền thực hiện thao tác này.",
+        "errorCrossModuleAccess": "Bạn không có quyền trong một trong các mô-đun cần cho thao tác này.",
         "errorFormExpired": "Trang đã mở quá lâu. Hãy tải lại trang và thử lại.",
         "unknownAddress": "Địa chỉ này không tồn tại. Thay vào đó, trang gần nhất được hiển thị.",
         "errorNotFound": "Không tìm thấy mục nhập.",
