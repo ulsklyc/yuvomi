@@ -94,7 +94,8 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },
@@ -191,7 +192,8 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },
@@ -403,7 +405,8 @@
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "ai_connect_enabled": true,
-      "screensaver_enabled": true
+      "screensaver_enabled": true,
+      "ai_apps_visible": false
      }
     }
    },
@@ -576,7 +579,8 @@
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "ai_connect_enabled": true,
-      "screensaver_enabled": true
+      "screensaver_enabled": true,
+      "ai_apps_visible": false
      }
     }
    },
@@ -745,7 +749,8 @@
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },
@@ -842,7 +847,8 @@
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },
@@ -991,7 +997,8 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },
@@ -1104,7 +1111,8 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
-      "screensaver_enabled": false
+      "screensaver_enabled": false,
+      "ai_apps_visible": false
      }
     }
    },

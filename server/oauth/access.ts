@@ -53,7 +53,7 @@ function parsed(text: string): unknown {
 }
 
 /** The stored list of a connection. Not a list of plain scope names: nothing. */
-function connectionLevels(stored: string): ModuleLevels {
+export function connectionLevels(stored: string): ModuleLevels {
   const list = parsed(stored);
   if (!Array.isArray(list) || !list.every((scope) => typeof scope === 'string' && !/\s/.test(scope))) return {};
   return levelsOf(list.join(' '));

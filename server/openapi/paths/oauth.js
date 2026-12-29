@@ -2,7 +2,9 @@ import { AI_SCOPE_MODULES } from '../../scopes.js';
 import { idParam, op, stringPathParam, withCaseReasons } from '../helpers.js';
 
 const TAG = 'AI connections';
-const OFF = 'Only with a signed-in browser session, never with an API token or a signed-in device. While AI app connections are switched off, or `BASE_URL` is no https origin, every address below `/api/v1/oauth` answers 404 like an unknown one.';
+const BROWSER = 'Only with a signed-in browser session, never with an API token or a signed-in device.';
+const OFF = `${BROWSER} While AI app connections are switched off, or \`BASE_URL\` is no https origin, this address answers 404 like an unknown one.`;
+const ALWAYS = `${BROWSER} Answers whether AI app connections are switched on or off.`;
 
 const requestIdParam = stringPathParam('id', 'Id of the request, from `/connect?request=<id>`.', '^[A-Za-z0-9_-]{16,64}$');
 
@@ -108,12 +110,15 @@ function connectionPaths() {
       get: op({
         summary: 'List connected AI apps',
         tag: TAG,
-        description: `${OFF} \`own\` holds the connections of the signed-in person. \`others\` holds person and app for the connections of the other members, never what the app may do; \`id\` is only there for an administrator. An account that is no household member gets two empty lists. Ended and expired connections are left out.`,
+        description: `${ALWAYS} \`own\` holds the connections of the signed-in person. \`others\` holds person and app for the connections of the other members, never what the app may do; \`id\` is only there for an administrator. An account that is no household member gets two empty lists. A connection is left out once it ended, is over or holds no code or token that can still be used.`,
         responses: {
           200: answer({
             type: 'object',
-            required: ['own', 'others'],
+            required: ['own', 'others', 'may_connect', 'paused', 'mcp_url'],
             properties: {
+              may_connect: { type: 'boolean', description: 'This account may connect an AI app right now.' },
+              paused: { type: 'boolean', description: 'AI apps cannot connect in this household at the moment; the connections stay, but do nothing.' },
+              mcp_url: { type: ['string', 'null'], description: 'The address to enter in the AI app; `null` while paused.' },
               own: {
                 type: 'array',
                 items: {
@@ -148,6 +153,43 @@ function connectionPaths() {
           500: refusals[500],
         },
       }),
+      delete: op({
+        summary: 'End the connections of all AI apps',
+        tag: TAG,
+        admin: true,
+        stateChanging: true,
+        description: `${ALWAYS} Ends every connection of the household. The apps registered by hand stay registered. \`ended\` counts the connections that could still be used.`,
+        responses: {
+          200: answer({ type: 'object', required: ['ended'], properties: { ended: { type: 'integer' } } }, 'Every connection is ended'),
+          401: refusals[401],
+          500: refusals[500],
+        },
+      }),
+    },
+    '/api/v1/oauth/status': {
+      get: op({
+        summary: 'Read the state of the AI app connections',
+        tag: TAG,
+        admin: true,
+        description: ALWAYS,
+        responses: {
+          200: answer({
+            type: 'object',
+            required: ['enabled', 'blocked_reason', 'active_connections'],
+            properties: {
+              enabled: { type: 'boolean', description: 'The household switch `ai_connect_enabled`.' },
+              blocked_reason: {
+                type: ['string', 'null'],
+                enum: ['base_url_missing', 'base_url_not_https', 'base_url_not_origin', null],
+                description: 'Why AI apps cannot connect although the switch may be on: `BASE_URL` is not set, does not start with https, or is more than an origin.',
+              },
+              active_connections: { type: 'integer', description: 'How many connections act while the switch is on: not over, with a usable code or token, of a person who may use AI apps, and with a shared module that person still reaches.' },
+            },
+          }),
+          401: refusals[401],
+          500: refusals[500],
+        },
+      }),
     },
     '/api/v1/oauth/connections/{id}': {
       delete: op({
@@ -155,7 +197,7 @@ function connectionPaths() {
         tag: TAG,
         stateChanging: true,
         params: [idParam('id', 'Connection ID')],
-        description: `${OFF} Ends one's own connection, or any as an administrator. The tokens of the app stop working at once. A connection of somebody else answers a member like one that does not exist.`,
+        description: `${ALWAYS} Ends one's own connection, or any as an administrator. The tokens of the app stop working at once. A connection of somebody else answers a member like one that does not exist.`,
         responses: { 200: answer(endedId, 'The connection is ended'), ...refusals, 404: { description: 'No such connection for this person, or ended before' } },
       }),
     },

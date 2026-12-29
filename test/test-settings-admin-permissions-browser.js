@@ -103,7 +103,7 @@ const mode = (which) => sheet.click(`[role="tab"][data-mode="${which}"]`);
 /** Chooses whose rights stand below, and waits for them. @param {string} selector */
 async function subject(selector) {
   await sheet.click(selector);
-  await sheet.until('the subject stands', (sel) => document.querySelector(sel)?.getAttribute('aria-pressed') === 'true' && !document.querySelector('#perm-matrix :disabled:not(.is-locked *)'), selector);
+  await sheet.until('the subject stands', (sel) => document.querySelector(sel)?.getAttribute('aria-pressed') === 'true' && !document.querySelector('#perm-matrix :is(select, button):disabled:not(.is-locked *, [data-group="capability:ai_connect"])'), selector);
 }
 /** The body of the next save and where it went. */
 async function saved() {
@@ -272,7 +272,7 @@ test('with the switch on the right stands under General, says what it allows, an
   assert.equal(await hands.named(row(AI)), name);
   assert.equal((await sheet.see(row(AI)))?.shown, true);
   assert.equal(await sheet.page.$eval(row(AI), (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent),
-    await sheet.t('settings.permCapabilityAiConnectHint'));
+    `${await sheet.t('settings.permCapabilityAiConnectHint')} ${await sheet.t('settings.aiApps.minimumAge')}`);
   assert.deepEqual([await chosen(AI), await overview()], ['none', []], 'off until somebody allows it');
 
   await sheet.choose(row(AI), 'allow');
@@ -281,14 +281,42 @@ test('with the switch on the right stands under General, says what it allows, an
   await subject('[data-role="child"]');
   assert.ok((await sheet.see('#perm-child-start'))?.text.includes(`${await sheet.t('settings.permCapabilityBlocked')}: ${name}`));
 
-  // A member takes it from the role and can be excepted from it.
+  // An adult takes it from the role and can be excepted from it.
+  const adult = { ...CATALOG.members[0], id: 11, display_name: 'Ada', family_role: 'parent' };
+  await open({ catalog: { ...WITH_AI, members: [...CATALOG.members, adult] }, preferences: { ai_connect_enabled: true }, rights: { 'role/parent': { capabilities: { ai_connect: 'allow' } }, 'user/11': {} } });
+  sheet.answer('PUT /permissions/user/11', { data: {} });
+  await mode('user');
+  await sheet.until('the members stand', () => document.querySelector('[data-user="11"]'));
+  await subject('[data-user="11"]');
+  assert.deepEqual([await chosen(AI), await overview()], ['inherit', [`${name} · ${await sheet.t('settings.permWidgetAllowed')}`]]);
+  await sheet.choose(row(AI), 'none');
+  assert.deepEqual(await saved(), ['user/11', { modules: {}, widgets: {}, capabilities: { ai_connect: 'none' } }]);
+});
+
+test('a child needs a permission of its own: the sheet shows what the server decides, not what the role says (#4201)', async () => {
+  const described = () => sheet.page.$eval(row(AI), (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '');
   await open({ catalog: WITH_AI, preferences: { ai_connect_enabled: true }, rights: { 'role/child': { capabilities: { ai_connect: 'allow' } } } });
+  await subject('[data-role="child"]');
+  const inRole = await sheet.see(row(AI));
+  assert.deepEqual([await chosen(AI), inRole?.disabled, await overview()], ['none', true, []], 'the profile opens nothing');
+  assert.ok((await described()).endsWith(await sheet.t('settings.aiApps.childRole')));
+  await sheet.choose(NOTES, 'read');
+  assert.deepEqual(await saved(), ['role/child', { modules: { notes: 'read' }, widgets: {}, capabilities: { ai_connect: 'allow' } }], 'the stored value goes back unharmed');
+
   await mode('user');
   await sheet.until('the members stand', () => document.querySelector('[data-user="7"]'));
   await subject('[data-user="7"]');
-  assert.equal(await chosen(AI), 'inherit');
-  await sheet.choose(row(AI), 'none');
-  assert.deepEqual(await saved(), ['user/7', { modules: {}, widgets: {}, capabilities: { ai_connect: 'none' } }]);
+  assert.deepEqual([await chosen(AI), await overview()], ['none', []]);
+  assert.ok((await described()).endsWith(await sheet.t('settings.aiApps.childOwn')));
+  assert.deepEqual(await sheet.page.$$eval(`${row(AI)} option`, (all) => all.map((el) => /** @type {HTMLOptionElement} */ (el).value)), ['none', 'allow'], 'nothing to inherit');
+
+  await sheet.choose(row(AI), 'allow');
+  assert.deepEqual(await saved(), ['user/7', { modules: {}, widgets: {}, capabilities: { ai_connect: 'allow' } }]);
+  assert.deepEqual(await overview(), [`${await sheet.t('settings.permCapabilityAiConnect')} · ${await sheet.t('settings.permWidgetAllowed')}`]);
+  await sheet.until('the toast stands', () => document.querySelector('.toast button'));
+  await sheet.click('.toast button');
+  assert.deepEqual(await saved(), ['user/7', { modules: {}, widgets: {}, capabilities: {} }]);
+  assert.equal(await chosen(AI), 'none');
 });
 
 test('on a phone the roles stand in one line that scrolls', async () => {

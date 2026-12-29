@@ -4,9 +4,10 @@
 import { html } from 'lit-html';
 import { swapRegion } from '/utils/content-swap.ts';
 import { elementsOf } from '/utils/lit-draw.ts';
+import { onAiAppsVisibleChange } from '../ai-apps-visibility.ts';
 import { resetPreferencesCache } from '../preferences-cache.ts';
 import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
-import { createNavigation, revealActiveNavigationLink, updateNavigationActiveState } from './navigation.ts';
+import { createNavigation, revealActiveNavigationLink, syncNavigationSheets, updateNavigationActiveState } from './navigation.ts';
 import { renderOverview, revealOverviewSection } from './overview.ts';
 import { renderToolbar } from './leaf-header.ts';
 import { SECTION_WAIT_MS, awaitSections, renderLeafContent, revealSectionsInOrder } from './leaf.ts';
@@ -131,10 +132,10 @@ export async function renderSettingsShell(container: HTMLElement, {
   if (existingShell) {
     shell = existingShell;
     content = shell.querySelector<HTMLElement>('.settings-shell__content')!;
-    updateNavigationActiveState(
-      shell.querySelector('.settings-shell__navigation'),
-      activeLeaf,
-    );
+    const navigation = shell.querySelector<HTMLElement>('.settings-shell__navigation');
+    // Before the marking: the entry of an unlisted sheet goes once it is left.
+    if (navigation) syncNavigationSheets(navigation, user, activeLeaf);
+    updateNavigationActiveState(navigation, activeLeaf);
   } else {
     // Fresh shell: the shared preferences cache applies to exactly one settings visit.
     resetPreferencesCache();
@@ -157,6 +158,9 @@ export async function renderSettingsShell(container: HTMLElement, {
     container.replaceChildren(page);
     watchHeadBlock(page, toolbar);
     requestAnimationFrame(() => revealActiveNavigationLink(navigation));
+    onAiAppsVisibleChange(() => {
+      if (navigation.isConnected) syncNavigationSheets(navigation, user, findSettingsLeaf(window.location.pathname, user));
+    });
   }
 
   const page = shell.closest<HTMLElement>('.settings-page');

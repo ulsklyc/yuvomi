@@ -27,12 +27,18 @@ import { householdMemberSql } from '../services/household-members.js';
 /** `https://host[:port]`, one trailing slash at most: no user info, path, query or hash. */
 const HTTPS_ORIGIN = /^https:\/\/[^\s/\\?#@]+\/?$/i;
 
-function baseUrlIsHttpsOrigin(): boolean {
+export type BaseUrlProblem = 'base_url_missing' | 'base_url_not_https' | 'base_url_not_origin';
+
+/** Why AI apps cannot reach this instance, for an administrator; `null` when they can. */
+export function baseUrlProblem(): BaseUrlProblem | null {
   const raw = String(process.env.BASE_URL ?? '').trim();
-  return HTTPS_ORIGIN.test(raw) && URL.canParse(raw);
+  if (HTTPS_ORIGIN.test(raw) && URL.canParse(raw)) return null;
+  if (raw === '') return 'base_url_missing';
+  return /^https:/i.test(raw) ? 'base_url_not_origin' : 'base_url_not_https';
 }
 
-function switchedOn(database: Database): boolean {
+/** The household switch alone, without a look at BASE_URL. */
+export function aiConnectSwitchedOn(database: Database): boolean {
   const row = database.prepare("SELECT value FROM sync_config WHERE key = 'ai_connect_enabled'").get() as
     | { value?: unknown }
     | undefined;
@@ -45,7 +51,7 @@ function switchedOn(database: Database): boolean {
  * (server/oauth/http.ts, #4175).
  */
 export function aiConnectionsEnabled(database: Database): boolean {
-  return switchedOn(database) && baseUrlIsHttpsOrigin();
+  return aiConnectSwitchedOn(database) && baseUrlProblem() === null;
 }
 
 /** A person of the household: no guest, wall display or household help, not deactivated. */
@@ -71,15 +77,17 @@ function passesChildRule(database: Database, userId: number): boolean {
 }
 
 /**
- * May this account use an AI app connection right now? The stored role counts
- * (no `actingAsMember`), so an administrator holds the right like every other.
+ * Is this person allowed to, whatever the switch and BASE_URL say? The stored role
+ * counts (no `actingAsMember`), so an administrator holds the right like every other.
  */
+export function personMayConnectAi(database: Database, userId: number): boolean {
+  return isHouseholdMember(database, userId)
+    && userHasCapability(database, userId, 'ai_connect')
+    && passesChildRule(database, userId);
+}
+
+/** May this account use an AI app connection right now? */
 export function mayUseAiConnection(database: Database, userId: number | null | undefined): boolean {
   if (!Number.isInteger(userId)) return false;
-  const id = userId as number;
-  return switchedOn(database)
-    && baseUrlIsHttpsOrigin()
-    && isHouseholdMember(database, id)
-    && userHasCapability(database, id, 'ai_connect')
-    && passesChildRule(database, id);
+  return aiConnectionsEnabled(database) && personMayConnectAi(database, userId as number);
 }

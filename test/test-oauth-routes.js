@@ -1,13 +1,15 @@
 /**
  * Tests: the routes behind the consent page and the list of connected AI apps,
  *        inside the real app (#4196)
- * Focus: 1. Switched off, without an https origin or with a base path every
- *           address answers like an unknown one, for administrators too.
+ * Focus: 1. Switched off, without an https origin or with a base path the
+ *           requests and the registered apps answer like an unknown address,
+ *           for administrators too. Seeing and ending connections goes on.
  *        2. Only a browser session with CSRF: no API token, no signed-in
  *           device, no wall display, no guest.
  *        3. Two accounts in one browser: nothing is decided for the other one.
  *        4. Who sees and who ends which connection.
  *        5. The secret of a registered app is in one answer and nowhere else.
+ *        6. The reason AI apps are blocked, and how many connections work.
  * Run: npm run test:oauth-routes
  */
 
@@ -30,7 +32,7 @@ const { hashPassword } = await import('../server/utils/password.js');
 const { invalidateUserSessions } = await import('../server/auth/users-shared.ts');
 const { DISPLAY_COOKIE } = await import('../server/services/display-accounts.js');
 const { setRestoreRunning } = await import('../server/utils/restore-state.js');
-const { createBrowser, household, ORIGIN, PAGE, pkce, send } = await import('./helpers/oauth-app.js');
+const { connectApp, createBrowser, household, ORIGIN, PAGE, pkce, send } = await import('./helpers/oauth-app.js');
 
 const people = household(db);
 const HASH = await hashPassword('person-pass-123');
@@ -88,13 +90,15 @@ const clientId = String(registered?.client_id);
 beforeEach(() => { process.env.BASE_URL = ORIGIN; people.setSwitch(true); setRestoreRunning(false); });
 
 /** Every route, with an input the schema refuses where there is one. @type {[string, string, unknown?][]} */
-const ROUTES = [
+const SWITCHED = [
   ['GET', '/requests/x'], ['POST', '/requests/x/decision', { nothing: 1 }], ['GET', `/requests/${'a'.repeat(43)}`],
-  ['GET', '/connections'], ['DELETE', '/connections/none'], ['DELETE', '/connections/1'],
   ['GET', '/clients'], ['POST', '/clients', { name: 7 }], ['DELETE', '/clients/none'], ['DELETE', '/clients/1'],
 ];
+/** What does not ask the switch: ending has to work without it. @type {[string, string, unknown?][]} */
+const ALWAYS = [['GET', '/status'], ['GET', '/connections'], ['DELETE', '/connections/none'], ['DELETE', '/connections/1'], ['DELETE', '/connections']];
+const ROUTES = [...SWITCHED, ...ALWAYS];
 
-test('switched off, plain http or a path in BASE_URL: every route is an unknown address, for an administrator too', async () => {
+test('switched off, plain http or a path in BASE_URL: requests and registered apps are unknown addresses, for an administrator too', async () => {
   const MOVING = /^(date|etag|set-cookie|(x-)?ratelimit-.*)$/;
   const headers = (/** @type {Record<string, unknown>} */ all) => Object.fromEntries(Object.entries(all).filter(([name]) => !MOVING.test(name)));
   /** @type {[string, boolean, string | undefined][]} */
@@ -102,7 +106,7 @@ test('switched off, plain http or a path in BASE_URL: every route is an unknown 
   for (const [name, on, baseUrl] of cases) {
     people.setSwitch(on);
     if (baseUrl === undefined) delete process.env.BASE_URL; else process.env.BASE_URL = baseUrl;
-    for (const [method, path, json] of ROUTES) {
+    for (const [method, path, json] of SWITCHED) {
       const answer = await boss.ask(method, path, json);
       const unknown = await boss.ask(method, `/api/v1/xauth${path}`, json); // as long as the real one
       assert.equal(answer.status, 404, `${name}: ${method} ${path} ${answer.text}`);
@@ -112,7 +116,6 @@ test('switched off, plain http or a path in BASE_URL: every route is an unknown 
   }
   people.setSwitch(true);
   process.env.BASE_URL = ORIGIN;
-  assert.equal((await boss.ask('GET', '/connections')).status, 200);
   assert.equal((await boss.ask('GET', '/requests/x')).status, 400, 'the schema refuses it only when the address exists');
 });
 
@@ -129,7 +132,8 @@ test('an API token, a signed-in device, a wall display, a guest and a request wi
   const guest = person();
   db.prepare('INSERT INTO split_expense_guest_users (user_id, group_id, created_by) VALUES (?, NULL, ?)').run(guest.id, admin.id);
   const guestTab = await tab().signIn(guest);
-  for (const [method, path, json] of ROUTES) {
+  for (const [on, routes] of /** @type {const} */ ([[true, ROUTES], [false, ALWAYS]])) for (const [method, path, json] of routes) {
+    people.setSwitch(on);
     for (const [name, bearer] of [['token', token], ['device', device]]) {
       const answer = await send(port, method, `${BASE}${path}`, { headers: { Authorization: `Bearer ${bearer}` }, json });
       assert.equal(answer.status, 403, `${name}: ${method} ${path} ${answer.text}`);
@@ -295,7 +299,9 @@ test('everybody sees their own connections, of the others only person and app, a
   const connect = async (/** @type {Person} */ who) => {
     const page = await tab().signIn(who);
     const id = await page.open(clientId);
-    assert.equal((await page.ask('POST', `/requests/${id}/decision`, { decision: 'approve', person_id: who.id, modules: { tasks: 'write', calendar: 'read' } })).status, 200);
+    const decided = await page.ask('POST', `/requests/${id}/decision`, { decision: 'approve', person_id: who.id, modules: { tasks: 'write', calendar: 'read' } });
+    assert.equal(decided.status, 200);
+    await page.ask('GET', decided.json.data.redirect_to, undefined, PAGE); // the code is on its way to the app
     return { page, row: last() };
   };
   const a = await connect(anna);
@@ -308,6 +314,7 @@ test('everybody sees their own connections, of the others only person and app, a
       created_at: a.row.created_at, last_used_at: null,
     }],
     others: [{ person: { id: ben.id, name: name(ben) }, app: { name: 'Registered', host: null } }],
+    may_connect: true, paused: false, mcp_url: `${ORIGIN}/mcp`,
   });
   const all = (await boss.ask('GET', '/connections')).json.data;
   assert.deepEqual(all.own, []);
@@ -324,7 +331,7 @@ test('everybody sees their own connections, of the others only person and app, a
   const help = person();
   const helps = await tab().signIn(help);
   db.prepare('INSERT INTO housekeeping_workers (user_id) VALUES (?)').run(help.id);
-  assert.deepEqual((await helps.ask('GET', '/connections')).json.data, { own: [], others: [] });
+  assert.deepEqual((await helps.ask('GET', '/connections')).json.data, { own: [], others: [], may_connect: false, paused: false, mcp_url: `${ORIGIN}/mcp` });
 
   // Somebody else's looks like none; the own one ends; an administrator ends any.
   const foreign = await a.page.ask('DELETE', `/connections/${b.row.id}`);
@@ -345,6 +352,135 @@ test('everybody sees their own connections, of the others only person and app, a
     db.prepare('UPDATE oauth_connections SET created_at = ?, last_used_at = ? WHERE id = ?').run(created, used, c.row.id);
     assert.equal((await c.page.ask('GET', '/connections')).json.data.own.length, listed, `${created} ${used}`);
   }
+});
+
+/** An app of this person that fetched its token. @param {Person} who @param {Record<string, string>} [modules] */
+const connected = (who, modules = { tasks: 'write' }) => connectApp({ port, clientId, redirectUri: REDIRECT, userId: who.id, modules });
+const endAll = () => db.prepare('UPDATE oauth_connections SET revoked_at = ? WHERE revoked_at IS NULL').run(new Date().toISOString());
+const status = async () => (await boss.ask('GET', '/status')).json.data;
+const listed = async (/** @type {any} */ page) => (await page.ask('GET', '/connections')).json.data;
+
+test('switched off or blocked, connections are still seen and ended, and the household hears no reason', async () => {
+  endAll();
+  const annas = await tab().signIn(anna);
+  const bens = await tab().signIn(ben);
+  /** @type {[string, boolean, string | undefined, string | null][]} */
+  const cases = [
+    ['switched off', false, ORIGIN, null], ['http', true, 'http://home.example.org', 'base_url_not_https'],
+    ['a path', true, `${ORIGIN}/yuvomi`, 'base_url_not_origin'], ['no BASE_URL', true, undefined, 'base_url_missing'],
+  ];
+  for (const [name, on, baseUrl, reason] of cases) {
+    people.setSwitch(true);
+    process.env.BASE_URL = ORIGIN;
+    const [own, other] = [await connected(anna), await connected(ben)];
+    people.setSwitch(on);
+    if (baseUrl === undefined) delete process.env.BASE_URL; else process.env.BASE_URL = baseUrl;
+    const seen = await listed(annas);
+    assert.deepEqual([seen.own[0].id, seen.others.length], [own.id, 1], name);
+    assert.deepEqual([seen.may_connect, seen.paused, seen.mcp_url], [false, true, null], name);
+    assert.ok(!JSON.stringify(seen).includes('base_url'), 'a member does not hear why');
+    assert.deepEqual(await status(), { enabled: on, blocked_reason: reason, active_connections: 2 }, name);
+    assert.equal((await bens.ask('DELETE', `/connections/${own.id}`)).status, 404, `${name}: not the one of somebody else`);
+    assert.equal((await annas.ask('DELETE', `/connections/${own.id}`)).status, 200, name);
+    assert.deepEqual((await boss.ask('DELETE', '/connections')).json, { data: { ended: 1 } }, name);
+    assert.ok(connections().find((/** @type {any} */ row) => row.id === other.id).revoked_at, name);
+    assert.equal((await status()).active_connections, 0, name);
+  }
+});
+
+test('the state and ending everything belong to administrators; registered apps stay', async () => {
+  const annas = await tab().signIn(anna);
+  for (const [method, path] of [['GET', '/status'], ['DELETE', '/connections']]) {
+    const answer = await annas.ask(method, path);
+    assert.deepEqual([answer.status, answer.json.reason], [403, 'admin_required'], `${method} ${path}`);
+  }
+  const { bearer } = await connected(anna);
+  const before = (await boss.ask('GET', '/clients')).json.data;
+  assert.equal((await boss.ask('DELETE', '/connections')).status, 200);
+  assert.deepEqual((await boss.ask('GET', '/clients')).json.data, before);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM oauth_records WHERE kind IN ('AccessToken', 'RefreshToken', 'Grant')").get().n, 0);
+  assert.equal((await send(port, 'POST', '/mcp', { headers: bearer, json: { jsonrpc: '2.0', id: 1, method: 'ping' } })).status, 401);
+  assert.deepEqual((await boss.ask('DELETE', '/connections')).json, { data: { ended: 0 } });
+});
+
+test('active counts what works with the switch on: the person, the permission, a shared area that is left', async () => {
+  endAll();
+  const child = person('member', 'child');
+  const dora = person();
+  await connected(child);
+  await connected(dora, { tasks: 'read' });
+  const active = async () => (await status()).active_connections;
+  assert.equal(await active(), 2);
+  db.prepare("DELETE FROM access_permissions WHERE subject_id = ? AND resource_key = 'ai_connect'").run(String(child.id));
+  db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access) VALUES ('role', 'child', 'capability', 'ai_connect', 'allow')`).run();
+  assert.equal(await active(), 1, 'the role profile alone is not enough for a child');
+  db.prepare("DELETE FROM access_permissions WHERE subject_type = 'role'").run();
+  people.allow(child.id);
+  assert.equal(await active(), 2);
+  db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access) VALUES ('user', ?, 'module', 'tasks', 'none')`).run(String(dora.id));
+  assert.equal(await active(), 1, 'the only shared area is gone');
+  assert.equal((await listed(await tab().signIn(dora))).own.length, 1, 'still listed, so that it can be ended');
+  people.allow(child.id, 'none');
+  assert.equal(await active(), 0);
+  people.allow(child.id);
+  db.prepare('UPDATE oauth_connections SET last_used_at = ? WHERE user_id = ?').run(new Date(Date.now() - 91 * 86_400_000).toISOString(), child.id);
+  assert.equal(await active(), 0, 'over');
+});
+
+test('a connection that can do nothing any more is neither listed nor counted, and can still be ended', async () => {
+  endAll();
+  const erik = person();
+  const page = await tab().signIn(erik);
+  /** @returns {Promise<[number, number, number]>} own, for the administrator, counted */
+  const seen = async () => [(await listed(page)).own.length, (await listed(boss)).others.length, (await status()).active_connections];
+  const later = async (/** @type {number} */ seconds) => {
+    db.prepare('UPDATE oauth_records SET expires_at = expires_at - ?').run(seconds);
+    return seen();
+  };
+  // Agreed to, but the app never fetched its token.
+  const id = await page.open(clientId);
+  const decided = await page.ask('POST', `/requests/${id}/decision`, { decision: 'approve', person_id: erik.id, modules: { tasks: 'read' } });
+  await page.ask('GET', decided.json.data.redirect_to, undefined, PAGE);
+  const never = last();
+  assert.equal(never.last_used_at, null);
+  assert.deepEqual(await seen(), [1, 1, 1], 'the code can still be exchanged');
+  assert.deepEqual(await later(61), [0, 0, 0], 'the code is over');
+  assert.equal((await page.ask('DELETE', `/connections/${never.id}`)).status, 200, 'its id still ends it');
+
+  // Without a refresh token (an app that does not ask for that kind) everything is over with the access token.
+  await connected(erik, { tasks: 'read' });
+  db.prepare("DELETE FROM oauth_records WHERE kind = 'RefreshToken'").run();
+  assert.deepEqual(await seen(), [1, 1, 1]);
+  assert.deepEqual(await later(3601), [0, 0, 0]);
+  // With one it goes on, until that one is used up.
+  endAll();
+  await connected(erik, { tasks: 'read' });
+  assert.deepEqual(await later(3601), [1, 1, 1]);
+  db.prepare("UPDATE oauth_records SET consumed_at = 1 WHERE kind = 'RefreshToken'").run();
+  assert.deepEqual(await seen(), [0, 0, 0]);
+});
+
+test('who sees the AI apps sheet: a member while it works, and as long as a connection of their own is open', async () => {
+  endAll();
+  const visible = async (/** @type {any} */ page) => (await page.ask('GET', '/api/v1/preferences')).json.data.ai_apps_visible;
+  const frida = person();
+  people.allow(frida.id, 'none');
+  const fridas = await tab().signIn(frida);
+  const annas = await tab().signIn(anna);
+  assert.equal(await visible(fridas), true, 'without the permission too: the sheet says who can give it');
+  people.setSwitch(false);
+  assert.equal(await visible(fridas), false);
+  people.setSwitch(true);
+  await connected(anna);
+  people.setSwitch(false);
+  assert.deepEqual([await visible(annas), await visible(fridas)], [true, false]);
+  await annas.ask('DELETE', `/connections/${last().id}`);
+  assert.equal(await visible(annas), false);
+  people.setSwitch(true);
+  const help = person();
+  const helps = await tab().signIn(help);
+  db.prepare('INSERT INTO housekeeping_workers (user_id) VALUES (?)').run(help.id);
+  assert.equal(await visible(helps), false);
 });
 
 test('apps are registered by administrators only, and the secret is in one answer and nowhere else', async () => {

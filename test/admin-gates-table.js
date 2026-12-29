@@ -370,6 +370,8 @@ export const ROWS = [
     ['POST', '/storage/test', '/storage/test', {}],
   ]),
   // Behind the household switch, which the suite turns on: without it these addresses answer 404.
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /connections', method: 'DELETE', path: '/api/v1/oauth/connections', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /status', method: 'GET', path: '/api/v1/oauth/status', expect: ADMIN_REQUIRED },
   { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /clients', method: 'GET', path: '/api/v1/oauth/clients', expect: ADMIN_REQUIRED },
   { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'POST /clients', method: 'POST', path: '/api/v1/oauth/clients', body: {}, expect: ADMIN_REQUIRED },
   { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /clients/:id', method: 'DELETE', path: `/api/v1/oauth/clients/${NO_ID}`, expect: ADMIN_REQUIRED },

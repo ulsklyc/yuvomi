@@ -21,7 +21,7 @@ import { openSchemaDb } from './helpers/schema-db.js';
 
 const { get } = await import('../server/db.js');
 const {
-  applyChildStartPermissions, INVITE_RESTRICTED_MODULES, mayUseAiConnection, PERMISSION_CAPABILITIES, replaceSubjectPermissions, userHasCapability,
+  aiConnectionsEnabled, applyChildStartPermissions, baseUrlProblem, INVITE_RESTRICTED_MODULES, mayUseAiConnection, PERMISSION_CAPABILITIES, replaceSubjectPermissions, userHasCapability,
 } = await import('../server/authorize/index.ts');
 const { readSetting } = await import('../server/settings/registry.ts');
 const {
@@ -206,6 +206,25 @@ for (const [driver, db] of /** @type {Array<[string, any]>} */ ([['better-sqlite
     assert.equal(may(id), true);
   });
 }
+
+test('one reason per BASE_URL, and none exactly where AI apps work', () => {
+  const db = get();
+  db.prepare("DELETE FROM sync_config WHERE key = 'ai_connect_enabled'").run();
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('ai_connect_enabled', '1')").run();
+  /** @type {[string | undefined, string | null][]} */
+  const cases = [
+    [ORIGIN, null], [`${ORIGIN}/`, null], ['HTTPS://Home.Example.org:8443', null],
+    [undefined, 'base_url_missing'], ['', 'base_url_missing'], ['  ', 'base_url_missing'],
+    ['http://home.example.org', 'base_url_not_https'], ['home.example.org', 'base_url_not_https'], ['ftp://home.example.org', 'base_url_not_https'],
+    [`${ORIGIN}/yuvomi`, 'base_url_not_origin'], [`${ORIGIN}?a=1`, 'base_url_not_origin'], ['https://user@home.example.org', 'base_url_not_origin'],
+    ['https://', 'base_url_not_origin'], ['https://home.example.org:99999', 'base_url_not_origin'],
+  ];
+  for (const [value, reason] of cases) {
+    if (value === undefined) delete process.env.BASE_URL; else process.env.BASE_URL = value;
+    assert.equal(baseUrlProblem(), reason, String(value));
+    assert.equal(aiConnectionsEnabled(db), reason === null, String(value));
+  }
+});
 
 test('the right is off by default and belongs to no module', () => {
   const item = PERMISSION_CAPABILITIES.find((entry) => entry.key === 'ai_connect');

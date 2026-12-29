@@ -1,4 +1,5 @@
 import { api } from '/api.js';
+import { setAiAppsVisible } from '/settings/ai-apps-visibility.ts';
 
 /**
  * Shared preferences access for the settings sheets.
@@ -96,6 +97,7 @@ export type Preferences = {
   holiday_last_sync?: string | null;
   screensaver_enabled?: boolean;
   ai_connect_enabled?: boolean;
+  ai_apps_visible?: boolean;
 };
 
 let pending: Promise<Preferences> | null = null;
@@ -113,6 +115,7 @@ export function getPreferences(): Promise<Preferences> {
       // ausgeblendeten Modulen und ihrer Reihenfolge.
       .then((response) => {
         if (!response?.data) throw new Error('preferences_unreadable');
+        setAiAppsVisible(response.data.ai_apps_visible);
         return response.data;
       })
       .catch((error) => {

@@ -9,6 +9,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
+  SETTINGS_LEAVES,
   searchSettings,
   orderSettingsHits,
   settingsOptionUrl,
@@ -296,6 +297,28 @@ export function revealActiveNavigationLink(navigation: HTMLElement): void {
   const bottom = indexBox ? Math.min(view.bottom, indexBox.top) : view.bottom;
   if (box.top < top) navigation.scrollTop -= (top - box.top) / scale;
   else if (box.bottom > bottom) navigation.scrollTop += (box.bottom - bottom) / scale;
+}
+
+/**
+ * The entries that come and go while the sidebar stands (`listed`, "AI apps" after the household
+ * switch, #4201). The entry of the open sheet stays until another one is opened.
+ */
+export function syncNavigationSheets(navigation: HTMLElement, user: SettingsUser | null | undefined, activeLeaf: SettingsLeaf | null | undefined): void {
+  for (const sheet of SETTINGS_LEAVES.filter((leaf) => leaf.listed)) {
+    const list = navigation.querySelector(`.settings-shell__navigation-group[data-domain-id="${sheet.domainId}"] .settings-shell__navigation-list`);
+    if (!list) continue;
+    const itemOf = (id: string | undefined) => list.querySelector(`[data-leaf-id="${id}"]`)?.closest('li') ?? null;
+    const sheets = settingsSheetsForDomain(sheet.domainId, user);
+    const at = sheets.findIndex((entry) => entry.id === sheet.id);
+    const item = itemOf(sheet.id);
+    if (at < 0) {
+      if (sheet.id !== activeLeaf?.id) item?.remove();
+    } else if (!item) {
+      const [added] = elementsOf(html`<li>${navigationLink(sheet, activeLeaf)}</li>`);
+      const before = itemOf(sheets[at - 1]?.id);
+      if (before) before.after(added); else list.prepend(added);
+    }
+  }
 }
 
 // Updates only the active state of the existing navigation, without rebuilding the links

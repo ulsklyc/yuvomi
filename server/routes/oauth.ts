@@ -4,8 +4,10 @@
  *          connected apps, and the apps an administrator registers by hand. The
  *          protocol itself is server/oauth/ under /oauth, not here.
  *
- * SWITCHED OFF THERE IS NOTHING: the first middleware leaves the router, so the
- * request ends where every unknown address ends, for administrators too.
+ * SEEING AND ENDING NEVER DEPEND ON THE SWITCH: the list, ending one or all, and
+ * the state for administrators stand before the gate. Behind it, switched off
+ * there is nothing: the request leaves the router and ends where every unknown
+ * address ends, for administrators too.
  *
  * ONLY A BROWSER SESSION, for every route: an API token or a signed-in device
  * must not give itself a second key. CSRF, guests, wall displays and scoped
@@ -30,8 +32,9 @@ import * as db from '../db.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { isAdminRequest } from '../middleware/require-admin.js';
 import { createClient, listClients, revokeClient } from '../oauth/clients.ts';
-import { endConnection, listConnections } from '../oauth/connections.ts';
+import { connectionStatus, endAllConnections, endConnection, listConnections } from '../oauth/connections.ts';
 import { decideRequest, readRequest } from '../oauth/http.ts';
+import { mcpResource } from '../oauth/provider.ts';
 import { rightsOf } from '../oauth/requests.ts';
 import type { OAuthDatabase } from '../oauth/revoke.ts';
 import { intersect } from '../oauth/scopes.ts';
@@ -44,11 +47,43 @@ const NOT_ALLOWED = { error: 'This account may not connect AI apps.', code: 403,
 const NO_CONNECTION = { error: 'Connection not found.', code: 404, reason: 'ai_connection_not_found' };
 const NO_CLIENT = { error: 'App not found.', code: 404, reason: 'ai_client_not_found' };
 
+const browserOnly = requireBrowserSession('aiConnections');
+
+/** GET /api/v1/oauth/connections - one's own, and which apps the others connected. */
+router.get('/connections', browserOnly, validateRequest(), (req: any, res: any) => {
+  const enabled = aiConnectionsEnabled(db.get());
+  res.json({
+    data: {
+      ...listConnections(database(), { userId: req.authUserId, administrator: isAdminRequest(req) }),
+      may_connect: mayUseAiConnection(db.get(), req.authUserId),
+      paused: !enabled,
+      mcp_url: enabled ? mcpResource() : null,
+    },
+  });
+});
+
+/** DELETE /api/v1/oauth/connections/:id - one's own, or any as an administrator. */
+router.delete('/connections/:id', browserOnly, validateRequest(), (req: any, res: any) => {
+  const ended = endConnection(database(), { id: Number(req.params.id), userId: req.authUserId, administrator: isAdminRequest(req) });
+  if (!ended) return res.status(404).json(NO_CONNECTION);
+  return res.json({ data: { id: Number(req.params.id) } });
+});
+
+/** DELETE /api/v1/oauth/connections - every connection of the household; registered apps stay. */
+router.delete('/connections', browserOnly, requireAdmin, validateRequest(), (_req: any, res: any) => {
+  res.json({ data: { ended: endAllConnections(database()) } });
+});
+
+/** GET /api/v1/oauth/status - the switch, what keeps AI apps out, and how many connections act. */
+router.get('/status', browserOnly, requireAdmin, validateRequest(), (_req: any, res: any) => {
+  res.json({ data: connectionStatus(database()) });
+});
+
 router.use((_req: any, _res: any, next: (skip?: string) => void) => {
   if (aiConnectionsEnabled(db.get())) next();
   else next('router');
 });
-router.use(requireBrowserSession('aiConnections'));
+router.use(browserOnly);
 
 /** Asked before the id is looked at. Not for the decision: refusing is open to everybody. */
 function mayConnect(req: any, res: any, next: () => void) {
@@ -101,18 +136,6 @@ router.post('/requests/:id/decision', validateRequest(), async (req: any, res: a
       // No 502: a proxy in front may put a page of its own in place of that answer.
       return res.status(409).json({ error: 'The app cannot be reached at the moment.', code: 409, reason: 'ai_connect_app_unreachable' });
   }
-});
-
-/** GET /api/v1/oauth/connections - one's own, and which apps the others connected. */
-router.get('/connections', validateRequest(), (req: any, res: any) => {
-  res.json({ data: listConnections(database(), { userId: req.authUserId, administrator: isAdminRequest(req) }) });
-});
-
-/** DELETE /api/v1/oauth/connections/:id - one's own, or any as an administrator. */
-router.delete('/connections/:id', validateRequest(), (req: any, res: any) => {
-  const ended = endConnection(database(), { id: Number(req.params.id), userId: req.authUserId, administrator: isAdminRequest(req) });
-  if (!ended) return res.status(404).json(NO_CONNECTION);
-  return res.json({ data: { id: Number(req.params.id) } });
 });
 
 /** GET /api/v1/oauth/clients - the apps registered by hand, revoked ones included. */

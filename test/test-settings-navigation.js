@@ -220,7 +220,8 @@ test('die Blaetter verteilen sich wie beschlossen auf drei Bereiche, je Modul ei
   // installieren ist eine Handlung im Modul-Bereich, kein Modul - deshalb ein
   // Blatt ohne `module`, aber in derselben Domaene.
   // R23 D14: die Kalender-Synchronisation ist ein eigenes Blatt (vorher 16).
-  assert.deepEqual(perDomain, { personal: 5, admin: 8, modules: 17 });
+  // #4201: das Blatt KI-Apps, in Liste und Suche nur bei Bedarf (`listed`).
+  assert.deepEqual(perDomain, { personal: 6, admin: 8, modules: 17 });
   assert.deepEqual(SETTINGS_DOMAINS.map((domain) => domain.id), ['personal', 'admin', 'modules']);
   // Jedes Blatt haengt an einem existierenden Bereich, jeder Abschnitt an
   // einem existierenden Blatt, und kein Blatt ist leer.
