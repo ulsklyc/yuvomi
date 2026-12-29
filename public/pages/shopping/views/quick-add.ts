@@ -13,7 +13,7 @@ import { findPageFab } from '/utils/fab.ts';
 import { showToast, feedbackScope } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
-import { byRank, plannedStoreIdOf } from '../model.ts';
+import { byRank } from '../model.ts';
 import { shown } from '../access.ts';
 import { renderTabs } from './tabs.ts';
 import type { ShoppingItem } from '../types.ts';
@@ -75,7 +75,8 @@ export async function reviveTickedItem(container: HTMLElement, item: ShoppingIte
   const id = item.id;
   const changes: { quantity?: string; category?: string; planned_store_id?: number } = {};
   // Ein Plan, den die Zeile schon traegt, bleibt - nur eine ohne bekommt den des Filters.
-  if (plannedStoreIdOf(item) == null) Object.assign(changes, plannedStoreForNewItem());
+  // Roh gelesen: auch einen Laden, den dieses Geraet noch nicht kennt.
+  if (item.planned_store_id == null) Object.assign(changes, plannedStoreForNewItem());
   if (quantity && quantity !== (item.quantity ?? null)) changes.quantity = quantity;
   if (category && category !== item.category) changes.category = category;
   const hatAenderung = Object.keys(changes).length > 0;

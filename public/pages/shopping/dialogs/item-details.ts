@@ -121,6 +121,9 @@ function linkPreview(value: string): Markup {
       </a>`;
 }
 
+/** What a store field opens with; empty also for a store this device does not know. */
+const storeNameOf = (id: number | null | undefined) => state.stores.find((st) => st.id === id)?.name ?? '';
+
 /**
  * Die Nebenfelder des Artikel-Dialogs (Preis, Laden, Link, Notiz) - der Inhalt
  * von „Weitere Angaben" (R24, G3-Quer-P2-1).
@@ -163,7 +166,7 @@ function itemMoreDetailsMarkup(item: ShoppingItem): Markup {
             <label class="form-label" for="item-details-store">${t('shopping.storeLabel')}</label>
             <input class="form-input" type="text" id="item-details-store" list="item-details-store-options"
                    autocomplete="off" placeholder="${t('shopping.storePlaceholder')}"
-                   ${fieldDefault(state.stores.find((st) => st.id === item.store_id)?.name ?? '')}>
+                   ${fieldDefault(storeNameOf(item.store_id))}>
             <datalist id="item-details-store-options">
               ${state.stores.map((st) => html`<option value="${st.name}"></option>`)}
             </datalist>
@@ -253,7 +256,7 @@ function itemEditMarkup(item: ShoppingItem, targets: ShoppingList[], fromListId:
           <label class="form-label" for="item-details-planned-store">${t('shopping.plannedStoreLabel')}</label>
           <input class="form-input" type="text" id="item-details-planned-store" list="item-details-planned-store-options"
                  autocomplete="off" placeholder="${t('shopping.plannedStorePlaceholder')}"
-                 ${fieldDefault(state.stores.find((st) => st.id === item.planned_store_id)?.name ?? '')}>
+                 ${fieldDefault(storeNameOf(item.planned_store_id))}>
           <datalist id="item-details-planned-store-options">
             ${state.stores.map((st) => html`<option value="${st.name}"></option>`)}
           </datalist>
@@ -331,7 +334,8 @@ function showLastPurchasedHint(panel: HTMLElement, item: ShoppingItem) {
 }
 
 /** The fields the save reads, looked up once when the dialog is wired. */
-type ItemFields = Record<'nameEl' | 'qtyEl' | 'catEl' | 'urlEl' | 'notesEl', any>;
+type ItemFields = Record<'nameEl' | 'qtyEl' | 'catEl' | 'urlEl' | 'notesEl', any>
+  & { openedWith: Record<'store_id' | 'planned_store_id', string> };
 
 function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTMLElement, fromListId: number | null) {
   const form    = panel.querySelector('#item-details-form');
@@ -341,6 +345,7 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
   const urlEl   = panel.querySelector<HTMLInputElement>('#item-details-url');
   const notesEl = panel.querySelector('#item-details-notes');
   const preview = panel.querySelector<HTMLElement>('#item-details-link')!;
+  const openedWith = { store_id: storeNameOf(item.store_id), planned_store_id: storeNameOf(item.planned_store_id) };
 
   panel.querySelector('#item-details-cancel')?.addEventListener('click', () => closeModal());
   panel.querySelector('#item-details-delete')?.addEventListener('click', () => {
@@ -360,8 +365,18 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
     e.preventDefault();
     // Der Dialog kann vor einem Rechtewechsel aufgegangen sein.
     if (readOnly()) return;
-    await saveItemDetails(panel, item, container, fromListId, { nameEl, qtyEl, catEl, urlEl, notesEl });
+    await saveItemDetails(panel, item, container, fromListId, { nameEl, qtyEl, catEl, urlEl, notesEl, openedWith });
   });
+}
+
+/**
+ * The store of a field, for the PATCH: only a field somebody changed goes along.
+ * A store this device does not know (added elsewhere, or `/shopping/stores`
+ * failed) stands there empty, and saving another field would clear it (#2825).
+ */
+async function changedStore(key: 'store_id' | 'planned_store_id', el: HTMLInputElement | null, before: string): Promise<Record<string, unknown>> {
+  if (!el || el.value === before) return {};
+  return { [key]: await resolveOrCreateStoreId(el.value) };
 }
 
 async function resolveOrCreateStoreId(rawName: string): Promise<number | null> {
@@ -375,7 +390,7 @@ async function resolveOrCreateStoreId(rawName: string): Promise<number | null> {
 }
 
 async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTMLElement, fromListId: number | null,
-  { nameEl, qtyEl, catEl, urlEl, notesEl }: ItemFields) {
+  { nameEl, qtyEl, catEl, urlEl, notesEl, openedWith }: ItemFields) {
   const name = nameEl.value.trim();
   if (!name) {
     reportFieldError(nameEl, t('common.nameRequired'));
@@ -404,8 +419,10 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
     // einem schon vorhandenen Namen dieselbe Zeile zurueck (COLLATE
     // NOCASE), zwei Schreibweisen werden also nicht zu zwei Laeden.
     // Geplanter Laden (#2825) bleibt streng getrennt von store_id.
-    const storeId = await resolveOrCreateStoreId(storeEl?.value ?? '');
-    const plannedStoreId = await resolveOrCreateStoreId(plannedStoreEl?.value ?? '');
+    const stores = {
+      ...await changedStore('store_id', storeEl, openedWith.store_id),
+      ...await changedStore('planned_store_id', plannedStoreEl, openedWith.planned_store_id),
+    };
     const payload: Record<string, unknown> = {
       name,
       quantity: qtyEl.value.trim() || null,
@@ -413,9 +430,8 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
       notes: notesEl.value.trim() || null,
       url: urlEl.value.trim() || null,
       price_cents: priceCents,
-      store_id: storeId,
+      ...stores,
     };
-    if (plannedStoreEl) payload.planned_store_id = plannedStoreId;
     // Die Zielliste reist nur mit, wenn sie eine andere ist (#1700):
     // ein gewöhnliches Speichern bleibt ein gewöhnliches Speichern.
     const targetListId = Number(panel.querySelector<HTMLSelectElement>('#item-details-list')?.value) || fromListId;
