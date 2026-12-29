@@ -479,7 +479,8 @@ test('complete_task twice is once, also for a repeating task and a routine', asy
     const answer = await call('complete_task', { task_id: id });
     assert.deepEqual(Object.keys(answer), ['id', 'status', 'next_due_date']);
     assert.equal(answer.status, 'done');
-    const state = () => [db.prepare('SELECT * FROM tasks WHERE title = ? ORDER BY id').all(title), db.prepare('SELECT * FROM task_completions WHERE task_id = ?').all(id)];
+    // Without updated_at: the second call writes the same values again, and that may be a second later.
+    const state = () => [db.prepare('SELECT * FROM tasks WHERE title = ? ORDER BY id').all(title).map((/** @type {any} */ task) => ({ ...task, updated_at: null })), db.prepare('SELECT * FROM task_completions WHERE task_id = ?').all(id)];
     const once = state();
     assert.equal(once[0].length, 'is_recurring' in extra ? 2 : 1);
     await call('complete_task', { task_id: id });
