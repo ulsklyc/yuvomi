@@ -183,7 +183,7 @@ function computePersonDoses(
       if (!matches) continue;
       dosesTotal += 1;
       const time = s.time_of_day || '00:00';
-      const logRow = logStmt.get(med.id, todayLocalKey, time) as LogRow;
+      const logRow = logStmt.get({ med: med.id, day: todayLocalKey, time }) as LogRow;
       if (logRow?.status === 'taken') dosesTaken += 1;
       else if (logRow?.status === 'skipped') dosesSkipped += 1;
       else if (!nextDose || time < nextDose.time) nextDose = { name: med.name, time };
@@ -235,7 +235,9 @@ export function healthOverviewSlice(
       `);
     const logStmt = db.prepare(`
       SELECT status FROM medication_logs
-      WHERE medication_id = ? AND substr(scheduled_at, 1, 10) = ? AND substr(scheduled_at, 12, 5) = ?
+      -- The range is implied by the first substr(); the index reads one day, not the log.
+      WHERE medication_id = @med AND scheduled_at >= @day AND scheduled_at < @day || char(1114111)
+        AND substr(scheduled_at, 1, 10) = @day AND substr(scheduled_at, 12, 5) = @time
       ORDER BY id DESC LIMIT 1
       `);
     const own = computePersonDoses(db, userId, todayLocalKey, localWeekdayIdx, scheduleStmt, logStmt);
