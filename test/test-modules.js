@@ -850,7 +850,7 @@ test('Freigabe nicht schreibbar → 503 not_writable ohne Serverpfad; anderer Fe
 
 // Die Seitenerklaerung (`page.composition`, `page.width`) ist seit #929 Teil
 // des Manifests. Sie zaehlt nur, wenn der Router sie auch anwendet - der Guard
-// dafuer steht in test-frontend-audit.js (PAGE-012); hier wird die Normalisierung
+// dafuer steht in test-shell-motion.js (PAGE-012); hier wird die Normalisierung
 // festgehalten, auf die er sich verlaesst.
 test('page.composition wird normalisiert und page.width folgt dem Modus', () => {
   const norm = (page) => svc.normalizeManifest({ id: 'x-mod', entry: 'index.js', page }, 'x-mod').page;

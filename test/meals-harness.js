@@ -64,7 +64,13 @@ export async function renderMeals({
   access = 'write', now = '2026-10-08T12:00:00', weekStart = 'monday', meals = [], recipes = [], answers = {},
   onFirstRequest, ...stageOptions
 } = {}) {
-  const s = stage({ ...stageOptions, globals: { Date: frozenDate(now), ...stageOptions.globals } });
+  /** @type {unknown[][]} */
+  const toasts = [];
+  const s = stage({
+    ...stageOptions,
+    yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); }, ...stageOptions.yuvomi },
+    globals: { Date: frozenDate(now), ...stageOptions.globals },
+  });
   for (const loc of [s.window.location, globalThis.location]) {
     loc.pathname = '/meals';
     loc.search = '';
@@ -121,7 +127,7 @@ export async function renderMeals({
     await settle(40);
   });
   return {
-    container, doc: s.doc, asked: api.asked, opened, stage: s, state: pageState,
+    container, doc: s.doc, asked: api.asked, opened, toasts, stage: s, state: pageState,
     /**
      * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
      * @param {string} selector
