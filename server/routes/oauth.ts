@@ -24,6 +24,7 @@ import express from 'express';
 import { validateRequest } from '../api/validate-request.ts';
 import { requireAdmin } from '../auth.js';
 import { requireBrowserSession } from '../auth/require-auth.ts';
+import { isSignedIn } from '../auth/session.ts';
 import { aiConnectionsEnabled, mayUseAiConnection } from '../authorize/index.ts';
 import * as db from '../db.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
@@ -81,7 +82,9 @@ router.post('/requests/:id/decision', validateRequest(), async (req: any, res: a
     return res.status(409).json({ error: 'Another account is signed in now.', code: 409, reason: 'ai_connect_account_changed' });
   }
   const modules = req.body.decision === 'approve' ? req.body.modules ?? {} : null;
-  const result = await decideRequest(req, res, { id: req.params.id, userId, modules });
+  const result = await decideRequest(req, res, {
+    id: req.params.id, userId, modules, stillSignedIn: () => isSignedIn(req.sessionID, userId),
+  });
   switch (result.status) {
     case 'approved':
     case 'refused':
@@ -90,6 +93,8 @@ router.post('/requests/:id/decision', validateRequest(), async (req: any, res: a
       return res.status(404).json(REQUEST_GONE);
     case 'not_allowed':
       return res.status(403).json(NOT_ALLOWED);
+    case 'signed_out':
+      return res.status(401).json({ error: 'Not authenticated.', code: 401 });
     case 'nothing_granted':
       return res.status(409).json({ error: 'None of the chosen modules can be shared.', code: 409, reason: 'ai_connect_nothing_granted' });
     case 'app_unreachable':

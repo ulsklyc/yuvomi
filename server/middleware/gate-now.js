@@ -10,6 +10,10 @@
  *
  * The answer on refusal is the one the gate gives at entry:
  *   - account no longer active: the 401 of requireAuth (sendNotAuthenticated);
+ *     The same for a connected AI app (#4197) whose connection has ended, whose
+ *     person lost the permission, or with the switch off;
+ *   - scope gate, only for a connected AI app: its scopes can be narrowed while it
+ *     is connected, those of an API token cannot;
  *   - module gate: `module_access_denied` / `module_read_only`
  *     (sendModuleGateRefusal, also used by server/index.js);
  *   - admin gate: refuseAdmin() from ./require-admin.js.
@@ -18,7 +22,7 @@
  * database.
  */
 
-import { sessionModuleAccessRequirement } from '../scopes.js';
+import { sessionModuleAccessRequirement, tokenAccessRequirement, tokenAllows } from '../scopes.js';
 import {
   MODULE_ACCESS_DENIED,
   MODULE_ACCESS_READ_ONLY,
@@ -80,6 +84,12 @@ export function gateRefusalNow(database, req, { admin = false } = {}) {
   if (admin && !isAdminRequest(now)) return (res) => refuseAdmin(req, res);
   if (req.authMethod === 'display') return null;
   const path = `${req.baseUrl || ''}${req.path || ''}`.replace(/^\/api\/v1(?=\/|$)/, '');
+  if (req.authConnection) {
+    const needed = tokenAccessRequirement(path, req.method);
+    if (!tokenAllows(now.authScopes, needed.moduleKey, needed.access)) {
+      return (res) => res.status(403).json({ error: 'Token scope does not permit this operation.', code: 403 });
+    }
+  }
   const { moduleKey, access } = sessionModuleAccessRequirement(path, req.method);
   const atEntry = moduleAccessVerdict(req.sessionModuleAccess, moduleKey, access);
   const verdict = atEntry === MODULE_ACCESS_DENIED || atEntry === MODULE_ACCESS_READ_ONLY

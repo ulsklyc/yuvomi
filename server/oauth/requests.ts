@@ -55,10 +55,12 @@ export type Decision = {
   userId: number;
   /** The modules the person chose, or `null` for a refusal. */
   modules: ModuleLevels | null;
+  /** Is the person still signed in where they answered? Asked last, in the transaction of the connection. */
+  stillSignedIn: () => boolean;
 };
 export type DecisionResult =
   | { status: 'approved' | 'refused'; redirectTo: string }
-  | { status: 'not_found' | 'not_allowed' | 'nothing_granted' | 'app_unreachable' };
+  | { status: 'not_found' | 'not_allowed' | 'nothing_granted' | 'app_unreachable' | 'signed_out' };
 
 type Context = {
   database: () => OAuthDatabase;
@@ -137,7 +139,7 @@ export function createRequestService({ database, provider: currentProvider }: Co
     return Number(hit.changes) === 1;
   }
 
-  async function decideRequest(browser: Browser, { id, userId, modules }: Decision): Promise<DecisionResult> {
+  async function decideRequest(browser: Browser, { id, userId, modules, stillSignedIn }: Decision): Promise<DecisionResult> {
     const provider = await currentProvider();
     const request = await openRequest(provider, browser, id);
     const shown = request && describe(database(), request);
@@ -169,11 +171,13 @@ export function createRequestService({ database, provider: currentProvider }: Co
 
     const connection = database();
     return withTx(connection, (): DecisionResult => {
-      const discard = (status: 'not_found' | 'not_allowed'): DecisionResult => {
+      const discard = (status: 'not_found' | 'not_allowed' | 'signed_out'): DecisionResult => {
         connection.prepare("DELETE FROM oauth_records WHERE kind = 'Grant' AND id_hash = ?").run(grantHash);
         return { status };
       };
-      // Asked again: the wait above is where an account can be switched off or lose a right.
+      // Asked again: the wait above is where an account can be switched off or lose a right, and where
+      // signing out everywhere ends all connections: one made after that would outlive it.
+      if (!stillSignedIn()) return discard('signed_out');
       if (!mayUseAiConnection(connection, userId)
         || JSON.stringify(grantable()) !== JSON.stringify(levels)) return discard('not_allowed');
       if (isAnswered(connection, id) || !mayStillAsk(connection, clientId)) return discard('not_found');

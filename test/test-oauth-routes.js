@@ -27,6 +27,7 @@ const { server, dbPath } = await startTestServer({
 const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
 const db = /** @type {any} */ ((await import('../server/db.js')).get());
 const { hashPassword } = await import('../server/utils/password.js');
+const { invalidateUserSessions } = await import('../server/auth/users-shared.ts');
 const { DISPLAY_COOKIE } = await import('../server/services/display-accounts.js');
 const { setRestoreRunning } = await import('../server/utils/restore-state.js');
 const { createBrowser, household, ORIGIN, PAGE, pkce, send } = await import('./helpers/oauth-app.js');
@@ -257,6 +258,36 @@ test('an app that cannot be reached is an answer of its own, and the request sta
   assert.equal(answer.status, 409, answer.text);
   assert.equal(answer.json.reason, 'ai_connect_app_unreachable');
   assert.equal(still.status, 200);
+});
+
+test('signed out while the answer is on its way: no connection, and the request stays open for the next sign-in', async () => {
+  const document = (/** @type {string} */ slow) => ({ client_id: slow, client_name: 'Slow', redirect_uris: [REDIRECT], grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none' });
+  const carla = person();
+  // The document is loaded again for the answer; whatever happens to the session then is what the app could wait for.
+  const during = async (/** @type {string} */ slow, /** @type {(sid: string) => unknown} */ meanwhile) => {
+    const body = document(slow);
+    internet.set(slow, { body });
+    const page = await tab().signIn(carla);
+    const { sid } = db.prepare("SELECT sid FROM sessions WHERE json_extract(sess, '$.userId') = ? ORDER BY rowid DESC LIMIT 1").get(carla.id);
+    const id = await page.open(slow);
+    let ran = 0;
+    pages.set(slow, { answer: (res) => { ran += 1; meanwhile(sid); res.writeHead(200); res.end(JSON.stringify(body)); } });
+    const before = connections().length;
+    mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 60_000 });
+    const answer = await page.ask('POST', `/requests/${id}/decision`, { decision: 'approve', person_id: carla.id, modules: { tasks: 'read' } });
+    mock.timers.reset();
+    assert.equal(ran, 1, 'it happened during the wait');
+    return { answer, added: connections().length - before, page, id };
+  };
+  const everywhere = await during('https://slow.example.net/1.json', () => invalidateUserSessions(carla.id, ''));
+  assert.equal(everywhere.answer.status, 401, everywhere.answer.text);
+  assert.equal(everywhere.added, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM oauth_records WHERE kind = 'Grant' AND connection_id IS NULL").get().n, 0);
+  assert.equal((await (await everywhere.page.signIn(carla)).ask('GET', `/requests/${everywhere.id}`)).status, 200);
+  // The session that changed the password stays, and so does its answer.
+  const others = await during('https://slow.example.net/2.json', (sid) => invalidateUserSessions(carla.id, sid));
+  assert.equal(others.answer.status, 200, others.answer.text);
+  assert.equal(others.added, 1);
 });
 
 test('everybody sees their own connections, of the others only person and app, and ends only their own', async () => {

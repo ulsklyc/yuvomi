@@ -247,6 +247,16 @@ export function assertSessionSecret(env: NodeJS.ProcessEnv) {
 }
 
 /** Der Store der Fassade; jede Ladung von server/auth.js legt ihren eigenen an. */
+/**
+ * Is this browser still signed in as this person? For a write behind an `await`:
+ * the request was admitted while the session counted, and it can end meanwhile
+ * (signed out elsewhere, new password). Ask it in the transaction of the write.
+ */
+export function isSignedIn(sid: string, userId: number): boolean {
+  const row = db.get().prepare('SELECT sess FROM sessions WHERE sid = ? AND expired_at > ?').get(sid, Date.now());
+  return Boolean(row) && JSON.parse(row.sess).userId === userId;
+}
+
 export function createSessionStore() {
   return new BetterSQLiteStore();
 }

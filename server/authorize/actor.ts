@@ -40,11 +40,22 @@ import { createLogger } from '../logger.js';
 import { activeAccountSql } from '../services/account-state.js';
 import { resolvePermissions } from './catalog.ts';
 import { managesHousehold } from './manage.ts';
-import { buildSessionModuleAccess, requestActsAsMember, requestRole, userForRequest } from './modules.ts';
+import { buildSessionModuleAccess, CLOSED_MODULE_ACCESS, requestActsAsMember, requestRole, userForRequest } from './modules.ts';
 import type { Actor, ActorKind, ModuleAccess } from './types.ts';
 
 // The logger of server/auth.js: the resolution moved, its log line did not change.
 const log = createLogger('Auth');
+
+/**
+ * The AI app connection behind a request (server/oauth/access.ts), as far as it is
+ * read here. `now` asks for it again; it comes in with the request, because that
+ * module imports this one.
+ */
+type ConnectionNow = {
+  connectionId: number;
+  scopes?: readonly string[];
+  now?: (database: Database) => ConnectionNow | null;
+};
 
 /** The fields requireAuth sets on a request; nothing else is read here. */
 type AuthenticatedRequest = {
@@ -54,6 +65,7 @@ type AuthenticatedRequest = {
   authScopes?: readonly string[] | null;
   authDeviceId?: number | null;
   authActsAsMember?: boolean;
+  authConnection?: ConnectionNow | null;
   sessionModuleAccess?: ModuleAccess | null;
 };
 
@@ -86,7 +98,10 @@ function roleOf(role: string | null | undefined): Actor['role'] {
  * as a member (#4174) is none here, even if it arrived with the role `admin`.
  *
  * A failure is logged and answers `null`, as before the move: requireAuth does not
- * turn a failed resolution into a refused request.
+ * turn a failed resolution into a refused request. NOT FOR A REQUEST THAT ACTS AS A
+ * MEMBER (a signed-in device, a connected AI app, #4197): there a failed lookup and
+ * a missing account answer CLOSED_MODULE_ACCESS, which every reader takes as "no
+ * module at all". `null` would give the most to the request that is to have less.
  *
  * THE CONNECTION AND THE FAMILY ROLE ARE RECORDED HERE, for actorFromRequest():
  * the connection for every request, admins included; the family role from the one
@@ -106,18 +121,19 @@ export function resolveRequestModuleAccess(database: Database, req: Authenticate
   const entry = { database, familyRole: null as string | null };
   requests.set(req, entry);
   if (managesHousehold(roleOf(requestRole(req)))) return null;
+  const unknown = requestActsAsMember(req) ? CLOSED_MODULE_ACCESS : null;
   try {
     const user = database
       .prepare('SELECT id, role, family_role FROM users WHERE id = ?')
       .get(req.authUserId) as UserRow | undefined;
-    if (!user) return null;
+    if (!user) return unknown;
     entry.familyRole = user.family_role ?? null;
     return buildSessionModuleAccess(
       resolvePermissions(database, userForRequest(req, user), { isDisplay: req.authMethod === 'display' }),
     );
   } catch (err) {
     log.error('Permission resolution failed:', (err as Error).message);
-    return null;
+    return unknown;
   }
 }
 
@@ -215,15 +231,25 @@ function kindOf(req: AuthenticatedRequest, userId: number | null): { kind: Actor
  * actor. A request that acts as a member (#4174: a device) and a wall display
  * stay members, as in requireAuth; the marker is a plain field, so the copy
  * carries it. `null` when the account is no longer active: it has no rights left.
+ *
+ * A connected AI app (#4197) is more than its account: the connection can have
+ * ended, the switch can be off, the permission of the person can be gone. Each of
+ * them is `null` too, and the scopes are those of now.
  */
 export function requestAsOfNow<T extends AuthenticatedRequest>(database: Database, req: T): T | null {
   const row = database
     .prepare(`SELECT u.role FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`)
     .get(req.authUserId) as { role: string } | undefined;
   if (!row) return null;
+  const connection = req.authConnection ? req.authConnection.now?.(database) ?? null : null;
+  if (req.authConnection && (!connection?.scopes || connection.connectionId !== req.authConnection.connectionId)) return null;
   const fixedMember = req.authMethod === 'display' || requestActsAsMember(req);
   const now = Object.assign(Object.create(Object.getPrototypeOf(req)), req) as T;
   now.authRole = fixedMember ? 'member' : row.role;
+  if (connection?.scopes) {
+    now.authConnection = connection;
+    now.authScopes = [...connection.scopes];
+  }
   now.sessionModuleAccess = resolveRequestModuleAccess(database, now);
   return now;
 }
@@ -250,6 +276,7 @@ export function actorFromRequest(req: AuthenticatedRequest): Actor {
     moduleAccess: req.sessionModuleAccess ?? null,
     deviceId: req.authDeviceId ?? null,
     unresolved,
+    ...(req.authConnection ? { connectionId: req.authConnection.connectionId } : {}),
   });
   actors.set(req, actor);
   return actor;

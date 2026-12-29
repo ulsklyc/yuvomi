@@ -15,7 +15,8 @@
  *               callers as they were (the /api/v1 guest gate: not a guest; /mcp:
  *               every tool closed).
  *            4. A device token of an admin is a member, as requireAuth decides;
- *               the marker `authActsAsMember` alone does the same (#4174).
+ *               the marker `authActsAsMember` alone does the same (#4174), and with
+ *               it rights that cannot be read close every module (#4197).
  *            5. `actorFromRequest` builds once per request; a second call runs no
  *               query and returns the same object.
  *            6. `actorForUser` is `null` for an unknown account and classifies
@@ -52,12 +53,15 @@ process.env.LOG_LEVEL = 'error';
 const { get } = await import('../server/db.js');
 const authorizeApi = await import('../server/authorize/index.ts');
 const {
-  actorFromRequest, actorForUser, authorize, householdAudience, requestAsOfNow, requestHasCapability, resolveRequestModuleAccess, userForRequest,
+  actorFromRequest, actorForUser, authorize, deniedModules, hiddenModulesFor, householdAudience, mayReadModule, mayWriteModule,
+  MODULE_ACCESS_DENIED, moduleAccessVerdict, PERMISSION_MODULES, requestAsOfNow, requestHasCapability, resolveRequestModuleAccess, userForRequest,
 } = authorizeApi;
 const { requireAuth } = await import('../server/auth.js');
 const { requireAppointForAdmin } = await import('../server/middleware/require-admin.js');
 const { contactActorFromRequest } = await import('../server/services/contact-identity.js');
-const { listToolDefinitions } = await import('../server/mcp/tools.js');
+const { listToolDefinitions, TOOL_DEFINITIONS } = await import('../server/mcp/tools.js');
+/** The tools without a scope: what they reach is asked at the gates of /api/v1. */
+const BRIDGE = new Set(['list_api_operations', 'get_api_operation', 'read_api_operation', 'call_api_operation']);
 
 const db = get();
 test.after(() => db.close());
@@ -413,6 +417,43 @@ for (const [name, fields] of ACTS_AS_MEMBER) {
   });
 }
 
+for (const [name, fields] of ACTS_AS_MEMBER) {
+  test(`rights that cannot be read close every module for a request that acts as a member: ${name}`, () => {
+    /** @param {Req} req @param {string} at */
+    const allClosed = (req, at) => {
+      assert.notEqual(req.sessionModuleAccess, null, `${at}: null is full access`);
+      // Every reader of the field, a module nobody knows and no module at all included.
+      for (const key of [...PERMISSION_MODULES.map((module) => module.key), 'search', 'a-module-of-tomorrow', null, undefined]) {
+        for (const access of /** @type {const} */ (['read', 'write'])) {
+          assert.equal(moduleAccessVerdict(req.sessionModuleAccess, key, access), MODULE_ACCESS_DENIED, `${at}: ${key} ${access}`);
+        }
+      }
+      for (const key of ['tasks', 'search', 'a-module-of-tomorrow']) {
+        assert.equal(deniedModules(req.sessionModuleAccess).has(key), true, `${at}: ${key}`);
+        assert.equal(mayReadModule(req, key), false, at);
+        assert.equal(mayWriteModule(req, key), false, at);
+      }
+      // A set that is copied (services/household-modules.js) keeps the modules that were asked for.
+      assert.deepEqual(['tasks', 'x'].filter((key) => ![...hiddenModulesFor(req, ['tasks', 'x'])].includes(key)), [], at);
+      const actor = actorFromRequest(req);
+      for (const action of /** @type {const} */ (['read', 'write'])) assert.equal(authorize(actor, action, { module: 'tasks' }).allowed, false, at);
+      assert.deepEqual(listToolDefinitions(actor).filter((tool) => TOOL_DEFINITIONS.some((known) => known.name === tool.name && !BRIDGE.has(tool.name))), [], at);
+    };
+    const admin = seedUser('admin', 'other');
+    const req = { authMethod: 'api_token', authUserId: admin, authRole: 'member', authScopes: null, ...fields };
+    allClosed(withTableMissing('access_permissions', () => authed({ ...req })), 'the lookup throws');
+    allClosed(authed({ ...req, authUserId: 999999 }), 'no such account');
+
+    const open = authed({ ...req });
+    assert.deepEqual(open.sessionModuleAccess ?? {}, {}, 'readable and without a rule: nothing taken away');
+    const now = withTableMissing('access_permissions', () => requestAsOfNow(db, open));
+    assert.ok(now);
+    allClosed(now, 'after an await');
+    // Everyone else keeps the answer of before.
+    assert.equal(withTableMissing('access_permissions', () => sessionReq(MEMBER)).sessionModuleAccess, null);
+  });
+}
+
 test('without the marker and without a device an administrator keeps the role: session and API token', () => {
   for (const req of [sessionReq(ADMIN, 'admin'), tokenReq(ADMIN, 'admin'), authed({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'admin', authScopes: null, authDeviceId: null, authActsAsMember: false })]) {
     assert.equal(req.sessionModuleAccess, null);
@@ -532,7 +573,6 @@ db.prepare(`
   VALUES ('user', ?, 'module', 'calendar', 'none')
 `).run(String(DISPLAY_NARROW));
 
-const { PERMISSION_MODULES } = authorizeApi;
 const { DISPLAY_SCOPE_MODULES } = await import('../server/display-scopes.js');
 const MODULE_KEYS = PERMISSION_MODULES.map((m) => m.key);
 const ALL = Object.fromEntries(MODULE_KEYS.map((key) => [key, true]));

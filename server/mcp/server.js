@@ -16,8 +16,12 @@
  *        Vor jeder Methode stehen zwei Transportregeln aus MCP 2025-11-25 (#4165):
  *        `Origin` (403) und `MCP-Protocol-Version` (400). Beide fassen Clients
  *        ohne diese Köpfe nicht an.
+ *        A connected AI app (#4197, server/oauth/mcp-access.ts) differs in two
+ *        things here: a tool whose scope it was not given is an HTTP 403 with
+ *        `insufficient_scope`, as the authorization part of MCP 2025-11-25 asks,
+ *        and its internal calls carry a one-time pass, never a header of the app.
  * Abhängigkeiten: express, server/db.js, server/logger.js, server/mcp/protocol.js,
- *        server/authorize/
+ *        server/mcp/tools.js, server/authorize/, server/oauth/
  */
 
 import express from 'express';
@@ -25,6 +29,9 @@ import * as db from '../db.js';
 import { createLogger } from '../logger.js';
 import { handleMcpRequest, PARSE_ERROR, SUPPORTED_PROTOCOL_VERSIONS } from './protocol.js';
 import { actorFromRequest } from '../authorize/index.ts';
+import { bearerChallenge } from '../oauth/access.ts';
+import { dropInternalPass, INTERNAL_PASS_HEADER, issueInternalPass, TooManyPassesError } from '../oauth/internal-pass.ts';
+import { missingToolScope, ToolError } from './tools.js';
 import { hadNoBody } from '../middleware/empty-body.js';
 
 const log = createLogger('MCP');
@@ -105,8 +112,36 @@ router.use((
   });
 });
 
+/**
+ * The scope a tool call of a connected AI app lacks, or null: also for every
+ * message that is no such call, the protocol answers those.
+ * @param {any} actor @param {any} body
+ */
+function scopeMissingFor(actor, body) {
+  if (body.jsonrpc !== '2.0' || body.method !== 'tools/call' || body.id === undefined) return null;
+  return missingToolScope(actor, body.params?.name);
+}
+
+/**
+ * The sign-in of an internal call for this connection.
+ * @param {{ tokenHash: string, connectionId: number }} connection
+ * @returns {import('./tools.js').InternalPass}
+ */
+function passFor(connection) {
+  return (method, target) => {
+    let secret = '';
+    try {
+      secret = issueInternalPass(connection, method, target);
+    } catch (error) {
+      if (!(error instanceof TooManyPassesError)) throw error;
+      throw new ToolError('Too many calls of this app are running at the same time. Wait for their answers, then try again.');
+    }
+    return { headers: { [INTERNAL_PASS_HEADER]: secret }, done: () => dropInternalPass(secret) };
+  };
+}
+
 // POST: einzelne JSON-RPC-Nachricht → einzelne JSON-Antwort (oder 202 bei Notification).
-router.post('/', async (req, res) => {
+router.post('/', async (/** @type {any} */ req, /** @type {any} */ res) => {
   // hadNoBody: server/index.js setzt ohne Rumpf `{}` (#2209); das bleibt hier
   // ein Parse-Error und wird keine Anfrage ohne Methode.
   if (hadNoBody(req) || req.body === undefined || req.body === null || typeof req.body !== 'object') {
@@ -119,6 +154,17 @@ router.post('/', async (req, res) => {
   // `/mcp` liegt bewusst ausserhalb der /api/v1-Gates, ohne sie erreichte
   // ein Tablett hier Werkzeuge, die ihm die REST-Seite verweigert.
   const actor = actorFromRequest(req);
+  const connection = req.authConnection ?? null;
+  const missing = connection && scopeMissingFor(actor, req.body);
+  if (missing) {
+    // What is granted already is named too, so that asking again loses nothing.
+    const scope = [...new Set([...(actor.scopes ?? []), missing])].join(' ');
+    res.setHeader('WWW-Authenticate', bearerChallenge({ error: 'insufficient_scope', scope }));
+    return res.status(403).json({
+      jsonrpc: '2.0', id: req.body.id,
+      error: { code: TRANSPORT_ERROR, message: `Forbidden: this tool needs the scope ${missing}.` },
+    });
+  }
   const response = await handleMcpRequest(
     db.get(),
     actor,
@@ -126,7 +172,7 @@ router.post('/', async (req, res) => {
     (err) => {
       log.error('MCP tool error:', err);
     },
-    { requestHeaders: req.headers },
+    connection ? { internalPass: passFor(connection) } : { requestHeaders: req.headers },
   );
   if (response === null) return res.status(202).end();
   return res.json(response);

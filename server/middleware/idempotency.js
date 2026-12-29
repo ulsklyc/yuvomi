@@ -114,6 +114,19 @@ function normalizeIdempotencyKey(raw) {
   return trimmed;
 }
 
+/**
+ * The key as it is stored. For a connected AI app (#4197) it belongs to the
+ * connection, not to the person: two apps of one person both start at "1". The
+ * hash keeps the length, the line break makes it a key that nobody can send in a
+ * header. For everybody else it stays as it was sent.
+ * @param {any} req
+ * @param {string} key as normalizeIdempotencyKey() returns it
+ */
+function storedKey(req, key) {
+  if (!req.authConnection) return key;
+  return `connection\n${req.authConnection.connectionId}\n${crypto.createHash('sha256').update(key).digest('hex')}`;
+}
+
 /** Die Absage für einen Schlüssel, den normalizeIdempotencyKey() verwirft. */
 const INVALID_KEY_BODY = Object.freeze({
   error: `Idempotency-Key must be printable ASCII, 1 to ${MAX_KEY_LENGTH} characters.`,
@@ -266,7 +279,7 @@ function idempotencyMiddleware(req, res, next) {
   let recordId = null;
 
   try {
-    const claim = claimIdempotencyKey(conn, { userId, key: trimmed, method: req.method, path: req.path, hash });
+    const claim = claimIdempotencyKey(conn, { userId, key: storedKey(req, trimmed), method: req.method, path: req.path, hash });
     if (claim.kind === 'fresh') return next();
     if (claim.kind === 'refuse') return res.status(claim.status).json(claim.body);
     if (claim.kind === 'replay') {

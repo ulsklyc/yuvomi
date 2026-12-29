@@ -32,6 +32,8 @@ function fail(id, code, message) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
+/** @typedef {import('./tools.js').InternalPass} InternalPass */
+
 /**
  * Verarbeitet eine einzelne JSON-RPC-Nachricht.
  * @param {object} database - DB-Handle (better-sqlite3 oder node:sqlite)
@@ -39,8 +41,9 @@ function fail(id, code, message) {
  *           scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean }} actor - authentifizierter Akteur (server/authorize/)
  * @param {any}    body      - geparster Request-Body
  * @param {(err: Error) => void} [onInternalError] - Logging-Hook für interne Fehler
- * @param {{ requestHeaders?: object }} [requestContext] - Request-Kontext für die
- *        OpenAPI-Brücke (Auth-Header-Weiterleitung beim Loopback-Aufruf)
+ * @param {{ requestHeaders?: object, internalPass?: InternalPass }} [requestContext]
+ *        Request-Kontext für den Loopback-Aufruf: die Köpfe zum Weiterreichen, für eine
+ *        verbundene KI-App stattdessen der Einmal-Ausweis (server/oauth/internal-pass.ts)
  * @returns {Promise<object|null>} JSON-RPC-Antwort oder null (Notification)
  */
 async function handleMcpRequest(database, actor, body, onInternalError, requestContext = {}) {
@@ -92,7 +95,7 @@ async function handleMcpRequest(database, actor, body, onInternalError, requestC
         const args = (params && params.arguments) || {};
         try {
           const data = await callTool(
-            { db: database, actor, requestHeaders: requestContext.requestHeaders || {} },
+            { db: database, actor, requestHeaders: requestContext.requestHeaders || {}, internalPass: requestContext.internalPass },
             name,
             args,
           );

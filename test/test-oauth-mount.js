@@ -3,7 +3,8 @@
  * Focus: 1. Switched off, or without an https origin in BASE_URL, every address
  *           answers like an unknown one and `oidc-provider` is not loaded.
  *        2. During a restore the GETs that write answer 503.
- *        3. A token of the OAuth server opens neither /mcp nor /api/v1 yet.
+ *        3. A token of the OAuth server opens /mcp and not /api/v1; more in
+ *           test-oauth-mcp-access.js.
  *        4. server/openapi.js still loads without any package: the iOS app
  *           reads it that way, and nothing of the OAuth server may get there.
  * Run: npm run test:oauth-mount
@@ -34,9 +35,8 @@ const { server } = await startTestServer({
 const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
 const { get } = await import('../server/db.js');
 const { createClient } = await import('../server/oauth/clients.ts');
-const { decideRequest, readRequest } = await import('../server/oauth/http.ts');
 const { setRestoreRunning } = await import('../server/utils/restore-state.js');
-const { createBrowser, household, ORIGIN, pkce, RESOURCE, send } = await import('./helpers/oauth-app.js');
+const { connectApp, household, ORIGIN, pkce, send } = await import('./helpers/oauth-app.js');
 
 const db = /** @type {any} */ (get());
 const people = household(db);
@@ -119,25 +119,9 @@ test('during a restore the addresses answer 503 and write nothing', async () => 
   assert.equal(count(), before);
 });
 
-test('through the real app to a token, which opens neither /mcp nor /api/v1', async () => {
-  const browser = createBrowser();
-  const { verifier, challenge } = pkce();
-  const query = new URLSearchParams({
-    response_type: 'code', client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', scope: 'tasks:write', resource: RESOURCE,
-  });
-  const opened = browser.keep(await send(port, 'GET', `/oauth/authorize?${query}`));
-  const id = String(opened.headers.location).split('=')[1];
-  const req = /** @type {any} */ ({ headers: { cookie: browser.headers().Cookie }, originalUrl: '/connect', socket: {} });
-  assert.equal((await readRequest(req, /** @type {any} */ ({ setHeader() {}, getHeader() {} }), id))?.clientName, 'App');
-  const decided = /** @type {any} */ (await decideRequest(req, /** @type {any} */ ({ setHeader() {}, getHeader() {} }), { id, userId: admin, modules: { tasks: 'write' } }));
-  const back = browser.keep(await send(port, 'GET', decided.redirectTo, { headers: browser.headers() }));
-  const code = String(new URL(String(back.headers.location)).searchParams.get('code'));
-  const answered = await send(port, 'POST', '/oauth/token', {
-    form: { grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier, client_id: clientId },
-  });
-  assert.equal(answered.status, 200, answered.text);
-  const headers = { Authorization: `Bearer ${answered.json.access_token}` };
-  assert.equal((await send(port, 'POST', '/mcp', { headers, json: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })).status, 401);
+test('through the real app to a token, which opens /mcp and not /api/v1', async () => {
+  const { bearer: headers } = await connectApp({ port, clientId, redirectUri: REDIRECT, userId: admin, modules: { tasks: 'write' } });
+  assert.equal((await send(port, 'POST', '/mcp', { headers, json: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })).status, 200);
   assert.equal((await send(port, 'GET', '/api/v1/tasks', { headers })).status, 401);
   assert.equal((await send(port, 'GET', '/api/v1/auth/me', { headers })).status, 401);
 });
