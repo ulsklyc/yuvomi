@@ -15,7 +15,7 @@
 ["paths /feed/meals/{token}.ics","46e9863f895c429de9ec4b54ee8a09db5b8bf6178afb7bb74e0086bff35e341b"],
 ["paths /feed/schedule/{token}.ics","2994b410927d1a3c5ba3e0a62a893f0f6a22e11bc03b991ba1cefae716f04718"],
 ["paths /feed/birthdays/{token}.ics","b2cf271acb4af682838d97a49da04a102228b8864e65bf3311a22c20b244236f"],
-["paths /mcp","1860c58bfe84ea7a3cbe34793c5286a9e07756770cdfdccd0d27fcb895dd50f1"],
+["paths /mcp","319c9046fb5f25ea9d96213e34921962193be3bc875202cb21f73d53a98bffc7"],
 ["paths /api/v1/auth/passkeys/config","7205971ed0ae23a703883f66e9cdf6179ea166414c319237450ce72ddf2f1872"],
 ["paths /api/v1/auth/passkeys","4d64fcf182f6ef5d81cc13f99b6237409f5bb3aa3a52d7ae2f2476f65c5d5b26"],
 ["paths /api/v1/auth/passkeys/reauth/options","6d084188379bdbb5673fb1c50277a4b4197b215ca6cf633d65d68827e828e72a"],

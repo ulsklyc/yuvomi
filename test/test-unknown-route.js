@@ -96,6 +96,7 @@ test('Pfade, die der Server beantwortet, werden nicht umgeleitet', async () => {
   for (const path of [
     // Unterbaeume, die server/index.js ganz bedient (`app.use`).
     '/api/v1/tasks', '/api', '/api/typo', '/mcp', '/mcp/sse',
+    '/oauth/authorize', '/oauth', '/.well-known/openid-configuration', '/.well-known',
     // `/docs` gibt es am Server nur genau so (mit und ohne Schraegstrich).
     '/docs', '/docs/',
     // Dateien ausserhalb jeder App-Route: Feeds, Shell, Statisches.

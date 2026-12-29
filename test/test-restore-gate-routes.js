@@ -42,6 +42,7 @@ const ROUTE_ALLOWLIST = new Map([
   ['/sw.js', 'Service Worker aus Datei und Release-Stand, keine Datenbank'],
   ['/manifest.webmanifest', 'liest `sync_config.app_name`, faellt bei geschlossener Verbindung im catch auf den Standardnamen zurueck'],
   ['/health', 'Container-Healthcheck, antwortet ohne Datenbank (ein 503 dort liesse Docker den Container waehrend des Restores neu starten)'],
+  ['/.well-known', 'JSON-404 fuer Adressen ohne eigenen Handler (#4165), keine Datenbank'],
   ['/{*path}', 'SPA-Fallback, liefert index.html aus public/'],
 ]);
 

@@ -17,7 +17,7 @@
  *     networkFirst), also auch fuer `/docs` oder einen Feed. Eine Umleitung
  *     ersetzte dort die Adresse, die nach dem naechsten Neuladen wieder stimmt.
  *     Die Ausnahme reicht so weit wie der Server (server/index.js) und nicht
- *     weiter: `/api` und `/mcp` sind ganze Unterbaeume, `/docs` gibt es nur
+ *     weiter: `/api`, `/mcp`, `/oauth` und `/.well-known` sind ganze Unterbaeume, `/docs` gibt es nur
  *     genau so, und alles andere (Feeds, Shell, Statisches) ist eine DATEI -
  *     ein Punkt im letzten Segment, solange keine App-Route darueber steht.
  *     `/settings/missing.js` liegt unter einer Route und ist ein Tippfehler.
@@ -28,7 +28,7 @@
  */
 
 /** Erstes Pfadsegment der Unterbaeume, die `server/index.js` ganz bedient. */
-const SERVER_SUBTREES = new Set(['api', 'mcp']);
+const SERVER_SUBTREES = new Set(['api', 'mcp', 'oauth', '.well-known']);
 /** Pfade, die der Server nur genau so bedient. */
 const SERVER_PATHS = new Set(['/docs']);
 /** Erstes Pfadsegment der Erweiterungsrouten. */
