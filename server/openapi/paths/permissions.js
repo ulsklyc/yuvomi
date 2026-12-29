@@ -14,7 +14,7 @@ const userIdParam = idParam('userId', 'Member the overrides belong to.');
 const BODY = 'Body: { modules, widgets, capabilities } - `modules` maps a module key to `none`, `read` or `write`, '
   + '`widgets` maps a widget id to `none` or `allow`, and `capabilities` maps '
   + '`notes_manage_household_categories`, `health_use_fasting`, `housekeeping_view_amounts`, `calendar_edit_others`, `notes_edit_others`, '
-  + '`inventory_edit_others`, `inventory_view_prices` and `tasks_reorder_family` to `none` or `allow`. Module and widget rows are replaced on every '
+  + '`inventory_edit_others`, `inventory_view_prices`, `tasks_reorder_family` and `ai_connect` to `none` or `allow`. Module and widget rows are replaced on every '
   + 'request. Capability rows are replaced only when `capabilities` is explicitly present, so older clients '
   + 'cannot silently remove them. Role values '
   + 'that match the default are not stored; a member-level `none` capability may be stored to override an '
@@ -30,6 +30,7 @@ export function permissionsPaths() {
         description: 'Modules, widgets, capabilities (including access levels and defaults), roles and the member list for the rights matrix. The catalog '
           + 'is the authoritative list of what can be granted - the enforcing side reads the same one, '
           + 'so the two cannot drift apart. defaults.capability is the legacy fallback; each capability item\'s default takes precedence when present. '
+          + '`module` of a capability is `null` when it belongs to no module (`ai_connect`). '
           + '`childStart` lists what a new child account starts with in addition (modules and capabilities).',
       }),
     },

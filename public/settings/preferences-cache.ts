@@ -95,6 +95,7 @@ export type Preferences = {
   holiday_extra_regions?: HolidayExtraRegion[];
   holiday_last_sync?: string | null;
   screensaver_enabled?: boolean;
+  ai_connect_enabled?: boolean;
 };
 
 let pending: Promise<Preferences> | null = null;
