@@ -3125,14 +3125,14 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
     try { await run(d); } finally { _resetTestDatabase(); d.close(); }
   }
 
-  const refusal = (status) => Object.assign(new Error(`PROPFIND https://dav.example/ returned ${status}`), { status });
+  const refusal = (/** @type {number} */ status) => Object.assign(new Error(`PROPFIND https://dav.example/ returned ${status}`), { status });
   const refuses = (/** @type {Error} */ err) => async () => { throw err; };
   const answers = () => async () => ({
     fetchCalendars: async () => [URL_1, LIST].map((url) => ({ url, displayName: 'x', components: url === LIST ? ['VTODO'] : ['VEVENT'] })),
     fetchCalendarObjects: async () => [],
     createCalendarObject: async () => ({}),
   });
-  const outcome = ({ lastErrorReason, lastErrorParams }) => [lastErrorReason, lastErrorParams];
+  const outcome = (/** @type {{ lastErrorReason: unknown, lastErrorParams: unknown }} */ { lastErrorReason, lastErrorParams }) => [lastErrorReason, lastErrorParams];
   const events    = (/** @type {any} */ d) => outcome(listAccounts(d)[0]);
   const reminders = (/** @type {any} */ d) => outcome(reminderStatus(d).accounts[0]);
 
@@ -3158,7 +3158,7 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
 
     const factory = async () => ({
       ...(await answers()()),
-      fetchCalendarObjects: async ({ calendar }) => (
+      fetchCalendarObjects: async (/** @type {{ calendar: { url: string } }} */ { calendar }) => (
         calendar.url === URL_1 ? [{ url: changedUrl, etag: '"abc"', data: ics }] : []
       ),
       updateCalendarObject: refuses(refusal(503)),
@@ -3171,8 +3171,8 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
       'reading worked, but the account still shows a clean sync although a PUT and a DELETE were refused');
 
     // Nothing was actually dropped: the change still waits, and so does the tombstone.
-    assert.equal(d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test').outbound_dirty, 1);
-    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM calendar_pending_deletions WHERE event_external_id = 'evt-2@test'").get().n, 1);
+    assert.equal(d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test')?.outbound_dirty, 1);
+    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM calendar_pending_deletions WHERE event_external_id = 'evt-2@test'").get()?.n, 1);
   }));
 
   it('a send refused for the whole account (503 on PUT and DELETE) is not a clean run - reminders/shopping', () => withAccount(async (d) => {
@@ -3193,7 +3193,7 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
 
     const factory = async () => ({
       ...(await answers()()),
-      fetchCalendarObjects: async ({ calendar }) => (
+      fetchCalendarObjects: async (/** @type {{ calendar: { url: string } }} */ { calendar }) => (
         calendar.url === LIST ? [{ url: changedUrl, etag: '"abc"', data: vtodo }] : []
       ),
       updateCalendarObject: refuses(refusal(503)),
@@ -3205,8 +3205,8 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
     assert.deepEqual(reminders(d), ['caldav_sync_outbound_failed', null],
       'reading worked, but the account still shows a clean reminders sync although a PUT and a DELETE were refused');
 
-    assert.equal(d.prepare("SELECT outbound_dirty FROM tasks WHERE external_uid = 'task-1@test'").get().outbound_dirty, 1);
-    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE uid = 'task-2@test'").get().n, 1);
+    assert.equal(d.prepare("SELECT outbound_dirty FROM tasks WHERE external_uid = 'task-1@test'").get()?.outbound_dirty, 1);
+    assert.equal(d.prepare("SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE uid = 'task-2@test'").get()?.n, 1);
   }));
 
   it('a single entry the server will never accept (400 on PUT) does not fail the account', () => withAccount(async (d) => {
@@ -3226,7 +3226,7 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
 
     const factory = async () => ({
       ...(await answers()()),
-      fetchCalendarObjects: async ({ calendar }) => (
+      fetchCalendarObjects: async (/** @type {{ calendar: { url: string } }} */ { calendar }) => (
         calendar.url === URL_1 ? [{ url: changedUrl, etag: '"abc"', data: ics }] : []
       ),
       updateCalendarObject: refuses(refusal(400)),
@@ -3236,7 +3236,7 @@ describe('CalDAV: a sync that cannot send changes counts against the account (#4
     assert.deepEqual(answer.failedAccounts, [], 'one entry the server will never accept does not fail the account');
     assert.deepEqual(events(d), [null, null]);
     assert.equal(
-      d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test').outbound_dirty, 0,
+      d.prepare('SELECT outbound_dirty FROM calendar_events WHERE external_calendar_id = ?').get('evt-1@test')?.outbound_dirty, 0,
       'a permanent (400) rejection gives up on this one entry instead of waiting forever'
     );
   }));
