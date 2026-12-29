@@ -72,10 +72,10 @@ async function announce(db, { key, provider, broken, token }) {
     });
     // Nobody reached is nobody told: the next check tries again.
     if (!reached) return;
-    // Reconnected or removed while the push was on its way: this sign-in is history, and its mark
-    // would replace the one of the newer sign-in (#4115).
+    // Reconnected, removed or accepted again while the push was on its way: this refusal is history,
+    // and its mark would hide the next one (#4115).
     const now = connections(db).find((connection) => connection.key === key);
-    if (!now || signInOf(now.token) !== signIn) return;
+    if (!now?.broken || signInOf(now.token) !== signIn) return;
     db.prepare(`
       INSERT INTO sync_config (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value

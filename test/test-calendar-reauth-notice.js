@@ -266,6 +266,16 @@ describe('a notice that finishes late', () => {
     assert.equal(pushes.length, 2);
   });
 
+  it('leaves no mark for a sign-in that works again', async () => {
+    connectGoogle('refresh-1');
+    cfg('google_needs_reauth', '1');
+    await during(() => connectGoogle('refresh-1'));
+    assert.deepEqual(marks(), []);
+    cfg('google_needs_reauth', '1');
+    await announceReauthNeeded(db);
+    assert.equal(pushes.length, 2, 'refused once more, told once more');
+  });
+
   it('leaves no mark for an account that was removed meanwhile', async () => {
     const id = outlookAccount('a@example.com');
     db.prepare('UPDATE outlook_accounts SET needs_reauth = 1 WHERE id = ?').run(id);

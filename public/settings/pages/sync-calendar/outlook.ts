@@ -143,7 +143,7 @@ function accountCard(account: Account, refresh: () => Promise<boolean>, user: Us
       if ((err as ApiError)?.data?.reason === OUTLOOK_REAUTH_REASON) {
         // The stored state has changed: the sheet drawn again says so at the top and on the card (#4115).
         showToast(t('settings.outlookReauthRequired'), 'danger');
-        await reloadAfterSave(() => refresh());
+        await refresh().catch(() => { button.disabled = false; });
         return;
       }
       showToast(errorSentenceWithDetail(err, 'settings.connectionFailedDetail'), 'danger');

@@ -552,7 +552,7 @@
 ["paths /api/v1/quick-links/{id}","9608013f691139c873d22a2a3788ea4e2ab005b17e4ae15539a45b87f6399c7a"],
 ["paths /api/v1/screensaver/config","e8919a7989b7bf88d3c53c5066c2afd5ebcdcc593a24d9eee32947ae5748facd"],
 ["paths /api/v1/screensaver/test","c87c68ce30536dcccb73de1943be457442b9a6a3d23095022ac6382729e011ee"],
-["paths /api/v1/screensaver/photos","84d88f97c38a4890cf8699dc8b7bb4fa4b8946fc63f8e7df0519e5c7dad9d81b"],
+["paths /api/v1/screensaver/photos","bcd97523fa5a0cb04f17c8c8f5f2580aea03f97a18f1d06028b823b8ba9be5e0"],
 ["paths /api/v1/screensaver/photos/{id}","16f773b235e855890a75716f546a99c3ed0fdf13ac1a72593952248ebd99b176"],
 ["paths /api/v1/recipe-providers/accounts","7279d7afd4ce36fad06e6608a6f1474b8188d4b53cec15f452886ad15d563257"],
 ["paths /api/v1/recipe-providers/accounts/{id}","747deb609427274eafaed753289dfb044c145ced5748f71e87267f556699614b"],

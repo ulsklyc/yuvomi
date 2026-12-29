@@ -850,6 +850,7 @@ test('the notice at the top (#3663): each refused sign-in with its own way back,
   const outlook = { configured: true, accounts: [OUT, { ...OUT, id: 6, needsReauth: true }] };
   sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
   sheet.answer('GET /calendar/outlook/accounts/6/calendars', { data: [] });
+  sheet.answer('GET /calendar/google/calendars', { data: [] });
   const expired = await sheet.t('settings.outlookReauthRequired');
   const again = await sheet.t('settings.outlookReconnect');
   const notice = async (/** @type {string} */ key, /** @type {string[]} */ links, more = '') => ({ text: `${await sheet.t(key)}: ${expired}${more}`, links, role: 'alert' });
@@ -862,6 +863,12 @@ test('the notice at the top (#3663): each refused sign-in with its own way back,
   assert.deepEqual(await notices(), [O]);
   await openSync({ google, outlook });
   assert.deepEqual(await notices(), [G, O]);
+  sheet.answer('DELETE /calendar/google/disconnect', { ok: true });
+  await sheet.navigated();
+  await press(GOOGLE, 'settings.disconnect');
+  await sheet.answerQuestion(true);
+  await sheet.toast();
+  await sheet.until('the sheet is drawn again', () => /** @type {any} */ (window).__settingsNavigated?.length === 1);
   await openSync({ google: { configured: true, connected: false, needsReauth: false }, outlook: { configured: true, accounts: [] } });
   assert.deepEqual(await notices(), [], 'nothing connected, nothing to reconnect');
 
@@ -879,13 +886,15 @@ test('the notice at the top comes up when a sign-in is refused while the sheet i
   sheet.answer('POST /calendar/google/sync', REAUTH, 409);
   sheet.answer('PUT /calendar/google/readonly', REAUTH, 409);
   sheet.answer('GET /calendar/google/status', { ...LINKED, needsReauth: true });
-  // Both are refused; the notice comes once.
-  await sheet.page.evaluate((lock) => {
+  // Both leave before either is refused; the notice comes once.
+  sheet.takeWrites();
+  await sheet.page.evaluate((lock, card, words) => {
     /** @type {HTMLElement} */ (document.querySelector(lock)).click();
-  }, G_LOCK);
-  await press(GOOGLE, 'settings.syncNow');
+    /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${card} .btn`)]).find((el) => el.textContent?.trim() === words)?.click();
+  }, G_LOCK, GOOGLE, await sheet.t('settings.syncNow'));
   await sheet.until('the notice stands', () => document.querySelector('.settings-banner--error'));
   await pause();
+  assert.deepEqual(calls().sort(), ['POST /calendar/google/sync', 'PUT /calendar/google/readonly']);
   assert.deepEqual((await notices()).map(({ links }) => links), [['/api/v1/calendar/google/auth']]);
 
   await openOutlook();

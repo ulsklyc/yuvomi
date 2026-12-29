@@ -57,8 +57,9 @@ const MAX_EXTRA_BUCKETS = 20;
 const MAX_BUCKET_BYTES = 16 * 1024 * 1024;
 
 /**
- * `takenOn` is the calendar day at the place of the photo, null where Immich gives no local time.
- * `takenAt` looks the same with a local time and with UTC, so the day cannot be read from it (#4117).
+ * `takenOn` is the day of the local time Immich gives, null where it gives none. `takenAt` looks the
+ * same with a local time and with UTC, so the day cannot be read from it (#4117). For a picture
+ * without a date of its own Immich gives the file time in UTC as local, and nothing tells them apart.
  * @typedef {{ id: string, takenAt: string | null, takenOn: string | null, city: string | null, country: string | null }} Photo
  */
 
