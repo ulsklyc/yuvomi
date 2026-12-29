@@ -16,8 +16,15 @@ import type { TaskHooks, TaskModuleState, TaskPageState } from './types.ts';
  * liefen auseinander - der Startwert war „Offen", der Zaehler zaehlte ihn als
  * Filter („Filter 1" im Ruhezustand), und „Alle Filter aufheben" fuehrte in
  * einen dritten Zustand mit leerem Status, der auch Erledigtes zeigt.
+ *
+ * OFFEN + IN BEARBEITUNG (#4163): eine begonnene Aufgabe ist nicht erledigt -
+ * „Bis heute faellig" und die Routinen-Ansicht behandeln sie seit jeher als
+ * noch zu tun. Der Standard der Liste tat das nicht, und nichts merkte sich
+ * eine Wahl von „In Bearbeitung" ueber ein Neuladen hinweg: eine gerade erst
+ * begonnene Aufgabe verschwand aus der Liste, bis man den Statusfilter von
+ * Hand wieder weitete.
  */
-export const DEFAULT_STATUS_FILTER = Object.freeze(['open']);
+export const DEFAULT_STATUS_FILTER = Object.freeze(['open', 'in_progress']);
 export const defaultFilters = () => ({
   status: [...DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [],
   creator: /** @type {number|null} */ (null),

@@ -362,7 +362,7 @@ function creatorPage({ showCreator, recent = [] }) {
       { id: 1, title: 'von Anna', status: 'open', created_by: ANNA.id, created_by_name: 'Anna' },
       { id: 2, title: 'von Ben',  status: 'open', created_by: BEN.id,  created_by_name: 'Ben' },
     ],
-    filters: { ...EMPTY_SET, status: ['open'], creator: null },
+    filters: { ...EMPTY_SET, status: [...tasksPage.DEFAULT_STATUS_FILTER], creator: null },
     showCreator,
   });
 }
@@ -392,7 +392,7 @@ test('Einstellung aus: ein gemerktes Set nennt den Ersteller nicht und setzt ihn
   await tasksPage.onFilterSheetClick({ target: chip }, container);
   assert.equal(tasksPage.state.filters.creator, null, 'der Ersteller-Filter wird beim Anwenden verworfen');
   assert.deepEqual(tasksPage.state.filters.status, ['open'], 'der Rest des Sets wirkt');
-  assert.equal(tasksPage.activeFilterCount(), 0);
+  assert.equal(tasksPage.activeFilterCount(), 1, '"Offen" allein weicht seit #4163 vom Standard "Offen + In Bearbeitung" ab');
 });
 
 test('Einstellung aus: ein vorher gesetzter Ersteller-Filter engt die Liste nicht mehr ein', () => {

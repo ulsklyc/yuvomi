@@ -3,7 +3,7 @@
  */
 
 import { formatDueDate } from '/utils/task-fields.ts';
-import { taskState, state } from './state.ts';
+import { taskState, state, DEFAULT_STATUS_FILTER, defaultFilters } from './state.ts';
 import { readOnly, reminderAccess } from './access.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from './common.ts';
 import { groupKey, toggleGroup, toggleKanbanCol, groupBy } from './groups.ts';
@@ -34,6 +34,9 @@ import { pageSkeleton } from './views/skeleton.ts';
 // Testfläche: nur reine Funktionen, deren Vertrag außerhalb dieser Datei zählt.
 export const __test = {
   groupBy, groupKey, formatDueDate, normalizeFilterSet, taskQuery, state,
+  // #4163: der Standard-Statusfilter als EINE Quelle (state.ts) - der Startwert,
+  // der Zaehler am Filterknopf und das Zuruecksetzen im Blatt lesen alle von hier.
+  DEFAULT_STATUS_FILTER, defaultFilters,
   // Critique R21 (D15): der Satz eines zurueckgerollten Hakens.
   toggleFailedSentence,
   // E13: am Desktop haengen die Filter als Popover am Knopf (utils/filter-sheet.ts).
