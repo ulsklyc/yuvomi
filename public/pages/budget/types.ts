@@ -30,8 +30,9 @@ export interface BudgetEntry {
   recurrence_interval_count?: number | null;
   recurrence_full_amount?: number | null;
   recurrence_confirm?: number | boolean;
-  /** End of the series, on its first entry only (#1742). */
+  /** End of the series, on every entry of it (#1742). */
   series_end_date?: string | null;
+  series_start_date?: string | null;
   transfer_entry_id?: number | null;
   loan_id?: number | null;
   loan_payment_id?: number | null;
@@ -49,6 +50,8 @@ export interface BudgetAccount {
   type: string;
   color?: string | null;
   currency?: string | null;
+  /** One unit in the household currency; null without a rate, absent in the household currency (#3785). */
+  household_rate?: number | null;
   starting_balance?: number;
   current_balance?: number;
   credit_limit?: number | null;
@@ -117,7 +120,7 @@ export interface BudgetPageState {
   prevSummary: BudgetSummary | null;
   loans: BudgetLoans;
   accounts: BudgetAccount[];
-  netWorth: number;
+  netWorth: number | null;
   netWorthInfo: { approx: boolean; ratesAt: string | null; byCurrency: any[] };
   accountFilterId: number | null;
   accountFilterFrom: string | null;
@@ -172,4 +175,5 @@ export interface BudgetModuleState {
 export interface BudgetHooks {
   renderBody: typeof renderBody | null;
   openEntryReadView: typeof openEntryReadView | null;
+  syncPeriod: (() => void) | null;
 }

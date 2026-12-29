@@ -31,12 +31,8 @@
  *
  *        Aufgaben und Belohnungen werden am echten Markup gemessen: ihre
  *        Zeilen-, Karten- und Leerzustands-Renderer sind reine Funktionen und
- *        über `__test` erreichbar. Der Kalender hat keine solche Funktion -
- *        sein Kopf und seine Detailansicht bauen direkt ins DOM -, deshalb
- *        stehen seine sechs Weichen als Quelltext-Zusicherungen hier, nach
- *        demselben Muster wie test/test-router-guest-guard.js. Gemessen wird
- *        dabei der KOMMENTARFREIE Quelltext: sonst hielte ausgerechnet die
- *        Begründung den Test grün (siehe WASTE_CODE in test-waste-ui.js).
+ *        über `__test` erreichbar. Kalender, Notizen und Haushaltshilfe werden
+ *        gezeichnet und bedient, Optik misst die Kaskade am Element.
  *
  *        DAZU DIE KREUZABHAENGIGKEIT (#1253, Abschnitt am Ende). Alles
  *        oben prueft das EIGENE Modul. Der Aufgaben-Dialog stellt aber auch
@@ -56,13 +52,15 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { pageSource } from './page-files.js';
 import { getLocale } from '../public/i18n.js';
 import { stylesheet, elementOf, token, DESKTOP } from './css-cascade.js';
 import { readFileSync } from './read-source.js';
+import { appCss, one, within } from './drawn-app.js';
+import { installGlobals, PlainEvent, stage } from './overview-harness/stage.js';
+import { withNotes } from './notes-harness.js';
+import { withHousekeeping, workerRow } from './housekeeping-harness.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -76,6 +74,11 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 // gesuchte id dort aus, waere der Stub kaputt und der Test rot.
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
+// The comment thread of an event (#3799) draws with lit-html in `document`.
+Object.assign(globalThis.document, {
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
+});
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.ts');
@@ -84,7 +87,10 @@ const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
-const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const calendarPage = await import('../public/pages/calendar/index.ts');
+const { __test: calendar } = calendarPage;
+const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
+const { DISPLAY_PREFERENCE_KEYS, DISPLAY_READ_PATHS, DISPLAY_READ_ROUTES, DISPLAY_SCOPES, DISPLAY_SCOPE_MODULES, DISPLAY_WRITE_ROUTES, displayMayWrite } = await import('../server/display-scopes.js');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
@@ -331,95 +337,11 @@ test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
 // `animation: none` in `.task-status-btn--static` und war wirkungslos:
 // `.task-status-btn--done` traegt dieselbe Spezifitaet (0,1,0) und steht
 // WEITER UNTEN, gewinnt also nach Quellreihenfolge (Review zu PR #1252). Ein
-// Textguard haette die Zeile gefunden und gruen gemeldet. Der kleine
-// Kaskadenloeser unten fragt stattdessen, was am Ende wirklich gilt - und
+// Textguard haette die Zeile gefunden und gruen gemeldet. Die
+// Kaskade fragt stattdessen, was am Ende wirklich gilt - und
 // faellt damit auch, wenn jemand den Fehler auf einem anderen Weg wieder
-// einbaut.
+// einbaut. (Seit R8 misst das die geteilte Kaskade aus css-cascade.js.)
 // -------------------------------------------------------------------------
-
-/** Spezifitaet eines einfachen Selektors als vergleichbare Zahl. */
-function spezifitaet(selektor) {
-  const ids = (selektor.match(/#[\w-]+/g) ?? []).length;
-  const klassen = (selektor.match(/[.:[][\w-]+/g) ?? []).length;
-  const elemente = (selektor.match(/(?:^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
-  return ids * 10000 + klassen * 100 + elemente;
-}
-
-/**
- * Welchen Wert traegt `eigenschaft` am Ende, wenn ein Element GENAU diese
- * Klassen hat?
- *
- * Beruecksichtigt werden Regeln auf der Basisebene, deren Selektor aus Klassen
- * dieser Menge besteht, optional mit `:not(.fremd)` und optional mit einem
- * Zustands-Suffix (`:hover`, `::after`, `:hover::after`). Das Suffix muss dem
- * gefragten GENAU entsprechen: eine `:hover`-Regel sagt nichts ueber den
- * ruhenden Zustand, und eine `::after`-Regel nichts ueber das Element selbst.
- * Alles andere - Kombinatoren, fremde Klassen, At-Bloecke - traegt zu diesem
- * Element nichts bei und wird uebersprungen.
- *
- * DAS SUFFIX KAM DAZU, WEIL DIE ERSTE FASSUNG GENAU DARAN VORBEIMASS: sie
- * verwarf jeden Selektor mit Pseudo und sah damit die Hover-Regeln gar nicht -
- * also die Stelle, an der dieselbe Kaskadenfalle ein zweites Mal zuschlug
- * (Review zu PR #1252). Ein Loeser, der die Haelfte der Regeln ueberspringt,
- * ist ein gruener Test, der nichts misst.
- *
- * Bei Gleichstand gewinnt die spaetere Regel, wie im Browser.
- */
-function effektiverWert(css, klassen, eigenschaft, zustand = '') {
-  const menge = new Set(klassen);
-  let treffer = null;
-  let bestes = -1;
-  let laufnummer = 0;
-  for (const { selector, body, at } of eachRule(css)) {
-    laufnummer += 1;
-    if (at.length) continue;
-    for (const teil of selector.split(',')) {
-      const sel = teil.trim();
-      // Selektor zerlegen: Klassenkette (mit `:not(.x)`) + Zustands-Suffix.
-      const m = /^((?:\.[\w-]+|:not\(\.[\w-]+\))+)((?:::?[\w-]+)*)$/.exec(sel);
-      if (!m) continue;
-      const [, kette, suffix] = m;
-      if (suffix !== zustand) continue;
-      const verboten = [...kette.matchAll(/:not\(\.([\w-]+)\)/g)].map((x) => x[1]);
-      if (verboten.some((k) => menge.has(k))) continue;
-      const gefordert = kette.replace(/:not\(\.[\w-]+\)/g, '').split('.').filter(Boolean);
-      if (!gefordert.every((k) => menge.has(k))) continue;
-      const wert = new RegExp(`(?:^|;)\\s*${eigenschaft}\\s*:([^;]*)`).exec(body);
-      if (!wert) continue;
-      const rang = spezifitaet(sel) * 100000 + laufnummer;
-      if (rang >= bestes) { bestes = rang; treffer = wert[1].trim(); }
-    }
-  }
-  return treffer;
-}
-
-
-test('der Kaskadenloeser selbst: spaetere Regel gewinnt bei gleicher Spezifitaet', () => {
-  // Ohne diese Probe misst der Test unten vielleicht gar nichts. Genau dieser
-  // Fall ist der Fehler, den er fangen soll.
-  const probe = '.a--static { animation: none; } .a--done { animation: pop 1s; }';
-  assert.equal(effektiverWert(probe, ['a--done', 'a--static'], 'animation'), 'pop 1s');
-  const geheilt = probe + ' .a--done.a--static { animation: none; }';
-  assert.equal(effektiverWert(geheilt, ['a--done', 'a--static'], 'animation'), 'none');
-  // Eine Regel, die eine Klasse fordert, die das Element nicht hat, zaehlt nicht.
-  assert.equal(effektiverWert('.b { animation: pop 1s; }', ['a--done'], 'animation'), null);
-});
-
-test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => {
-  const css = '.a:hover::after { border-color: blau; } .a--done::after { border-color: gruen; }';
-  // Eine :hover-Regel sagt nichts ueber den ruhenden Zustand - und umgekehrt.
-  assert.equal(effektiverWert(css, ['a', 'a--done'], 'border-color', '::after'), 'gruen');
-  assert.equal(effektiverWert(css, ['a', 'a--done'], 'border-color', ':hover::after'), 'blau');
-  // Die Falle: eine Gegenregel mit Pseudo schlaegt den Zustand ueber Spezifitaet.
-  const gegenregel = css + ' .a--static:hover::after { border-color: grau; }';
-  assert.equal(effektiverWert(gegenregel, ['a', 'a--done', 'a--static'], 'border-color', ':hover::after'), 'grau');
-  // `:not()` nimmt das Element aus, statt eine zweite Farbe zu behaupten.
-  const ausgenommen = '.a:not(.a--static):hover::after { border-color: blau; } .a--done::after { border-color: gruen; }';
-  assert.equal(effektiverWert(ausgenommen, ['a', 'a--done', 'a--static'], 'border-color', ':hover::after'), null,
-    'keine Hover-Regel trifft das Zeichen - der ruhende Zustand bleibt stehen');
-  assert.equal(effektiverWert(ausgenommen, ['a', 'a--done'], 'border-color', ':hover::after'), 'blau',
-    'der bedienbare Knopf reagiert weiter');
-});
 
 // R18: die Quittung haengt gar nicht mehr am Stylesheet. `acknowledgeCheck`
 // (utils/tactile.ts) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
@@ -466,20 +388,24 @@ test('das Zustandszeichen reagiert nicht auf Ueberfahren, und der Ring behaelt s
     'der Knopf laedt unter dem Zeiger ein');
 });
 
+/** Was an `el` ruhend und unter dem Zeiger gilt, in der Kaskade der ganzen Seite. */
+const unterZeiger = (/** @type {any} */ css, /** @type {any} */ el, /** @type {string} */ prop, /** @type {any} */ opts = {}) => {
+  const env = within(css, DESKTOP);
+  return {
+    ruhend: css.value(el, prop, { env, ...opts }),
+    zeiger: css.value(el, prop, { env, ...opts, state: new Map([[el, new Set(['hover'])]]) }),
+  };
+};
+
 test('und an der Zeile der Leseansicht - dort war es nur noch nicht schaedlich', () => {
-  // DIE DRITTE STELLE MIT DEMSELBEN ZEICHEN. Ihre Gegenregel
-  // (`--static:hover { background: none }`) richtete keinen Schaden an, weil
-  // `.detail-subtask--done` zufaellig keinen Hintergrund setzt - sie trug aber
-  // dieselbe (0,2,0) und haette jede Zustandsfarbe geschlagen, die dort morgen
-  // dazukommt. Eine Bauart, die nur an einer Stelle haelt, ist eine zu viel.
-  const css = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const zeichen = ['detail-subtask', 'detail-subtask--done', 'detail-subtask--static'];
-  assert.equal(effektiverWert(css, zeichen, 'background', ':hover'), null);
-  assert.match(
-    effektiverWert(css, ['detail-subtask', 'detail-subtask--done'], 'background', ':hover') ?? '',
-    /surface-2/,
-    'die bedienbare Zeile reagiert weiter',
-  );
+  // DIE DRITTE STELLE MIT DEMSELBEN ZEICHEN, gezeichnet mit Lese- und Schreibrecht.
+  const zeile = (/** @type {string} */ recht, /** @type {string} */ sel) => elementOf(withAccess({ tasks: recht }, () => nodesMarkup([detail.subtaskListNode(
+    { id: 7, title: 'Tisch decken', status: 'open', created_by: 1, subtasks: [{ id: 71, title: 'Teller', status: 'done' }] }, {})])), sel);
+  const css = appCss('tasks.css');
+  const zeichen = unterZeiger(css, zeile('read', '.detail-subtask--static'), 'background-color');
+  assert.equal(zeichen.zeiger, zeichen.ruhend, 'das Zeichen reagiert nicht');
+  const knopf = unterZeiger(css, zeile('write', 'button.detail-subtask'), 'background-color');
+  assert.notEqual(knopf.zeiger, knopf.ruhend, 'die bedienbare Zeile reagiert weiter');
 });
 
 test('dasselbe an der Teilaufgabe - dort seit #1209', () => {
@@ -1177,16 +1103,10 @@ test('Geldbuchungen im Verlauf: was sie waren, steht in ihren Feldern', () => {
 // -------------------------------------------------------------------------
 // Kalender
 //
-// Kopf, Ansichten und Detailansicht bauen direkt ins DOM; es gibt keine reine
-// Markup-Funktion, an der sich das Ergebnis messen ließe. Geprüft werden
-// deshalb die sechs Weichen am kommentarfreien Quelltext - und die
-// Nur-lesen-Frage selbst am echten Rechte-Store.
+// Kopf, Ansichten und Detailansicht bauen direkt ins DOM. Gemessen wird an der
+// gezeichneten Seite, an den Optionen der Leseansicht und daran, was ein
+// Anlege- oder Löschweg wirklich öffnet und sendet.
 // -------------------------------------------------------------------------
-
-const CAL_SRC = pageSource('calendar');
-// Ohne diesen Schnitt hielte ausgerechnet die BEGRÜNDUNG den Test grün: die
-// Kommentare nennen `readOnly()` und `page-fab` mehrfach beim Namen.
-const CAL_CODE = CAL_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('calendar.readOnly() folgt dem Rechte-Store', () => {
   withAccess({ calendar: 'read' }, () => assert.equal(calendar.readOnly(), true));
@@ -1196,51 +1116,119 @@ test('calendar.readOnly() folgt dem Rechte-Store', () => {
   withAccess({}, () => assert.equal(calendar.readOnly(), false, 'ohne Overrides fail-open wie überall'));
 });
 
-test('openEventModal() riegelt ALLE Anlegewege an einer Stelle ab', () => {
-  const fn = CAL_CODE.slice(CAL_CODE.indexOf('function openEventModal({ mode,'));
-  const riegel = fn.indexOf('if (readOnly()) return;');
-  assert.ok(riegel > -1 && riegel < 400,
-    'der Riegel gehört an den Anfang: es gibt sieben Wege in dieses Formular, und sie alle einzeln zu sperren wäre sechs Chancen, eine zu vergessen');
+const TERMIN = { id: 7, title: 'Training', location: 'Halle 1', start_datetime: '2026-10-09T18:00', end_datetime: '2026-10-09T19:30', all_day: 0, created_by: 1, external_source: 'local', assigned_users: [] };
+/** Was `fn` am Kalender oeffnet, fragt und sendet. @param {string} recht @param {() => unknown} fn */
+async function amKalender(recht, fn) {
+  const stand = { ...calendar.state };
+  /** @type {{ dialoge: any[], ansichten: any[], gesendet: string[] }} */
+  const spur = { dialoge: [], ansichten: [], gesendet: [] };
+  const schreibt = (/** @type {string} */ art) => async (/** @type {string} */ pfad) => { spur.gesendet.push(`${art} ${pfad}`); return { data: {} }; };
+  const zurueck = installGlobals({
+    __apiStub: { get: async () => ({ data: [] }), post: schreibt('POST'), put: schreibt('PUT'), patch: schreibt('PATCH'), delete: schreibt('DELETE') },
+    __openModal: (/** @type {any} */ o) => { spur.dialoge.push(o); },
+    __openDetailView: (/** @type {any} */ o) => { spur.ansichten.push(o); },
+    __undoStub: (/** @type {any} */ o) => { spur.gesendet.push('undo'); void o; },
+  });
+  try {
+    await withAccess({ calendar: recht }, async () => { await fn(); await settle(20); });
+  } finally {
+    zurueck();
+    Object.assign(calendar.state, stand);
+    calendar.setContainerForTest(/** @type {any} */ (null));
+  }
+  return spur;
+}
+
+test('openEventModal() riegelt ALLE Anlegewege an einer Stelle ab', async () => {
+  // Es gibt sieben Wege in dieses Formular; der Riegel sitzt dahinter.
+  for (const mode of /** @type {const} */ (['create', 'edit'])) {
+    const oeffnen = () => calendar.openEventModal({ mode, date: '2026-10-09', event: mode === 'edit' ? /** @type {any} */ (TERMIN) : null });
+    assert.equal((await amKalender('read', oeffnen)).dialoge.length, 0, `${mode}: mit Leserecht geht kein Formular auf`);
+    assert.equal((await amKalender('write', oeffnen)).dialoge.length, 1, `${mode}: mit Schreibrecht genau eines`);
+  }
 });
 
-test('requestDeleteEvent() riegelt alle drei Serien-Löschwege ab', () => {
-  // Seit R23 (D5) fragt der Riegel je Termin: mayChangeEvent() schliesst
-  // readOnly() ein und sperrt dazu fremde Termine ohne `calendar_edit_others`.
-  const fn = CAL_CODE.slice(CAL_CODE.indexOf('async function requestDeleteEvent(event: DeletableEvent | null) {'));
-  const riegel = fn.indexOf('if (!mayChangeEvent(event)) return;');
-  assert.ok(riegel > -1 && riegel < 400);
-  assert.match(CAL_CODE, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean \{\s*if \(readOnly\(\) \|\| !ev\) return false;/);
+test('requestDeleteEvent() riegelt alle drei Serien-Löschwege ab', async () => {
+  // Einzeltermin, lokale Serie (fragt nach der Reichweite), externe Serie (fragt nach der ganzen Reihe).
+  const faelle = {
+    einzeln: TERMIN,
+    serie: { ...TERMIN, recurrence_rule: 'FREQ=WEEKLY', is_recurring_instance: 1, original_start: '2026-10-09T18:00' },
+    extern: { ...TERMIN, recurrence_rule: 'FREQ=WEEKLY', is_recurring_instance: 1, external_source: 'google' },
+  };
+  for (const [name, termin] of Object.entries(faelle)) {
+    const wirkung = async (/** @type {string} */ recht) => {
+      let fragen = 0;
+      const s = stage();
+      calendar.setContainerForTest(/** @type {any} */ (s.doc.createElement('div')));
+      const zurueck = installGlobals({ __confirmModal: async () => { fragen += 1; return true; }, __selectModal: async () => { fragen += 1; return null; } });
+      try {
+        const spur = await amKalender(recht, () => { void calendar.requestDeleteEvent(/** @type {any} */ (termin)); });
+        return fragen + spur.dialoge.length + spur.gesendet.length;
+      } finally { zurueck(); s.restore(); }
+    };
+    assert.equal(await wirkung('read'), 0, `${name}: mit Leserecht keine Frage und nichts gesendet`);
+    assert.ok(await wirkung('write') > 0, `${name}: mit Schreibrecht laeuft der Loeschweg an`);
+  }
 });
 
-test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', () => {
+test('Kalender: FAB und die Leerzustands-CTAs von Agenda und Monatsliste hängen an readOnly()', async () => {
   // Einen eigenen Kopfknopf gibt es nicht mehr (Re-Critique 2026-09-27, D3):
   // am Zeigergeraet dockt die Shell den FAB in den Kopf.
-  assert.doesNotMatch(CAL_CODE, /toolbar-new-btn(?![\w-])/, 'kein zweiter Primaerknopf neben dem FAB');
-  for (const [name, muster] of [
-    ['der FAB', /\$\{readOnly\(\) \? '' : `\s*<button class="page-fab" id="fab-new-event"/],
-    ['der Agenda-CTA', /action: readOnly\(\) \? undefined : \{ tone: 'secondary', label: t\('calendar\.newEvent'\), attrs: \{ id: 'agenda-empty-cta' \} \}/],
-  ]) {
-    assert.match(CAL_CODE, muster, `${name} muss bei 'calendar: read' verschwinden`);
-  }
-  // Die leere Suche traegt seit R23 keinen Anlegeknopf mehr (geteilter Baustein,
-  // "Suche zuruecksetzen" liest nur).
-  assert.doesNotMatch(CAL_CODE, /cal-search-empty-cta/, 'kein Anlegen in der leeren Suche');
+  const seite = async (/** @type {string} */ recht) => {
+    const s = stage({ width: 1280 });
+    const abbruch = new AbortController();
+    const zurueck = installGlobals({ matchMedia: s.window.matchMedia, Event: PlainEvent });
+    try {
+      s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"><div></div></main>');
+      const container = /** @type {any} */ (s.doc.querySelector('#main-content > div'));
+      await amKalender(recht, async () => {
+        await calendarPage.render(container, { user: /** @type {any} */ ({ id: 1, role: 'member' }), signal: abbruch.signal });
+        await settle(40);
+      });
+      const da = (/** @type {string} */ sel) => container.querySelectorAll(sel).length;
+      const kopf = { seite: da('.calendar-page'), fab: da('#fab-new-event'), kopfknopf: da('#toolbar-new-btn') };
+      const liste = s.doc.createElement('div');
+      s.doc.body.append(liste);
+      await amKalender(recht, () => {
+        Object.assign(calendar.state, { today: '2026-10-09', cursor: '2031-03-01', events: [] });
+        calendar.renderAgendaView(/** @type {any} */ (liste));
+      });
+      // Derselbe Anlegeweg in der Tagesliste unter dem Telefon-Monat.
+      const monat = s.doc.createElement('div');
+      s.doc.body.append(monat);
+      await amKalender(recht, () => {
+        Object.assign(calendar.state, { today: '2026-10-09', cursor: '2031-03-01', events: [] });
+        monat.insertAdjacentHTML('beforeend', calendar.monthListHtml());
+        calendar.renderMonthList(/** @type {any} */ (monat));
+      });
+      const tag = { tagLeer: monat.querySelectorAll('.month-list__empty').length, tagCta: monat.querySelectorAll('#month-list-cta').length };
+      return { ...kopf, ...tag, leer: liste.querySelectorAll('#agenda-view .empty-state').length, cta: liste.querySelectorAll('#agenda-empty-cta').length };
+    } finally {
+      abbruch.abort();
+      zurueck();
+      s.restore();
+    }
+  };
+  assert.deepEqual(await seite('write'), { seite: 1, fab: 1, kopfknopf: 0, tagLeer: 1, tagCta: 1, leer: 1, cta: 1 }, 'mit Schreibrecht genau ein Primaerknopf und beide CTAs');
+  assert.deepEqual(await seite('read'), { seite: 1, fab: 0, kopfknopf: 0, tagLeer: 1, tagCta: 0, leer: 1, cta: 0 }, 'mit Leserecht faellt alles weg, der Leerzustand bleibt');
 });
 
-test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg, die Karte bleibt', () => {
-  // `locked` = !mayChangeEvent(ev): Nur-lesen ODER fremder Termin ohne Recht (R23).
-  assert.match(CAL_CODE, /const locked = !mayChangeEvent\(ev\);\s*const actions: DetailAction\[\] = locked \? \[\] : \[\{\s*id: 'detail-delete'/,
-    'die Fußzeile fängt bei Nur-lesen leer an');
-  assert.match(CAL_CODE, /ev\.external_source === 'ics' && ev\.user_modified === 1 && !locked/,
-    'auch das Zurücksetzen eines ICS-Termins ist ein Schreibvorgang');
-  assert.match(CAL_CODE, /edit: locked \? undefined : \{/,
-    'ohne Mounter baut die geteilte Ansicht keinen Bearbeiten-Knopf');
-  // Und die einzige nicht schreibende Aktion bleibt bedingungslos drin - seit
-  // R10 als Folgeaktion der Ort-Zeile (mapRowAction), nicht im Fuss.
-  assert.match(CAL_CODE, /id: 'detail-open-map'/);
-  const mapBlock = CAL_CODE.slice(CAL_CODE.indexOf('function mapRowAction'), CAL_CODE.indexOf("id: 'detail-open-map'"));
-  assert.ok(mapBlock.length > 0 && !mapBlock.includes('readOnly()'), '"In Karte öffnen" schreibt nichts und gehört auch einem Nur-lesen-Nutzer');
-  assert.match(CAL_CODE, /action: mapRowAction\(ev\)/, 'die Ort-Zeile traegt die Karte fuer jeden, auch Nur-lesen');
+test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg, die Karte bleibt', async () => {
+  const abo = { ...TERMIN, external_source: 'ics', user_modified: 1 };
+  const ansicht = async (/** @type {string} */ recht) => {
+    const spur = await amKalender(recht, () => openEventDetail(/** @type {any} */ (abo)));
+    assert.equal(spur.ansichten.length, 1, `${recht}: die Leseansicht geht auf`);
+    const [o] = spur.ansichten;
+    return {
+      aktionen: o.actions.map((/** @type {any} */ a) => a.id),
+      bearbeiten: Boolean(o.edit),
+      karte: o.sections.filter((/** @type {any} */ z) => [z?.action].flat().some((a) => a?.id === 'detail-open-map')).length,
+      // Reading shows the thread, writing adds the field (#3799).
+      kommentarfeld: o.sections.filter((/** @type {any} */ z) => z?.icon === 'message-square').map((/** @type {any} */ z) => Boolean(z.node.querySelector('textarea'))),
+    };
+  };
+  assert.deepEqual(await ansicht('read'), { aktionen: [], bearbeiten: false, karte: 1, kommentarfeld: [false] }, '"In Karte öffnen" schreibt nichts und gehört auch einem Nur-lesen-Nutzer');
+  assert.deepEqual(await ansicht('write'), { aktionen: ['detail-delete', 'detail-ics-reset', 'detail-duplicate'], bearbeiten: true, karte: 1, kommentarfeld: [true] });
 });
 
 // -------------------------------------------------------------------------
@@ -1269,11 +1257,11 @@ test('die Ausnahmen vom Modulrecht stehen am Server, und es sind genau zwei Sort
     'eine Senkung für /rewards hieße: der Einlöse-Knopf gehört in rewards.js zurück');
 
   // Die zweite Sorte: benannte Routen für ein gekoppeltes Gerät.
-  const display = readFileSync(new URL('../server/display-scopes.js', import.meta.url), 'utf8');
-  assert.match(display, /DISPLAY_SCOPES = Object\.freeze\(\[[\s\S]*?'tasks:read'/,
+  assert.ok(DISPLAY_SCOPES.includes('tasks:read'),
     'ein Display liest Aufgaben - deshalb greift die Modulregel dieser Seite auf ihm überhaupt');
-  assert.match(display, /DISPLAY_WRITE_ROUTES/,
-    'und schreibt genau die Routen, die diese Liste benennt');
+  assert.deepEqual([displayMayWrite('PATCH', '/tasks/1/status'), displayMayWrite('POST', '/rewards/redemptions')], [true, true],
+    'und schreibt genau die Routen, die die Liste benennt');
+  assert.equal(DISPLAY_WRITE_ROUTES.length, 2);
 });
 
 // -------------------------------------------------------------------------
@@ -1530,6 +1518,8 @@ async function speichernUndAufrufeSammeln({
   // Der Vorlauf in der Auswahl; „Keine" bei eingeschaltetem Schalter ist der
   // Fall aus #2705 (Frage 5).
   offset = 'offset_1d',
+  // Was der Server als Faelligkeit antwortet (null: eine Antwort ohne Daten).
+  savedDue = /** @type {string | null} */ (null),
 }) {
   const calls = [];
   /** @type {Array<{field: any, msg: string}>} */
@@ -1538,8 +1528,8 @@ async function speichernUndAufrufeSammeln({
   g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ msg) => { fieldErrors.push({ field, msg }); };
   const record = (method) => async (path, body) => {
     calls.push({ method, path, body });
-    if (method === 'post' && path === '/tasks') return { data: { id: 7 } };
-    return { data: null };
+    if (method === 'post' && path === '/tasks') return { data: { id: 7, ...(savedDue && { due_date: savedDue }) } };
+    return { data: method === 'put' && savedDue ? { due_date: savedDue } : null };
   };
   globalThis.__apiStub = {
     get: record('get'),
@@ -1637,6 +1627,19 @@ test('calendar: write schreibt die Erinnerung weiter wie bisher', async () => {
   // Zone nagelt das npm-Script fest; geprueft wird hier nur, DASS der Wert
   // unveraendert durchgeht (der Vorlauf selbst haengt an test:reminder-offset).
   assert.equal(posts[0].body.remind_at, '2026-09-30T21:59:59');
+});
+
+test('die Erinnerung folgt der Faelligkeit, die der Server gespeichert hat (#1713)', async () => {
+  // Der Dialog stand ueber Nacht offen: gesendet wird der vergangene Tag, die
+  // Routine steht laengst auf dem naechsten. Der Vorlauf bleibt ein Tag.
+  for (const taskId of ['7', '']) {
+    const { calls } = await speichernUndAufrufeSammeln({
+      modules: { tasks: 'write', calendar: 'write' }, reminderChecked: true, taskId, savedDue: '2026-10-06',
+    });
+    const post = erinnerungsAufrufe(calls)[0];
+    assert.equal(post.method, 'post');
+    assert.equal(post.body.remind_at, '2026-10-05T21:59:59', taskId ? 'beim Speichern' : 'beim Anlegen');
+  }
 });
 
 test('calendar: write loescht die Erinnerung weiter, wenn der Schalter aus ist', async () => {
@@ -1794,16 +1797,18 @@ test('das Markup traegt die Faelligkeit, die der Riegel im Speichern liest', asy
 // Test unten haelt genau das fest.
 // =========================================================================
 
+/** Ob ein Display unter einem dieser Pfade irgendetwas schreiben darf. @param {string[]} module */
+const displaySchreibt = (module) => module.flatMap((m) => [`/${m}`, `/${m}/1`, `/${m}/1/status`])
+  .flatMap((pfad) => ['POST', 'PUT', 'PATCH', 'DELETE'].map((art) => [art, pfad]))
+  .filter(([art, pfad]) => displayMayWrite(art, pfad)).map((z) => z.join(' '))
+  .concat(DISPLAY_WRITE_ROUTES.filter((r) => module.some((m) => r.pattern.source.includes(m))).map((r) => String(r.pattern)));
+
 test('keine der drei Seiten hat eine Display-Ausnahme - der Server gibt keine her', () => {
-  const display = readFileSync(new URL('../server/display-scopes.js', import.meta.url), 'utf8');
-  const routen = display.slice(display.indexOf('DISPLAY_WRITE_ROUTES = Object.freeze(['));
-  const liste = routen.slice(0, routen.indexOf(']);'));
-  assert.ok(!/notes|contacts|birthdays/.test(liste),
+  assert.deepEqual(displaySchreibt(['notes', 'contacts', 'birthdays']), [],
     'gaebe es hier eine Route, brauchte die betroffene Seite ein actingAsDisplay() VOR der Modulregel');
-  // Und die Gegenrichtung: die zwei, die es gibt, stehen noch da. Verschwaenden
-  // sie, waere der Satz oben trivial wahr.
-  assert.match(liste, /\/tasks\\\/\\d\+\\\/status/);
-  assert.match(liste, /\/rewards\\\/redemptions/);
+  // Und die Gegenrichtung: die zwei, die es gibt, erkennt dieselbe Frage.
+  assert.ok(displaySchreibt(['tasks']).includes('PATCH /tasks/1/status'));
+  assert.ok(displaySchreibt(['rewards']).length > 0);
 });
 
 // -------------------------------------------------------------------------
@@ -1856,14 +1861,18 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
-  const { readFileSync } = await import('./read-source.js');
-  const typo = readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
-  assert.ok([...eachRule(typo)].some((r) => r.selector.split(',').map((x) => x.trim()).includes('.note-card__title')
-    && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
-  // Der Aufruf mit `map()` reichte den Index als zweites Argument durch - die
-  // Ebene kommt deshalb als benanntes Objekt, und das Raster ruft sie so auf.
-  const src = pageSource('notes');
-  assert.doesNotMatch(src, /\.map\(renderNoteCard\)/, 'map() darf renderNoteCard keinen Index als Optionen geben');
+  const reihe = [1, 2, 3].map((id) => ({ id, title: `Notiz ${id}`, content: 'x', color: '#EFE3BE', pinned: 0, categories: [], can_edit: true }));
+  await withNotes({ notes: reihe }, ({ container }) => {
+    const titel = [...container.querySelectorAll('.note-card__title')];
+    assert.deepEqual(titel.map((el) => el.tag), ['h2', 'h2', 'h2'], 'ohne Gruppen steht jede Karte direkt unter dem Seitentitel');
+    const css = appCss('notes.css');
+    assert.equal(css.value(titel[0], 'font-size', { env: within(css, DESKTOP) }), token('--type-card-title'), 'der Titel traegt die Kartentitel-Rolle, nicht die UA-Groesse eines h2');
+  });
+  // Eine angeheftete und eine weitere: beide Gruppen haben einen Kopf (h2), die Karten stehen darunter.
+  await withNotes({ notes: reihe.slice(0, 2).map((n, i) => ({ ...n, pinned: i })) }, ({ container }) => {
+    assert.equal(container.querySelectorAll('h2.notes-group__title').length, 2, 'Reichweite: zwei Gruppen');
+    assert.deepEqual([...container.querySelectorAll('.note-card__title')].map((el) => el.tag), ['h3', 'h3'], 'unter einem Gruppenkopf eine Ebene tiefer');
+  });
 });
 
 test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () => {
@@ -2008,17 +2017,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
     notes.state.notes = before;
     if (hadModal) globalThis.__openModal = prevModal; else delete globalThis.__openModal;
   }
-
-  // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
-  // Link in einer leeren Liste.
-  const { readFileSync } = await import('./read-source.js');
-  const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
-  const render = src.slice(src.indexOf('export async function render('));
-  const loaded = render.indexOf('state.notes = notesRes.data');
-  // Der Aufruf steht als EIGENE Anweisung auf der Ebene von render() - ein
-  // `if (false) openNoteFromQuery();` oder ein auskommentierter Aufruf ist keiner.
-  const called = render.search(/^ {2}openNoteFromQuery\(\);$/m);
-  assert.ok(loaded > 0 && called > loaded, 'render() loest den Link nach dem Laden ein');
+  // Dass render() den Link erst nach dem Laden einloest, faehrt test:notes-page.
 });
 
 test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblatt und verlaesst vorher die Adresse', async () => {
@@ -2116,6 +2115,7 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
   const opened = [];
   const savedOpen = globalThis.window?.open;
   const savedLocation = globalThis.window?.location;
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   globalThis.window = globalThis.window ?? {};
   globalThis.window.open = (...args) => { opened.push(args); return null; };
   const loc = { href: '' };
@@ -2126,12 +2126,17 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
     assert.equal(loc.href, 'mailto:praxis@example.org');
     contacts.runContactMenuAction('contact-maps', c);
     assert.deepEqual(opened.at(-1), ['https://www.openstreetmap.org/search?query=Hauptstr.%201', '_blank', 'noopener']);
+    const written = /** @type {string[]} */ ([]);
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (/** @type {string} */ v) => written.push(v) } } });
+    assert.equal(contacts.runContactMenuAction('contact-copy-address', c), true, 'Kopieren ist reines Lesen (#2535)');
+    assert.deepEqual(written, ['Hauptstr. 1']);
     contacts.runContactMenuAction('contact-export', c);
     assert.deepEqual(opened.at(-1), ['/api/v1/contacts/4/vcard', '_blank', 'noopener']);
     assert.equal(contacts.runContactMenuAction('delete', c), false, 'Loeschen bleibt beim Schreib-Zweig der Liste');
   } finally {
     globalThis.window.open = savedOpen;
     globalThis.window.location = savedLocation;
+    Object.defineProperty(globalThis, 'navigator', /** @type {PropertyDescriptor} */ (savedNavigator));
   }
 });
 
@@ -2570,58 +2575,36 @@ test('Import-Knopf der Geburtstage: er braucht BEIDE Rechte', () => {
 // Und die Darstellung der neuen Nadel - ein Guard, weil CSS still versagt
 //
 // Das Zeichen sieht aus wie der Knopf, den es ersetzt; was es davon
-// unterscheidet, steht ausschliesslich im Stylesheet. Geprueft wird mit
-// demselben Kaskadenloeser wie oben bei den Aufgaben, also das, was am Ende
-// WIRKLICH gilt - nicht der Text der Regel.
+// unterscheidet, steht ausschliesslich im Stylesheet. Gemessen wird die Kaskade an der
+// gezeichneten Karte, also das, was am Ende WIRKLICH gilt.
 // -------------------------------------------------------------------------
 
-const NOTES_CSS = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
+/** Die Nadel einer angehefteten Karte der gezeichneten Notizseite. @param {'read' | 'write'} recht @param {(nadel: any, css: any) => void} fn */
+const mitNadel = (recht, fn) => withNotes({ access: recht, notes: [{ id: 5, title: 'Milch', content: 'x', color: '#EFE3BE', pinned: 1, categories: [], can_edit: true }] },
+  ({ container }) => fn(one(container, `.note-card--pinned ${recht === 'read' ? 'span' : 'button'}.note-card__pin`), appCss('notes.css')));
 
-test('die Nadel als Zeichen traegt keinen Zeiger, keine Trefferflaeche und keine Hover-Quittung', () => {
-  const zeichen = ['note-card__pin', 'note-card__pin--static'];
-  const knopf = ['note-card__pin'];
-
-  assert.equal(effektiverWert(NOTES_CSS, zeichen, 'cursor'), 'default',
-    'ein Zeigefinger verspricht eine Handlung');
-  assert.equal(effektiverWert(NOTES_CSS, knopf, 'cursor'), 'pointer',
-    'der bedienbare Knopf behaelt ihn - sonst maesse die Zeile darueber nichts');
-
-  assert.equal(effektiverWert(NOTES_CSS, zeichen, 'content', '::before'), 'none',
-    'die Trefferflaeche des ::before gehoert zum Bedienelement, nicht zum Zeichen');
-  assert.notEqual(effektiverWert(NOTES_CSS, knopf, 'content', '::before'), 'none');
-
-  assert.equal(effektiverWert(NOTES_CSS, zeichen, 'background', ':hover'), null,
-    'keine Hover-Regel darf das Zeichen treffen - sie nimmt es per :not() aus, statt dagegen anzuschreiben');
-  assert.match(effektiverWert(NOTES_CSS, knopf, 'background', ':hover') ?? '', /note-action-bg-hover/,
-    'und der Knopf reagiert weiter');
+test('die Nadel als Zeichen traegt keinen Zeiger, keine Trefferflaeche und keine Hover-Quittung', async () => {
+  await mitNadel('read', (nadel, css) => {
+    const env = within(css, DESKTOP);
+    assert.equal(css.value(nadel, 'cursor', { env }), 'default', 'ein Zeigefinger verspricht eine Handlung');
+    assert.equal(css.value(nadel, 'content', { env, pseudo: 'before' }), 'none', 'die Trefferflaeche des ::before gehoert zum Bedienelement, nicht zum Zeichen');
+    const grund = unterZeiger(css, nadel, 'background-color');
+    assert.equal(grund.zeiger, grund.ruhend, 'keine Hover-Regel darf das Zeichen treffen');
+  });
+  await mitNadel('write', (nadel, css) => {
+    const env = within(css, DESKTOP);
+    assert.equal(css.value(nadel, 'cursor', { env }), 'pointer', 'der bedienbare Knopf behaelt ihn');
+    assert.notEqual(css.value(nadel, 'content', { env, pseudo: 'before' }), 'none');
+    const grund = unterZeiger(css, nadel, 'background-color');
+    assert.notEqual(grund.zeiger, grund.ruhend, 'und der Knopf reagiert weiter');
+  });
 });
 
-test('und das Zeichen faengt die Klicks nicht ab, mit denen die Karte aufgeht', () => {
-  // DER KASKADENLOESER OBEN SIEHT DIESE REGELN NICHT: sie tragen einen
-  // Kombinator (`.note-card--pinned .note-card__pin`), und er ueberspringt
-  // alles, was nicht eine einzelne Klassenkette ist. Gemessen wird deshalb
-  // direkt, was hier entscheidet - Spezifitaet gleich, also Quellreihenfolge.
-  let knopfRegel = -1;
-  let zeichenRegel = -1;
-  let nummer = 0;
-  let wert = null;
-  for (const { selector, body, at } of eachRule(NOTES_CSS)) {
-    nummer += 1;
-    if (at.length) continue;
-    for (const teil of selector.split(',')) {
-      const sel = teil.trim();
-      if (sel === '.note-card--pinned .note-card__pin') knopfRegel = nummer;
-      if (sel === '.note-card--pinned .note-card__pin--static') {
-        zeichenRegel = nummer;
-        wert = /(?:^|;)\s*pointer-events\s*:([^;]*)/.exec(body)?.[1].trim() ?? null;
-      }
-    }
-  }
-  assert.ok(knopfRegel > 0, 'die Regel, die hier ueberschrieben werden muss, steht noch da');
-  assert.ok(zeichenRegel > knopfRegel,
-    'gleiche Spezifitaet: die Ausnahme muss DANACH stehen, sonst gilt pointer-events: auto weiter');
-  assert.equal(wert, 'none',
-    'sonst faengt das Zeichen den Klick ab, mit dem die Karte sich oeffnet');
+test('und das Zeichen faengt die Klicks nicht ab, mit denen die Karte aufgeht', async () => {
+  // `.note-card--pinned .note-card__pin` setzt `auto`; am Zeichen muss die Ausnahme gewinnen.
+  await mitNadel('read', (nadel, css) => assert.equal(css.value(nadel, 'pointer-events', { env: within(css, DESKTOP) }), 'none',
+    'sonst faengt das Zeichen den Klick ab, mit dem die Karte sich oeffnet'));
+  await mitNadel('write', (nadel, css) => assert.notEqual(css.value(nadel, 'pointer-events', { env: within(css, DESKTOP) }), 'none', 'der Knopf bleibt antippbar'));
 });
 
 test('Leere Geburtstagsliste mit `calendar: read`: kein Anlegen-CTA', () => {
@@ -3730,7 +3713,7 @@ test('Codex an #1485: ein Laborwert ohne Zahl laesst sich bearbeiten, ohne eine 
   assert.equal(bearbeitet.gesendet.length, 1, 'genau ein Schreibaufruf');
   assert.equal(bearbeitet.gesendet[0].method, 'patch');
   assert.equal(bearbeitet.gesendet[0].body.analyte, 'Befundtext Urin');
-  assert.equal(bearbeitet.gesendet[0].body.value_num, null, 'null bleibt null');
+  assert.equal(bearbeitet.gesendet[0].body.value_num ?? null, null, 'null bleibt null: das unberuehrte Feld geht nicht mit (#4085)');
 
   // Eine Eingabe, die keine Zahl ist, bleibt ein Fehler.
   const kaputt = await analytSpeichern(report, { editId: 5, felder: { '#res-analyte': 'X', '#res-value': 'abc' } });
@@ -4475,10 +4458,7 @@ test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', async () =>
 });
 
 test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => {
-  const display = readFileSync(new URL('../server/display-scopes.js', import.meta.url), 'utf8');
-  const routen = display.slice(display.indexOf('DISPLAY_WRITE_ROUTES = Object.freeze(['));
-  const liste = routen.slice(0, routen.indexOf(']);'));
-  assert.ok(!/health/.test(liste),
+  assert.deepEqual(displaySchreibt(['health']), [],
     'gaebe es hier eine Route, brauchte die betroffene Stelle ein actingAsDisplay() VOR der Modulregel');
 });
 
@@ -4508,9 +4488,6 @@ test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => 
 // =========================================================================
 
 const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
-
-const HK_CSS = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
-const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 
 /**
  * Ein Container wie in test-housekeeping-ui.js, der zusaetzlich mitschreibt,
@@ -5351,21 +5328,22 @@ test('Beleg beim Absenden: ohne Schreibrecht auf die Dokumente kein POST /docume
 // Der Riegel und die Positivliste
 // -------------------------------------------------------------------------
 
-const HK_CODE = pageSource('housekeeping')
-  .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-
-test('READ_SAFE_CONTROLS ist eine Positivliste und enthaelt nur lesende Bedienelemente', () => {
+test('READ_SAFE_CONTROLS ist eine Positivliste und enthaelt nur lesende Bedienelemente', async () => {
   const erlaubt = hk.READ_SAFE_CONTROLS.split(',').map((/** @type {string} */ s) => s.trim()).sort();
   assert.deepEqual(erlaubt, [
     '#housekeeping-report-current', '#housekeeping-report-next', '#housekeeping-report-prev',
     '#housekeeping-staff-month', '.housekeeping-staff-row__select', '.housekeeping-tab',
     '[data-open-visit]', '[data-open-worker]',
   ], 'Tab, Bericht, Profil, Personenwahl und Monat - alles andere dieser Seite schreibt');
-  // Kein Eintrag darf veraltet sein: was hier steht, muss im Markup vorkommen.
-  for (const sel of erlaubt) {
-    const kern = sel.replace(/^[#.]|^\[|\]$/g, '');
-    assert.ok(HK_CODE.includes(kern), `${sel} steht in der Liste, aber nicht mehr im Markup`);
+  // Kein Eintrag darf veraltet sein: was hier steht, zeichnet einer der Reiter bei Leserecht.
+  const offen = new Set(erlaubt);
+  for (const tab of /** @type {const} */ (['dashboard', 'tasks', 'staff', 'reports'])) {
+    await withHousekeeping({ tab, access: 'read' }, async ({ container, tap }) => {
+      if (tab === 'staff') await tap('.housekeeping-staff-row__select');
+      for (const sel of [...offen]) if (container.querySelector(sel)) offen.delete(sel);
+    });
   }
+  assert.deepEqual([...offen], [], 'steht in der Liste, wird aber nicht mehr gezeichnet');
   // Und die schreibenden Haken stehen ausdruecklich NICHT darin.
   for (const schreibend of ['data-worker-check', 'data-edit-visit', 'data-template-index', 'data-complete-task',
     'data-undo-task', 'data-edit-task', 'data-delete-task', 'data-pay-report', 'data-edit-worker',
@@ -5435,31 +5413,37 @@ test('der Riegel haengt an jeder neu gebauten Seite, in der Erfassungsphase, fue
 // Die Darstellung: Zeichen und Zeile ohne Kreis
 // -------------------------------------------------------------------------
 
-test('das Zeichen „gerade im Haus" traegt keinen Zeiger und keine Hover-Quittung, der Knopf schon', () => {
-  const css = LAYOUT_CSS + HK_CSS;
-  const zeichen = ['housekeeping-check-small', 'housekeeping-check-small--static'];
-  const knopf = ['btn', 'btn--secondary', 'housekeeping-check-small'];
-  assert.equal(effektiverWert(css, zeichen, 'cursor'), 'default', 'ein Zeigefinger verspricht eine Handlung');
-  assert.equal(effektiverWert(css, knopf, 'cursor'), 'pointer', 'der Knopf behaelt ihn - sonst maesse die Zeile darueber nichts');
-  assert.equal(effektiverWert(css, zeichen, 'background-color', ':hover'), null, 'keine Hover-Regel trifft das Zeichen');
-  assert.equal(effektiverWert(css, zeichen, 'background', ':hover'), null);
-  assert.notEqual(effektiverWert(css, knopf, 'background-color', ':hover'), null, 'der Knopf reagiert weiter');
-  assert.match(effektiverWert(css, zeichen, 'background') ?? '', /--color-surface-3/,
-    'Status statt Disabled-Grau (Audit F9) - die Farben der frueheren :disabled-Regel');
+test('das Zeichen „gerade im Haus" traegt keinen Zeiger und keine Hover-Quittung, der Knopf schon', async () => {
+  const css = appCss('housekeeping.css');
+  const env = within(css, DESKTOP);
+  const imHaus = workerRow({ current_session: { id: 31, worker_id: 7, check_in: '2026-09-02T08:00:00.000Z' } });
+  await withHousekeeping({ access: 'read', workers: [imHaus] }, ({ container }) => {
+    const zeichen = one(container, 'span.housekeeping-check-small--static');
+    assert.equal(css.value(zeichen, 'cursor', { env }), 'default', 'ein Zeigefinger verspricht eine Handlung');
+    const grund = unterZeiger(css, zeichen, 'background-color');
+    assert.equal(grund.zeiger, grund.ruhend, 'keine Hover-Regel trifft das Zeichen');
+    assert.equal(grund.ruhend, token('--color-surface-3'), 'Status statt Disabled-Grau (Audit F9)');
+  });
+  await withHousekeeping({ access: 'write' }, ({ container }) => {
+    const knopf = one(container, 'button.housekeeping-check-small');
+    assert.equal(css.value(knopf, 'cursor', { env }), 'pointer', 'der Knopf behaelt ihn');
+    const grund = unterZeiger(css, knopf, 'background-color');
+    assert.notEqual(grund.zeiger, grund.ruhend, 'der Knopf reagiert weiter');
+  });
 });
 
-test('die Aufgabenzeile ohne Kreis reserviert keine Spalte fuer ihn', () => {
-  // Seit 2026-09-26 eine `.list-row` (Flex): Kreis | Text | Aktionen. Eine feste
-  // Kreisspalte wie das fruehere Grid `56px 1fr` gibt es nicht mehr - fehlt der
-  // Kreis (`read`), steht der Text an der Kante.
-  const zeile = ['list-row', 'housekeeping-task', 'housekeeping-task--overdue'];
-  assert.equal(effektiverWert(HK_CSS, zeile, 'grid-template-columns'), null);
-  assert.equal(effektiverWert(HK_CSS, [...zeile, 'housekeeping-task--readonly'], 'grid-template-columns'), null);
-  assert.equal(effektiverWert(HK_CSS, zeile, 'display'), null, 'die Geometrie kommt aus list-row.css');
-  hkState({ tasks: [{ id: 3, name: 'Fenster putzen', area: 'Wohnzimmer', frequency_days: 14, urgency_status: 'overdue' }] });
-  const lesen = hkContainer();
-  withAccess({ housekeeping: 'read' }, () => hk.renderTasks(lesen));
-  assert.match(lesen.html, /<article class="list-row housekeeping-task /);
+test('die Aufgabenzeile ohne Kreis reserviert keine Spalte fuer ihn', async () => {
+  // Kreis | Text | Aktionen als Flex-Zeile: fehlt der Kreis (`read`), steht der Text an der Kante.
+  const css = appCss('housekeeping.css');
+  const env = within(css, DESKTOP);
+  for (const access of /** @type {const} */ (['read', 'write'])) {
+    await withHousekeeping({ access, tab: 'tasks' }, ({ container }) => {
+      const zeile = one(container, 'article.housekeeping-task');
+      assert.equal(css.value(zeile, 'display', { env }), 'flex', `${access}: die Geometrie kommt aus list-row.css`);
+      assert.equal(css.value(zeile, 'grid-template-columns', { env }) ?? 'none', 'none', `${access}: keine feste Spalte`);
+      assert.equal(zeile.querySelectorAll('[data-complete-task]').length, access === 'read' ? 0 : 1);
+    });
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -5467,14 +5451,15 @@ test('die Aufgabenzeile ohne Kreis reserviert keine Spalte fuer ihn', () => {
 // -------------------------------------------------------------------------
 
 test('Haushaltshilfe hat keine Display-Ausnahme, und ein Display erreicht die Seite gar nicht', () => {
-  const display = readFileSync(new URL('../server/display-scopes.js', import.meta.url), 'utf8');
-  const routen = display.slice(display.indexOf('DISPLAY_WRITE_ROUTES = Object.freeze(['));
-  const liste = routen.slice(0, routen.indexOf(']);'));
-  assert.ok(!/housekeeping/.test(liste),
+  assert.deepEqual(displaySchreibt(['housekeeping']), [],
     'gaebe es hier eine Route, brauchte die Seite ein actingAsDisplay() VOR der Modulregel');
-  const scopes = display.slice(display.indexOf('DISPLAY_SCOPES = Object.freeze(['));
-  assert.ok(!/housekeeping:/.test(scopes.slice(0, scopes.indexOf(']);'))),
+  assert.ok(DISPLAY_SCOPE_MODULES.includes('tasks'), 'Reichweite: die Liste nennt Module');
+  assert.ok(!DISPLAY_SCOPE_MODULES.includes('housekeeping'),
     'ohne Scope setzt server/authorize/catalog.ts das Modul fuer ein Display auf none - die Seite ist fuer es nicht offen');
+  // Auch die Geruestpfade neben den Modulen geben nichts davon her: kein Lesepfad, kein Schalter in den Praeferenzen.
+  const gelesen = [...DISPLAY_READ_PATHS, ...DISPLAY_READ_ROUTES.map((r) => r.source), ...DISPLAY_PREFERENCE_KEYS];
+  assert.ok(gelesen.includes('/preferences') && gelesen.includes('language'), 'Reichweite: Pfade und Schluessel stehen da');
+  assert.deepEqual(gelesen.filter((name) => /housekeeping|health|cycle/.test(name)), []);
 });
 
 test('Aufgaben-Dokumente ohne Dokumentenrecht: keine Zahl, keine Zeile, kein Link auf /documents/null (#1358)', () => {
@@ -5702,9 +5687,8 @@ test('Kanon R5: Haushaltshilfe nennt Aufgabe und Person an ihren Zeilenaktionen'
     withAccess({ housekeeping: 'write' }, () => hk.renderTasks(aufgaben));
     // Die Aufgabenzeile fuehrt seit R16 keine Zeilenaktion mehr: der Kreis
     // nennt die Aufgabe, der Zeilenkoerper traegt ihren Namen als Inhalt, und
-    // das Loeschen im Dialogfuss nennt sie wieder (openTaskEditModal()).
+    // das Loeschen im Dialogfuss nennt sie wieder (eigener Fall darunter).
     assert.match(aufgaben.html, /data-complete-task="3"\s+aria-label="housekeeping\.completeTask\{&quot;name&quot;:&quot;Fenster putzen&quot;\}"/);
-    assert.match(HK_CODE, /data-delete-task="\$\{task\.id\}"\s+aria-label="\$\{t\('common\.deleteNamed', \{ name: task\.name \}\)\}"/);
 
     hkState({ tab: 'staff', workers: [{ id: 7, display_name: 'Ana', phone: '0151 000' }] });
     const personal = hkContainer();
@@ -5714,6 +5698,14 @@ test('Kanon R5: Haushaltshilfe nennt Aufgabe und Person an ihren Zeilenaktionen'
   } finally {
     abbau();
   }
+});
+
+test('Kanon R5: das Loeschen im Fuss des Aufgabendialogs nennt die Aufgabe', async () => {
+  await withHousekeeping({ tab: 'tasks', tasks: [{ id: 3, name: 'Fenster putzen', area: 'Wohnzimmer', frequency_days: 14, urgency_status: 'ok' }] }, async ({ tap, openDialog }) => {
+    await tap('[data-edit-task="3"]');
+    const { panel } = openDialog();
+    assert.equal(one(panel, '[data-delete-task="3"]').getAttribute('aria-label'), 'common.deleteNamed{"name":"Fenster putzen"}');
+  });
 });
 
 test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teilaufgabe', () => {
@@ -5815,15 +5807,13 @@ test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
   }));
 });
 
-test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen nicht unter der Seite', async () => {
-  const { readFileSync } = await import('./read-source.js');
-  const css = readFileSync(new URL('../public/styles/birthdays.css', import.meta.url), 'utf8');
-  const setzt = (sel) => [...eachRule(css)].some((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
-    && /--module-accent\s*:\s*var\(--module-birthdays\)/.test(r.body) && r.at.length === 0);
+test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen nicht unter der Seite', () => {
   // Ohne das war `--module-accent` im Dialog leer und jedes color-mix() darauf
   // ungueltig: die Bildflaeche des Editors stand ohne Hintergrund.
-  assert.ok(setzt('.birthday-modal'), '.birthday-modal setzt --module-accent');
-  assert.ok(setzt('.bd-import'), '.bd-import setzt --module-accent');
+  const css = appCss('birthdays.css');
+  for (const klasse of ['birthday-modal', 'bd-import']) {
+    assert.equal(css.value(elementOf(`<div class="${klasse}"></div>`, `.${klasse}`), '--module-accent', { env: within(css, DESKTOP) }), token('--module-birthdays'), `.${klasse} setzt --module-accent`);
+  }
 });
 
 test('Kanon R5: der Kanban-Statusknopf trifft auf --target-base, obwohl er 24px zeigt', () => {
@@ -6043,4 +6033,76 @@ test('ohne Datum bleibt es bei der Meldung uebers Datum - der Vorlauf kommt erst
   });
   assert.equal(error, 'tasks.reminderNeedsDueDate');
   assert.equal(fieldErrors.length, 0);
+});
+
+// -------------------------------------------------------------------------
+// #4101: a reader may end the own feed address, and nothing else on the row
+// -------------------------------------------------------------------------
+
+/**
+ * Draws one feed section of the settings with `level` on every module.
+ * @param {string} part @param {'read' | 'write'} level @param {Record<string, unknown> | null} data
+ * @param {(drawn: any) => unknown} fn
+ */
+async function withFeedSection(part, level, data, fn) {
+  const { stage, apiStub, installGlobals, settle, orCleanUp, PlainEvent } = await import('./overview-harness/stage.js');
+  const { FEEDS, render } = await import('../public/settings/pages/personal-feeds.ts');
+  /** @type {any} */
+  const s = stage();
+  /** @type {string[]} */
+  const sent = [];
+  /** @type {string[]} */
+  const asked = [];
+  let current = data;
+  const api = apiStub({ get: async (path) => (path === '/waste/types' ? { data: [{ id: 1, name: 'Bio', color: '#16A34A' }] } : { data: current }) });
+  const restoreHooks = installGlobals({
+    __apiStub: { ...api.stub, delete: async (/** @type {string} */ path) => { sent.push(path); current = null; return { data: null }; } },
+    __confirmModal: async (/** @type {string} */ _question, /** @type {{ detail: string }} */ { detail }) => { asked.push(detail); return true; },
+    Event: PlainEvent,
+  });
+  const restore = () => { clearPermissions(); restoreHooks(); s.restore(); };
+  await orCleanUp(restore, async () => {
+    const keys = ['calendar', 'inventory', 'health', 'schedule', 'waste', 'meals'];
+    setPermissions({ admin: false, modules: Object.fromEntries(keys.map((key) => [key, level])), widgets: {}, capabilities: {} });
+    s.doc.body.insertAdjacentHTML('beforeend', `<section data-part="${part}"></section>`);
+    const section = s.doc.querySelector('section');
+    await render(section);
+    await fn({ section, sent, asked, settle, path: /** @type {any} */ (FEEDS)[part].path, one: (/** @type {string} */ selector) => section.querySelector(selector) });
+  });
+  restore();
+}
+
+test('#4101: with read access a feed that is on can be ended; renewing it and its options are closed', async () => {
+  const { FEEDS } = await import('../public/settings/pages/personal-feeds.ts');
+  assert.equal(Object.keys(FEEDS).length, 7, 'every personal feed');
+  const data = { url: 'https://x.test/feed/x.ics', showAssignees: true, includeBirthdays: true, type_ids: null };
+  for (const part of Object.keys(FEEDS)) {
+    await withFeedSection(part, 'read', data, async ({ section, sent, asked, settle, path, one }) => {
+      const input = one('[data-feed-switch]');
+      assert.equal(input.disabled, false, `${part}: the switch ends the address`);
+      assert.ok(one('[data-feed-copy]'), `${part}: the address stays readable`);
+      assert.equal(one('[data-feed-regen]'), null, `${part}: a new link needs write access`);
+      const options = [...section.querySelectorAll('input[role="switch"]')].filter((el) => el !== input);
+      assert.equal(options.length, part === 'calendar' ? 2 : part === 'waste' ? 1 : 0, part);
+      for (const option of options) assert.equal(option.disabled, true, `${part}: an option is written with write access`);
+
+      input.checked = false;
+      input.dispatchEvent(new Event('change'));
+      await settle(20);
+      assert.deepEqual(sent, [path]);
+      assert.deepEqual(asked, ['settings.feedEndReaderConfirmDetail'], `${part}: the question promises no way back on`);
+      assert.equal(one('[data-feed-switch]').disabled, true, `${part}: off, and switching on needs write access`);
+      assert.equal(one('[data-feed-switch]').checked, false);
+    });
+    await withFeedSection(part, 'write', data, async ({ section, sent, asked, settle, one }) => {
+      assert.ok(one('[data-feed-regen]'), part);
+      assert.ok([...section.querySelectorAll('input[role="switch"]')].every((el) => !el.disabled), part);
+      one('[data-feed-switch]').checked = false;
+      one('[data-feed-switch]').dispatchEvent(new Event('change'));
+      await settle(20);
+      assert.equal(sent.length, 1, part);
+      assert.match(asked[0], /DisableConfirmDetail$/, `${part}: with write access the question names the new address`);
+    });
+    await withFeedSection(part, 'write', null, async ({ one }) => assert.equal(one('[data-feed-switch]').disabled, false, part));
+  }
 });

@@ -4,8 +4,11 @@ import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { openModal, confirmModal, refocusAfterRender, beginModalOpen, captureModalContext, reportFieldErrors, constraintErrors, type DialogHandle } from '/components/modal.js';
+import { openModal, confirmModal, beginModalOpen, captureModalContext, type DialogHandle } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -290,7 +293,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
   const currentTime = row.server_now ? fastingServerClock(row.server_now) : null;
   const inputStamp = (value: string | null | undefined) => wallTimeValue(value, row.start_tzid);
   const editableDate = (name: EditorDate) => editableWallTime(inputStamp(row[`${name}_at`]));
-  const field = (name: string, label: string, type: string, value: unknown, rules: { required?: boolean, readonly?: string, min?: string, max?: string, step?: string } = {}) => html`<div class="form-group"><label class="form-label" for="fast-${name}">${label}</label><input class="form-input" id="fast-${name}" name="${name}" type="${type}" ?required=${rules.required ?? false} ?readonly=${rules.readonly !== undefined} aria-describedby="${rules.readonly ?? nothing}" min="${rules.min ?? nothing}" max="${rules.max ?? nothing}" step="${rules.step ?? nothing}" ${fieldDefault(String(value))}></div>`;
+  const field = (name: string, label: string, type: string, value: unknown, rules: { required?: boolean, readonly?: string, min?: string, max?: string, step?: string } = {}) => html`<div class="form-group"><label class="form-label" for="fast-${name}">${label}${rules.required ? foreign(REQUIRED_MARK) : nothing}</label><input class="form-input" id="fast-${name}" name="${name}" type="${type}" ?required=${rules.required ?? false} ?readonly=${rules.readonly !== undefined} aria-describedby="${rules.readonly ?? nothing}" min="${rules.min ?? nothing}" max="${rules.max ?? nothing}" step="${rules.step ?? nothing}" ${fieldDefault(String(value))}></div>`;
   const dateField = (name: EditorDate, label: string) => editableDate(name)
     ? field(name, label, 'datetime-local', inputStamp(row[`${name}_at`]), { required: true, step: '1' })
     : html`${field(name, label, 'text', row[`${name}_at`], { readonly: `fast-${name}-readonly` })}<p class="form-hint" id="fast-${name}-readonly" data-fasting-date-readonly>${t('health.fasting.dateReadOnly')}</p>`;
@@ -344,7 +347,7 @@ export function openFastingEditor(row: FastingDraft, refresh: Refresh, finished 
       let saving = false;
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (saving || reportFieldErrors(constraintErrors(form))) return;
         const fields = new FormData(form);
         const startValue = fields.get('start');

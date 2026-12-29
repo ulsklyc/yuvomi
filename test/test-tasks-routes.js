@@ -71,6 +71,7 @@ const WORKER = seedUser('worker', 'member');
 db.prepare('INSERT INTO housekeeping_workers (user_id, daily_rate) VALUES (?, 0)').run(WORKER);
 
 // Aktueller Akteur (Middleware liest ihn zur Request-Zeit).
+/** @type {{ id: any, role: string, authMethod?: string }} */
 let actor = { id: ALICE, role: 'admin' };
 const app = await createTasksApp({
   // Die Erinnerungen fuer die Messung von „Rueckgaengig" (#2705), hinter dem
@@ -79,6 +80,7 @@ const app = await createTasksApp({
   auth: (req, _res, next) => {
     req.authUserId = actor.id;
     req.authRole = actor.role;
+    if (actor.authMethod) req.authMethod = actor.authMethod;
     req.session = { userId: actor.id, role: actor.role };
     next();
   },
@@ -102,6 +104,7 @@ async function call(method, path, { as, body } = {}) {
 }
 
 // Eine gültige Kategorie fixieren (aus den migrierten Defaults).
+/** @type {string} */
 let CATEGORY;
 test('setup: Default-Kategorien vorhanden', async () => {
   const r = await call('GET', '/categories', { as: { id: ALICE, role: 'admin' } });
@@ -366,6 +369,17 @@ test('PUT /:id: ohne assigned_to bleibt die Primaerperson, Liste fuehrt mit ihr 
   const list = await call('GET', '/', { as: admin });
   const row = list.body.data.find((task) => task.id === id);
   assert.deepEqual(row.assigned_users.map((u) => u.id), [BOB, ALICE], 'Liste: Primaerperson zuerst');
+});
+
+// The order after the primary person is the order of entry (#2569); the write skips
+// rows that are already there (#3981), and a new order is not "already there".
+test('PUT /:id: a new order of the same people is kept', async () => {
+  const admin = { id: ALICE, role: 'admin' };
+  const third = seedUser('order-third', 'member');
+  const created = await call('POST', '/', { as: admin, body: { title: 'Order', assigned_to: [ALICE, BOB, third] } });
+  assert.equal(created.status, 201);
+  const r = await call('PUT', `/${created.body.data.id}`, { as: admin, body: { title: 'Order', assigned_to: [ALICE, third, BOB] } });
+  assert.deepEqual(r.body.data.assigned_users.map((/** @type {{ id: number }} */ u) => u.id), [ALICE, third, BOB]);
 });
 
 test('PUT /:id: unbekannte ID → 404, ungültiger Status → 400', async () => {
@@ -2244,5 +2258,180 @@ test('eine Teilaufgabe unter einer verborgenen Elternaufgabe ist fuer andere nic
     assert.equal((await call('PUT', `/${sub}`, { as: alice, body: { title: 'Schritt' } })).status, 200);
     assert.equal((await call('PUT', `/${parent}`, { as: alice, body: { visibility: 'all' } })).status, 200);
     assert.equal((await call('PATCH', `/${sub}/status`, { as: bob, body: { status: 'done' } })).status, 200);
+  }
+});
+
+// The list's ties must not depend on which index SQLite picks for the filters.
+test('GET /: tasks equal in every sort key stand in creation order, with and without a status filter', async () => {
+  const add = db.prepare(`
+    INSERT INTO tasks (title, status, priority, category, created_by, created_at)
+    VALUES (?, ?, 'low', 'misc', ?, '2020-01-01T00:00:00Z')
+  `);
+  const ids = ['open', 'in_progress', 'open', 'in_progress'].map((/** @type {string} */ status, /** @type {number} */ i) => Number(add.run(`Tie ${i}`, status, ALICE).lastInsertRowid));
+  for (const query of ['/', '/?status=open&status=in_progress', '/?include_future=1']) {
+    const res = await call('GET', query, { as: { id: ALICE, role: 'admin' } });
+    assert.deepEqual(res.body.data.map((/** @type {{id: number}} */ t) => t.id).filter((/** @type {number} */ id) => ids.includes(id)), ids, query);
+  }
+});
+
+// --------------------------------------------------------
+// The reminder list a synced task comes from (#3800)
+// --------------------------------------------------------
+
+/**
+ * A CalDAV account with its lists, `{ url: name }` below the account's address.
+ * @param {string} name @param {Record<string, string>} lists
+ */
+function seedDavAccount(name, lists) {
+  const root = `https://dav.example/${randomUUID()}/`;
+  const account = Number(db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES (?, ?, 'dav-user', 'x')")
+    .run(name, root).lastInsertRowid);
+  const ids = Object.fromEntries(Object.entries(lists).map(([path, listName]) => [path, Number(db.prepare(
+    "INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled) VALUES (?, ?, ?, 'tasks', 1)",
+  ).run(account, root + path, listName).lastInsertRowid)]));
+  return { account, root, ids };
+}
+
+/**
+ * A task as the inbound sync leaves it.
+ * @param {string} title @param {number} account @param {string | null} url
+ * @param {{ by?: number | bigint, visibility?: string }} [options]
+ */
+function seedSyncedTask(title, account, url, { by = ALICE, visibility = 'all' } = {}) {
+  return Number(db.prepare(`INSERT INTO tasks (title, category, created_by, visibility, external_source, external_account_id, external_object_url)
+    VALUES (?, ?, ?, ?, 'caldav', ?, ?)`).run(title, CATEGORY, by, visibility, account, url).lastInsertRowid);
+}
+
+const asAlice = { as: { id: ALICE, role: 'admin' } };
+const asBob = { as: { id: BOB, role: 'member' } };
+const asWall = { as: { id: BOB, role: 'member', authMethod: 'display' } };
+/** @param {any} r @param {number} id */
+const listOf = (r, id) => r.body.data.find((/** @type {any} */ task) => task.id === id)?.synced_list;
+/** @param {any} r */
+const titlesOf = (r) => r.body.data.map((/** @type {any} */ task) => task.title).sort();
+
+/**
+ * Remove what a list test wrote, so the next one starts without a sync.
+ * @param {Array<{ account: number }>} accounts
+ */
+function dropDav(...accounts) {
+  for (const { account } of accounts) {
+    db.prepare('DELETE FROM tasks WHERE external_account_id = ?').run(account);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+  }
+}
+
+test('synced_list: a household without a sync gets null and no lists (#3800)', async () => {
+  db.prepare('DELETE FROM caldav_reminder_selection').run(); // what the sync tests above left
+  const all = await call('GET', '/', asAlice);
+  assert.ok(all.body.data.length > 0);
+  assert.ok(all.body.data.every((/** @type {any} */ task) => task.synced_list === null), 'every task says null');
+  const lists = await call('GET', '/synced-lists', asAlice);
+  assert.equal(lists.status, 200);
+  assert.deepEqual(lists.body, { data: [] });
+});
+
+test('synced_list: two lists of the same name in two accounts stay apart, in the answer and in the filter (#3800)', async (t) => {
+  const home = seedDavAccount('Zuhause', { 'privat/': 'Privat', 'garten/': 'Garten' });
+  const work = seedDavAccount('Arbeit', { 'privat/': 'Privat' });
+  t.after(() => dropDav(home, work));
+  const a = seedSyncedTask('L-Zuhause', home.account, `${home.root}privat/1.ics`);
+  const b = seedSyncedTask('L-Arbeit', work.account, `${work.root}privat/1.ics`);
+  const c = seedSyncedTask('L-Garten', home.account, `${home.root}garten/1.ics`);
+
+  const all = await call('GET', '/', asAlice);
+  assert.deepEqual(listOf(all, a), { id: home.ids['privat/'], name: 'Privat', account_name: 'Zuhause' });
+  assert.deepEqual(listOf(all, b), { id: work.ids['privat/'], name: 'Privat', account_name: 'Arbeit' });
+  assert.deepEqual(listOf(all, c), { id: home.ids['garten/'], name: 'Garten', account_name: null },
+    'the account is named only where the name alone does not tell the lists apart');
+  assert.deepEqual((await call('GET', `/${a}`)).body.data.synced_list, listOf(all, a), 'the single task says the same');
+  assert.deepEqual((await call('GET', '/synced-lists')).body.data, [
+    { id: home.ids['garten/'], name: 'Garten', account_name: null },
+    { id: work.ids['privat/'], name: 'Privat', account_name: 'Arbeit' },
+    { id: home.ids['privat/'], name: 'Privat', account_name: 'Zuhause' },
+  ]);
+
+  assert.deepEqual(titlesOf(await call('GET', `/?synced_list=${home.ids['privat/']}`)), ['L-Zuhause']);
+  assert.deepEqual(titlesOf(await call('GET', `/?synced_list=${work.ids['privat/']}&synced_list=${home.ids['garten/']}`)),
+    ['L-Arbeit', 'L-Garten'], 'several lists are OR-ed');
+  assert.deepEqual(titlesOf(await call('GET', `/?synced_list=${work.ids['privat/']}&priority=urgent`)), [], 'and narrow with the other filters');
+
+  db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(c);
+  const stats = await call('GET', `/stats?synced_list=${home.ids['privat/']}&synced_list=${home.ids['garten/']}`);
+  assert.deepEqual(stats.body.data.counts, { open: 1, in_progress: 0, done: 1 }, 'the statistics count what the list shows');
+});
+
+test('synced_list: the name of a list stays with those who see a task from it (#3800)', async (t) => {
+  const dav = seedDavAccount('Zuhause', { 'geschenk/': 'Geschenk Mia', 'offen/': 'Haushalt' });
+  t.after(() => dropDav(dav));
+  const gift = seedSyncedTask('L-Geheim', dav.account, `${dav.root}geschenk/1.ics`, { visibility: 'private' });
+  const open = seedSyncedTask('L-Offen', dav.account, `${dav.root}offen/1.ics`);
+  const shared = [{ id: dav.ids['offen/'], name: 'Haushalt', account_name: null }];
+
+  assert.equal((await call('GET', '/synced-lists', asAlice)).body.data.length, 2, 'the author sees both');
+  for (const [who, reader] of Object.entries({ 'another member': asBob, 'a wall display': asWall })) {
+    const lists = await call('GET', '/synced-lists', reader);
+    assert.deepEqual(lists.body.data, shared, `${who}: only the list of the visible task`);
+    const all = await call('GET', '/');
+    assert.equal(all.body.data.some((/** @type {any} */ task) => task.id === gift), false);
+    assert.equal(listOf(all, open).name, 'Haushalt');
+    assert.doesNotMatch(JSON.stringify(all.body), /Geschenk/);
+    const hidden = await call('GET', `/?synced_list=${dav.ids['geschenk/']}`);
+    const unknown = await call('GET', '/?synced_list=999999');
+    assert.deepEqual([hidden.status, hidden.body], [unknown.status, unknown.body], `${who}: a hidden list answers like one that does not exist`);
+    assert.deepEqual(hidden.body, { data: [] });
+  }
+});
+
+test('synced_list: a wall display does not name the list of a task only its assignees see (#3800)', async (t) => {
+  const dav = seedDavAccount('Zuhause', { 'team/': 'Nur wir zwei' });
+  t.after(() => dropDav(dav));
+  const id = seedSyncedTask('L-Zugewiesen', dav.account, `${dav.root}team/1.ics`, { visibility: 'assignees' });
+  db.prepare('INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)').run(id, BOB);
+  assert.deepEqual((await call('GET', '/synced-lists', asBob)).body.data.map((/** @type {any} */ list) => list.name), ['Nur wir zwei']);
+  assert.deepEqual((await call('GET', '/synced-lists', asWall)).body.data, [], 'even when the display account is the assignee');
+  assert.deepEqual((await call('GET', `/?synced_list=${dav.ids['team/']}`)).body.data, []);
+});
+
+test('synced_list: a hidden list of the same name does not show through the account name (#3800)', async (t) => {
+  const home = seedDavAccount('Zuhause', { 'privat/': 'Privat' });
+  const work = seedDavAccount('Arbeit', { 'privat/': 'Privat' });
+  t.after(() => dropDav(home, work));
+  const seen = seedSyncedTask('L-Offen', home.account, `${home.root}privat/1.ics`);
+  seedSyncedTask('L-Geheim', work.account, `${work.root}privat/1.ics`, { visibility: 'private' });
+  assert.equal(listOf(await call('GET', '/', asBob), seen).account_name, null, 'naming the account would say there is a second one');
+  assert.equal(listOf(await call('GET', '/', asAlice), seen).account_name, 'Zuhause');
+});
+
+test('synced_list: the address may be written differently, a renamed or removed list follows the selection (#3800)', async (t) => {
+  const dav = seedDavAccount('Zuhause', { 'user@home/liste': 'Alt' });
+  t.after(() => dropDav(dav));
+  const id = seedSyncedTask('L-Adresse', dav.account, `${dav.root}user%40home/liste/1.ics`);
+  const local = seedSyncedTask('L-Unterwegs', dav.account, null);
+  const other = seedSyncedTask('L-Fremd', dav.account, `${dav.root}andere/1.ics`);
+  const selection = dav.ids['user@home/liste'];
+
+  const first = await call('GET', '/', asAlice);
+  assert.equal(listOf(first, id)?.name, 'Alt', '%40 and @, with and without the closing slash');
+  assert.equal(listOf(first, local), null, 'without an address there is no list yet');
+  assert.equal(listOf(first, other), null, 'a list the household does not know has no name');
+  assert.deepEqual(titlesOf(await call('GET', `/?synced_list=${selection}`)), ['L-Adresse']);
+
+  db.prepare("UPDATE caldav_reminder_selection SET list_name = 'Neu', enabled = 0 WHERE id = ?").run(selection);
+  assert.equal(listOf(await call('GET', '/'), id)?.name, 'Neu', 'renamed, and still named once switched off');
+  db.prepare('DELETE FROM caldav_reminder_selection WHERE id = ?').run(selection);
+  assert.equal(listOf(await call('GET', '/'), id), null);
+  assert.deepEqual((await call('GET', '/synced-lists')).body.data, []);
+});
+
+test('synced_list: no address and no account id in the new fields (#3800)', async (t) => {
+  const dav = seedDavAccount('Zuhause', { 'offen/': 'Haushalt' });
+  t.after(() => dropDav(dav));
+  const id = seedSyncedTask('L-Offen', dav.account, `${dav.root}offen/1.ics`);
+  const one = (await call('GET', `/${id}`, asBob)).body.data.synced_list;
+  const [entry] = (await call('GET', '/synced-lists')).body.data;
+  for (const answer of [one, entry]) {
+    assert.deepEqual(Object.keys(answer).sort(), ['account_name', 'id', 'name']);
+    assert.doesNotMatch(JSON.stringify(answer), /dav/);
   }
 });

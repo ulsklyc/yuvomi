@@ -33,6 +33,13 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => unknown
  */
 const ANONYMOUS_SESSION_MAX_AGE_MS = 60 * 60_000;
 
+/**
+ * How far a signed-in session's stored expiry may lag before `touch` writes it
+ * again. `touch` runs on every request, the static files included, and each
+ * write is a commit on the SD card.
+ */
+const TOUCH_GRANULARITY_MS = 60_000;
+
 function expiryOf(sess: StoredSession) {
   const ttl = sess.cookie?.maxAge ?? SESSION_MAX_AGE_MS;
   return Date.now() + (sess.userId ? ttl : Math.min(ttl, ANONYMOUS_SESSION_MAX_AGE_MS));
@@ -148,18 +155,20 @@ export class BetterSQLiteStore extends session.Store {
   }
 
   // Laeuft bei JEDEM Request mit Sitzung, auch bei statischen Dateien: der
-  // Eintrag gleitet also mindestens so weit wie das Cookie, das `requireAuth`
-  // nur alle zwoelf Stunden nachdatiert (#1356). Der Store endet damit nie vor
-  // dem Cookie, hoechstens eine Drosselfrist danach - ein gueltiges Cookie
-  // fuehrt nie ins Leere.
+  // Eintrag gleitet also, auf eine Minute genau, mindestens so weit wie das
+  // Cookie, das `requireAuth` nur alle zwoelf Stunden nachdatiert (#1356). Der
+  // Store endet hoechstens eine Drosselfrist nach dem Cookie und hoechstens eine
+  // Minute davor: dann, wenn ein Cookie neu ausgestellt wird, ohne dass die
+  // Zeile mitschreibt (Uebernahme von oikos.sid, Laufzeit des Handlers).
   touch(sid: string, sess: StoredSession, callback: StoreCallback) {
     // Waehrend eines Restores: die Sitzung bleibt einfach so lange gueltig,
     // wie sie war (#1431) - statt jeden Seitenaufruf mit 500 zu beenden.
     if (db.isRestoreRunning()) return callback(null);
     try {
+      const expiresAt = expiryOf(sess);
       db.get()
-        .prepare('UPDATE sessions SET expired_at = ? WHERE sid = ?')
-        .run(expiryOf(sess), sid);
+        .prepare('UPDATE sessions SET expired_at = ? WHERE sid = ? AND abs(expired_at - ?) >= ?')
+        .run(expiresAt, sid, expiresAt, sess.userId ? TOUCH_GRANULARITY_MS : 0);
       callback(null);
     } catch (err) {
       callback(err);

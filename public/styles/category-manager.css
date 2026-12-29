@@ -9,7 +9,7 @@
    geoeffnet wird.
    -------------------------------------------------------- */
 
-@layer legacy {
+@layer components {
 
 .cat-list {
   list-style: none;
@@ -48,13 +48,13 @@
 }
 
 /* ── DIE MARKE EINER KATEGORIE ──
+ *
  * Sie ist die VORSCHAU, nicht nur ein Knopf: Ton und Glyph stehen hier genau
  * so, wie die Kategorie danach in der Liste erscheint. Ohne kuratierten Ton
  * bleibt sie neutral - auch das ist die Vorschau (Vollton-Regel, DESIGN.md).
  * Die Fuellung kommt aus `.vivid-mark` (layout.css), sobald ein Ton gesetzt
- * ist; deshalb steht der neutrale Grund hier hinter `:not(.vivid-mark)` -
- * layout.css laedt frueher, und bei gleicher Spezifitaet gewinnt sonst diese
- * Datei. */
+ * ist; deshalb steht der neutrale Grund hinter `:not(.vivid-mark)` - layout.css
+ * laedt vor dieser Datei, und bei gleicher Spezifitaet gewinnt sonst diese. */
 .cat-row__mark {
   display: grid;
   place-items: center;
@@ -75,6 +75,45 @@
 .cat-row__mark .icon-md {
   width: var(--icon-sm);
   height: var(--icon-sm);
+}
+
+/* The icon of a row as its button (#1991): `.row-action` gives size and states.
+ * The busy one stays focusable while its save runs. */
+.cat-row__icon-button {
+  color: var(--color-text-secondary);
+}
+
+/* A quiet disc, the neutral look of `.cat-row__mark`: it reads as a button. */
+.cat-row__icon-button > [data-icon-slot] {
+  width: var(--target-sm);
+  height: var(--target-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+}
+
+[aria-busy='true'] > [data-icon-slot] {
+  opacity: 0.4;
+}
+
+[data-icon-slot] {
+  display: grid;
+  place-items: center;
+}
+
+/* The colour mark that also opens the icon choice: a target of its own size
+ * around the small disc. */
+.cat-row__mark--wide {
+  position: relative;
+}
+
+.cat-row__mark--wide::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--space-6) - var(--target-base)) / 2);
+}
+
+.cat-row__icon-choose {
+  margin-top: var(--space-2);
 }
 
 /* Der Streifen bricht als eigene Zeile um - `.cat-row` ist eine Flex-Zeile mit
@@ -312,4 +351,4 @@
   .cat-add-form__scope .form-input,
   .cat-add-form--unified > .btn { width: 100%; }
 }
-} /* @layer legacy */
+} /* @layer components */

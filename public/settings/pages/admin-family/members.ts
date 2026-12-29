@@ -1,13 +1,14 @@
 /**
  * Module: family sheet, list of members
  * Purpose: one row per account and what its menu does: edit, reset the layout, remove.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/member-layout-reset.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/member-layout-reset.ts,
  *          /utils/lit-draw.ts, /utils/row-action.ts, ./member-dialogs.ts, ./order.ts.
  */
 import { html, nothing } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
@@ -33,20 +34,29 @@ export function memberRow(u: FamilyMember, currentUserId: number | undefined, { 
   orderable?: boolean; aligned?: boolean; onEdit?: () => void;
 } = {}) {
   // A former account (#1381) keeps its row: entries go on naming the person. It cannot be edited
-  // any more, but removed, which deletes it once nothing shared points to it.
+  // while deactivated, but reactivated as a member (#3782) or removed (deleted once nothing shared points to it).
   const former = Boolean(u.deactivated_at);
   const self = u.id === currentUserId;
   const menu = rowMenuHtml({
     id: `settings-member-menu-${u.id}`,
     label: t('common.moreActionsNamed', { name: u.display_name }),
     // Nobody removes the own account from the list of members (audit A2-25d).
-    items: [resetLayoutMenuItem(u), self ? null : {
-      action: 'remove-member',
-      icon: 'trash-2',
-      danger: true,
-      label: t('settings.removeMemberNamed', { name: u.display_name }),
-      attrs: { 'data-delete-user': u.id, 'data-name': u.display_name },
-    }],
+    items: [
+      resetLayoutMenuItem(u),
+      former && !self ? {
+        action: 'reactivate-member',
+        icon: 'rotate-ccw',
+        label: t('settings.reactivateMemberNamed', { name: u.display_name }),
+        attrs: { 'data-reactivate-user': u.id, 'data-name': u.display_name },
+      } : null,
+      self ? null : {
+        action: 'remove-member',
+        icon: 'trash-2',
+        danger: true,
+        label: t('settings.removeMemberNamed', { name: u.display_name }),
+        attrs: { 'data-delete-user': u.id, 'data-name': u.display_name },
+      },
+    ],
   });
   // The handle of the household order (#1644) is a button: it carries the arrow keys itself.
   const handle = orderable ? html`
@@ -94,12 +104,58 @@ export function renderMemberList(house: Household, focusId: number | null = null
     }))}`
     : listNotice(t('settings.familyEmpty')));
   installPopoverMenus(list);
+  list.querySelectorAll<HTMLElement>('[data-reactivate-user]').forEach((button) => {
+    button.addEventListener('click', () => reactivateMember(Number(button.dataset.reactivateUser), house));
+  });
   list.querySelectorAll<HTMLElement>('[data-delete-user]').forEach((button) => {
     button.addEventListener('click', () => removeMember(Number(button.dataset.deleteUser), house));
   });
   bindResetLayoutButtons(container, currentUser);
   wireOrder(house);
   if (focusId != null) list.querySelector<HTMLElement>(`[data-member-handle="${focusId}"]`)?.focus();
+}
+
+const reactivating = new Set<number>();
+
+/**
+ * Asks and reactivates a former account as a member (#3782). Ended access
+ * (sessions, tokens, feeds, recovery codes, notifications, reminders, outgoing
+ * care grants, paused pocket-money plans) is not restored automatically.
+ */
+async function reactivateMember(id: number, { container, users, renderMembers }: Household) {
+  if (reactivating.has(id)) return;
+  const user = users.find((u) => u.id === id);
+  const name = user?.display_name ?? '';
+  if (!await confirmModal(t('settings.reactivateMemberConfirm', { name }), {
+    confirmLabel: t('settings.reactivateMemberLabel'),
+    // Housekeeping staff never signs in: the sentence about signing in again would be untrue.
+    detail: user?.is_worker ? undefined : t('settings.reactivateMemberConfirmDetail', { name }),
+  })) return;
+  if (reactivating.has(id)) return;
+  reactivating.add(id);
+  try {
+    const res = await auth.reactivateUser(id);
+    if (!container.isConnected) return;
+    const idx = users.findIndex((u) => u.id === id);
+    if (idx !== -1 && res?.user) users[idx] = { ...users[idx], ...res.user };
+    else if (idx !== -1) users[idx] = { ...users[idx], role: 'member', deactivated_at: null };
+    showToast(t('settings.memberReactivatedToast', { name }), 'default');
+    renderMembers();
+    refocusAfterRender();
+  } catch (err) {
+    if (!container.isConnected) return;
+    showToast(errorSentence(err), 'danger');
+    const reason = (err as { data?: { reason?: string } } | null)?.data?.reason;
+    if (reason === 'account_already_active' || reason === 'members_member_not_found') {
+      const fresh = await auth.getUsers().catch(() => null);
+      if (container.isConnected && Array.isArray(fresh?.data)) {
+        users.splice(0, users.length, ...fresh.data);
+        renderMembers();
+      }
+    }
+  } finally {
+    reactivating.delete(id);
+  }
 }
 
 /**
@@ -119,7 +175,10 @@ async function removeMember(id: number, { users, renderMembers }: Household) {
     if (res?.outcome === 'deactivated') {
       // Role and time as the server has set them; the next read brings its own.
       if (idx !== -1) users[idx] = { ...users[idx], role: 'member', deactivated_at: new Date().toISOString() };
-      showToast(t('settings.memberDeactivatedToast', { name }), 'default');
+      // The tasks stay assigned: the message says how many are to be handed over (#3783).
+      const said = [t('settings.memberDeactivatedToast', { name })];
+      if (res.open_tasks) said.push(t('settings.memberDeactivatedOpenTasks', { number: res.open_tasks }));
+      showToast(said.join(' '), 'default');
     } else {
       if (idx !== -1) users.splice(idx, 1);
       showToast(t('settings.memberDeletedToast', { name }), 'default');

@@ -27,7 +27,9 @@ import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { captureModalContext, closeModal, confirmModal, openModal } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { fileDropzone, formRowTemplate, settingRowTemplate, settingSwitchRowTemplate, wireFileDropzone } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
@@ -296,7 +298,7 @@ function openIcsEditModal(container: HTMLElement, sub: CalendarSubscription, sub
       panel.querySelector('#ics-edit-cancel')?.addEventListener('click', () => closeModal());
       panel.querySelector('#ics-edit-form')?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
-        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const submitBtn = panel.querySelector('[type=submit]');
         const errEl = panel.querySelector('#ics-edit-error');

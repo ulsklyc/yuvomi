@@ -8,7 +8,7 @@ import { email } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, type Markup } from '/utils/lit-draw.ts';
 import { createInlineError, createRetryState, settingRowTemplate } from '/settings/components.ts';
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -28,6 +28,8 @@ const TEST_FAILURE_KEYS: Record<string, string> = {
   not_configured: 'email.testFailedNotConfigured',
   auth: 'email.testFailedAuth',
   connection: 'email.testFailedConnection',
+  greeting: 'email.testFailedNoGreeting',
+  stalled: 'email.testFailedStalled',
   tls: 'email.testFailedTls',
   rejected: 'email.testFailedRejected',
 };
@@ -251,7 +253,7 @@ export async function render(container: HTMLElement) {
       // Der Fall, nicht der Text von nodemailer ("Invalid login: 535 ..."):
       // er stand englisch auf einer deutschen Seite (Re-Critique 2026-10-17).
       if (res?.ok) showSuccess(t('email.testSuccess'));
-      else showError(t(testFailureKey(res?.reason)));
+      else showError(t(testFailureKey(res?.reason), { step: res?.step ?? '' }));
     } catch (error) {
       if (refusalAtField(error)) return;
       if ((error as EmailError | undefined)?.data?.reason === 'email_no_recipient') showNoRecipient();

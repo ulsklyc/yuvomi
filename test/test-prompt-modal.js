@@ -1,6 +1,6 @@
 /**
  * Tests: promptModal nimmt ein leeres Feld nicht als Antwort (#1607 Punkt 8)
- * Modul: /public/components/modal.js  (promptModal)
+ * Modul: /public/components/modal/  (promptModal)
  *
  * DIE GEMESSENE LAGE: "Neue Liste" im Einkauf, Namensfeld leer, Speichern. Der
  * Dialog loeste mit `null` auf - demselben Wert wie Abbrechen - und jeder
@@ -84,11 +84,14 @@ function makeNode(name) {
 const overlays = [];
 /** Die Knoten des zuletzt geoeffneten Prompts. */
 let parts = null;
+/** Das Markup des zuletzt geoeffneten Dialogs. */
+let drawn = '';
 
 function installDocument() {
   overlays.length = 0;
   const body = makeNode('body');
-  body.insertAdjacentHTML = () => {
+  body.insertAdjacentHTML = (/** @type {string} */ _where, /** @type {string} */ html) => {
+    drawn = html;
     const form = makeNode('#prompt-modal-form');
     const input = makeNode('#prompt-modal-input');
     input.id = 'prompt-modal-input';
@@ -106,6 +109,9 @@ function installDocument() {
       '#prompt-modal-form': form,
       '#prompt-modal-input': input,
       '#prompt-modal-cancel': cancel,
+      '#select-modal-form': form,
+      '#select-modal-input': input,
+      '#select-modal-cancel': cancel,
     }[selector] ?? null);
     const overlay = makeNode('.modal-overlay');
     overlay.id = 'shared-modal-overlay';
@@ -133,7 +139,7 @@ function installDocument() {
   globalThis.location = { href: 'http://localhost/' };
 }
 
-const { promptModal, closeModal, whenModalClosed } = await import('../public/components/modal.js');
+const { promptModal, selectModal, closeModal, whenModalClosed } = await import('../public/components/modal/index.ts');
 
 /** Oeffnet den Prompt und meldet, ob und womit das Versprechen aufgeloest hat. */
 function openPrompt(defaultValue = '') {
@@ -232,4 +238,27 @@ test('ein gefuellter Wert geht beim ersten Speichern durch', async () => {
   dialog.submit();
   assert.equal(await dialog.promise, 'Baumarkt');
   await whenModalClosed();
+});
+
+test('Frage und Auswahl tragen ein verbundenes Label, und kein Wert bricht aus seinem Markup aus', async () => {
+  const { parseHtml } = await import('./css-cascade.js');
+  const evil = '<img src=x onerror=1>"';
+  for (const [ask, id] of /** @type {const} */ ([
+    [() => promptModal(evil, evil), 'prompt-modal-input'],
+    [() => selectModal(evil, [{ value: evil, label: evil }]), 'select-modal-input'],
+  ])) {
+    installDocument();
+    const answer = ask();
+    const root = parseHtml(drawn);
+    const field = root.querySelector(`#${id}`);
+    assert.ok(field, `${id} steht`);
+    assert.equal(root.querySelector(`label[for="${id}"]`)?.textContent, evil, `${id}: das Label nennt die Frage`);
+    assert.equal(root.querySelector('#shared-modal-title')?.textContent, evil, 'der Titel auch');
+    assert.equal(root.querySelector('img'), null, 'nichts davon wurde Markup');
+    const option = root.querySelector('option');
+    assert.deepEqual(option ? [option.getAttribute('value'), option.textContent] : [field.getAttribute('value'), evil], [evil, evil]);
+    await closeModal({ force: true });
+    await answer;
+    await whenModalClosed();
+  }
 });

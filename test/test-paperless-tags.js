@@ -4,6 +4,7 @@ import express from '../server/utils/http-router.ts';
 import { resolveRequestModuleAccess } from '../server/authorize/index.ts';
 import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { openSchemaDb } from './helpers/schema-db.js';
+import { _setRemoteFetch } from '../server/utils/remote-fetch.js';
 import { PaperlessAdapter } from '../server/services/dms/paperless.js';
 
 process.env.DB_PATH = ':memory:';
@@ -56,7 +57,7 @@ async function call(/** @type {string} */ method, /** @type {string} */ path, /*
 const folderPath = () => `/folders/${folderId}/documents/99/tags`;
 const linkPath = () => `/documents/${linkId}/tags`;
 beforeEach(() => {
-  globalThis.fetch = realFetch;
+  _setRemoteFetch(null);
   identity = { id: owner, role: 'admin' };
   database.prepare('DELETE FROM family_documents').run();
   database.prepare('DELETE FROM paperless_view_folders').run();
@@ -77,7 +78,7 @@ beforeEach(() => {
   _setAdapterFactory(() => adapter);
 });
 after(async () => {
-  globalThis.fetch = realFetch; _setAdapterFactory(null);
+  _setRemoteFetch(null); _setAdapterFactory(null);
   await new Promise((resolve) => server.close(resolve)); _resetTestDatabase(); database.close();
 });
 
@@ -163,12 +164,12 @@ test('upstream permission and availability failures are sanitized; hidden tag ID
 test('adapter uses guarded paginated tag paths and PATCH changes tags alone', async () => {
   /** @type {any[]} */
 const calls = [];
-  globalThis.fetch = async (url, options) => {
+  _setRemoteFetch(async (url, options) => {
     calls.push({ url, options });
     const body = String(url).includes('/api/tags/?') ? { results: [{ id: 7, name: 'House', owner: 99 }], count: 101, next: 'https://evil.example' }
       : String(url).includes('/api/tags/7/') ? { id: 7, name: 'House', owner: 99 } : { tags: [7] };
     return new Response(JSON.stringify(body));
-  };
+  });
   const adapter = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/paperless', api_token: 'test' });
   assert.equal((await adapter.listTags({ page: 2 })).has_more, true);
   assert.deepEqual(await adapter.getTags([7]), [{ id: 7, name: 'House' }]);
@@ -210,12 +211,12 @@ test('selected folder members can read tags, other readers cannot, and revocatio
 
 test('batched tag lookup ignores unassigned names and skips empty assignments', async () => {
   let calls = 0;
-  globalThis.fetch = async (url) => {
+  _setRemoteFetch(async (url) => {
     calls++;
     if (String(url).includes('/api/tags/150/')) return new Response('{}', { status: 403 });
     assert.equal(new URL(String(url)).searchParams.get('id__in'), '7,150');
     return new Response(JSON.stringify({ results: [{ id: 7, name: 'House' }, { id: 900, name: 'Secret' }], count: 2, next: null }));
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/batch', api_token: 'test' });
   assert.deepEqual(await source.getTags([]), []);
   assert.equal(calls, 0);
@@ -241,12 +242,12 @@ const logs = [];
 test('assigned tag names are resolved beyond the first Paperless page without following next URLs', async () => {
   /** @type {any[]} */
 const calls = [];
-  globalThis.fetch = async (url) => {
+  _setRemoteFetch(async (url) => {
     const parsed = new URL(String(url)); calls.push(parsed);
     return new Response(JSON.stringify(parsed.searchParams.get('page') === '2'
       ? { count: 2, next: null, results: [{ id: 150, name: 'Off-page name' }] }
       : { count: 2, next: 'https://invalid.example/token', results: [{ id: 7, name: 'Unassigned' }] }));
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/paged-tags', api_token: 'test' });
   assert.deepEqual(await source.getTags([150]), [{ id: 150, name: 'Off-page name' }]);
   assert.equal(calls.length, 2);
@@ -257,11 +258,11 @@ const calls = [];
 test('missing batch names fall back to the assigned tag detail using the same token', async () => {
   /** @type {any[]} */
 const calls = [];
-  globalThis.fetch = async (url, options) => {
+  _setRemoteFetch(async (url, options) => {
     calls.push({ url, token: new Headers(options?.headers).get('Authorization') });
     if (String(url).includes('/api/tags/150/')) return new Response(JSON.stringify({ id: 150, name: 'Insurance' }));
     return new Response(JSON.stringify({ count: 0, next: null, results: [] }));
-  };
+  });
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/detail-tags', api_token: 'personal' });
   assert.deepEqual(await source.getTags([150]), [{ id: 150, name: 'Insurance' }]);
   assert.equal(calls.length, 2);
@@ -269,10 +270,10 @@ const calls = [];
 });
 
 test('tag catalogues accept unpaginated responses and include nested named tags once', async () => {
-  globalThis.fetch = async () => new Response(JSON.stringify([
+  _setRemoteFetch(async () => new Response(JSON.stringify([
     { id: 7, name: 'House', children: [{ id: 150, name: 'Insurance' }] },
     { id: 150, name: 'Insurance' },
-  ]));
+  ])));
   const source = new PaperlessAdapter({ base_url: 'http://127.0.0.1:1234/nested-tags', api_token: 'test' });
   const result = await source.listTags();
   assert.deepEqual(result.results, [{ id: 7, name: 'House' }, { id: 150, name: 'Insurance' }]);

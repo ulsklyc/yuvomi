@@ -31,7 +31,7 @@
 
   var KEY = 'yuvomi-night-hours';
   // Gleicher Schluessel wie STORAGE_KEY in utils/timezone.js; der Guard in
-  // test-frontend-audit.js haelt die beiden zusammen.
+  // test-screensaver-device.js haelt die beiden zusammen.
   var ZONE_KEY = 'yuvomi-timezone';
   // Unveraendert seit dem ersten Wand-Modus: 22:00 bis 06:00.
   var DEFAULT_FROM = 22;

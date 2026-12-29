@@ -151,6 +151,15 @@
                 </a>
               </li>
               <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
                 <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
                   <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
                     <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
@@ -175,6 +184,15 @@
                     </i>
                   </span>
                   Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
                 </a>
               </li>
               <li>
@@ -714,9 +732,6 @@
                       <a class="btn btn--secondary" href="webcal://golden.host/feed/calendar/0123456789abcdef0123456789abcdef0123456789abcdef.ics">
                         In Kalender-App abonnieren
                       </a>
-                      <button class="btn btn--secondary" data-feed-regen type="button">
-                        Neuen Link erzeugen
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -726,7 +741,7 @@
                       Zugewiesene Personen im Titel anzeigen
                     </span>
                     <span class="toggle">
-                      <input aria-describedby="feed-show-assignees-hint" id="feed-show-assignees" role="switch" type="checkbox">
+                      <input aria-describedby="feed-show-assignees-hint" disabled id="feed-show-assignees" role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>
@@ -741,7 +756,7 @@
                       Geburtstage einschließen
                     </span>
                     <span class="toggle">
-                      <input :checked aria-describedby="feed-include-birthdays-hint" id="feed-include-birthdays" role="switch" type="checkbox">
+                      <input :checked aria-describedby="feed-include-birthdays-hint" disabled id="feed-include-birthdays" role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>
@@ -760,7 +775,7 @@
                       Geburtstagskalender exportieren
                     </span>
                     <span class="toggle">
-                      <input aria-describedby="birthdays-feed-description" data-feed-switch="birthdays" role="switch" type="checkbox">
+                      <input aria-describedby="birthdays-feed-description" data-feed-switch="birthdays" disabled role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>

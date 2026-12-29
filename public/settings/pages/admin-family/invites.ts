@@ -1,15 +1,19 @@
 /**
  * Module: family sheet, invitations
  * Purpose: the open invitations, inviting with its link and starting rights (#869), withdrawing.
- * Dependencies: lit-html, /api.js, /components/modal.js, /components/modal/dirty.ts, /settings/components.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /components/modal/dirty.ts, /settings/components.ts,
  *          /utils/lit-draw.ts, /utils/row-action.ts, ./common.ts.
  */
 import { html } from 'lit-html';
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import {
-  confirmModal, constraintErrors, openModal, refocusAfterRender, reportFieldErrors, type DialogHandle,
-} from '/components/modal.js';
+  confirmModal,
+  openModal,
+  type DialogHandle,
+} from '/components/modal/index.ts';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { refreshDirtySnapshot } from '/components/modal/dirty.ts';
 import { createRetryState, formRowTemplate } from '/settings/components.ts';
 import { dateText } from '/utils/date-format.ts';

@@ -7,7 +7,9 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
-import { openModal, closeModal, captureModalContext, btnLoading, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { btnLoading } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -67,9 +69,10 @@ export function openUrlSourceWizard() {
       panel.querySelector('#wurl-save')!.addEventListener('click', async () => {
         errorEl.hidden = true;
         const name = panel.querySelector<HTMLInputElement>('#wurl-name')!.value.trim() || t('waste.importDefaultSourceName');
-        const url = panel.querySelector<HTMLInputElement>('#wurl-url')!.value.trim();
+        const urlField = panel.querySelector<HTMLInputElement>('#wurl-url')!;
+        const url = urlField.value.trim();
         const refreshIntervalMinutes = Number(panel.querySelector<HTMLInputElement>('#wurl-interval')!.value);
-        if (!url) { showError(t('waste.importNoFileError')); return; }
+        if (!url) { showError(t('waste.errorSourceUrlInvalid')); urlField.focus(); return; }
 
         const btn = panel.querySelector<HTMLButtonElement>('#wurl-save')!;
         const stopLoading = btnLoading(btn);

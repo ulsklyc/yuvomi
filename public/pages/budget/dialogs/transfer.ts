@@ -3,7 +3,9 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
@@ -71,10 +73,11 @@ interface TransferDialogOptions {
   onError: (err: unknown, panel?: HTMLElement | null) => void;
 }
 
-export function transferFields({ transfer = null, accounts, categories, month, currency, budgetMode }: {
+export function transferFields({ transfer = null, accounts, categories, subcategories = {}, month, currency, budgetMode }: {
   transfer?: TransferRecord | null;
   accounts: BudgetAccount[];
   categories: CategoryOption[];
+  subcategories?: Record<string, SubcategoryOption[]>;
   month: string;
   currency: string;
   budgetMode: string;
@@ -86,6 +89,8 @@ export function transferFields({ transfer = null, accounts, categories, month, c
     html`<option value="${a.id}" ?selected=${a.id === selected} ?disabled=${Boolean(a.archived) && a.id !== selected}>${a.name}</option>`)}`;
   const field = (id: string, label: string, control: Markup) => html`<div class="form-group"><label class="form-label" for="${id}">${t(label)}${foreign(REQUIRED_MARK)}</label>${control}</div>`;
   const cat = transfer?.category ?? (categories.some(c => c.key === 'financial_other') ? 'financial_other' : categories[0]?.key ?? '');
+  // Pflicht, solange es etwas zu waehlen gibt; syncSubcategory haelt Feld und Stern beim Wechsel zusammen.
+  const chooseSub = (subcategories[cat] ?? []).length > 1;
   const categoryOptions = html`<option value="" disabled ?selected=${!cat}>${t('budget.categoryPlaceholder')}</option>${categories.map(c => html`<option value="${c.key}" ?selected=${c.key === cat}>${budgetCategoryLabel(c.key, c.name, t)}</option>`)}`;
   const recurring = Boolean(transfer?.is_recurring || transfer?.recurrence_parent_id);
   const schedule = transfer?.series ?? transfer;
@@ -113,12 +118,13 @@ export function transferFields({ transfer = null, accounts, categories, month, c
       ${field('bt-to', 'budget.transferToAccount', html`<select class="form-input" id="bt-to" required>${options(transfer?.to_account_id, 'budget.transferToAccount')}</select>`)}
     </div>
     <div class="form-group"><label class="form-label" for="bt-title">${t('budget.titleLabel')}</label><input class="form-input" id="bt-title" ${fieldDefault(transfer?.title ?? '')} placeholder="${transferTitle(fromName, toName)}"></div>
-    ${field('bt-date', 'budget.dateLabel', html`<yuvomi-datepicker id="bt-date" type="date" value="${date}"></yuvomi-datepicker>`)}
-    ${recurring ? field('bt-scope', 'budget.recurringSeriesScope', html`<select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select>`) : nothing}
+    ${field('bt-date', 'budget.dateLabel', html`<yuvomi-datepicker id="bt-date" type="date" value="${date}" required></yuvomi-datepicker>`)}
+    ${recurring ? html`<div class="form-group"><label class="form-label" for="bt-scope">${t('budget.recurringSeriesScope')}</label><select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select></div>` : nothing}
     ${advancedSectionMarkup(html`
-    ${field('bt-category', 'budget.categoryLabel', html`<select class="form-input" id="bt-category">${categoryOptions}</select>`)}
-    <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}</label><select class="form-input" id="bt-subcategory"></select></div>
-    ${budgetMode === 'personal' ? field('bt-visibility', 'budget.visibilityLabel', html`<select class="form-input" id="bt-visibility">${['private', 'shared', 'shared_amount'].map(v => html`<option value="${v}" ?selected=${v === (transfer?.visibility ?? 'private')}>${t(`budget.visibility_${v}`)}</option>`)}</select>`) : nothing}
+    ${field('bt-category', 'budget.categoryLabel', html`<select class="form-input" id="bt-category" required>${categoryOptions}</select>`)}
+    <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}<span class="required-marker" aria-hidden="true" ?hidden=${!chooseSub}> *</span></label><select class="form-input" id="bt-subcategory" ?required=${chooseSub}></select></div>
+    ${/* No mark, like at the scope above: the choice always has a value. */ nothing}
+    ${budgetMode === 'personal' ? html`<div class="form-group"><label class="form-label" for="bt-visibility">${t('budget.visibilityLabel')}</label><select class="form-input" id="bt-visibility">${['private', 'shared', 'shared_amount'].map(v => html`<option value="${v}" ?selected=${v === (transfer?.visibility ?? 'private')}>${t(`budget.visibility_${v}`)}</option>`)}</select></div>` : nothing}
     ${/* Wie im Buchungsdialog (#2534): eigene Zeile vor "Wiederkehrend", hinter "Weitere Angaben". */ nothing}
     <div class="form-group">${foreign(budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) }))}</div>
     <div class="form-group">${foreign(budgetToggleHtml('bt-recurring', 'budget.recurringLabel', { checked: recurring, disabled: Boolean(transfer) }))}</div>
@@ -168,6 +174,8 @@ export function wireTransferForm(panel: HTMLElement, { transfer = null, accounts
     select.value = value;
     select.required = subs.length > 1;
     panel.querySelector<HTMLElement>('#bt-subcategory-group')!.hidden = subs.length === 0;
+    const mark = panel.querySelector<HTMLElement>('#bt-subcategory-group .required-marker');
+    if (mark) mark.hidden = !select.required;
   };
   panel.querySelector('#bt-category')!.addEventListener('change', () => syncSubcategory());
   syncSubcategory(transfer?.subcategory ?? 'saving');
@@ -229,6 +237,7 @@ export function wireTransferForm(panel: HTMLElement, { transfer = null, accounts
     if (reportFieldErrors([
       !body.category && [panel.querySelector('#bt-category'), t('budget.categoryRequired')],
       panel.querySelector<HTMLSelectElement>('#bt-subcategory')!.required && !body.subcategory && [panel.querySelector<HTMLSelectElement>('#bt-subcategory'), t('budget.subcategoryRequired')],
+      !body.date && [panel.querySelector('#bt-date'), t('budget.dateRequired')],
       amountFieldError(panel.querySelector<HTMLInputElement>('#bt-amount'), sourceCurrency, { required: true, original }),
       (!body.from_account_id || !body.to_account_id || body.from_account_id === body.to_account_id)
         && [panel.querySelector('#bt-to'), t('budget.transferChooseAccounts')],

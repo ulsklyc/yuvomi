@@ -110,6 +110,8 @@ interface PantryParkedNotice {
    * notice: a tab that still runs older code tells it like any other.
    */
   fell?: true;
+  /** No answer came at all: the request may still reach the server (#3812). */
+  late?: true;
   at: number;
   user: number;
   page: string;
@@ -217,16 +219,24 @@ export function parkedStep(key: PantryStepKey): PantryParkedStep | undefined {
  * fell before it landed is decided by the stock it finds. Read from the stock
  * it leaves, the same amount would pass for theirs (#3722). Landed: the entry
  * goes. Not: it keeps no amount to compare later, and is told.
+ *
+ * With `mayLandLate`, a step no answer came for keeps its amount once more
+ * (#3812): its request may still be on its way.
+ * @returns whether one is left that may still land
  */
-export function decideFallen(batch: number, landed: (entry: PantryParkedNotice) => boolean): void {
+export function decideFallen(batch: number, landed: (entry: PantryParkedNotice) => boolean, mayLandLate = false): boolean {
   const list = readAll();
   const mine = (e: PantryParkedStep) => e.batch === batch && e.page === PAGE_INSTANCE && hasFallen(e);
-  if (!list.some(mine)) return;
+  if (!list.some(mine)) return false;
+  let open = false;
   writeAll(list.filter((e) => !(mine(e) && landed(e as PantryParkedNotice))).map((e) => {
     if (!mine(e)) return e;
-    const { sent: _sent, sentVersion: _version, ...rest } = e as PantryParkedNotice;
-    return rest;
+    const { sent, sentVersion: _version, late, ...rest } = e as PantryParkedNotice;
+    if (!mayLandLate || !late || sent == null) return rest;
+    open = true;
+    return e;
   }));
+  return open;
 }
 
 /** Whether a step of this page fell without the user hearing it yet. */

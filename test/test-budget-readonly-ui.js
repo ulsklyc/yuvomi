@@ -223,6 +223,8 @@ test('Leere Buchungsliste mit `budget: read`: nur der Titel, kein CTA und keine 
   withAccess({ budget: 'write' }, () => {
     const html = budget.renderEntries();
     assert.match(html, /id="empty-cta-budget"/);
+    // Kein Waehrungszeichen: der Haushalt rechnet nicht immer in Dollar (#1689).
+    assert.match(html, /data-lucide="wallet"/);
     // Seit der Critique 2026-09-25 auch mit Schreibrecht EIN Satz und der
     // Knopf - die Anleitung „ueber den + Button" ist ganz entfallen.
     assert.doesNotMatch(html, /budget\.emptyDescription|emptyHint\.budget/);
@@ -420,10 +422,11 @@ test('Planzeile mit `budget: read`: aus dem Knopf wird ein Kasten, Soll und Ist 
       const html = plans.renderRows([plan]);
       assert.match(html, /<button type="button" class="budget-plan-row /);
       assert.match(html, /budget\.planEditAction/);
+      assert.match(html, /<i data-lucide="pencil"[^>]*aria-hidden="true"/, 'the row shows that it opens (#1505)');
     });
     withAccess({ budget: 'read' }, () => {
       const html = plans.renderRows([plan]);
-      assert.doesNotMatch(html, /<button/);
+      assert.doesNotMatch(html, /<button|pencil/);
       assert.doesNotMatch(html, /budget\.planEditAction/);
       assert.match(html, /<div class="budget-plan-row budget-plan-row--tone-under budget-plan-row--static"/);
       assert.match(html, /Kat:food/);
@@ -1105,7 +1108,7 @@ const ausgabe = {
 test('Ausgabe: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlung', () => {
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
     budgetCategories: [{ key: 'essen_x', name: 'Essen' }, { key: 'urlaub_x', name: 'Urlaub' }],
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
   });
@@ -1155,7 +1158,7 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
+    activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
     groupMembers: [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Emma' }],
   });
   try {
@@ -1259,7 +1262,7 @@ test('das Paar dazu: mit Schreibrecht oeffnen dieselben drei Einstiege den Edito
   const vorherBudget = budget.state.month;
   const vorherSplit = { ...split.state };
   budget.state.month = '2026-06';
-  Object.assign(split.state, { activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR'] } });
+  Object.assign(split.state, { activeGroupId: 2, activityGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR'] } });
   try {
     for (const [wer, oeffnen] of [
       ['Buchung', () => budget.openBudgetModal({ mode: 'edit', entry: buchung({ attachments: [] }) })],
@@ -1398,7 +1401,7 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
     { source: 'user', user_id: 3, display_name: 'Emma', in_group: true, group_role: 'guest' },
   ];
   Object.assign(split.state, {
-    activeGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
+    activeGroupId: 2, activityGroupId: 2, groups: [gruppe()], groupMembers: mitglieder, user: null,
     meta: { currencies: ['EUR', 'USD'], group_types: ['trip', 'household'], default_currency: 'EUR' },
   });
   globalThis.__apiStub = { get: async () => ({ data: kandidaten }) };
@@ -1575,14 +1578,16 @@ test('Abo: saving sends the reminder switch for both new and existing subscripti
         const nodes = new Map();
         const panel = { querySelector(selector) {
           if (!nodes.has(selector)) nodes.set(selector, { value: values[selector] ?? '', files: [],
-            checked: selector === '#subscription-reminder-enabled' ? checked : true });
+            // Automatic renewal is off: with this past date it would ask first (#1233),
+            // and nobody answers here. test:subscriptions-errors holds that question.
+            checked: selector === '#subscription-reminder-enabled' ? checked : selector !== '#subscription-auto-renew' });
           return nodes.get(selector);
         } };
         await abos.saveSubscription(panel, existing);
         assert.ok(request, 'the dialog must send a save request');
         assert.equal(request.url, existing ? '/budget/subscriptions/42' : '/budget/subscriptions');
         assert.equal(request.body.reminder_enabled, checked);
-        assert.equal(request.body.reminder_days, 3);
+        assert.partialDeepStrictEqual(request.body, { reminder_days: 3, auto_renew: false });
       }
     }
   } finally {
@@ -1611,7 +1616,7 @@ test('R20: genau auf Plan ist kein "knapp" - kurz davor schon, darueber rot', ()
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: Setzen und Loeschen eines Plans reichen den
 // Kontext von VOR der Anfrage hinein. Gefahren wird je Weg der echte
 // Klick-Handler an einem Attrappen-Panel; die Anfrage wechselt den Kontext.

@@ -10,14 +10,44 @@ import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { t } from '/i18n.js';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
 
+/** The way back is built from the remembered preferences. After a save they have to be
+ * the arrangement that was just stored, or leaving and returning within a minute draws
+ * the one from before the save (#3701). */
+function keepRememberedArrangement(ses: OverviewSession): void {
+  const phone = ses.savedPhoneWidgetConfig;
+  // weatherPrefs carries the whole preferences answer, not only the weather fields.
+  ses.weatherPrefs = {
+    ...(ses.weatherPrefs ?? {}),
+    dashboard_widgets: ses.savedWidgetConfig.map((w) => ({ ...w })),
+    dashboard_today_glance: ses.savedGlanceVisible,
+    dashboard_follows_default: ses.followsDefault,
+    dashboard_widgets_phone: phone ? phone.map(({ id, visible, order }) => ({ id, visible, order })) : null,
+    dashboard_follows_phone_default: ses.followsPhoneDefault,
+  } as OverviewSession['weatherPrefs'];
+  ses.rememberOverview();
+}
+
+/** The waste types are chosen on the page, not in the request, so `dashboardQuery()` does not name them. */
+const wasteChoice = (config: WidgetConfig[]) => JSON.stringify(config.find((w) => w.id === 'waste')?.options ?? null);
+
+/** Loads what the tiles of the arrangement need, on desktop and phone. Waste rows picked for another choice go first. */
+async function loadSlices(ses: OverviewSession, previousWaste: string): Promise<void> {
+  if (wasteChoice(ses.widgetConfig) !== previousWaste) ses.data.waste = undefined;
+  const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
+  if (shown.has('cycle')) await ses.ensureCycleSlice();
+  if (shown.has('schedule')) await ses.ensureScheduleSlice();
+  if (shown.has('waste')) await ses.ensureWasteSlice();
+}
+
 /** Reads the arrangement a page could not read, and loads what it needs. False: nothing was read. */
 async function readArrangement(ses: OverviewSession): Promise<boolean> {
   const previousQuery = dashboardQuery(ses.widgetConfig);
+  const previousWaste = wasteChoice(ses.widgetConfig);
   let prefs;
   try {
     const res = await api.get('/preferences');
@@ -30,10 +60,7 @@ async function readArrangement(ses: OverviewSession): Promise<boolean> {
   }
   ses.takeArrangement(prefs);
   ses.weatherPrefs = prefs;
-  const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
-  if (shown.has('cycle')) await ses.ensureCycleSlice();
-  if (shown.has('schedule')) await ses.ensureScheduleSlice();
-  if (shown.has('waste')) await ses.ensureWasteSlice();
+  await loadSlices(ses, previousWaste);
   await ses.reloadIfQueryChanged(previousQuery);
   // Erst jetzt: ein Druck waehrend des Nachladens ginge sonst sofort ins Anpassen,
   // das auf dem Telefon `widgetConfig` austauscht - und die Abfrage damit.
@@ -60,6 +87,17 @@ export function installConfig(ses: OverviewSession): void {
     return reading;
   };
 
+  // A stored head band means the account no longer follows the household default,
+  // so the phone sends it only when it was changed (#3854).
+  async function savePhoneArrangement(phone: Array<Pick<WidgetConfig, 'id' | 'visible' | 'order'>> | null): Promise<void> {
+    const glance = ses.glanceVisible;
+    const glanceChanged = glance !== ses.savedGlanceVisible;
+    await savePreferences({ dashboard_widgets_phone: phone, ...(glanceChanged ? { dashboard_today_glance: glance } : {}) });
+    if (!glanceChanged) return;
+    ses.savedGlanceVisible = glance;
+    ses.followsDefault = false;
+  }
+
   ses.persistWidgetConfig = async function persistWidgetConfig(nextConfig) {
     const previousConfig = ses.savedWidgetConfig.map((w) => ({ ...w }));
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
@@ -71,7 +109,7 @@ export function installConfig(ses: OverviewSession): void {
     // Kacheln, die nur auf dem Telefon sichtbar sind, benoetigen ihren Slice.
     if (ses.desktopWidgetConfig !== null) {
       const phoneSlim = ses.widgetConfig.map(({ id, visible, order }) => ({ id, visible, order }));
-      await savePreferences({ dashboard_widgets_phone: phoneSlim, dashboard_today_glance: ses.glanceVisible });
+      await savePhoneArrangement(phoneSlim);
       ses.phoneWidgetConfig = normalizeDashboardConfigWithExtensions(phoneSlim);
       ses.savedPhoneWidgetConfig = ses.phoneWidgetConfig.map((w) => ({ ...w }));
       ses.followsPhoneDefault = false;
@@ -79,13 +117,10 @@ export function installConfig(ses: OverviewSession): void {
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
       ses.isCustomizing = false;
+      keepRememberedArrangement(ses);
       // Slices fuer Kacheln nachladen, die auf dem Telefon sichtbar sind, aber
       // auf dem Desktop nicht - sonst zeigen sie dauerhaft den Leer-Zustand.
-      const phoneSaved = new Set(ses.phoneWidgetConfig.filter((w) => w.visible).map((w) => w.id));
-      const desktopVisible = new Set(ses.widgetConfig.filter((w) => w.visible).map((w) => w.id));
-      if (phoneSaved.has('cycle') && !desktopVisible.has('cycle')) await ses.ensureCycleSlice();
-      if (phoneSaved.has('schedule') && !desktopVisible.has('schedule')) await ses.ensureScheduleSlice();
-      if (phoneSaved.has('waste') && !desktopVisible.has('waste')) await ses.ensureWasteSlice();
+      await loadSlices(ses, wasteChoice(ses.widgetConfig));
       // Skelett-Vorhersage fuer den naechsten Kaltstart (#2109).
       if (onPhoneStage()) {
         rememberLayoutHint(
@@ -105,40 +140,34 @@ export function installConfig(ses: OverviewSession): void {
     // Ab jetzt liegt ein eigener Stand vor - die Vorgabe des Haushalts erreicht
     // mich erst wieder, wenn ich ihn loesche.
     ses.followsDefault = false;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
     // Wird die Zyklus-Kachel gerade erst eingeblendet, ihren owner-only Slice
     // nachladen — sonst zeigte sie fälschlich den Empty-State bis zum Reload.
-    if (ses.widgetConfig.some((w) => w.id === 'cycle' && w.visible)) await ses.ensureCycleSlice();
-    if (ses.widgetConfig.some((w) => w.id === 'schedule' && w.visible)) await ses.ensureScheduleSlice();
-    // Waste's Typ-Option (#1063 Phase 10) reist nicht in dashboardQuery() mit
-    // (der Slice ist ein eigenstaendiger Client-Fetch, siehe ensureWasteSlice) -
-    // reloadIfQueryChanged() wuerde den alten, ungefilterten Stand also
-    // stillschweigend behalten. Ein geaenderter Typ-Filter verwirft ihn
-    // deshalb hier gezielt, statt bis zum naechsten vollen Seitenaufbau zu
-    // warten (dieselbe Sofort-Zusage wie bei Kalender/Aufgaben-Optionen).
-    const wasteOptionsChanged = JSON.stringify(previousConfig.find((w) => w.id === 'waste')?.options ?? null)
-      !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null);
-    if (wasteOptionsChanged) ses.data.waste = undefined;
-    if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
+    await loadSlices(ses, wasteChoice(previousConfig));
     await ses.reloadIfQueryChanged(previousQuery);
+    // The memo was written before the reload replaced ses.data. Remember again
+    // so the way back draws the results of the filter that was just saved.
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
 
     const changed = !sameWidgetConfig(previousConfig, ses.widgetConfig) || previousGlance !== ses.glanceVisible;
     const onUndo = changed
       ? async () => {
           const queryBeforeUndo = dashboardQuery(ses.widgetConfig);
-          const wasteOptionsBeforeUndo = JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null);
+          const wasteBeforeUndo = wasteChoice(ses.widgetConfig);
           try {
             ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
             ses.glanceVisible = previousGlance;
             await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
             ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
             ses.savedGlanceVisible = ses.glanceVisible;
+            keepRememberedArrangement(ses);
             rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
-            if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
-            if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
+            await loadSlices(ses, wasteBeforeUndo);
             await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
+            ses.rememberOverview();
           } catch {
             ses.showSavedArrangement();
             showToast(t('common.errorGeneric'), 'danger');
@@ -179,7 +208,7 @@ export function installConfig(ses: OverviewSession): void {
     });
     if (!confirmed) return;
     try {
-      await savePreferences({ dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
+      await savePhoneArrangement(null);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
       return;
@@ -192,6 +221,7 @@ export function installConfig(ses: OverviewSession): void {
       ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
       ses.desktopWidgetConfig = null;
     }
+    keepRememberedArrangement(ses);
     // Skelett-Vorhersage zurueck auf Desktop (#2109).
     if (onPhoneStage()) rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
@@ -250,26 +280,20 @@ function installHouseholdDefault(ses: OverviewSession): void {
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
     ses.followsDefault = true;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
-    if (ses.widgetConfig.some((w) => w.id === 'cycle' && w.visible)) await ses.ensureCycleSlice();
-    if (ses.widgetConfig.some((w) => w.id === 'schedule' && w.visible)) await ses.ensureScheduleSlice();
-    // Siehe die Notiz an derselben Zeile in persistWidgetConfig() - der Reset
-    // kann eine eigene Typ-Auswahl verwerfen, und dashboardQuery() traegt sie
-    // nicht mit.
-    const wasteOptionsChanged = JSON.stringify(previousConfig.find((w) => w.id === 'waste')?.options ?? null)
-      !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null);
-    if (wasteOptionsChanged) ses.data.waste = undefined;
-    if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
+    await loadSlices(ses, wasteChoice(previousConfig));
     // Die Vorgabe kann andere Filter tragen als mein geloeschter Stand (#814).
     await ses.reloadIfQueryChanged(previousQuery);
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
     // Ein Zurücksetzen ist so umkehrbar wie jedes andere Speichern (#821):
     // der vorherige eigene Stand wird zurückgeschrieben, nicht nachgebaut.
     showToast(t('dashboard.customizeResetDone'), 'success', 6000, async () => {
       // Der Stand, fuer den die aktuell angezeigten Daten geholt wurden.
       const queryBeforeUndo = dashboardQuery(ses.widgetConfig);
-      const wasteOptionsBeforeUndo = JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null);
+      const wasteBeforeUndo = wasteChoice(ses.widgetConfig);
       try {
         ses.widgetConfig = previousConfig.map((w) => ({ ...w }));
         ses.glanceVisible = previousGlance;
@@ -277,10 +301,11 @@ function installHouseholdDefault(ses: OverviewSession): void {
         ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
         ses.savedGlanceVisible = ses.glanceVisible;
         ses.followsDefault = false;
+        keepRememberedArrangement(ses);
         rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
-        if (wasteOptionsBeforeUndo !== JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null)) ses.data.waste = undefined;
-        if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
+        await loadSlices(ses, wasteBeforeUndo);
         await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
+        ses.rememberOverview();
       } catch {
         ses.showSavedArrangement();
         showToast(t('common.errorGeneric'), 'danger');
@@ -306,6 +331,7 @@ function installHouseholdDefault(ses: OverviewSession): void {
     });
     if (!confirmed) return;
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
+    const previousWaste = wasteChoice(ses.savedWidgetConfig);
     const payload: { dashboard_widgets_default: WidgetConfig[]; dashboard_today_glance_default: boolean; dashboard_widgets?: WidgetConfig[]; dashboard_today_glance?: boolean } = {
       dashboard_widgets_default: ses.widgetConfig,
       dashboard_today_glance_default: ses.glanceVisible,
@@ -322,13 +348,16 @@ function installHouseholdDefault(ses: OverviewSession): void {
     }
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
+    keepRememberedArrangement(ses);
     rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
     ses.isCustomizing = false;
+    await loadSlices(ses, previousWaste);
     // Wie beim Speichern: haben sich mit den Optionen die Parameter der Abfrage
     // geaendert, steht noch die alte Antwort da. Ohne den Abruf zeigte die
     // Kachel nach „Als Vorgabe fuer alle" weiter fuenf Termine, obwohl gerade
     // zwoelf veroeffentlicht wurden (#1680) - und „nur meine" weiter alle.
     await ses.reloadIfQueryChanged(previousQuery);
+    ses.rememberOverview();
     ses.rebuildDashboard(ses.widgetConfig);
     showToast(t('dashboard.customizeSetDefaultDone'), 'success');
   };

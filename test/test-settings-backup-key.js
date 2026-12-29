@@ -162,7 +162,7 @@ test('die Kodierung liefert dem Server dieselben UTF-8-Bytes zurueck', () => {
 // `disabled` und `focus()`. `focus()` folgt der Browserregel, die hier zaehlt:
 // ein `disabled` Knopf und ein Feld in einer versteckten Gruppe nehmen den
 // Fokus nicht an. Das Modal ist eine Attrappe mit der Reihenfolge von
-// `_doClose()` in public/components/modal.js: waehrend der Rueckfrage liegt
+// `_doClose()` in public/components/modal/: waehrend der Rueckfrage liegt
 // der Fokus im Dialog, erst nach `ms` gibt es ihn an den Ausloeser zurueck,
 // und nimmt der ihn nicht an, faellt er auf `#main-content`. Mobil sind das
 // bis zu 400 ms (Schliess-Animation).

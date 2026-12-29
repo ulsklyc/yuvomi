@@ -80,14 +80,13 @@ async function mount(options = {}, binding = {}) {
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     const panel = document.createElement('div');
     panel.style.cssText = 'position: relative; min-height: 600px';
     panel.onkeydown = (e) => { w.__outside.push(e.key); };
     root.append(panel);
     (await import(paths.draw)).draw(panel, mod.renderDocumentAttachField(opts));
     w.__field = mod.bindDocumentAttachField(panel, bind);
-  }, { toasts: '/utils/toast-show.js', draw: '/utils/lit-draw.js' }, options, binding);
+  }, { draw: '/utils/lit-draw.js' }, options, binding);
 }
 
 /** @param {string} key @param {Record<string, unknown>} [params] @returns {Promise<string>} */
@@ -342,7 +341,19 @@ const WAYS_OUT = [
   ['the cross', () => components.page.click('.doc-attach-picker__header [data-picker-close]')],
   ['"Cancel"', () => components.page.click('.doc-attach-picker__footer [data-picker-close]')],
   ['Escape', () => components.page.keyboard.press('Escape')],
-  ['a press beside the panel', () => components.page.$eval('.doc-attach-picker', (el) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))],
+  ['a press beside the panel', async () => {
+    // The picker closes on a press that starts and ends on the dimmed area,
+    // the same rule as the shared dialog. A bare mousedown is not that press.
+    const point = await components.page.evaluate(() => {
+      const overlay = document.querySelector('.doc-attach-picker');
+      if (!(overlay instanceof HTMLElement)) throw new Error('no picker');
+      for (const [x, y] of [[8, 8], [window.innerWidth - 8, 8], [8, window.innerHeight - 8]]) {
+        if (document.elementFromPoint(x, y) === overlay) return [x, y];
+      }
+      throw new Error('no backdrop point');
+    });
+    await components.page.mouse.click(point[0], point[1]);
+  }],
   ['the back gesture', () => components.page.evaluate(() => history.back())],
 ];
 for (const [name, leave] of WAYS_OUT) {

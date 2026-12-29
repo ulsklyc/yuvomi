@@ -20,7 +20,7 @@ function makeDb() {
     CREATE TABLE users (deactivated_at TEXT, id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL DEFAULT 'x',
       calendar_feed_token TEXT, birthday_feed_token TEXT, inventory_deadlines_feed_token TEXT,
-      cycle_feed_token TEXT, schedule_feed_token TEXT, waste_feed_token TEXT);
+      cycle_feed_token TEXT, schedule_feed_token TEXT, waste_feed_token TEXT, meal_feed_token TEXT);
     CREATE TABLE password_resets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -101,7 +101,8 @@ export function fitMonthDayCells(grid: HTMLElement | null) {
     const depth = spacer ? parseInt(spacer.style.getPropertyValue('--lanes'), 10) || 0 : 0;
     // Die Baender, die an DIESEM Tag stehen: Spalte der Zelle gegen die
     // Spalten jedes Bands.
-    const col = row ? [...cell.parentElement!.children].indexOf(cell) : -1;
+    // Gezaehlt werden die TAGE: vor ihnen steht die KW-Zelle der Zeile (#2878).
+    const col = row ? [...cell.parentElement!.querySelectorAll(':scope > .month-day')].indexOf(cell) : -1;
     const bandLanes = row
       ? row.bars.flatMap((bar, i) => (
         col >= Number(bar.dataset.first) && col <= Number(bar.dataset.last) ? [row.lanes[i]] : []))

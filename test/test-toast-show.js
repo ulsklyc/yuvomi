@@ -121,6 +121,25 @@ test('Frist: Zeiger auf dem Toast haelt ihn, danach bleiben mindestens 2s', asyn
   }
 });
 
+test('ein Toast traegt keine eigene Live-Rolle: angesagt wird er von der Region, in der er steht', async () => {
+  const { polite, assertive } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { showToast } = await import('../public/utils/toast-show.ts');
+    /** @type {[string, 'success' | 'default' | 'danger', FakeElement][]} */
+    const cases = [['Gespeichert', 'success', polite], ['Geloescht', 'default', polite], ['Fehlgeschlagen', 'danger', assertive]];
+    for (const [text, type, region] of cases) {
+      showToast(text, type, 5000, type === 'default' ? () => {} : null);
+      const toast = toastsIn(region).at(-1);
+      assert.ok(toast?.classList.contains(type === 'default' ? 'toast' : `toast--${type}`), `Reichweite: ${type} steht in seiner Region`);
+      assert.deepEqual([toast.getAttribute('role'), toast.getAttribute('aria-live')], [null, null], `${type}: zwei Live-Regionen sagten dieselbe Meldung zweimal an`);
+    }
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
+
 // Critique R21: der Stapel weicht dem offenen Mehr-Blatt ganz (toast-placement,
 // `[data-toast-yield]`) und meldet das am Toast. Solange er nicht zu sehen ist,
 // laeuft seine Frist nicht ab - ein Rueckgaengig ueberlebt den Blick ins Blatt.
@@ -153,7 +172,8 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
  * seiner eigenen Uhr: blieb das Blatt laenger offen als die Frist, war der
  * Eintrag schon weg, und nach dem Schliessen stand ein "Rueckgaengig" da, das
  * stillschweigend nichts tat. Geprueft wird die echte Kette:
- * scheduleUndoableDelete -> window.yuvomi.showToast -> Toast.
+ * scheduleUndoableDelete -> showToast -> Toast (der Loader reicht den Import an
+ * window.yuvomi.showToast weiter, und dort steht hier die echte Funktion).
  */
 async function undoableDelete(polite, duration = 5000) {
   const { showToast } = await import('../public/utils/toast-show.ts');
@@ -542,6 +562,27 @@ test('#821: der Toast geht mit einem Wisch, ein Druck faengt den Zeiger noch nic
     toast.dispatch('pointerup', at(180));
     assert.equal(leaving(toast), true, 'ueber die Schwelle gewischt geht der Toast');
     assert.deepEqual([undone, expired], [0, 1], 'verworfen gilt die Handlung, zurueckgenommen ist nichts');
+  } finally {
+    mock.timers.reset();
+    removeDom();
+  }
+});
+
+/* context.app eines Drittmoduls (public/shell/module-app.ts) reicht Frist und Aktion weiter. */
+test('context.app.showToast: duration and action arrive', async () => {
+  const { polite } = installDom();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { moduleApp } = await import('../public/shell/module-app.ts');
+    let undone = 0;
+    moduleApp().showToast('Entry removed', 'default', 9000, { label: 'Bring back', onClick: () => { undone += 1; } });
+    const [toast] = toastsIn(polite);
+    const button = [...toast.walk()].find((el) => el.tagName === 'BUTTON' && el.textContent.includes('Bring back'));
+    assert.ok(button, 'the action has its button');
+    mock.timers.tick(8900);
+    assert.equal(leaving(toast), false, 'the given duration, not the default of 3000');
+    button.dispatch('click');
+    assert.equal(undone, 1);
   } finally {
     mock.timers.reset();
     removeDom();

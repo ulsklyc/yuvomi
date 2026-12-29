@@ -12,12 +12,13 @@
  *
  * Wirft nie.
  */
+import { uploadType } from '../../public/shared/opendocument.ts';
 import { contentMatchesMime } from './file-signature.js';
 
 // Der Inhalt darf leer sein: eine leere Datei liest der Browser als
 // `data:<typ>;base64,` - das ist der Fall "Datei ist leer" (#1909), keine
 // kaputte Data-URL.
-const DATA_URL = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$/;
+const DATA_URL = /^data:([^;,]*);base64,([A-Za-z0-9+/=\s]*)$/;
 
 /**
  * @typedef {'shape' | 'type' | 'empty' | 'size' | 'content'} DataUrlFault
@@ -26,13 +27,16 @@ const DATA_URL = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$/;
 
 /**
  * @param {string} raw  die Data-URL, wie die Route sie liest
- * @param {{ allowed: Set<string>, maxBytes: number }} limits
+ * @param {{ allowed: Set<string>, maxBytes: number, name?: unknown }} limits
+ *   `name` ist der Dateiname: er benennt eine OpenDocument-Datei, der der
+ *   Browser keinen Typ gab (#3797).
  * @returns {{ file: DataUrlFile, fault: null } | { file: null, fault: DataUrlFault }}
  */
-export function readDataUrlFile(raw, { allowed, maxBytes }) {
+export function readDataUrlFile(raw, { allowed, maxBytes, name }) {
   const match = raw.match(DATA_URL);
   if (!match) return { file: null, fault: 'shape' };
-  const mime = match[1].toLowerCase();
+  const mime = uploadType(match[1], name);
+  if (!mime) return { file: null, fault: 'shape' };
   if (!allowed.has(mime)) return { file: null, fault: 'type' };
   const base64 = match[2].replace(/\s/g, '');
   const buffer = Buffer.from(base64, 'base64');

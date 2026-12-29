@@ -2,13 +2,13 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } from '/utils/filter-sheet.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/utils/task-fields.ts';
+import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS, syncedListLabel } from '/utils/task-fields.ts';
 import { taskHooks, DEFAULT_STATUS_FILTER, defaultFilters, state, SHOW_FUTURE_KEY } from '../state.ts';
 import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
@@ -56,6 +56,7 @@ export function activeFilterCount() {
     + state.filters.assigned_to.length
     + state.filters.category.length
     + state.filters.tags.length
+    + (state.filters.synced_list?.length ?? 0)
     + (state.showFuture ? 1 : 0)
     + (state.dueToday ? 1 : 0)
     + (activeCreatorFilter() ? 1 : 0);
@@ -73,7 +74,7 @@ export function activeFilterCount() {
  *   und zaehlt als einer.
  */
 function statusDeviationCount() {
-  if (state.viewMode === 'kanban') return 0;
+  if (state.viewMode === 'kanban' || state.viewMode === 'routines') return 0;
   const status = state.filters.status;
   const isDefault = status.length === DEFAULT_STATUS_FILTER.length
     && DEFAULT_STATUS_FILTER.every((value) => status.includes(value));
@@ -107,6 +108,7 @@ export function toolsMenuItems() {
       { action: 'view-list', label: t('tasks.listView'), icon: 'list', checked: isList, attrs: { 'data-view-choice': 'list' } },
       { action: 'view-kanban', label: t('tasks.kanbanView'), icon: 'columns', checked: state.viewMode === 'kanban', attrs: { 'data-view-choice': 'kanban' } },
       { action: 'view-history', label: t('tasks.historyView'), icon: 'history', checked: state.viewMode === 'history', attrs: { 'data-view-choice': 'history' } },
+      { action: 'view-routines', label: t('tasks.routinesView'), icon: 'rotate-cw', checked: state.viewMode === 'routines', attrs: { 'data-view-choice': 'routines' } },
     ],
   }, { separator: true }];
   // DER FILTER IM MENUE, NUR IN EINEM MODUL UNTER 390px (#2425; tasks.css blendet
@@ -182,6 +184,12 @@ export function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
+    for (const id of f.synced_list ?? []) {
+      const list = state.syncedLists.find((entry) => String(entry.id) === id);
+      // Not loaded: a chip that cannot name the list must not set it either.
+      if (!list) return null;
+      parts.push(syncedListLabel(list));
+    }
     if (f.creator) {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
@@ -209,7 +217,7 @@ export function filterSheetGroups() {
     html: toggleRowHtml({ label: t('tasks.filterDueToday'), icon: 'calendar-check', checked: state.dueToday,
       control: 'switch', attrs: { 'data-filter-due-today': 'true' } }) });
 
-  if (state.viewMode !== 'kanban') {
+  if (state.viewMode !== 'kanban' && state.viewMode !== 'routines') {
     groups.push({ heading: t('tasks.filterGroupStatus'),
       html: chipsHtml('status', t('tasks.filterGroupStatus'), FILTER_STATUSES().map((s) => ({ value: s.value, label: s.label }))) });
   }
@@ -287,6 +295,14 @@ export function filterSheetGroups() {
       html: chipsHtml('tag', t('tasks.filterGroupTag'), state.allTags.map((entry) => ({ value: entry.tag, label: entry.tag }))) });
   }
 
+  // The reminder list a task comes from (#3800): only where a task comes from one, so
+  // a household without a sync sees nothing new. Folded like category and tag.
+  if (state.syncedLists.length) {
+    groups.push({ heading: t('tasks.syncTargetLabel'),
+      fold: state.filters.synced_list?.length ? 'open' : 'closed',
+      html: chipsHtml('synced_list', t('tasks.syncTargetLabel'), state.syncedLists.map((list) => ({ value: list.id, label: syncedListLabel(list) }))) });
+  }
+
   // ANSICHT, ABGESETZT AM ENDE (R16). „Gruppieren nach" und „Geplante anzeigen"
   // standen zwischen den Filtern, engen aber nichts ein: das eine ordnet die
   // Liste, das andere weitet sie um das, was noch nicht dran ist. Sie stehen
@@ -356,11 +372,43 @@ export function syncFilterSheet(panel: HTMLElement | null) {
  * aendert (Tag an der Karte, Kategorie geloescht, gemerktes Set), ruft ihn
  * schon. Er baut nichts mehr, er gleicht ab.
  */
-export function renderFilters(container: HTMLElement) {
-  syncFilterButton(container?.querySelector?.<HTMLElement>('#tasks-filter-btn') as HTMLElement | null, activeFilterCount());
+export function renderFilters(container: HTMLElement, { chip = true }: { chip?: boolean } = {}) {
+  syncFilterButton(container?.querySelector?.<HTMLElement>('#tasks-filter-btn') as HTMLElement | null, state.viewMode === 'history' ? 0 : activeFilterCount());
   syncFilterMenu(container);
+  if (chip) syncDueTodayChip(container);
   if (state.filterSheet && !state.filterSheet.isConnected) state.filterSheet = null;
   syncFilterSheet(state.filterSheet);
+}
+
+/**
+ * "Due by today" stands on the page itself (#1503): the overview links here with
+ * the filter set, and the head only said "Filter 3". The history has no filter.
+ */
+export function syncDueTodayChip(container: HTMLElement) {
+  const row = container?.querySelector?.<HTMLElement>('#tasks-due-row');
+  if (!row) return;
+  const shown = state.dueToday && state.viewMode !== 'history';
+  row.hidden = !shown;
+  const label = t('tasks.filterDueToday');
+  draw(row, shown ? html`<button type="button" class="filter-chip filter-chip--sm filter-chip--active" data-clear-due-today
+            aria-label="${t('subscriptions.removeFilter', { label })}" @click=${() => clearDueToday(container)}>
+      <span>${label}</span><i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
+    </button>` : html`${nothing}`);
+}
+
+/** The same way as the switch in the sheet; the focus goes to the button that holds the filters. */
+async function clearDueToday(container: HTMLElement) {
+  const filter = container.querySelector<HTMLElement>('#tasks-filter-btn');
+  const home = filter?.getClientRects().length ? filter : container.querySelector<HTMLElement>('.tasks-toolbar .page-tools-btn');
+  home?.focus();
+  await applyDueToday(false, container);
+}
+
+async function applyDueToday(on: boolean, container: HTMLElement) {
+  setDueToday(on);
+  writeDueTodayToUrl(state.dueToday);
+  renderFilters(container);
+  await loadTasks(container);
 }
 
 /**
@@ -464,10 +512,7 @@ export async function onFilterSheetChange(input: HTMLElement, container: HTMLEle
     // Derselbe Weg wie die Adresse (setDueToday): die Statusweitung laeuft mit,
     // also muss der Bestand nachgeladen werden - wie bei „Geplante anzeigen".
     // Die Adresse zieht mit, damit ein Neuladen dasselbe zeigt.
-    setDueToday((input as HTMLInputElement).checked);
-    writeDueTodayToUrl(state.dueToday);
-    renderFilters(container);
-    await loadTasks(container);
+    await applyDueToday((input as HTMLInputElement).checked, container);
   }
 }
 

@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* ── Das Markensiegel (Block 2, 2026-08-10; ein Gesicht seit 2026-08-17) ──
  * Yuvomis Ausweisform, abgeleitet aus der Bildmarke (drei transluzente
  * Kreise mit Sheen): eine kreisrunde Vollton-Scheibe, die die Herkunft eines
@@ -138,15 +138,10 @@
   height: var(--space-6);
 }
 
-/* HIER STAND `.module-seal--vivid`. Die Variante hat die Regel gewonnen, statt
- * neben ihr zu bestehen: sie war fuer die eine umgekehrte Flaeche der App
- * gedacht (der Toast, in beiden Themes die Umkehrung der Seite), hat dann den
- * Widget-Kopf und die Kennzahl-Kacheln bekommen und am Ende gab es zwei
- * Gesichter fuer eine Rolle. Der Vollton steht jetzt in der Basisregel, die
- * Variante ist gestrichen - inklusive `--seal-base`, dem Parameter, den nur
- * die Toenung brauchte. Was bleibt, ist ihre Messung: Glyph auf Scheibe
- * 5,1-9,8:1 in beiden Themes ueber alle neun Familientoene.
- * Der Sheen bleibt, er ist der Materialbeweis - dasselbe Licht wie auf dem FAB. */
+/* DER VOLLTON GILT FUER JEDES SIEGEL und steht in der Basisregel, ohne
+ * Variante: Glyph auf Scheibe misst 5,1-9,8:1 in beiden Themes ueber alle neun
+ * Familientoene. Der Sheen ist der Materialbeweis - dasselbe Licht wie auf dem
+ * FAB. */
 
 /* ── Kopfrolle: das Siegel als ABSENDER des Moduls ──
  * Die zweite der beiden Groessenrollen des Briefs (Listenzeile, Modulkopf).
@@ -279,11 +274,7 @@
 }
 
 /* DAS MODULZEICHEN IN EINER LISTE IST DIE MULDE DER SEITENLEISTE (R23, D9).
- * Hier stand bis R23 die Vollton-Scheibe des Markensiegels: dasselbe Modul
- * hatte in der Seitenleiste eine getoente Mulde, im Mehr-Blatt eine Vollton-
- * Scheibe, in der Kapsel das nackte Zeichen und in den Einstellungen eine
- * Verlaufskachel - vier Formen fuer eine Bedeutung (Critique S-P2-2, G6-4).
- * Eine Liste antwortet auf "wohin", nicht auf "woher": der Vollton bleibt den
+ * Eine Liste antwortet auf "wohin", nicht auf "woher": der Vollton gehoert den
  * Absendern (Seitenkopf-Siegel, Widget, Palette), die Listen tragen die Mulde.
  * Dieselbe Geste wie `.nav-sidebar .nav-item__icon-well`: 8 % Tinte im Grund
  * (hell vertieft, dunkel gehoben), die Vertiefung eines Felds, das Zeichen im

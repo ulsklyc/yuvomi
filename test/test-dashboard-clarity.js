@@ -20,7 +20,7 @@ import { register } from 'node:module';
 import { existsSync } from 'node:fs';
 import { pageSource, routerSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
-import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
+import { asAdmin, frozenDate, installGlobals, overviewSession, walkTour, withGlobals, withOverview, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
 import { markupOf } from './lit-markup.js';
 
@@ -1932,7 +1932,7 @@ test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie
   const shown = await refreshSlices([{ id: 'waste', visible: true, order: 0 }, { id: 'cycle', visible: true, order: 1 }], old);
   assert.ok(shown.stamps.length >= 1, 'Reichweite: die Nachfrage hat den Stand neu gestempelt');
   assert.ok(shown.asked.includes('/waste/occurrences/next'), 'die Abfuhr wird neu gefragt, nicht weitergereicht');
-  assert.ok(shown.asked.includes('/health/cycle/periods'), 'der Zyklus wird neu gefragt, nicht weitergereicht');
+  assert.ok(shown.asked.includes('/health/cycle/periods?user_id=7'), 'der eigene Zyklus wird neu gefragt (#3703), nicht weitergereicht');
   for (const stamp of shown.stamps) {
     assert.equal(stamp.waste?.items[0]?.next.date_key, '2026-11-05', 'gestempelt wird nur der neue Abholtermin');
     assert.equal(stamp.cycle?.periods[0]?.start_date, '2026-10-29', 'gestempelt wird nur der neue Zyklus');
@@ -2043,6 +2043,22 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
   }
 });
 
+test('"+ Neu" bietet kein Modul an, das der Haushalt abgeschaltet hat', async () => {
+  await withNewTargets(async () => {
+    /** @type {string[]} */
+    let off = ['tasks', 'notes'];
+    globalThis.window.yuvomi.isModuleDisabled = (name) => off.includes(name);
+    const routes = (/** @type {unknown} */ tpl, /** @type {string} */ attr) => [...markupOf(tpl).matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(routes(__test.renderFab(), 'data-route'), ['/calendar', '/shopping'], 'Speed-Dial');
+    assert.deepEqual(routes(__test.renderNewPill(), 'data-new-route'), ['/calendar', '/shopping'], 'Pille');
+    // Alle vier aus: kein Knopf, der sich auf eine leere Liste oeffnet - und
+    // damit auch kein `.page-fab`, den der Kurzbefehl `n` faende.
+    off = ['tasks', 'calendar', 'shopping', 'notes'];
+    assert.doesNotMatch(markupOf(__test.renderFab()), /page-fab/);
+    assert.doesNotMatch(markupOf(__test.renderNewPill()), /page-fab/);
+  });
+});
+
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {
   // Der Fall darueber sucht die Id in pages/<modul>.js. Dass der Router das
   // Ziel auf genau diese Seite legt, steht nur in seiner Routentabelle.
@@ -2139,4 +2155,117 @@ test('Budget-Kachel: eine eigene Kategorie steht mit ihrem Namen, eine eingebaut
   }
   const gone = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ ...own, categoryName: null }] }, 'EUR', '1x1'));
   assert.match(gone, /hund_katze/, 'ohne Namen bleibt der Schluessel');
+  // An imported entry has no category (#1000); the tile says it like the budget page (#3990).
+  const none = markupOf(renderBudgetWidget({ ...amounts, topExpenses: [{ category: '', categoryName: null, amount: 80 }] }, 'EUR', '1x2'));
+  assert.match(none, /budget\.uncategorized|Ohne Kategorie/);
+});
+
+test('Budget-Kachel (#3785): was ohne Wechselkurs in keiner Summe steht, nennt sie selbst', () => {
+  const data = { income: 0, expenses: 500, balance: -500, entryCount: 2 };
+  assert.doesNotMatch(markupOf(renderBudgetWidget(data, 'EUR')), /budget-widget__conversion/);
+  const conversion = { approx: false, rates_at: null, unconverted: [{ currency: 'JPY', income: 0, expenses: -20000, transfers: 0 }] };
+  assert.match(markupOf(renderBudgetWidget({ ...data, conversion }, 'EUR')), /budget-widget__conversion">[^<]*missingRateNote/);
+});
+
+test('R20 D4: der Wand-Modus fuehrt den Fokus: hinein auf die Flaeche, mit Esc zurueck auf seinen Knopf', async () => {
+  await withOverview({ user: { id: 1, role: 'admin', display_name: 'Anna' } }, async (page) => {
+    page.byId('dashboard-wall-enter')?.focus();
+    await page.click('dashboard-wall-enter');
+    const active = () => /** @type {any} */ (page.doc.activeElement);
+    assert.equal(active()?.id, 'wall-surface', 'nach dem Start steht er auf der Flaeche, nicht auf <body>');
+    assert.equal(active().getAttribute('tabindex'), '-1');
+    const presets = page.container.querySelector('[role="group"][aria-labelledby="wall-timer-presets-label"]');
+    assert.ok(presets, 'die Timer-Kapseln sind eine benannte Gruppe');
+    assert.ok(page.byId('wall-timer-presets-label')?.textContent.trim(), 'ihr Name steht sichtbar daneben');
+    // Der stille Neuaufbau (hier: der Tag hat gewechselt) nimmt den Fokus mit.
+    const exit = /** @type {any} */ (page.byId('wall-exit'));
+    exit.focus();
+    await withGlobals({ Date: frozenDate('2036-10-19T10:00:00Z') }, async () => { page.fire('visibilitychange'); await page.settle(); });
+    assert.notEqual(page.byId('wall-exit'), exit, 'Vorbedingung: die Wand ist neu gebaut');
+    assert.equal(active()?.id, 'wall-exit', 'der Fokus steht wieder auf demselben Knopf');
+    page.window.dispatchEvent(/** @type {any} */ ({ type: 'keydown', key: 'Escape' }));
+    await page.settle();
+    assert.ok(!page.byId('wall-surface'), 'Vorbedingung: die Wand ist verlassen');
+    assert.equal(active()?.id, 'dashboard-wall-enter', 'nach Esc steht er auf dem Knopf, der die Wand wieder oeffnet');
+  });
+});
+
+test('die Rueckkehr in den Tab laedt die Uebersicht nur, wenn ihr Stand alt ist: eine Minute oder ein neuer Tag', async () => {
+  // Befund 13 (Modern-Web-Guidance-Audit): jeder Wechsel zurueck holte /dashboard neu und baute alles auf.
+  /** Abrufe der Uebersicht selbst (`/dashboard/versions` ist die billige Nachfrage). @param {{ asked: string[] }} page */
+  const loads = (page) => page.asked.filter((p) => /^\/dashboard(?:\?|$)/.test(p)).length;
+  /** @type {[string, string, string, boolean][]} */
+  const CASES = [
+    ['fuenf Sekunden weg', '2026-10-18T10:00:00Z', '2026-10-18T10:00:05Z', false],
+    ['eine Minute', '2026-10-18T10:00:00Z', '2026-10-18T10:01:00Z', true],
+    ['der Tag hat gewechselt', '2026-10-18T21:59:58Z', '2026-10-18T22:00:03Z', true],
+  ];
+  tz.setDisplayTimeZone('Europe/Berlin');
+  for (const [name, loaded, back, reloads] of CASES) {
+    await withGlobals({ Date: frozenDate(loaded) }, () => withOverview({ user: { id: 1, role: 'admin', display_name: 'Anna' } }, async (page) => {
+      const before = loads(page);
+      assert.ok(before >= 1, 'Reichweite');
+      await withGlobals({ Date: frozenDate(back) }, async () => { page.fire('visibilitychange'); await page.settle(); });
+      assert.equal(loads(page) > before, reloads, name);
+    }));
+  }
+  // Die Antwort kommt nach Mitternacht an: sie zeigt trotzdem den alten Tag, gemerkt ist der Tag vor der Anfrage.
+  await withGlobals({ Date: frozenDate('2026-10-18T21:59:58Z') }, () => withOverview({ hold: true, user: { id: 1, role: 'admin', display_name: 'Anna' } }, async (page) => {
+    await withGlobals({ Date: frozenDate('2026-10-18T22:00:03Z') }, async () => {
+      await page.loaded();
+      const before = loads(page);
+      page.fire('visibilitychange');
+      await page.settle();
+      assert.ok(loads(page) > before, 'gestern gilt nicht als heute');
+    });
+  }));
+});
+
+test('ein Filterwechsel ist ein Teilstand, der stille Refresh ein ganzer, und beide merken sich den Tag der Frage', async () => {
+  // Der Filterwechsel reicht Erinnerungen und Dienstplan vom alten Stand weiter; als frisch gezaehlt unterdrueckte er deren Nachladen.
+  await withStage({}, async () => {
+    /** @type {unknown[][]} */
+    const marks = [];
+    tz.setDisplayTimeZone('Europe/Berlin');
+    const [before, after] = [frozenDate('2026-10-18T21:59:58Z'), frozenDate('2026-10-18T22:00:03Z')];
+    // Jede Antwort kommt nach Mitternacht an: gemerkt ist der Tag vor der Frage, sonst gaelten gestrige Daten als heutige.
+    const restore = installGlobals({ Date: before, __apiStub: { get: async () => { globalThis.Date = after; return { data: null }; } } });
+    try {
+      const { ses } = await overviewSession({ steps: ['slices', 'draw', 'grid', 'customize', 'refresh', 'config'], markLoaded: (/** @type {unknown[]} */ ...args) => { marks.push(args); }, rebuildDashboard() {} });
+      await ses.reloadIfQueryChanged('/dashboard?anders=1');
+      assert.deepEqual(marks, [['2026-10-18', { partial: true }]]);
+      globalThis.Date = before;
+      await ses.refreshDashboardData();
+      assert.deepEqual(marks.slice(1).map((m) => [m[0], m[1]]), [['2026-10-18', undefined]]);
+    } finally { restore(); }
+  });
+});
+
+test('der Kachelname einer Erweiterung steht als Text im Bild, nie als Markup', async () => {
+  // Der Name kommt aus dem Manifest eines fremden Moduls: Kopf, Leiste, Menue und Ablage zeigen ihn.
+  const { parseHtml } = await import('./fake-dom.js');
+  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.ts');
+  const before = getExtensionModules();
+  const NAME = '<img src=x onerror=alert(1)>"\'';
+  setExtensionModules(/** @type {any} */ ([{ id: 'demo', enabled: true, status: 'enabled', capabilities: { widgets: [{ id: 'demo:hello', entry: 'data:text/javascript,', label: NAME }] } }]));
+  try {
+    const tile = /** @type {any} */ ({ id: 'demo:hello', visible: true, order: 0, size: '1x1' });
+    const hidden = { ...tile, visible: false };
+    const { renderHiddenWidgetsTray } = await import('../public/pages/dashboard/customize/controls.ts');
+    /** @type {[string, unknown][]} */
+    const drawn = [
+      ['Fehlerkachel', __test.renderWidgetError('demo:hello')],
+      ['Anpassen-Modus', __test.renderWidgetWrapper(tile, /** @type {any} */ (''), { editing: true, index: 0, total: 2 })],
+      ['Ablage', renderHiddenWidgetsTray([hidden])],
+    ];
+    for (const [where, body] of drawn) {
+      const root = /** @type {any} */ (parseHtml(markupOf(/** @type {any} */ (body))));
+      assert.equal(root.querySelectorAll('img').length, 0, `${where}: der Name wurde Markup`);
+      const texts = [...root.querySelectorAll('*')].flatMap((el) => [el.textContent, el.getAttribute('aria-label')]);
+      assert.ok(texts.some((x) => String(x).includes(NAME)), `${where}: der Name steht da`);
+      assert.equal(root.querySelectorAll('[draggable]').length, 0, `${where}: DW-P2-3, kein natives Ziehen`);
+    }
+  } finally {
+    setExtensionModules(before);
+  }
 });

@@ -1,7 +1,7 @@
 /**
  * Module: family sheet, dialogs of a member
  * Purpose: adding and editing an account, with the caregivers of health and SSO.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts,
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts,
  *          /utils/birth-date.ts, /utils/color-picker.ts, /utils/lit-draw.ts, ./avatar.ts, ./common.ts.
  *
  * THE DIALOGS SPEAK THE ROW DIALECT (R14, A7 P2-4; R19, B7): label left, value right, hint below, a
@@ -12,7 +12,8 @@
 import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
-import { beginModalOpen, constraintErrors, openModal, reportFieldErrors, type DialogHandle } from '/components/modal.js';
+import { beginModalOpen, openModal, type DialogHandle } from '/components/modal/index.ts';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { bindUserMultiSelect, getSelectedUserIds, renderUserMultiSelect } from '/components/user-multi-select.ts';
 import { formRowTemplate } from '/settings/components.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';

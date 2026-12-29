@@ -122,6 +122,50 @@ async function loadWasteRange(from: string, to: string) {
   );
 }
 
+/**
+ * The visible range again because another device changed it (#2994). Unlike
+ * loadRange() a failure changes nothing on screen. False: nothing applied.
+ */
+export async function reloadRangeQuietly(from: string, to: string, interrupted: () => boolean): Promise<boolean> {
+  const win = fetchWindow(from, to);
+  const selection = { view: state.view, cursor: state.cursor };
+  return calendarLoads.run(
+    async () => {
+      const [events, taskRes, calendars] = await Promise.all([
+        api.getWithSource(`/calendar?from=${win.from}&to=${win.to}`),
+        // Without access to the tasks there are none to show; every other failure keeps
+        // the ones on screen.
+        api.getWithSource('/tasks?include_future=1').catch((err: { status?: number }) => {
+          if (err?.status === 403) return { data: { data: [] }, fromCache: false };
+          throw err;
+        }),
+        // An own calendar's name and colour come from this list, not from the event (#3941).
+        api.getWithSource('/calendar/calendars').catch((err: { status?: number }) => {
+          if (err?.status === 403) return null;
+          throw err;
+        }),
+      ]);
+      if (events.fromCache || taskRes.fromCache || calendars?.fromCache) throw new Error('offline copy');
+      return { events: events.data, tasks: taskRes.data, calendars: calendars?.data?.data };
+    },
+    {
+      isCurrent: () => state.view === selection.view && state.cursor === selection.cursor && !interrupted(),
+      apply: ({ events, tasks, calendars }: { events: LoadRangeAnswers['evRes']; tasks: LoadRangeAnswers['taskRes']; calendars?: typeof state.localCalendars }) => {
+        state.loadError = null;
+        state.offlineSince = null;
+        state.events = (events.data ?? []).map(localizeBirthdayEvent) as CalendarEvent[];
+        applyPendingCalendarDeleteOverlay(state, { freshEvents: true });
+        state.tasks = filterTasksForCalendar(tasks.data ?? []);
+        if (Array.isArray(calendars)) {
+          state.localCalendars = calendars;
+          state.localCalendarsError = null;
+        }
+        calState._upNext.day = null;
+      },
+    },
+  );
+}
+
 export async function loadRange(from: string, to: string) {
   const win     = fetchWindow(from, to);
   const calPath = `/calendar?from=${win.from}&to=${win.to}`;

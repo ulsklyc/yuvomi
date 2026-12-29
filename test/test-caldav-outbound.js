@@ -1238,6 +1238,31 @@ function calRefFor(url) {
   return db.prepare(`SELECT id FROM external_calendars WHERE source = 'caldav' AND external_id = ?`).get(url)?.id;
 }
 
+test('a calendar move takes the changed occurrences of the object along (#4059)', async () => {
+  reset();
+  const event = seedMoved('mvs@t');
+  const changed = insertSyncedEvent({ uid: 'mvs@t::2035-03-17', calRefId: event.calendar_ref_id, objectUrl: event.external_object_url });
+  const other = insertSyncedEvent({ uid: 'mvs@t::2035-03-24', calRefId: event.calendar_ref_id });
+  outbound.recordObjectUrl(db, other.id, `${CAL_URL}own.ics`);
+  assert.equal(await runMove('mvs@t'), 1);
+
+  assert.equal(reload(changed.id).external_object_url, reload(event.id).external_object_url);
+  assert.equal(reload(changed.id).calendar_ref_id, reload(event.id).calendar_ref_id);
+  assert.notEqual(reload(changed.id).calendar_ref_id, event.calendar_ref_id);
+  assert.deepEqual(outbound.occurrencesInObjectOf(db, reload(event.id)), [changed.id], 'deleting the series still finds the occurrence');
+  assert.deepEqual([reload(other.id).external_object_url, reload(other.id).calendar_ref_id], [`${CAL_URL}own.ics`, event.calendar_ref_id], 'another object stays');
+});
+
+test('a calendar move from an occurrence row takes the series row along (#4059)', async () => {
+  reset();
+  const event = seedMoved('mvo@t::2035-03-17');
+  const series = insertSyncedEvent({ uid: 'mvo@t', calRefId: event.calendar_ref_id, objectUrl: event.external_object_url });
+  assert.equal(await runMove(event.external_calendar_id), 1);
+
+  assert.equal(reload(series.id).external_object_url, reload(event.id).external_object_url);
+  assert.equal(reload(series.id).calendar_ref_id, reload(event.id).calendar_ref_id);
+});
+
 test('nach dem Kalenderwechsel zeigt der Termin auf den Zielkalender und sein neues Objekt', async () => {
   reset();
   const event = seedMoved('mv4@t');
@@ -2145,9 +2170,13 @@ test('auch der Apple-Legacy-Sync serialisiert seine Sofortversuche', async () =>
     ON CONFLICT(source, external_id) DO UPDATE SET name = excluded.name
     RETURNING id
   `).get(CAL_URL).id;
-  outbound.queueEventDeletion(db, insertSyncedEvent({
+  const deletedHere = insertSyncedEvent({
     uid: 'apple-race@t', calRefId, source: 'apple', objectUrl: `${CAL_URL}apple-race@t.ics`,
-  }));
+  });
+  outbound.queueEventDeletion(db, deletedHere);
+  // Wie die Route: wer löscht, nimmt die Zeile mit. Bliebe sie, hiesse der
+  // Auftrag "aus iCloud entfernen, hier behalten".
+  db.prepare('DELETE FROM calendar_events WHERE id = ?').run(deletedHere.id);
 
   const appleCalendar = await import('../server/services/apple-calendar.js');
   const gate = deferred();

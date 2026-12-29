@@ -4,6 +4,7 @@ import { dateText } from '/utils/date-format.ts';
 import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
+  isScreensaverNightOnly,
   syncScreensaverIdleFromStorage,
 } from '/utils/screensaver-idle.ts';
 import { ensureStyle } from '/utils/component-style.ts';
@@ -17,7 +18,9 @@ const STYLE = '/styles/screensaver.css';
 // Read on every arming, not once at load: the delay is a per-device choice
 // (utils/screensaver-idle.ts, #885) that theme-init.js applies before this
 // module loads and the appearance settings change while the page is open.
+// 0 is "never" (#2590): no idle timer at all.
 function idleMs(): number {
+  if (document.documentElement.dataset.screensaverIdle === '0') return 0;
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
@@ -61,12 +64,31 @@ function stop(): void {
   overlay = undefined;
 }
 
+function scheduleIdle(): void {
+  clearTimeout(idleTimer);
+  const delay = idleMs();
+  if (delay) idleTimer = setTimeout(startUnattended, delay);
+}
+
+// WHAT THE IDLE TIMER MAY DO WITHOUT A HAND ON THE SCREEN (#2590): not on a
+// device set to "never", and with "only during the night hours" not by day.
+function mayRunUnattended(): boolean {
+  return idleMs() > 0 && (!isScreensaverNightOnly() || isNightHours());
+}
+
+// Outside its hours it knocks again after the next idle period, so the night
+// needs no touch to begin.
+function startUnattended(): void {
+  if (mayRunUnattended()) void start();
+  else scheduleIdle();
+}
+
 function resetIdle(event?: Event): void {
   const wasVisible = Boolean(overlay);
   if (event?.type === 'pointerdown') endedByPress = wasVisible;
   stop();
   clearTimeout(idleTimer);
-  if (armed) idleTimer = setTimeout(start, idleMs());
+  if (armed) scheduleIdle();
   // A dismissing gesture belongs to the overlay and must not activate the
   // dashboard control underneath it (particularly important on wall tablets).
   if (wasVisible && event) {
@@ -93,16 +115,8 @@ function tickClock(clock: HTMLElement): void {
   clockTimer = setTimeout(() => tickClock(clock), 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
 }
 
-// Knock again after one more idle period without waiting for input. `start()`
-// runs from a one-shot idle timeout, and on a wall tablet "the next pointer,
-// key or visibility event" can be hours away - the same trap the kitchen-timer
-// branch in `start()` avoids with the same two lines.
-function rearm(): void {
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(start, idleMs());
-}
-
-async function start(): Promise<boolean> {
+/** @param byHand started from the wall footer or the admin preview: works at any hour. */
+async function start(byHand = false): Promise<boolean> {
   // A running kitchen timer (#844) keeps the screensaver away. A countdown that
   // disappears behind a photo is not a timer, and the wall tablet is exactly
   // where both of these live. The attribute is the one source, set by
@@ -114,12 +128,12 @@ async function start(): Promise<boolean> {
     // left the screensaver off until the next pointer, key or visibility event -
     // and on a wall tablet, "the next event" can be hours away. This way the
     // timer only postpones the screensaver, it does not switch it off.
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(start, idleMs());
+    scheduleIdle();
     return false;
   }
 
   const currentRun = ++run;
+  let night = isNightHours();
   try {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
@@ -141,7 +155,7 @@ async function start(): Promise<boolean> {
     image.onerror = () => {
       if (currentRun !== run) return;
       stop();
-      rearm();
+      scheduleIdle();
     };
     const label = document.createElement('p');
     overlay.append(image, label);
@@ -164,7 +178,8 @@ async function start(): Promise<boolean> {
     // ohne eigenen Takt; die Dimmung selbst steht in screensaver.css.
     const markNight = () => {
       if (!overlay) return;
-      if (isNightHours()) overlay.dataset.night = '';
+      night = isNightHours();
+      if (night) overlay.dataset.night = '';
       else delete overlay.dataset.night;
     };
     markNight();
@@ -184,15 +199,27 @@ async function start(): Promise<boolean> {
       if (clock) clock.dataset.position = String((index + 2) % 4);
     };
     show();
-    slideTimer = setInterval(show, SLIDE_MS);
+    // THE NIGHT IS OVER, OR THIS DEVICE WAS SET OTHERWISE MEANWHILE (#2590, an
+    // administrator changes a paired display from afar): the screensaver ends
+    // here instead of standing until somebody touches it. One started by hand
+    // ends only with a night it has seen; by day it was asked for.
+    slideTimer = setInterval(() => {
+      const nightEnded = night && !isNightHours();
+      if (byHand ? isScreensaverNightOnly() && nightEnded : !mayRunUnattended()) {
+        stop();
+        scheduleIdle();
+        return;
+      }
+      show();
+    }, SLIDE_MS);
     return true;
   } catch {
-    // Screensaver is optional; try again after one more idle period, without
+    // Screensaver is optional; knock again after one more idle period, without
     // waiting for input. A paired display that an administrator switches on
     // (#1766) gets its photos on the next knock instead of on the next touch,
     // and one that stays off asks once per idle period and gets its 403. Only
     // for the current run: a start() retired by stop() is not ours to re-arm.
-    if (currentRun === run) rearm();
+    if (currentRun === run) scheduleIdle();
     return false;
   }
 }
@@ -238,7 +265,7 @@ export async function preview(): Promise<boolean> {
   stop();
   clearTimeout(idleTimer);
   lastMove = Infinity;
-  const opened = await start();
+  const opened = await start(true);
   lastMove = Date.now();
   if (!opened) resetIdle();
   return opened;

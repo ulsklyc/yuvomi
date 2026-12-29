@@ -7,7 +7,7 @@
 import { createLogger } from '../../logger.js';
 import * as db from '../../db.js';
 import { patchICSTodo } from '../../utils/ics-patch.js';
-import { collectionUrlOf } from '../../utils/caldav-client.js';
+import { collectionUrlOf, sameDavPath } from '../../utils/caldav-client.js';
 import { ownUid, isOwnUidOfRow, ownUploadRowId, findObjectWithUid } from '../../utils/own-uid.js';
 import { noteUploadAttempt, settleUploadAttempt } from '../caldav-upload-attempts.js';
 import { householdTimeZone } from '../../utils/timezone.js';
@@ -93,6 +93,79 @@ export function detachAccountRows(conn, accountId) {
      WHERE target_caldav_account_id = ?
   `).run(accountId);
   return detached;
+}
+
+/**
+ * Löst die Zeilen EINER Liste, die das Modul wechselt (#3111): das alte Modul
+ * liest sie nicht mehr, seine Zeilen blieben sonst Spiegel, deren Bearbeitung
+ * und Löschung weiter an ein Objekt gehen, das jetzt dem anderen Modul gehört.
+ * Dieselbe Regel wie `detachAccountRows`: die Zeile bleibt samt UID, verliert
+ * nur ihr Konto. Wird die Liste zurückgestellt, übernimmt der Abruf sie wieder,
+ * statt eine zweite anzulegen.
+ *
+ * Ihre wartenden Löschaufträge fallen mit: ausgeführt nähmen sie dem anderen
+ * Modul den Eintrag weg. Was keine Objektadresse trägt, gehört nur dann sicher
+ * zu dieser Liste, wenn das Konto keine zweite desselben Moduls kennt.
+ *
+ * Zu rufen in der Transaktion des Wechsels, VOR dem Schreiben der Auswahl.
+ *
+ * @param {Connection} conn
+ * @param {number} accountId
+ * @param {string} listUrl
+ * @param {'tasks'|'shopping'} module  das Modul, das die Liste abgibt
+ * @returns {number} Anzahl abgelöster Zeilen
+ */
+export function detachListRows(conn, accountId, listUrl, module) {
+  const def = moduleDef(module);
+  const onlyList = conn.prepare(
+    'SELECT COUNT(*) AS c FROM caldav_reminder_selection WHERE account_id = ? AND target_module = ?'
+  ).get(accountId, module).c <= 1;
+  const inList = (/** @type {string | null} */ objectUrl) => {
+    const list = collectionUrlOf(objectUrl || '');
+    return list ? sameDavPath(list, listUrl) : onlyList;
+  };
+
+  const release = conn.prepare(`
+    UPDATE ${def.table}
+       SET external_account_id = NULL,${def.table === 'shopping_items' ? `
+           outbound_move          = 0,
+           outbound_move_attempts = 0,
+           outbound_move_since    = NULL,
+           outbound_move_by       = NULL,` : `
+           external_rrule         = NULL,`}
+           outbound_dirty      = 0,
+           outbound_attempts   = 0
+     WHERE id = ?
+  `);
+  let detached = 0;
+  for (const row of conn.prepare(
+    `SELECT id, external_object_url FROM ${def.table} WHERE external_source = 'caldav' AND external_account_id = ?`
+  ).all(accountId)) {
+    if (inList(row.external_object_url)) detached += release.run(row.id).changes;
+  }
+  for (const order of pendingDeletions(conn, accountId, module)) {
+    if (inList(order.object_url)) dropDeletion(conn, order.id);
+  }
+  return detached;
+}
+
+/**
+ * Führt diese Liste des Kontos noch Einträge dieses Moduls? Nein nur, wenn
+ * die Auswahl sie inzwischen dem ANDEREN Modul zuordnet (von "Aufgaben" auf
+ * "Einkauf" umgestellt): eine Aufgabe trägt ihr Ziel als Konto und Adresse,
+ * und beides stimmt dann weiter, obwohl dort keine Aufgabe mehr hingehört.
+ * Abgeschaltet oder aus der Auswahl verschwunden zählt nicht als "nein".
+ * @param {Connection} conn
+ * @param {string} module
+ * @param {number} accountId
+ * @param {string} listUrl
+ */
+export function listStillServes(conn, module, accountId, listUrl) {
+  const selected = conn.prepare(
+    'SELECT list_url, target_module FROM caldav_reminder_selection WHERE account_id = ?'
+  ).all(accountId).filter((/** @type {any} */ sel) => sameCollection(sel.list_url, listUrl));
+  return !selected.length
+    || selected.some((/** @type {any} */ sel) => (sel.target_module === 'shopping' ? 'shopping' : 'tasks') === module);
 }
 
 /**
@@ -258,6 +331,17 @@ export function pendingDeletionUids(conn, accountId, module) {
   );
 }
 
+/**
+ * Steht dieser Löschauftrag noch? Ein Durchgang liest seine Aufträge einmal und
+ * wartet dann auf jede Antwort; in der Zeit kann ein Listenwechsel sie fallen
+ * lassen (`detachListRows`, #3111).
+ * @param {Connection} conn
+ * @param {number} id
+ */
+export function deletionStillQueued(conn, id) {
+  return !!conn.prepare('SELECT 1 FROM caldav_todo_pending_deletions WHERE id = ?').get(id);
+}
+
 /** @param {Connection} conn */
 export function dropDeletion(conn, id) {
   conn.prepare('DELETE FROM caldav_todo_pending_deletions WHERE id = ?').run(id);
@@ -280,7 +364,7 @@ export function inUnselectedList(conn, accountId, objectUrl) {
   if (!list) return false;
   const known = conn.prepare(
     'SELECT list_url, enabled FROM caldav_reminder_selection WHERE account_id = ?'
-  ).all(accountId).filter((sel) => sameCollection(sel.list_url, list));
+  ).all(accountId).filter((/** @type {any} */ sel) => sameCollection(sel.list_url, list));
   return known.length > 0 && !known.some((sel) => sel.enabled === 1);
 }
 
@@ -985,11 +1069,16 @@ export function waitsForUploadHere(conn, module, now, accountId, collectionUrl) 
  *     Objekt wird zum Löschen vorgemerkt.
  *   - Die Zeile ist nicht mehr lokal: nichts wird überschrieben.
  *   - Die Zeile wartet nicht mehr auf DIESEN Upload (`waitsForUploadHere`):
- *     ihr Ziel wurde gewechselt oder zurückgenommen, der Artikel liegt in
- *     einer anderen Liste. Einen Umzug zwischen Listen gibt es bewusst nicht -
+ *     ihr Ziel wurde gewechselt oder zurückgenommen, oder der Artikel liegt in
+ *     einer anderen Liste.
+ *     Einen Umzug zwischen Listen gibt es bewusst nicht -
  *     das gerade angelegte Objekt wird zum Löschen vorgemerkt, die Zeile
  *     bleibt lokal und behält, was jetzt an ihr steht. Hat sie ein neues Ziel,
  *     geht sie dorthin, sobald das alte Objekt fort ist (`withoutOwnRemoval`).
+ *   - Die Liste führt jetzt das andere Modul (#3111): das Objekt gehört ihr wie
+ *     alle anderen darin, und das andere Modul liest es. Die Zeile wird gelöst
+ *     wie ihre Nachbarn (`detachListRows`): sie behält UID und Adresse, hat
+ *     kein Konto und kein Ziel mehr. Gelöscht wird nichts.
  *   - Die Zeile wurde bearbeitet: oben liegt der Stand davor. Sie wird Spiegel
  *     UND als geändert vorgemerkt, sonst überschriebe der nächste Abruf die
  *     Bearbeitung mit dem alten Stand.
@@ -1031,6 +1120,27 @@ function bookTodoUpload(conn, module, sent, { uid, objectUrl, accountId, collect
     return 'deleted';
   }
   if (now.external_source !== 'local') return 'unchanged';
+  // Ein Artikel erbt sein Ziel von der Zuordnung, und die ist mit dem Wechsel weg: gefragt ist seine Liste.
+  const stillMeantHere = module === 'shopping'
+    ? now.list_id === sent.list_id
+    : waitsForUploadHere(conn, module, now, accountId, collectionUrl);
+  if (stillMeantHere && !listStillServes(conn, module, accountId, collectionUrl)) {
+    conn.prepare(`
+      UPDATE ${def.table}
+         SET external_source     = 'caldav',
+             external_uid        = ?,
+             external_account_id = NULL,
+             external_object_url = ?,${module === 'tasks' ? `
+             target_caldav_account_id = NULL,
+             target_caldav_list_url   = NULL,` : ''}
+             outbound_dirty      = 0,
+             outbound_attempts   = 0
+       WHERE id = ? AND external_source = 'local'
+    `).run(uid, objectUrl, sent.id);
+    booked();
+    log.info(`The list of ${def.table} row ${sent.id} went to the other module while its upload was in flight, the row stays here without an account.`);
+    return 'released';
+  }
   if (!waitsForUploadHere(conn, module, now, accountId, collectionUrl)) {
     queueRemoval();
     log.info(`The target of ${def.table} row ${sent.id} was changed while its upload was in flight, queued the deletion of ${uid}.`);

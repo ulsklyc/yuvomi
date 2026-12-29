@@ -880,7 +880,7 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
 const { modalInternals } = takesFakes(await import('./modal-internals.js'));
-const echtesModal = takesFakes(await import('../public/components/modal.js'));
+const echtesModal = takesFakes(await import('../public/components/modal/index.ts'));
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {

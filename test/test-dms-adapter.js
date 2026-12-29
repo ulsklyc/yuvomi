@@ -6,21 +6,21 @@
  */
 import assert from 'node:assert/strict';
 import test, { beforeEach, afterEach } from 'node:test';
+import { _setRemoteFetch } from '../server/utils/remote-fetch.js';
 import { PaperlessAdapter, parseAsnQuery } from '../server/services/dms/paperless.js';
 import { getAdapter } from '../server/services/dms/index.js';
 
 const account = { provider: 'paperless', base_url: 'https://dms.example.com/', api_token: 'tok123' };
 
 let calls;
-const realFetch = globalThis.fetch;
 beforeEach(() => { calls = []; });
-afterEach(() => { globalThis.fetch = realFetch; });
+afterEach(() => { _setRemoteFetch(null); });
 
 function mockFetch(handler) {
-  globalThis.fetch = async (url, opts) => {
+  _setRemoteFetch(async (url, opts) => {
     calls.push({ url: String(url), opts });
     return handler(String(url), opts);
-  };
+  });
 }
 
 function jsonResponse(body, status = 200) {

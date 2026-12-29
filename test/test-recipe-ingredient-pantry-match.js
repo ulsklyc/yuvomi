@@ -181,6 +181,7 @@ test('Vorbedingung: mit vollem Recht laesst sich eine Zuordnung auf ein Produkt 
     name: 'Mehl', ingredient_key: 'mehl',
     pantry_product_id: mehl.product, pantry_product_name: 'Weizenmehl 405',
     pantry_item_id: mehl.item, pantry_item_name: 'Weizenmehl 405',
+    pantry_stock_status: 'in_stock',
   });
 
   const gelesen = ingredientOf((await readRecipe(recipeId)).body, 'Mehl');
@@ -387,7 +388,7 @@ test('der Provider-Sync fasst keine Zuordnungstabelle an, weder die alte noch di
 
 test('die alte Tabelle je Rezept liest und schreibt kein Weg mehr', () => {
   // Sie stand ein Release lang ungelesen (Antwort auf #1448), damit die vorige
-  // Version ihre Zuordnungen fand; Migration 301 entfernt sie. Kein Weg nennt
+  // Version ihre Zuordnungen fand; Migration 331 entfernt sie. Kein Weg nennt
   // sie wieder.
   for (const datei of ['../server/routes/recipes.js', '../server/services/recipe-provider-sync.js', '../server/services/pantry-products.js', '../server/routes/pantry.js']) {
     let quelle = readFileSync(new URL(datei, import.meta.url), 'utf8');

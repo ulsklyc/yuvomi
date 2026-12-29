@@ -15,7 +15,7 @@
  *        Regel "ein Ehemaliger kommt auf keinem Weg mehr hinein" ist eine
  *        Aussage ueber jeden Weg, und jeder Weg ist deshalb ein eigener Test -
  *        Passwort, SSO (per `sub` und per Adresse), API-Token, bestehende
- *        Sitzung, die sechs Abo-Adressen, die Stellvertretung am Wandtablett,
+ *        Sitzung, die sieben Abo-Adressen, die Stellvertretung am Wandtablett,
  *        der Passwort-Reset. Dazu die Zustellung: Push, Mail, Kanaele.
  *
  *        Wie der Anbieter hineinkommt: `openid-client` wird per `mock.module`
@@ -90,6 +90,7 @@ const { buildResetRoutes } = await import('../server/auth.js');
 const { passwordResetService } = await import('../server/services/password-reset.js');
 const { createPushService } = await import('../server/services/push.js');
 const { processDueNotifications } = await import('../server/services/notifications.js');
+const { syncAllPreventionReminders } = await import('../server/services/prevention-reminders.js');
 const { memberEmail } = await import('../server/services/member-email.js');
 const { generateSecret, hashRecoveryCode } = await import('../server/utils/totp.js');
 
@@ -315,6 +316,27 @@ test('ein Quick-Link genuegt: 200 und deaktiviert statt 500 (NO ACTION)', async 
   assert.equal(count('SELECT COUNT(*) AS n FROM quick_links WHERE id = ?', link), 1, 'der Quick-Link bleibt');
 });
 
+test('#3783: the answer counts the open tasks the account still has - only those the administrator sees', async () => {
+  const u = /** @type {any} */ (await member('Aufgaben'));
+  const make = async (/** @type {any} */ by, /** @type {object} */ body) => {
+    const r = await by('POST', '/tasks', body);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.data.id;
+  };
+  const open = await make(admin, { title: 'Open', assigned_to: [u.id] });
+  await make(admin, { title: 'Second', assigned_to: [u.id] });
+  await make(admin, { title: 'Of somebody else' });
+  const done = await make(admin, { title: 'Done', assigned_to: [u.id] });
+  db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(done);
+  const archived = await make(admin, { title: 'Archived', assigned_to: [u.id] });
+  db.prepare("UPDATE tasks SET archived_at = '2026-10-01T00:00:00Z' WHERE id = ?").run(archived);
+  await make(u.call, { title: 'Private', assigned_to: [u.id], visibility: 'private' });
+  const r = await remove(u);
+  assert.equal(r.body.outcome, 'deactivated');
+  assert.equal(r.body.open_tasks, 2);
+  assert.equal(count('SELECT COUNT(*) AS n FROM task_assignments WHERE task_id = ? AND user_id = ?', open, u.id), 1, 'they stay assigned');
+});
+
 test('ein zweites Entfernen laesst ein deaktiviertes Konto, wie es ist', async () => {
   const u = await member('Zweimal');
   await deactivate(u);
@@ -478,11 +500,11 @@ test('bestehende Sitzung, auch wenn ihre Zeile noch dasteht: 401', async () => {
   assert.equal((await u.call('POST', '/tasks', { title: 'von einem Ehemaligen' })).status, 401);
   // Und keine der Routen, die ein Abo-Token ausstellen, laesst sich damit
   // erreichen: die geloeschten Adressen entstehen nicht neu.
-  for (const path of ['/calendar/feed', '/birthdays/feed', '/schedule/feed', '/inventory/deadlines-feed', '/health/cycle/feed', '/waste/feed']) {
+  for (const path of ['/calendar/feed', '/birthdays/feed', '/schedule/feed', '/inventory/deadlines-feed', '/health/cycle/feed', '/waste/feed', '/meals/feed']) {
     assert.equal((await u.call('GET', path)).status, 401, path);
     assert.equal((await u.call('POST', `${path}/regenerate`)).status, 401, `${path}/regenerate`);
   }
-  for (const column of ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'waste_feed_token']) {
+  for (const column of ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'waste_feed_token', 'meal_feed_token']) {
     assert.equal(row(u.id)[column], null, column);
   }
 });
@@ -781,6 +803,7 @@ const FEEDS = [
   ['cycle', 'cycle_feed_token'],
   ['schedule', 'schedule_feed_token'],
   ['waste', 'waste_feed_token'],
+  ['meals', 'meal_feed_token'],
 ];
 
 for (const [path, column] of FEEDS) {
@@ -1048,25 +1071,32 @@ test('Betreuung: wird die betreute Person geloescht, geht die geerbte Erinnerung
   const typeId = db.prepare(`
     INSERT INTO health_prevention_types (name, kind, default_interval_months, icon) VALUES ('Impfung Waise', 'vaccination', 12, 'syringe')
   `).run().lastInsertRowid;
-  const recordId = db.prepare(`
+  const record = (/** @type {number} */ userId) => db.prepare(`
     INSERT INTO health_prevention_records (user_id, type_id, given_on, visibility, created_by) VALUES (?, ?, '2025-07-01', 'private', ?)
-  `).run(kid.id, typeId, kid.id).lastInsertRowid;
-  const insert = db.prepare(`
-    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
-    VALUES ('health_prevention_due', ?, '2026-06-01T09:00:00', ?, ?) RETURNING id
-  `);
-  insert.get(recordId, kid.id, null);
-  const inherited = insert.get(recordId, carer.id, kid.id).id;
-  // Eine eigene Zeile der Betreuung, die mit dem Kind nichts zu tun hat.
-  const own = insert.get(recordId + 100000, carer.id, null).id;
+  `).run(userId, typeId, userId).lastInsertRowid;
+  const kidRecord = record(kid.id);
+  // Eine eigene Vorsorge der Betreuung, die mit dem Kind nichts zu tun hat.
+  const ownRecord = record(carer.id);
+  assert.equal((await admin('PUT', `/health/caregivers/${kid.id}`, { caregiver_ids: [carer.id] })).status, 200);
+  db.prepare("INSERT INTO sync_config (key, value) VALUES (?, '1')").run(`health_prevention_notify_caregivers:user:${kid.id}`);
+  // Die Zeilen legt derselbe Lauf an, den der Server 10 s nach dem Start und
+  // dann jede Minute macht. Von Hand eingefuegte ohne Datensatz raeumte er weg,
+  // sobald er zwischen Anlegen und Pruefen fiel (#3716).
+  syncAllPreventionReminders(db);
+  const rows = () => db.prepare(`
+    SELECT entity_id, assigned_from FROM reminders
+    WHERE entity_type = 'health_prevention_due' AND created_by = ? ORDER BY entity_id
+  `).all(carer.id).map((/** @type {any} */ r) => ({ ...r }));
+  const own = { entity_id: ownRecord, assigned_from: null };
+  assert.deepEqual(rows(), [{ entity_id: kidRecord, assigned_from: kid.id }, own]);
 
   const r = await remove(kid);
   assert.equal(r.body.outcome, 'deleted');
   // ON DELETE SET NULL machte aus der geerbten Zeile sonst eine scheinbar
   // selbst gesetzte (assigned_from leer), die auf einen geloeschten Datensatz zeigt.
-  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(inherited), undefined, 'die geerbte Zeile ist weg');
-  assert.ok(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(own), 'die eigene Zeile der Betreuung bleibt');
-  db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
+  assert.deepEqual(rows(), [own], 'die geerbte Zeile ist weg, die eigene der Betreuung bleibt');
+  syncAllPreventionReminders(db);
+  assert.deepEqual(rows(), [own], 'auch nach dem naechsten Lauf');
 });
 
 // --------------------------------------------------------------------------

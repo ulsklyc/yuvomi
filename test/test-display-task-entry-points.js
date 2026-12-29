@@ -35,7 +35,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { __test: tasks, openTaskById } = await import('../public/pages/tasks/index.ts');
 
 const AUFGABE = {
   id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', points: 5,
@@ -313,4 +313,69 @@ test('der Seitenaufbau von Aufgaben und Kalender uebergeht am Display ein gespei
     if (hadWindow) globalThis.window = prevWindow; else delete globalThis.window;
     restoreDom();
   }
+});
+
+// --------------------------------------------------------------------------
+// The task sheet on the wall (#3353): the overview opens it, and it offered nothing.
+// --------------------------------------------------------------------------
+
+const PEOPLE = [
+  { id: 5, display_name: 'Lea', can_tick_off: true },
+  { id: 6, display_name: 'Ben', can_tick_off: false },
+];
+
+/**
+ * Opens a task from outside the tasks page with `tasks: read`, the right of a paired tablet.
+ * @param {any} user @param {any} [task] @param {any[]} [people]
+ */
+async function openFromOverview(user, task = {}, people = PEOPLE) {
+  const { litDocument } = await import('./lit-document.mjs');
+  const g = /** @type {any} */ (globalThis);
+  const before = { api: g.__apiStub, view: g.__openDetailView, document: g.document };
+  g.document = litDocument;
+  /** @type {any} */
+  let view = null;
+  /** @type {string[]} */
+  const asked = [];
+  g.__openDetailView = (/** @type {any} */ options) => { view = options; };
+  g.__apiStub = {
+    get: async (/** @type {string} */ path) => {
+      asked.push(path);
+      if (path === '/tasks/7') return { data: { ...AUFGABE, created_by: 2, subtasks: [], ...task } };
+      if (path === '/tasks/meta/options') return { users: [{ id: 5, display_name: 'Lea' }, { id: 6, display_name: 'Ben' }], categories: [{ key: 'household' }] };
+      if (path === '/displays/people') return { data: people };
+      return { data: null };
+    },
+  };
+  Object.defineProperty(litDocument, 'styleSheets', { configurable: true, value: [{ href: '/styles/tasks.css' }] });
+  setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
+  try {
+    await openTaskById(7, { user });
+  } finally {
+    clearPermissions();
+    g.__apiStub = before.api;
+    g.__openDetailView = before.view;
+    g.document = before.document;
+    Reflect.deleteProperty(litDocument, 'styleSheets');
+  }
+  return { asked, actions: view.actions.map((/** @type {any} */ a) => [a.id, a.label, a.variant]), edit: view.edit };
+}
+
+const TABLET = { id: 4, role: 'member', access_scope: 'display' };
+
+test('the task sheet on the wall offers one action, naming who did it - even for one person (#3353)', async () => {
+  const wall = await openFromOverview(TABLET);
+  assert.deepEqual(wall.actions, [['task-detail-done-by', 'tasks.doneByMenuItem', 'primary']]);
+  assert.equal(wall.edit, undefined);
+  assert.ok(wall.asked.includes('/displays/people'), 'the server says who may tick off');
+
+  const person = await openFromOverview({ id: 2, role: 'member' });
+  assert.deepEqual(person.actions, [], 'a person who may only read still gets none');
+  assert.ok(!person.asked.includes('/displays/people'));
+});
+
+test('the task sheet on the wall offers nothing where nothing can be ticked off (#3353)', async () => {
+  assert.deepEqual((await openFromOverview(TABLET, { status: 'done' })).actions, []);
+  assert.deepEqual((await openFromOverview(TABLET, { archived_at: '2026-12-01T10:00:00Z' })).actions, []);
+  assert.deepEqual((await openFromOverview(TABLET, {}, [PEOPLE[1]])).actions, [], 'nobody may tick off');
 });

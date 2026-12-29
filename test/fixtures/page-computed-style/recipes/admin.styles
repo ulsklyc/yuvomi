@@ -502,6 +502,12 @@ main#component-root.has-kitchen-tabs
           display: none
           box-sizing: border-box
           user-select: none
+    div#recipes-cookable-filters.filter-chips.recipes-cookable-filters
+      display: none
+      box-sizing: border-box
+      padding-top: 8px
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
     div.split-view
       display: grid
       box-sizing: border-box

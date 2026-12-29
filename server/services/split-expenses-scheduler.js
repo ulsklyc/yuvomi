@@ -7,6 +7,7 @@ import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
 import { withTx } from '../db/tx.ts';
 import { buildSplits, insertExpenseLedger, membershipRefusal, SplitInputError } from './split-expenses.js';
+import { isActiveAccount } from './household-members.js';
 import { todayKey } from '../utils/timezone.js';
 import { addInterval, nextRunNotBefore } from '../utils/interval-date.js';
 
@@ -68,6 +69,12 @@ function resolveRecurringSplits(database, recurring) {
   // Beteiligten ueberhaupt IDs sind.
   const refusal = membershipRefusal(database, recurring.group_id, recurring.payer_id, splits.map((split) => split.user_id));
   if (refusal) throw new RecurringNotBookable('not_a_member', refusal);
+  // A deactivated account keeps its row in the group, so the balances stay, but
+  // nothing new is booked in its name (#3783).
+  const people = [recurring.payer_id, ...splits.map((/** @type {{ user_id: number }} */ split) => split.user_id)];
+  if (people.some((/** @type {number} */ id) => !isActiveAccount(database, id))) {
+    throw new RecurringNotBookable('former_member', 'The payer or a participant is deactivated.');
+  }
   return splits;
 }
 

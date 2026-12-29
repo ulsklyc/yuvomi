@@ -3,7 +3,8 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { t } from '/i18n.js';
+import { t, formatTime, formatUnit } from '/i18n.js';
+import { mealTime } from '/shared/meal-time.ts';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
@@ -62,11 +63,15 @@ export function mealRead(meal: Meal): Markup {
   const cookRow = cook
     ? readRowTemplate({ icon: 'cooking-pot', label: t('meals.cookLabel'), valueMarkup: html`<span class="meal-read__cook"><span aria-hidden="true">${foreign(renderAvatarStack([cook], { size: 24, maxVisible: 1 }))}</span><span>${cook.display_name}</span></span>` })
     : nothing;
+  // Time and duration only when somebody planned one (#2676).
+  const time = mealTime(meal);
   return html`
     <div class="meal-read detail-view" data-view="read" data-meal-id="${String(meal.id)}">
       <div class="detail-view__rows">
         ${readRowTemplate({ icon: 'calendar', label: t('meals.dateLabel'), value: meal.date ? dateText(meal.date, { weekday: true }) : '' })}
         ${readRowTemplate({ icon: 'utensils', label: t('meals.mealTypeLabel'), value: typeLabel })}
+        ${time.own ? readRowTemplate({ icon: 'clock', label: t('meals.startTimeLabel'), value: formatTime(time.start) }) : nothing}
+        ${time.own ? readRowTemplate({ icon: 'timer', label: t('meals.durationReadLabel'), value: formatUnit(time.duration, 'minute', { unitDisplay: 'short' }) }) : nothing}
         ${cookRow}
         ${readRowTemplate({ icon: 'list', label: t('meals.ingredientsLabel'), value: ingredients, multiline: true })}
         ${readRowTemplate({ icon: 'chef-hat', label: t('meals.savedRecipeLabel'), value: recipe?.title ?? '' })}

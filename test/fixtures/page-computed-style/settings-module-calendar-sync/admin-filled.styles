@@ -2247,7 +2247,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px
@@ -3328,6 +3327,38 @@ main#component-root
                           text-align: center
                           white-space: nowrap
                           cursor: pointer
+                        button.btn.btn--ghost.btn--sm
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 4px
+                          padding-right: 12px
+                          padding-bottom: 4px
+                          padding-left: 12px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          color: rgb(99, 97, 91)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          text-align: center
+                          white-space: nowrap
+                          cursor: pointer
                         button.btn.btn--danger-outline.btn--sm
                           display: flex
                           min-width: auto
@@ -4006,6 +4037,38 @@ main#component-root
                           text-align: center
                           white-space: nowrap
                           cursor: pointer
+                        button.btn.btn--ghost.btn--sm
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 4px
+                          padding-right: 12px
+                          padding-bottom: 4px
+                          padding-left: 12px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          color: rgb(99, 97, 91)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          text-align: center
+                          white-space: nowrap
+                          cursor: pointer
                         button.btn.btn--danger-outline.btn--sm
                           display: flex
                           min-width: auto
@@ -4159,7 +4222,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px
@@ -4423,7 +4486,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px
@@ -4487,7 +4550,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px
@@ -4827,7 +4890,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   font-size: 20px
                   font-weight: 600
                   line-height: 26px

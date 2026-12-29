@@ -3,7 +3,7 @@
  * Purpose: look at an existing entry without landing in its form. A tap opens a view without a
  *          single input field, so the on-screen keyboard has nothing to open for; "Edit" is a
  *          named intent and mounts the form only then.
- * Dependencies: /components/modal.js (sheet, footer, dirty base), /i18n.js, detail-view.css.
+ * Dependencies: /components/modal/index.ts (sheet, footer, dirty base), /i18n.js, detail-view.css.
  *
  * API:
  *   openDetailView({ title, accentColor, head, anchor, pane, sections, actions, edit, size, onClose })

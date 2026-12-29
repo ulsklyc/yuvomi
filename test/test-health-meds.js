@@ -451,6 +451,33 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   }
 });
 
+const tzModule = await import('/shared/timezone.ts');
+
+test('#1503: eine verpasste Dosis steht als ueberfaellig da, in beiden Listen; kommende und gebuchte nicht', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-06-15T18:00:00Z') });
+  const at = /** @param {string} time */ (time) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[0]} */ ({ date: '2026-06-15', medicationId: 1, scheduleId: 2, scheduledAt: `2026-06-15T${time}`, time, dose_qty: 1 });
+  const med = /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[1]} */ ({ id: 1, name: 'Eisen', active: 1, prn: 0 });
+  /** @param {string | null} status */
+  const log = (status) => /** @type {any} */ (status ? { id: 5, status } : null);
+  healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
+  tzModule.setDisplayTimeZone('Europe/Berlin');
+  try {
+    for (const [wo, render] of /** @type {[string, (time: string, status?: string | null) => string][]} */ ([
+      ['Medikamente', (time, status = null) => markupOf(healthHelpers.dueRowMarkup(at(time), med, log(status)))],
+      ['Uebersicht', (time, status = null) => markupOf(healthHelpers.overviewDueRowMarkup(at(time), med, log(status), true))],
+    ])) {
+      // 18:00 UTC ist 20:00 im Haushalt: 19:30 ist dort vorbei, auf der UTC-Uhr noch nicht.
+      assert.match(render('19:30'), /health-dose__time--overdue">19:30\s*<span class="health-dose__overdue">health\.meds\.overdue</, `${wo}: Uhrzeit und Wort`);
+      assert.match(render('19:30', 'pending'), /health\.meds\.overdue/, `${wo}: ein offener Eintrag ist nicht gebucht`);
+      assert.doesNotMatch(render('20:30'), /overdue/, `${wo}: kommende Dosis`);
+      for (const done of ['taken', 'skipped']) assert.doesNotMatch(render('19:30', done), /overdue/, `${wo}: ${done}`);
+    }
+  } finally {
+    tzModule.setDisplayTimeZone(null);
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null });
+  }
+});
+
 // --------------------------------------------------------
 // Einnahmeprotokoll: die Uhrzeit ist die des Haushalts (#1539)
 // --------------------------------------------------------
@@ -460,8 +487,6 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
 // laeuft deshalb in New York, der Haushalt in Berlin. Der Stub von
 // `formatTime` gibt sein Argument als Text zurueck; gelesen wird es ueber
 // `zonedTimeKey`, dieselbe Umrechnung wie im echten `formatTime`.
-
-const tzModule = await import('/shared/timezone.ts');
 
 function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {
@@ -507,6 +532,28 @@ test('#1539: Einnahmeprotokoll mit Geraet in der Haushaltszone - Wanduhrzeit unv
     ['2026-06-15', '08:10'], ['2026-06-14', '20:00'], ['2026-06-13', '01:30'],
   ]);
 }));
+
+test('#3705: toLocalStamp/parseLogInstant lesen die Haushaltszone, nicht die des Geraets', () => withZones('America/New_York', 'Europe/Berlin', () => {
+  // 2026-08-16T12:00:00Z ist in New York 08:00, in Berlin 14:00.
+  const at = new Date('2026-08-16T12:00:00Z');
+  assert.equal(toLocalStamp(at), '2026-08-16T14:00', 'die Haushaltszone, nicht die Geraetezone');
+  // Hin und zurueck bleibt derselbe Moment, egal welche Zone das Geraet hat.
+  const back = parseLogInstant(toLocalStamp(at));
+  assert.ok(back);
+  assert.equal(back.getTime(), at.getTime());
+}));
+
+test('#3705: in the repeated hour of the autumn change a dose counts from its first occurrence', async () => {
+  for (const device of ['Europe/Berlin', 'America/New_York']) {
+    await withZones(device, 'Europe/Berlin', () => {
+      const read = (/** @type {string} */ value) => parseLogInstant(value)?.toISOString();
+      assert.equal(read('2026-10-25T02:30'), '2026-10-25T00:30:00.000Z', `${device}: the first 02:30`);
+      assert.equal(read('2026-10-25 02:30:15'), '2026-10-25T00:30:15.000Z', `${device}: with a space and seconds`);
+      assert.equal(read('2026-10-25T03:00'), '2026-10-25T02:00:00.000Z', `${device}: the hour after is not moved`);
+      assert.equal(read('2026-03-29T02:30'), '2026-03-29T01:30:00.000Z', `${device}: a time the spring change skips moves on`);
+    });
+  }
+});
 
 // --------------------------------------------------------
 // Einnahmetreue: EIN Zeitraum auf beiden Flaechen (Critique 2026-10-05, R16)
@@ -1155,5 +1202,119 @@ test('#2879: paging keeps the focus at the end of the list, then on the first ne
       const first = details().querySelectorAll('.health-medlog__row')[20];
       assert.ok(first === page.doc.activeElement || first.contains(page.doc.activeElement), `${access}: the first new entry`);
     });
+  }
+});
+
+// #3698: ein gespeichertes Zeitfenster verschwand mit einem Klick. Der Entwurf
+// eines noch nicht gespeicherten Medikaments bleibt lokal (siehe #2054).
+test('#3698: deleting a saved dose time offers undo and waits to delete on the server', async () => {
+  const morning = { id: 11, medication_id: 7, time_of_day: '08:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const evening = { id: 12, medication_id: 7, time_of_day: '20:00', days_mask: null, dose_qty: 1, start_date: null, end_date: null, active: /** @type {1} */ (1) };
+  const med = { id: 7, name: 'Vitamin D', active: 1 };
+  healthHelpers.setViewStateForTest('meds', { schedulesByMed: { 7: [morning, evening] } });
+  healthHelpers.setViewStateForTest('overview', { schedulesByMed: { 7: [morning, evening] } });
+
+  /** @type {string[]} */
+  const calls = [];
+  const g = /** @type {any} */ (globalThis);
+  const keep = { open: g.__openModal, api: g.__apiStub, undo: g.__undoStub, window: g.window };
+  /** @type {any[]} */
+  const opened = [];
+  /** @type {{ commit: (ctx?: { keepalive?: boolean }) => unknown, restore: (err?: unknown) => void } | null} */
+  let undo = null;
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); };
+  g.__apiStub = {
+    get: async () => ({ data: [{ ...med, schedules: [morning, evening], logs: [] }] }),
+    delete: async (/** @type {string} */ path) => { calls.push(path); return { data: {} }; },
+  };
+  g.__undoStub = (/** @type {typeof undo} */ opts) => { undo = opts; };
+  g.window = g.window ?? {};
+
+  let markup = '';
+  /** @type {{ click: () => void }[]} */
+  let deleteButtons = [];
+  const host = {
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      markup = nodesMarkup(nodes);
+      deleteButtons = [...markup.matchAll(/data-sched-del="(\d+)"/g)].map((m) => {
+        const btn = {
+          disabled: false,
+          dataset: { schedDel: m[1] },
+          /** @type {() => void} */
+          click: () => {},
+          addEventListener(/** @type {string} */ type, /** @type {() => void} */ fn) { if (type === 'click') btn.click = fn; },
+        };
+        return btn;
+      });
+    },
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#sched-time') return { value: '08:00' };
+      if (sel === '#sched-dose') return { value: '' };
+      return null;
+    },
+    querySelectorAll(/** @type {string} */ sel) { return sel === '[data-sched-del]' ? deleteButtons : []; },
+  };
+  const panel = /** @type {any} */ ({
+    querySelector(/** @type {string} */ sel) {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    },
+    querySelectorAll: () => [],
+  });
+
+  try {
+    healthHelpers.openMedModal(/** @type {any} */ (med));
+    opened.at(-1).onSave(panel);
+    assert.equal(deleteButtons.length, 2, 'both saved dose times have a delete button');
+    deleteButtons[0].click();
+    assert.deepEqual(calls, [], 'the server delete waits for the undo window');
+    assert.ok(undo, 'an undo is offered');
+    const { meds } = await import('../public/pages/health/views/meds-model.ts');
+    const { reloadMeds } = await import('../public/pages/health/views/meds.ts');
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'the dose time leaves the open form at once');
+
+    // A reload during the window must not bring the dose time back from the server.
+    // Close the intake log first: an open one re-reads after the reload and would outlive the stub.
+    meds.history.open = false;
+    meds.history.loaded = false;
+    meds.history.depth = undefined;
+    await reloadMeds();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [12], 'a reload keeps the pending dose time hidden');
+
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo puts the dose time back');
+
+    undo = null;
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'deleting again offers undo');
+    // Closed form: the editor host is gone, undo still restores the schedule.
+    panel.querySelector = (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? null : { addEventListener() {} });
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual(meds.schedulesByMed[7].map((s) => s.id), [11, 12], 'undo works after the form is closed');
+
+    undo = null;
+    panel.querySelector = (/** @type {string} */ sel) => {
+      if (sel === '#med-sched-editor') return host;
+      if (sel === '#med-form') return { addEventListener() {} };
+      if (sel === '[type="submit"]') return { disabled: false };
+      return { value: '', checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} };
+    };
+    opened.at(-1).onSave(panel);
+    deleteButtons[0].click();
+    assert.ok(undo, 'the third delete offers undo');
+    await /** @type {any} */ (undo).commit({ keepalive: false });
+    assert.deepEqual(calls, ['/health/schedules/11'], 'the dose time is deleted only after the undo window');
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { schedulesByMed: {} });
+    healthHelpers.setViewStateForTest('overview', { schedulesByMed: {} });
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['__undoStub', keep.undo], ['window', keep.window]]) {
+      if (v === undefined) delete g[k]; else g[k] = v;
+    }
   }
 });

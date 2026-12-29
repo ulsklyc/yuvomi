@@ -23,6 +23,7 @@ import { syncTargetField } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
 import { renderDueClear } from './due-clear.ts';
 import { renderRotationSection } from './rotation.ts';
+import { quickAddHintText } from '/utils/quick-add/ui.ts';
 
 /**
  * Was hinter „Weitere Einstellungen" des Aufgabendialogs liegt, als Hinweis
@@ -141,7 +142,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
    * nichts Gesetztes versteckt sein, und eine Serie in eine Zusammenfassung zu
    * kuerzen hiesse, ihre Regel zu verschweigen. Der Abschnitt selbst entfaellt
    * ohne Recht (`renderReminderSection` liefert dann nichts). */
-  const recurrenceHtml = renderRRuleFields('task', task?.recurrence_rule, {
+  // Creating from the routines tab starts as a daily routine (#1713).
+  const newRoutine = !task && state.viewMode === 'routines' && window.location.pathname === '/tasks';
+  const rule = newRoutine ? 'FREQ=DAILY' : task?.recurrence_rule;
+  const recurrenceHtml = renderRRuleFields('task', rule, {
     allowFromCompletion: true,
     fromCompletion: !!task?.recurrence_from_completion,
     // AUSDRUECKLICH FALSE, nicht weggelassen (#960). Eine Aufgabe ist eine
@@ -155,7 +159,15 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Rotation und Wiederholung sind ein Paar: derselbe Platz, dasselbe Ein- und
   // Ausklappen (renderRotationSection erklaert die Regel).
   const rotationSection = renderRotationSection(users, task);
-  const recurrenceTucked = !task?.recurrence_rule;
+  const recurrenceTucked = !rule;
+  // A subtask and a task kept in a CalDAV list cannot be routines.
+  const routineField = task?.parent_task_id || task?.external_source === 'caldav' ? nothing : html`
+      <div class="form-group" id="task-routine-row" ?hidden=${!rule}>
+        ${foreign(formSwitchRowHtml({
+          label: t('tasks.routineToggle'), checked: newRoutine || Boolean(task?.is_routine),
+          hint: t('tasks.routineHint'), hintId: 'task-routine-hint', attrs: { id: 'task-routine', name: 'routine' },
+        }))}
+      </div>`;
   const reminderTucked = !reminder && reminderSection !== nothing;
   const advancedHint = taskAdvancedTopics({
     countdown: !task?.countdown,
@@ -198,12 +210,15 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 
   const advancedFields = advancedFieldsSection({
     task, pointsValue, prefillPoints, statusValue, visibility, locked,
-    countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
+    countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, routineField, rotationSection, reminderTucked, reminderSection,
   });
 
   return html`
     <form id="task-form" class="form-stack" novalidate>
       <input type="hidden" id="task-id" ${fieldDefault(String(task?.id ?? ''))}>
+      ${isEdit ? nothing : html`<button type="button" class="btn btn--ghost task-form__from-template" data-action="from-template">
+        <i data-lucide="copy" class="icon-md" aria-hidden="true"></i>${t('tasks.newFromTemplate')}
+      </button>`}
 
       <div class="form-group">
         <div class="form-field">
@@ -218,6 +233,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
             ${t('common.required')}
           </div>
         </div>
+        ${isEdit ? nothing : html`
+          <p class="form-hint" id="task-quick-add-hint">${quickAddHintText('task')}</p>
+          <div class="quick-add-proposal" id="task-quick-add-proposal" role="status" aria-live="polite" hidden></div>
+        `}
       </div>
 
       ${/* FAELLIGKEIT UND UHRZEIT IN EINER ZEILE, AUCH AM TELEFON (R22 D17).
@@ -282,14 +301,14 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
       <div class="form-group">
         <label class="label" for="task-description">${t('tasks.descriptionLabel')}</label>
         ${foreign(renderMarkdownToolbar())}
-        <textarea class="input" id="task-description" name="description"
-                  rows="6" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
+        <textarea class="input input--grows" id="task-description" name="description"
+                  rows="3" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
         <small class="form-hint">${t('tasks.descriptionMarkdownHint')}</small>
       </div>
 
       ${advancedSectionMarkup(advancedFields, { label: advancedLabel, hint: advancedHint })}
 
-      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${rotationSection}`}
+      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${routineField}${rotationSection}`}
 
       ${reminderTucked ? nothing : reminderSection}
 
@@ -312,10 +331,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 /** Die Felder hinter dem Aufklapper "Mehr Details" (advancedSection in renderModalContent). */
 function advancedFieldsSection({
   task, pointsValue, prefillPoints, statusValue, visibility, locked,
-  countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
+  countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, routineField, rotationSection, reminderTucked, reminderSection,
 }: {
   task: Task | null; pointsValue: number | string; prefillPoints: number; statusValue: string; visibility: string; locked: boolean;
-  countdownTucked: boolean; countdownField: unknown; recurrenceTucked: boolean; recurrenceHtml: string; rotationSection: unknown;
+  countdownTucked: boolean; countdownField: unknown; recurrenceTucked: boolean; recurrenceHtml: string; routineField: unknown; rotationSection: unknown;
   reminderTucked: boolean; reminderSection: unknown;
 }) {
   return html`
@@ -408,6 +427,6 @@ ${syncTargetField(task)}
         label: t('tasks.documentsLabel'),
       })}
 ${countdownTucked ? html`<div class="task-form__tucked">${countdownField}</div>` : nothing}
-${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationSection}</div>` : nothing}
+${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${routineField}${rotationSection}</div>` : nothing}
 ${reminderTucked ? html`<div class="task-form__tucked">${reminderSection}</div>` : nothing}`;
 }

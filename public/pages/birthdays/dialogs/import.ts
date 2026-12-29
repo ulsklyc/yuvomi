@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
@@ -215,7 +216,7 @@ export async function openImportModal() {
           // focus. Hand it back for the retry while this dialog is still open,
           // unless the user has moved focus elsewhere in the meantime.
           const active = document.activeElement;
-          if (isOwnModalOpen(dialog) && (!active || active === document.body || active === submitBtn)) {
+          if (dialog.isOpen() && (!active || active === document.body || active === submitBtn)) {
             submitBtn.focus();
           }
         }

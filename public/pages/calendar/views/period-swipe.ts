@@ -17,6 +17,7 @@ import { navigate } from '../navigation.ts';
 import { fitMonthDayCells } from './month-fit.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
+import { fitDayBlocks, renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
 
 // --------------------------------------------------------
@@ -213,6 +214,7 @@ export function buildPeriodGhost(dir: number, host: HTMLElement = document.creat
     buildDayIndex();
     if (state.view === 'month') renderMonthView(host);
     else if (state.view === 'week') renderWeekView(host);
+    else if (state.view === 'blocks') renderBlocksView(host);
     else renderDayView(host);
   } finally {
     _dayIndex.active = false;
@@ -255,14 +257,18 @@ export function periodSpan(live: HTMLElement) {
   return width - (live.querySelector<HTMLElement>('.week-view__times')?.getBoundingClientRect().width ?? 0);
 }
 
+/** The scrollport of a panel. In the "Blocks" view it is the panel itself, elsewhere it sits inside. */
+const scrollportOf = (panel: HTMLElement) => (panel.matches('.page-scrollport')
+  ? panel : panel.querySelector<HTMLElement>('.page-scrollport'));
+
 /**
  * Der Nachbar steht im Dokument: dieselbe Uhrzeit auf derselben Hoehe wie im
  * Panel (eine andere Ganztags-Zeile verschiebt sein Raster), und am Desktop-
  * Monat vermessen die Zellen ihre Chips wie im lebenden Raster.
  */
 export function alignPeriodGhost(ghost: HTMLElement & { _fittedWidth?: number }, live: HTMLElement) {
-  const lp = live.querySelector<HTMLElement>('.page-scrollport');
-  const gp = ghost.querySelector<HTMLElement>('.page-scrollport');
+  const lp = scrollportOf(live);
+  const gp = scrollportOf(ghost);
   if (lp && gp && state.view !== 'month') {
     gp.scrollTop = lp.scrollTop + (gp.getBoundingClientRect().top - lp.getBoundingClientRect().top);
   }
@@ -274,6 +280,7 @@ export function alignPeriodGhost(ghost: HTMLElement & { _fittedWidth?: number },
     const inset = col ? Math.round(col.getBoundingClientRect().left - live.getBoundingClientRect().left) : 0;
     ghost.style.clipPath = inset > 0 ? `inset(0 0 0 ${inset}px)` : '';
   }
+  if (state.view === 'blocks') fitDayBlocks(ghost);
   // Im Leerlauf geparkt, sind die Zellen schon vermessen - fuer genau diese
   // Breite. Ein zweites Vermessen beim Aufdecken schriebe Klassen und Texte neu
   // und kostete den ersten Zugframe wieder ein Layout.
@@ -293,7 +300,8 @@ export function alignPeriodGhost(ghost: HTMLElement & { _fittedWidth?: number },
  */
 export async function stepFromSwipe(bodyEl: HTMLElement, step: number) {
   // Der Nachbar unter dem Finger - nicht der fuer die Gegenrichtung, der noch geparkt steht.
-  const shown = bodyEl.querySelector<HTMLElement>('.period-swipe-ghost:not(.period-swipe-ghost--parked) .page-scrollport');
+  const ghost = bodyEl.querySelector<HTMLElement>('.period-swipe-ghost:not(.period-swipe-ghost--parked)');
+  const shown = ghost && scrollportOf(ghost);
   const keep = shown && state.view !== 'month'
     ? { top: shown.scrollTop, y: shown.getBoundingClientRect().top }
     : null;

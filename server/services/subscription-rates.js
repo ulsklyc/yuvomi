@@ -5,13 +5,13 @@ const log = createLogger('SubscriptionRates');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const FIXER_ENDPOINT = 'https://data.fixer.io/api/latest';
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers (Spalten gelesen, Zeilen ungetypt) */
+/** @param {import('../authorize/index.ts').Database} db - die Verbindung des Aufrufers (Spalten gelesen, Zeilen ungetypt) */
 function cachedRates(db, baseCurrency, currencies) {
-  const rows = db.prepare(`
+  const rows = /** @type {any[]} */ (db.prepare(`
     SELECT quote_currency, rate, fetched_at
     FROM subscription_exchange_rates
     WHERE base_currency = ?
-  `).all(baseCurrency);
+  `).all(baseCurrency));
   const rates = Object.fromEntries(rows.map((row) => [row.quote_currency, row.rate]));
   rates[baseCurrency] = 1;
   const oldest = rows.reduce((value, row) => Math.min(value, Date.parse(row.fetched_at)), Infinity);
@@ -23,7 +23,7 @@ function cachedRates(db, baseCurrency, currencies) {
   };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers; geschrieben in withTx(db, ...) */
+/** @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db - die Verbindung des Aufrufers; geschrieben in withTx(db, ...) */
 async function fetchFixerRates(db, baseCurrency, currencies) {
   const accessKey = process.env.FIXER_API_KEY?.trim();
   if (!accessKey) return null;
@@ -64,7 +64,7 @@ async function fetchFixerRates(db, baseCurrency, currencies) {
   return { rates: converted, fetchedAt, source: 'fixer' };
 }
 
-/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers */
+/** @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db - die Verbindung des Aufrufers */
 async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) {
   const unique = [...new Set(currencies.filter((currency) => currency !== baseCurrency))];
   const cached = cachedRates(db, baseCurrency, unique);
@@ -76,7 +76,9 @@ async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) 
   } catch (err) {
     log.warn(`Fixer refresh failed: ${err.message}`);
   }
-  return { ...cached, source: cached.fetchedAt ? 'stale-cache' : 'unavailable' };
+  // Another request may have stored the rate while this one failed.
+  const stored = cachedRates(db, baseCurrency, unique);
+  return { ...stored, source: stored.fetchedAt ? 'stale-cache' : 'unavailable' };
 }
 
 /**
@@ -87,23 +89,23 @@ async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) 
  * je Basis die Kurse ihrer Gegenwaehrungen (1 quote = rate base); eine Zeile in
  * der Gegenrichtung gilt umgekehrt.
  *
- * @param {ReturnType<typeof import('../db.js').get>} db  die Verbindung des Aufrufers
+ * @param {import('../authorize/index.ts').Database} db  die Verbindung des Aufrufers
  */
 function cachedRateInfo(db, from, to) {
   if (from === to) return { rate: 1, fetchedAt: null };
   const read = db.prepare(
     'SELECT rate, fetched_at FROM subscription_exchange_rates WHERE base_currency = ? AND quote_currency = ?',
   );
-  const direct = read.get(to, from);
+  const direct = /** @type {any} */ (read.get(to, from));
   if (Number(direct?.rate) > 0) return { rate: Number(direct.rate), fetchedAt: direct.fetched_at };
-  const inverse = read.get(from, to);
+  const inverse = /** @type {any} */ (read.get(from, to));
   if (Number(inverse?.rate) > 0) return { rate: 1 / Number(inverse.rate), fetchedAt: inverse.fetched_at };
   return null;
 }
 
 /**
  * Nur der Kurs aus cachedRateInfo(), oder null.
- * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {import('../authorize/index.ts').Database} db
  */
 function cachedRate(db, from, to) {
   return cachedRateInfo(db, from, to)?.rate ?? null;

@@ -317,7 +317,7 @@ router.post('/', validateRequest(), (req, res) => {
 
 /**
  * Central display options (#1766, #2436).
- * Body: { show_screensaver?: boolean, device_settings?: { night_from, night_until, idle_seconds, show_clock, cover_photo } }
+ * Body: { show_screensaver?: boolean, device_settings?: { night_from, night_until, idle_seconds, show_clock, cover_photo, night_only? } }
  *
  * DIE WAHL TRIFFT EIN ADMINISTRATOR, NICHT DAS TABLETT. Ein Display aendert
  * keine Einstellungen; diese Route liegt hinter `requireAdmin` wie alles hier,

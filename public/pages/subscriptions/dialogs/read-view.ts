@@ -35,6 +35,8 @@ export function subscriptionReadSections(subscription: Subscription) {
       // Abgeschlossen: keine naechste Zahlung (#2009, wie die Karte).
       value: subscription.next_payment_date && !isCompleted(subscription)
         ? `${dateText(subscription.next_payment_date, { weekday: true })} · ${dueLabel(subscription)}` : '' },
+    { icon: 'refresh-cw', label: t('subscriptions.renewalDetails'),
+      value: subscription.auto_renew && !isCompleted(subscription) ? t('subscriptions.autoRenewLabel') : '' },
     // Abgeschlossen: keine Erinnerung (#2011) - syncReminder hat sie entfernt.
     { icon: subscription.reminder_enabled === false ? 'bell-off' : 'bell', label: t('subscriptions.reminderDaysLabel'),
       value: isCompleted(subscription) ? '' : subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days }) },
@@ -43,10 +45,13 @@ export function subscriptionReadSections(subscription: Subscription) {
     { icon: 'wallet-cards', label: t('subscriptions.paymentMethodLabel'),
       value: subscription.payment_method_id ? rowPaymentMethodLabel(subscription) : '' },
     { icon: 'wallet', label: t('budget.accountLabel'),
-      value: subscription.account_id == null ? ''
+      value: subscription.account_id == null || subscription.book_expense === false ? ''
         : (subscription.account_archived
           ? t('subscriptions.accountArchivedMeta', { name: subscription.account_name || '' })
           : subscription.account_name || '') },
+    // Only when it is not booked (#3788): booked is the usual case.
+    { icon: 'circle-off', label: t('subscriptions.bookExpenseLabel'),
+      value: subscription.book_expense === false ? t('subscriptions.notBooked') : '' },
     { icon: 'at-sign', label: t('subscriptions.accountUsernameLabel'), value: subscription.account_username || '' },
     { icon: 'sticky-note', label: t('subscriptions.notesLabel'), value: subscription.notes || '', multiline: true },
   ];

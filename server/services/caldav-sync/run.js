@@ -23,7 +23,7 @@ import {
 import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { icsReading, isEcho } from '../outbound-echo.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
-import { storeImportedExceptions } from '../imported-occurrence-key.js';
+import { startReread, storeImportedExceptions } from '../imported-occurrence-key.js';
 import { parseICS, normalizeRecurrenceOverrides, providerStatusOf } from '../ics-parser.js';
 import { uploadedRowRule, legacyHealState } from './legacy.js';
 import {
@@ -31,6 +31,7 @@ import {
   uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -85,7 +86,19 @@ async function runSync(conn, { createClient } = {}) {
 
   if (accounts.length === 0) {
     log.debug('No CalDAV accounts configured.');
-    return { success: true, syncedAccounts: 0, syncedEvents: 0 };
+    return { success: true, syncedAccounts: 0, syncedEvents: 0, failedAccounts: [] };
+  }
+
+  // Without a selected calendar there is nothing to fail (#3530): an earlier failure goes,
+  // and a refused sign-in of this run does not count.
+  const unused = new Set();
+  for (const account of accounts) {
+    const enabled = conn.prepare(
+      'SELECT 1 FROM caldav_calendar_selection WHERE account_id = ? AND enabled = 1 LIMIT 1'
+    ).get(account.id);
+    if (enabled) continue;
+    unused.add(account.id);
+    recordOutcome(conn, account.id, 'sync', null);
   }
 
   // Client-Factory injizierbar (Tests), Default = echter tsdav-Client.
@@ -97,6 +110,8 @@ async function runSync(conn, { createClient } = {}) {
   // null geänderte - und nur letzteres ist eine Meldung im Standard-Log wert.
   let totalChangedEvents = 0;
   let successfulAccounts = 0;
+  /** @type {import('../caldav-outcome.js').FailedAccount[]} */
+  const failedAccounts = [];
 
   const inbound = prepareInbound(conn);
 
@@ -104,6 +119,8 @@ async function runSync(conn, { createClient } = {}) {
     try {
       const counts = await syncAccount(account, makeClient, inbound);
       if (!counts) continue;
+      settleOutcome(conn, account, 'sync', counts.failure, failedAccounts);
+      if (counts.skipped) continue;
 
       totalSyncedEvents  += counts.eventCount;
       totalChangedEvents += counts.changedCount;
@@ -114,8 +131,9 @@ async function runSync(conn, { createClient } = {}) {
         `${counts.changedCount} changed` +
         `${counts.deletedCount > 0 ? ` (${counts.deletedCount} deleted)` : ''}.`
       );
-    } catch (err) {
+    } catch (/** @type {any} */ err) {
       log.error(`Sync failed for account ${account.id}:`, err.message);
+      if (!unused.has(account.id)) settleOutcome(conn, account, 'sync', syncFailureOf(err), failedAccounts);
       // Continue with next account (don't abort entire sync)
     }
   }
@@ -129,7 +147,13 @@ async function runSync(conn, { createClient } = {}) {
   if (totalChangedEvents > 0) log.info(summary);
   else log.debug(summary);
 
-  return { success: true, syncedAccounts: successfulAccounts, syncedEvents: totalSyncedEvents };
+  // `success` stays true for callers from before #3530; how each account went stands in `failedAccounts`.
+  return {
+    success: true,
+    syncedAccounts: successfulAccounts,
+    syncedEvents: totalSyncedEvents,
+    failedAccounts,
+  };
 }
 
 /**
@@ -360,7 +384,7 @@ function prepareInbound(conn) {
  * @param {SyncAccountRow} account
  * @param {(account: SyncAccountRow) => any} makeClient
  * @param {InboundStatements} inbound
- * @returns {Promise<{eventCount: number, changedCount: number, deletedCount: number}|null>}
+ * @returns {Promise<{eventCount: number, changedCount: number, deletedCount: number, failure: import('../caldav-outcome.js').SyncFailure|null, skipped?: boolean}|null>}  null: nothing to do
  */
 async function syncAccount(account, makeClient, inbound) {
   const { conn } = inbound;
@@ -409,7 +433,7 @@ async function syncAccount(account, makeClient, inbound) {
       `Account ${account.id}: the server listed no calendars, but ${enabledCalendars.length} are selected. ` +
       `Skipping this run - assuming an incomplete answer rather than a deleted account.`
     );
-    return null;
+    return { eventCount: 0, changedCount: 0, deletedCount: 0, failure: NOTHING_LISTED, skipped: true };
   }
 
   // Schreibrechte je Kalender für die Zielauswahl der Formulare (#1840).
@@ -464,6 +488,10 @@ async function syncAccount(account, makeClient, inbound) {
   // Wurde jeder eingeschaltete Kalender gelesen? Nur dann belegt ein
   // fehlendes Objekt, dass es auf dem Server fort ist.
   let fetchedEveryCalendar = true;
+  // Only a failed fetch counts for the card (#3530), not a calendar switched off during the run.
+  /** @type {unknown[]} */
+  const fetchErrors = [];
+  let fetchedCount = 0;
   // Ist der Kalender noch eingeschaltet (#2941)? Die Auswahl oben ist vor
   // dem Abruf gelesen; wer ihn währenddessen abwählt (womöglich samt
   // seiner Termine), bekommt sie nicht durch diesen Lauf zurück.
@@ -508,8 +536,10 @@ async function syncAccount(account, makeClient, inbound) {
     } catch (err) {
       log.error(`Failed to fetch calendar objects from ${selCal.calendar_name}:`, err.message);
       fetchedEveryCalendar = false;
+      fetchErrors.push(err);
       continue;
     }
+    fetchedCount++;
     // Während des Abrufs abgewählt: wie ein nicht gelesener Kalender.
     if (!isStillSelected.get(account.id, selCal.calendar_url)) {
       log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
@@ -635,7 +665,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
   acc.changedCount += deletedCount;
 
-  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount };
+  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: fetchFailureOf(fetchErrors, fetchedCount) };
 }
 
 /**
@@ -728,7 +758,10 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
     // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
     // in dem Stand, für den er vorgemerkt wurde (#1883).
-    if (acc.awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
+    // Mit der Serie gehen ihre geänderten Vorkommen aus demselben Objekt.
+    const awaitsDeletion = (/** @type {string} */ uid) =>
+      acc.awaitsDeletion(uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null);
+    if (awaitsDeletion(ev.uid) || (ev.seriesUid && awaitsDeletion(ev.seriesUid))) {
       acc.accountUids.add(ev.uid);
       return;
     }
@@ -866,7 +899,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
     // (#2000, #2034 Schritt 5).
     if (ev.rrule && Array.isArray(ev.exdates)) {
-      if (storeImportedExceptions(conn, eventId, ev) > 0) changed = true;
+      if (storeImportedExceptions(conn, eventId, ev, { startReread: startReread(existing, ev) }) > 0) changed = true;
     }
 
     acc.eventCount++;
@@ -1032,6 +1065,7 @@ export function getStatus(conn) {
       caldavUrl: acc.caldav_url,
       username: acc.username,
       lastSync: acc.last_sync,
+      ...outcomeFields(acc, 'sync'),
       enabledCalendars: calendarCount,
     };
   });

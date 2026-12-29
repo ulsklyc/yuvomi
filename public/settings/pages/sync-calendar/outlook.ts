@@ -2,14 +2,15 @@
  * Module: the Outlook card of the calendar synchronisation sheet (phase 4, R2)
  * Purpose: Microsoft Graph, One-Way-Push Yuvomi -> Outlook: a card per account, its calendars, the
  *          target and the person of the automatic push.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createDisclosure, createInlineError, createSettingRow, createStatusSummary } from '/settings/components.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

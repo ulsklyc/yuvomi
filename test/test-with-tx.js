@@ -241,17 +241,17 @@ onBothDrivers('{ immediate: true }: BEGIN IMMEDIATE aussen, SAVEPOINT innen, ohn
 // --------------------------------------------------------
 
 onBothDrivers('async fn: Fehler, und was vor dem ersten await geschrieben wurde, faellt', (db) => {
-  // Per Namen uebergeben - genau die Schreibweise, die TX-ASYNC-FN im Lint nicht
-  // sieht. Zwei Riegel bleiben: der Typ von fn (deshalb die erwartete
+  // Als Teil eines Objekts uebergeben - eine Schreibweise, die TX-ASYNC-FN im Lint
+  // nicht sieht. Zwei Riegel bleiben: der Typ von fn (deshalb die erwartete
   // Fehlermeldung von tsc - faellt der Typriegel, wird DIESE Zeile zum
   // Typfehler) und der Laufzeitriegel, der hier gemessen wird.
-  const asyncBody = async () => {
+  const body = { async: async () => {
     write(db, 'before-await');
     await null;
-  };
+  } };
   assert.throws(
     // @ts-expect-error eine async-Funktion ist als fn ein Typfehler
-    () => withTx(db, asyncBody),
+    () => withTx(db, body.async),
     (err) => err instanceof TypeError && /withTx/.test(err.message) && /promise/i.test(err.message),
   );
   assert.equal(inTransaction(db), false);

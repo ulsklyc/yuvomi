@@ -16,8 +16,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
+import { appCss } from './drawn-app.js';
 import { parseHtml, select } from './fake-dom.js';
-import { readFileSync } from './read-source.js';
 
 // /pages/tasks.js zieht zwei Web Components mit (Kategorie- und Tag-Verwalter),
 // die zur Ladezeit von HTMLElement ableiten. Node kennt das Global nicht; ein
@@ -404,15 +404,13 @@ test('Aufgabendialog: Prioritaet und Kategorie offen im Hauptteil, der Aufklappe
   assert.ok(!hint.includes('tasks.priorityLabel'), 'was offen steht, nennt der Hinweis nicht');
 });
 
-test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex sticht sonst hidden', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const hides = (sel) => [...eachRule(css)].some((r) => r.selector.split(',').some((s) => s.trim() === sel)
-    && /display:\s*none/.test(r.body));
-  // Seit R21 S9a haelt das die EINE globale [hidden]-Regel (reset.css, D13).
-  const { globalHiddenRule } = await import('./css-rules.js');
-  assert.ok(globalHiddenRule() || hides('.detail-subtask--add[hidden]'), 'der Knopf verschwindet, solange das Feld offen ist');
-  assert.ok(globalHiddenRule() || hides('.detail-subtask-compose[hidden]'), 'das Feld verschwindet, solange es zu ist');
+test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex sticht sonst hidden', () => {
+  const css = appCss('tasks.css');
+  for (const [tag, cls] of [['button', 'detail-subtask detail-subtask--add'], ['form', 'detail-subtask-compose']]) {
+    const shown = (/** @type {string} */ attr) => css.value(select(parseHtml(`<${tag} class="${cls}"${attr}></${tag}>`), tag)[0], 'display');
+    assert.equal(shown(' hidden'), 'none', `.${cls} steht trotz hidden da`);
+    assert.equal(shown(''), 'flex', `.${cls}: die Regel, die hidden sticht`);
+  }
 });
 
 test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagworte als Daten', () => {
@@ -431,6 +429,8 @@ test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagw
     assert.equal(field('#task-title')?.getAttribute('value'), tag);
     assert.equal(field('#task-points')?.getAttribute('value'), '3');
     const note = /** @type {any} */ (field('#task-description'));
+    assert.equal(note?.getAttribute('rows'), '3', 'three lines, the field grows with its text (#1507)');
+    assert.equal(note?.classList.contains('input--grows'), true);
     assert.equal(note?.value ?? note?.getAttribute('value'), `</textarea>${tag}`, 'die Notiz steht im Feld');
     assert.deepEqual(select(root, '#task-tag-suggestions option').map((o) => o.getAttribute('value')), [tag]);
     const chosen = (/** @type {string} */ id) => select(root, `#${id} option`).filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
