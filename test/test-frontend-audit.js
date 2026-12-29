@@ -512,7 +512,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   for (const loader of ['loadMeds', 'loadOverview']) {
     const body = fn(loader);
     assert.match(body, /^async function \w+\([^)]*\) \{\n\s*const startedAt = Date\.now\(\);/, `${loader}: Start vor dem ersten Abruf`);
-    assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*$/, `${loader}: klaert am Ende`);
+    assert.match(body, /doseAttempts\.confirmedBy\(startedAt, \w+\.(?:list|meds)\.map\(\(m\) => m\.id\)\);\s*(?:return true;\s*)?$/, `${loader}: klaert am Ende`);
   }
 });
 
@@ -4879,7 +4879,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
-  // Dass `--ink` an den Rechte-Chips gewinnt, misst test-drawn-contrast.js: die Regel stand hier gruen, waehrend sie verlor.
+  // Dass `--ink` an den Rechte-Chips gewinnt, misst test-control-cascade-pages.js: die Regel stand hier gruen, waehrend sie verlor.
   assert.match(settingsStyles(), /\.settings-avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
 });
 

@@ -10,7 +10,7 @@ import { expandIn } from '/utils/collapse.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
-import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { readHealthPerson, readHealthPersonParam } from '/utils/health-person.ts';
 import { vitalsPath } from '/utils/health-vitals-window.ts';
 import { healthState } from '../state.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -24,7 +24,7 @@ import { beginLoad, visibleRows } from '../undo-delete.ts';
 import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
 import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
 import { refreshHealthFab } from '../fab.ts';
-import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adoptSessionPerson, beginPersonRead, chosenPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
 import { medsWithPlansPath, splitMedPlans, wirePrn, withoutPendingSchedules } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
@@ -43,6 +43,7 @@ export function maybeMountOverview(activeRoute: string) {
 async function mountOverview() {
   draw(overview.root!, areaLoadingMarkup('overview', 'list'));
 
+  let current = false;
   try {
     const today = todayKey();
     overview.exportRange = { from: addLocalDays(today, -(OVERVIEW_EXPORT_DAYS - 1)), to: today };
@@ -50,23 +51,26 @@ async function mountOverview() {
     // gezeigte Person nur, wenn noch keine feststeht und auch die eigene nicht
     // bekannt ist (loadHealthMembers). Sonst haengt loadOverview() nicht an ihr -
     // die Person steht dann hier schon fest, und beide laufen gleichzeitig.
-    // Steht in der Sitzung eine fremde Person und kennt die Uebersicht ihre
+    // Nennt die Adresse (`?person=`) oder die Sitzung eine fremde Person und
+    // kennt die Uebersicht ihre
     // Mitglieder noch nicht, erst die Liste: nur gegen sie laesst sich die
     // Person pruefen (pickHealthPerson), bevor ihre Daten geladen werden.
-    const stored = readHealthPerson(overview.meId);
-    const unchecked = stored != null && stored !== overview.meId && !overview.members.length;
-    const person = unchecked
-      ? null
-      : (overview.members.length
-        ? pickHealthPerson({ members: overview.members, meId: overview.meId, stored })
-        : overview.meId);
+    const named = [readHealthPersonParam(globalThis.location?.search), readHealthPerson(overview.meId)];
+    const unchecked = named.some((id) => id != null && id !== overview.meId);
+    const person = overview.members.length
+      ? chosenPerson(overview)
+      : (unchecked ? null : overview.meId);
     if (person) {
       overview.personId = person;
-      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead)]);
+      [, current] = await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead)]);
+      // The address named somebody else while the list was read (#4145).
+      if (!current && overview.personId !== person) current = await loadOverview(entryRead);
     } else {
       await loadHealthMembers(overview, healthState.healthUser);
-      await loadOverview(entryRead);
+      current = await loadOverview(entryRead);
     }
+    overview.loaded = true;
+    if (!current) return;
     overview.error = false;
   } catch (err) {
     console.error('[Health] overview mount error:', err);
@@ -85,6 +89,7 @@ function entryRead(): AreaRead {
   return readSummary(loadHealthSummary(overview.personId, { fresh: true, areas }));
 }
 
+/** @returns false when a newer read or another person came meanwhile; the newer read draws */
 async function loadOverview(source?: () => AreaRead) {
   const startedAt = Date.now();
   const scheduleLoad = beginLoad('medSchedules');
@@ -108,7 +113,8 @@ async function loadOverview(source?: () => AreaRead) {
   // weiter dieselbe Regel wie oben - sie waehlt nur noch, welche Abrufe in der
   // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
-  const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
+  const isCurrent = beginPersonRead(overview);
+  const answers = await Promise.all([
     // The month the tiles draw, and per type the latest reading and the one before.
     read('vitals', vitalsPath(overview.personId, overviewVitals())),
     read('medications', medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
@@ -117,7 +123,12 @@ async function loadOverview(source?: () => AreaRead) {
     healthState.cycleEnabled && ownView
       ? read('cycle_settings', '/health/cycle/settings').then((res) => res.data || {}, () => ({}))
       : null,
-  ]);
+  ]).catch((err) => {
+    if (isCurrent()) throw err;
+    return null;
+  });
+  if (!answers || !isCurrent()) return false;
+  const [vRes, mRes, cpRes, clRes, cycleSettings] = answers;
   overview.vitals = vRes.data || [];
   overview.vitalUnits = vRes.unit_counts ?? null;
   const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
@@ -133,11 +144,12 @@ async function loadOverview(source?: () => AreaRead) {
   overview.cycleSettings = cycleSettings;
 
   doseAttempts.confirmedBy(startedAt, overview.meds.map((m) => m.id));
+  return true;
 }
 
 async function switchOverviewPerson() {
   try {
-    await loadOverview();
+    if (!await loadOverview()) return;
     overview.error = false;
   } catch (err) {
     console.error('[Health] overview load error:', err);
@@ -148,7 +160,7 @@ async function switchOverviewPerson() {
 
 export async function reloadOverview() {
   try {
-    await loadOverview();
+    if (!await loadOverview()) return;
     overview.error = false;
   } catch (err) {
     console.error('[Health] overview reload error:', err);

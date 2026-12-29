@@ -1431,3 +1431,26 @@ test('Zielgroesse: am Zeiger und am Finger gilt die Zahl aus DESIGN.md, und der 
   }
   assert.ok(pointer >= size('--target-md', DESKTOP), 'nicht unter der Untergrenze --target-md');
 });
+
+test('ein gewaehlter Wochentag und die Initialen auf hellem Grund bleiben lesbar, auch unter dem Zeiger', () => {
+  // `.rrule-day:hover` wog schwerer als `--active` (Akzent auf Akzent, 1,24:1), `--ink` stand vor seiner Grundregel (3,2:1).
+  const cases = /** @type {const} */ ([['.rrule-day--active', 4], ['.perm-chip__avatar--ink', 1]]);
+  // Die Avatarfarbe steht als `rgb(r, g, b)` im Abzug.
+  const hex = (/** @type {string | null} */ value) => String(value).replace(/^rgb\((\d+), (\d+), (\d+)\)$/, (_, ...c) => `#${c.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`);
+  for (const [selector, least] of cases) {
+    const hits = drawing(selector);
+    assert.ok(hits.flatMap(({ els }) => els).length >= least, `Reichweite: ${selector}`);
+    for (const { m, css, els } of hits) for (const theme of ['light', 'dark']) {
+      const env = { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-color-scheme': theme } };
+      const html = /** @type {El} */ (/** @type {any} */ (m.root).querySelector('html'));
+      html.setAttribute('data-theme', theme);
+      for (const el of els) for (const gesture of [[], ['hover'], ['hover', 'active'], ['focus', 'focus-visible']]) {
+        const state = live(new Map([[el, new Set(gesture)]]));
+        const [ink, ground] = ['color', 'background-color'].map((prop) => val(css, el, prop, env, { state }));
+        const ratio = contrastRatio(hex(ink), hex(ground));
+        assert.ok(ratio != null && ratio >= 4.5, `${theme} ${m.page} ${nameOf(el)} :${gesture.join(':')} ${ink} auf ${ground}: ${ratio?.toFixed(2)}`);
+      }
+      html.removeAttribute('data-theme');
+    }
+  }
+});

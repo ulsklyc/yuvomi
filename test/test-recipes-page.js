@@ -846,6 +846,240 @@ test('scheitert der Aufbau vor dem Zeichnen, raeumen auch die Harnesses auf, die
   assert.deepEqual(hooksNow().map((v, i) => v === before[i]), HOOKS.map(() => true), 'contacts');
 });
 
+// ── Import von einer Webseite (#1890) ──────────────────────────────────────
+
+test('#1890: importierter Text steht als Text im Formular, nie als Markup', async () => {
+  const hostile = '"><img src=x onerror=alert(1)>';
+  const answers = {
+    'POST /recipes/from-url': () => ({ data: {
+      title: hostile,
+      preparation: hostile,
+      notes: null,
+      recipe_url: 'https://example.com/r',
+      ingredients: [{ name: hostile, quantity: null, category: 'Sonstiges' }],
+      image_data: null,
+      duplicate: { id: 1, title: hostile },
+    } }),
+  };
+  await withRecipes({ answers }, async ({ openDialog, tap }) => {
+    const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+    openRecipeModal('create');
+    const { panel } = await openDialog();
+    at(panel, '#recipe-import-url').value = 'https://example.com/r';
+    await tap('#recipe-import-btn', panel);
+    assert.equal(at(panel, '#recipe-title').value, hostile);
+    assert.equal(at(panel, '.ingredient-row__name').value, hostile);
+    assert.ok(at(panel, '#recipe-import-duplicate').textContent.includes(hostile));
+    assert.equal(all(panel, 'img[onerror]').length, 0);
+  });
+});
+
+const PNG = 'data:image/png;base64,aGk=';
+/** @param {Record<string, unknown>} [over] */
+const draft = (over = {}) => ({
+  title: 'Lasagne', preparation: '1. Schichten.', notes: null, recipe_url: 'https://example.com/r',
+  ingredients: [{ name: '500 g Hack', quantity: null, category: 'Sonstiges' }], image_data: PNG, truncated: [], duplicate: null, ...over,
+});
+
+/**
+ * The new-recipe dialog with an import that answers with `drafts`, one after the other.
+ * @param {{ drafts?: any[], confirm?: boolean }} options
+ * @param {(page: any) => Promise<void>} fn
+ */
+async function withImport({ drafts = [draft()], confirm = true }, fn) {
+  const left = [...drafts];
+  await withRecipes({ confirm, answers: { 'POST /recipes/from-url': () => ({ data: left.shift() }) } }, async (page) => {
+    const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+    openRecipeModal('create');
+    const { panel } = await page.openDialog();
+    await fn({
+      ...page, panel,
+      run: async () => { at(panel, '#recipe-import-url').value = 'https://example.com/r'; await page.tap('#recipe-import-btn', panel); },
+      form: () => ({
+        title: at(panel, '#recipe-title').value, preparation: at(panel, '#recipe-preparation').value, url: at(panel, '#recipe-url').value,
+        ingredients: all(panel, '.ingredient-row__name').map((/** @type {any} */ el) => el.value), image: /** @type {any} */ (panel)._bildStand(),
+      }),
+    });
+  });
+}
+const IMPORTED = { title: 'Lasagne', preparation: '1. Schichten.', url: 'https://example.com/r', ingredients: ['500 g Hack'], image: PNG };
+
+test('#1890: an empty form is filled without a question, and so is a second import over an untouched one', async () => {
+  await withImport({ drafts: [draft(), draft({ title: 'Curry', preparation: null, image_data: null })] }, async ({ run, form, confirms }) => {
+    await run();
+    assert.deepEqual(form(), IMPORTED);
+    await run();
+    assert.deepEqual(form(), { ...IMPORTED, title: 'Curry', preparation: '', image: undefined }, 'nothing of the first page stays');
+    assert.equal(confirms.length, 0);
+  });
+});
+
+test('#1890: what the person typed is replaced only after a yes, whichever field it stands in', async () => {
+  /** @type {Array<[string, (page: any) => unknown]>} */
+  const cases = [
+    ['name', ({ panel }) => { at(panel, '#recipe-title').value = 'Omas Lasagne'; }],
+    ['preparation', ({ panel }) => { at(panel, '#recipe-preparation').value = 'Erst die Sosse.'; }],
+    ['link', ({ panel }) => { at(panel, '#recipe-url').value = 'https://example.org/oma'; }],
+    ['ingredient', async ({ panel, tap }) => { await tap('#recipe-add-ingredient', panel); at(panel, '.ingredient-row__name').value = 'Muskat'; }],
+    ['quantity alone', async ({ panel, tap }) => { await tap('#recipe-add-ingredient', panel); at(panel, '.ingredient-row__qty').value = '2'; }],
+  ];
+  for (const [what, type] of cases) {
+    await withImport({ confirm: false }, async (page) => {
+      await type(page);
+      const before = page.form();
+      await page.run();
+      assert.equal(page.confirms.length, 1, what);
+      assert.equal(page.confirms[0].opts.closeOnConfirm, false, 'the form comes back after the answer');
+      assert.deepEqual(page.form(), before, `${what}: a no changes nothing`);
+      assert.equal(at(page.panel, '#recipe-import-status').hidden, true, `${what}: no success either`);
+      assert.equal(at(page.panel, '#recipe-save').disabled, false);
+    });
+    await withImport({ confirm: true }, async (page) => {
+      await type(page);
+      await page.run();
+      assert.equal(page.confirms.length, 1, what);
+      assert.deepEqual(page.form(), IMPORTED, `${what}: a yes replaces`);
+    });
+  }
+});
+
+test('#1890: a field the page says nothing about keeps what the person typed, without a question', async () => {
+  await withImport({ drafts: [draft({ preparation: null, ingredients: [] })] }, async ({ panel, tap, run, form, confirms }) => {
+    at(panel, '#recipe-preparation').value = 'Erst die Sosse.';
+    await tap('#recipe-add-ingredient', panel);
+    at(panel, '.ingredient-row__name').value = 'Muskat';
+    await run();
+    assert.equal(confirms.length, 0);
+    assert.deepEqual(form(), { ...IMPORTED, preparation: 'Erst die Sosse.', ingredients: ['Muskat'] });
+  });
+});
+
+test('#1890: which fields the question is about, the picture included', async () => {
+  const { typedFields } = await import('../public/pages/recipes/dialogs/recipe-import.ts');
+  const none = { title: '', preparation: '', url: '', image: '', ingredients: '' };
+  const page = { title: 'A', preparation: 'B', url: 'C', image: 'D', ingredients: 'E' };
+  const own = { title: 'a', preparation: 'b', url: 'c', image: 'd', ingredients: 'e' };
+  assert.deepEqual(typedFields(none, page, null), []);
+  assert.deepEqual(typedFields(own, page, null), Object.keys(page));
+  assert.deepEqual(typedFields(own, page, own), [], 'untouched since the import before');
+  assert.deepEqual(typedFields({ ...own, image: 'x' }, page, own), ['image']);
+  assert.deepEqual(typedFields(own, { ...page, image: '' }, null), ['title', 'preparation', 'url', 'ingredients']);
+  assert.deepEqual(typedFields(page, page, null), [], 'the same words are no loss');
+});
+
+test('#1890: an edit after an import counts as typed', async () => {
+  await withImport({ drafts: [draft(), draft({ title: 'Curry' })], confirm: false }, async ({ panel, run, form, confirms }) => {
+    await run();
+    at(panel, '.ingredient-row__qty').value = '500 g';
+    await run();
+    assert.equal(confirms.length, 1);
+    assert.equal(form().title, 'Lasagne');
+  });
+});
+
+test('#1890: a page that held more than a recipe takes says so next to the form', async () => {
+  for (const [truncated, shown] of /** @type {Array<[string[], boolean]>} */ ([[[], false], [['preparation'], true], [['ingredients'], true]])) {
+    await withImport({ drafts: [draft({ truncated })] }, async ({ panel, run }) => {
+      await run();
+      const el = at(panel, '#recipe-import-truncated');
+      assert.equal(!el.hidden && el.textContent.length > 0, shown, JSON.stringify(truncated));
+    });
+  }
+});
+
+test('#1890: no import starts while the recipe is saved, so nothing frees the save button for a second one', async () => {
+  for (const fails of [false, true]) {
+    /** @type {(value?: unknown) => void} */
+    let answer = () => {};
+    const saved = new Promise((resolve) => { answer = resolve; });
+    await withRecipes({ answers: {
+      'POST /recipes/from-url': { data: draft() },
+      'POST /recipes': () => saved.then(() => {
+        if (fails) throw new Error('offline');
+        return { data: recipeRow(99, 'Suppe') };
+      }),
+    } }, async ({ openDialog, tap, asked }) => {
+      const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+      openRecipeModal('create');
+      const { panel } = await openDialog();
+      at(panel, '#recipe-title').value = 'Suppe';
+      at(panel, '#recipe-import-url').value = 'https://example.com/r';
+      await tap('#recipe-save', panel);
+      const locked = () => ['#recipe-save', '#recipe-import-btn', '#recipe-import-url'].map((id) => at(panel, id).disabled === true);
+      assert.deepEqual(locked(), [true, true, true]);
+      await tap('#recipe-import-btn', panel);
+      assert.deepEqual(locked(), [true, true, true], 'still saving');
+      assert.deepEqual(asked.filter((/** @type {string} */ a) => a.startsWith('POST ')), ['POST /recipes']);
+      answer();
+      await settle();
+      if (fails) assert.deepEqual(locked(), [false, false, false], 'after an error the form can be used again');
+    });
+  }
+});
+
+/**
+ * An import whose answer arrives while the form is parked under "Discard changes?".
+ * @param {{ typed?: string, discard?: boolean, fails?: boolean }} options
+ */
+async function answerUnderQuestion({ typed = '', discard = false, fails = false }) {
+  const globals = /** @type {any} */ (globalThis);
+  /** @type {(value?: unknown) => void} */
+  let answer = () => {};
+  const page = new Promise((resolve) => { answer = resolve; });
+  /** @type {any} */
+  let seen;
+  await withRecipes({ answers: { 'POST /recipes/from-url': () => page.then(() => {
+    if (fails) throw new Error('offline');
+    return { data: draft() };
+  }) } }, async ({ openDialog, tap, confirms }) => {
+    // The handle of the real dialog: parked it is not the open one, its signal stands until it closes.
+    const life = new AbortController();
+    let parked = false;
+    /** @type {(value?: unknown) => void} */
+    let questionGone = () => {};
+    const { __openModal: open, __whenModalClosed: closed } = globals;
+    globals.__openModal = (/** @type {unknown} */ opts) => {
+      open(opts);
+      return { signal: life.signal, close: async () => true, isOpen: () => !parked && !life.signal.aborted };
+    };
+    globals.__whenModalClosed = () => new Promise((resolve) => { questionGone = resolve; });
+    try {
+      const { openRecipeModal } = await import('../public/pages/recipes/dialogs/recipe-form.ts');
+      openRecipeModal('create');
+      const { panel } = await openDialog();
+      at(panel, '#recipe-title').value = typed;
+      at(panel, '#recipe-import-url').value = 'https://example.com/r';
+      await tap('#recipe-import-btn', panel);
+      parked = true;
+      answer();
+      await settle();
+      const asked = confirms.length;
+      if (discard) life.abort();
+      parked = false;
+      questionGone();
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      await settle();
+      seen = {
+        askedWhileParked: asked, asked: confirms.length, title: at(panel, '#recipe-title').value,
+        status: at(panel, '#recipe-import-status').textContent, error: at(panel, '#recipe-import-error').hidden === false,
+      };
+    } finally {
+      globals.__openModal = open;
+      globals.__whenModalClosed = closed;
+    }
+  });
+  return seen;
+}
+
+test('#1890: an answer that arrives under "Discard changes?" waits for the form', async () => {
+  const done = { askedWhileParked: 0, asked: 0, title: 'Lasagne', status: 'recipes.importSuccess', error: false };
+  assert.deepEqual(await answerUnderQuestion({}), done);
+  assert.deepEqual(await answerUnderQuestion({ typed: 'Omas Lasagne' }), { ...done, asked: 1 }, 'its own question comes after the first one');
+  assert.deepEqual(await answerUnderQuestion({ fails: true }), { ...done, title: '', status: '', error: true }, 'an error is said as well');
+  const { title, asked } = await answerUnderQuestion({ typed: 'Omas Lasagne', discard: true });
+  assert.deepEqual({ title, asked }, { title: 'Omas Lasagne', asked: 0 }, 'discarded: nothing is asked or written any more');
+});
+
 // ── Nährwerte je Portion und „Als gegessen erfassen" (#1327) ────────────────
 
 const LOG = '[data-action="log-eaten"]';

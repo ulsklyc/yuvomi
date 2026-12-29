@@ -40,6 +40,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { buildRouter: buildNotificationsRouter } = await import('../server/routes/notifications.js');
 const { default: modulesRouter } = await import('../server/routes/modules.js');
@@ -80,6 +81,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authRole = member ? 'member' : 'admin';
   req.authMethod = 'session';
   req.session = { userId: id, role: req.authRole };
+  req.sessionModuleAccess = resolveRequestModuleAccess(dbmod.get(), req);
   next();
 });
 // The order of server/index.js. The stubs carry only what these routes call.

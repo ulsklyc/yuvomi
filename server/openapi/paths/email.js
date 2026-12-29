@@ -11,7 +11,7 @@ export function emailPaths() {
       put: withValidationRefusal(op({
         summary: 'Update SMTP email configuration',
         tag: 'Email',
-        description: 'Nothing is stored when a value is refused: a `port` that is not a whole number from 1 to 65535 (text, a list or `""` included) is a 400 with `reason: email_port_invalid`, a `fromAddress` that is neither text nor null, or a non-empty one that is not one address with a single @, is a 400 with `reason: email_from_invalid`. A field left out keeps its stored value; a field the server takes from its environment is not stored.',
+        description: 'Nothing is stored when a value is refused: a `port` that is not a whole number from 1 to 65535 (text, a list or `""` included) is a 400 with `reason: email_port_invalid`, a `fromAddress` that is neither text nor null, or a non-empty one that is not one address with a single @, is a 400 with `reason: email_from_invalid`. A field left out keeps its stored value; a field the server takes from its environment is not stored. Password reset links travel over this server, so a change needs a signed-in browser session: an API token gets 403 with `reason: browser_session_required`, unless every value equals what `GET` returns and no `pass` is sent.',
         admin: true,
         stateChanging: true,
         requestBody: {

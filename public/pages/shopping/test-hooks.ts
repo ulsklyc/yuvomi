@@ -4,18 +4,18 @@
 
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, _loadsInFlight, clearItems, checkedOf, heldRows } from './sync.ts';
-import { listSections, placementOf } from './model.ts';
+import { listSections, listShopSections, filterItemsByShop, plannedStoreIdOf, plannedStoreGroupKey, placementOf } from './model.ts';
 import { itemPriceCents } from './prices.ts';
 import { pantryUnitWords, parseShoppingQuantity, pantryTransferPreset } from './quantity.ts';
-import { tickedOpenStorageKey, loadTickedOpen, saveTickedOpen, collapsedCategoriesStorageKey, categoryStorageKey, loadCollapsedCategories, saveCollapsedCategories, pruneCollapsedCategories } from './storage.ts';
+import { tickedOpenStorageKey, loadTickedOpen, saveTickedOpen, collapsedCategoriesStorageKey, categoryStorageKey, loadCollapsedCategories, saveCollapsedCategories, pruneCollapsedCategories, shopFilterStorageKey, loadShopFilter, saveShopFilter, sanitizeShopFilter, groupModeStorageKey, loadGroupMode, saveGroupMode } from './storage.ts';
 import { READ_SAFE_ACTIONS, shouldIgnoreShoppingRowToggle } from './access.ts';
 import { renderShoppingSummaryShell, renderShoppingSummary } from './views/summary.ts';
-import { renderItem, renderItemDetailsMeta } from './views/item-row.ts';
+import { renderItem, renderItemDetailsMeta, plannedStoreName } from './views/item-row.ts';
 import { listToolsItems, renderTabs, wireTabBar } from './views/tabs.ts';
 import { persistItemOrder } from './views/reorder.ts';
 import { resetPillMachine, updateCheckedActions, CHECKED_DELETE_BATCH, clearCheckedUndoable } from './bulk.ts';
-import { tickedItemNamed, reviveTickedItem, applyAutocompleteSuggestion, wireAutocomplete, resetQuickAddCategory, wireQuickAdd } from './views/quick-add.ts';
-import { toggleCategoryCollapse, toggleTickedSection, renderListContent, mountItems, renderItems } from './views/list.ts';
+import { tickedItemNamed, reviveTickedItem, applyAutocompleteSuggestion, wireAutocomplete, resetQuickAddCategory, wireQuickAdd, plannedStoreForNewItem } from './views/quick-add.ts';
+import { toggleCategoryCollapse, toggleShopGroupCollapse, toggleTickedSection, renderShopControls, renderListContent, mountItems, renderItems } from './views/list.ts';
 import { settlePauseMs, holdPlacement, placeOrHold, resetPlacementHold, settleItemPlacements, updateItemRow, ICON_ROWS_NOW, drawItemIcons, updateItemsList, revealHighlightedItem } from './views/placement.ts';
 import { itemMovedAway, loadLists, firstListStorageKey, loadItems, switchList, loadPageData } from './data.ts';
 import { openMealPlanImport } from './dialogs/meal-import.ts';
@@ -91,8 +91,23 @@ const testDoor = {
   // Aufteilung und das Ziel einer Zeile sind reine Logik; den Umzug selbst
   // (ein Knoten wechselt den Traeger) faehrt der Browser, nicht dieser Loader.
   listSections,
+  listShopSections,
+  filterItemsByShop,
+  plannedStoreIdOf,
+  plannedStoreGroupKey,
+  plannedStoreName,
   placementOf,
   renderItems,
+  renderShopControls,
+  plannedStoreForNewItem,
+  toggleShopGroupCollapse,
+  shopFilterStorageKey,
+  loadShopFilter,
+  saveShopFilter,
+  sanitizeShopFilter,
+  groupModeStorageKey,
+  loadGroupMode,
+  saveGroupMode,
   loadTickedOpen,
   saveTickedOpen,
   tickedOpenStorageKey,

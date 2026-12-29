@@ -147,9 +147,9 @@ export async function renderShopping({
   });
   const apiStub = {
     get: (/** @type {string} */ path) => track(() => { asked.push(String(path)); return answer(String(path)); }),
-    getWithSource: (/** @type {string} */ path) => track(() => {
+    getWithSource: (/** @type {string} */ path) => track(async () => {
       asked.push(String(path));
-      return { data: answer(String(path)), fromCache: false };
+      return { data: await answer(String(path)), fromCache: false };
     }),
     post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE'),
   };

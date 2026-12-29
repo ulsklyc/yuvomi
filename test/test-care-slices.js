@@ -189,6 +189,7 @@ test('health: own active medications only, due doses, logs, next dose and refill
     dosesSkipped: 1,
     nextDose: { name: 'Iron', time: '20:00' },
     lowStockCount: 1,
+    caredFor: [],
   });
   // Ben's own medication is his tile; Anna's family-visible one never is (#592).
   const ben = healthOverviewSlice(db, personReader(BEN), CTX).health;
@@ -282,7 +283,7 @@ test('the empty forms carry the keys of the slices, the failure values the old c
   assert.deepEqual(Object.keys(empty.nutrition.totals), Object.keys(full.nutrition.totals));
   assert.deepEqual(Object.keys(/** @type {object} */ (empty.fasting)), Object.keys(/** @type {object} */ (full.fasting)));
   assert.deepEqual(empty, {
-    health: { hasMeds: false, dosesTotal: 0, dosesTaken: 0, dosesSkipped: 0, nextDose: null, lowStockCount: 0 },
+    health: { hasMeds: false, dosesTotal: 0, dosesTaken: 0, dosesSkipped: 0, nextDose: null, lowStockCount: 0, caredFor: [] },
     fasting: { settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null },
     nutrition: emptyNutritionWidget(),
   });
