@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A CalDAV sync that cannot send your changes no longer reports success** (#4080). When the server
+  still answers but takes no changes, the account under Settings now says that they could not be sent
+  and are tried again on the next sync, for events and for reminder lists. One entry the server
+  refuses on its own does not mark the account.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added
@@ -454,10 +460,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   since has read it. Your matches stay as they are.
 
 ### Fixed
-- **A CalDAV sync that cannot send your changes no longer reports success** (#4080). When the server
-  still answers but takes no changes, the account under Settings now says that they could not be sent
-  and are tried again on the next sync, for events and for reminder lists. One entry the server
-  refuses on its own does not mark the account.
 - **Health no longer shows entries of one person under the name of another** (#4145). When you change
   the person quickly, a slow answer for the person before is dropped. Back and forward and the
   switcher of the fasting area follow the person in the address too.
