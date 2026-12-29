@@ -91,7 +91,7 @@ function seedTask({
   `).run(title, status, due, createdBy, visibility, countdown, archivedAt).lastInsertRowid;
 }
 
-test('the countdown card reads its events and documents through an index (migration 329)', () => {
+test('the countdown card reads its events and documents through an index (migration 330)', () => {
   const statements = /** @type {string[]} */ ([]);
   const db = get();
   const prepare = db.prepare;
