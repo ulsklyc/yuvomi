@@ -249,12 +249,12 @@ export function tasksOverviewSlice(
 }
 
 /**
- * taskScopeWhere() for the overview reads. The unary + keeps SQLite off the index
+ * taskScopeWhere() for the overview reads. `indexParent: false` keeps SQLite off the index
  * on parent_task_id: nearly every row is top level, so that index walks every task
  * ever stored, while the archive or status index reads the live ones.
  */
 function overviewScope(): string {
-  return `+t.parent_task_id IS NULL AND ${taskScopeWhere('t', { bind: '@today', includeSubtasks: true })}`;
+  return taskScopeWhere('t', { bind: '@today', indexParent: false });
 }
 
 /**
