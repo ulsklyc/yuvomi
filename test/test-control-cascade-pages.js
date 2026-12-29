@@ -16,6 +16,7 @@ import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from 
 import { readFileSync } from './read-source.js';
 import { markupOf } from './lit-markup.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml } from './css-cascade.js';
+import { matchesComplex } from './fake-dom.js';
 import { CHART } from '../public/utils/chart.ts';
 import { contrastRatio } from '../public/utils/contrast.ts';
 
@@ -1273,4 +1274,81 @@ test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und g
     }
   }
   assert.ok(inner >= 3, 'Reichweite: Statuszeile und Kalenderliste im Konto');
+});
+
+// ------------------------------------------------------------------
+// Fokusring, FAB, Zielgroesse (bis 2026-12-29 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+test('jeder Fokusring hat die eine Breite und einen der beiden Abstaende', () => {
+  // Sechs Spezifikationen standen nebeneinander; beim Durchtabben sprangen Farbe und Abstand.
+  const width = token('--focus-ring-width');
+  const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
+  let rings = 0;
+  const wrong = new Set();
+  /** @type {Map<string, string[]>} */
+  const rulesOf = new Map();
+  const asked = new Set();
+  for (const { m, css, els } of drawing('button, a[href], input, select, textarea, summary, [tabindex="0"]')) {
+    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^outline/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::/.test(s));
+    rulesOf.set(m.sheet, selectors);
+    for (const el of els) {
+      const state = live(new Map([[el, new Set(['focus', 'focus-visible'])]]));
+      // Wen dieselben Ringregeln treffen, der hat denselben Ring: die Kaskade antwortet einmal je Satz.
+      const key = [m.sheet, ...selectors.flatMap((s, i) => (matchesComplex(s, el, /** @type {any} */ (state)) ? [i] : []))].join();
+      if (asked.has(key)) continue;
+      asked.add(key);
+      const read = (/** @type {string} */ prop) => val(css, el, prop, WIDE, { state });
+      const outline = read('outline');
+      if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
+      rings += 1;
+      if (!outline.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} ${outline}`);
+      const offset = read('outline-offset');
+      if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+    }
+  }
+  assert.ok(rings >= 40, `Reichweite: ${rings} Ringe`);
+  assert.deepEqual([...wrong].sort(), []);
+});
+
+test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erreicht ihn nur ueber seine Seite', () => {
+  const pages = drawing('.page-fab').filter(({ els }) => !els[0].closest('.page-toolbar'));
+  assert.ok(pagesOf(pages).length >= 10, `Reichweite: ${pagesOf(pages)}`);
+  const wrong = new Set();
+  for (const { m, css, els: [fab] } of pages) {
+    const look = () => css.rules.flatMap((r) => r.selectors).filter((s) => /\.page-fab|#[\w-]*fab/.test(s) && matchesComplex(s, fab, /** @type {any} */ (live())));
+    for (const env of [PHONE, WIDE]) {
+      if (val(css, fab, 'opacity', env) === '0') wrong.add(`${m.page}: unsichtbar`);
+      if (val(css, fab, 'pointer-events', env) === 'none') wrong.add(`${m.page}: nimmt keinen Tipp`);
+    }
+    // adoptPageFab() hebt ihn (das Schnellmenue samt Gruppe) in die Shell: was nur in der Seite traf, trifft danach nicht mehr.
+    const unit = /** @type {El} */ (fab.closest('.page-fab-group') ?? fab);
+    if (unit.closest('.fab-layer')) continue;
+    const home = /** @type {El} */ (unit.parentElement);
+    const next = home.children[home.children.indexOf(unit) + 1] ?? null;
+    const here = look();
+    const shell = /** @type {El} */ (one(m.root, '.app-shell'));
+    shell.insertAdjacentHTML('beforeend', '<div class="fab-layer" id="fab-layer"></div>');
+    const layer = /** @type {El} */ (shell.children.at(-1));
+    layer.append(unit);
+    const there = look();
+    home.insertBefore(unit, next);
+    layer.remove();
+    for (const s of here.filter((x) => !there.includes(x))) wrong.add(`${m.page}: "${s}" trifft ihn nur in der Seite`);
+  }
+  assert.deepEqual([...wrong], []);
+});
+
+test('Zielgroesse: am Zeiger und am Finger gilt die Zahl aus DESIGN.md, und der Zeiger entscheidet, nicht die Breite', () => {
+  const bullet = /- \*\*Touch-Targets:\*\*[\s\S]*?(?=\n- )/.exec(readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8'))?.[0].replace(/\s+/g, ' ') ?? '';
+  const stated = /`--target-base` (\d+)px auf Zeigerger(?:ä|ae?)ten.*?`@media \(hover: none\)` auf (\d+)px/.exec(bullet);
+  assert.ok(stated, `DESIGN.md nennt beide Zahlen mit ihrem Kriterium: ${bullet}`);
+  const [pointer, finger] = [Number(stated[1]), Number(stated[2])];
+  const root = elementOf('<html><body></body></html>', 'body');
+  const size = (/** @type {string} */ name, /** @type {Env} */ env) => len(appCss().resolve(`var(${name})`, root, { env }));
+  for (const width of [390, 1180, 1440]) {
+    assert.equal(size('--target-base', at(DESKTOP, { width })), pointer, `Maus bei ${width}px`);
+    assert.equal(size('--target-base', at(PHONE, { width })), finger, `Finger bei ${width}px`);
+  }
+  assert.ok(pointer >= size('--target-md', DESKTOP), 'nicht unter der Untergrenze --target-md');
 });

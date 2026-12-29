@@ -631,3 +631,31 @@ test('#2877: a raised amount is told and can be undone, also when nothing new wa
     stubs.__apiStub = api;
   }
 });
+
+test('no shopping list: every transfer gives the one answer, a warning with a way out, and none into a module that is off', async () => {
+  const { resolveShoppingTarget } = await import('../public/utils/kitchen-transfer.ts');
+  /** @type {any[][]} */
+  const toasts = [];
+  /** @type {string[]} */
+  const went = [];
+  const { yuvomi } = globalThis.window;
+  const ask = async (/** @type {boolean} */ off) => {
+    toasts.length = 0;
+    globalThis.window.yuvomi = { ...yuvomi, navigate: (/** @type {string} */ to) => { went.push(to); }, isModuleDisabled: () => off, showToast: (/** @type {any[]} */ ...args) => toasts.push(args) };
+    assert.equal(await resolveShoppingTarget([]), null);
+    assert.equal(toasts.length, 1);
+    return toasts[0];
+  };
+  try {
+    await withAccess(BEIDE, async () => {
+      const [message, tone, ms, action] = await ask(false);
+      assert.deepEqual([message, tone, ms], ['kitchen.noShoppingLists', 'warning', 5000], 'a missing list is no failure, and the toast stays long enough to read and choose');
+      assert.equal(action.label, 'kitchen.createShoppingList');
+      action.onClick();
+      assert.deepEqual(went, ['/shopping']);
+      assert.equal((await ask(true))[3], null, 'shopping switched off: the way out would be a dead end');
+    });
+  } finally {
+    globalThis.window.yuvomi = yuvomi;
+  }
+});

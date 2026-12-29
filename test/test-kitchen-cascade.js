@@ -474,3 +474,26 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
     assert.equal(new Set(dots).size, 4, 'vier verschiedene Toene');
   }
 });
+
+test('Zeilenname der Kueche: er bricht in Woertern um, mit Trennstrich, nie gekuerzt und nie auf ein Zeichen schmal', () => {
+  const names = ALL.filter((m) => KITCHEN.includes(m.page)).flatMap((m) => [...m.root.querySelectorAll('.list-row__name')].map((el) => ({ css: appCss(m.sheet), el, page: m.page })));
+  assert.deepEqual(['pantry', 'recipes', 'shopping'].filter((page) => !names.some((n) => n.page === page)), [], 'Reichweite');
+  // Bei 320px blieben von "Broccoli" vier Zeichen, und als Flex-Kind, das nicht waechst, stand der Name 8px breit.
+  const wrong = names.map((n) => [n, ...['overflow-wrap', 'hyphens', 'flex-grow', 'text-overflow', 'white-space'].map((prop) => read(n, n.el, prop, at(PHONE, { width: 320 })))])
+    .filter(([, wrap, hyphens, grow, overflow, space]) => wrap !== 'anywhere' || hyphens !== 'auto' || grow !== '1' || overflow === 'ellipsis' || space === 'nowrap')
+    .map(([n, ...got]) => `${n.page}: ${nameOf(n.el)} ${got}`);
+  assert.deepEqual([...new Set(wrong)], []);
+});
+
+test('Rezeptzeile: der Mehr-Knopf steht auf jeder Breite, und schmal rueckt die Zutatenzahl unter den Namen', () => {
+  const m = ALL.find((x) => x.page === 'recipes' && x.root.querySelector('.recipe-row__more') && x.root.querySelector('.recipe-row__sub'));
+  assert.ok(m, 'Reichweite');
+  const css = appCss(m.sheet);
+  /** @param {string} sel @param {string} prop @param {number} rows */
+  const got = (sel, prop, rows) => css.value(one(m.root, sel), prop, { env: within(css, PHONE, { 'list-rows': rows }), state: STILL });
+  for (const rows of [288, 480, 481, 720]) assert.equal(got('.recipe-row__more', 'display', rows), 'flex', `${rows}px`);
+  for (const [rows, basis] of [[288, '100%'], [480, '100%']]) {
+    assert.deepEqual([got('.recipe-row__sub', 'display', Number(rows)), got('.recipe-row__sub', 'flex-basis', Number(rows))], ['block', basis], `${rows}px`);
+  }
+  assert.notEqual(got('.recipe-row__sub', 'flex-basis', 481), '100%', 'breit steht sie neben dem Namen');
+});

@@ -600,3 +600,54 @@ test('R24 S12: Pille, Tastatur-Abgleich und Port-Merker messen kein Layout, das 
     }
   });
 });
+
+// #634, zweite Runde: ein Zustand, der die Primaeraktion verbirgt, braucht einen Rueckweg, der sicher kommt.
+test('#634: die Tastatur gilt nur mit Tippfeld UND geschrumpftem Ausschnitt, und der Fokusverlust loest sie immer', async () => {
+  await withShell({}, async ({ doc, $ }) => {
+    const win = /** @type {any} */ (window);
+    Object.defineProperty(win, 'innerHeight', { configurable: true, value: 844 });
+    win.visualViewport = { height: 420, addEventListener() {} };
+    await import(`../public/shell/router/viewport.ts?fresh=${Math.random()}`);
+    const main = $('#main-content');
+    main.insertAdjacentHTML('beforeend', '<button id="kb-none"></button><textarea id="kb-text"></textarea>');
+    // rAF ruht in verborgenen Tabs: der Abgleich darf nicht darauf warten.
+    const saved = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 0;
+    const after = async (/** @type {string} */ type, /** @type {any} */ el) => {
+      if (type === 'focusin') el.focus(); else $('#kb-none').focus();
+      doc.dispatchEvent({ type, target: el });
+      await new Promise((r) => setTimeout(r, 5));
+      return doc.body.classList.contains('keyboard-visible');
+    };
+    try {
+      const text = $('#kb-text');
+      assert.equal(await after('focusin', text), true, 'Reichweite: Tippfeld und geschrumpfter Ausschnitt');
+      assert.equal(await after('focusout', text), false, 'focusout nimmt den Zustand zurueck');
+      win.visualViewport.height = 844;
+      assert.equal(await after('focusin', text), false, 'ein Tippfeld bei vollem Ausschnitt (Hardware-Tastatur) verbirgt den FAB nicht');
+      win.visualViewport.height = 420;
+      for (const type of ['date', 'checkbox', 'radio', 'color', 'file', 'range']) {
+        main.insertAdjacentHTML('beforeend', `<input id="kb-${type}" type="${type}">`);
+        assert.equal(await after('focusin', $(`#kb-${type}`)), false, `input[type=${type}] oeffnet keine Tastatur`);
+      }
+    } finally {
+      globalThis.requestAnimationFrame = saved;
+    }
+  });
+});
+
+// #634, dritte Runde: ein fixiertes Kind eines Scrollers wandert auf iOS mit der Liste aus dem Bild.
+test('#634: der FAB einer Seite haengt in der Shell, hinter dem Scrollport und vor der Leiste', async () => {
+  const { adoptPageFab, clearPageFab } = await import('../public/shell/router/fab-dock.ts');
+  await withShell({ page: '<div class="page-transition"><button class="page-fab" id="own-fab"></button></div>' }, ({ app, $ }) => {
+    const order = app.children.map((/** @type {any} */ el) => el.id || el.className.split(' ')[0]);
+    const [main, layer, nav] = ['main-content', 'fab-layer', 'nav-bottom'].map((name) => order.indexOf(name));
+    assert.ok(main >= 0 && main < layer && layer < nav, `${order}`);
+    assert.equal(css.value($('#fab-layer'), 'position', phone), 'absolute', 'die Ebene hat einen eigenen Kasten an der Shell');
+    adoptPageFab();
+    assert.ok($('#own-fab').closest('#fab-layer'), 'aus dem Scrollport gehoben');
+    assert.equal($('#own-fab').closest('#main-content'), null);
+    clearPageFab();
+    assert.equal(app.querySelector('.page-fab'), null, 'mit der Seite geht auch ihr Knopf');
+  });
+});

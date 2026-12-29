@@ -1439,3 +1439,19 @@ test('der FAB der Aufgaben oeffnet das leere Formular, keine Leseansicht', async
     assert.equal(/** @type {any} */ (page.opened.at(-1)).title, 'tasks.newTask');
   });
 });
+
+test('ein Etikett, das heisst wie die eigene Prioritaet, faellt weg - in der Liste und im Brett', async () => {
+  // Eine VTODO traegt ihre Dringlichkeit als PRIORITY und noch einmal als CATEGORIES.
+  const twin = 'tasks.priorityUrgent';
+  const tasks = [
+    taskRow({ priority: 'urgent', tags: [` ${twin.toUpperCase()} `, 'garten'] }),
+    taskRow({ id: 8, priority: 'low', tags: [twin] }),
+  ];
+  for (const view of ['list', 'kanban']) {
+    await withTasks({ tasks, local: [['yuvomi-tasks-view', view]] }, async (page) => {
+      await page.quiet();
+      const tags = page.container.querySelectorAll('.task-tag--filter').map((/** @type {any} */ el) => el.getAttribute('data-tag-filter'));
+      assert.deepEqual(tags.sort(), ['garten', twin], `${view}: verglichen wird das angezeigte Wort, und nur mit der eigenen Prioritaet`);
+    });
+  }
+});

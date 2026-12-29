@@ -1258,3 +1258,33 @@ test('Regeln der Uebersicht: Hover nur am Zeiger, Ziehen ohne eigene Deckkraft, 
     assert.match(rules.find((r) => r.selector.trim() === `@property ${prop}`)?.body ?? '', /inherits:\s*false/, `${prop} erbt nicht`);
   }
 });
+
+test('Sammel-Pille: sie tritt vor Dialog, Mehr-Blatt und Suche ab, und ohne Transparenz behaelt sie ihren dunklen Grund', async () => {
+  await withShell({}, ({ doc, $ }) => {
+    const layer = $('.bulk-pill-layer');
+    layer.insertAdjacentHTML('beforeend', '<div class="list-bulkbar"></div>');
+    const css = appCss();
+    const display = () => val(css, layer, 'display', PHONE);
+    const free = display();
+    assert.notEqual(free, 'none', 'Reichweite: ohne Blatt steht sie');
+    // R23 K2: ueber "In den Vorrat" stand sie als zweite Fusszeile, ihr Loeschen griff ins Leere.
+    const over = (/** @type {string} */ html) => {
+      doc.body.insertAdjacentHTML('beforeend', html);
+      const got = display();
+      /** @type {any} */ (doc.body.children.at(-1)).remove();
+      return got;
+    };
+    assert.equal(over('<div class="modal-overlay"></div>'), 'none');
+    assert.equal(over('<div class="search-overlay search-overlay--visible"></div>'), 'none');
+    assert.equal(over('<div class="search-overlay"></div>'), free, 'die geschlossene Suche zaehlt nicht');
+    const more = $('.more-sheet');
+    for (const [hidden, want] of [['false', 'none'], ['true', free]]) {
+      more.setAttribute('aria-hidden', /** @type {string} */ (hidden));
+      assert.equal(display(), want, `Mehr-Blatt aria-hidden=${hidden}`);
+    }
+    // Auf --color-accent-light stand Weiss auf Fast-Weiss (1.08:1).
+    $('.toast-container').insertAdjacentHTML('beforeend', '<div class="toast"></div>');
+    const plain = { ...PHONE, media: { ...PHONE.media, 'prefers-reduced-transparency': 'reduce' } };
+    for (const sel of ['.list-bulkbar', '.toast']) assert.equal(val(css, $(sel), 'background-color', plain), token('--toast-bg'), sel);
+  });
+});
