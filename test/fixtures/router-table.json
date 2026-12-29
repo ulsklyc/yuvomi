@@ -90,7 +90,7 @@
  "GET /feed/waste/:token.ics [<anonymous>, validateRequestMiddleware, <anonymous>]",
  "GET /feed/meals/:token.ics [<anonymous>, validateRequestMiddleware, <anonymous>]",
  "USE /mcp <anonymous>",
- "USE /mcp requireAuth",
+ "USE /mcp mcpAccess",
  "USE /mcp trackAdmittedWrite",
  "ROUTER /mcp router",
  "USE /mcp <anonymous>",
