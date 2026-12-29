@@ -504,6 +504,19 @@ test('POST /:id/to-shopping-list: added_ids erlauben ein exaktes Zuruecknehmen',
   assert.equal(again.body.data.transferred, 2);
 });
 
+test('undo-transfer: scheitert ein Artikel, bleibt die ganze Uebergabe stehen', async () => {
+  const listId = newList('Halbe Ruecknahme');
+  const created = await call('POST', '/', { title: 'Ganz oder gar nicht', ingredients: [{ name: 'Lauch' }, { name: 'Fenchel' }] });
+  const { added_ids: ids } = (await call('POST', `/${created.body.data.id}/to-shopping-list`, { listId })).body.data;
+  db.exec("CREATE TRIGGER undo_fails BEFORE DELETE ON shopping_items WHEN old.name = 'Fenchel' BEGIN SELECT RAISE(ABORT, 'x'); END");
+  try {
+    assert.equal((await call('POST', '/shopping/items/undo-transfer', { ids })).status, 500);
+  } finally {
+    db.exec('DROP TRIGGER undo_fails');
+  }
+  assert.deepEqual(shoppingItems(listId).map((i) => i.name).sort(), ['Fenchel', 'Lauch']);
+});
+
 // --------------------------------------------------------------------------
 // Recipe-Provider-Mirror: source-Feld, PUT/DELETE-Gate für gespiegelte Rezepte,
 // GET /:id/provider-thumbnail. Läuft einmal je unterstütztem Provider (mealie,

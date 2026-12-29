@@ -178,6 +178,8 @@ test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Bauste
         assert.equal(eine.label, 'tasks.bulkSelectedCount{"count":1}');
         assert.deepEqual(eine.actions.map((/** @type {any} */ a) => a.label),
           ['tasks.bulkMarkDone', 'tasks.bulkArchive', 'tasks.bulkDelete', 'tasks.bulkFinish'], 'mit Auswahl die Aktionen am Gegenstand');
+        const del = eine.actions[2];
+        assert.deepEqual([del.count, del.danger, del.confirm?.question], [1, true, 'tasks.bulkDeleteAsk{"count":1}'], 'Loeschen nennt die Zahl und fragt, bevor es loescht');
       } finally {
         page.state.bulkSelectMode = false;
         page.state.selectedTaskIds.clear();

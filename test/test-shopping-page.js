@@ -414,6 +414,22 @@ test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Kn
   });
 });
 
+test('Sammel-Pille: Loeschen nennt die Zahl und fragt, bevor es die abgehakten Artikel nimmt', async () => {
+  await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    const layer = /** @type {any} */ (page.doc.querySelector('#bulk-pill-layer'));
+    const remove = layer.querySelector('.list-bulkbar__action--danger');
+    assert.ok(remove, 'Loeschen sieht nicht aus wie "In den Vorrat"');
+    const count = remove.querySelector('.list-bulkbar__action-count');
+    assert.deepEqual([count?.textContent, count?.getAttribute('aria-hidden')], ['1', 'true'], 'die Zahl ist fuers Auge, der Name nennt sie schon');
+    remove.click();
+    assert.ok(layer.querySelector('.list-bulkbar--confirming'), 'der erste Tipp fragt');
+    assert.match(layer.querySelector('.list-bulkbar__subject').textContent, /shopping\.clearCheckedConfirm/);
+    assert.ok(page.container.querySelector('.shopping-item[data-item-id="5"]'), 'und loescht noch nichts');
+  });
+});
+
 test('Die Klick-Delegation haengt einmal am Inhalt, auch nach Listenwechsel hin und zurueck (#398); Umbenennen ist ein echter Knopf', async () => {
   await withShopping({ items: [BROT, itemRow({ id: 9, list_id: 2, name: 'Seife' })], lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, async (page) => {
     await page.tap('[data-action="switch-list"][data-id="2"]');

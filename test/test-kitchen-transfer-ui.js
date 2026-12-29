@@ -659,3 +659,68 @@ test('no shopping list: every transfer gives the one answer, a warning with a wa
     globalThis.window.yuvomi = yuvomi;
   }
 });
+
+test('every transfer into the shopping list asks for the target, locks its button, tells the kitchen bar, and can be undone', async () => {
+  const { __test: pantry } = await import('../public/pages/pantry/index.ts');
+  const stock = /** @type {any} */ ({ id: 41, name: 'Mehl', quantity: 0, min_quantity: 1, unit: 'kg' });
+  /** @type {[string, (lists: any[]) => void, (btn: any) => Promise<void>][]} */
+  const senders = [
+    ['meals', (lists) => { meals.state.lists = lists; }, (btn) => meals.transferMeal(11, btn)],
+    ['recipes', (lists) => { recipes.state.lists = lists; }, (btn) => recipes.transferRecipe(rezept, btn)],
+    ['pantry', (lists) => { /** @type {any} */ (pantry.state).lists = lists; }, (btn) => pantry.sendToShopping([stock], btn)],
+  ];
+  const stubs = /** @type {any} */ (globalThis);
+  const [api, { yuvomi }, week] = [stubs.__apiStub, globalThis.window, meals.state.currentWeek];
+  meals.state.currentWeek = '2026-09-21';
+  meals.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
+  try {
+    for (const [name, setLists, send] of senders) {
+      await withAccess({ ...BEIDE, pantry: 'write' }, async () => {
+        /** @type {any[][]} */
+        const toasts = [];
+        /** @type {any[][]} */
+        const posts = [];
+        let refreshed = 0;
+        stubs.__refreshKitchenBadges = () => { refreshed += 1; };
+        /** @type {any} */
+        let lists = [];
+        const btn = { disabled: false, isConnected: true };
+        const locked = /** @type {boolean[]} */ ([]);
+        globalThis.window.yuvomi = { ...yuvomi, navigate() {}, isModuleDisabled: () => false, showToast: (/** @type {any[]} */ ...args) => toasts.push(args) };
+        stubs.__apiStub = {
+          get: async (/** @type {string} */ path) => ({ data: path === '/shopping' ? lists : [] }),
+          post: async (/** @type {string} */ path, /** @type {any} */ body) => {
+            posts.push([path, body]);
+            locked.push(btn.disabled);
+            return { data: { transferred: 2, added: 2, skipped: 0, added_ids: [31, 32], ingredient_ids: [] } };
+          },
+        };
+        setLists(lists);
+        await send(btn);
+        assert.deepEqual([posts, toasts.map((x) => x[0])], [[], ['kitchen.noShoppingLists']], `${name}: without a list the shared answer, and nothing is sent`);
+
+        toasts.length = 0;
+        lists = [LISTE];
+        setLists(lists);
+        await send(btn);
+        assert.equal(posts.length, 1, name);
+        assert.deepEqual([locked, btn.disabled], [[true], false], `${name}: locked while it runs, then free again`);
+        assert.equal(refreshed, 1, `${name}: the number on the shopping tab is asked again`);
+        assert.equal(toasts.length, 1, name);
+        assert.match(toasts[0][0], /"list":"Wocheneinkauf"/, `${name}: the toast names the target`);
+        assert.equal(typeof toasts[0][3], 'function', `${name}: and offers the undo`);
+        await toasts[0][3]();
+        assert.deepEqual(posts[1], ['/shopping/items/undo-transfer', { ids: [31, 32] }], `${name}: exactly what was added goes back`);
+        assert.equal(refreshed, 2, `${name}: after the undo as well`);
+      });
+    }
+  } finally {
+    delete stubs.__refreshKitchenBadges;
+    stubs.__apiStub = api;
+    globalThis.window.yuvomi = yuvomi;
+    Object.assign(meals.state, { lists: [], currentWeek: week, meals: [] });
+    meals.setContainerForTest(null);
+    recipes.state.lists = [];
+    /** @type {any} */ (pantry.state).lists = [];
+  }
+});
