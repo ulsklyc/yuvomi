@@ -42,6 +42,9 @@ function connections(db) {
   ];
 }
 
+/** Names a sign-in without keeping its token. @param {string | undefined} token */
+const signInOf = (token) => createHash('sha256').update(String(token)).digest('hex').slice(0, 16);
+
 /**
  * @param {import('../authorize/index.ts').Database} db
  * @param {ReturnType<typeof connections>[number]} connection
@@ -53,7 +56,7 @@ async function announce(db, { key, provider, broken, token }) {
   }
   // Which sign-in was told about: a reconnect stores a new token and so arms the notice again,
   // also when it breaks again before any check saw it healthy.
-  const signIn = createHash('sha256').update(String(token)).digest('hex').slice(0, 16);
+  const signIn = signInOf(token);
   const told = db.prepare('SELECT 1 FROM sync_config WHERE key = ? AND value = ?').get(key, signIn);
   if (told || sending.has(`${key}:${signIn}`)) return;
 
@@ -69,6 +72,10 @@ async function announce(db, { key, provider, broken, token }) {
     });
     // Nobody reached is nobody told: the next check tries again.
     if (!reached) return;
+    // Reconnected or removed while the push was on its way: this sign-in is history, and its mark
+    // would replace the one of the newer sign-in (#4115).
+    const now = connections(db).find((connection) => connection.key === key);
+    if (!now || signInOf(now.token) !== signIn) return;
     db.prepare(`
       INSERT INTO sync_config (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
