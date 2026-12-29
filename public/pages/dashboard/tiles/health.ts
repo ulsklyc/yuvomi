@@ -8,7 +8,7 @@ import { predictCycle } from '/shared/health-cycle/prediction.ts';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.ts';
 import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.ts';
 import type { FastingAnchor, FastingSettings } from '/components/fasting-controls.ts';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { TILE_PARTS, emptySpan, tileColumns, tileSpan } from '../tile-grid.ts';

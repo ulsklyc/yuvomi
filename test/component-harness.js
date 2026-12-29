@@ -292,7 +292,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
         // Without the app's stylesheets no exit animation ends, and a closed
         // dialog would stay in the document for the next case to find.
         document.querySelectorAll('dialog.modal-overlay').forEach((el) => el.remove());
-      }, ROOT_ID, '/components/modal.js');
+      }, ROOT_ID, '/components/modal/index.js');
     },
 
     async close() {
@@ -336,6 +336,10 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+    /** Serves `source` as the script at `pathname`, as stubScript() of openComponentPage(). @param {string} pathname @param {string} source */
+    stubScript(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, script: true });
     },
     hold: holder(stubs),
     /** Errors the page reported since the last `takeErrors()`. */

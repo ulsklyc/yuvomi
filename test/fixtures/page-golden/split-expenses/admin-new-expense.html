@@ -180,40 +180,40 @@
                 <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                 </i>
               </button>
-              <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
-                <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
-                  </i>
-                  <span>
-                    Mitglied hinzufügen
-                  </span>
-                </button>
-                <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="pencil">
-                  </i>
-                  <span>
-                    Gruppe bearbeiten
-                  </span>
-                </button>
-                <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="archive">
-                  </i>
-                  <span>
-                    Gruppe archivieren
-                  </span>
-                </button>
-                <div class="popover-menu__separator" role="separator">
-                </div>
-                <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
-                  </i>
-                  <span>
-                    Gruppe löschen
-                  </span>
-                </button>
-              </div>
             </div>
           </section>
+          <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
+            <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
+              </i>
+              <span>
+                Mitglied hinzufügen
+              </span>
+            </button>
+            <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+              </i>
+              <span>
+                Gruppe bearbeiten
+              </span>
+            </button>
+            <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="archive">
+              </i>
+              <span>
+                Gruppe archivieren
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Gruppe löschen
+              </span>
+            </button>
+          </div>
           <div class="split-content-grid">
             <section class="split-section split-section--balances">
               <div class="split-section-head">
@@ -464,6 +464,18 @@
               </div>
             </section>
           </div>
+          <div class="split-export">
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=csv">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              CSV exportieren
+            </a>
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=json">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              JSON exportieren
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -601,6 +613,9 @@
               </option>
               <option value="KRW">
                 KRW
+              </option>
+              <option value="KYD">
+                KYD
               </option>
               <option value="KZT">
                 KZT
@@ -797,49 +812,61 @@
             </select>
           </label>
         </div>
-        <div aria-labelledby="split-participants-label" class="form-field split-participants user-ms" data-ms-name="participants" role="group">
-          <span class="form-label" id="split-participants-label">
-            Teilnehmende
-            <span aria-hidden="true" class="required-marker">
-              *
-            </span>
+        <label class="form-field" hidden>
+          <span class="form-label">
+            Unterkategorie
           </span>
-          <div class="split-participant-list user-ms__options">
-            <div class="split-participant-row" data-participant-row="1">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="1">
-                <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
-                  A
-                </span>
-                <span class="user-ms__name">
-                  Admin
-                </span>
-              </label>
-              <input :value aria-label="Admin Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_1" placeholder>
-            </div>
-            <div class="split-participant-row" data-participant-row="2">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="2">
-                <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
-                  ME
-                </span>
-                <span class="user-ms__name">
-                  member
-                </span>
-              </label>
-              <input :value aria-label="member Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_2" placeholder>
-            </div>
-            <div class="split-participant-row" data-participant-row="3">
-              <label class="user-ms__option">
-                <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="3">
-                <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
-                  CH
-                </span>
-                <span class="user-ms__name">
-                  child
-                </span>
-              </label>
-              <input :value aria-label="child Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_3" placeholder>
+          <select class="form-input" name="budget_subcategory">
+            <option :selected value>
+              Ohne Unterkategorie
+            </option>
+          </select>
+        </label>
+        <div id="split-participants-mount">
+          <div aria-labelledby="split-participants-label" class="form-field split-participants user-ms" data-ms-name="participants" role="group">
+            <span class="form-label" id="split-participants-label">
+              Teilnehmende
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </span>
+            <div class="split-participant-list user-ms__options">
+              <div class="split-participant-row" data-participant-row="1">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="1">
+                  <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                    A
+                  </span>
+                  <span class="user-ms__name">
+                    Admin
+                  </span>
+                </label>
+                <input :value aria-label="Admin Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_1" placeholder>
+              </div>
+              <div class="split-participant-row" data-participant-row="2">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="2">
+                  <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span class="user-ms__name">
+                    member
+                  </span>
+                </label>
+                <input :value aria-label="member Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_2" placeholder>
+              </div>
+              <div class="split-participant-row" data-participant-row="3">
+                <label class="user-ms__option">
+                  <input :checked class="user-ms__checkbox" data-ms-input="participants" name="participants" type="checkbox" value="3">
+                  <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    CH
+                  </span>
+                  <span class="user-ms__name">
+                    child
+                  </span>
+                </label>
+                <input :value aria-label="child Wert" class="form-input split-split-value" hidden inputmode="decimal" name="split_value_3" placeholder>
+              </div>
             </div>
           </div>
         </div>
@@ -896,7 +923,7 @@
                   </span>
                 </button>
               </div>
-              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
               <p class="form-hint">
                 Kassenbon oder Rechnung zu dieser Ausgabe.
               </p>

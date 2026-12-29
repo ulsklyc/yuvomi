@@ -258,6 +258,24 @@ test('Orte und Aktionen kennen die Rechte: gesperrt und abgeschaltet fehlt, nur 
   });
 });
 
+test('"Stundenplan" leads to the schedule and the row says why; switched off, to the sheet that switches it on (#3795)', async () => {
+  const found = (/** @type {any} */ page) => page.sections().find((/** @type {Section} */ s) => s.heading === 'Gehe zu')?.rows
+    .map((/** @type {any} */ r) => [r.title, r.meta]);
+  await withPalette({}, async (page) => {
+    page.type('stundenplan');
+    assert.deepEqual(found(page), [['Schichtplan', 'Stundenplan'], ['Schichtplan', 'Einstellungen · Stundenplan']]);
+    page.type('schichtplan');
+    assert.deepEqual(found(page)?.slice(0, 2), [['Schichtplan', ''], ['Schichtplan', 'Einstellungen']], 'its own name needs no reason');
+    page.type('stundenplan');
+    await page.sections()[0].rows[0].el.click();
+    assert.deepEqual(page.navigated, ['/schedule']);
+  });
+  await withPalette({ disabled: ['schedule'] }, async (page) => {
+    page.type('stundenplan');
+    assert.deepEqual(found(page), [['Schichtplan', 'Einstellungen · Stundenplan']]);
+  });
+});
+
 test('ohne Treffer fuehrt eine Zeile zur neuen Aufgabe mit diesem Titel, und die Ansage nennt sie', async () => {
   await withPalette({}, async (page) => {
     await page.search('zzz Zahnarzt');

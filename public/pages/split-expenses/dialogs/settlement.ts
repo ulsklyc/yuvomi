@@ -4,21 +4,27 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 import { t } from '/i18n.js';
+import { idempotentHeaders } from '/utils/health-meds.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, readOnly } from '../common.ts';
+import { dialogBody, isSplitGuest, loadedGroupId, readOnly, reportFailure } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
+import { openSettlementIncomeModal } from './settlement-income.ts';
 
 export function openSettlementModal() {
   if (readOnly()) return;
-  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
+  const groupId = loadedGroupId();
+  const group = state.groups.find((g) => g.id === groupId);
+  if (!group) return;
   // Vorbefüllung aus der offenen Schuld: bevorzugt die, in der ich selbst der
   // Schuldner bin - statt Zahler=Empfänger=erstes Mitglied und leerem Betrag.
   const debts = state.balances.simplified_debts || [];
@@ -71,7 +77,7 @@ export function openSettlementModal() {
       // Zahlerwechsel: passende Schuld dieses Zahlers übernehmen, solange der
       // Betrag noch unberührt ist; mindestens den Empfänger-Konflikt auflösen.
       payerSel.addEventListener('change', () => {
-        const match = (state.balances.simplified_debts || []).find((d) => String(d.from_user_id) === payerSel.value);
+        const match = debts.find((d) => String(d.from_user_id) === payerSel.value);
         if (match) {
           payeeSel.value = String(match.to_user_id);
           const amountInput = form.querySelector<HTMLInputElement>('[name="amount"]')!;
@@ -90,12 +96,13 @@ export function openSettlementModal() {
         form.querySelector<HTMLInputElement>('[name="amount"]')!.placeholder = amountPlaceholder(currencySel.value);
       });
       panel.querySelector('#split-cancel-settlement')?.addEventListener('click', () => closeModal());
+      const createHeaders = idempotentHeaders();
       form?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         if (readOnly()) return;
         if (samePerson()) { syncSameHint(); payeeSel.focus(); return; }
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(form))) return;
         const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
         data.amount = decimalString(String(data.amount ?? ''));
@@ -103,19 +110,41 @@ export function openSettlementModal() {
           form.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency,
           { original: debt?.amount ?? null, originalCurrency: debt?.currency ?? null, required: true })) return;
         const dialog = captureModalContext();
-        const proofIds = proof ? await proof.commit() : [];
-        if (proofIds.length) data.proof_document_id = proofIds[0];
-        // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        await api.post(`/split-expenses/groups/${state.activeGroupId}/settlements`,
-          { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
+        const members = state.groupMembers.length ? state.groupMembers : state.members;
+        // A payment is sent once at a time, and a failed one can be sent again, as in expense.ts.
+        const save = panel.querySelector<HTMLButtonElement>('#split-save-settlement')!;
+        if (save.disabled) return;
+        save.disabled = true;
+        let created;
+        try {
+          const proofIds = proof ? await proof.commit() : [];
+          if (proofIds.length) data.proof_document_id = proofIds[0];
+          // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
+          const payload = { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) };
+          const res = await api.post(`/split-expenses/groups/${group.id}/settlements`, payload, { headers: createHeaders(payload) });
+          created = res?.data;
+        } catch (err) {
+          save.disabled = false;
+          reportFailure(err);
+          return;
+        }
+        const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await refreshDashboard();
         await loadGroupData();
         splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
+        // A dialog or page opened meanwhile keeps its place; the step stays reachable in the activity.
+        if (created?.id && !dialog.signal.aborted && !isSplitGuest() && !readOnly()) {
+          await openSettlementIncomeModal({
+            ...created,
+            payer_name: nameOf(created.payer_id ?? data.payer_id),
+            payee_name: nameOf(created.payee_id ?? data.payee_id),
+          }, { justSaved: true, groupId: group.id });
+        }
       });
     },
   });

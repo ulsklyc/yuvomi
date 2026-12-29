@@ -11,10 +11,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle } from './budget-harness.js';
+import { withBudget, entryRow, accountRow, settle, META } from './budget-harness.js';
 import {
   set, writes, ERWARTET, ZWEI_KONTEN, FormularDaten, DARLEHEN, ABO, AUSGABE, DAUER, mitAufteilung, mitAbos, mitDarlehen, UMBUCHUNG, mitUmbuchung, seiten, konto, darlehen, buchung, formular, klick, absenden, feld, ISO_FELDER,
 } from './budget-dialog-fixtures.js';
+import { markupOf } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -98,4 +99,55 @@ test('Ein Abo mit null Zahlungen und unlesbarem Betrag nennt beide Fehler auf ei
     assert.deepEqual(page.fieldErrors.map((/** @type {any} */ e) => e.field).sort(), ['subscription-amount', 'subscription-end-count']);
     assert.equal(writes(page).length, 0, 'geschickt wird nichts');
   });
+});
+
+test('#1689: a new loan starts as borrowed, a stored one keeps its direction', async () => {
+  const cases = /** @type {[string, any, string, string][]} */ ([
+    ['new', null, 'borrowed', 'budget.loanLenderLabel'],
+    ['stored as lent', { ...DARLEHEN, direction: 'lent' }, 'lent', 'budget.loanBorrowerLabel'],
+    ['stored before the direction existed', { ...DARLEHEN, direction: undefined }, 'lent', 'budget.loanBorrowerLabel'],
+    ['stored as borrowed', { ...DARLEHEN, direction: 'borrowed' }, 'borrowed', 'budget.loanLenderLabel'],
+  ]);
+  for (const [name, loan, direction, label] of cases) {
+    await withBudget(mitDarlehen(), async (page) => {
+      (await darlehen()).openLoanModal(loan);
+      const dialog = /** @type {any} */ (await page.dialog());
+      const chosen = [...dialog.querySelectorAll('#lm-direction option')].filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+      assert.deepEqual([chosen, String(dialog.querySelector('#lm-borrower-label').textContent).trim()], [[direction], label], name);
+    });
+  }
+});
+
+test('#4072: a transfer marks the subcategory only while there is a choice, and asks for the date at its field', async () => {
+  const own = (/** @type {string} */ key) => ({ key, name: key, type: 'expense', sort_order: 90 });
+  const subcategories = { ...META.subcategories, one: [{ key: 'only', category_key: 'one', name: 'Only', sort_order: 1 }], none: [] };
+  const meta = { ...META, categories: [...META.categories, own('one'), own('none')], subcategories };
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN, answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    await (await formular()).openBudgetModal({ mode: 'create' });
+    await settle(20);
+    const panel = await page.dialog();
+    await page.tap('#type-transfer');
+    set(panel, 'bt-amount', '50');
+    const select = /** @type {any} */ (panel.querySelector('#bt-subcategory'));
+    const marked = () => !(/** @type {FakeEl} */ (panel.querySelector('#bt-subcategory-group .required-marker'))).hasAttribute('hidden');
+    for (const [key, choice] of /** @type {const} */ ([['one', false], ['food', true], ['none', false], ['financial_other', true]])) {
+      set(panel, 'bt-category', key);
+      assert.deepEqual([marked(), Boolean(select.required)], [choice, choice], key);
+    }
+    set(panel, 'bt-category', 'financial_other');
+    set(panel, 'bt-subcategory', 'saving');
+    set(panel, 'bt-from', '3');
+    set(panel, 'bt-to', '4');
+    set(panel, 'bt-date', '');
+    await page.tap('#bm-save');
+    assert.deepEqual([writes(page).length, page.fieldErrors], [0, [{ field: 'bt-date', message: 'budget.dateRequired' }]]);
+  });
+});
+
+test('#4072: the scope of a recurring transfer has no mark, it always has a value', async () => {
+  const { transferFields } = await import(`${seiten}/budget/dialogs/transfer.ts`);
+  const html = markupOf(transferFields({ transfer: { id: 1, amount: 5, is_recurring: 1 }, accounts: ZWEI_KONTEN, categories: META.categories, month: '2026-10', currency: 'EUR', budgetMode: 'personal' }));
+  const label = (/** @type {string} */ id) => html.match(new RegExp(`<label[^>]*for="${id}"[^>]*>([\\s\\S]*?)</label>`))?.[1] ?? '';
+  assert.match(label('bt-date'), /required-marker/, 'precondition');
+  for (const id of ['bt-scope', 'bt-visibility']) { assert.ok(label(id), id); assert.doesNotMatch(label(id), /required-marker/, id); }
 });

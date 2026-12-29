@@ -3,9 +3,10 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { openModal as openSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { advancedSectionMarkup, hintFoldMarkup } from '/utils/fold-markup.ts';
 import { t } from '/i18n.js';
+import { withOpenDocumentExtensions } from '/shared/opendocument.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { bindUserMultiSelect } from '/components/user-multi-select.ts';
@@ -95,7 +96,7 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
           <label class="label" for="document-file">${t('documents.fileLabel')}</label>
           <label class="document-dropzone" id="document-dropzone" for="document-file">
             <input class="sr-only" id="document-file" type="file" multiple
-                   accept="${state.allowedMimeTypes?.length ? state.allowedMimeTypes.join(',') : nothing}">
+                   accept="${state.allowedMimeTypes?.length ? withOpenDocumentExtensions(state.allowedMimeTypes) : nothing}">
             <span class="document-dropzone__icon">
               <i data-lucide="file-up" aria-hidden="true"></i>
             </span>

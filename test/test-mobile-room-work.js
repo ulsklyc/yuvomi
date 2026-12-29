@@ -13,16 +13,18 @@
  *          - M13 Notizen: die Karte oeffnet selbst, der Titel ist nicht
  *            kleiner als der Text, mobil passt mehr als eine Notiz auf den
  *            Schirm.
- *        CSS wird ueber `eachRule()` gelesen (der Regelscanner kennt den
- *        @media-Kontext), Markup an den echten Renderern gemessen.
+ *        Markup kommt aus den echten Renderern; was das Stylesheet daran
+ *        tut, rechnet die Kaskade am gezeichneten Element (css-cascade.js).
+ *        Der Detail-Fuss einer Aufgabe (P8) steht in test:master-detail.
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-mobile-room-work.js
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { eachRule } from './css-rules.js';
-import { stylesheet, elementOf, token, DESKTOP, PHONE } from './css-cascade.js';
+import { stylesheet, elementOf, token, px, DESKTOP, PHONE } from './css-cascade.js';
+import { appCss, live, masters, one, within } from './drawn-app.js';
+import { parseHtml } from './fake-dom.js';
 import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -73,20 +75,11 @@ function brettMitReitern() {
   return `<div>${markupOf(tasks.kanbanPager(cols, grouped))}${markupOf(tasks.kanbanBoard(cols, grouped))}</div>`;
 }
 
-/** Alle Deklarationen eines Selektors, getrennt nach Kontext. */
-function declarations(source, selector, { media = null } = {}) {
-  const out = {};
-  for (const rule of eachRule(source)) {
-    const parts = rule.selector.split(',').map((p) => p.trim().replace(/\s+/g, ' '));
-    if (!parts.includes(selector)) continue;
-    const inMedia = rule.at.some((a) => a.startsWith('@media'));
-    if (media === null ? inMedia : !rule.at.some((a) => a.includes(media))) continue;
-    for (const m of rule.body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) out[m[1]] = m[2].trim();
-  }
-  return out;
-}
-
-const MOBILE = 'max-width: 639px';
+/** Was am Element gilt, mit der ganzen Shell vor dem Seitenblatt. @param {string} blatt */
+const seite = (blatt) => {
+  const css = appCss(blatt);
+  return (/** @type {any} */ el, /** @type {string} */ prop, env = PHONE) => css.value(el, prop, { env: within(css, env), state: live() });
+};
 
 // --------------------------------------------------------------------------
 // M1 Aufgabenzeile
@@ -452,7 +445,16 @@ test('M2: ohne scrollsnapchange markiert der IntersectionObserver die sichtbare 
 // --------------------------------------------------------------------------
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const calendarCss = css('calendar.css');
+const kalender = seite('calendar.css');
+const KALENDER = /** @type {NonNullable<Awaited<ReturnType<typeof masters>>[number]>} */ ((await masters((state) => state === 'admin')).find((m) => m.page === 'calendar'));
+/** `fn` mit dem gezeichneten Kalenderkopf der Ansicht `view`. @param {string} view @param {(kopf: any) => void} fn */
+const mitKopf = (view, fn) => {
+  const vorher = calendar.state.view;
+  calendar.state.view = view;
+  // Der Rahmen steht in render() der Seite; seine Klassen nennt der Abzug des Seiten-Golden-Masters.
+  const rahmen = one(KALENDER.root, '#cal-toolbar').className;
+  try { fn(parseHtml(`<div class="calendar-page"><div class="${rahmen}">${calendar.toolbarHtml()}</div></div>`)); } finally { calendar.state.view = vorher; }
+};
 
 test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht', () => {
   const vorher = calendar.state.view;
@@ -462,9 +464,9 @@ test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht',
     assert.match(html, /id="cal-views-menu"[^>]*popovertarget="cal-views-menu-panel"[^>]*aria-haspopup="menu"/,
       'der Ausloeser oeffnet das Menue und kuendigt es an');
     const items = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)"[\s\S]*?data-cal-view="(\w+)"\s+aria-keyshortcuts="(\w)"/g)];
-    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'day', 'agenda'], 'alle vier Ansichten, Reihenfolge des Segments');
+    assert.deepEqual(items.map((m) => m[2]), ['month', 'week', 'blocks', 'people', 'day', 'agenda'], 'alle sechs Ansichten, Reihenfolge des Segments');
     assert.deepEqual(items.filter((m) => m[1] === 'true').map((m) => m[2]), ['week'], 'genau die aktuelle ist gewaehlt');
-    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
+    assert.deepEqual(items.map((m) => m[3]), ['m', 'w', 'b', 'p', 'd', 'a'], 'die Eintraege sagen ihre Kuerzel an wie die Tabs');
     assert.match(html, /role="tablist"/, 'das Segment bleibt fuer breite Schirme im Markup');
   } finally {
     calendar.state.view = vorher;
@@ -476,31 +478,39 @@ test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht',
 // Lupe und Filter folgen dem Titel in Zeile 1 (DOM-Reihenfolge, der Zeitraum
 // rueckt per `order` dahinter).
 test('M5: mobil ersetzt das Menue das Segment, und der Kopf hat zwei Zeilen', () => {
-  assert.equal(declarations(calendarCss, '.cal-toolbar__view-menu').display, 'none', 'am Desktop waehlt das Segment');
-  assert.equal(declarations(calendarCss, '.cal-toolbar__view-menu', { media: MOBILE }).display, 'inline-flex');
-  assert.equal(declarations(calendarCss, '.cal-toolbar__views', { media: MOBILE }).display, 'none');
-  const bar = declarations(calendarCss, '.page-toolbar--period-title.cal-toolbar > .cal-toolbar__bar', { media: MOBILE });
-  assert.equal(bar.display, 'contents', 'die Bar-Zeile loest sich auf - ihre Werkzeuge ruecken in die Titelzeile');
-  const center = declarations(calendarCss, '.page-toolbar.cal-toolbar.page-toolbar--wrap > .page-toolbar__center', { media: MOBILE });
-  assert.equal(center['flex-basis'], '100%', 'der Zeitraum behaelt die zweite Zeile fuer sich (Label nicht angeschnitten)');
-  assert.equal(center.order, '2', 'Werkzeuge vor dem Zeitraum: sie stehen in Zeile 1');
-  const stepper = declarations(calendarCss, '.cal-toolbar__stepper', { media: MOBILE });
-  assert.equal(stepper.flex, '1 1 0', 'der Stepper nimmt den Rest der Zeile neben dem Pop-up-Knopf');
+  for (const view of ['month', 'week', 'day', 'agenda']) mitKopf(view, (kopf) => {
+    const menue = one(kopf, '.cal-toolbar__view-menu');
+    const segment = one(kopf, '.cal-toolbar__views');
+    const bar = one(kopf, '.cal-toolbar__bar');
+    const center = one(kopf, '.page-toolbar__center');
+    assert.equal(kalender(menue, 'display', DESKTOP), 'none', `${view}: am Desktop waehlt das Segment`);
+    assert.notEqual(kalender(segment, 'display', DESKTOP), 'none', `${view}: und das steht dort`);
+    assert.equal(kalender(menue, 'display'), 'inline-flex', `${view}: mobil steht der Pop-up-Knopf`);
+    assert.equal(kalender(segment, 'display'), 'none', `${view}: an Stelle des Segments`);
+    assert.equal(kalender(bar, 'display'), 'contents', 'die Bar-Zeile loest sich auf - ihre Werkzeuge ruecken in die Titelzeile');
+    assert.equal(kalender(center, 'flex-basis'), '100%', 'der Zeitraum behaelt die zweite Zeile fuer sich (Label nicht angeschnitten)');
+    const davor = [...bar.children].map((el) => Number(kalender(el, 'order') ?? 0));
+    assert.ok(davor.length > 0 && Number(kalender(center, 'order')) > Math.max(...davor), `${view}: die Werkzeuge stehen vor dem Zeitraum, in Zeile 1 (${davor})`);
+    const stepper = one(kopf, '.cal-toolbar__stepper');
+    assert.deepEqual(['flex-grow', 'flex-basis'].map((prop) => px(kalender(stepper, prop))), [1, 0], 'der Stepper nimmt den Rest der Zeile neben dem Pop-up-Knopf');
+  });
 });
 
 test('M5: Termintitel der Woche brechen nach Blockhoehe um statt nowrap', () => {
-  const title = declarations(calendarCss, '.week-event__title');
-  assert.notEqual(title['white-space'], 'nowrap', 'nowrap schnitt jeden Titel nach einem Wort ab');
-  const span = declarations(calendarCss, '.week-event__title > span:last-child');
-  assert.match(span['-webkit-line-clamp'] ?? '', /var\(--ev-title-lines, 1\)/, 'ohne Hoehe bleibt es eine Zeile');
-  const stufen = [];
-  for (const rule of eachRule(calendarCss)) {
-    const at = rule.at.find((a) => a.startsWith('@container ev-block'));
-    if (!at || rule.selector.trim() !== '.week-event__title') continue;
-    const lines = /--ev-title-lines:\s*(\d)/.exec(rule.body);
-    if (lines) stufen.push(Number(lines[1]));
+  const block = parseHtml(calendar.renderWeekEvent(/** @type {any} */ ({
+    id: 1, title: 'Ausflug ins Naturkundemuseum', start_datetime: '2026-09-24T09:00', end_datetime: '2026-09-24T12:00', all_day: 0, color: '#336699', assigned_users: [],
+  }), null, '2026-09-24'));
+  const titel = one(block, '.week-event__title');
+  const wort = /** @type {any} */ (titel.children.at(-1));
+  assert.match(wort.textContent, /Naturkundemuseum/, 'Reichweite: das letzte Kind der Titelzeile traegt den Titel');
+  assert.equal(kalender(one(block, '.week-event'), 'container'), 'ev-block / size', 'der Block selbst ist der Groessen-Container');
+  // Die Kaskade beantwortet `(height ...)` eines Containers mit `viewportHeight`: hier die Hoehe des Blocks.
+  const zeilen = (/** @type {number} */ hoehe, env = PHONE) => Number(kalender(wort, '-webkit-line-clamp', { ...env, viewportHeight: hoehe }));
+  for (const env of [PHONE, DESKTOP]) {
+    for (const el of [titel, wort]) assert.ok(!['nowrap', 'pre'].includes(kalender(el, 'white-space', env) ?? 'normal'), 'nowrap schnitt jeden Titel nach einem Wort ab');
+    assert.equal(kalender(wort, 'display', env), '-webkit-box', 'ohne die Box kappt line-clamp nichts');
+    assert.deepEqual([28, 51, 52, 67, 68, 83, 84, 362].map((h) => zeilen(h, env)), [1, 1, 2, 2, 3, 3, 4, 4], 'eine bis vier Zeilen, gestaffelt nach der Hoehe des Blocks');
   }
-  assert.deepEqual(stufen, [2, 3, 4], 'zwei bis vier Zeilen, gestaffelt nach der Hoehe des Blocks');
 });
 
 // --------------------------------------------------------------------------
@@ -508,7 +518,17 @@ test('M5: Termintitel der Woche brechen nach Blockhoehe um statt nowrap', () => 
 // --------------------------------------------------------------------------
 
 const { __test: notes } = await import('../public/pages/notes/index.ts');
-const notesCss = css('notes.css');
+const { renderMarkdownLight } = await import('../public/utils/html.ts');
+const notizen = seite('notes.css');
+/** Eine gezeichnete Karte. @param {Record<string, unknown>} [over] */
+const karte = (over = {}) => {
+  // Der Loader reicht den Text der Notiz sonst nur durch: ohne den echten Renderer kein Kaestchen, kein Link.
+  const g = /** @type {any} */ (globalThis);
+  g.__renderMarkdownLight = renderMarkdownLight;
+  try {
+    return parseHtml(markupOf(notes.renderNoteCard({ id: 5, title: 'Einkauf', content: 'Milch\n- [ ] Brot\n[Markt](https://example.org)', color: '#ffcc00', pinned: 0, ...over })));
+  } finally { delete g.__renderMarkdownLight; }
+};
 
 test('M13: die Karte oeffnet selbst - der Oeffnen-Knopf ist kein Kreis in der Fusszeile mehr', () => {
   const html = markupOf(notes.renderNoteCard({ id: 5, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 }));
@@ -520,30 +540,42 @@ test('M13: die Karte oeffnet selbst - der Oeffnen-Knopf ist kein Kreis in der Fu
   assert.ok(html.indexOf('note-card__open') < html.indexOf('note-card__pin'),
     'er kommt vor der Nadel: in der Tab-Folge zuerst die Karte, dann ihre Aktionen');
 
-  const btn = declarations(notesCss, '.note-card__open');
-  assert.equal(btn.position, 'absolute');
-  assert.equal(btn.inset, '0', 'er liegt ueber der ganzen Karte');
-  assert.equal(declarations(notesCss, '.note-card__pin')['z-index'], '1', 'die Nadel liegt darueber');
-  const oben = declarations(notesCss, '.note-card__content .note-md-box');
-  assert.equal(oben['z-index'], '1', 'Checklisten-Haken bleiben antippbar, ohne die Notiz zu oeffnen (#704)');
+  const card = karte();
+  const flaeche = one(card, '.note-card__open');
+  for (const env of [PHONE, DESKTOP]) {
+    assert.equal(notizen(one(card, '.note-card'), 'position', env), 'relative', 'die Karte ist sein Bezug');
+    assert.equal(notizen(flaeche, 'position', env), 'absolute');
+    assert.equal(notizen(flaeche, 'inset', env), '0', 'er liegt ueber der ganzen Karte');
+    const unten = Number(notizen(flaeche, 'z-index', env));
+    // Haken bleiben antippbar, ohne die Notiz zu oeffnen (#704), und Links fuehren zu ihrem Ziel.
+    for (const sel of ['.note-card__pin', '.note-card__content .note-md-box', '.note-card__content a', '.note-card__more']) {
+      let el = one(card, sel);
+      while (el && notizen(el, 'z-index', env) == null) el = /** @type {any} */ (el.parentElement);
+      assert.ok(el && !el.classList.contains('note-card') && Number(notizen(el, 'z-index', env)) > unten, `${sel} liegt darueber`);
+      assert.ok(['relative', 'absolute'].includes(notizen(el, 'position', env) ?? ''), `${sel}: ohne position gilt der z-index nicht`);
+    }
+  }
 });
 
 test('M13: der Titel ist nicht kleiner als der Text, auf keiner Breite', () => {
-  const size = (value) => ({ '--type-card-title': 17, '--type-body': 17, '--type-secondary': 15 })[/var\((--[\w-]+)\)/.exec(value ?? '')?.[1]];
-  const titel = size(declarations(notesCss, '.note-card .note-card__title')['font-size']);
-  assert.ok(titel, 'der Kartentitel setzt eine Rolle');
-  assert.ok(titel >= size(declarations(notesCss, '.note-card__content')['font-size']), 'Desktop: Titel >= Text');
-  assert.ok(titel >= size(declarations(notesCss, '.note-card__content', { media: MOBILE })['font-size'] ?? declarations(notesCss, '.note-card__content')['font-size']),
-    'mobil: Titel >= Text');
+  for (const env of [PHONE, DESKTOP]) {
+    const card = karte();
+    const titel = px(notizen(one(card, '.note-card__title'), 'font-size', env));
+    const text = px(notizen(one(card, '.note-card__content'), 'font-size', env));
+    assert.ok(titel > 0 && text > 0 && titel >= text, `${env.viewport}px: Titel ${titel}px, Text ${text}px`);
+  }
 });
 
 test('M13: mobil ist die Karte kompakt - drei Zeilen Vorschau, Fusszeile ohne Kreisflaeche', () => {
-  const content = declarations(notesCss, '.note-card__content', { media: MOBILE });
-  assert.equal(content['-webkit-line-clamp'], '3', 'Vorschau drei Zeilen statt zwoelf');
+  const ohneTitel = one(karte({ title: '' }), '.note-card__content');
+  assert.equal(notizen(ohneTitel, '-webkit-line-clamp'), '3', 'Vorschau drei Zeilen statt zwoelf');
   // Seit D6 (Critique 2026-10-16) steht Loeschen im Mehr-Knopf der Karte.
-  const more = declarations(notesCss, '.note-card__more', { media: MOBILE });
-  assert.match(more['margin-block'] ?? '', /var\(--target-base\)/,
-    'der Mehr-Knopf haengt seine volle Trefflaeche in die Polsterung statt die Zeile zu strecken');
+  const mehr = one(karte(), '.note-card__more');
+  const hoehe = px(notizen(mehr, 'height'));
+  assert.equal(hoehe, px(token('--target-base')), 'er trifft voll');
+  const streckt = hoehe + px(notizen(mehr, 'margin-block-start')) + px(notizen(mehr, 'margin-block-end'));
+  assert.ok(streckt <= px(token('--space-6')), `und haengt seine Trefflaeche in die Polsterung statt die Zeile zu strecken (${streckt}px)`);
+  assert.equal(px(notizen(mehr, 'margin-block-start', DESKTOP) ?? '0'), 0, 'nur mobil');
 });
 
 // Critique R22-F (F2.3): mobil standen bei 390x844 drei Notizen ganz im ersten
@@ -551,31 +583,11 @@ test('M13: mobil ist die Karte kompakt - drei Zeilen Vorschau, Fusszeile ohne Kr
 // die Tab-Leiste. Eine Karte zeigt mobil drei TEXTzeilen: mit Titel zwei
 // Zeilen Vorschau, ohne Titel drei - 133px, vier Notizen ganz im Bild.
 test('R22-F F2.3: mobil drei Textzeilen je Karte - mit Titel zwei Zeilen Vorschau', () => {
-  const titled = declarations(notesCss, '.note-card__title + .note-card__content', { media: MOBILE });
-  assert.equal(titled['-webkit-line-clamp'], '2', 'mit Titel: zwei Zeilen Vorschau');
-  assert.equal(titled['line-clamp'], '2');
-  assert.equal(declarations(notesCss, '.note-card__content', { media: MOBILE })['-webkit-line-clamp'], '3', 'ohne Titel bleibt es bei drei');
-  assert.equal(declarations(notesCss, '.note-card__title + .note-card__content')['-webkit-line-clamp'], undefined, 'nur mobil');
-  // Die Regel greift nur, wenn der Inhalt dem Titel unmittelbar folgt.
-  const html = markupOf(notes.renderNoteCard({ id: 6, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 }));
-  assert.match(html, /<\/h2>\s*<div class="note-card__content">/, 'zwischen Titel und Vorschau steht nichts');
-});
-
-// Re-Critique 2026-09-28 (P8 / A3 P3-2): mobil brach der Detail-Fuss einer
-// Aufgabe auf zwei Reihen (Loeschen/Erledigen/Person, dann Starten/
-// Archivieren - gemessen 133px, "Aufgabe archivieren" allein 188px breit).
-// Starten und Archivieren gehen mobil in EIN Mehr-Menue; ihre Knoepfe bleiben
-// im DOM (Sperrlogik der Statusknoepfe, Handler), das Menue loest sie aus.
-test('P8: der Detail-Fuss einer Aufgabe ist eine Reihe - Starten und Archivieren im Mehr-Menue', () => {
-  const dv = css('detail-view.css');
-  const all = [...eachRule(dv)];
-  // Re-Kritik 2026-10-17: bis dahin galt das Menue nur mobil ("am Desktop
-  // passen alle Aktionen"). Mit Erledigen als Primaerknopf passten sie dort
-  // nicht mehr (Spalte 756 > 670px bei 1440, Blatt bei 834px zwei Reihen) -
-  // das Menue gilt jetzt in jeder Breite (test:master-detail).
-  const hide = all.find((r) => r.selector.includes('.detail-view__footer:has(> .task-detail__more) > .task-detail__overflow'));
-  assert.ok(hide && /display:\s*none/.test(hide.body), 'Starten und Archivieren treten in das Menue');
-  const show = all.find((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
-  assert.match(show?.body ?? '', /display:\s*inline-flex/);
-  // Welche Knoepfe zuruecktreten und dass ein Eintrag den echten Knopf ausloest: test:task-detail-browser.
+  const mit = one(karte(), '.note-card__content');
+  const ohne = one(karte({ title: '' }), '.note-card__content');
+  for (const prop of ['-webkit-line-clamp', 'line-clamp']) {
+    assert.equal(notizen(mit, prop), '2', `mit Titel: zwei Zeilen Vorschau (${prop})`);
+    assert.equal(notizen(ohne, prop), '3', `ohne Titel bleibt es bei drei (${prop})`);
+    assert.equal(notizen(mit, prop, DESKTOP), notizen(ohne, prop, DESKTOP), 'nur mobil');
+  }
 });

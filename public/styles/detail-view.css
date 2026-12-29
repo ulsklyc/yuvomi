@@ -11,7 +11,7 @@
  * lädt genau ein Seiten-CSS pro Seite, und diese Ansicht gehört mehreren.
  * ================================================================ */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------
  * Lesekörper
@@ -274,12 +274,34 @@
   margin-inline-start: auto;
 }
 
+/* Mehrere Aktionen stehen als eine Gruppe zusammen: passt sie nicht neben den
+ * Wert, ruecken alle gemeinsam darunter und bleiben am Zeilenende ausgerichtet,
+ * auch wenn sie untereinander umbrechen (#3947). */
+.detail-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  margin-block-start: calc(-1 * var(--space-1));
+  margin-inline-start: auto;
+}
+
+.detail-row__actions > .detail-row__action {
+  margin-block-start: 0;
+  margin-inline-start: 0;
+}
+
 /* DER WERT WIRD NICHT ZERHACKT (R19, Critique 2026-10-16). Im 320px-Popover
  * liess "In Maps oeffnen" dem Ort 130px, und `overflow-wrap: anywhere` brach
  * "Zahnarztpraxi|s Mueller" mitten im Wort. Der Text beansprucht jetzt
  * mindestens 10rem; passt die Aktion daneben nicht mehr, rueckt sie in eine
  * eigene Zeile darunter (am Ende, wie zuvor). */
-.detail-row:has(> .detail-row__action) {
+.detail-row:has(> .detail-row__action),
+.detail-row:has(> .detail-row__actions) {
   flex-wrap: wrap;
 }
 
@@ -290,7 +312,8 @@
  * etwa 14 Zeichen ("Zahnarztpraxis") ungeteilt; laengere Namen brechen an
  * ihrer Leerstelle, und erst wenn auch das nicht reicht, rueckt die Aktion
  * weiter in die eigene Zeile. */
-.detail-row:has(> .detail-row__action) > .detail-row__text {
+.detail-row:has(> .detail-row__action) > .detail-row__text,
+.detail-row:has(> .detail-row__actions) > .detail-row__text {
   flex: 1 1 8rem;
 }
 
@@ -332,12 +355,9 @@
 /* --------------------------------------------------------
  * Teilaufgaben
  *
- * Abhakbar, nicht nur lesbar (#671). Hier stand bis v1.78.0 die Annahme, die
- * Leseansicht brauche keinen Schalter, weil "das die Liste tut, die sie ohnehin
- * führt". Die Liste tut es - aber hinter einem eingeklappten Fortschrittsbalken,
- * den ein Melder nicht als Zugang erkannt hat: er legte eine Teilaufgabe an, sah
- * sie in der Detailansicht und kam nirgends mehr an sie heran. Ein Stand, der
- * sichtbar ist, muss dort auch änderbar sein.
+ * Abhakbar, nicht nur lesbar (#671): in der Liste liegen sie eingeklappt
+ * hinter dem Zaehler der Metazeile („0/2" mit Chevron, tasks/card.css). Ein
+ * Stand, der sichtbar ist, muss dort auch änderbar sein.
  * -------------------------------------------------------- */
 
 .detail-subtasks {
@@ -372,12 +392,9 @@
 }
 
 /* Das Zeichen ist AUSGENOMMEN, statt seinen Hintergrund zurueckzuschreiben -
- * dieselbe Bauart wie an den beiden Abhak-Zeichen in tasks.css. Hier stand eine
- * Gegenregel (`--static:hover { background: none }`), und die ging nur deshalb
- * gut, weil `--done` daneben zufaellig keinen Hintergrund setzt: sie traegt
- * (0,2,0) und haette jede Zustandsfarbe geschlagen, so wie es an den anderen
- * beiden Stellen tatsaechlich passiert ist (Review zu PR #1252). Eine Bauart,
- * die nur an einer Stelle haelt, ist eine Bauart zu viel. */
+ * dieselbe Bauart wie an den beiden Abhak-Zeichen in tasks.css. Eine Gegenregel
+ * (`--static:hover { background: none }`) traegt (0,2,0) und schlaegt jede
+ * Zustandsfarbe, die eine Modifier-Klasse setzt (Review zu PR #1252). */
 .detail-subtask:not(.detail-subtask--static):hover {
   background: var(--color-surface-2);
 }
@@ -544,7 +561,7 @@
  * wäre die einzige echte Alternative, und er lässt den Moduswechsel wie einen
  * Seitenwechsel aussehen statt wie zwei Seiten derselben Karte.
  *
- * Wer diesen Übergang trotzdem entfernen will, entfernt auch die Regel unten im
+ * Wer diesen Übergang trotzdem streichen will, streicht auch die Regel unten im
  * prefers-reduced-motion-Block und `withHeightTransition` in detail-view/form-switch.ts -
  * die Funktion misst sonst zweimal die Panelhöhe für nichts. */
 .modal-panel--resizing {
@@ -612,7 +629,7 @@
  * positionPopover in detail-view/popover.ts), kuerzer als die Einfahrt und ohne noch
  * einen Zeiger zu nehmen. close.ts nimmt den Knoten danach aus dem Baum.
  * ZWEI KLASSEN IM SELEKTOR: der Ausgang muss die Einfahrt schlagen, gleich wo
- * er steht (test:motion, Guard 1). */
+ * er steht (test:motion-computed). */
 @keyframes detail-popover-out {
   to { opacity: 0; transform: scale(0.96); }
 }
@@ -757,4 +774,4 @@
     padding-inline: var(--space-2);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

@@ -9,7 +9,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { state, splitState } from './state.ts';
 import { isArchivedView, readOnly } from './common.ts';
-import { loadGroupData, loadGroups } from './data.ts';
+import { loadGroupData, reloadGroups } from './data.ts';
 import { openGroupModal } from './dialogs/group.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
 import { renderSummary } from './views/summary.ts';
@@ -27,9 +27,7 @@ export function bindShell() {
     delay: 250,
     onQuery: async (value) => {
       state.query = value.trim();
-      await loadGroups();
-      await loadGroupData();
-      renderAll();
+      await reloadGroups().finally(renderAll);
     },
   });
   splitState._statusTablist = wireTablist(splitState._container!.querySelector('#split-status-filter'), {
@@ -39,9 +37,7 @@ export function bindShell() {
     onChange: async (id) => {
       state.groupStatus = id as GroupStatus;
       state.activeGroupId = null;
-      await loadGroups();
-      await loadGroupData();
-      renderAll();
+      await reloadGroups().finally(renderAll);
     },
   });
   // Gleitende Auswahl-Kapsel wie jede Segmentleiste (Kanon, Runde 7 D8).
@@ -53,12 +49,13 @@ export function bindShell() {
   });
   splitState._container!.querySelector('#split-groups')?.addEventListener('click', async (e) => {
     const btn = (e.target as Element).closest<HTMLElement>('[data-group-id]');
-    if (!btn) return;
-    state.activeGroupId = Number(btn.dataset.groupId);
+    const groupId = Number(btn?.dataset.groupId);
+    // A list that has just been replaced is still on screen: a group that is gone from it opens nothing.
+    if (!state.groups.some((g) => g.id === groupId)) return;
+    state.activeGroupId = groupId;
     // Gewaehlt ist gewaehlt: die Zeile klappt wieder zu, die Ausgaben stehen.
     splitState._groupPickerOpen = false;
-    await loadGroupData();
-    renderAll();
+    await loadGroupData().finally(renderAll);
   });
 }
 

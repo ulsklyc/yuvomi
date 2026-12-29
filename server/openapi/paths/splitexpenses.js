@@ -10,11 +10,11 @@ import { TEXT } from '../lenient-query.js';
 
 // Betraege im Request (#1607): eine Regel fuer Ausgabe, Genau-Anteil und Zahlung,
 // durchgesetzt in parseMoneyToMinor().
-const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use cannot be deleted. `category` is the older split-expense category and is kept as it was.';
+const BUDGET_CATEGORY_NOTE = '`budget_category` is a key from `GET /api/v1/budget/categories` of type `expense`, or `null` for none; an unknown key answers 400. On an update an omitted `budget_category` stays as it is, and so does the key the row already carries even when that category no longer exists. A budget category that split expenses or series still use, and a subcategory that split expenses still use, cannot be deleted. The subcategory of a subscription category goes with that category, and the expenses lose it. A single expense may also carry `budget_subcategory`, a subcategory of that category; recurring expenses have none. `category` is the older split-expense category and is kept as it was.';
 const AMOUNT_NOTE = 'Amounts are decimal strings with a dot (`"12.50"`, not a number), with at most the currency\'s decimal places, and must be greater than zero: `0`, `-0` and negative values are answered with `400`.';
 const EXACT_SPLIT_NOTE = 'With `split_method: "exact"`, every participant needs a `splits[].amount` under the same rule, and the shares must add up to the expense amount.';
 const RECURRING_SPLIT_NOTE = 'The split is checked when the recurring expense is created, by the same rule as a single expense: `payer_id` and every entry of `participants` must be members of the group, `exact` amounts must add up to the amount, `percentage` values to 100, and `shares` must be positive integers up to 1000000. Anything else is answered with `400` and nothing is stored.';
-const RECURRING_VIEW_NOTE = 'Active ones first, then by `next_run_date`. Besides its columns every recurring expense carries: `payer_name`; `participants` and `splits`, the stored split as input (what `split_snapshot` holds; a legacy snapshot that is a list of finished shares gives its people as `participants`); `blocked_reason`, why the hourly run would pause it on its next date (`split_invalid`: the stored split cannot be booked, `not_a_member`: the payer or a participant is no longer a member of the group) or null, measured against the current state with the run\'s own check; `can_edit`, whether the caller may update, delete, pause and resume it (group owner/admin or whoever created it); `failed_at`, when the hourly run first failed to book it for an unexpected reason (an ISO timestamp, or null): such a recurring expense is not paused and is retried every hour; a booking, an update or a pause for a known reason clears it; and, on a paused one, `missed_count` and `resume_date`: how many dates a resume without `missed: "book"` skips and the date it lands on (0 and null while it is active).';
+const RECURRING_VIEW_NOTE = 'Active ones first, then by `next_run_date`. Besides its columns every recurring expense carries: `payer_name`; `participants` and `splits`, the stored split as input (what `split_snapshot` holds; a legacy snapshot that is a list of finished shares gives its people as `participants`); `blocked_reason`, why the hourly run would pause it on its next date (`split_invalid`: the stored split cannot be booked, `not_a_member`: the payer or a participant is no longer a member of the group, `former_member`: the account of the payer or of a participant is deactivated) or null, measured against the current state with the run\'s own check; `can_edit`, whether the caller may update, delete, pause and resume it (group owner/admin or whoever created it); `failed_at`, when the hourly run first failed to book it for an unexpected reason (an ISO timestamp, or null): such a recurring expense is not paused and is retried every hour; a booking, an update or a pause for a known reason clears it; and, on a paused one, `missed_count` and `resume_date`: how many dates a resume without `missed: "book"` skips and the date it lands on (0 and null while it is active).';
 const RECURRING_PAST_DATE_NOTE = 'A `next_run_date` before today can be answered with `missed` (#1748), the same choice a resume takes: `skip` stores the first date of the series that is not before today, counted from the given date in whole intervals exactly as the hourly run counts (with the `anchor_day` of the given date), so nothing is booked for the past; `book` keeps the date, and the hourly run then books every missed date, one per run, each with its original date. Without `missed` the date is kept, as before this option existed. "Today" is the day in the household time zone; a date that is today is not missed. On an update `missed` only applies when the call changes `next_run_date`. Anything other than `skip` or `book` is refused with 400 and `reason: "invalid_missed"`, and nothing is stored.';
 const RECURRING_ANCHOR_NOTE = 'Every recurring expense carries `anchor_day`, the day of the month it is meant for (1-31), taken from the first `next_run_date` when it is created and again whenever an update changes `next_run_date` or `frequency`; it cannot be set directly. Monthly and yearly steps clamp to the last day of a shorter month and return to the anchor where the month has it: a series on the 31st books on 28 or 29 February and on 31 March, a yearly one from 29 February books on 28 February and on 29 February again in a leap year. Weekly series step by seven days.';
 
@@ -50,6 +50,9 @@ const settlementReversalResponse = {
         created_by: { type: 'integer' },
         created_at: { type: 'string', format: 'date-time' },
         updated_at: { type: 'string', format: 'date-time' },
+        budget_entry_id: { type: ['integer', 'null'], description: 'ID of the linked Budget income entry, omitted when none is linked or the caller may not see it.' },
+        budget_income_removed: { type: 'boolean', description: 'True only when this reversal also removed the linked Budget income entry.' },
+        budget_income_kept: { type: 'boolean', description: 'True only when removing the linked Budget income was asked for, but it belongs to someone else (personal budget mode) and the caller did not book it, or it was changed or added to since: it stays, the payment is reversed.' },
         reversed_at: { type: 'string', format: 'date-time' },
         reversed_by: { type: ['integer', 'null'], description: 'Who reversed the payment, from the `payment_reversed` activity; `null` when that account no longer exists. The counter-entries themselves keep the `created_by` of the rows they reverse.' },
       },
@@ -117,6 +120,19 @@ const balancesResponse = {
   },
 };
 
+// The `data` of the JSON export (#2591).
+const exportDataSchema = {
+  type: 'object',
+  required: ['group', 'participants', 'expenses', 'settlements', 'recurring'],
+  properties: {
+    group: { type: 'object', additionalProperties: true },
+    participants: { type: 'array', items: { type: 'object', additionalProperties: true }, description: '`id`, `name`, `guest`, `role` (`null` for a former member).' },
+    expenses: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    settlements: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    recurring: { type: 'array', items: { type: 'object', additionalProperties: true } },
+  },
+};
+
 // Eine Seite des Verlaufs (#1309). `offset` steht nur in der Antwort ohne
 // Cursor - dort, wo es auch in der Anfrage etwas bedeutet.
 const activityPageResponse = {
@@ -170,6 +186,7 @@ const ARCHIVE_REFUSING = [
   ['/api/v1/split-expenses/groups/{id}/guests', 'post'],
   ['/api/v1/split-expenses/groups/{id}/expenses', 'post'],
   ['/api/v1/split-expenses/groups/{id}/settlements', 'post'],
+  ['/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income', 'post'],
   ['/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse', 'post'],
   ['/api/v1/split-expenses/groups/{id}/recurring', 'post'],
   ['/api/v1/split-expenses/expenses/{id}', 'put'],
@@ -270,11 +287,16 @@ const BUDGET_CATEGORY = {
   description: 'A key from `GET /api/v1/budget/categories` of type `expense`, `null` or `""` for none. An unknown key answers 400 with `reason: "unknown_budget_category"`.',
 };
 
+const BUDGET_SUBCATEGORY = {
+  type: ['string', 'null'],
+  description: 'A subcategory key of `budget_category` (`GET /api/v1/budget/meta`), `null` or `""` for none. A key that does not belong to the category, or one without a category, answers 400 with `reason: "unknown_budget_subcategory"`.',
+};
+
 /** The largest weight of one person with `split_method: "shares"`. */
 const MAX_SHARES = 1_000_000;
 
 /** One entry of `splits`: the person and the one value its split method reads. */
-const SPLIT_ENTRY = {
+export const SPLIT_ENTRY = {
   type: 'object',
   properties: {
     user_id: bodyId('The participant.'),
@@ -347,6 +369,7 @@ function expenseProperties({ update = false } = {}) {
       ? oneOf(CATEGORIES, 'The older split-expense category. Left out or `null`: the stored one.', { nullable: true })
       : oneOf(CATEGORIES, 'The older split-expense category; left out: `general`.'),
     budget_category: update ? { ...BUDGET_CATEGORY, description: `${BUDGET_CATEGORY.description} Left out: the stored one.` } : BUDGET_CATEGORY,
+    budget_subcategory: update ? { ...BUDGET_SUBCATEGORY, description: `${BUDGET_SUBCATEGORY.description} Left out: the stored one while the category stays, otherwise none.` } : BUDGET_SUBCATEGORY,
     expense_date: {
       type: 'string',
       description: update
@@ -598,6 +621,27 @@ function groupPaths() {
         },
       }),
     },
+    '/api/v1/split-expenses/groups/{id}/export': {
+      get: op({
+        summary: 'Export a group as CSV or JSON',
+        tag: 'SplitExpenses',
+        description: 'A download of the whole group for whoever may read it, archived groups included; a guest reaches only the own group. Deleted expenses are not in it.\n\nCSV (UTF-8 with BOM, comma, decimal point; text cells are guarded against spreadsheet formulas): one row per expense and per settlement, oldest first, with `Type`, `Date`, `Title`, `Notes`, `Category`, `Amount`, `Currency`, `Balance amount`, `Balance currency`, `Paid by`, `Paid to`, `Split method`, `Status` (`Booked`, `Reversed` for a reversed settlement, `Not counted` for an expense with an unusable stored share), then one `Share: <name>` column and one `Balance: <name>` column per person, and last `Subcategory` (the budget subcategory of an expense, empty without one and for a settlement). The sum of a `Share:` column per `Balance currency` is that person\'s `share` in `member_totals` of the balances, the sum of a `Balance:` column their balance. Two people with one name get `(#<user id>)` behind it, and everyone does when a name would still occur twice.\n\nJSON: `{ data: { group, participants, expenses, settlements, recurring } }`; amounts are decimal strings, `shares[].amount` is in `converted_currency` of its expense. An expense carries `budget_category` and `budget_subcategory` (keys, or `null`) with `category_name` and `subcategory_name`; recurring expenses have no subcategory. The names, also in the CSV columns `Category` and `Subcategory`, are the ones stored in the budget, not translated, and the key where the category or subcategory no longer exists. For a guest, `category_name` and `subcategory_name` are the keys.\n\nThe note of a settlement is in both formats only for whoever may reverse that settlement (who entered it, or who manages the group); for everyone else `settlements[].notes` is `null` and the cell is empty.',
+        params: [GROUP_ID, { name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['csv', 'json'] }, description: 'Left out: `csv`.' }],
+        responses: {
+          200: {
+            description: 'The file, with `Content-Disposition: attachment`',
+            content: {
+              'text/csv': { schema: { type: 'string' } },
+              'application/json': { schema: { type: 'object', required: ['data'], properties: { data: exportDataSchema } } },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: apiError('Group not found or not visible to the caller'),
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
     '/api/v1/split-expenses/groups/{id}/settlements': {
       post: op({
         summary: 'Record settlement (optional `proof_document_id`: one payment proof, ignored when the document is not visible to the caller)',
@@ -627,16 +671,78 @@ function groupPaths() {
   };
 }
 
+/** Settlement-to-Budget-income confirmation paths (#2593). */
+function settlementIncomePaths() {
+  return {
+    '/api/v1/split-expenses/groups/{id}/settlement-income-defaults': {
+      get: op({
+        summary: 'Get prefilled defaults for turning a settlement into a Budget income entry',
+        tag: 'SplitExpenses',
+        description: 'Defaults `owner_id` to `payee_id` (the person receiving the settlement; the caller when that is no household member) and `account_id` to that person\'s most recent visible manual income entry account, falling back to their first active Budget account or `null`. Denied for split-expense guests (`403`).',
+        params: [
+          GROUP_ID,
+          { name: 'payee_id', in: 'query', required: false, schema: DIGIT_TEXT, description: 'User ID of the person receiving the settlement.' },
+        ],
+        responses: answers(200, 'Prefilled defaults with the owner (`owner_id`, `owner_name`), active accounts, and income categories', {
+          403: apiError('Split-expense guests cannot access Budget income defaults'),
+          404: apiError('Group not found or not visible to the caller'),
+        }),
+      }),
+    },
+    '/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income': {
+      post: op({
+        summary: 'Add a recorded settlement to the Budget as a confirmed income entry',
+        tag: 'SplitExpenses',
+        description: 'Creates a positive `budget_entries` row linked to the settlement and stores a creation snapshot so later edits to the Budget entry can be detected on reversal. Never called automatically. Allowed for the receiver, the payer, group owners/admins and whoever recorded the payment, with write access to the `budget` module; other members (`budget_income_forbidden`) and split-expense guests are refused with `403`. The receiver is owner and creator of the entry; booking it for them gives no right to it.',
+        params: [GROUP_ID, SETTLEMENT_ID],
+        stateChanging: true,
+        requestBody: body({
+          properties: {
+            title: { type: 'string', maxLength: MAX_TITLE, description: 'Optional title; defaults to the payer name or group name.' },
+            amount: { anyOf: [AMOUNT, { type: 'number', exclusiveMinimum: 0 }], description: 'Positive income amount in the currency of the chosen account (the household currency without one); defaults to the number of the settlement amount.' },
+            owner_id: bodyId('Owner of the Budget income entry: always the settlement payee (default). Only when the payee is no household member (a split guest) it must be sent and be the caller. Anyone else is refused with `400`, `budget_owner_invalid`.'),
+            account_id: { anyOf: [{ type: 'integer' }, DIGIT_TEXT, { type: 'null' }], description: 'Optional active Budget account ID.' },
+            category: { type: 'string', maxLength: MAX_TITLE, description: 'Optional income category key; defaults to `Geschenke & Transfers` or the first income category.' },
+            date: { type: 'string', maxLength: 10, description: 'Optional booking date (`YYYY-MM-DD`); defaults to today in the household time zone.' },
+            visibility: { type: 'string', enum: ['private', 'shared', 'shared_amount'], description: 'Budget visibility in personal mode; `private` to the owner by default.' },
+          },
+        }),
+        responses: answers(201, 'Linked Budget income created, `{ data: { settlement, budget_entry } }`', {
+          403: apiError('Not the receiver, the payer, a group owner/admin or who recorded the payment (`budget_income_forbidden`), split-expense guest, or no write access to the `budget` module'),
+          404: apiError('Group or settlement not found in this group'),
+          409: apiError('Settlement is reversed (`settlement_reversed`) or already linked (`budget_income_exists`)'),
+        }),
+      }),
+    },
+  };
+}
+
 /** Settlements, activity, recurring expenses, single expenses and search. */
 function movementPaths() {
   return {
+    ...settlementIncomePaths(),
     '/api/v1/split-expenses/groups/{id}/settlements/{settlementId}/reverse': {
       post: op({
         summary: 'Reverse a recorded settlement',
         tag: 'SplitExpenses',
-        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. Takes no request body. Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
+        description: 'Books an exact counter-entry (`settlement_reversal`) for every ledger row the payment booked, so balances return to where they were before it. Nothing is deleted: the settlement, its settlement entries and its payment proof stay, and the activity feed records `payment_reversed` next to `payment_registered`. A linked Budget income is never removed silently: send `remove_budget_income: true` to remove it in the same transaction, and `confirm_edited_budget_income: true` as well if the entry was edited after creation (otherwise `409` with `reason: "budget_income_edited"` rolls back the reversal). In personal budget mode the income of someone else goes only if the caller booked it and it is as it was booked; otherwise it stays, confirmed or not, and the answer says `budget_income_kept: true`. Allowed for group owners/admins and for whoever recorded the payment - the same rule as editing an expense - and needs write access to the `budget` module. A reversal has no id of its own and cannot be reversed; to correct a payment, reverse it and record it again.',
         params: [GROUP_ID, SETTLEMENT_ID],
         stateChanging: true,
+        requestBody: {
+          required: false,
+          description: 'Optional JSON body controlling whether a linked Budget income entry is removed.',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  remove_budget_income: { type: 'boolean', description: 'When true, deletes the linked Budget income entry in the same transaction. Defaults to false.' },
+                  confirm_edited_budget_income: { type: 'boolean', description: 'Required together with `remove_budget_income: true` when the linked Budget income was edited after creation.' },
+                },
+              },
+            },
+          },
+        },
         responses: {
           200: {
             description: 'Settlement reversed',
@@ -644,9 +750,9 @@ function movementPaths() {
           },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
-          403: apiError('Neither a group owner/admin nor the person who recorded the payment, or no write access to the `budget` module'),
+          403: apiError('Neither a group owner/admin nor the person who recorded the payment, no write access to the `budget` module, or split-expense guest trying to remove a Budget entry'),
           404: apiError('Group or settlement not found in this group'),
-          409: apiError('Settlement is already reversed, or has no ledger entries to reverse'),
+          409: apiError('Settlement is already reversed, has no ledger entries to reverse, or the linked Budget income was edited (`budget_income_edited`) / is a transfer or loan payment'),
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -654,7 +760,7 @@ function movementPaths() {
     '/api/v1/split-expenses/groups/{id}/activity': {
       get: op({
         summary: 'Get group activity feed',
-        description: 'Newest first (`created_at` descending, `id` ascending within the same second). Page through every entry with the cursor: pass `before_at` and `before_id` from `pagination.next_cursor` of the previous page; entries added meanwhile appear at the top and shift nothing. Without a cursor the endpoint behaves as before (`limit`, `offset`). `pagination.next_cursor` is null when `has_more` is false. Cursor and a non-zero `offset` together answer 400. Entries of type `payment_registered` carry a `settlement` object: payer, payee, amount, `reversed_at` (null while active) and `can_reverse` for the caller. Entries of type `ledger_restored` (migration v226) and `ledger_removed` (migration v227), both without an actor, carry `metadata.title`, `metadata.amount_minor`, `metadata.currency` and the decimal `metadata.amount` (ISO 4217 minor units). Entries of type `expense_created`, `recurring_generated` and `expense_deleted` carry an `expense` object with `id` and `deleted_at` (null while active); title and amount are in `metadata`, as they were when the entry was written.',
+        description: 'Newest first (`created_at` descending, `id` ascending within the same second). Page through every entry with the cursor: pass `before_at` and `before_id` from `pagination.next_cursor` of the previous page; entries added meanwhile appear at the top and shift nothing. Without a cursor the endpoint behaves as before (`limit`, `offset`). `pagination.next_cursor` is null when `has_more` is false. Cursor and a non-zero `offset` together answer 400. Entries of type `payment_registered` carry a `settlement` object: payer, payee, amount, `reversed_at` (null while active) and `can_reverse` for the caller. Except for split-expense guests it also says whether the caller can book it as Budget income (`can_add_income`), and names the linked income (`budget_income`) or, when the caller may not read that entry, only that there is one (`budget_income_recorded`). Entries of type `ledger_restored` (migration v226) and `ledger_removed` (migration v227), both without an actor, carry `metadata.title`, `metadata.amount_minor`, `metadata.currency` and the decimal `metadata.amount` (ISO 4217 minor units). Entries of type `expense_created`, `recurring_generated` and `expense_deleted` carry an `expense` object with `id` and `deleted_at` (null while active); title and amount are in `metadata`, as they were when the entry was written.',
         tag: 'SplitExpenses',
         params: [
           GROUP_ID,

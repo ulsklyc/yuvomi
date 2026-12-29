@@ -23,6 +23,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
 import { test } from 'node:test';
 
 import { SETTINGS_LEAVES, SETTINGS_SECTIONS, settingsSheetSections } from '../public/settings/registry.ts';
@@ -183,13 +184,25 @@ test('jede Such-Option einer Leaf wird auf genau dieser Leaf gerendert', () => {
  * auch Google und Outlook meint - das ist eine andere Frage als zwei Namen
  * fuer dasselbe.
  */
-test('der Erinnerungs-Abschnitt traegt auf dem Blatt den Namen aus Suche und Links (#1524)', () => {
+test('der Erinnerungs-Abschnitt traegt auf dem Blatt den Namen aus Suche und Links (#1524)', async () => {
   const section = SETTINGS_SECTIONS.find((entry) => entry.id === 'sync-reminders');
   assert.ok(section, 'Abschnitt sync-reminders fehlt in der Registry');
   assert.equal(typeof translate(section.labelKey), 'string', `${section.labelKey} fehlt in de.json`);
 
-  const source = readFileSync(sectionSourcePath(section), 'utf8');
-  const headings = [...source.matchAll(/class="settings-section__title">\$\{t\('([\w.]+)'\)\}/g)].map((m) => m[1]);
+  register('./test-browser-loader.mjs', import.meta.url);
+  const { apiStub, hooks, settle, withStage } = await import('./overview-harness/stage.js');
+  const { render } = await import('../public/settings/pages/sync-reminders.ts');
+  const headings = await withStage({}, async ({ doc }) => {
+    const container = doc.createElement('div');
+    doc.body.append(container);
+    hooks.__apiStub = apiStub({ get: () => ({ data: [] }) }).stub;
+    try {
+      await render(/** @type {any} */ (container), /** @type {any} */ ({}));
+      await settle();
+      return container.querySelectorAll('h2').map((el) => el.textContent.trim());
+    } finally { delete hooks.__apiStub; }
+  });
+  // t() liefert unter dem Test-Loader den Schluessel selbst.
   assert.deepEqual(headings, [section.labelKey],
     'die Abschnittsueberschrift nennt einen anderen Schluessel als die Registry');
 

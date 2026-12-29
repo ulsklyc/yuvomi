@@ -34,6 +34,7 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import { createStaticAssets, COMPRESSIBLE_EXTENSIONS } from '../server/utils/static-assets.js';
 import { MISSING_BUILD_MESSAGE, resolveFrontendDir } from '../server/utils/frontend-dir.js';
+import { contentVersion } from '../scripts/build/file-versions.ts';
 import { DIST, distPrecache } from './dist-build.js';
 import { tempDir } from './tmp-dir.js';
 import { readFileSync } from './read-source.js';
@@ -516,7 +517,7 @@ test('every precached file of the built app is served with its content ETag, sta
   const wrong = [];
   for (const urlPath of list) {
     const res = await first.request(urlPath);
-    const file = path.join(DIST, urlPath === '/' ? 'index.html' : urlPath);
+    const file = path.join(DIST, urlPath === '/' ? 'index.html' : urlPath.split('?')[0]);
     const expected = sha(readFileSync(file));
     const again = await second.request(urlPath, { 'if-none-match': res.headers.etag });
     if (res.status !== 200 || res.headers.etag !== expected || again.status !== 304) {
@@ -534,7 +535,7 @@ test('the worker revalidates its precache, and the server serves dist/ both ways
   assert.doesNotMatch(install, /cache: 'reload'/);
 
   const index = readFileSync(path.join(import.meta.dirname, '..', 'server', 'index.js'), 'utf8');
-  assert.match(index, /res\.setHeader\('ETag', staticAssets\.etagFor\(filePath, stat\)\);/);
+  assert.match(index, /etag = staticAssets\.etagFor\(filePath, stat\);\s*res\.setHeader\('ETag', etag\);/);
   assert.match(index, /createStaticAssets\(STATIC_DIR, \{[\s\S]*?setHeaders: setStaticHeaders,\s*\}\);/);
   assert.match(index, /app\.use\(staticStoreLimiter, staticAssets\.middleware\);\s*\n\s*app\.use\(express\.static\(STATIC_DIR, \{[\s\S]*?setHeaders: setStaticHeaders,/,
     'die Speicher-Fassung steht VOR express.static, hinter ihrer Bremse, und teilt dessen Header');
@@ -555,16 +556,28 @@ test('the worker revalidates its precache, and the server serves dist/ both ways
     'die Pruefung auf dist/ kommt erst nach Sperre oder Datenbank');
 });
 
-test('hashed chunks are immutable for a year, facades, HTML, the worker and copied files revalidate', () => {
+/**
+ * `setStaticHeaders` of server/index.js, cut out of its source and bound to the
+ * folder `root` and its asset store - importing the server would start it.
+ * @param {string} root
+ * @param {{ etagFor: Function, isCurrentVersion: Function }} assets
+ */
+function headerFunction(root, assets) {
   const index = readFileSync(path.join(import.meta.dirname, '..', 'server', 'index.js'), 'utf8');
-  const fn = index.slice(index.indexOf('function setStaticHeaders('), index.indexOf('\n}\n', index.indexOf('function setStaticHeaders(')));
-  const setHeaders = new Function('path', 'HASHED_DIR', 'staticAssets', `${fn}\n}; return setStaticHeaders;`)(
-    path, path.join('/srv/dist', 'assets') + path.sep, { etagFor: () => 'W/"x"' },
+  const start = index.indexOf('function setStaticHeaders(');
+  const fn = index.slice(start, index.indexOf('\n}\n', start));
+  return new Function('path', 'HASHED_DIR', 'staticAssets', `${fn}\n}; return setStaticHeaders;`)(
+    path, path.join(root, 'assets') + path.sep, assets,
   );
-  const headerFor = (/** @type {string} */ file) => {
+}
+
+test('hashed chunks are immutable for a year, facades, HTML, the worker and copied files revalidate', () => {
+  const real = createStaticAssets(DIST);
+  const setHeaders = headerFunction('/srv/dist', { etagFor: () => 'W/"abcdefghijklmnop"', isCurrentVersion: real.isCurrentVersion });
+  const headerFor = (/** @type {string} */ file, /** @type {unknown} */ v = undefined) => {
     /** @type {Record<string, string>} */
     const headers = {};
-    setHeaders({ setHeader: (/** @type {string} */ k, /** @type {string} */ v) => { headers[k] = v; } }, file, {});
+    setHeaders({ req: { query: { v } }, setHeader: (/** @type {string} */ k, /** @type {string} */ value) => { headers[k] = value; } }, file, {});
     return headers['Cache-Control'];
   };
   assert.equal(headerFor('/srv/dist/assets/router-Ab12Cd34.js'), 'public, max-age=31536000, immutable');
@@ -572,6 +585,83 @@ test('hashed chunks are immutable for a year, facades, HTML, the worker and copi
   for (const file of ['/srv/dist/api.js', '/srv/dist/i18n.js', '/srv/dist/utils/html.js', '/srv/dist/index.html', '/srv/dist/sw.js', '/srv/dist/styles/layout.css', '/srv/dist/locales/de.json']) {
     assert.equal(headerFor(file), 'no-cache, must-revalidate', file);
   }
+  // `private`: a CDN that keys on the path alone must not store it.
+  assert.equal(headerFor('/srv/dist/styles/layout.css', 'abcdefghijkl'), 'private, max-age=31536000, immutable');
+  for (const v of ['abcdefghijkm', 'abcdefghijk', 'abcdefghijklm', '', ['abcdefghijkl', 'x']]) {
+    assert.equal(headerFor('/srv/dist/styles/layout.css', v), 'no-cache, must-revalidate', String(v));
+  }
+  // Never the worker and never the shell, whatever the address says.
+  for (const file of ['/srv/dist/sw.js', '/srv/dist/index.html']) {
+    assert.equal(headerFor(file, 'abcdefghijkl'), 'no-cache, must-revalidate', file);
+  }
+});
+
+/**
+ * A server over `root` with the headers of server/index.js.
+ * @param {string} root
+ */
+async function serveWithAppHeaders(root) {
+  const app = express();
+  app.use(compression());
+  /** @type {(...args: any[]) => void} */
+  let setHeaders = () => {};
+  const assets = createStaticAssets(root, { setHeaders: (...args) => setHeaders(...args) });
+  setHeaders = headerFunction(root, assets);
+  app.use(assets.middleware);
+  app.use(express.static(root, { etag: true, lastModified: true, redirect: false, setHeaders }));
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  return {
+    assets,
+    close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
+    get: (/** @type {string} */ url, headers = {}) => fetch(origin + url, { headers }),
+  };
+}
+
+test('every versioned address of the build is immutable on both ways out, any other version revalidates', async (t) => {
+  const srv = await serveWithAppHeaders(DIST);
+  t.after(() => srv.close());
+  // What the built app can ask for under a version: index.html, its version block, the worker's lists.
+  const html = readFileSync(path.join(DIST, 'index.html'), 'utf8');
+  const block = JSON.parse(html.match(/id="yuvomi-file-versions">(\{.*?\})<\/script>/)?.[1] ?? '{}');
+  const addresses = new Set([
+    ...[...html.matchAll(/(?:href|src)="(\/[^"]+\?v=[^"]+)"/g)].map((m) => String(m[1])),
+    ...Object.entries(block).map(([file, v]) => `${file}?v=${v}`),
+    ...distPrecache().filter((url) => url.includes('?v=')),
+  ]);
+  assert.ok(addresses.size >= 80, `only ${addresses.size} versioned addresses`);
+  const wrong = [];
+  for (const url of addresses) {
+    // Twice: the second request comes out of the brotli store once it is filled.
+    for (const res of [await srv.get(url, { 'accept-encoding': 'br' }), await srv.get(url, { 'accept-encoding': 'identity' })]) {
+      await res.arrayBuffer();
+      if (res.status !== 200 || res.headers.get('cache-control') !== 'private, max-age=31536000, immutable') wrong.push(`${url} (${res.status} ${res.headers.get('cache-control')})`);
+    }
+    const other = await srv.get(url.replace(/v=.*/, 'v=AAAAAAAAAAAA'));
+    await other.arrayBuffer();
+    if (other.headers.get('cache-control') !== 'no-cache, must-revalidate') wrong.push(`${url} under a wrong version: ${other.headers.get('cache-control')}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('the build and the server count a version the same way, and a changed file drops the old one', async (t) => {
+  const STYLE = 'body { margin: 0; }\n'.repeat(100);
+  const fx = fixture();
+  fx.write('styles.css', STYLE);
+  const srv = await serveWithAppHeaders(fx.dir);
+  t.after(async () => { await srv.close(); fx.cleanup(); });
+  const cacheControl = async (/** @type {string} */ url) => {
+    const res = await srv.get(url);
+    await res.arrayBuffer();
+    return res.headers.get('cache-control');
+  };
+  const before = `/styles.css?v=${contentVersion(Buffer.from(STYLE))}`;
+  assert.match(String(await cacheControl(before)), /immutable/);
+  const changed = `${STYLE}\nbody { color: red; }\n`;
+  fx.write('styles.css', changed);
+  // The old address now gets the new bytes and must not keep them.
+  assert.equal(await cacheControl(before), 'no-cache, must-revalidate');
+  assert.match(String(await cacheControl(`/styles.css?v=${contentVersion(Buffer.from(changed))}`)), /immutable/);
 });
 
 test('without a build the server refuses to start, under npm run dev it serves no files', () => {

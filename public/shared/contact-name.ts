@@ -41,6 +41,17 @@ export type ContactNameRow = {
   name?: string | null;
 };
 
+/** The orders a household can choose for the names of its contacts (#3791). */
+export const CONTACT_NAME_ORDERS = ['given_first', 'family_first'];
+export const DEFAULT_CONTACT_NAME_ORDER = 'given_first';
+
+/** A contact as every place that shows its name reads it. */
+export type ShownContactRow = ContactNameRow & {
+  first_name?: string | null;
+  middle_name?: string | null;
+  family_user_id?: unknown;
+};
+
 /** Leerer/whitespace-only Wert → null, sonst getrimmter String. */
 function clean(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -102,4 +113,22 @@ export function splitDisplayName(name: string | null | undefined): DisplayNamePa
  */
 export function contactSortKey(contact: ContactNameRow = {}): string {
   return clean(contact.last_name) || clean(contact.name) || '';
+}
+
+/**
+ * The name of a contact AS SHOWN (#3791), the one place that knows the order.
+ * It never goes back into storage, an export or a sync: `name` stays what it is.
+ *
+ * Turned around is only a name that was built from its parts. A name of its own
+ * and a contact without parts have no order to turn, and a household member
+ * carries the name of the account.
+ */
+export function shownContactName(contact: ShownContactRow, order: unknown): string {
+  const name = contact.name ?? '';
+  if (order !== 'family_first' || contact.family_user_id) return name;
+  const first = clean(contact.first_name);
+  const middle = clean(contact.middle_name);
+  const last = clean(contact.last_name);
+  if (!last || composeDisplayName({ firstName: first, middleName: middle, lastName: last }) !== name) return name;
+  return [last, first, middle].filter(Boolean).join(' ');
 }

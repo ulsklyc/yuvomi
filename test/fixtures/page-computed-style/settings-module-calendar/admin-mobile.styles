@@ -1912,7 +1912,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -1933,7 +1933,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -2222,7 +2222,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -2642,7 +2641,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -3890,7 +3888,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6005,7 +6002,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6201,7 +6197,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -6525,7 +6520,6 @@ main#component-root
                     box-sizing: border-box
                     margin-top: 0px
                     margin-bottom: 12px
-                    margin-left: 4px
                     font-size: 20px
                     font-weight: 600
                     line-height: 26px
@@ -8125,6 +8119,18 @@ main#component-root
                             color: rgb(99, 97, 91)
                             font-size: 13px
                             line-height: 19.11px
+                          p#holiday-school-region-hint.form-hint
+                            display: none
+                            box-sizing: border-box
+                            max-width: 361.499px
+                            margin-top: -4px
+                            margin-bottom: 0px
+                            padding-bottom: 12px
+                            grid-column-start: 1
+                            grid-column-end: -1
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            line-height: 19.11px
                         div#holiday-school-color-group.form-row.form-row--stacked.settings-setting-row.settings-setting-row--stacked
                           display: none
                           box-sizing: border-box
@@ -8776,6 +8782,101 @@ main#component-root
                         line-height: 19.11px
                       button#holiday-sync-btn.btn.btn--secondary.btn--sm
                         display: inline-flex
+                        min-height: 48px
+                        padding-top: 4px
+                        padding-right: 12px
+                        padding-bottom: 4px
+                        padding-left: 12px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(228, 224, 215)
+                        border-right-color: rgb(228, 224, 215)
+                        border-bottom-color: rgb(228, 224, 215)
+                        border-left-color: rgb(228, 224, 215)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgba(0, 0, 0, 0)
+                        opacity: 0.4
+                        justify-content: center
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        pointer-events: none
+                        color: rgb(108, 58, 237)
+                        font-size: 14px
+                        font-weight: 500
+                        line-height: 20.58px
+                        text-align: center
+                        white-space: nowrap
+                        cursor: not-allowed
+                        i
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          font-style: italic
+                  div#holiday-extra-card.settings-card
+                    position: relative
+                    box-sizing: border-box
+                    margin-bottom: 12px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    h3.settings-card__title
+                      box-sizing: border-box
+                      margin-top: 0px
+                      margin-bottom: 12px
+                      font-size: 17px
+                      font-weight: 600
+                      line-height: 22.1px
+                    p.settings-card-description
+                      box-sizing: border-box
+                      max-width: 417.114px
+                      margin-top: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 15px
+                      line-height: 22.5px
+                    div#holiday-extra-list
+                      box-sizing: border-box
+                      p.holiday-extra-empty.settings-card-description
+                        box-sizing: border-box
+                        max-width: 417.114px
+                        margin-top: 0px
+                        color: rgb(99, 97, 91)
+                        font-size: 15px
+                        line-height: 22.5px
+                    p#holiday-extra-hint.form-hint
+                      box-sizing: border-box
+                      max-width: 361.499px
+                      margin-top: 0px
+                      margin-bottom: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                    div.settings-form-actions
+                      display: flex
+                      box-sizing: border-box
+                      flex-wrap: wrap
+                      row-gap: 8px
+                      column-gap: 8px
+                      button#holiday-extra-add-btn.btn.btn--secondary.btn--sm
+                        display: flex
+                        min-width: auto
                         min-height: 48px
                         padding-top: 4px
                         padding-right: 12px

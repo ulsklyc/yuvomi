@@ -438,9 +438,9 @@
                   </ol>
                   <ul class="settings-cards" data-popover-menus="true" id="display-list">
                     <li class="settings-card" data-display="8">
-                      <h3 class="settings-card__title">
+                      <h2 class="settings-card__title">
                         matrix wall
-                      </h3>
+                      </h2>
                       <p class="form-hint">
                         Gekoppelt
                       </p>
@@ -454,7 +454,7 @@
                               Noch nie verbunden
                             </span>
                           </div>
-                          <button aria-label="Widerrufen" class="row-action" data-device="1" data-display-revoke="8" type="button">
+                          <button aria-label="Zugang von „matrix wall“ widerrufen" class="row-action" data-device="1" data-display-revoke="8" data-name="matrix wall" type="button">
                             <i aria-hidden="true" data-lucide="ban">
                             </i>
                           </button>
@@ -672,8 +672,23 @@
                                 <option value="900">
                                   15 Minuten
                                 </option>
+                                <option value="0">
+                                  Nie
+                                </option>
                               </select>
                             </div>
+                          </div>
+                          <div class="settings-setting-row settings-setting-row--switch">
+                            <label class="toggle-row toggle-row--switch">
+                              <span class="toggle-row__label">
+                                Nur in den Nachtstunden starten
+                              </span>
+                              <span class="toggle">
+                                <input id="display-options-8-night-only" name="night_only" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
                           </div>
                           <div class="settings-setting-row settings-setting-row--switch">
                             <label class="toggle-row toggle-row--switch">

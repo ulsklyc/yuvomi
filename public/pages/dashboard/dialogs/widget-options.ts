@@ -1,7 +1,7 @@
 import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { normalizeShoppingListSelection, normalizeCalendarSelection } from '/utils/dashboard-widgets.ts';
 import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.ts';
 import { getExtensionWidgetMeta } from '/utils/extension-widgets.ts';

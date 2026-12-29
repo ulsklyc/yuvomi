@@ -1912,7 +1912,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -1933,7 +1933,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -2156,7 +2156,7 @@ main#component-root
                       border-bottom-left-radius: 16px
                       background-color: rgb(255, 255, 255)
                       box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
-                      h3.settings-card__title
+                      h2.settings-card__title
                         box-sizing: border-box
                         margin-top: 0px
                         margin-bottom: 12px
@@ -3238,6 +3238,103 @@ main#component-root
                                   column-gap: 8px
                                   color: rgb(29, 27, 23)
                                   white-space: nowrap
+                                option
+                                  box-sizing: border-box
+                                  min-width: 24px
+                                  min-height: 24px
+                                  padding-right: 0px
+                                  padding-bottom: 0px
+                                  padding-left: 0px
+                                  background-color: rgb(255, 255, 255)
+                                  align-items: center
+                                  row-gap: 8px
+                                  column-gap: 8px
+                                  color: rgb(29, 27, 23)
+                                  white-space: nowrap
+                          div.settings-setting-row.settings-setting-row--switch
+                            box-sizing: border-box
+                            min-height: 48px
+                            border-top-width: 1px
+                            border-top-style: solid
+                            border-top-color: rgb(237, 234, 227)
+                            align-items: center
+                            row-gap: 4px
+                            column-gap: 16px
+                            grid-template-columns: minmax(0px, 1fr) auto
+                            label.toggle-row.toggle-row--switch
+                              display: flex
+                              box-sizing: border-box
+                              min-height: 48px
+                              padding-top: 8px
+                              padding-bottom: 8px
+                              align-items: center
+                              row-gap: 16px
+                              column-gap: 16px
+                              cursor: pointer
+                              span.toggle-row__label
+                                display: block
+                                box-sizing: border-box
+                                min-height: auto
+                                flex-grow: 1
+                                flex-basis: 0%
+                                font-weight: 500
+                                overflow-wrap: anywhere
+                                hyphens: auto
+                              span.toggle
+                                display: flex
+                                position: relative
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                margin-left: auto
+                                align-items: center
+                                row-gap: 12px
+                                column-gap: 12px
+                                font-size: 14px
+                                font-weight: 500
+                                line-height: 20.58px
+                                input#display-options-8-night-only
+                                  display: block
+                                  position: absolute
+                                  padding-top: 0px
+                                  padding-right: 0px
+                                  padding-bottom: 0px
+                                  padding-left: 0px
+                                  border-top-width: 0px
+                                  border-right-width: 0px
+                                  border-bottom-width: 0px
+                                  border-left-width: 0px
+                                  border-top-style: none
+                                  border-right-style: none
+                                  border-bottom-style: none
+                                  border-left-style: none
+                                  background-color: rgba(0, 0, 0, 0)
+                                  overflow-x: hidden
+                                  overflow-y: hidden
+                                  flex-shrink: 0
+                                  accent-color: rgb(108, 58, 237)
+                                span.toggle__track
+                                  display: block
+                                  position: relative
+                                  box-sizing: border-box
+                                  min-width: auto
+                                  min-height: auto
+                                  border-top-left-radius: 9999px
+                                  border-top-right-radius: 9999px
+                                  border-bottom-right-radius: 9999px
+                                  border-bottom-left-radius: 9999px
+                                  background-color: rgb(136, 132, 124)
+                                  flex-shrink: 0
+                                  ::after content: ""
+                                    display: block
+                                    position: absolute
+                                    box-sizing: border-box
+                                    border-top-left-radius: 9999px
+                                    border-top-right-radius: 9999px
+                                    border-bottom-right-radius: 9999px
+                                    border-bottom-left-radius: 9999px
+                                    background-color: rgb(255, 255, 255)
+                                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
                           div.settings-setting-row.settings-setting-row--switch
                             box-sizing: border-box
                             min-height: 48px

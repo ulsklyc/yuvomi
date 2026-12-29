@@ -281,6 +281,7 @@ test('Filterzustand überlebt den Modulwechsel nicht', () => {
     accountFilterId: null, accountFilterFrom: null, responsibleFilterId: null, responsibleFilterCachedName: '',
     loanFilterId: null, loanStatusFilter: 'active', accountsShowArchived: false,
     categoryFilter: null, subcategoryFilter: null,
+    ledgerQuery: '', ledgerResults: null, ledgerError: null,
     // Bleibt bewusst: der Reiter, der Monat (render setzt ihn selbst) und die
     // Gruppierung, die eine gespeicherte Anzeige-Einstellung ist.
     activeTab: 'loans', month: '2026-03', groupByResponsible: true,
@@ -1296,7 +1297,7 @@ test('Serie loeschen im Konto-Drilldown rechnet aus der Bilanz DES KONTOS heraus
   const s = budgetUi.state;
   const zuvor = {
     month: s.month, entries: s.entries, summary: s.summary, prevSummary: s.prevSummary,
-    loans: s.loans, accountFilterId: s.accountFilterId, activeTab: s.activeTab, budgetMode: s.budgetMode,
+    loans: s.loans, accountFilterId: s.accountFilterId, activeTab: s.activeTab, budgetMode: s.budgetMode, accounts: s.accounts,
   };
   const hier = { id: 11, amount: -50, category: 'food', date: '2026-06-05', is_pending: 0, account_id: 3, recurrence_parent_id: 10 };
   const bilanz = () => ({
@@ -1350,7 +1351,7 @@ test('Serie loeschen im Konto-Drilldown rechnet aus der Bilanz DES KONTOS heraus
 
     // Ungefiltert zeigt die Liste alles, was die Bilanz zaehlt: sofort herausrechnen.
     const geschwister = { ...hier, id: 12, account_id: 4 };
-    Object.assign(s, { accountFilterId: null, entries: [hier, geschwister], summary: bilanz() });
+    Object.assign(s, { accountFilterId: null, accounts: [{ id: 3 }, { id: 4 }], entries: [hier, geschwister], summary: bilanz() });
     await budgetUi.deleteEntrySeries(11);
     assert.equal(s.summary.expenses, 0, 'ungefiltert rechnet das Loeschen beide Vorkommen sofort heraus');
     assert.equal(s.summary.balance, 2000);
@@ -2008,7 +2009,7 @@ function serverReasons(file) {
 }
 
 test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, jeder Satz steht in jeder Sprache', async () => {
-  const atServer = new Set(['entries.js', 'accounts.js', 'categories.js', 'loans.js', 'transfers.js'].flatMap((file) => [...serverReasons(file)]));
+  const atServer = new Set(['entries.js', 'entry-create.js', 'accounts.js', 'categories.js', 'loans.js', 'transfers.js'].flatMap((file) => [...serverReasons(file)]));
   assert.ok(atServer.size >= 55, `zu wenige Gruende gelesen (${atServer.size}) - das Muster greift nicht mehr`);
   for (const probe of ['entry_account_invalid', 'series_end_refused', 'series_start_too_early', 'entry_start_date_invalid', 'account_credit_limit_invalid', 'loan_settled', 'category_exists']) {
     assert.ok(atServer.has(probe), `Vorbedingung: der Leser sieht ${probe}`);
@@ -3461,7 +3462,7 @@ test('Statistik: das Ziel steht als Text, und seine Marke klemmt nicht an der Ka
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Weg der Seite, der nach einer Anfrage
 // schliesst, reicht den VOR der Anfrage gemerkten Kontext hinein. Gefahren wird
 // je Weg der echte Handler an einem Attrappen-Panel; die schreibende Anfrage
@@ -4068,4 +4069,16 @@ test('#2063: a loan month is named together with its days', () => {
   } finally {
     state.budgetMonthStart = before;
   }
+});
+
+test('#3855: a refused split says why: the group is archived, somebody is not in it, or anything else', async () => {
+  const { budgetError } = await import('../public/pages/budget/refusals.ts');
+  const said = (/** @type {number} */ status, /** @type {string} */ reason) => budgetError(Object.assign(new Error('server'), { status, data: { reason } }));
+  assert.deepEqual([
+    said(409, 'entry_split_archived'), said(400, 'entry_split_not_member'), said(400, 'entry_split_invalid'),
+  ], [
+    { fields: '#bm-split-group', message: 'budget.splitGroupArchived' },
+    { fields: '#bm-split-group', message: 'budget.splitNotMember' },
+    { fields: '#bm-split-group', message: 'budget.splitFailed' },
+  ]);
 });

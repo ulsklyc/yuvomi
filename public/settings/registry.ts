@@ -4,9 +4,11 @@
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
  *          ../shell/router/, shell/, pages/settings/index.ts and the settings sheets.
- * Dependencies: ../shell/module-order.ts, ../permissions.ts, ../utils/extension-i18n.ts.
+ * Dependencies: ../shell/module-order.ts, ../shell/modules.ts, ../permissions.ts, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
+import { peekModules } from '../shell/modules.ts';
+import type { ModuleApp } from '../shell/module-app.ts';
 // Relative and not '/permissions.js': this file is also loaded by Node suites without the browser
 // loader (test:frontend-audit, test:settings-copy, test:typography), and there an absolute path
 // pointed at the file system root. In the browser both resolve to the same address, so there is
@@ -41,6 +43,8 @@ export interface SettingsRenderParams {
   query?: URLSearchParams;
   section?: string;
   signal?: AbortSignal;
+  /** Extension modules only: navigation and toasts (shell/module-app.ts). */
+  app?: ModuleApp;
 }
 
 interface SettingsSheetModule {
@@ -58,6 +62,10 @@ export interface SettingsSection {
   adminOnly: boolean;
   loader: () => Promise<SettingsSheetModule>;
   props?: { part: string };
+  /** A section of a sheet without a right of its own (the kitchen): the nav module it needs. */
+  module?: string;
+  /** The section of an extension module: its render() gets `app`. */
+  extension?: boolean;
 }
 
 /** A third-party module as the settings read it (the fields used here, of the module list). */
@@ -86,6 +94,8 @@ export interface SettingsLeaf {
   labelKey?: string;
   descriptionKey?: string;
   ssoOnlyDescriptionKey?: string;
+  /** A key with another word people type for the sheet, as with the options. */
+  synonyms?: string;
   module?: string;
   moduleStatus?: boolean;
   placement?: 'end';
@@ -193,6 +203,7 @@ export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModu
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
+    extension: true,
     // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
     loader: () => import(/* @vite-ignore */ module.settings.entry),
   })));
@@ -279,6 +290,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.pageAppearanceDescription',
     options: [
       { key: 'settings.sectionDesign', also: ['settings.themeSystem', 'settings.themeLight', 'settings.themeDark'], synonyms: 'settingsSynonyms.theme' },
+      'settings.largeTextLabel',
       'settings.localeLabel',
       'settings.dataLanguageLabel',
       'settings.regionLabel',
@@ -315,6 +327,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.wallModeLabel', synonyms: 'settingsSynonyms.wallMode' },
       'settings.nightHoursLabel',
       'settings.screensaverIdleLabel',
+      'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
     ],
@@ -715,6 +728,34 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
+    // The meal plan as a calendar feed (#1759). The token hangs on the member's own users row, the
+    // route has no admin check; the kitchen has no right of its own, so the section names its module.
+    id: 'feed-meals',
+    sheetId: 'module-kitchen',
+    scope: 'mine',
+    module: 'meals',
+    labelKey: 'settings.mealFeedTitle',
+    descriptionKey: 'settings.mealFeedDescription',
+    options: [{ key: 'settings.mealFeedTitle', terms: ['ICS', 'iCal'] }],
+    adminOnly: false,
+    loader: () => import('/settings/pages/personal-feeds.ts'),
+    props: { part: 'meals' },
+  },
+  {
+    // Any member may change it, like the date format (server/settings/registry.ts, #3791).
+    id: 'options-contacts',
+    sheetId: 'module-contacts',
+    scope: 'household',
+    labelKey: 'settings.contactsFamilyNameFirstLabel',
+    descriptionKey: 'settings.contactsFamilyNameFirstHint',
+    options: [
+      'settings.contactsFamilyNameFirstLabel',
+    ],
+    adminOnly: false,
+    loader: () => import('/settings/pages/modules-options.ts'),
+    props: { part: 'contacts' },
+  },
+  {
     id: 'sync-contacts',
     sheetId: 'module-contacts',
     scope: 'household',
@@ -938,13 +979,13 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'module-calendar-sync', domainId: 'modules', path: '/settings/modules/calendar-sync', labelKey: 'settings.pageSyncCalendar', descriptionKey: 'settings.pageSyncCalendarDescription', icon: 'refresh-cw', module: 'calendar', moduleStatus: false },
   { id: 'module-tasks', domainId: 'modules', path: '/settings/modules/tasks', labelKey: 'nav.tasks', descriptionKey: 'settings.sheetTasksDescription', icon: 'check-square', module: 'tasks' },
   { id: 'module-rewards', domainId: 'modules', path: '/settings/modules/rewards', labelKey: 'nav.rewards', descriptionKey: 'settings.sheetRewardsDescription', icon: 'award', module: 'rewards' },
-  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', icon: 'briefcase-business', module: 'schedule' },
+  { id: 'module-schedule', domainId: 'modules', path: '/settings/modules/schedule', labelKey: 'nav.schedule', descriptionKey: 'settings.sheetScheduleDescription', synonyms: 'search.scheduleTimetable', icon: 'briefcase-business', module: 'schedule' },
   { id: 'module-kitchen', domainId: 'modules', path: '/settings/modules/kitchen', labelKey: 'nav.kitchen', descriptionKey: 'settings.pageKitchenDescription', icon: 'utensils', module: 'kitchen' },
   { id: 'module-housekeeping', domainId: 'modules', path: '/settings/modules/housekeeping', labelKey: 'nav.housekeeping', descriptionKey: 'settings.sheetHousekeepingDescription', icon: 'paintbrush', module: 'housekeeping' },
   { id: 'module-waste', domainId: 'modules', path: '/settings/modules/waste', labelKey: 'nav.waste', descriptionKey: 'settings.sheetWasteDescription', icon: 'trash-2', module: 'waste' },
   { id: 'module-documents', domainId: 'modules', path: '/settings/modules/documents', labelKey: 'nav.documents', descriptionKey: 'settings.sheetDocumentsDescription', icon: 'folder-lock', module: 'documents' },
   { id: 'module-inventory', domainId: 'modules', path: '/settings/modules/inventory', labelKey: 'nav.inventory', descriptionKey: 'settings.sheetInventoryDescription', icon: 'package', module: 'inventory' },
-  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.pageSyncContactsDescription', icon: 'book-user', module: 'contacts' },
+  { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.sheetContactsDescription', icon: 'book-user', module: 'contacts' },
   { id: 'module-health', domainId: 'modules', path: '/settings/modules/health', labelKey: 'nav.health', descriptionKey: 'settings.sheetHealthDescription', icon: 'heart-pulse', module: 'health' },
   { id: 'module-budget', domainId: 'modules', path: '/settings/modules/budget', labelKey: 'nav.budget', descriptionKey: 'settings.sheetBudgetDescription', icon: 'wallet', module: 'budget' },
   // `placement: 'end'` keeps the sheet behind the sorted module sheets (settingsSheetsForDomain):
@@ -1017,7 +1058,8 @@ const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = Object.freeze({
 const isAdminUser = (user: SettingsUser | null | undefined): boolean => user?.role === 'admin';
 
 function sectionVisible(section: SettingsSection, user: SettingsUser | null | undefined): boolean {
-  return !section.adminOnly || isAdminUser(user);
+  return (!section.adminOnly || isAdminUser(user))
+    && (!section.module || canAccessNavModule(section.module));
 }
 
 /** The sections of a sheet in display order: first "Fuer mich" (for me), then the household. */
@@ -1025,6 +1067,37 @@ export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, us
   const sections = allSettingsSections().filter((section) => section.sheetId === sheet?.id
     && (all || sectionVisible(section, user)));
   return SETTINGS_SCOPES.flatMap((scope) => sections.filter((section) => section.scope === scope));
+}
+
+const sectionModuleCache = new WeakMap<SettingsSection, Promise<SettingsSheetModule>>();
+
+/**
+ * Loads a settings section module once and shares the pending/resolved promise.
+ * Rejected loads are dropped from the cache so retry tries again.
+ */
+export function loadSettingsSection(section: SettingsSection): Promise<SettingsSheetModule> {
+  const cached = sectionModuleCache.get(section);
+  if (cached) return cached;
+  const pending = Promise.resolve().then(() => section.loader()).catch((error) => {
+    sectionModuleCache.delete(section);
+    throw error;
+  });
+  sectionModuleCache.set(section, pending);
+  return pending;
+}
+
+/**
+ * Starts importing the visible section modules for a settings sheet ahead of click.
+ * Swallows errors because speculative warming must not produce unhandled rejections.
+ */
+export function warmSettingsLeaf(leafOrId: SettingsLeaf | string | null | undefined, user: SettingsUser | null = null): void {
+  const leaf = typeof leafOrId === 'string'
+    ? allSettingsLeaves().find((entry) => entry.id === leafOrId) ?? null
+    : leafOrId ?? null;
+  if (!leaf || !sheetVisible(leaf, user)) return;
+  for (const section of settingsSheetSections(leaf, user)) {
+    loadSettingsSection(section).catch(() => {});
+  }
 }
 
 /**
@@ -1037,10 +1110,9 @@ export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, us
  * rights full access applies. `read` stays visible; whether the sheets there are still operable is
  * open (#1265).
  *
- * The kitchen has no right of its own (it combines meals, shopping and pantry) and therefore always
- * stays. That holds as long as its sheet only shows admin sections - admins are never restricted.
- * Once it gets a section for members, the rule "open as long as one of the four modules is open" is
- * needed here.
+ * The kitchen has no right of its own (it combines meals, shopping and pantry), so the sheet itself
+ * always passes here. Its one section for members (`feed-meals`) names its module (`module`,
+ * sectionVisible()), and a sheet without a visible section is hidden anyway.
  */
 function sheetModuleAccessible(sheet: SettingsLeaf | null | undefined): boolean {
   return !sheet?.module || canAccessNavModule(sheet.module);
@@ -1053,14 +1125,10 @@ function sheetVisible(sheet: SettingsLeaf, user: SettingsUser | null | undefined
 /* THE MODULE SHEETS FOLLOW THE SIDEBAR (R14, A7 P3). They stood in the order of this file - budget
  * before health, contacts before documents -, while the sidebar next to them shows groups and the
  * household's arrangement. The same sorting as there (sortNavigationItems: group, then the chosen
- * order), the same source (the router holds it, `window.yuvomi.moduleOrder`). Without a router
+ * order), the same source (the router holds it, shell/modules.ts). Without a router
  * (tests) the order of this file applies within the groups. */
 function currentModuleOrder(): string[] {
-  try {
-    return globalThis.window?.yuvomi?.moduleOrder?.() ?? [];
-  } catch {
-    return [];
-  }
+  return peekModules()?.moduleOrder() ?? [];
 }
 
 /**
@@ -1282,7 +1350,7 @@ export function searchSettings(query: string | null | undefined, { user, transla
   const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(
-    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)}`,
+    `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)} ${leaf.synonyms ? translate(leaf.synonyms) : ''}`,
   ));
   const leafIds = new Set(leaves.map((leaf) => leaf.id));
 

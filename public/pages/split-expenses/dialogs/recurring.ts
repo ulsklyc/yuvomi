@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { openDetailView } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -14,7 +16,7 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchivedView, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchivedView, loadedGroupId, money, readOnly } from '../common.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { frequencyLabel, mayActOnRecurring, recurringSplitValues, recurringStateIcon, recurringStateText } from '../recurring-model.ts';
 import { loadGroupData } from '../data.ts';
@@ -73,12 +75,14 @@ function openRecurringReadView(recurring: SplitRecurring) {
  * damit die Ablehnung am Feld steht statt englisch in einer Meldung.
  */
 export function openRecurringModal(recurring: SplitRecurring | null = null) {
+  const groupId = loadedGroupId();
+  if (!groupId) return;
   const isEdit = Boolean(recurring && recurring.id);
   if (isEdit ? !mayActOnRecurring(recurring!) : (readOnly() || isArchivedView())) {
     if (isEdit) openRecurringReadView(recurring!);
     return;
   }
-  const group = state.groups.find((g) => g.id === state.activeGroupId);
+  const group = state.groups.find((g) => g.id === groupId);
   if (!group) return;
   const method = isEdit ? (recurring!.split_method || 'equal') : (group.default_split_method || 'equal');
   const selectedIds = isEdit ? (recurring!.participants || []) : null;
@@ -187,7 +191,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
         if (readOnly()) return;
         if (!mayStillAct() || busy) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(form!))) return;
         if (reportSplitProblem(panel)) return;
         const chosenCurrency = form!.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency;
@@ -220,7 +224,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
           // Nichts geaendert: kein Aufruf, kein Verlaufseintrag "bearbeitet".
           if (isEdit && Object.keys(payload).length === 0) { /* nur schliessen */ }
           else if (isEdit) await api.put(`/split-expenses/recurring/${recurring!.id}`, sent);
-          else await api.post(`/split-expenses/groups/${state.activeGroupId}/recurring`, sent);
+          else await api.post(`/split-expenses/groups/${groupId}/recurring`, sent);
         } catch (err) {
           // Der Termin liegt nicht nach der letzten Buchung (der Server haelt
           // einen gebuchten Tag fest): der Satz dazu steht am Datumsfeld, der
@@ -237,7 +241,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
         }
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await loadGroupData();
         splitHooks.renderAll!({ motion: true });

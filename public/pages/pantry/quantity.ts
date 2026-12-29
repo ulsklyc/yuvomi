@@ -11,21 +11,16 @@ import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE
 import { quantityOf, withIntent } from './format.ts';
 import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
+import { productKeyOf } from './products.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import {
-  settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard, decideFallenOnStock,
-  versionOf, isVersionConflict, versionConflictData, applyConflictBatch,
+  settleUnknownStock, markStockUnknown, stockOutcomeOpen, sentOpen, writeErrorSentence, stepFalls, stepsHeard, tellStepFell, tellUnheard, decideFallenOnStock,
+  versionOf, isVersionConflict, versionConflictData, conflictMatches, applyConflictBatch,
 } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, pageInView, watchVisibility, type PantryRunningWrite } from './write-queue.ts';
 import { parkStep, unparkStep, stepKey, type PantryStepKey } from './outbox.ts';
 import type { PantryIntent, PantryItem, PantryOpenStep } from './types.ts';
-
-/** Whether a 409 conflict payload matches `(quantity, version)`. */
-function conflictMatches(data: { quantity?: number | string | null; version?: unknown }, quantity: number, version: number): boolean {
-  return versionOf(data) === version
-    && normalizePantryQuantity(data.quantity, { fallback: NaN }) === quantity;
-}
 
 /**
  * Finds the open predecessor step in `sent` whose landing explains a 409
@@ -51,10 +46,19 @@ function closingNotice(key: PantryStepKey) {
   // heard meanwhile that the PATCH beside it failed.
   let resendOut = false;
   let heard = false;
+  // Whether the PATCH beside the resend has its receipt. The stock is a version
+  // on then, so the resend can no longer change it, however it ends (#3812).
+  let booked = false;
   /** The answer was read, or its failure told. */
   const read = () => unparkStep(key);
+  const settled = (body: { expected_version?: number }) => booked && body.expected_version != null;
   return {
     read,
+    /** The step's own receipt was read: it is booked. */
+    receipt() {
+      booked = true;
+      read();
+    },
     /** Parks what goes out now; a later call replaces it (the retry, #3388). */
     park(sent: number, version: number | null | undefined) {
       parkStep(key, {
@@ -77,17 +81,22 @@ function closingNotice(key: PantryStepKey) {
       sendAlongside(batch, (signal) => api.patch(`/pantry/${batch}`, body, { keepalive: true, signal }))
         .then((res) => {
           resendOut = false;
-          // A body that broke off (`null`) was not read.
+          // A body that broke off (`null`) was not read: mark unknown so a read
+          // from before this resend landed cannot decide the fallen step (#3729).
           if ((res as { data?: unknown } | null)?.data || heard) read();
-          else tellUnheard();
+          else {
+            if (!settled(body) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
+            tellUnheard();
+          }
         })
         .catch((err) => {
-          // Given up after the timeout, the resend may have landed or not: the
-          // batch is unknown, like after any open outcome (#3339/2). Not while
-          // the PATCH beside it is still out: marking drops the step, and the
-          // PATCH would then fail unheard. Its own end marks the batch. A step
-          // tapped since falls with it, and nothing else would say so (#3722).
-          if (writeTimedOut(err) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
+          // Given up after the timeout or ended open, the resend may have landed
+          // or not: the batch is unknown (#3339/2), and a read started before it
+          // landed settles nothing (#3729). Not while the PATCH beside it is still
+          // out: marking drops the step, and the PATCH would then fail unheard.
+          // Its own end marks the batch. A step tapped since falls with it, and
+          // nothing else would say so (#3722).
+          if (stockOutcomeOpen(err) && !settled(body) && runningWrite(batch)?.seq !== seq && markStockUnknown(batch)) tellStepFell(batch);
           // However it ended, the PATCH beside it still decides, unless that
           // failed already: heard by the user, or told now.
           resendOut = false;
@@ -113,6 +122,25 @@ function showServerStock(id: number, row: HTMLElement, current: PantryItem | und
   if (current) refreshRowQuantity(rowNow, withIntent(current));
   if (renderFilters().wasReset) pantryHooks.renderList!();
   return true;
+}
+
+/**
+ * The list after a read in the middle of a step (#3339/9). Nobody asked for
+ * it, so the button the user is on keeps the focus, and the row being stepped
+ * keeps its place under "Running low" (#3845): the next tap must not hit
+ * another product. The other rows show what was read.
+ */
+function redrawInPlace(item: PantryItem): void {
+  const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
+  const active = document.activeElement as HTMLElement | null;
+  const id = list?.contains(active) ? active?.closest<HTMLElement>('.pantry-row')?.dataset.id : undefined;
+  const action = active?.dataset?.action;
+  let entry: HTMLElement | null = list?.querySelector<HTMLElement>(`.pantry-row[data-id="${item.id}"]`) ?? null;
+  while (entry && !entry.parentElement?.classList.contains('pantry-rows')) entry = entry.parentElement;
+  const hold = entry ? { key: productKeyOf(item), index: [...entry.parentElement!.children].indexOf(entry) } : null;
+  renderFilters();
+  pantryHooks.renderList!({ hold });
+  if (id && action) list!.querySelector<HTMLElement>(`.pantry-row[data-id="${id}"] [data-action="${action}"]`)?.focus({ preventScroll: true });
 }
 
 /**
@@ -189,7 +217,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // What this page parked for the step on a pagehide falls with it (#3339/3):
     // no later load may write it. It stays as fallen until the message below
     // has come up where the user sees it (#3719, #3722).
-    stepFalls(key, running.quantity != null ? { quantity: running.quantity, version: running.expectedVersion } : undefined);
+    // Refused for sure, it keeps no amount, unless a resend of it is out (#3812).
+    stepFalls(key, running.quantity == null ? undefined
+      : hasKeepaliveResend ? { quantity: running.quantity, version: running.expectedVersion } : sentOpen(err, running.quantity, running.expectedVersion));
     // Given up by the queue (#3339/2), its answer lost or unreadable (#3417),
     // refused with 409 (#3388), or carrying an open predecessor (#3388/1):
     // re-read from the server so the row and next step match what is stored.
@@ -226,6 +256,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         // writes nothing.
         if (signal.aborted) return;
         settleUnknownStock(item.id, load ?? pantryMod._pantryAppliedLoad);
+        // The read replaced every row of the state, not only this batch's.
+        if (load !== null) redrawInPlace(item);
       }
       const own = intents.get(item.id);
       if (own?.seq !== seq) return;
@@ -298,7 +330,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // A 200 whose body broke off comes out of apiFetch() as `null`: booked
       // or not, nothing was read. An open outcome, as for take and undo (#3417).
       if (!res?.data) throw Object.assign(new Error('The step answered without a readable receipt.'), { status: 0 });
-      notice.read();
+      notice.receipt();
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { openModal, beginModalOpen } from '/components/modal.js';
+import { openModal, beginModalOpen } from '/components/modal/index.ts';
 import { avatar, icons, dialogBody } from '../common.ts';
 import { fmtMoney, moneyAccount, moneyPlanLine, moneyLedgerRowHtml } from './format.ts';
 import type { MoneyLedgerRow } from '../types.ts';

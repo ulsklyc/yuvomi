@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { formatMoney } from '/utils/money.ts';
 import { pathAccess } from '/utils/module-access.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { canSeeInventoryPrices } from '/permissions.ts';
 import { warrantyStatus, dateStatus } from '/utils/inventory-warranty.ts';
 import { inventoryState } from '../state.ts';
@@ -217,7 +218,7 @@ export function renderItemDetail(item: InventoryItem, history: ItemHistory | nul
   // Gruppe ohne Inhalt faellt samt Titel weg (detail-view/rows.ts, groupMarkup).
   return [
     { icon: 'image', label: t('inventory.photoLabel'), node: photoDetailNode(item.photo_data) },
-    { icon: item.category_icon, label: t('inventory.categoryLabel'), value: itemCategoryLabel(item) },
+    { icon: iconOrFallback(item.category_icon, 'package'), label: t('inventory.categoryLabel'), value: itemCategoryLabel(item) },
     { icon: 'map-pin', label: t('inventory.locationLabel'), value: item.location_path || '' },
     {
       group: t('inventory.detailGroupPurchase'),

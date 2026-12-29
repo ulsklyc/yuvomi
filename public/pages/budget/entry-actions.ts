@@ -3,7 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
@@ -19,7 +20,7 @@ import { summaryWith, monthOfDay } from './format.ts';
 import { rejectAmount, showBudgetError, BUDGET_SAVE_FAILED } from './refusals.ts';
 import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
-import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
+import { recurringChoiceModal, deleteEntrySeries, openSeriesEndModal } from './dialogs/series.ts';
 import type { BudgetEntry } from './types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -124,8 +125,10 @@ export async function deleteEntry(id: number | string) {
       seriesLabel: t('budget.recurringEntireSeries'),
       seriesDanger: true,
       note: isSeriesStart ? t('budget.recurringDeleteFirstHint') : '',
+      endLabel: t('budget.recurringEndOn'),
     });
     if (scope === null) return;
+    if (scope === 'end') { openSeriesEndModal(entry); return; }
     if (scope === 'series') { await deleteEntrySeries(id); return; }
   }
 

@@ -7,7 +7,8 @@ import type { Tag } from '../../types/paperless.d.ts';
 import { t } from '/i18n.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { openModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 
 const ROOT = '/documents/dms/paperless';
 const key = (name: string) => `documents.paperless.tags.${name}`;

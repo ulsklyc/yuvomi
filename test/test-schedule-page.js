@@ -249,6 +249,20 @@ test('die Auswertung zaehlt Nacht- und 24-Stunden-Schichten voll, freie Tage nur
   });
 });
 
+// S-24 / R14: Wochenstunden und Schalter sind eigene Einstellungen der Person (GET /schedule/preferences).
+// Ausgeschaltet rechnet die Auswertung keine Ueberstunden, die Zahlen darunter bleiben.
+test('die Ueberstunden-Karte folgt den eigenen Wochenstunden und verschwindet mit dem Schalter', async () => {
+  for (const [preferences, card] of /** @type {Array<[object, boolean]>} */ ([
+    [{ weeklyHours: 10, overtimeEnabled: true }, true], [{ weeklyHours: 10, overtimeEnabled: false }, false], [{ weeklyHours: 48, overtimeEnabled: true }, false],
+  ])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/preferences': { data: { reminderOffsetMinutes: null, ...preferences } }, '/schedule/entries': { data: { entries: [NIGHT, FULL_DAY], warnings: [] } } } }, async (page) => {
+      assert.ok(page.asked.includes('/schedule/preferences'));
+      assert.equal(statText(page).includes('schedule.overtimeNote'), card, JSON.stringify(preferences));
+      assert.match(statText(page), /schedule\.hoursValue\{"value":"32"\}/, 'die Summe steht immer');
+    });
+  }
+});
+
 // S-13: die Personwahl der Auswertung zeigt einem Mitglied nur sich selbst,
 // einem Admin alle; ein Wechsel der Person rechnet sofort neu (R19, kein
 // Anwenden-Knopf).
@@ -383,6 +397,10 @@ test('jeder leere Abschnitt der Bibliothek spricht mit dem geteilten Leerzustand
     const section = at(page.container, selector);
     assert.ok(Boolean(section.querySelector('.empty-state')), `${selector}: ein Leerzustand`);
     assert.equal([...section.children].filter((/** @type {any} */ c) => c.tagName === 'P').length, 0, `${selector}: kein nackter Absatz (Scan)`);
+    // R18: EIN voller Leerzustand je Seite. Ausnahmen und Zusatzschichten stehen unter ihm und sprechen kompakt.
+    const compact = !selector.endsWith('--patterns');
+    assert.equal(Boolean(section.querySelector('.empty-state--compact')), compact, `${selector}: kompakt`);
+    assert.equal(Boolean(section.querySelector('.empty-state__title, .empty-state__icon')), !compact, `${selector}: Titel und Zeichen`);
   };
   await withSchedule({ types: [], path: '/schedule/shifts' }, async (page) => {
     assert.ok(Boolean(page.container.querySelector('.schedule-body .empty-state')), 'Schichtarten leer');
@@ -419,7 +437,7 @@ test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reit
 
 // Die Sektion der Schichtarten ist auf dem Desktop ein Raster aus zwei
 // Spalten; alles ausser den Karten spannt ueber beide (schedule.css). Welche
-// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule.js
+// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule-cascade.js
 // prueft, dass genau diese Klassen die Spannregel tragen.
 test('die Sektion der Schichtarten stellt nur Kopf, Leerzustand, Liste und weitere Vorlagen direkt hinein', async () => {
   for (const [types, want] of /** @type {const} */ ([[[], ['schedule-library__head', 'empty-state']], [[shiftTypeRow()], ['schedule-library__head', 'row-carrier', 'schedule-quickstart-actions--more']]])) {
@@ -639,8 +657,9 @@ test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personen
     assert.deepEqual([...header.children].slice(0, 2).map((c) => c.getAttribute('class')), ['page-toolbar__title', 'page-toolbar__center schedule-nav']);
     /** @returns {any} */
     const nav = () => at(page.container, '.schedule-nav');
-    assert.deepEqual([...nav().children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__'))),
-      ['schedule-overview__stepper', 'schedule-overview__mode', 'schedule-overview__people']);
+    const parts = (/** @type {any} */ el) => [...el.children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__')));
+    assert.deepEqual([parts(nav()), parts(at(nav(), '.schedule-overview__tools'))],
+      [['schedule-overview__stepper', 'schedule-overview__tools'], ['schedule-overview__mode', 'schedule-overview__people']]);
     const mode = at(nav(), '.schedule-overview__mode');
     assert.ok(mode.classList.contains('segmented'), 'das geteilte Segment');
     assert.deepEqual([...mode.querySelectorAll('button')].map((b) => b.classList.contains('segmented__item')), [true, true]);

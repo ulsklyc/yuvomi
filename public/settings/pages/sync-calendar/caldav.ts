@@ -1,29 +1,33 @@
 /**
  * Module: the CalDAV accounts of the calendar synchronisation sheet (phase 4, R2)
- * Purpose: a card per account with its calendars, and the dialog that adds one.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Purpose: a card per account with its calendars, and the dialog that adds one or changes its sign-in.
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import { draw, elementsOf, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender } from '/components/modal.js';
+import { captureModalContext, closeModal, confirmModal, dialogInitialFocus, openModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createDisclosure, createInlineError, createRetryState, createStatusSummary, formRowTemplate } from '/settings/components.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   askDeleteMirrored, buildCalendarAssigneeMenu, calendarListId, calendarNameId, calendarSwitched, colorDot, connectErrorSentence,
-  enabledCalendarCount, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, type User,
+  enabledCalendarCount, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, type ApiError, type User,
 } from './common.ts';
 
 type Account = {
   id: number;
   name: string;
   caldavUrl?: string | null;
+  username?: string | null;
   lastSync?: string | null;
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
   eventCount: number;
 };
 
@@ -37,6 +41,9 @@ type Calendar = {
   default_assignee_user_ids: number[];
   eventCount: number;
 };
+
+/** What a failed run stored at the account, or answered for it, as a sentence (#3530). */
+const failureSentence = (reason: string, params: unknown) => errorSentence({ data: { reason, params } }, 'settings.caldavSyncFailed');
 
 const switchCalendar = (account: Account, cal: Calendar) => async (event: Event) => {
   // `currentTarget` is gone after the first await.
@@ -135,13 +142,16 @@ function buildCalendarList(account: Account, calendars: Calendar[]) {
   });
 }
 
-function renderAccountCard(account: Account, calendars: Calendar[], refresh: () => Promise<void>, user: User): HTMLElement {
+function renderAccountCard(account: Account, calendars: Calendar[], refresh: () => Promise<void>, user: User, edit: () => void): HTMLElement {
   const sync = async (event: Event) => {
     const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     try {
-      await api.post('/calendar/caldav/sync');
-      showToast(t('settings.caldavSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/sync');
+      // The run covers every account and answers 200 even when one failed (#3530).
+      const failed = (res.data?.failedAccounts ?? []).find((entry: { id: number }) => entry.id === account.id);
+      if (failed) showToast(failureSentence(failed.reason, failed.params), 'danger');
+      else showToast(t('settings.caldavSyncSuccess'), 'success');
       await reloadAfterSave(() => refresh());
     } catch (err) {
       showToast(errorSentence(err, 'settings.caldavSyncFailed'), 'danger');
@@ -203,19 +213,27 @@ function renderAccountCard(account: Account, calendars: Calendar[], refresh: () 
   // Gleiche Rangfolge wie Kontakt-Sync: Sync akzentuiert, Wartung still.
   const [syncBtn] = elementsOf(html`<button type="button" class="btn btn--secondary btn--sm" @click=${sync}>${t('settings.syncNow')}</button>`);
 
+  const summary = createStatusSummary({
+    title: account.name,
+    status: account.lastErrorReason ? t('settings.syncPartiallyFailed')
+      : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    details,
+    action: syncBtn,
+    tone: account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+  });
+  if (account.lastErrorReason) {
+    summary.querySelector('.settings-status-summary__status')
+      ?.after(createInlineError(failureSentence(account.lastErrorReason, account.lastErrorParams)));
+  }
+
   const [card] = elementsOf(html`<article class="caldav-account-item"
-    >${createStatusSummary({
-      title: account.name,
-      status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
-      details,
-      action: syncBtn,
-      tone: account.lastSync ? 'success' : 'neutral',
-    })}${buildCalendarList(account, calendars)
+    >${summary}${buildCalendarList(account, calendars)
     }${/* Wie beim Google-Picker (#1060): die Standard-Zuweisung waehlt auch das Ziel neuer Termine. */
       calendars.length ? hintLine(t('settings.sync.defaultAssigneesRoutingHint')) : nothing
     }<div class="caldav-account-actions"
       ><button type="button" class="btn btn--ghost btn--sm" @click=${readAgain}>${t('settings.caldavRefreshCalendars')}</button>${isAdmin(user)
-        ? html`<button type="button" class="btn btn--danger-outline btn--sm" @click=${disconnect}>${t('common.delete')}</button>`
+        ? html`<button type="button" class="btn btn--ghost btn--sm" @click=${edit}>${t('common.edit')}</button
+          ><button type="button" class="btn btn--danger-outline btn--sm" @click=${disconnect}>${t('common.delete')}</button>`
         : nothing
     }</div
   ></article>`);
@@ -284,14 +302,24 @@ export async function loadCalDAVAccounts(container: HTMLElement, user: User) {
     }
     if (overtaken()) return;
     // Outside the try: a card that cannot be drawn is no account that does not answer.
-    listEl.appendChild(renderAccountCard(account, calendars, reload, user));
+    listEl.appendChild(renderAccountCard(account, calendars, reload, user, () => openAccountDialog(container, user, account)));
   }
 }
 
-/** The dialog that adds an account to the list in `container`. */
-export function openAccountDialog(container: HTMLElement, user: User) {
+/** `password_required` stands in `errorCode`, the other known cases of the route in `reason`. */
+const accountErrorSentence = (err: unknown) => ((err as ApiError)?.data?.errorCode === 'password_required'
+  ? t('settings.caldavErrorPasswordRequired')
+  : connectErrorSentence(err));
+
+/**
+ * The dialog that adds an account to the list in `container`, or changes `account` (#3531).
+ * The saved password never comes back from the server: its field stays empty, and empty keeps it.
+ */
+export function openAccountDialog(container: HTMLElement, user: User, account: Account | null = null) {
+  const isEdit = Boolean(account);
   openModal({
-    title: t('settings.caldavAddAccount'),
+    title: isEdit ? t('settings.caldavEditAccount') : t('settings.caldavAddAccount'),
+    initialFocus: dialogInitialFocus(isEdit),
     size: 'sm',
     mount: (body: HTMLElement) => draw(body, html`
       <form id="caldav-add-form" novalidate autocomplete="off">
@@ -302,35 +330,41 @@ export function openAccountDialog(container: HTMLElement, user: User) {
           formRowTemplate({
             label: t('settings.caldavNameLabel'), labelFor: 'caldav-name', labelExtra: foreign(REQUIRED_MARK), field: true,
             control: html`<input class="form-input" type="text" id="caldav-name" required
-                 placeholder="${t('settings.caldavNamePlaceholder')}" maxlength="100">`,
+                 placeholder="${t('settings.caldavNamePlaceholder')}" maxlength="100"
+                 ${fieldDefault(account?.name ?? '')}>`,
           }),
           formRowTemplate({
             label: t('settings.caldavUrlLabel'), labelFor: 'caldav-url', labelExtra: foreign(REQUIRED_MARK), field: true,
             description: t('settings.caldavUrlHint'), descriptionId: 'caldav-url-hint',
             control: html`<input class="form-input" type="url" id="caldav-url" required aria-describedby="caldav-url-hint"
-                 placeholder="${t('settings.caldavUrlPlaceholder')}">`,
+                 placeholder="${t('settings.caldavUrlPlaceholder')}"
+                 ${fieldDefault(account?.caldavUrl ?? '')}>`,
           }),
           formRowTemplate({
             label: t('settings.caldavUsernameLabel'), labelFor: 'caldav-username', labelExtra: foreign(REQUIRED_MARK), field: true,
-            control: html`<input class="form-input" type="text" id="caldav-username" required autocomplete="off">`,
+            control: html`<input class="form-input" type="text" id="caldav-username" required autocomplete="off"
+                 ${fieldDefault(account?.username ?? '')}>`,
           }),
           formRowTemplate({
-            label: t('settings.caldavPasswordLabel'), labelFor: 'caldav-password', labelExtra: foreign(REQUIRED_MARK), field: true,
+            label: t('settings.caldavPasswordLabel'), labelFor: 'caldav-password',
+            labelExtra: isEdit ? nothing : foreign(REQUIRED_MARK), field: true,
             description: t('settings.caldavPasswordHint'), descriptionId: 'caldav-password-hint',
-            control: html`<input class="form-input" type="password" id="caldav-password" required maxlength="4096" autocomplete="new-password" aria-describedby="caldav-password-hint">`,
+            control: html`<input class="form-input" type="password" id="caldav-password" ?required=${!isEdit} maxlength="4096" autocomplete="new-password"
+                 aria-describedby="${isEdit ? 'caldav-password-keep ' : ''}caldav-password-hint">`,
+            extra: isEdit ? html`<small class="form-hint" id="caldav-password-keep">${t('settings.caldavPasswordKeepHint')}</small>` : nothing,
           }),
         ]}</div>
         <div id="caldav-add-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button type="button" class="btn btn--secondary" id="caldav-add-cancel">${t('common.cancel')}</button>
-          <button type="submit" class="btn btn--primary">${t('common.add')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
       </form>
     `),
     onSave: (panel) => {
       const form = panel.querySelector('#caldav-add-form');
       const errorEl = panel.querySelector('#caldav-add-error');
-      panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal());
 
       form.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
@@ -341,7 +375,7 @@ export function openAccountDialog(container: HTMLElement, user: User) {
         const username = panel.querySelector('#caldav-username').value.trim();
         const password = panel.querySelector('#caldav-password').value;
 
-        if (!name || !caldavUrl || !username || !password) {
+        if (!name || !caldavUrl || !username || (!isEdit && !password)) {
           errorEl.textContent = t('common.requiredFields');
           errorEl.hidden = false;
           return;
@@ -351,13 +385,15 @@ export function openAccountDialog(container: HTMLElement, user: User) {
         // Anfrage aufgegangen ist (#1997).
         const modalContext = captureModalContext();
         try {
-          await api.post('/calendar/caldav/accounts', { name, caldavUrl, username, password });
+          const fields = { name, caldavUrl, username, password };
+          if (account) await api.put(`/calendar/caldav/accounts/${account.id}`, fields);
+          else await api.post('/calendar/caldav/accounts', fields);
           closeModal({ force: true, context: modalContext });
-          showToast(t('settings.caldavAccountAdded'), 'success');
+          showToast(isEdit ? t('settings.caldavAccountUpdated') : t('settings.caldavAccountAdded'), 'success');
           await reloadAfterSave(() => loadCalDAVAccounts(container, user));
           refocusAfterRender();
         } catch (err) {
-          errorEl.textContent = connectErrorSentence(err);
+          errorEl.textContent = accountErrorSentence(err);
           errorEl.hidden = false;
         }
       });

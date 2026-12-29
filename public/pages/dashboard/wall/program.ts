@@ -12,6 +12,7 @@ import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
 import type { TodayRow } from '../today/program.ts';
 import type { OverviewData } from '../state.ts';
 import { draw, foreign, lazyImage } from '../markup.ts';
+import { tickButton } from './tick-off.ts';
 
 /** A program row as the wall reads it: the same row the cockpit model produces (TodayRow). */
 export type WallRow = TodayRow;
@@ -43,6 +44,8 @@ export interface WallUser {
 
 /** One task title in the who-section. */
 interface WallTask {
+  /** Only a task has one; an event or a meal under a face is a title alone. */
+  id?: number | string;
   title: string;
 }
 
@@ -78,8 +81,21 @@ interface WhoPlan {
   doneTotal: number;
 }
 
-/** Eine Programmzeile als reiner Text - kein href, kein data-route, kein Modal. */
-function renderWallRow(row: WallRow) {
+/**
+ * How the wall is drawn: `isDisplay` for a paired display, `tickOff` when a task may be ticked off
+ * there (#3475, wall/tick-off.ts).
+ */
+interface WallDrawing {
+  now?: Date;
+  isDisplay?: boolean;
+  tickOff?: boolean;
+}
+
+/**
+ * Eine Programmzeile als reiner Text - kein href, kein data-route, kein Modal. Am gekoppelten
+ * Display traegt eine Aufgabe ihren Titel als Knopf (#3475), alles andere bleibt Text.
+ */
+function renderWallRow(row: WallRow, tickOff = false) {
   // Der Termin nennt an der Wand, hinter dem Beginn, sein Ende (#1698). Es
   // steht in einem eigenen Element, weil es auf einer Flaeche unter
   // Tablettbreite weicht (dashboard.css): dort naehme „9:30 PM - 11:30 PM" dem
@@ -91,12 +107,14 @@ function renderWallRow(row: WallRow) {
   const time = row.timeLabel
     ? html`<span class="wall-row__time${row.overdue ? ' wall-row__time--overdue' : ''}">${row.timeLabel}${end}</span>`
     : nothing;
+  const title = html`<span class="wall-row__title">${row.title}</span>`;
+  const tick = tickOff && row.kind === 'task' && row.objectId != null;
   // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.ts als String.
   return html`
-    <li class="wall-row wall-row--${row.tone}">
+    <li class="wall-row wall-row--${row.tone}${tick ? ' wall-row--tick' : ''}">
       <span class="module-seal wall-row__seal">${foreign(programRowGlyph(row))}</span>
       <span class="wall-row__body">
-        <span class="wall-row__title">${row.title}</span>
+        ${tick ? tickButton(row.objectId!, title) : title}
         <span class="wall-row__sub">${sub}</span>
       </span>
       ${time}
@@ -105,9 +123,10 @@ function renderWallRow(row: WallRow) {
 
 /**
  * Das Tagesprogramm in Distanzgroesse. Dieselben Zeilen, derselbe Deckel,
- * dieselbe Coda wie im Cockpit - nur ohne Bedienung.
+ * dieselbe Coda wie im Cockpit - ohne Bedienung, ausser dem Abhaken am
+ * gekoppelten Display.
  */
-export function renderWallProgram(model: WallModel) {
+export function renderWallProgram(model: WallModel, { tickOff = false }: WallDrawing = {}) {
   const parts = [];
   if (model.state) {
     // Ein leerer Tag muss auf Distanz sprechen: eine leere Flaeche liest sich
@@ -121,7 +140,7 @@ export function renderWallProgram(model: WallModel) {
         </span>
       </li>`);
   }
-  parts.push(...model.rows.map(renderWallRow));
+  parts.push(...model.rows.map((row) => renderWallRow(row, tickOff)));
   if (model.shopping) parts.push(renderWallRow(model.shopping));
 
   const foot = model.overflow > 0
@@ -248,7 +267,7 @@ export function planWallWhoLines(entry: WhoEntry | null | undefined, { rows, don
  * @param [budget] one step of the ladder; without it the top step.
  *   `fitWallWho` steigt von dort hinab.
  */
-export function renderWallWho(data: WallData | null | undefined, model: WallModel, budget: WhoBudget = WALL_WHO_LADDER[0]) {
+export function renderWallWho(data: WallData | null | undefined, model: WallModel, budget: WhoBudget = WALL_WHO_LADDER[0], { tickOff = false }: WallDrawing = {}) {
   if (isSoloHousehold()) return nothing;
   const users = Array.isArray(data?.users) ? data.users : [];
   if (!users.length) return nothing;
@@ -327,7 +346,14 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
             ? t('dashboard.wallWhoDoneMore', { count: plan.moreDone })
             : '';
         const lines = [
-          ...plan.open.map((task) => html`<li class="wall-who__task"><span class="wall-who__task-title">${task.title}</span></li>`),
+          ...plan.open.map((task) => {
+            const title = html`<span class="wall-who__task-title">${task.title}</span>`;
+            if (!tickOff || task.id == null) return html`<li class="wall-who__task">${title}</li>`;
+            return html`
+              <li class="wall-who__task wall-who__task--tick">
+                <i data-lucide="circle" class="wall-who__task-open" aria-hidden="true"></i>${tickButton(task.id, title)}
+              </li>`;
+          }),
           ...plan.done.map((task) => html`
             <li class="wall-who__task wall-who__task--done">
               <i data-lucide="check" class="wall-who__task-check" aria-hidden="true"></i>
@@ -375,11 +401,11 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
  *
  * @returns the Stufe, auf der die Flaeche steht (-1: nichts zu tun)
  */
-export function fitWallWho(root: ParentNode | null | undefined, data: WallData | null | undefined, { now = new Date(), reset = false, isDisplay = false }: { now?: Date; reset?: boolean; isDisplay?: boolean } = {}): number {
+export function fitWallWho(root: ParentNode | null | undefined, data: WallData | null | undefined, { now = new Date(), reset = false, isDisplay = false, tickOff = false }: WallDrawing & { reset?: boolean } = {}): number {
   const wall = root?.querySelector?.('.wall');
   const overflows = () => wall!.scrollHeight > (globalThis.window?.innerHeight ?? 0) + 1;
   if (!wall?.querySelector('.wall__who')) {
-    if (wall && overflows() && !wallIsStacked(wall)) shedWallProgram(wall, data, overflows, { now, isDisplay });
+    if (wall && overflows() && !wallIsStacked(wall)) shedWallProgram(wall, data, overflows, { now, isDisplay, tickOff });
     return -1;
   }
   if (!reset && !overflows()) return 0;
@@ -389,7 +415,7 @@ export function fitWallWho(root: ParentNode | null | undefined, data: WallData |
   const place = (step: number) => {
     const section = wall.querySelector('.wall__who');
     if (!section) return false;
-    draw(section, renderWallWho(data, model, WALL_WHO_LADDER[step]), 'afterend');
+    draw(section, renderWallWho(data, model, WALL_WHO_LADDER[step], { tickOff }), 'afterend');
     section.remove();
     if (globalThis.window?.lucide) globalThis.window.lucide.createIcons({ el: wall.querySelector('.wall__who') });
     return true;
@@ -430,7 +456,7 @@ export function fitWallWho(root: ParentNode | null | undefined, data: WallData |
   // jetzt nichts mehr kosten - von der stehenden Stufe aufwaerts, eine nach
   // der anderen, bis die naechste nicht mehr passt (jede Probe ist ein
   // Layout; meist reicht der Platz fuer keine oder eine Stufe).
-  if (overflows() && shedWallProgram(wall, data, overflows, { now, isDisplay }) > 0) {
+  if (overflows() && shedWallProgram(wall, data, overflows, { now, isDisplay, tickOff }) > 0) {
     let kept = free;
     let current = free;
     for (let richer = free - 1; richer >= 0; richer -= 1) {
@@ -458,7 +484,7 @@ export function fitWallWho(root: ParentNode | null | undefined, data: WallData |
  *
  * @returns wie viele Zeilen gewichen sind
  */
-export function shedWallProgram(wall: Element, data: WallData | null | undefined, overflows: () => boolean, { now = new Date(), isDisplay = false }: { now?: Date; isDisplay?: boolean } = {}): number {
+export function shedWallProgram(wall: Element, data: WallData | null | undefined, overflows: () => boolean, { now = new Date(), isDisplay = false, tickOff = false }: WallDrawing = {}): number {
   let section: Element | null | undefined = wall.querySelector?.('.wall__program');
   if (!section) return 0;
   let rows = section.querySelectorAll('.wall-program__list > .wall-row:not(.wall-row--shopping):not(.wall-row--state)').length;
@@ -466,7 +492,7 @@ export function shedWallProgram(wall: Element, data: WallData | null | undefined
   while (rows > 2 && overflows()) {
     rows -= 1;
     const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
-    draw(section!, renderWallProgram(model), 'afterend');
+    draw(section!, renderWallProgram(model, { tickOff }), 'afterend');
     const next: Element | null = section!.nextElementSibling;
     section!.remove();
     section = next;
@@ -502,13 +528,13 @@ function wallIsStacked(wall: Element | null | undefined): boolean {
  * ihr; pro Bild laeuft er hoechstens einmal.
  */
 export function createWallFit(win: Window, signal: AbortSignal) {
-  let shown: { shell: ParentNode; data: WallData | null | undefined; isDisplay: boolean } | null = null;
+  let shown: { shell: ParentNode; data: WallData | null | undefined; isDisplay: boolean; tickOff: boolean } | null = null;
   let frame = 0;
   win.addEventListener('resize', () => {
     if (!shown || frame) return;
     frame = win.requestAnimationFrame(() => {
       frame = 0;
-      if (shown) fitWallWho(shown.shell, shown.data, { reset: true, isDisplay: shown.isDisplay });
+      if (shown) fitWallWho(shown.shell, shown.data, { reset: true, isDisplay: shown.isDisplay, tickOff: shown.tickOff });
     });
   }, { signal, passive: true });
   signal.addEventListener('abort', () => {
@@ -516,9 +542,9 @@ export function createWallFit(win: Window, signal: AbortSignal) {
     shown = null;
   }, { once: true });
   return {
-    show(shell: ParentNode, data: WallData | null | undefined, { isDisplay = false }: { isDisplay?: boolean } = {}) {
-      shown = { shell, data, isDisplay };
-      return fitWallWho(shell, data, { isDisplay });
+    show(shell: ParentNode, data: WallData | null | undefined, { isDisplay = false, tickOff = false }: WallDrawing = {}) {
+      shown = { shell, data, isDisplay, tickOff };
+      return fitWallWho(shell, data, { isDisplay, tickOff });
     },
   };
 }

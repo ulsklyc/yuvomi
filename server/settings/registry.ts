@@ -79,7 +79,9 @@ import {
   parseDefaultReminders,
   parseDisabledModules,
   parseHiddenModules,
+  parseHolidayExtraRegions,
   parseMealTypeNames,
+  validateHolidayExtraRegions,
   parseMobileNavOrder,
   parseModuleColors,
   parseModuleOrder,
@@ -94,6 +96,7 @@ import { parseSyncTargetValue } from '../../public/shared/sync-target.ts';
 // The selectable currencies - one list for server and browser (#841, allowlist
 // in test/test-layer-boundary.js).
 import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
+import { CONTACT_NAME_ORDERS, DEFAULT_CONTACT_NAME_ORDER } from '../../public/shared/contact-name.ts';
 import { normalizeBudgetMonthStart, MAX_BUDGET_MONTH_START } from '../../public/shared/budget-period.ts';
 import { withTx, type TxDatabase } from '../db/tx.ts';
 
@@ -412,6 +415,8 @@ const ENTRIES: readonly Entry[] = [
   householdChoice('time_format', 'member', VALID_TIME_FORMATS, DEFAULT_TIME_FORMAT, 'time format'),
   // Week start - household-wide, every member may change it (like date/time format).
   householdChoice('week_start', 'member', VALID_WEEK_STARTS, DEFAULT_WEEK_START, 'week start'),
+  // How contacts are named where they are shown (#3791) - like the date format, any member.
+  householdChoice('contact_name_order', 'member', CONTACT_NAME_ORDERS, DEFAULT_CONTACT_NAME_ORDER, 'contact name order'),
   // Budget mode - a household-wide decision of principle, admin only (#476/#505).
   householdChoice('budget_mode', 'admin', VALID_BUDGET_MODES, DEFAULT_BUDGET_MODE, 'budget mode'),
   // The day the budget month starts on (#2063). It only decides how bookings are
@@ -780,6 +785,8 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Larger text for this member only (#2886), applied by the client at the root.
+  personalFlag('large_text', 'large_text', 'large_text must be a boolean'),
   {
     field: 'mobile_nav_order',
     storage: ['mobile_nav_order' + USER],
@@ -1252,6 +1259,27 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Additional holiday regions beside the primary one (#3786). Same admin gate
+  // as the primary holiday settings; null or [] clears them.
+  {
+    field: 'holiday_extra_regions',
+    storage: ['holiday_extra_regions'],
+    scope: 'household',
+    write: 'admin',
+    gate: 'holidays',
+    read: (ctx) => parseHolidayExtraRegions(ctx.get('holiday_extra_regions')),
+    apply(input, ctx) {
+      if (input === null) {
+        ctx.delete('holiday_extra_regions');
+        return null;
+      }
+      const checked = validateHolidayExtraRegions(input);
+      if ('error' in checked) return invalid(checked.error);
+      if (checked.regions.length === 0) ctx.delete('holiday_extra_regions');
+      else ctx.set('holiday_extra_regions', JSON.stringify(checked.regions));
+      return null;
+    },
+  },
   {
     // Written by services/holidays.js after a sync, read here only.
     field: 'holiday_last_sync',
@@ -1269,7 +1297,7 @@ const ANSWER_ORDER = [
   'language', 'language_effective', 'language_auto', 'app_name',
   'dashboard_widgets', 'dashboard_today_glance', 'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_follows_default', 'dashboard_widgets_phone', 'dashboard_follows_phone_default',
-  'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'mobile_nav_order',
+  'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'large_text', 'mobile_nav_order',
   'housekeeping_payment_tasks', 'budget_mode', 'budget_month_start', 'calendar_default_duration',
   'calendar_default_reminders', 'calendar_default_assign_me', 'calendar_default_target',
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_cycle_effective',
@@ -1279,7 +1307,8 @@ const ANSWER_ORDER = [
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
-  'holiday_public_color', 'holiday_school_color', 'holiday_last_sync',
+  'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
+  'contact_name_order',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));

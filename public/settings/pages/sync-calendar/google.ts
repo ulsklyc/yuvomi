@@ -2,14 +2,14 @@
  * Module: the Google card of the calendar synchronisation sheet (phase 4, R2)
  * Purpose: connecting, choosing calendars, write protection, syncing and disconnecting; and the way
  *          back once Google refuses the stored login (#2019).
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { googleSetupGuide } from './google-setup.ts';

@@ -420,13 +420,13 @@ test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte An
   const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
     .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
   const list = frame('list');
-  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false', routines: 'false' });
   assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
   assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
   const board = frame('kanban');
-  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false', routines: 'false' });
   assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
-  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true', routines: 'false' });
   tasks.state.viewMode = 'list';
 });
 
@@ -560,7 +560,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   // R19: der Verlauf ist keine Schalter-Zeile mehr, sondern die dritte Wahl
   // der Ansichtsgruppe (view-history, neben Liste und Kanban).
   const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((/** @type {any} */ i) => [i.action, i]) ?? []);
-  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history']);
+  assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines']);
   assert.deepEqual(Object.keys(byAction()), ['open-filters', 'bulk-select', 'sort-mode', 'bulk-archive', 'bulk-tag-add', 'bulk-tag-remove', 'manage-categories', 'manage-tags'],
     'alles, was vorher als loses Icon im Kopf stand, steht beschriftet im Menue (R23 D13: dazu der Sortiermodus am Finger; #2425: der Filter unter 390px)');
   assert.equal(byAction()['bulk-select'].disabled, false);
@@ -581,7 +581,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   try {
     assert.deepEqual(Object.keys(byAction()), ['open-filters'],
       'bei Nur-lesen bleibt nur, was zeigt (#467) - Auswahl fuehrt nur zu schreibenden Sammelaktionen');
-    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history'], 'die Ansichten bleiben');
+    assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history', 'view-routines'], 'die Ansichten bleiben');
   } finally {
     clearPermissions();
   }
@@ -990,6 +990,7 @@ test('E13: die Aufgaben reichen ihren Filterknopf als Anker herein', async () =>
     try { panel = tasks.openTaskFilters(/** @type {any} */ (container)); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
     assert.equal(panel, env.pop, 'openTaskFilters oeffnet am Desktop das Popover');
     assert.equal(btn.attrs['aria-expanded'], 'true', 'am Knopf #tasks-filter-btn');
+    assert.match(env.pop.html, /data-filter-sheet-reset>common\.filtersResetDefault</, 'der eine Reset-Text aller Blaetter (D2)');
     assert.deepEqual(env.modals, []);
   });
 });
@@ -1304,4 +1305,50 @@ test('ein gesperrter Speicher bricht weder das Merken noch das Wiederherstellen'
     globalThis.localStorage = echt;
     tasks.state.groupMode = 'category';
   }
+});
+
+// ---------------------------------------------------------------------------
+// The reminder list a synced task comes from (#3800)
+// ---------------------------------------------------------------------------
+
+const LISTS = [{ id: 4, name: 'Garten', account_name: null }, { id: 7, name: 'Privat', account_name: 'Arbeit' }, { id: 9, name: 'Privat', account_name: 'Zuhause' }];
+/** The group of the reminder lists, or undefined. */
+const listGroup = () => tasks.filterSheetGroups().find((group) => group.heading === 'tasks.syncTargetLabel');
+
+test('the sheet offers the reminder lists, folded until one is chosen, and nothing without a sync (#3800)', () => {
+  baseState({ syncedLists: [] });
+  assert.equal(listGroup(), undefined, 'a household without a sync sees no new group');
+
+  tasks.state.syncedLists = LISTS;
+  assert.equal(listGroup().fold, 'closed');
+  const chips = select(parseHtml(listGroup().html), '[data-filter="synced_list"]');
+  assert.deepEqual(chips.map((chip) => [chip.getAttribute('data-value'), chip.textContent.trim()]),
+    [['4', 'Garten'], ['7', 'Privat · Arbeit'], ['9', 'Privat · Zuhause']]);
+
+  tasks.state.filters.synced_list = ['7'];
+  assert.equal(listGroup().fold, 'open', 'what filters is never hidden behind a fold');
+  assert.equal(tasks.activeFilterCount(), 1);
+  assert.deepEqual(new URLSearchParams(tasks.taskQuery().slice(1)).getAll('synced_list'), ['7']);
+});
+
+test('a saved set keeps its list, two lists of one name stay two sets, a list that is gone leaves it (#3800)', () => {
+  baseState({ syncedLists: LISTS });
+  tasks.saveRecentFilter({ ...emptySet, synced_list: ['7'] });
+  tasks.saveRecentFilter({ ...emptySet, synced_list: ['9'] });
+  assert.equal(raw().length, 2);
+  const [first] = tasks.filterSheetGroups();
+  assert.equal(first.heading, 'tasks.filterGroupRecent');
+  assert.match(first.html, /Privat · Zuhause/);
+
+  tasks.state.syncedLists = LISTS.slice(0, 2);
+  assert.deepEqual(tasks.getRecentFilters().map((set) => set.synced_list), [['7']]);
+  assert.equal(raw().length, 2, 'the storage stays as it is');
+  tasks.state.metaStale.syncedLists = true;
+  assert.equal(tasks.getRecentFilters().length, 2, 'an old copy of the lists takes nothing away');
+  put({ status: ['open'], synced_list: ['9'] });
+  assert.equal(tasks.filterSheetGroups().some((group) => group.heading === 'tasks.filterGroupRecent'), false,
+    'but a chip never sets a list it cannot name');
+  tasks.state.metaStale.syncedLists = false;
+  put({ status: ['open'] });
+  assert.deepEqual(tasks.getRecentFilters()[0].synced_list, [], 'a set saved before the axis existed');
 });

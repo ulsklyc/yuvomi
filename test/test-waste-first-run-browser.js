@@ -45,8 +45,14 @@ async function api(page, method, path, body) {
   return result.json;
 }
 
-/** Loescht jede Abfallart, damit die Seite im Leerzustand steht (der Seed legt Arten an). */
+/**
+ * Loescht jede Abfallart, damit die Seite im Leerzustand steht. Der Seed legt Arten
+ * mit Abfuhrplaenen an; eine Art mit Plan loescht der Server nicht (409
+ * `waste_type_in_use`), also zuerst die Plaene.
+ */
 async function clearTypes(page) {
+  const schedules = await api(page, 'GET', '/waste/schedules');
+  for (const schedule of schedules.data) await api(page, 'DELETE', `/waste/schedules/${schedule.id}`);
   const { data } = await api(page, 'GET', '/waste/types');
   for (const type of data) await api(page, 'DELETE', `/waste/types/${type.id}`);
 }

@@ -1,17 +1,11 @@
 export default {
     version: 302,
-    description: 'index: document reads past the file content, event countdowns',
-    // family_documents keeps the file content in the middle of the row: every
-    // column after it is reached through the content's overflow pages. The status
-    // index now holds the ones the overview, the search and the list filter and
-    // sort by. It keeps its name and replaces the one-column index: next to that
-    // one SQLite, which has no statistics here, kept the narrower.
-    // The second index spares the countdown card a walk over every event.
+    description: 'tasks: routines, a kind of task with its own tab, out of the calendar (#1713)',
+    // A routine is a choice on the task. It repeats like any recurring task
+    // (server/services/routines.ts holds what is different about it). The index
+    // serves the one question asked on every request: which routines are behind.
     up: `
-      DROP INDEX IF EXISTS idx_family_documents_status;
-      CREATE INDEX idx_family_documents_status
-        ON family_documents(status, updated_at, id, created_by, expires_at, expiry_reminder_days, subject_user_id);
-      CREATE INDEX IF NOT EXISTS idx_calendar_countdown
-        ON calendar_events(countdown) WHERE countdown = 1;
+      ALTER TABLE tasks ADD COLUMN is_routine INTEGER NOT NULL DEFAULT 0;
+      CREATE INDEX idx_tasks_routine_due ON tasks(due_date) WHERE is_routine = 1;
     `,
   };

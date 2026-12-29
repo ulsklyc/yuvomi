@@ -278,7 +278,7 @@ export function upcomingPaymentDates(subscription, from, to, stats = { steps: 0 
  * Versaeumnis, das im Abo steht (ueberfaellige naechste Zahlung). Im
  * laufenden Monat bleibt ein verstrichener Termin stehen: er wartet.
  *
- * @param {object} database  better-sqlite3-Connection
+ * @param {any} database  better-sqlite3-Connection
  * @param {object} range
  * @param {string} range.from  YYYY-MM-DD
  * @param {string} range.to    YYYY-MM-DD
@@ -399,10 +399,13 @@ export function expectedSubscriptionEntries(database, { from, to, filter, accoun
  * Zusammenfassung zu den erwarteten Buchungen aus `budget_entries` dazuzaehlt.
  * `omitted` reicht die Gesamtgrenze durch: dann ist die Zahl unvollstaendig,
  * und der Aufrufer sagt es, statt 0 als Antwort auszugeben.
- * @returns {{ count: number, income: number, expenses: number, omitted: boolean }}
+ * @param {import('./budget-household-amount.ts').HouseholdAmounts | null} [household]  converts the amounts of accounts in another currency
+ * @returns {{ count: number, income: number, expenses: number, omitted: boolean, conversion?: import('./budget-household-amount.ts').HouseholdConversion | null }}
  */
-export function expectedSubscriptionTotals(database, range) {
+export function expectedSubscriptionTotals(database, range, household = null) {
   const { entries, omitted } = expectedSubscriptionEntries(database, range);
+  // Over all accounts, in the household currency (#3785).
+  if (household) return { count: entries.length, income: 0, omitted, ...household.convertRows(/** @type {any[]} */ (entries)) };
   const cents = entries.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0);
   return { count: entries.length, income: 0, expenses: cents / 100, omitted };
 }

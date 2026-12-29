@@ -301,12 +301,15 @@ test('Server: verlaengert jemand, waehrend eine Aenderung den Kurs holt, steht d
 });
 
 const SERVER_REASONS = [
-  'subscriptions_subscription_not_found', 'subscriptions_subscription_completed', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
+  'subscriptions_subscription_not_found', 'subscriptions_subscription_completed', 'subscriptions_no_exchange_rate', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
   'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
   'subscriptions_account_not_found',
   'subscriptions_category_exists', 'subscriptions_payment_method_exists',
   'subscriptions_end_before_next_payment', 'subscriptions_occurrence_count_too_low', 'subscriptions_logo_content_mismatch',
   'subscriptions_no_logo_found',
+  // The earlier payments (#1056), routes/subscription-history.ts.
+  'subscriptions_history_range', 'subscriptions_history_not_past', 'subscriptions_history_too_long',
+  'subscriptions_history_too_many', 'subscriptions_history_changed', 'subscriptions_history_not_booked',
 ];
 
 test('Server: jeder Grund der Abos hat einen Satz, und genau die "gibt es nicht mehr" stehen in GONE_REASONS', () => {
@@ -759,7 +762,9 @@ test('Seite: verlaengern - keine Rueckfrage, Toast mit Name und Datum, Rueckgaen
     await mitSeite(async () => {
       lastAction = null;
       const renewed = { ...abo(), next_payment_date: '2026-12-05' };
-      const { calls } = await mit({ post: async () => ({ data: renewed, undo: { token: 'abc' } }) }, () => page.renewSubscription(abo()));
+      let gezeigt = null;
+      const { calls } = await mit({ post: async (/** @type {any} */ _p, /** @type {any} */ b) => { gezeigt = b; return { data: renewed, undo: { token: 'abc' } }; } }, () => page.renewSubscription(abo()));
+      assert.deepEqual(gezeigt, { due_date: abo().next_payment_date }, 'das Datum, das die Karte zeigt (#1233)');
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.deepEqual(calls.filter(([v]) => v === 'POST').map(([, p]) => p), ['/budget/subscriptions/3/renew']);
       // R23 (D11): das Datum mit kurzem Wochentag (utils/date-format.ts).
@@ -1288,7 +1293,7 @@ test('Seite: ein abgeschlossenes Abo wieder aufnehmen - ein zu fruehes Ende steh
 });
 
 // #1997: die ERFOLGSWEGE. Ob der Slot noch den eigenen Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (am echten Modul gemessen in
+// closeModal({ context }) in components/modal/ (am echten Modul gemessen in
 // test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder Erfolgsweg reicht
 // den VOR der Anfrage gemerkten Kontext hinein, und der Verwalten-Dialog baut
 // sich nur neu auf, wenn es sein eigener war, der eben zuging - sonst schloesse
@@ -1426,4 +1431,70 @@ test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote,
       // The test DOM writes an empty attribute bare (`value`), the string wrote `value=""`: the same.
       `<input class="form-input"${amountInputAttrs(currency, value)}>`.replace(/ value=""/, ' value'), `${currency} ${value}`);
   }
+});
+
+// --------------------------------------------------------
+// Automatic renewal from a date in the past asks first (#1233)
+// --------------------------------------------------------
+test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; Abbrechen sendet nichts', async () => {
+  const { todayKey } = await import('../public/shared/date.ts');
+  const { addCycle } = await import('../public/shared/interval-date.ts');
+  const umgebung = /** @type {any} */ (globalThis);
+  const tag = (/** @type {number} */ offset) => addCycle(todayKey(), 'daily', offset);
+  /** @returns {Promise<{ fragen: string[], gesendet: any[] }>} */
+  const speichern = async (/** @type {any} */ form, /** @type {any} */ existing, /** @type {string} */ antwort) => {
+    const panel = formular({ ...ABO_FORM, '#subscription-cycle': 'weekly', '#subscription-next-date': tag(-15), ...form.werte });
+    panel.querySelector('#subscription-auto-renew').checked = form.auto ?? true;
+    panel.querySelector('#subscription-enabled').checked = form.enabled ?? true;
+    panel.querySelector('#subscription-book-expense').checked = form.booked ?? true;
+    /** @type {string[]} */
+    const fragen = [];
+    /** @type {any[]} */
+    const gesendet = [];
+    const merken = async (/** @type {string} */ _pfad, /** @type {any} */ body) => { gesendet.push(body); return { data: {} }; };
+    umgebung.__openModal = (/** @type {any} */ opts) => {
+      fragen.push(mountedMarkup(opts));
+      const knopf = (/** @type {string} */ name) => ({ dataset: { resume: name }, addEventListener: (/** @type {string} */ _e, /** @type {() => void} */ fn) => { if (name === antwort) queueMicrotask(fn); } });
+      opts.onSave({ querySelectorAll: () => [knopf('skip'), knopf('book')], querySelector: () => knopf('cancel') });
+    };
+    try {
+      await mitSeite(() => mit({ get: serverDanach(), put: merken, post: merken }, () => page.saveSubscription(panel, existing)));
+    } finally {
+      delete umgebung.__openModal;
+    }
+    assert.equal(panel.querySelector('[type="submit"]').disabled, false, 'der Knopf ist wieder frei');
+    return { fragen, gesendet };
+  };
+  for (const antwort of ['skip', 'book']) {
+    const { fragen, gesendet } = await speichern({}, null, antwort);
+    assert.equal(fragen.length, 1);
+    assert.match(fragen[0], /pastDetail[^<]*3/, 'drei Zahlungen: vor 15, 8 und 1 Tag');
+    assert.deepEqual(gesendet.map((body) => [body.auto_renew, body.missed, body.next_payment_date]), [[true, antwort, tag(-15)]]);
+  }
+  assert.deepEqual((await speichern({}, null, 'cancel')).gesendet, [], 'abgebrochen');
+  // Der Schalter kommt bei einem bestehenden Abo dazu, oder sein Datum wandert zurueck.
+  assert.equal((await speichern({}, { ...abo(), next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, next_payment_date: tag(5) }, 'skip')).fragen.length, 1);
+  // Keine Frage: aus, pausiert, ab heute, schon automatisch mit demselben Datum.
+  for (const [form, existing] of /** @type {any[]} */ ([
+    [{ auto: false }, null], [{ enabled: false }, null], [{ werte: { '#subscription-next-date': tag(0) } }, null],
+    [{}, { ...abo(), auto_renew: true, next_payment_date: tag(-15) }],
+  ])) {
+    const { fragen, gesendet } = await speichern(form, existing, 'skip');
+    assert.deepEqual([fragen.length, gesendet.length, gesendet[0]?.missed], [0, 1, undefined], JSON.stringify(form));
+  }
+  // Ohne Buchung (#3788) gibt es nichts zu fragen; wird wieder gebucht, wird gefragt.
+  const unbooked = await speichern({ booked: false }, null, 'book');
+  assert.deepEqual([unbooked.fragen.length, unbooked.gesendet[0]?.book_expense, unbooked.gesendet[0]?.missed], [0, false, undefined]);
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, book_expense: false, next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
+  // Abgeschlossen und wieder aufgenommen: der Vertrag lief vielleicht weiter.
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, status: 'completed', next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
+  // Kein Termin mehr bis zum Ende: "ab dem naechsten beginnen" wiese der Server ab und steht nicht da.
+  const ende = (/** @type {number} */ offset) => ({ werte: { '#subscription-end-type': 'on_date', '#subscription-end-date': tag(offset) } });
+  assert.doesNotMatch((await speichern(ende(2), null, 'book')).fragen[0], /data-resume="skip"/);
+  assert.match((await speichern(ende(2), null, 'book')).fragen[0], /class="btn btn--primary" data-resume="book"/);
+  assert.match((await speichern(ende(6), null, 'book')).fragen[0], /data-resume="skip"/, 'der naechste Termin ist der Endtag');
+  // Das Ende begrenzt die Zahl.
+  const zwei = await speichern({ werte: { '#subscription-end-type': 'after_count', '#subscription-end-count': '2' } }, null, 'book');
+  assert.match(zwei.fragen[0], /pastDetail[^<]*2/);
 });

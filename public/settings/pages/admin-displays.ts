@@ -20,7 +20,9 @@ import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
-import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
@@ -89,8 +91,9 @@ function renderDevice(display: Display, device: DisplayDevice) {
   const action = !revoked
     ? rowActionHtml({
       icon: 'ban',
-      label: t('settings.displayRevokeDevice'),
-      attrs: { 'data-display-revoke': display.id, 'data-device': device.id },
+      // The tablet, not the device: only one device of a tablet is active, its label may repeat (#3699).
+      label: t('settings.displayRevokeNamed', { name: display.display_name }),
+      attrs: { 'data-display-revoke': display.id, 'data-device': device.id, 'data-name': display.display_name },
     })
     : rowMenuHtml({
       id: `display-device-menu-${display.id}-${device.id}`,
@@ -132,7 +135,11 @@ function renderDeviceSettings(display: Display) {
       ${settingRowTemplate({
         label: t('settings.screensaverIdleLabel'), labelFor: `${prefix}-idle`,
         control: html`<select class="form-input" id="${prefix}-idle" name="idle_seconds">${DISPLAY_IDLE_STEPS
-          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' })}</option>`)}</select>`,
+          .map((seconds) => html`<option value="${seconds}" ?selected=${seconds === settings.idle_seconds}>${seconds ? formatUnit(seconds / 60, 'minute', { unitDisplay: 'long' }) : t('settings.screensaverIdleNever')}</option>`)}</select>`,
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverNightOnlyLabel'), checked: settings.night_only,
+        attrs: { id: `${prefix}-night-only`, name: 'night_only' },
       })}
       ${settingSwitchRowTemplate({
         label: t('settings.screensaverClockLabel'), checked: settings.show_clock,
@@ -173,6 +180,7 @@ export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?
     const settings = normalizeDisplayDeviceSettings({
       night_from:Number(field('night_from').value), night_until:Number(field('night_until').value),
       idle_seconds:Number(field('idle_seconds').value), show_clock:field('show_clock').checked, cover_photo:field('cover_photo').checked,
+      night_only:field('night_only').checked,
     });
     const status = form.querySelector<HTMLElement>('[data-display-settings-status]')!;
     if (!settings) { status.textContent = t('common.invalidInput'); return; }
@@ -207,7 +215,7 @@ export function renderDisplay(display: Display) {
   const devices = display.devices || [];
   return html`
     <li class="settings-card" data-display="${display.id}">
-      <h3 class="settings-card__title">${display.display_name}</h3>
+      <h2 class="settings-card__title">${display.display_name}</h2>
       <p class="form-hint">${t(devices.some((d) => !d.revoked_at) ? 'settings.displayPaired' : 'settings.displayNotPaired')}</p>
       <ul class="settings-members row-divided">
         ${devices.map((device) => renderDevice(display, device))}
@@ -434,7 +442,7 @@ function bindEvents(container: HTMLElement) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearError(errorEl);
-    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
     if (reportFieldErrors(constraintErrors(form))) return;
     const input = container.querySelector<HTMLInputElement>('#display-name')!;
     const name = input.value.trim();
@@ -508,7 +516,7 @@ function bindEvents(container: HTMLElement) {
       // Die Frage nennt die HANDLUNG, das Detail die FOLGE - getrennt, weil ein
       // Titel beides nicht traegt und „widerrufen" allein nicht verraet, dass
       // das Tablett an der Wand danach leer ist.
-      const ok = await confirmModal(t('settings.displayRevokeConfirm'), {
+      const ok = await confirmModal(t('settings.displayRevokeConfirm', { name: revoke.dataset.name }), {
         danger: true,
         detail: t('settings.displayRevokeDetail'),
       });

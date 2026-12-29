@@ -11,8 +11,9 @@
 # GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
 # GET /api/v1/health/nutrition/summary 200
 # GET /api/v1/health/prevention/due 200
+# GET /api/v1/health/summary?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59&vitals_latest=2&vitals_from=2026-02-10 200
 # GET /api/v1/health/visibility-defaults 200
-# GET /api/v1/health/vitals?user_id=1 200
+# GET /api/v1/health/vitals?user_id=1&latest=2&from=2026-02-10 200
 # GET /api/v1/preferences 200
 <main id="component-root">
   <div class="app-page app-page--dashboard app-page--list-detail health-page" data-composition="dashboard">
@@ -119,6 +120,8 @@
     </header>
     <div class="health-split split-view">
       <div class="health-browse page-scrollport split-view__list" data-scroll-port="health">
+        <div class="health-stage" data-health-area-stage>
+        </div>
         <section aria-labelledby="health-priority-title" class="health-priority-region">
           <h2 class="sr-only" id="health-priority-title">
             Heute
@@ -1351,12 +1354,18 @@
           <div class="form-group">
             <label class="form-label" for="fast-start">
               Startdatum
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
             </label>
             <input :value="2026-03-10T18:00" class="form-input" id="fast-start" name="start" required step="1" type="datetime-local">
           </div>
           <div class="form-group">
             <label class="form-label" for="fast-end">
               Enddatum
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
             </label>
             <input :value="2026-03-11T10:00" class="form-input" id="fast-end" name="end" required step="1" type="datetime-local">
           </div>

@@ -813,6 +813,7 @@ function authUserPaths() {
                   properties: {
                     ok: { type: 'boolean', enum: [true] },
                     outcome: { type: 'string', enum: ['deactivated', 'deleted'] },
+                    open_tasks: { type: 'integer', minimum: 0, description: 'Only after deactivating: the open tasks still assigned to the account that the caller can see.' },
                     traces: {
                       type: 'array',
                       description: 'Columns that reference the account from shared data. Empty when the account was deleted.',
@@ -835,6 +836,44 @@ function authUserPaths() {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'User not found' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
+    '/api/v1/auth/users/{id}/reactivate': {
+      post: op({
+        summary: 'Reactivate a deactivated user',
+        operationId: 'reactivateUser',
+        description: 'Brings a deactivated account back as a member and keeps `role: "member"` (even if the account was formerly an administrator). '
+          + 'Nothing that deactivation ended is restored automatically: sessions, API tokens, feed addresses, recovery codes, '
+          + 'push subscriptions, personal notification channels, unsent reminders, open invitations, pairing codes, personal DMS tokens, '
+          + 'outgoing health care grants, and paused pocket-money plans stay as they are, and cancelled money requests stay cancelled. '
+          + 'Incoming care grants where others care for this person remain in place. Existing sign-in credentials (password hash, '
+          + 'passkeys, authenticator secret, and SSO binding) were kept on deactivation and work again right away; an administrator can reset the password '
+          + 'afterwards via `PATCH /api/v1/auth/users/{id}`. Wall displays are managed under `/api/v1/displays` and answer 404 here.',
+        tag: 'Auth',
+        admin: true,
+        stateChanging: true,
+        params: [idParam('id', 'User ID')],
+        responses: {
+          200: {
+            description: 'Account reactivated',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    user: { $ref: '#/components/schemas/User' },
+                  },
+                },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: { description: 'No member with this ID (`reason: "members_member_not_found"`)' },
+          409: { description: 'The account is already active (`reason: "account_already_active"`)' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -1113,5 +1152,9 @@ const CASE_REASONS = {
   },
   '/api/v1/auth/devices/{id}': { delete: '`session_required` (403, an API token cannot manage a person\'s devices)' },
   '/api/v1/auth/devices/current': { delete: '`device_credential_required` (403, only a signed-in device can sign itself out here)' },
+  '/api/v1/auth/users/{id}/reactivate': {
+    post: '`members_member_not_found` (404, the member no longer exists), '
+      + '`account_already_active` (409, the account is already active)',
+  },
   '/api/v1/auth/users/{id}/devices/sign-out': { post: '`browser_session_required` (403, only a signed-in browser session can do this)' },
 };

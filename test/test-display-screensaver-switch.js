@@ -176,7 +176,7 @@ test('a display deleted elsewhere says so and reloads the list', async () => {
   }
 });
 
-const remoteSettings = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true};
+const remoteSettings = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true};
 function settingsForm() {
   const fields = Object.fromEntries(Object.entries(remoteSettings).map(([key,value]) => [key, {value:String(value), checked:value, disabled:false}]));
   const status = {textContent:''}; const button = {disabled:false};
@@ -199,12 +199,14 @@ test('the card renders remote values in distinct accessible controls for each ta
   assert.match(html, /value="21" selected/); assert.match(html, /value="7" selected/);
   assert.match(html, /value="60" selected/);
   assert.match(html, /id="display-options-7-clock"/); assert.match(html, /id="display-options-7-cover"/);
+  assert.match(html, /<option value="0"[^>]*>settings\.screensaverIdleNever/); // #2590
+  assert.match(html, /id="display-options-7-night-only"/);
   assert.doesNotMatch(html, /data-display-local-hint/);
   const local = markupOf(page.renderDisplay({id:8, display_name:'Hall', device_settings:null}));
   assert.match(local, /data-display-local-hint/); assert.match(local, /value="22" selected/);
 });
 
-test('saving the real display form sends all five choices to that display only', async () => {
+test('saving the real display form sends every choice to that display only', async () => {
   patchResult = () => Promise.resolve({data:{device_settings:remoteSettings}}); patches.length = 0;
   const list = makeList(); page.bindDisplayDeviceSettings(list);
   const ui = settingsForm(); await saveSettings(list, ui.form);

@@ -64,18 +64,10 @@
       }
     ],
     "yv/tx-async-fn": [
-      "error",
-      {
-        "selector": "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function[async=true]",
-        "message": "TX-ASYNC-FN: db.transaction() and withTx() need a synchronous function; both throw on a returned promise and roll back, and code after the first await runs outside the transaction."
-      }
+      "error"
     ],
     "yv/tx-await-inside": [
-      "error",
-      {
-        "selector": "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function:not([async=true]) AwaitExpression",
-        "message": "TX-AWAIT-INSIDE: an await inside a db.transaction() or withTx() body runs after the commit."
-      }
+      "error"
     ],
     "yv/tx-manual": [
       "error",
@@ -427,12 +419,12 @@
         "yv/shell-global": [
           "error",
           {
-            "selector": "MemberExpression[object.type='Identifier'][object.name=/^(window|globalThis|self)$/][computed=false][property.name=/^(yuvomi|oikos)$/]",
-            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window."
+            "selector": "MemberExpression:matches([object.type='Identifier'][object.name=/^(window|globalThis|self)$/], [object.type='MemberExpression'][object.object.name=/^(window|globalThis|self)$/][object.property.name=/^(window|globalThis|self)$/], [object.expression.type='Identifier'][object.expression.name=/^(window|globalThis|self)$/], [object.expression.type='MemberExpression'][object.expression.object.name=/^(window|globalThis|self)$/][object.expression.property.name=/^(window|globalThis|self)$/], [object.expression.expression.type='Identifier'][object.expression.expression.name=/^(window|globalThis|self)$/], [object.expression.expression.type='MemberExpression'][object.expression.expression.object.name=/^(window|globalThis|self)$/][object.expression.expression.property.name=/^(window|globalThis|self)$/]):matches([computed=false][property.name=/^(yuvomi|oikos)$/], [computed=true][property.value=/^(yuvomi|oikos)$/])",
+            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules."
           },
           {
-            "selector": "MemberExpression[object.type='Identifier'][object.name=/^(window|globalThis|self)$/][computed=true][property.value=/^(yuvomi|oikos)$/]",
-            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window."
+            "selector": "VariableDeclarator:matches([init.type='Identifier'][init.name=/^(window|globalThis|self)$/], [init.type='MemberExpression'][init.object.name=/^(window|globalThis|self)$/][init.property.name=/^(window|globalThis|self)$/], [init.expression.type='Identifier'][init.expression.name=/^(window|globalThis|self)$/], [init.expression.type='MemberExpression'][init.expression.object.name=/^(window|globalThis|self)$/][init.expression.property.name=/^(window|globalThis|self)$/], [init.expression.expression.type='Identifier'][init.expression.expression.name=/^(window|globalThis|self)$/], [init.expression.expression.type='MemberExpression'][init.expression.expression.object.name=/^(window|globalThis|self)$/][init.expression.expression.property.name=/^(window|globalThis|self)$/]) > ObjectPattern > Property:matches([computed=false][key.name=/^(yuvomi|oikos)$/], [key.value=/^(yuvomi|oikos)$/])",
+            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules."
           }
         ],
         "yv/lit-unsafe": [
@@ -500,6 +492,17 @@
           {
             "selector": "FunctionDeclaration[id.name='createCalDAVClient']:not(:has(CallExpression[callee.name='withCalendarObjectUrlFilter']))",
             "message": "CALDAV-WRAP: createCalDAVClient() hands its client through withCalendarObjectUrlFilter(); without it tsdav keeps only `.ics` object URLs."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
           }
         ]
       }
@@ -869,9 +872,7 @@
     },
     {
       "files": [
-        "server/services/caldav-sync.js",
-        "server/services/caldav-sync/**",
-        "server/services/apple-calendar.js"
+        "server/services/caldav-sync.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -892,9 +893,66 @@
     },
     {
       "files": [
+        "server/services/caldav-sync/**",
+        "server/services/apple-calendar.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/caldav-reminders-sync.js",
-        "server/services/caldav-outbound.js",
         "server/services/cardav-sync.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/caldav-outbound.js"
       ],
       "rules": {
         "yv/cal-name-trim": [
@@ -1098,6 +1156,25 @@
     },
     {
       "files": [
+        "server/services/dms/**",
+        "server/services/caldav-todo-outbound/**"
+      ],
+      "rules": {
+        "yv/remote-fetch": [
+          "error",
+          {
+            "selector": "CallExpression[callee.type='Identifier'][callee.name='fetch']",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          },
+          {
+            "selector": "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])",
+            "message": "REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/*-slices.ts"
       ],
       "rules": {
@@ -1153,9 +1230,11 @@
     },
     {
       "files": [
+        "server/routes/calendar/crud/comments.ts",
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
         "server/services/admin-notices.js",
+        "server/services/daily-summary.ts",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js",
         "server/services/sign-in-changes.js"

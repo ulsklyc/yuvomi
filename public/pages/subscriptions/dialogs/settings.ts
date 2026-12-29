@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal, openModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
 import { t } from '/i18n.js';
@@ -71,7 +73,7 @@ export async function openSettingsModal() {
       panel.querySelector<HTMLFormElement>('#subscriptions-settings-form')!.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         if (readOnly()) return;
-        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const baseCurrency = panel.querySelector<HTMLInputElement>('#subscriptions-base-currency')!.value;
         if (!baseCurrency) {

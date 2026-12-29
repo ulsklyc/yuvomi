@@ -1252,3 +1252,93 @@ test('following: leaving local_calendar_id out keeps the calendar, null moves th
   assert.equal(await split({ title: 'Kept' }), other.id);
   assert.equal(await split({ title: 'Moved', local_calendar_id: null }), standard.id);
 });
+
+// --------------------------------------------------------------------------
+// #3793: people and a visibility for new events
+// --------------------------------------------------------------------------
+
+const addUser = (/** @type {string} */ name) => Number(db.prepare(
+  "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')").run(name.toLowerCase(), name).lastInsertRowid);
+const listed = async (/** @type {number} */ id) => {
+  const { default_assignee_user_ids, default_visibility } = (await call('GET', '/calendars')).body.data.find((/** @type {any} */ c) => c.id === id);
+  return { default_assignee_user_ids, default_visibility };
+};
+
+test('a calendar carries people and a visibility for new events (#3793)', async () => {
+  const ben = addUser('Preset Ben');
+  const mia = addUser('Preset Mia');
+  const plain = await createCalendar('Without presets', '#112233');
+  assert.deepEqual(await listed(plain.id), { default_assignee_user_ids: [], default_visibility: 'all' }, 'a calendar starts without presets');
+
+  const created = await call('POST', '/calendars', { body: { name: 'Parents', default_assignee_user_ids: [mia, ben], default_visibility: 'assignees' } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const { id } = created.body.data;
+  const presets = { default_assignee_user_ids: [mia, ben], default_visibility: 'assignees' };
+  assert.deepEqual([created.body.data.default_assignee_user_ids, created.body.data.default_visibility], [[mia, ben], 'assignees'], 'the answer names them in the order chosen');
+  assert.deepEqual(await listed(id), presets);
+
+  assert.equal((await call('PUT', `/calendars/${id}`, { body: { name: 'Mum and dad' } })).status, 200);
+  assert.deepEqual(await listed(id), presets, 'a change of the name leaves them alone');
+  const people = await call('PUT', `/calendars/${id}`, { body: { default_assignee_user_ids: [ben] } });
+  assert.deepEqual([people.status, people.body.data.default_assignee_user_ids, people.body.data.default_visibility], [200, [ben], 'assignees']);
+  await call('PUT', `/calendars/${id}`, { body: { default_assignee_user_ids: [], default_visibility: 'all' } });
+  assert.deepEqual(await listed(id), { default_assignee_user_ids: [], default_visibility: 'all' });
+});
+
+test('presets a calendar cannot take are refused and change nothing (#3793)', async () => {
+  const eva = addUser('Preset Eva');
+  const { id } = (await call('POST', '/calendars', { body: { name: 'Checked', default_assignee_user_ids: [eva], default_visibility: 'private' } })).body.data;
+  const before = db.prepare('SELECT COUNT(*) AS n FROM local_calendars').get().n;
+  for (const [body, reason] of /** @type {[object, string | undefined][]} */ ([
+    [{ default_assignee_user_ids: [999999] }, 'calendar_assignee_unknown'],
+    [{ default_assignee_user_ids: 'eva' }, undefined],
+    [{ default_visibility: 'nobody' }, undefined],
+    [{ default_visibility: null }, undefined],
+  ])) {
+    for (const [method, route, rest] of /** @type {[string, string, object][]} */ ([['PUT', `/calendars/${id}`, { name: 'Renamed' }], ['POST', '/calendars', { name: 'New' }]])) {
+      const res = await call(method, route, { body: { ...rest, ...body } });
+      assert.equal(res.status, 400, `${method} ${JSON.stringify(body)}`);
+      if (reason) assert.equal(res.body.reason, reason);
+    }
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM local_calendars').get().n, before, 'no half-created calendar');
+  assert.equal(db.prepare('SELECT name FROM local_calendars WHERE id = ?').get(id).name, 'Checked');
+  assert.deepEqual(await listed(id), { default_assignee_user_ids: [eva], default_visibility: 'private' });
+  actor = /** @type {any} */ ({ id: 1, role: 'member', access: 'read' });
+  try {
+    assert.equal((await call('PUT', `/calendars/${id}`, { body: { default_visibility: 'all' } })).status, 403);
+  } finally { actor = ADMIN; }
+});
+
+test('people and visibility of a calendar are saved together or not at all (#3793)', async () => {
+  const [old, next] = [addUser('Preset Old'), addUser('Preset Next')];
+  const { id } = (await call('POST', '/calendars', { body: { name: 'Together', default_assignee_user_ids: [old], default_visibility: 'private' } })).body.data;
+  db.exec("CREATE TRIGGER preset_update_fails BEFORE UPDATE ON local_calendars BEGIN SELECT RAISE(ABORT, 'disk'); END");
+  try {
+    const res = await call('PUT', `/calendars/${id}`, { body: { default_assignee_user_ids: [next], default_visibility: 'all' } });
+    assert.equal(res.status, 500);
+  } finally { db.exec('DROP TRIGGER preset_update_fails'); }
+  assert.deepEqual(await listed(id), { default_assignee_user_ids: [old], default_visibility: 'private' });
+});
+
+test('a removed account leaves the presets of a calendar, a deleted calendar takes them along (#3793)', async () => {
+  const { removeUser } = await import('../server/services/user-removal.js');
+  const [leaves, stays] = [addUser('Preset Leaves'), addUser('Preset Stays')];
+  const { id } = (await call('POST', '/calendars', { body: { name: 'Shared', default_assignee_user_ids: [leaves, stays] } })).body.data;
+  removeUser(db, leaves);
+  assert.deepEqual((await listed(id)).default_assignee_user_ids, [stays]);
+  assert.equal((await call('DELETE', `/calendars/${id}`)).status, 204);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM local_calendar_assignees WHERE calendar_id = ?').get(id).n, 0);
+});
+
+test('the presets fill the form, the route adds nothing on its own (#3793)', async () => {
+  const kim = addUser('Preset Kim');
+  const existing = await createCalendar('Later preset', '#445566');
+  const before = await createEvent('Before the presets', existing.id);
+  await call('PUT', `/calendars/${existing.id}`, { body: { default_assignee_user_ids: [kim], default_visibility: 'assignees' } });
+  const after = await createEvent('Sent without people', existing.id);
+  for (const event of [before, after]) {
+    const { body } = await call('GET', `/${event.id}`);
+    assert.deepEqual([body.data.assigned_users, body.data.visibility], [[], 'all'], body.data.title);
+  }
+});

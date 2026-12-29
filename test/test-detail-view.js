@@ -26,7 +26,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalPart  = (/** @type {string} */ name) => read(`public/components/modal/${name}.ts`);
-// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+// Since phase 4, B3 the focus helpers live here.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
@@ -104,8 +104,6 @@ test('im Sheet steht Bearbeiten als Hauptaktion unten, Löschen zurückgenommen 
 test('der Dialog hat die Bausteine des Pane-Wechsels', async () => {
   assert.match(await modalPart('dirty'), /export function refreshDirtySnapshot\(/);
   assert.match(await modalPart('footer'), /export function mountFooter\(/);
-  const door = await modalPart('index');
-  assert.match(door, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
   assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(await modalPart('footer'), /export function updateHeaderAction\(/);
 });
@@ -197,7 +195,7 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null, assign \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
   assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 
@@ -234,12 +232,14 @@ test('der Ort öffnet sich als ausdrückliche Aktion in einer Karte, nicht als L
   // Die Aktion hängt an der Karten-URL, und die entsteht nur aus einem Ortstext,
   // der nach fmtLocation etwas übrig lässt. Kodierung und Leerfall misst
   // test:calendar, das Aufräumen der Test gleich darunter.
-  assert.match(fn, /const mapUrl = eventMapUrl\(ev\.location\);\s*if \(!mapUrl\) return null;/,
-    'nur mit Ort gibt es die Aktion');
+  assert.match(fn, /if \(!location\) return null;/, 'nur mit Ort gibt es Aktionen');
+  assert.match(fn, /\.\.\.\(eventMapUrl\(ev\.location\)\s*\? \[\{ id: 'detail-open-map'/,
+    'die Karte nur, wo es eine Karten-URL gibt - ein Besprechungslink bekommt keine (#2535)');
   assert.match(fn, /id: 'detail-open-map'/);
   assert.match(fn, /label: t\('calendar\.openInMap'\)/);
-  assert.match(fn, /window\.open\(mapUrl, '_blank', 'noopener'\)/,
-    'neuer Tab ohne Zugriff zurück auf die App - wie der vCard-Export in Kontakte');
+  assert.match(fn, /onClick: \(\) => openInMaps\(location\)/,
+    'geoeffnet wird ueber utils/maps.ts - test:maps-address misst Ziel und Fenster (#2535)');
+  assert.match(fn, /id: 'detail-copy-address'.*onClick: \(\) => copyAddress\(locationToCopy\(ev\.location\)\)/);
 
   // R10 L6 (A2 P3): die Aktion ist Folgeaktion der Ort-Zeile, nicht dritte
   // Fusszeilen-Aktion - der Fuss blieb sonst dreireihig. Der Wert bleibt
@@ -257,14 +257,17 @@ test('die Kartensuche räumt den Ortstext über das ECHTE fmtLocation auf (#1110
   const { fmtLocation } = await import('../public/utils/html.ts');
   assert.equal(fmtLocation('Rathaus\\nMarktplatz 1\\, 12345 Musterstadt'), 'Rathaus, Marktplatz 1, 12345 Musterstadt',
     'eine ICS-escapte, mehrzeilige Adresse wird EINE Suchzeile');
+  assert.equal(fmtLocation('Hof #2 & 3\r\nМосква'), 'Hof #2 & 3, Москва',
+    'echte Zeilenumbrueche (Kontaktadresse) ebenso; #, & und fremde Schrift bleiben');
   assert.equal(fmtLocation('\\n'), '', 'nur ein escapter Umbruch: nichts zu suchen, also keine Aktion');
   assert.equal(fmtLocation(' , ; '), '', 'nur Trenner: ebenso');
 
   // Und eventMapUrl benutzt genau diese Funktion, bevor es kodiert.
   const src = await calendarJs();
   const fn = src.slice(src.indexOf('function eventMapUrl'), src.indexOf('function renderEventDetail'));
-  assert.match(fn, /const query = fmtLocation\(location \?\? ''\)\.trim\(\);/);
-  assert.match(fn, /return query \? `https:\/\/www\.openstreetmap\.org\/search\?query=\$\{encodeURIComponent\(query\)\}` : '';/);
+  assert.match(fn, /return mapsLink\(location\)\?\.href \?\? '';/);
+  const maps = await readFile(new URL('../public/utils/maps.ts', import.meta.url), 'utf8');
+  assert.match(maps, /encodeURIComponent\(fmtLocation\(address \?\? ''\)\.trim\(\)\)/);
 });
 
 test('die Weiterleitung für Haushaltshilfe-Besuche greift vor der Detailansicht', async () => {
@@ -286,7 +289,7 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Einstieg soll diesen Test rot machen, damit jemand entscheidet, wohin er
   // führt. Beim Verlauf (#791) hat er genau das getan.
   //
-  // Liste + Detail (2026-09-26): Listenzeile, Stift und Deep-Link laufen unter
+  // Liste + Detail (2026-09-26): Listenzeile und Deep-Link laufen unter
   // der Schwelle ueber EINEN Weg (`openTaskSheet`, zugleich `openNarrow` des
   // Bausteins); ab der Schwelle zeichnet `renderTaskPane` dieselbe Ansicht in
   // die Detailspalte - mit `{ pane }`, also nicht als Sheet.
@@ -295,17 +298,18 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Aufruf mehr, er geht durch denselben Baustein (`openHistoryEntry` ->
   // `taskMd.open`, darunter `openTaskSheet`) - daher einer weniger.
   const detailCalls = [...src.matchAll(/^\s+(?:taskHooks\.)?openTaskView!?\(task, reminder, container\);$/gm)];
-  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Stift/Deep-Link/Verlauf)');
+  assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Deep-Link/Verlauf)');
   assert.match(src, /function openHistoryEntry\(id[^,]*, trigger[^,]*, container[^)]*\) \{\n  if \((?:taskState\.)?taskMd\) (?:taskState\.)?taskMd\.open\(id, trigger\);\n  else (?:taskHooks\.)?openTaskSheet!?\(id, container\);/,
     'der Verlauf fuehrt ueber den Baustein bzw. openTaskSheet in dieselbe Ansicht');
   assert.match(src, /openTaskView\(task, reminder, container, \{ pane: body \}\)/,
     'die Detailspalte zeigt dieselbe Leseansicht, nicht eine eigene');
 
-  // Übrig bleibt genau ein openTaskModal-Aufruf: der FAB für neue Aufgaben.
-  // Die Definition darüber trägt Defaults (`= {}`) und zählt nicht mit.
+  // Two calls open the form directly: the FAB for a new task, and "Edit" in the
+  // row menu, which names the form (#3736). The definition carries defaults
+  // (`= {}`) and does not count.
   const modalCalls = [...src.matchAll(/^\s+openTaskModal\(\{.*\}, container\);$/gm)];
-  assert.equal(modalCalls.length, 1, 'nur der Anlege-Pfad öffnet noch direkt das Formular');
-  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'und zwar ohne task');
+  assert.equal(modalCalls.length, 2, 'only creating and "Edit" in the row menu open the form directly');
+  assert.match(src, /openTaskModal\(\{ users: state\.users \}, container\)/, 'creating passes no task');
 });
 
 test('die Wisch-Geste heißt Ansehen, nicht Bearbeiten', async () => {
@@ -803,4 +807,38 @@ test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wi
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');
   assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
   assert.match(quiet.body, /outline:\s*none/);
+});
+
+test('detail-row__actions keeps multiple actions grouped and end-aligned whether they share a line or wrap (#3947)', async () => {
+  const { eachRule } = await import('./css-rules.js');
+  const rules = [...eachRule(await detailCss())].filter((r) => !r.at.length);
+  const bySelector = (/** @type {string} */ target) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === target));
+
+  const group = bySelector('.detail-row__actions');
+  assert.ok(group, '.detail-row__actions rule is missing');
+  assert.match(group.body, /display:\s*flex/);
+  assert.match(group.body, /flex-wrap:\s*wrap/);
+  assert.match(group.body, /justify-content:\s*flex-end/);
+  assert.match(group.body, /margin-inline-start:\s*auto/);
+  assert.match(group.body, /max-width:\s*100%/);
+  assert.match(group.body, /min-width:\s*0/);
+  assert.match(group.body, /flex-shrink:\s*0/);
+  assert.match(group.body, /margin-block-start:\s*calc\(-1 \* var\(--space-1\)\)/);
+  assert.match(group.body, /gap:\s*var\(--space-\w+\)/);
+
+  const groupedButton = bySelector('.detail-row__actions > .detail-row__action');
+  assert.ok(groupedButton, '.detail-row__actions > .detail-row__action reset is missing');
+  assert.match(groupedButton.body, /margin-inline-start:\s*0/);
+  assert.match(groupedButton.body, /margin-block-start:\s*0/);
+
+  assert.equal(bySelector('.detail-row__action + .detail-row__action'), undefined, 'old sibling margin reset should be removed');
+
+  for (const sel of ['.detail-row:has(> .detail-row__action)', '.detail-row:has(> .detail-row__actions)']) {
+    const wrap = bySelector(sel);
+    assert.ok(wrap, `${sel} wrap rule is missing`);
+    assert.match(wrap.body, /flex-wrap:\s*wrap/);
+    const text = bySelector(`${sel} > .detail-row__text`);
+    assert.ok(text, `${sel} > .detail-row__text rule is missing`);
+    assert.match(text.body, /flex:\s*1 1 8rem/);
+  }
 });

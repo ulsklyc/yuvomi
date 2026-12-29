@@ -9,7 +9,9 @@ import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.ts';
@@ -20,7 +22,10 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
-import { reportError } from '../reload.ts';
+import { reportError, restoreOrReload } from '../reload.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
+import { commitRowOfContainer, deleteContainer, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { redrawKeepingInput } from './keep-input.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
@@ -140,7 +145,7 @@ export async function deleteLabReport(report: LabReportRow | null) {
   if (!(await confirmOverModal(t('health.labs.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
   try {
-    await api.delete(`/health/labs/${report.id}`);
+    await deleteContainer('labResults', report.id, `/health/labs/${report.id}`);
     showToast(t('health.labs.deleted'), 'success');
     if (labs.selectedReportId === report.id) labs.selectedReportId = null;
     await healthHooks.reloadLabs!();
@@ -151,10 +156,96 @@ export async function deleteLabReport(report: LabReportRow | null) {
   }
 }
 
+/** The fields of the value form and the column each one shows. */
+const RESULT_FIELDS = {
+  '#res-analyte': 'analyte', '#res-value': 'value_num', '#res-unit': 'unit', '#res-ref-low': 'ref_low', '#res-ref-high': 'ref_high',
+} as const;
+type ResultField = keyof typeof RESULT_FIELDS;
+const RESULT_FIELD_SELECTORS = Object.keys(RESULT_FIELDS) as ResultField[];
+
+/** What a field showed when the form was drawn. */
+const drawnValue = (editing: LabResultRow | null, sel: ResultField) => String(editing?.[RESULT_FIELDS[sel]] ?? '');
+
+/** Did somebody change this field since the form was drawn? */
+const fieldEdited = (host: Element, editing: LabResultRow | null, sel: ResultField) =>
+  (host.querySelector<HTMLInputElement>(sel)?.value ?? '').trim() !== drawnValue(editing, sel).trim();
+
+const fieldTexts = (host: Element) => RESULT_FIELD_SELECTORS.map((sel) => host.querySelector<HTMLInputElement>(sel)?.value.trim() ?? '');
+
+/** What the form says: the report, the row it edits and its fields. */
+const draftText = (host: Element, reportId: number, editing: LabResultRow | null) =>
+  JSON.stringify([reportId, editing?.id ?? null, ...fieldTexts(host)]);
+
+/**
+ * What must not be sent a second time while it is out (#4085). For a new value
+ * that is its analyte: a unit typed after the tap belongs to the same value.
+ */
+const draftKey = (host: Element, reportId: number, editing: LabResultRow | null) =>
+  (editing ? draftText(host, reportId, editing) : JSON.stringify([reportId, null, fieldTexts(host)[0]]));
+
+/** The keys of the saves that are still out. */
+const draftsOut: Set<string> = new Set();
+
+/**
+ * The editor drawn last: a report opened again within the undo window has another
+ * panel. `wentOn`: the answer to an add made this form an edit, not the person.
+ */
+let shownEditor: { panel: HTMLElement; reportId: number; editing: LabResultRow | null; wentOn: boolean } | null = null;
+
+/** The save button of the open form waits while this entry is on its way. */
+function syncSaveButton(host: Element, reportId: number, editing: LabResultRow | null) {
+  const button = host.querySelector<HTMLButtonElement>('[data-action="res-add"], [data-action="res-save"]');
+  if (button) button.disabled = draftsOut.has(draftKey(host, reportId, editing));
+}
+
+function syncShownSaveButton() {
+  const host = shownEditor?.panel.querySelector('#lab-results-editor');
+  if (host) syncSaveButton(host, shownEditor!.reportId, shownEditor!.editing);
+}
+
+/**
+ * Draws the open editor of a report again and keeps what somebody typed in its
+ * form. An untouched field shows the value the row has now, so an older one is
+ * not written back (#4085).
+ */
+function redrawShownEditor(report: LabReportRow) {
+  if (shownEditor?.reportId !== report.id) return;
+  const { panel, editing, wentOn } = shownEditor;
+  const host = panel.querySelector('#lab-results-editor');
+  if (!host) return;
+  // Without its row the form turns into a new entry: then everything in it stays.
+  const rowGone = Boolean(editing) && !report.results?.some((row) => row.id === editing!.id);
+  redrawKeepingInput(host, RESULT_FIELD_SELECTORS,
+    () => renderResultEditor(panel, report, { editId: editing?.id ?? null, wentOn }),
+    (sel) => rowGone || fieldEdited(host, editing, sel as ResultField));
+  host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
+  syncShownSaveButton();
+}
+
+/**
+ * The answer to a save. The form that sent it starts afresh. One that holds
+ * something else by now - another row, the next value, the report opened again -
+ * keeps it (#4085). `addedId`: a new value whose form was changed since the tap
+ * goes on as an edit of the stored row, so the change does not add it again.
+ * With another analyte it is a new value again (wireResultEditor).
+ */
+function showSavedResult(report: LabReportRow, sent: { panel: HTMLElement; key: string; text: string }, addedId?: number) {
+  if (shownEditor?.reportId !== report.id) return;
+  const { panel, reportId, editing } = shownEditor;
+  const host = panel.querySelector('#lab-results-editor');
+  const own = host && panel === sent.panel;
+  if (own && (draftText(host, reportId, editing) === sent.text || draftText(host, reportId, null) === sent.text)) {
+    renderResultEditor(panel, report);
+  } else if (own && addedId != null && !editing && draftKey(host, reportId, editing) === sent.key) {
+    redrawKeepingInput(host, RESULT_FIELD_SELECTORS, () => renderResultEditor(panel, liveLabReport(report), { editId: addedId, wentOn: true }));
+    host.querySelector('#res-value')?.dispatchEvent(new Event('input'));
+  } else redrawShownEditor(liveLabReport(report));
+}
+
 // Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
 // Vorschau) und verdrahtet ihn. Für einen noch nicht gespeicherten Befund nur
 // ein Hinweis (Analyten über die nested-Endpunkte, wie beim Einnahmeplan).
-export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null }: { editId?: number | null } = {}) {
+export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null, wentOn = false }: { editId?: number | null; wentOn?: boolean } = {}) {
   const host = panel.querySelector('#lab-results-editor');
   if (!host) return;
   if (!report || !report.id) {
@@ -162,8 +253,11 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
     return;
   }
 
+  // A closed dialog is already out of the document. Its redraw must not replace
+  // the editor of the form that was opened again.
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
+  if (panel.isConnected !== false) shownEditor = { panel, reportId: report.id, editing, wentOn };
   const list = results.length
     ? html`<ul class="health-results-list">${results.map((r) => resultEditRowMarkup(r, { editing: r.id === editing?.id }))}</ul>`
     : html`<div class="health-results-empty">${t('health.labs.results.none')}</div>`;
@@ -171,7 +265,7 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
   draw(host, html`
     ${list}
     ${resultFormMarkup(editing)}`);
-  wireResultEditor(panel, report, editing);
+  wireResultEditor(panel, report, editing, wentOn);
 }
 
 /**
@@ -243,7 +337,7 @@ export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { edit
     </li>`;
 }
 
-function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: LabResultRow | null = null) {
+function wireResultEditor(panel: HTMLElement, report: LabReportRow, drawnFor: LabResultRow | null = null, wentOn = false) {
   const host = panel.querySelector('#lab-results-editor')!;
   installPopoverMenus(host as HTMLElement);
 
@@ -262,6 +356,23 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
 
   updatePreview();
 
+  const reportId = report.id!;
+  // A form that went on as an edit by itself must not overwrite the stored value
+  // with the next one: another analyte is a new value (#4085).
+  const analyteEl = host.querySelector<HTMLInputElement>('#res-analyte');
+  const editedRow = () => (wentOn && analyteEl?.value.trim() !== drawnFor?.analyte ? null : drawnFor);
+  host.querySelector('.health-results-add')?.addEventListener('input', (e) => {
+    // An input method is still composing: a redraw would cut it off.
+    if (drawnFor && !editedRow() && !(e as InputEvent).isComposing) {
+      const caret = analyteEl?.selectionStart ?? null;
+      redrawKeepingInput(host, RESULT_FIELD_SELECTORS, () => renderResultEditor(panel, report));
+      if (e.target === analyteEl) host.querySelector<HTMLInputElement>('#res-analyte')?.setSelectionRange?.(caret, caret);
+      syncShownSaveButton();
+      return;
+    }
+    syncSaveButton(host, reportId, editedRow());
+  });
+
   host.querySelectorAll<HTMLElement>('[data-result-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       renderResultEditor(panel, report, { editId: Number(btn.dataset.resultEdit) });
@@ -273,6 +384,7 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
 
   host.querySelector('[data-action="res-add"], [data-action="res-save"]')?.addEventListener('click', async (e: Event) => {
     const addBtn = e.currentTarget as HTMLButtonElement;
+    const editing = editedRow();
     const analyte = host.querySelector<HTMLInputElement>('#res-analyte')?.value.trim();
     const valueRaw = valueEl?.value;
     if (!analyte) {
@@ -295,48 +407,159 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
       return;
     }
 
-    const body: { analyte: string; value_num: number | null; unit?: string; ref_low?: number; ref_high?: number } = { analyte, value_num: empty ? null : Number(valueRaw) };
-    const unit = host.querySelector<HTMLInputElement>('#res-unit')?.value.trim();
-    if (unit) body.unit = unit;
-    if (lowEl?.value !== '' && lowEl?.value != null) body.ref_low = Number(lowEl.value);
-    if (highEl?.value !== '' && highEl?.value != null) body.ref_high = Number(highEl.value);
+    const numberOf = (el: HTMLInputElement | null) => (el && el.value !== '' ? Number(el.value) : null);
+    const entered = {
+      analyte,
+      value_num: empty ? null : Number(valueRaw),
+      unit: host.querySelector<HTMLInputElement>('#res-unit')?.value.trim() || null,
+      ref_low: numberOf(lowEl),
+      ref_high: numberOf(highEl),
+    };
 
+    const sent = { panel, key: draftKey(host, reportId, editing), text: draftText(host, reportId, editing) };
+    if (draftsOut.has(sent.key)) return;
+    draftsOut.add(sent.key);
     addBtn.disabled = true;
+    let saved = false;
+    let addedId: number | undefined;
+    beginLabResultSave();
     try {
       if (editing) {
-        // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
-        const res = await api.patch(`/health/results/${editing.id}`, {
-          unit: null, ref_low: null, ref_high: null, ...body,
-        });
-        report.results = (report.results || []).map((r) => (r.id === editing.id ? res.data : r));
+        // Nur was jemand geaendert hat (#4085): ein unberuehrtes Feld kann
+        // einen aelteren Stand zeigen. Geleerte Felder gehen als null mit.
+        const res = await api.patch(`/health/results/${editing.id}`, Object.fromEntries(
+          RESULT_FIELD_SELECTORS.filter((sel) => fieldEdited(host, editing, sel))
+            .map((sel) => [RESULT_FIELDS[sel], entered[RESULT_FIELDS[sel]]]),
+        ));
+        saved = true;
+        putLabResult(report, res.data);
       } else {
-        const res = await api.post(`/health/labs/${report.id}/results`, body);
-        report.results = [...(report.results || []), res.data];
+        const res = await api.post(`/health/labs/${report.id}/results`,
+          Object.fromEntries(Object.entries(entered).filter(([, value]) => value !== null)));
+        saved = true;
+        addedId = res.data.id;
+        putLabResult(report, res.data, { added: true });
       }
-      renderResultEditor(panel, report);
+      draftsOut.delete(sent.key);
+      showSavedResult(report, sent, addedId);
       syncLabsAfterResultChange();
     } catch (err) {
       console.error('[Health] lab result add error:', err);
+      draftsOut.delete(sent.key);
       addBtn.disabled = false;
+      syncShownSaveButton();
       reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
     }
+    await endLabResultSave(saved);
   });
 
   host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
-    btn.addEventListener('click', async () => {
-      const id = Number(btn.dataset.resultDel);
-      btn.disabled = true;
-      try {
-        await api.delete(`/health/results/${id}`);
-        report.results = (report.results || []).filter((r) => r.id !== id);
-        renderResultEditor(panel, report);
-        syncLabsAfterResultChange();
-      } catch (err) {
-        console.error('[Health] lab result delete error:', err);
-        btn.disabled = false;
-        reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
-      }
+    btn.addEventListener('click', () => {
+      deleteLabResultWithUndo(panel, report, Number(btn.dataset.resultDel));
     }));
+}
+
+/** Saves of lab values that are still out, whether two of them were at once, and whether one was kept. */
+const labResultSaves = { out: 0, overlapped: false, saved: false };
+
+function beginLabResultSave() {
+  if (labResultSaves.out) labResultSaves.overlapped = true;
+  labResultSaves.out += 1;
+}
+
+/**
+ * Two saves of one value can reach the server, and be answered, in either order (#3864).
+ * Neither order says here which one it kept, so the last to end loads the list. Holding the
+ * second back instead would lose it when the page closes. The load counts as out itself: a
+ * save made meanwhile may be missing from it and loads once more.
+ */
+async function endLabResultSave(saved: boolean) {
+  labResultSaves.out -= 1;
+  labResultSaves.saved ||= saved;
+  while (!labResultSaves.out) {
+    const load = labResultSaves.overlapped && labResultSaves.saved;
+    labResultSaves.overlapped = false;
+    labResultSaves.saved = false;
+    if (!load) return;
+    labResultSaves.out += 1;
+    try {
+      await reloadAfterSave(() => healthHooks.refreshLabs!());
+      // The form open now can be of another report than the save that ended last.
+      const shown = labs.reports.find((row) => row.id === shownEditor?.reportId);
+      if (shown) redrawShownEditor(shown);
+    } finally {
+      labResultSaves.out -= 1;
+    }
+  }
+}
+
+/** Der Befund, den die Seite gerade haelt - nach einem Nachladen ein anderes Objekt. */
+function liveLabReport(report: LabReportRow) {
+  return labs.reports.find((row) => row.id === report.id) || report;
+}
+
+/**
+ * Ein gespeicherter Laborwert gehoert in den Befund, den die Seite jetzt haelt;
+ * das Formular kann noch den von vor einem Nachladen haben (#3808). Nur ein
+ * neuer kommt dazu: fehlt ein bearbeiteter, wurde er inzwischen geloescht.
+ */
+function putLabResult(report: LabReportRow, saved: LabResultRow, { added = false } = {}) {
+  if (saved.id != null && pendingDeletes.labResults.has(saved.id)) {
+    savedWhileDeleted.set(saved.id, saved);
+    return;
+  }
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  target.results = results.some((row) => row.id === saved.id)
+    ? results.map((row) => (row.id === saved.id ? saved : row))
+    : (added ? [...results, saved] : results);
+  report.results = target.results;
+}
+
+/** Answers for a value that is waiting to be deleted: undo shows what the server holds (#4095). */
+const savedWhileDeleted = new Map<number, LabResultRow>();
+
+function putLabResultBack(report: LabReportRow, removed: LabResultRow, idx: number) {
+  const target = liveLabReport(report);
+  const results = target.results || [];
+  if (removed.id != null && results.some((row) => row.id === removed.id)) return target;
+  const next = results.slice();
+  next.splice(Math.min(idx, next.length), 0, removed);
+  target.results = next;
+  if (target !== report) report.results = next;
+  return target;
+}
+
+/**
+ * Ein gespeicherter Laborwert geht wie die anderen Einzelzeilen des Moduls:
+ * sofort aus dem Bild, der Server erst nach der Undo-Frist (#3698). Die
+ * Ruecknahme gilt, solange das Formular offen ist und nachdem es zu ist.
+ */
+function deleteLabResultWithUndo(panel: HTMLElement, report: LabReportRow, id: number) {
+  const results = report.results || [];
+  const idx = results.findIndex((row) => row.id === id);
+  if (idx === -1) return;
+  const [removed] = results.splice(idx, 1);
+  markPendingDelete('labResults', id);
+  savedWhileDeleted.delete(id);
+  const live = liveLabReport(report);
+  if (live !== report) live.results = (live.results || []).filter((row) => row.id !== id);
+  if (panel.querySelector('#lab-results-editor')) {
+    // What is typed stays, unless it belongs to the row that goes (#4085).
+    if (shownEditor?.panel === panel && shownEditor.editing?.id !== id) redrawShownEditor(live);
+    else renderResultEditor(panel, live);
+  }
+  syncLabsAfterResultChange();
+  scheduleUndoableDelete({
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitRowOfContainer('labResults', id, report.id,
+      `/health/results/${id}`, keepalive),
+    restore: (err: unknown) => restoreOrReload(err, 'health.labs.saveError', healthHooks.reloadLabs, () => {
+      pendingDeletes.labResults.delete(id);
+      redrawShownEditor(putLabResultBack(report, savedWhileDeleted.get(id) ?? removed, idx));
+      syncLabsAfterResultChange();
+    }),
+    message: t('health.labs.results.deleted'),
+  });
 }
 
 // Aktualisiert die komplette Labs-Shell (hinter dem Modal) live nach Analyt-

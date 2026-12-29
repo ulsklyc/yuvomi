@@ -25,7 +25,11 @@
 
 import { intents, unknownStock } from './state.ts';
 
-/** What a write of the batch is: the stepper's absolute PATCH, or a take or undo (a delta). */
+/**
+ * What a write of the batch is: the stepper's absolute PATCH, or a take or undo
+ * (a delta). A `settle` is no write: it puts a list already read in its turn
+ * behind the writes before it (stock.ts, reloadList) and sends nothing.
+ */
 type PantryWriteKind = 'step' | 'take' | 'undo' | 'settle';
 
 /** The write a batch has on its way. */
@@ -48,6 +52,8 @@ interface PantryBatchWrites {
   running: PantryRunningWrite | null;
   /** Writes sent beside the running one (sendAlongside), counted in `pending`. */
   alongside: number;
+  /** Settles waiting for their turn, counted in `pending`. */
+  settles: number;
 }
 
 export type PantryWritePhase = 'known' | 'step-waiting' | 'write-in-flight' | 'stock-unknown';
@@ -84,10 +90,12 @@ const batches = new Map<number, PantryBatchWrites>();
  * @template T
  */
 export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
-  const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null, alongside: 0 };
+  const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null, alongside: 0, settles: 0 };
   batches.set(id, batch);
   batch.pending += 1;
+  if (running.kind === 'settle') batch.settles += 1;
   const run = batch.tail.then(() => {
+    if (running.kind === 'settle') batch.settles -= 1;
     batch.running = running;
     return withTimeout(write);
   });
@@ -115,11 +123,16 @@ export function runningWrite(id: number): PantryRunningWrite | null {
   return batches.get(id)?.running ?? null;
 }
 
-/** How many writes of the batch wait behind the one on its way. */
+/**
+ * How many writes of the batch wait behind the one on its way. A settle does
+ * not count (#3339): it sends nothing, so it neither overwrites a keepalive
+ * resend nor is overwritten by one, and counting it left a step without the
+ * resend when the page went.
+ */
 export function writesBehind(id: number): number {
   const batch = batches.get(id);
   if (!batch) return 0;
-  return batch.pending - batch.alongside - (batch.running ? 1 : 0);
+  return batch.pending - batch.alongside - batch.settles - (batch.running ? 1 : 0);
 }
 
 /**
@@ -257,7 +270,8 @@ export function pageInView(): boolean {
 /** Where the batch stands in the machine (see the head of this file). */
 export function phaseOf(id: number): PantryWritePhase {
   if (unknownStock.has(id)) return 'stock-unknown';
-  if (batches.get(id)?.running) return 'write-in-flight';
+  const running = batches.get(id)?.running;
+  if (running && running.kind !== 'settle') return 'write-in-flight';
   if (intents.has(id)) return 'step-waiting';
   return 'known';
 }

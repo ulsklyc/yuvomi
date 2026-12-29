@@ -44,8 +44,6 @@ const CHANNEL_DELIVERY = 'server/services/channel-delivery.js';
 const HTML_STRING_WRITE = "HTML-STRING-WRITE: no innerHTML/outerHTML assignment; use insertAdjacentHTML or the DOM API, user data through esc().";
 const UTC_DAY_KEY = "UTC-DAY-KEY: toISOString().slice(0, 10) is the UTC day, not the household's; use the helpers in server/utils/timezone.js.";
 const LOG_PLUS_500 = "LOG-PLUS-500: a catch block answers 500 itself; pass the error on to the central error handler.";
-const TX_ASYNC_FN = "TX-ASYNC-FN: db.transaction() and withTx() need a synchronous function; both throw on a returned promise and roll back, and code after the first await runs outside the transaction.";
-const TX_AWAIT_INSIDE = "TX-AWAIT-INSIDE: an await inside a db.transaction() or withTx() body runs after the commit.";
 const TX_MANUAL = "TX-MANUAL: manual BEGIN/COMMIT/ROLLBACK; use withTx() from server/db/tx.ts, which also runs on node:sqlite and nests as a savepoint.";
 const ERROR_TEXT = "ERROR-TEXT: the text of an exception goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
 const ERROR_TEXT_2 = "ERROR-TEXT: inside a catch block the text of a caught value goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
@@ -60,12 +58,6 @@ const UTC_SELECTORS = [
 ];
 const LOG_500_SELECTORS = [
   { selector: "CatchClause CallExpression[callee.property.name='status'][arguments.0.value=500]", message: LOG_PLUS_500 },
-];
-const TX_ASYNC_SELECTORS = [
-  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function[async=true]", message: TX_ASYNC_FN },
-];
-const TX_AWAIT_SELECTORS = [
-  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function:not([async=true]) AwaitExpression", message: TX_AWAIT_INSIDE },
 ];
 const TX_MANUAL_SELECTORS = [
   { selector: "CallExpression[callee.property.name='exec'][arguments.0.value=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i]", message: TX_MANUAL },
@@ -467,6 +459,16 @@ const SSRF_SELECTORS = [
   { selector: "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))", message: SSRF },
 ];
 const SSRF_FILES = ['server/services/document-storage.js', 'server/services/ics-subscription.js', 'server/services/subscription-logo.js', 'server/services/recipe-providers/mealie.js', 'server/services/recipe-providers/tandoor.js', 'server/services/waste-url-source.js', 'server/services/gravatar.js'];
+// REMOTE-FETCH: the DAV client and the document adapters speak to an entered address and follow its
+// server; they fetch only through createRemoteFetch() of server/utils/remote-fetch.js. Reported at
+// every call of the global fetch() and every read of globalThis.fetch. A local name `fetch` that is
+// only passed on stays silent. Blind: a module of that kind outside these files (add it).
+const REMOTE_FETCH = 'REMOTE-FETCH: a server entered in the settings is asked through createRemoteFetch() of server/utils/remote-fetch.js, never through the global fetch().';
+const REMOTE_FETCH_SELECTORS = [
+  { selector: "CallExpression[callee.type='Identifier'][callee.name='fetch']", message: REMOTE_FETCH },
+  { selector: "MemberExpression[object.name=/^(globalThis|global)$/]:matches([property.name='fetch'], [property.value='fetch'])", message: REMOTE_FETCH },
+];
+const REMOTE_FETCH_FILES = ['server/utils/caldav-client.js', 'server/services/dms/**', 'server/services/apple-calendar.js', 'server/services/cardav-sync.js', 'server/services/caldav-sync/**', 'server/services/caldav-todo-outbound/**', 'server/services/caldav-reminders-sync.js'];
 // The schema and its migrations write SQL that is frozen once applied.
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
@@ -506,16 +508,25 @@ const DB_HANDLE = 'DB-SINGLETON: a service reads the module-wide connection with
 const DB_SELECTOR = { selector: "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]", message: DB_HANDLE };
 const DB_HOME = ['server/services/**', 'server/authorize/**'];
 
-// SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
-// imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
-// import is an edge dependency-cruiser, knip and tsc see; the global is not. The router defines
-// the global for third-party modules and is the one exception.
-const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window.';
-const SHELL_HOSTS = "/^(window|globalThis|self)$/";
-const SHELL_NAMES = "/^(yuvomi|oikos)$/";
+// SHELL-GLOBAL (phase 4, B2, decision E2): own code imports the shell from public/shell/ instead of
+// reading window.yuvomi (or its alias oikos). An import is an edge dependency-cruiser, knip and tsc
+// see; the global is not. The router defines the global for third-party modules and is the one
+// exception; no file has a baseline entry since K5 reached 0.
+// Seen: the global object by name, as a member of itself (globalThis.window), behind a cast or `!`,
+// and destructured in a declaration (the key bare, quoted, or a string in brackets). Blind: an alias
+// (`const w = window; w.yuvomi`), destructuring in an assignment or a parameter, a host that is not
+// the bare object (`window ?? {}`), and a name built at run time or written as a template literal.
+const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.ts) instead of window.yuvomi. The global is only for third-party modules.';
+const SHELL_HOSTS = '/^(window|globalThis|self)$/';
+const SHELL_NAMES = '/^(yuvomi|oikos)$/';
+/** The global object at `path` of a node: `window`, `globalThis.window`, and either behind up to two casts or a `!`. */
+const shellHostsAt = (/** @type {string} */ path) => ['', '.expression', '.expression.expression'].flatMap((cast) => [
+  `[${path}${cast}.type='Identifier'][${path}${cast}.name=${SHELL_HOSTS}]`,
+  `[${path}${cast}.type='MemberExpression'][${path}${cast}.object.name=${SHELL_HOSTS}][${path}${cast}.property.name=${SHELL_HOSTS}]`,
+]);
 const SHELL_GLOBAL_SELECTORS = [
-  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
-  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
+  { selector: `MemberExpression:matches(${shellHostsAt('object').join(', ')}):matches([computed=false][property.name=${SHELL_NAMES}], [computed=true][property.value=${SHELL_NAMES}])`, message: SHELL_GLOBAL },
+  { selector: `VariableDeclarator:matches(${shellHostsAt('init').join(', ')}) > ObjectPattern > Property:matches([computed=false][key.name=${SHELL_NAMES}], [key.value=${SHELL_NAMES}])`, message: SHELL_GLOBAL },
 ];
 const SHELL_HOME = 'public/router.ts';
 
@@ -582,8 +593,8 @@ export const RULES = [
   { rule: 'html-string-write', tag: 'HTML-STRING-WRITE', on: null, selectors: HTML_SELECTORS },
   { rule: 'utc-day-key', tag: 'UTC-DAY-KEY', on: null, selectors: UTC_SELECTORS },
   { rule: 'log-plus-500', tag: 'LOG-PLUS-500', on: null, selectors: LOG_500_SELECTORS },
-  { rule: 'tx-async-fn', tag: 'TX-ASYNC-FN', on: null, selectors: TX_ASYNC_SELECTORS },
-  { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: TX_AWAIT_SELECTORS },
+  { rule: 'tx-async-fn', tag: 'TX-ASYNC-FN', on: null, selectors: [], code: true },
+  { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: [], code: true },
   { rule: 'tx-manual', tag: 'TX-MANUAL', on: null, selectors: TX_MANUAL_SELECTORS },
   { rule: 'error-text', tag: 'ERROR-TEXT', on: null, selectors: ERROR_TEXT_SELECTORS },
   { rule: 'driver-gate', tag: 'DRIVER-GATE', on: null, selectors: DRIVER_GATE_SELECTORS },
@@ -620,6 +631,7 @@ export const RULES = [
   { rule: 'note-name-limit', tag: 'NOTE-NAME-LIMIT', on: ['server/services/note-categories.js'], selectors: NOTE_NAME_SELECTORS },
   { rule: 'upload-content', tag: 'UPLOAD-CONTENT', on: ['server/routes/**'], selectors: UPLOAD_CONTENT_SELECTORS },
   { rule: 'ssrf-bound', tag: 'SSRF-BOUND', on: SSRF_FILES, selectors: SSRF_SELECTORS },
+  { rule: 'remote-fetch', tag: 'REMOTE-FETCH', on: REMOTE_FETCH_FILES, selectors: REMOTE_FETCH_SELECTORS },
   { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
@@ -628,9 +640,8 @@ export const RULES = [
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
   // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
   // (#1532, #1551); PEOPLE-LIST and PEOPLE-LIST-ACTIVE every list of people from users (#1207,
-  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836) and
-  // CAL-UPLOAD-FLAG (#899) are hard; GERMAN-TEXT (#1695) is a debt that only sinks (two German
-  // sentences the line reader before it did not see).
+  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836),
+  // CAL-UPLOAD-FLAG (#899) and GERMAN-TEXT (#1695) are hard.
   { rule: 'floating-job', tag: 'FLOATING-JOB', on: SERVER, selectors: [], code: true },
   { rule: 'get-late-write', tag: 'GET-LATE-WRITE', on: SERVER, selectors: [], code: true },
   { rule: 'get-await', tag: 'GET-AWAIT', on: SERVER, selectors: [], code: true },
@@ -640,7 +651,7 @@ export const RULES = [
   { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
   { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
   // Phase 3, P3: the template conventions of docs/frontend-templates.md (lit-html), hard from the
-  // start - the probe is their only user (scripts/oxlint-rules/lit-template.mjs).
+  // start (scripts/oxlint-rules/lit-template.mjs).
   { rule: 'lit-unsafe', tag: 'LIT-UNSAFE', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },

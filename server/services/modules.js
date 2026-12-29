@@ -7,7 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '../logger.js';
-import { getSupportedLocales } from '../utils/i18n.js';
+import { getSupportedLocales, localeFromFileName } from '../utils/i18n.js';
 import { normalizeCapabilities, buildExtensionCatalog, MODULE_ID_RE as ID_RE } from './module-capabilities.js';
 import { setExtensionScopeModules } from '../scopes.js';
 import { setExtensionPermissionCatalog } from '../authorize/index.ts';
@@ -24,7 +24,6 @@ export const SUPPORTED_MANIFEST_VERSION = 1;
 
 const SAFE_RELATIVE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
 const MENU_LABEL_KEY_RE = /^[a-z][a-z0-9._-]{0,79}$/;
-const MODULE_LOCALE_FILE_RE = /^([a-z]{2,3})\.json$/;
 const EXTENSION_DEFAULT_LOCALE = 'en';
 
 /** Sync cache for permissions/scopes — refreshed on each listModules(). */
@@ -264,7 +263,7 @@ async function scanModuleLocales(basePath) {
   try {
     const entries = await fs.readdir(dir);
     return entries
-      .map((file) => file.match(MODULE_LOCALE_FILE_RE)?.[1])
+      .map(localeFromFileName)
       .filter((loc) => loc && supported.has(loc))
       .sort();
   } catch {

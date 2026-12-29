@@ -79,6 +79,19 @@ export function expiryBadge(item: PantryItem): PantryBadge | null {
 }
 
 /**
+ * "Bought today / yesterday / N days ago" (#2883), or null without a date. Exact
+ * days at any age: the number is the point. A day ahead of the household's today
+ * (its zone moved) reads as today.
+ */
+export function boughtText(item: PantryItem): string | null {
+  if (!item.purchased_on) return null;
+  const days = -daysUntil(item.purchased_on, state.todayKey);
+  if (days <= 0) return t('pantry.boughtToday');
+  if (days === 1) return t('pantry.boughtYesterday');
+  return t('pantry.boughtDays', { count: days });
+}
+
+/**
  * "Out of stock" / "Running low" from a product's stock ({ out, low }, see
  * pantryProductStock). Low and out belong to the product (#1448, step 3): the
  * badge stands on the row that stands for the product, never on a batch row

@@ -17,8 +17,8 @@ name: Restore Drill
 # are drilled even then, so one gap does not hide a broken migration.
 #
 # WHEN: once a day on main (09:13 UTC; the first 03:23 schedule never fired),
-# by hand, and from ci.yml for every pull request and every push to main (the
-# job `restore-drill` there). It is not a required check; branch protection
+# by hand, and from ci.yml for every pull request and every CI run of main (the
+# job `restore-drill` there; a waiting run of main gives way to a newer one). It is not a required check; branch protection
 # names only the tests and the typecheck.
 #
 # RIGHTS: read only. GH_TOKEN sits on the two steps that call `gh` (release list,

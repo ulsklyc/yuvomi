@@ -4,14 +4,16 @@
  *        untersuchungen, die der HAUSHALT selbst benennt (D2). Nichts ist
  *        vorbefuellt (docs/SCOPE.md schliesst mitgelieferte Kataloge aus, die
  *        veralten) - diese Seite ist der einzige Weg, einen Typ anzulegen.
- * Abhängigkeiten: /api.js, /i18n.js, /components/modal.js
+ * Abhängigkeiten: /api.js, /i18n.js, /components/modal/index.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
 import { rowActionEl } from '/utils/row-action.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
@@ -70,9 +72,9 @@ function typeRow(type: HealthPreventionType): Markup {
   return html`
         <div class="list-row" data-type-id="${type.id}">
           <div class="list-row__main">
-            <div class="list-row__name settings-prevention-type__name">
+            <div class="settings-prevention-type__name">
               <i data-lucide="${type.icon || 'syringe'}" class="icon-sm" aria-hidden="true"></i>
-              ${type.name}
+              <span class="list-row__name">${type.name}</span>
             </div>
             <div class="list-row__meta">${t(`settings.healthPreventionKind.${type.kind}`)} · ${typeIntervalLabel(type)}</div>
           </div>

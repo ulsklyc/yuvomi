@@ -48,6 +48,7 @@ export interface DetailTask {
   is_recurring?: number | boolean | null;
   recurrence_rule?: string | null;
   recurrence_from_completion?: number | boolean | null;
+  is_routine?: number | boolean | null;
   points?: number | null;
   visibility?: string | null;
   countdown?: number | boolean | null;
@@ -63,6 +64,8 @@ export interface DetailTask {
   rotation_next_user?: number | null;
   subtasks?: TaskStep[];
   documents?: TaskDocument[] | null;
+  /** The reminder list a synced task comes from (#3800). */
+  synced_list?: { id: number; name: string; account_name: string | null } | null;
 }
 
 /** Ein Kommentar aus `GET /tasks/{id}/comments`. */
@@ -103,6 +106,8 @@ export interface TaskDetailContext {
   inPane?: boolean;
   composeSubtask?: boolean;
   showCreator?: boolean;
+  /** Set only on a paired wall tablet: who may tick off there (`GET /displays/people`). */
+  displayPeople?: TaskPerson[] | null;
 }
 
 // Was ein Baustein aus der Umgebung liest: nur das steht in seiner Signatur.
@@ -120,12 +125,6 @@ export type LoadingButton = object;
 
 /** Der Ort der Fusszeile: die Detailspalte oder, ohne sie, das Dokument. */
 export type FooterRoot = Pick<ParentNode, 'querySelector'>;
-
-/** Was eine Kommentarzeile von ihrem Abschnitt braucht. */
-export interface CommentRowOptions {
-  onChanged: OnChanged;
-  ctx: CommentContext;
-}
 
 /** Eine Weiterschaltung des Status, siehe STATUS_ACTIONS. */
 export interface StatusStep {
@@ -153,6 +152,7 @@ export interface TaskDetailOptions {
   pane?: HTMLElement | null;
   onClose?: (() => void) | null;
   onStale?: OnChanged | null;
+  displayPeople?: TaskPerson[] | null;
   composeSubtask?: boolean;
   showCreator?: boolean;
 }

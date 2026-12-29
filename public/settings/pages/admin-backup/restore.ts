@@ -2,12 +2,12 @@
  * Module: Settings > Backup, the card that restores a file (phase 4, R1)
  * Purpose: choosing a backup, the question before it, the key of a foreign one (#1267) and what is
  *          said when it is refused. The rules for the key field stand in /settings/backup-key.ts.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/backup-key.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/backup-key.ts
  */
 import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal, whenModalClosed } from '/components/modal.js';
+import { confirmModal, whenModalClosed } from '/components/modal/index.ts';
 import { showToast } from '/utils/toast-show.ts';
 import {
   backupKeyField,

@@ -14,7 +14,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, deferred, settle } from './budget-harness.js';
+import { withBudget, deferred, settle, entryRow } from './budget-harness.js';
+import { GRUPPE, FormularDaten, absenden, feld, mitAufteilung as imReiter, writes } from './budget-dialog-fixtures.js';
 import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, at, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -431,6 +432,11 @@ test('Aufteilung: EIN Werkzeugmenue mit zwei Ausloesern, je Breite einer sichtba
     assert.equal(css.value(kopf, 'position', { env: SCHMAL }), 'absolute');
 
     const menue = q(page, '#split-group-tools-menu');
+    for (const env of [SPALTEN, KNAPP_BREIT, SCHMAL, KNAPP_SCHMAL]) {
+      for (let el = menue.parentNode; el?.classes; el = el.parentNode) {
+        assert.notEqual(css.value(el, 'display', { env }), 'none', `ein verborgener Vorfahr naehme dem offenen Menue die Flaeche: .${[...el.classes].join('.')}`);
+      }
+    }
     for (const [sichtbar, verborgen] of [[unten, oben], [oben, unten]]) {
       verborgen.getClientRects = () => [];
       delete sichtbar.getClientRects;
@@ -886,4 +892,177 @@ test('R22 D9: der Abo-Dialog ist flach gruppiert: vier betitelte Abschnitte ohne
     assert.equal(css.value(abschnitte[1], 'border-block-start', { env: SPALTEN }), `${token('--space-px')} solid ${token('--color-border-subtle')}`);
     assert.equal(css.value(abschnitte[0], 'border-block-start', { env: SPALTEN }), null);
   });
+});
+
+test('Split-Ausgaben: eine Einnahme aus einer Zahlung steht danach im Budget-Reiter, eine entfernte nicht mehr (#3997)', async () => {
+  const einnahme = entryRow({ id: 77, title: 'Bob zahlt zurueck', amount: 20, category: 'Geschenke & Transfers', date: '2026-10-06', account_id: 1 });
+  const zahlung = { id: 6, payer_id: 2, payer_name: 'Bob', payee_id: 1, payee_name: 'Admin', amount: '20.00', currency: 'EUR', reversed_at: null, can_reverse: true };
+  for (const [weg, sofort] of /** @type {Array<[string, boolean]>} */ ([['anlegen', false], ['anlegen', true], ['entfernen', false]])) {
+    let gebucht = weg === 'entfernen';
+    let salden = 0;
+    const summe = () => ({ income: gebucht ? 20 : 0, expenses: 0, balance: gebucht ? 20 : 0, byCategory: [] });
+    const verlauf = () => [{ id: 1, type: 'payment_registered', entity_type: 'settlement', entity_id: 6, actor_name: 'Admin', created_at: '2026-10-06T08:00:00Z', payload: {},
+      settlement: { ...zahlung, ...(gebucht ? { budget_income: { id: 77, title: einnahme.title, amount: 20, currency: 'EUR', date: einnahme.date, edited: false, can_remove: true } } : { can_add_income: true }) } }];
+    await withBudget({
+      tab: 'split-expenses',
+      globals: { FormData: FormularDaten },
+      answers: {
+        ...GRUPPE,
+        '/budget': () => ({ data: gebucht ? [einnahme] : [] }),
+        '/budget/summary': (/** @type {string} */ path) => ({ data: { month: new URL(path, 'http://x').searchParams.get('month'), ...summe() } }),
+        '/budget/accounts': () => { salden += 1; return { data: { accounts: [], net_worth: gebucht ? 20 : 0 } }; },
+        '/split-expenses/groups/1/activity': () => ({ data: verlauf(), pagination: { limit: 12, has_more: false, next_cursor: null } }),
+        '/split-expenses/groups/1/settlement-income-defaults': { data: { owner_id: 1, owner_name: 'Admin', account_id: null, account_source: 'none', category: 'Geschenke & Transfers', date: '2026-10-06', currency: 'EUR', accounts: [], categories: [{ key: 'Geschenke & Transfers', name: 'Geschenke' }] } },
+      },
+      write: (_method, path) => {
+        gebucht = path.endsWith('/budget-income');
+        return { data: gebucht ? {} : { budget_income_removed: true } };
+      },
+    }, async (page) => {
+      await page.quiet();
+      const vorher = salden;
+      const offen = page.container.querySelector('#budget-split-expenses-panel');
+      let fertig = Promise.resolve();
+      if (weg === 'anlegen') {
+        await (await import(`${seiten}/split-expenses/dialogs/settlement-income.ts`)).openSettlementIncomeModal(/** @type {any} */ (zahlung), { groupId: 1 });
+      } else {
+        fertig = (await import(`${seiten}/split-expenses/group-actions.ts`)).reverseSettlement(6);
+        await settle(20);
+      }
+      const panel = await page.dialog();
+      const form = /** @type {FakeEl} */ (panel.querySelector('form'));
+      if (weg === 'entfernen') /** @type {any} */ (form.querySelector('[name="remove_budget_income"]')).checked = true;
+      form.dispatchEvent(ereignis('submit', { target: form }));
+      if (sofort) {
+        // Schon im Budget-Reiter, bevor die neuen Zahlen da sind: er zieht nach.
+        await page.door.changeTab('budget');
+        await page.quiet();
+      } else {
+        await fertig;
+        await page.quiet();
+        assert.ok(offen && page.container.querySelector('#budget-split-expenses-panel') === offen, `${weg}: der offene Reiter bleibt stehen`);
+        await page.door.changeTab('budget');
+        await settle(20);
+      }
+      assert.ok(salden > vorher, `${weg}: die Kontosalden kommen neu`);
+      assert.equal(page.container.textContent.includes('Bob zahlt zurueck'), weg === 'anlegen', `${weg}: die Liste im Budget-Reiter`);
+      assert.equal(page.state.summary.income, weg === 'anlegen' ? 20 : 0, `${weg}: die Summen`);
+    });
+  }
+});
+
+test('Split-Ausgaben: ueberholt ein neuer Seitenaufbau das Nachladen, steht nie der alte Monat unter dem neuen (#3997)', async () => {
+  const je = (/** @type {string} */ month) => ({ data: [entryRow({ id: 5, title: `Miete ${month}`, date: `${month}-05` })] });
+  /** @type {Map<string, ReturnType<typeof deferred>> | null} */
+  let halt = null;
+  await withBudget({
+    tab: 'budget',
+    answers: {
+      ...GRUPPE,
+      '/budget': (/** @type {string} */ path) => {
+        const month = String(new URL(path, 'http://x').searchParams.get('month'));
+        if (!halt) return je(month);
+        halt.set(month, deferred());
+        return halt.get(month)?.promise;
+      },
+    },
+  }, async (page) => {
+    const jetzt = page.state.month;
+    await page.tap('#budget-prev');
+    await page.quiet();
+    const alt = page.state.month;
+    assert.notEqual(alt, jetzt);
+    await page.door.changeTab('split-expenses');
+    await page.quiet();
+    await page.door.changeTab('budget');
+    await page.quiet();
+    halt = new Map();
+    const { splitState } = await import(`${seiten}/split-expenses/state.ts`);
+    splitState._onBudgetEntriesChange();
+    await settle(20);
+    const neu = page.reenter();
+    await settle(20);
+    assert.deepEqual([...halt.keys()], [alt, jetzt], 'beide Ladungen sind offen');
+    halt.get(alt)?.resolve(je(alt));
+    await settle(40);
+    assert.ok(!text(q(page, '#budget-body')).includes(`Miete ${alt}`), 'die ueberholte Ladung zeichnet nicht');
+    halt.get(jetzt)?.resolve(je(jetzt));
+    await neu;
+    assert.ok(text(q(page, '#budget-body')).includes(`Miete ${jetzt}`));
+  });
+});
+
+/** Ein Esc am Element; sagt, ob es verbraucht ist (dann schliesst das Modal darunter nicht, test:modal-dialog). @param {any} el */
+const esc = (el) => {
+  let used = false;
+  el.dispatchEvent(ereignis('keydown', { key: 'Escape', preventDefault() { used = true; } }));
+  return used;
+};
+
+test('Abo-Dialog: Esc schliesst nur die offene Auswahlliste, eine geschlossene laesst es dem Dialog', async () => {
+  await mitAbos({}, async (page) => {
+    (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(abo());
+    const panel = await page.dialog();
+    const boxen = /** @type {any[]} */ ([...panel.querySelectorAll('.subscriptions-combobox')]);
+    assert.ok(boxen.length >= 2, `Reichweite: ${boxen.length} Auswahllisten`);
+    for (const box of boxen) {
+      const liste = q(box, '.subscriptions-combobox__options');
+      const suche = q(box, 'input:not([type="hidden"])');
+      suche.dispatchEvent(ereignis('keydown', { key: 'ArrowDown' }));
+      assert.equal(liste.hidden, false, 'Vorbedingung: offen');
+      assert.equal(esc(suche), true);
+      assert.equal(liste.hidden, true);
+      assert.equal(esc(suche), false, 'zu: das Esc gehoert dem Dialog');
+      suche.dispatchEvent(ereignis('keydown', { key: 'ArrowDown' }));
+      assert.equal(esc(q(liste, 'button, [role="option"]')), true, 'auch von einer Zeile aus');
+      assert.equal(liste.hidden, true);
+    }
+  });
+});
+
+test('Abo-Dialog: der Logo-Picker verbraucht sein Esc, sperrt das Formular und gibt den Fokus seinem Oeffner zurueck', async () => {
+  await mitAbos({}, async (page) => {
+    (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(abo());
+    const panel = await page.dialog();
+    const { openLogoPickerModal } = await import(`${seiten}/subscriptions/dialogs/logo-picker.ts`);
+    const opener = q(panel, '#subscription-find-logo');
+    /** @type {[string, (picker: any) => void][]} */
+    const wege = [['Esc', (p) => { assert.equal(esc(q(p, '#subscription-logo-search-input')), true, 'sonst schliesst das Formular mit'); }], ['X', (p) => q(p, '#subscription-logo-picker-close').click()]];
+    for (const [weg, zu] of wege) {
+      opener.focus();
+      openLogoPickerModal(panel, 'netflix', () => {});
+      const picker = q(panel, '.subscriptions-logo-picker-modal');
+      assert.equal(picker.getAttribute('aria-modal'), 'true');
+      assert.ok([...panel.children].some((el) => el !== picker && /** @type {any} */ (el).inert), 'das Formular dahinter ist gesperrt');
+      q(picker, '#subscription-logo-search-input').focus();
+      zu(picker);
+      assert.equal(panel.querySelector('.subscriptions-logo-picker-modal'), null, weg);
+      assert.ok(![...panel.children].some((el) => /** @type {any} */ (el).inert), `${weg}: wieder frei`);
+      assert.ok(page.doc.activeElement === opener, `${weg}: der Fokus steht auf dem Oeffner, nicht auf <body>`);
+    }
+  });
+});
+
+test('#4097: a payment and an expense that fail say what the app says for any failure, and nothing on an expired session', async () => {
+  /** @type {Array<[number, string[]]>} */
+  const answers = [[401, []], [500, ['common.errorServer']], [502, ['common.errorServer']], [403, ['common.errorNoPermission']]];
+  for (const [name, form, open] of /** @type {const} */ ([
+    ['Zahlung', '#split-settlement-form', async () => (await import('../public/pages/split-expenses/dialogs/settlement.ts')).openSettlementModal()],
+    ['Ausgabe', '#split-expense-form', async () => (await import('../public/pages/split-expenses/dialogs/expense.ts')).openExpenseModal(null)],
+  ])) {
+    for (const [status, want] of answers) {
+      await withBudget({ ...imReiter(), globals: { FormData: FormularDaten, navigator: { onLine: true, language: 'de' } }, write: () => { throw Object.assign(new Error('x'), { status, data: { error: 'Server sentence.' } }); } }, async (page) => {
+        await open();
+        await settle(20);
+        const panel = await page.dialog();
+        feld(panel, '[name="amount"]', '5');
+        if (name === 'Zahlung') { feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); } else feld(panel, '[name="title"]', 'Pizza');
+        await absenden(form)(page, panel);
+        await settle(40);
+        assert.equal(writes(page).length, 1, `${name}: precondition, it was sent (${JSON.stringify(page.fieldErrors)})`);
+        assert.deepEqual([page.fieldErrors, page.toasts.map((x) => String(x[0]))], [[], want], `${name} ${status}`);
+        assert.equal(/** @type {any} */ (panel.querySelector(`${form} [type="submit"]`) ?? panel.querySelector('[type="submit"]')).disabled, false, `${name} ${status}: it can be sent again`);
+      });
+    }
+  }
 });

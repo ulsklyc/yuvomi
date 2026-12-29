@@ -4,7 +4,7 @@
  */
 
 import { html, nothing } from 'lit-html';
-import { closeModal, openModal } from '/components/modal.js';
+import { closeModal, openModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, fieldDefault, foreign, imageSource } from '/utils/lit-draw.ts';
@@ -56,12 +56,11 @@ function advancedFieldsMarkup(subscription: Subscription | null) {
           <label class="form-label" for="subscription-notes">${t('subscriptions.notesLabel')}</label>
           <textarea class="form-input" id="subscription-notes" rows="3" .defaultValue=${subscription?.notes || ''}></textarea>
         </div>
-        ${foreign(formSwitchRowHtml({
-          label: t('subscriptions.enabledLabel'), checked: subscription?.enabled !== false,
-          hint: t('subscriptions.enabledHint'), hintId: 'subscription-enabled-hint', attrs: { id: 'subscription-enabled' },
-        }))}
       </section>`;
 }
+
+/** Without booking, renewing only moves the date (#3788). */
+const autoRenewHintKey = (booked: boolean) => (booked ? 'subscriptions.autoRenewHint' : 'subscriptions.autoRenewHintUnbooked');
 
 /** The form of the dialog; `advancedOpen` opens "Weitere Angaben" when it holds a value off the defaults. */
 function subscriptionFormMarkup(subscription: Subscription | null, { edit, formCurrency, formCycle, initialLogo, initialName, advancedOpen }: {
@@ -138,11 +137,31 @@ function subscriptionFormMarkup(subscription: Subscription | null, { edit, formC
             ${isCompleted(subscription) ? html`<p class="form-hint" id="subscription-next-date-hint">${t('subscriptions.nextPaymentCompletedHint')}</p>` : nothing}
           </div>
         </div>
-        ${accountFieldHtml(subscription)}
+        ${/* Zwei Entscheidungen (#3788): laeuft es, und wird es gebucht. */ nothing}
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.enabledLabel'), checked: subscription?.enabled !== false,
+          hint: t('subscriptions.enabledHint'), hintId: 'subscription-enabled-hint', attrs: { id: 'subscription-enabled' },
+        }))}
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.bookExpenseLabel'), checked: subscription?.book_expense !== false,
+          hint: t('subscriptions.bookExpenseHint'), hintId: 'subscription-book-expense-hint', attrs: { id: 'subscription-book-expense' },
+        }))}
+        <div id="subscription-booking-fields" ?hidden=${subscription?.book_expense === false}>
+          ${accountFieldHtml(subscription)}
+          ${foreign(formSwitchRowHtml({
+            label: t('subscriptions.historySwitch'), hint: t('subscriptions.historySwitchHint'), hintId: 'subscription-add-history-hint',
+            attrs: { id: 'subscription-add-history' },
+          }))}
+        </div>
       </section>
 
       <section class="subscription-form__section">
         <h3 class="subscription-form__title">${t('subscriptions.renewalDetails')}</h3>
+        ${foreign(formSwitchRowHtml({
+          label: t('subscriptions.autoRenewLabel'), hint: t(autoRenewHintKey(subscription?.book_expense !== false)), hintId: 'subscription-auto-renew-hint',
+          checked: Boolean(subscription?.auto_renew),
+          attrs: { id: 'subscription-auto-renew' },
+        }))}
         ${foreign(toggleRowHtml({
           label: t('subscriptions.reminderEnabledLabel'), control: 'switch',
           checked: subscription?.reminder_enabled !== false,
@@ -207,6 +226,12 @@ function wireSubscriptionForm(panel: HTMLElement, subscription: Subscription | n
   wireCombobox(panel, 'subscription-category');
   wireCombobox(panel, 'subscription-method');
   wireAccountField(panel);
+  // Account and earlier payments belong to the booking (#3788).
+  const bookExpense = panel.querySelector<HTMLInputElement>('#subscription-book-expense')!;
+  bookExpense.addEventListener('change', () => {
+    panel.querySelector<HTMLElement>('#subscription-booking-fields')!.hidden = !bookExpense.checked;
+    panel.querySelector<HTMLElement>('#subscription-auto-renew-hint')!.textContent = t(autoRenewHintKey(bookExpense.checked));
+  });
   const visibility = panel.querySelector<HTMLSelectElement>('#subscription-visibility');
   visibility?.addEventListener('change', () => {
     panel.querySelector<HTMLElement>('#subscription-visibility-hint')!.textContent = t(`subscriptions.visibilityHint_${visibility!.value}`);
@@ -281,7 +306,6 @@ export function openSubscriptionModal(subscription: Subscription | null = null) 
     || !!subscription!.payment_method_id
     || (!!subscription!.brand_color && subscription!.brand_color !== SUBSCRIPTION_COLOR_DEFAULT)
     || !!subscription!.notes
-    || subscription!.enabled === false
     || (state.meta.budget_mode === 'personal' && subscription!.visibility === 'private')
   );
 

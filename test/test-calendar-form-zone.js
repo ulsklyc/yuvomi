@@ -133,6 +133,7 @@ class FakeEl {
       for (const fn of [...(node.listeners[type] ?? [])]) fn(event);
     }
   }
+  dispatchEvent(/** @type {any} */ event) { this.dispatch(event.type); return true; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return this.attrs[name] ?? null; }
   insertAdjacentHTML() {}
@@ -153,7 +154,7 @@ function formValues(event, create = null) {
   return values;
 }
 
-function openDialog(event, create = null) {
+function openDialog(event, create = null, addFields = (/** @type {any} */ _field) => {}) {
   const values = formValues(event, create);
   const panel = new FakeEl('div');
   const field = (id, value = '', tag = 'input') => {
@@ -178,6 +179,7 @@ function openDialog(event, create = null) {
   const fields = field('modal-reminder-fields', '', 'div');
   fields.append(new FakeEl('div', { id: 'modal-reminder-rows' }));
   fields.append(new FakeEl('button', { id: 'modal-reminder-add' }));
+  addFields(field);
   calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: create ? 'create' : 'edit', event, reminder: [] });
   return panel;
 }
@@ -392,7 +394,7 @@ for (const browserZone of BROWSER_ZONES) {
 // #1997: kommt die Antwort auf "Speichern" erst, nachdem der Nutzer den Dialog
 // geschlossen und einen anderen geoeffnet hat, darf das force-Schliessen nur
 // den eigenen treffen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (test-modal-dead-time.js);
+// closeModal({ context }) in components/modal/ (test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: saveEvent reicht den Kontext von VOR der Anfrage
 // hinein - beim Anlegen wie beim Aendern, gefahren gegen die echte Route.
 test('#1997: Termin speichern - eine spaete Antwort schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
@@ -480,4 +482,308 @@ test('ein Termin ohne Titel, der vor seinem Beginn endet, nennt beide Fehler auf
     delete g.__apiStub; delete g.__rruleValues; delete g.__reportFieldError;
   }
   assert.deepEqual(marks, ['modal-title', 'modal-end-date']);
+});
+
+// --------------------------------------------------------------------------
+// Aus iCloud entfernen: vom Haken bis in die Zeile
+// --------------------------------------------------------------------------
+
+test('der Haken "Aus iCloud entfernen" erreicht die Route, und nur solange er zu sehen ist', async () => {
+  const apple = await import('../server/services/apple-calendar.js');
+  // Eine Adresse, an der niemand antwortet: der Termin wartet und bleibt so lange verbunden.
+  apple.saveCredentials(db, 'http://127.0.0.1:1/', 'u', 'p');
+  const before = calendar.localCalendarState.localCalendars;
+  calendar.localCalendarState.localCalendars = /** @type {any} */ ([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }]);
+  try {
+    for (const [visibility, checked, leaves] of /** @type {[string, boolean, boolean][]} */ ([['private', true, true], ['private', false, false], ['all', true, false]])) {
+      const id = insertEvent({ title: 'Arzt', start: '2035-10-14T14:00:00Z', end: '2035-10-14T15:00:00Z', source: 'apple' });
+      db.prepare("UPDATE calendar_events SET external_calendar_id = ?, external_object_url = ? WHERE id = ?").run(`arzt-${id}@test`, `http://127.0.0.1:1/cal/arzt-${id}.ics`, id);
+      const panel = openDialog(asEvent(row(id)), null, (field) => {
+        field('modal-visibility', 'all', 'select');
+        field('event-icloud-remove', '', 'div').hidden = true;
+        field('modal-icloud-remove').type = 'checkbox';
+      });
+      userSets(panel.querySelector('#modal-visibility'), 'private');
+      assert.equal(panel.querySelector('#event-icloud-remove').hidden, false, 'er erscheint mit der Sichtbarkeit');
+      panel.querySelector('#modal-icloud-remove').checked = checked;
+      userSets(panel.querySelector('#modal-visibility'), visibility);
+      assert.equal(panel.querySelector('#event-icloud-remove').hidden, visibility === 'all');
+      const requests = await save(panel, asEvent(row(id)));
+      assert.equal('remove_from_icloud' in requests.find((r) => r.method === 'put').body, leaves);
+      assert.deepEqual([row(id).external_source, row(id).visibility], ['apple', visibility]);
+      const waits = db.prepare('SELECT COUNT(*) AS c FROM calendar_pending_deletions WHERE event_external_id = ?').get(`arzt-${id}@test`).c;
+      assert.equal(waits, leaves ? 1 : 0);
+    }
+  } finally {
+    calendar.localCalendarState.localCalendars = before;
+    apple.clearCredentials(db);
+  }
+});
+
+test('mit dem Haken geht nur ein Ziel mit, das jemand in diesem Dialog gewaehlt hat', async () => {
+  const apple = await import('../server/services/apple-calendar.js');
+  apple.saveCredentials(db, 'http://127.0.0.1:1/', 'u', 'p');
+  const before = calendar.localCalendarState.localCalendars;
+  calendar.localCalendarState.localCalendars = /** @type {any} */ ([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }]);
+  const old = { target_google_calendar_id: 'old@example.org' };
+  try {
+    for (const [checked, chosen, sent] of /** @type {[boolean, string, string | null | undefined][]} */ ([
+      [true, 'google:old@example.org', undefined],
+      [true, 'google:new@example.org', 'new@example.org'],
+      [true, '', null],
+      [false, 'google:old@example.org', 'old@example.org'],
+    ])) {
+      const id = insertEvent({ title: 'Arzt', start: '2035-10-14T14:00:00Z', end: '2035-10-14T15:00:00Z', source: 'apple' });
+      db.prepare('UPDATE calendar_events SET external_calendar_id = ?, external_object_url = ?, target_google_calendar_id = ? WHERE id = ?')
+        .run(`arzt-${id}@test`, `http://127.0.0.1:1/cal/arzt-${id}.ics`, old.target_google_calendar_id, id);
+      const event = asEvent(row(id));
+      const panel = openDialog(event, null, (field) => {
+        field('modal-visibility', 'all', 'select');
+        field('event-icloud-remove', '', 'div').hidden = true;
+        field('modal-icloud-remove').type = 'checkbox';
+      });
+      panel.append(new FakeEl('select', /** @type {any} */ ({ id: 'event-sync-target' }))).value = chosen;
+      userSets(panel.querySelector('#modal-visibility'), 'private');
+      panel.querySelector('#modal-icloud-remove').checked = checked;
+      const body = (await save(panel, event)).find((r) => r.method === 'put').body;
+      assert.equal(body.target_google_calendar_id, sent, `${checked} ${chosen}`);
+    }
+  } finally {
+    calendar.localCalendarState.localCalendars = before;
+    apple.clearCredentials(db);
+  }
+});
+
+test('nach einer Absage von iCloud sagt das Speichern ohne Haken ausdruecklich nein, sonst nichts', async () => {
+  const apple = await import('../server/services/apple-calendar.js');
+  apple.saveCredentials(db, 'http://127.0.0.1:1/', 'u', 'p');
+  const before = calendar.localCalendarState.localCalendars;
+  calendar.localCalendarState.localCalendars = /** @type {any} */ ([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }]);
+  try {
+    for (const [refused, visibility, checked, sent] of /** @type {[boolean, string, boolean, boolean | undefined][]} */ ([
+      [true, 'private', false, false],
+      [true, 'private', true, true],
+      [true, 'all', false, undefined],
+      [false, 'private', false, undefined],
+    ])) {
+      const id = insertEvent({ title: 'Arzt', start: '2035-10-14T14:00:00Z', end: '2035-10-14T15:00:00Z', source: 'apple' });
+      db.prepare("UPDATE calendar_events SET external_calendar_id = ?, external_object_url = ?, visibility = 'private' WHERE id = ?")
+        .run(`arzt-${id}@test`, `http://127.0.0.1:1/cal/arzt-${id}.ics`, id);
+      const event = /** @type {any} */ ({ ...asEvent(row(id)), ...(refused ? { icloud_removal_refused: true } : {}) });
+      const panel = openDialog(event, null, (field) => {
+        field('modal-visibility', 'private', 'select');
+        field('event-icloud-remove', '', 'div');
+        field('modal-icloud-remove').type = 'checkbox';
+      });
+      userSets(panel.querySelector('#modal-title'), 'Arzt neu', 'input');
+      panel.querySelector('#modal-icloud-remove').checked = checked;
+      userSets(panel.querySelector('#modal-visibility'), visibility);
+      const { body } = (await save(panel, event)).find((r) => r.method === 'put');
+      assert.equal(body.remove_from_icloud, sent, `${refused} ${visibility} ${checked}`);
+    }
+  } finally {
+    calendar.localCalendarState.localCalendars = before;
+    apple.clearCredentials(db);
+  }
+});
+
+for (const mode of /** @type {const} */ (['create', 'edit'])) {
+  for (const allDay of [false, true]) {
+    test(`an empty start is marked at the field the form shows and nothing is sent (#3714): ${mode}, ${allDay ? 'all-day' : 'timed'}`, async () => {
+      const event = mode === 'edit' ? asEvent(row(insertEvent(allDay
+        ? { title: 'Trip', start: '2026-10-14', end: '2026-10-15', allDay: true, source: 'local' }
+        : { title: 'Dentist', start: '2026-10-14T09:00', end: '2026-10-14T10:00', source: 'local' }))) : null;
+      const panel = openDialog(event, event ? null : /** @type {any} */ ({ date: '2026-10-14', time: '09:00' }));
+      panel.querySelector('#modal-title').value = 'Dentist';
+      panel.querySelector('#modal-allday').checked = allDay;
+      const shown = allDay ? 'modal-allday-start' : 'modal-start-date';
+      const hidden = allDay ? 'modal-start-date' : 'modal-allday-start';
+      panel.querySelector(`#${shown}`).value = '';
+      assert.ok(panel.querySelector(`#${hidden}`).value, 'the field of the other form still holds a date');
+      /** @type {string[]} */
+      const marks = [];
+      /** @type {string[]} */
+      const sent = [];
+      const g = /** @type {any} */ (globalThis);
+      g.__apiStub = Object.fromEntries(['get', 'post', 'put', 'patch', 'delete'].map((m) => [m, async (/** @type {string} */ path) => {
+        sent.push(`${m} ${path}`);
+        return { data: null };
+      }]));
+      g.__rruleValues = { recurrence_rule: null, valid_until: true };
+      g.__reportFieldError = (/** @type {FakeEl} */ input) => marks.push(String(input.id));
+      try {
+        await calendar.saveEvent(/** @type {any} */ (panel), mode, event, [], null);
+      } finally {
+        delete g.__apiStub; delete g.__rruleValues; delete g.__reportFieldError;
+      }
+      assert.deepEqual(marks, [shown], 'one message, at the empty field');
+      assert.deepEqual(sent, [], 'nothing went to the server');
+    });
+  }
+}
+
+/** The dates and times of the form, as the person reads them. */
+const shownDates = (/** @type {FakeEl} */ panel) => {
+  const ids = panel.querySelector('#modal-allday').checked
+    ? ['modal-allday-start', 'modal-allday-end']
+    : ['modal-start-date', 'modal-start-time', 'modal-end-date', 'modal-end-time'];
+  return ids.map((id) => panel.querySelector(`#${id}`).value);
+};
+const flipAllDay = (/** @type {FakeEl} */ panel, /** @type {boolean} */ on) => {
+  panel.querySelector('#modal-allday').checked = on;
+  panel.querySelector('#modal-allday').dispatch('change');
+};
+const CREATE = /** @type {any} */ ({ date: '2026-10-14', time: '09:00' });
+const shownDay = (/** @type {string} */ key) => {
+  const panel = openDialog(null, /** @type {any} */ ({ date: key, time: '09:00' }));
+  return panel.querySelector('#modal-start-date').value;
+};
+
+test('switching all-day keeps the date that was visible, in both directions (#3829)', () => {
+  const panel = openDialog(null, CREATE);
+  const [d14, d16, d20] = ['2026-10-14', '2026-10-16', '2026-10-20'].map(shownDay);
+  flipAllDay(panel, true);
+  assert.deepEqual(shownDates(panel), [d14, d14]);
+  userSets(panel.querySelector('#modal-allday-start'), d16);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d16, '09:00', d16, '10:00']);
+  userSets(panel.querySelector('#modal-start-date'), d20);
+  flipAllDay(panel, true);
+  assert.deepEqual(shownDates(panel), [d20, d20]);
+});
+
+test('several days stay several days when a time follows (#3829)', () => {
+  const panel = openDialog(null, CREATE);
+  const [d14, d16] = ['2026-10-14', '2026-10-16'].map(shownDay);
+  flipAllDay(panel, true);
+  userSets(panel.querySelector('#modal-allday-end'), d16);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d14, '09:00', d16, '10:00']);
+  userSets(panel.querySelector('#modal-start-time'), '16:00');
+  assert.deepEqual(shownDates(panel), [d14, '16:00', d16, '17:00'], 'the end keeps its distance');
+});
+
+test('one day made timed never ends before it begins (#3829)', () => {
+  const panel = openDialog(null, /** @type {any} */ ({ date: '2026-10-14', time: '23:30' }));
+  const [d14, d15] = ['2026-10-14', '2026-10-15'].map(shownDay);
+  flipAllDay(panel, true);
+  userSets(panel.querySelector('#modal-allday-end'), d14);
+  flipAllDay(panel, false);
+  assert.deepEqual(shownDates(panel), [d14, '23:30', d15, '00:30']);
+});
+
+test('a suggested time without a date keeps the day of the all-day event (#3829)', async () => {
+  const before = globalThis.document;
+  globalThis.document = /** @type {any} */ ({ ...before, createElement: (/** @type {string} */ tag) => new FakeEl(tag) });
+  /** @type {any} */ (globalThis).__locale = 'en';
+  try {
+    /** @type {any} */
+    let proposal;
+    const panel = openDialog(null, CREATE, (/** @type {any} */ field) => {
+      proposal = Object.assign(field('modal-quick-add-proposal', '', 'div'), {
+        replaceChildren(/** @type {any[]} */ ...nodes) { proposal.children = nodes; },
+      });
+    });
+    panel.querySelector('#modal-save').focus = () => {};
+    const d16 = shownDay('2026-10-16');
+    flipAllDay(panel, true);
+    userSets(panel.querySelector('#modal-allday-start'), d16);
+    userSets(panel.querySelector('#modal-title'), 'Conference at 4', 'input');
+    proposal.children[1].dispatch('click');
+    assert.equal(panel.querySelector('#modal-allday').checked, false, 'reach: "Apply" made it a timed event');
+    assert.deepEqual(shownDates(panel), [d16, '16:00', d16, '17:00']);
+  } finally {
+    globalThis.document = before;
+    delete /** @type {any} */ (globalThis).__locale;
+  }
+});
+
+/* ── The first load follows the household's week start (#3870) ─────────── */
+
+const { stage, frozenDate, installGlobals } = await import('./overview-harness/stage.js');
+const { scopedLucide } = await import('./schedule-harness.js');
+
+/**
+ * The real render() of the page in the week view, on the household's Wednesday.
+ * @param {string | undefined} weekStart
+ * @param {(asked: number) => unknown} [events]  the answer to the n-th request for events
+ */
+async function firstVisit(weekStart, events = () => ({ data: [] })) {
+  const page = await import('../public/pages/calendar/index.ts');
+  const lucide = scopedLucide();
+  /** @type {string[]} */
+  const toasts = [];
+  const s = stage({
+    width: 1280,
+    globals: { Date: frozenDate('2026-12-23T12:00:00'), lucide },
+    yuvomi: { showToast: (/** @type {string} */ text) => { toasts.push(text); } },
+  });
+  /** @type {any} */ (s.window).lucide = lucide;
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {boolean[]} */
+  const inert = [];
+  const undo = installGlobals({
+    __apiStub: {
+      get: async (/** @type {string} */ path) => {
+        if (path.startsWith('/calendar?')) {
+          asked.push(path);
+          inert.push(Boolean(/** @type {any} */ (s.doc.querySelector('#cal-toolbar'))?.inert));
+          return events(asked.length);
+        }
+        if (path === '/preferences') return { data: weekStart ? { week_start: weekStart } : {} };
+        if (path.startsWith('/schedule')) return { data: { entries: [], warnings: [] } };
+        return { data: [] };
+      },
+    },
+  });
+  const before = { ...calendar.state };
+  try {
+    s.window.localStorage.setItem('yuvomi-calendar-view', 'week');
+    s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"><div></div></main>');
+    const container = /** @type {any} */ (s.doc.querySelector('#main-content > div'));
+    calendar.state.weekStart = 1;
+    await page.render(container, { user: /** @type {any} */ ({ id: 1, role: 'admin' }) });
+    return {
+      asked, toasts, inert: [...inert, Boolean(/** @type {any} */ (s.doc.querySelector('#cal-toolbar'))?.inert)],
+      loaded: [calendar.state.rangeFrom, calendar.state.rangeTo],
+      days: [...container.querySelectorAll('.week-view__col')].map((/** @type {any} */ el) => el.dataset.date),
+      titles: [...container.querySelectorAll('.week-view__col .week-event')].map((/** @type {any} */ el) => [el.closest('.week-view__col').dataset.date, el.textContent.includes('Brunch')]),
+      errors: container.querySelectorAll('#cal-body .empty-state--error, #cal-body [role="alert"]').length,
+      failed: Boolean(calendar.state.loadError),
+    };
+  } finally {
+    Object.assign(calendar.state, before);
+    undo();
+    s.restore();
+  }
+}
+
+/** An event on the first day of the week that starts on Saturday or Sunday. @param {string} day */
+const brunch = (day) => ({ data: [{ id: 1, title: 'Brunch', start_datetime: `${day}T10:00`, end_datetime: `${day}T11:00`, all_day: 0, assigned_users: [] }] });
+
+for (const [weekStart, from, to] of [['sunday', '2026-12-20', '2026-12-26'], ['saturday', '2026-12-19', '2026-12-25']]) {
+  test(`the first load holds every day of a week that starts on ${weekStart} (#3870)`, async () => {
+    const seen = await firstVisit(weekStart, (n) => (n === 1 ? { data: [] } : brunch(from)));
+    assert.deepEqual([seen.days[0], seen.days.at(-1), seen.days.length], [from, to, 7]);
+    assert.deepEqual(seen.loaded, [from, to], 'what is loaded is what is shown');
+    assert.deepEqual(seen.titles, [[from, true]]);
+    assert.deepEqual([seen.asked.length, seen.failed, seen.errors], [2, false, 0]);
+    assert.deepEqual(seen.inert, [true, true, false], 'the header waits for the second answer too');
+  });
+}
+
+test('a week that starts on Monday asks once, also when the preferences say nothing (#3870)', async () => {
+  for (const weekStart of [undefined, 'monday']) {
+    const seen = await firstVisit(weekStart);
+    assert.deepEqual([seen.asked.length, seen.loaded, seen.days[0]], [1, ['2026-12-21', '2026-12-27'], '2026-12-21']);
+  }
+});
+
+test('one failed request of the first load: the second decides, and an error is said once (#3870)', async () => {
+  const fail = () => { throw new Error('down'); };
+  const second = await firstVisit('sunday', (n) => (n === 1 ? brunch('2026-12-22') : fail()));
+  assert.deepEqual([second.failed, second.errors, second.days, second.toasts], [true, 1, [], []], 'the error card instead of an empty week');
+  const first = await firstVisit('sunday', (n) => (n === 1 ? fail() : brunch('2026-12-20')));
+  assert.deepEqual([first.failed, first.errors, first.titles, first.toasts], [false, 0, [['2026-12-20', true]], []]);
 });

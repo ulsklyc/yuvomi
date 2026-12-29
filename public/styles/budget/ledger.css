@@ -3,9 +3,6 @@
 /* --------------------------------------------------------
  * Transaktions-Liste
  * -------------------------------------------------------- */
-/* Die Haarlinie zwischen Kategoriebalken und Transaktionsliste ist mit der
- * Zeilenlisten-Regel entfallen: beide Sektionen tragen jetzt ihre eigene Karte,
- * die Trennung liegt in den Rändern statt in einer zusätzlichen Linie. */
 /* Die Sektion waechst mit ihrem Inhalt - sie ist kein Scrollfenster mehr (siehe
  * `.budget-tab-panel--budget`). Das Lesemass steht an der SEKTION, nicht an
  * `.budget-list`: so fluchten Ueberschrift und Liste an derselben Kante. */
@@ -13,10 +10,6 @@
   max-width: var(--page-measure, var(--layout-reading));
 }
 
-/* Der 3px-Akzentstreifen zwischen Kategoriebalken und Transaktionsliste ist mit
- * dem HIG-Rollout entfallen (DESIGN.md: kein Akzentstreifen). Die Trennung
- * trägt die Haarlinie von .budget-list-section darüber - sie stand ohnehin
- * schon da und wurde vom Streifen nur verdeckt. */
 .budget-list-header {
   display: flex;
   align-items: center;

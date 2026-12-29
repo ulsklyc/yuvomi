@@ -1,12 +1,12 @@
-<!-- version: 2.102.0 -->
-This update makes signing in safer, so installing it soon is worthwhile. A session that was ended stays ended, open password reset links stop working as soon as the password or the email address changes, and removing a single sign-on link signs the account out everywhere else.
+<!-- version: 2.103.0 -->
+This update protects synced calendars, so installing it soon is worthwhile. Until now, deleting a single changed event of a repeating series could delete the whole series in iCloud or on your calendar server. Yuvomi now offers to delete the whole series and asks first. Days you deleted from a series also stay deleted when the series is uploaded.
 
-A few things behave differently afterwards. After a password reset, calendar feeds get a new address: copy it from the settings and subscribe again. Member lists show phone and email only to people with access to contacts. If you use single sign-on and once changed the address of your provider, the log names the accounts that still carry the old one; the release notes say what to do.
+If you use the Apple Calendar connection, one thing behaves differently: only events that everyone in the family can see are uploaded to iCloud. Private events and events for selected people stay in Yuvomi. Events that are already in iCloud stay there, and the event form offers to remove them.
 
-New in this version: the budget month can start on payday, booked entries can be grouped by day, a medication can carry an end date, each child can choose the reward they are saving for, and an imported birthday follows the date on its contact. Admins can reset the overview and menu layout of a member.
+Connections to your calendar, contact and document servers are checked more strictly. Servers in your home network keep working as before. If a connection stops working after the update, enter the address of the server in your home network directly.
 
-On a shared device, personal choices no longer carry over to the next person who signs in. Calendar reminders ring again when an event is moved to a later time, Google Calendar no longer skips an event that failed to save once, and pantry amounts no longer overwrite a newer one.
+Signing in with a passkey no longer asks for the second code, as long as the passkey was added after two-factor sign-in was turned on.
 
-The database is updated automatically on the first start. Before you update, create a backup in Settings under Household, Backup and restore.
+There is nothing to prepare for this update, and the database keeps its structure.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.102.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.103.0

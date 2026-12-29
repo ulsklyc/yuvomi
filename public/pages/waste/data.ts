@@ -5,7 +5,8 @@
 
 import { api } from '/api.js';
 import { todayKey, addLocalDays } from '/shared/date.ts';
-import { closeModal, refocusAfterRender } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { UPCOMING_WINDOW_DAYS } from './constants.ts';

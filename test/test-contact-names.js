@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 
 import {
-  composeDisplayName, normalizeNameParts, splitDisplayName, contactSortKey,
+  composeDisplayName, normalizeNameParts, splitDisplayName, contactSortKey, shownContactName,
 } from '../public/shared/contact-name.ts';
 
 let passed = 0, failed = 0;
@@ -34,6 +34,9 @@ process.env.SESSION_SECRET = 'contact-names-test-secret-32bytes-long';
 
 const db = await import('../server/db.js');
 const { syncFamilyMemberArtifacts } = await import('../server/auth.js');
+const { default: birthdaysRouter } = await import('../server/routes/birthdays.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
+const { runSearch } = await import('../server/services/search.js');
 db.init();
 const database = db.get();
 
@@ -42,6 +45,7 @@ const database = db.get();
 const app = await createContactsMealsApp({
   mount: ['contacts'],
   auth: (req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); },
+  after: [['/api/v1/birthdays', birthdaysRouter], ['/api/v1/split-expenses', splitRouter]],
 });
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
@@ -265,6 +269,79 @@ try {
     // Mitgeschickt würde sie zu Recht abgelehnt - deshalb lässt der Dialog sie weg.
     const rejected = await jsend(`${base}/${id}`, 'PUT', { category: 'legacy-import' });
     eq(rejected.status, 400);
+  });
+
+  // ------------------------------------------------------------------
+  // Family name first (#3791): a household choice, applied only when shown
+  // ------------------------------------------------------------------
+  const setOrder = (/** @type {string} */ value) => database.prepare(
+    "INSERT INTO sync_config (key, value) VALUES ('contact_name_order', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).run(value);
+  const api = base.replace(/\/contacts$/, '');
+
+  await asyncTest('shownContactName: turns the parts around, and only a name built from them (#3791)', () => {
+    const row = { name: 'Taro Ken Yamada', first_name: 'Taro', middle_name: 'Ken', last_name: 'Yamada' };
+    eq(shownContactName(row, 'family_first'), 'Yamada Taro Ken');
+    eq(shownContactName(row, 'given_first'), 'Taro Ken Yamada');
+    eq(shownContactName({ name: 'Old Entry' }, 'family_first'), 'Old Entry', 'no parts');
+    eq(shownContactName({ ...row, name: 'Uncle Taro' }, 'family_first'), 'Uncle Taro', 'a name of its own');
+    eq(shownContactName({ name: 'Yamada', last_name: 'Yamada' }, 'family_first'), 'Yamada', 'one part');
+    eq(shownContactName({ ...row, family_user_id: 3 }, 'family_first'), 'Taro Ken Yamada', 'a household member');
+  });
+
+  await asyncTest('Family name first: every answer that shows a contact follows it, nothing stored changes (#3791)', async () => {
+    database.prepare("INSERT OR IGNORE INTO users (id, username, display_name, password_hash, avatar_color, role) VALUES (1, 'order-admin', 'Admin', 'x', '#007AFF', 'admin')").run();
+    const created = (await jsend(base, 'POST', { firstName: 'Orderly', lastName: 'Aardvark', category: 'misc', birthday: '1990-05-04' })).body.data;
+    const plain = (await jsend(base, 'POST', { firstName: 'Zoe', lastName: 'Aaron', category: 'misc' })).body.data;
+    const group = database.prepare("INSERT INTO expense_groups (name, type, created_by) VALUES ('Order', 'general', 1)").run().lastInsertRowid;
+    database.prepare("INSERT INTO expense_group_members (group_id, user_id, role) VALUES (?, 1, 'owner')").run(group);
+    const birthday = database.prepare("INSERT INTO birthdays (name, birth_date, contact_id, created_by) VALUES ('Zoe Aaron', '1991-02-03', ?, 1)").run(plain.id).lastInsertRowid;
+    const stored = () => JSON.stringify(database.prepare('SELECT * FROM contacts ORDER BY id').all());
+    const before = stored();
+
+    const shown = async () => {
+      const list = (await jget(base)).body.data;
+      const candidates = (await jget(`${api}/birthdays/import/candidates`)).body.data;
+      const members = (await jget(`${api}/split-expenses/groups/${group}/member-candidates`)).body.data.filter((/** @type {any} */ c) => c.source === 'contact');
+      return {
+        list: list.find((/** @type {any} */ c) => c.id === created.id).display_name,
+        detail: (await jget(`${base}/${created.id}`)).body.data.display_name,
+        name: list.find((/** @type {any} */ c) => c.id === created.id).name,
+        search: runSearch(database, 'Aardvark', 1).contacts.map((/** @type {any} */ c) => c.title).join(),
+        withDate: candidates.withBirthday.find((/** @type {any} */ c) => c.id === created.id).name,
+        withoutDate: candidates.withoutBirthday.find((/** @type {any} */ c) => c.id === plain.id).name,
+        linked: (await jget(`${api}/birthdays`)).body.data.find((/** @type {any} */ b) => b.id === birthday).contact_name,
+        birthday: (await jget(`${api}/birthdays`)).body.data.find((/** @type {any} */ b) => b.id === birthday).name,
+        picker: members.filter((/** @type {any} */ c) => [created.id, plain.id].includes(c.contact_id)).map((/** @type {any} */ c) => c.display_name).join(),
+      };
+    };
+    const same = (/** @type {unknown} */ actual, /** @type {unknown} */ expected) => eq(JSON.stringify(actual), JSON.stringify(expected));
+    const given = {
+      list: 'Orderly Aardvark', detail: 'Orderly Aardvark', name: 'Orderly Aardvark', search: 'Orderly Aardvark',
+      withDate: 'Orderly Aardvark', withoutDate: 'Zoe Aaron', linked: 'Zoe Aaron', birthday: 'Zoe Aaron',
+      picker: 'Orderly Aardvark,Zoe Aaron',
+    };
+    same(await shown(), given);
+    setOrder('family_first');
+    same(await shown(), {
+      list: 'Aardvark Orderly', detail: 'Aardvark Orderly', name: 'Orderly Aardvark', search: 'Aardvark Orderly',
+      withDate: 'Aardvark Orderly', withoutDate: 'Aaron Zoe', linked: 'Aaron Zoe', birthday: 'Zoe Aaron',
+      picker: 'Aardvark Orderly,Aaron Zoe'.split(',').sort().join(),
+    });
+    const card = await (await fetch(`${base}/${created.id}/vcard`)).text();
+    assert(/^FN:Orderly Aardvark\r?$/m.test(card), 'the vCard keeps the stored name');
+    eq(stored(), before, 'showing writes nothing');
+    setOrder('given_first');
+    same(await shown(), given);
+  });
+
+  await asyncTest('Family name first: a free birthday still finds the contact of the same name (#3791)', async () => {
+    setOrder('family_first');
+    const contact = (await jsend(base, 'POST', { firstName: 'Match', lastName: 'Maker', category: 'misc' })).body.data;
+    const id = database.prepare("INSERT INTO birthdays (name, birth_date, created_by) VALUES ('Match Maker', '1980-01-02', 1)").run().lastInsertRowid;
+    const row = (await jget(`${api}/birthdays`)).body.data.find((/** @type {any} */ b) => b.id === id);
+    eq(row.suggested_contact_id, contact.id);
+    setOrder('given_first');
   });
 
 } finally {

@@ -10,13 +10,14 @@ import { bookedOnly, cents, budgetFilter, budgetCategoryExpr, budgetToday, STATS
 import { BUDGET_SAVINGS_KEY } from './plans.js';
 import { computeStatsRange } from './ranges.js';
 import { budgetPeriod } from '../../../public/shared/budget-period.ts';
+import { householdAmounts, roundRow } from '../../services/budget-household-amount.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
 
 const router = express.Router();
 
 /**
  * Aggregiert Budget-Daten für den Statistik-Tab.
- * @param {object} database  better-sqlite3/node:sqlite-Instanz mit .prepare()
+ * @param {any} database  better-sqlite3/node:sqlite-Instanz mit .prepare()
  */
 export function computeStats(database, { range, anchor }, filter = { clause: '', params: [] },
                              categoryExpr = { expr: 'category', params: [] }, startDay = 1) {
@@ -24,20 +25,24 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
   const f = filter && filter.clause ? filter : { clause: '', params: [] };
   const c = categoryExpr && categoryExpr.expr ? categoryExpr : { expr: 'category', params: [] };
 
+  // In the household currency (#3785).
+  const household = householdAmounts(database);
+  const amount = household.expr();
+
   const totalsRow = database.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS income,
-      COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END), 0) AS expenses,
-      COALESCE(SUM(amount), 0) AS balance
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+      COALESCE(SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+      COALESCE(SUM(CASE WHEN ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses,
+      COALESCE(SUM(${amount}), 0) AS balance
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
   `).get(r.from, r.to, ...f.params);
 
   const prevRow = database.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS income,
-      COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END), 0) AS expenses,
-      COALESCE(SUM(amount), 0) AS balance
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+      COALESCE(SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+      COALESCE(SUM(CASE WHEN ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses,
+      COALESCE(SUM(${amount}), 0) AS balance
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
   `).get(r.prevFrom, r.prevTo, ...f.params);
 
   // Fremde 'shared_amount'-Eintraege zaehlen in totals und series voll mit,
@@ -45,13 +50,13 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
   // sonst genau die Stelle, an der der verborgene Zweck wieder herausfaellt.
   const byCategory = database.prepare(`
     SELECT ${c.expr} AS category,
-           COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END), 0) AS expenses,
-           COALESCE(SUM(amount), 0) AS total
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+           COALESCE(SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses,
+           COALESCE(SUM(${amount}), 0) AS total
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
     -- GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias
     -- gewinnt in SQLite die ECHTE Spalte, und der Sammel-Bucket bliebe leer.
-    GROUP BY 1 ORDER BY ABS(SUM(amount)) DESC
+    GROUP BY 1 ORDER BY ABS(SUM(${amount})) DESC
   `).all(...c.params, r.from, r.to, ...f.params);
 
   // Bucket-Schlüssel: bei 'day' das volle Datum, bei 'month' die ersten 7 Zeichen.
@@ -63,10 +68,10 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
   const keyParams = periods.flatMap(([p, key]) => [p.from, p.to, key]);
   const rawSeries = database.prepare(`
     SELECT ${keyExpr} AS period,
-           COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END), 0) AS expenses,
-           COALESCE(SUM(amount), 0) AS balance
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+           COALESCE(SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN ${amount} < 0 THEN ${amount} ELSE 0 END), 0) AS expenses,
+           COALESCE(SUM(${amount}), 0) AS balance
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
     GROUP BY period
   `).all(...keyParams, r.from, r.to, ...f.params);
 
@@ -85,13 +90,23 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
     plans[row.category] = cents(row.amount);
   }
 
+  const noteOf = (/** @type {string} */ from, /** @type {string} */ to) => household.conversion(
+    `date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL`, [from, to, ...f.params]);
+  const conversion = noteOf(r.from, r.to);
+  const sums = ['income', 'expenses', 'balance', 'total'];
+  // Sums of stored amounts stay as they were; converted ones are rounded to cents.
+  const figures = (/** @type {Record<string, any>} */ row) => (conversion ? roundRow(row, sums) : row);
+  const comparison = { income: prevRow.income, expenses: prevRow.expenses, balance: prevRow.balance };
+  const before = noteOf(r.prevFrom, r.prevTo);
+
   return {
     range: r.range, from: r.from, to: r.to,
-    totals: { income: totalsRow.income, expenses: totalsRow.expenses, balance: totalsRow.balance },
-    series,
-    byCategory,
-    comparison: { income: prevRow.income, expenses: prevRow.expenses, balance: prevRow.balance },
+    totals: figures({ income: totalsRow.income, expenses: totalsRow.expenses, balance: totalsRow.balance }),
+    series: series.map(figures),
+    byCategory: byCategory.map(figures),
+    comparison: before ? { ...roundRow(comparison, sums), conversion: before } : comparison,
     plans,
+    ...(conversion ? { conversion } : {}),
   };
 }
 

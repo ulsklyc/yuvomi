@@ -6,119 +6,35 @@
  * Auswahl in der Adresse, Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand,
  * und unter der Schwelle den bisherigen Weg -, und ein Guard, der im Quelltext
  * nach `ArrowDown` oder `pushState` sucht, bliebe gruen, sobald der Handler
- * danebenliegt. Die Suite faehrt deshalb die echten Funktionen auf dem
- * kleinstmoeglichen DOM (Bauart test:popover-menu): Knoten mit Klassen und
- * Attributen, ein Selektorweg fuer genau die Formen, die das Modul benutzt,
- * und `getComputedStyle`, dessen `display` der Test umlegt - so wie die
- * Container Query in layout.css es im Browser tut.
- *
- * Die GEOMETRIE (Schwelle, Spalten, Listenbahn) haelt PAGE-019 in
- * test:frontend-audit; hier geht es um das, was ein Klick und eine Taste tun.
+ * danebenliegt. Die Suite faehrt die echten Funktionen auf dem kleinsten DOM
+ * (test/master-detail-dom.js). Was dabei ZU SEHEN ist, misst die Kaskade am gezeichneten Markup (css-cascade.js);
+ * Spalten und Listenbahn haelt PAGE-019 in test:frontend-audit.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installMiniDom } from './mini-dom.js';
-import { eachRule } from './css-rules.js';
-import { pageSource, routerSource } from './page-files.js';
-import { readFileSync } from './read-source.js';
+import { DESKTOP, PHONE, at, elementOf, parseHtml, px, splitTop } from './css-cascade.js';
+import { color } from './css-color.js';
+import { appCss, flat, live, masters, nameOf, snapshot } from './drawn-app.js';
+import { FakeDocument } from './fake-dom.js';
+import { El, Node, key } from './master-detail-dom.js';
+import { taskRow } from './tasks-harness.js';
 
-// ── Kleinstes DOM ─────────────────────────────────────────────────────────
-
-/** Ein Compound wie `[data-md-id].is-selected` oder `[aria-current="true"]`. */
-function matchesCompound(node, compound) {
-  if (!node?.classList) return false;
-  const parts = compound.match(/\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) ?? [];
-  if (!parts.length || parts.join('') !== compound) throw new Error(`Stub kennt den Selektor nicht: ${compound}`);
-  return parts.every((part) => {
-    if (part.startsWith('.')) return node.classList.contains(part.slice(1));
-    const [, name, value] = part.match(/^\[([\w-]+)(?:="([^"]*)")?\]$/);
-    const attr = node.getAttribute(name);
-    return value === undefined ? attr !== null : attr === value;
-  });
-}
-
-function matches(node, selector) {
-  return selector.split(',').some((alt) => {
-    const chain = alt.trim().split(/\s+/);
-    if (!matchesCompound(node, chain.at(-1))) return false;
-    let at = node.parent;
-    for (let i = chain.length - 2; i >= 0; i -= 1) {
-      while (at && !matchesCompound(at, chain[i])) at = at.parent;
-      if (!at) return false;
-      at = at.parent;
-    }
-    return true;
-  });
-}
-
-class Node {
-  constructor(classes = '', attrs = {}) {
-    this.parent = null;
-    this.children = [];
-    this.attrs = new Map(Object.entries(attrs));
-    this.hidden = false;
-    this.focused = false;
-    this.scrollTop = 0;
-    this.listeners = [];
-    this.isConnected = true;
-    this.display = 'block';
-    this.content = [];
-    const set = new Set(String(classes).split(/\s+/).filter(Boolean));
-    this.classList = {
-      add: (c) => set.add(c),
-      remove: (c) => set.delete(c),
-      contains: (c) => set.has(c),
-    };
-    const node = this;
-    this.dataset = new Proxy({}, {
-      get(_, key) {
-        const name = `data-${String(key).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-        return node.attrs.has(name) ? node.attrs.get(name) : undefined;
-      },
-      set(_, key, value) {
-        node.attrs.set(`data-${String(key).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, String(value));
-        return true;
-      },
-    });
-  }
-
-  append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } return this; }
-  getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
-  setAttribute(name, value) { this.attrs.set(name, String(value)); }
-  removeAttribute(name) { this.attrs.delete(name); }
-  focus() { document.activeElement = this; }
-  scrollIntoView() {}
-  getClientRects() { return this.hidden ? [] : [{}]; }
-  contains(other) { for (let n = other; n; n = n.parent) if (n === this) return true; return false; }
-  closest(sel) { for (let n = this; n; n = n.parent) if (n.classList && matches(n, sel)) return n; return null; }
-  *walk() { for (const c of this.children) { yield c; yield* c.walk(); } }
-  querySelectorAll(sel) { return [...this.walk()].filter((n) => matches(n, sel)); }
-  querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
-  replaceChildren(...kids) { this.children = []; this.content = []; this.append(...kids); }
-  addEventListener(type, handler) { this.listeners.push({ type, handler }); }
-  dispatch(type, event) {
-    // Aufsteigen wie im Browser: das Modul haengt am Listen-Container und
-    // an der Detailspalte, das Ereignis entsteht an der Zeile.
-    for (let n = event.target; n; n = n.parent) {
-      for (const l of n.listeners) if (l.type === type) l.handler(event);
-    }
-  }
-}
-
-function key(target, keyName, extra = {}) {
-  let prevented = false;
-  const event = {
-    target, key: keyName, altKey: false, ctrlKey: false, metaKey: false,
-    defaultPrevented: false,
-    preventDefault() { prevented = true; this.defaultPrevented = true; },
-    ...extra,
-  };
-  target.dispatch('keydown', event);
-  return prevented;
-}
+// Die Kaskade am gezeichneten Markup: jede Liste + Detail, die die Abzuege des Seiten-Golden-Masters tragen.
+const css = appCss('detail-view.css');
+const state = snapshot();
+/** Ein Laptop mit Spalte; die Breite der Detailspalte ist die bei 1280 gemessene. */
+const WIDE = { ...DESKTOP, containers: { 'module-surface': 1060, 'detail-pane': 552, 'page-head': 1060, 'tasks-page': 1060, 'cal-page': 1060 } };
+/** @type {any[]} */
+const drawn = await masters(() => true);
+const splits = drawn.filter((m) => m.width === 1280)
+  .flatMap((m) => m.root.querySelectorAll('.split-view').map((/** @type {any} */ split) => ({ key: `${m.page}/${m.state}`, sheet: m.sheet, split })));
+/** @param {string} key @returns {any} */
+const splitOf = (key) => splits.find((s) => s.key === key)?.split;
 
 // ── Globale Umgebung: Adresse, History, Rechnung ─────────────────────────
 
+/** @type {any[]} */
 const historyLog = [];
 function setUrl(path) {
   const url = new URL(path, 'http://yuvomi.test');
@@ -140,6 +56,7 @@ const md = await import('../public/utils/master-detail.ts');
  * Eine Seite mit fuenf Zeilen, die dritte ausgeblendet (Filter). Jede Zeile
  * traegt ihren Fokus-Knopf `[data-md-focus]` und daneben ein Kaestchen -
  * das Ziel, auf dem Pfeiltasten NICHT die Auswahl bewegen duerfen.
+ * @returns {any}
  */
 function makePage({ split = true, path = '/contacts' } = {}) {
   setUrl(path);
@@ -734,18 +651,31 @@ test('abgehaengte Wurzel oder abgebrochenes Signal: kein Einhaengen, die lebende
   liveHandle.destroy();
 });
 
-test('der Router fragt den Baustein, BEVOR er bei popstate neu zeichnet', () => {
-  // Verdrahtung, die kein Einheitentest der Funktion sieht: ohne den Aufruf im
-  // Router zeichnete jedes Zurueck die ganze Seite neu (Skelett, Uebergang,
-  // Scrollstand) - fuer einen Wechsel der rechten Spalte.
-  const router = routerSource();
-  const block = router.slice(router.indexOf("window.addEventListener('popstate'"));
-  const handler = block.slice(0, block.indexOf('});') + 3);
-  const consult = handler.indexOf('handleMasterDetailPopstate()');
-  const nav = handler.indexOf('navigate(target, false)');
-  assert.ok(consult > 0 && nav > consult, 'popstate: handleMasterDetailPopstate() muss vor navigate() stehen');
-  assert.ok(handler.indexOf('handleBackNavigation()') < consult,
-    'ein offener Dialog faengt die Geste zuerst (#871), erst dann die Auswahl');
+test('Zurueck: erst der offene Dialog, dann die Auswahl, und nur sonst eine Navigation', async (t) => {
+  // Der echte popstate-Listener der Shell. Ohne den Baustein darin zeichnete jedes Zurueck die ganze
+  // Seite neu (Skelett, Uebergang, Scrollstand) - fuer einen Wechsel der rechten Spalte.
+  const saved = { window: global.window };
+  const [popstate, navigated] = /** @type {any[][]} */ ([[], []]);
+  global.window = /** @type {any} */ ({ ...{ matchMedia: () => ({ matches: false, addEventListener() {} }) }, ...saved.window, yuvomi: { navigate: async (...args) => { navigated.push(args); } }, addEventListener: (/** @type {any} */ type, /** @type {any} */ fn) => { if (type === 'popstate') popstate.push(fn); } });
+  t.after(() => { global.window = saved.window; });
+  document.addEventListener ??= () => {}; // die Shell-Module haengen beim Laden Lauscher ans Dokument
+  await import('../public/shell/router/global-events.ts');
+  assert.equal(popstate.length, 1, 'Reichweite: der Listener der Shell haengt');
+  const back = async (/** @type {any} */ path) => { setUrl(path); popstate[0]({ state: { path } }); await tick(); await tick(); };
+
+  const ov = await import('../public/utils/overlay-history.ts');
+  const p = makePage({ path: '/contacts?open=2' });
+  const handle = p.mount();
+  let closed = 0;
+  ov.pushOverlay(() => { closed += 1; });
+  await tick(); // sein Eintrag in der History folgt im naechsten Tick
+  await back('/contacts?open=4');
+  assert.deepEqual([closed, handle.selectedId(), navigated], [1, '2', []], 'der Dialog faengt die Geste ab (#871), die Auswahl darunter ruht');
+  await back('/contacts?open=4');
+  assert.deepEqual([handle.selectedId(), navigated], ['4', []], 'dann stellt der Baustein die Auswahl her, ohne die Seite neu zu zeichnen');
+  handle.destroy();
+  await back('/tasks');
+  assert.deepEqual(navigated.map((args) => args.slice(0, 2)), [['/tasks', false]], 'sonst navigiert die App, ohne einen neuen Eintrag');
 });
 
 // ── Vorwahl: der Einstieg zeigt rechts gleich einen Eintrag (L2) ──────────
@@ -953,14 +883,15 @@ test('Schwelle: ein 1280er-Laptop bekommt Liste + Detail, auch mit klassischer B
   // Inventar scrollt dort) nimmt bis 17px. Bis R10 stand die Schwelle bei
   // 75rem (1200px) - 1280 fiel auf den Einspalter mit Modal zurueck, obwohl
   // Liste (420) + Luecke (24) + Detail (>= 560) hineinpassen (A3 P2-2).
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const px = (name, unit) => {
-    const m = tokens.match(new RegExp(`${name}:\\s*([0-9.]+)${unit}`));
-    assert.ok(m, `tokens.css: ${name} fehlt`);
-    return Number(m[1]) * (unit === 'rem' ? 16 : 1);
-  };
-  const threshold = px('--layout-split-threshold', 'rem');
-  const sidebar = px('--sidebar-width-expanded', 'px');
+  const html = splitOf('contacts/admin').closest('html');
+  const token = (/** @type {any} */ name) => px(css.resolve(`var(${name})`, html, { env: DESKTOP }));
+  // Die Schwelle steht in der Abfrage, die die Spalte einblendet - dort gemessen, nicht am Token gelesen.
+  const detail = splitOf('contacts/admin').querySelector('.split-view__detail');
+  const stands = (/** @type {any} */ width) => css.value(detail, 'display', { env: { ...WIDE, containers: { 'module-surface': width, 'detail-pane': null } } }) !== 'none';
+  const threshold = Array.from({ length: 1400 }, (_, i) => i).find(stands);
+  assert.ok(threshold, 'die Spalte erscheint nie');
+  assert.equal(threshold, token('--layout-split-threshold'), 'die Abfrage und der Token nennen dieselbe Schwelle');
+  const sidebar = token('--sidebar-width-expanded');
   const surface1280 = 1280 - sidebar - 17;
   assert.ok(threshold <= surface1280,
     `Schwelle ${threshold}px > Modulflaeche ${surface1280}px bei 1280 - der Laptop bekommt kein Liste + Detail`);
@@ -968,7 +899,7 @@ test('Schwelle: ein 1280er-Laptop bekommt Liste + Detail, auch mit klassischer B
   // R23 (D13): die Liste hat mindestens 480px - mit 420 blieben dem
   // Aufgabentitel bei 1280 194px (Critique G2). Das Detail traegt dafuer an
   // der Schwelle selbst 472px, bei 1280 gemessen 492px.
-  const listMin = px('--layout-list-min', 'rem');
+  const listMin = px(splitTop(css.value(splitOf('contacts/admin'), 'grid-template-columns', { env: WIDE }), ' ')[0], { percent: 1060 });
   assert.ok(listMin >= 480, `Listenbahn ${listMin}px < 480px - die Titel brechen bei 1280 wieder um`);
   assert.ok(threshold - listMin - 24 - 2 * 32 >= 460,
     `Schwelle ${threshold}px laesst dem Detail unter 460px - zu schmal zum Lesen`);
@@ -978,34 +909,42 @@ test('Detailfuss: klebt unten in der Spalte, einreihig, und steht bei kurzem Inh
   // A3 P2-1: bei 1440x900 stand „Erledigen" einer einfachen Aufgabe unter der
   // Falz, weil der Fuss mit dem Inhalt scrollte. Regel wie am Blattrand: Kopf
   // oben, Fuss unten, dazwischen scrollt das Detail.
-  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const dv = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const body = (css, sel) => [...eachRule(css)].filter((r) => !r.at.length && r.selector.trim() === sel).map((r) => r.body).join(';');
-  const foot = body(layout, '.split-view__detail-footer');
-  assert.match(foot, /position:\s*sticky/, 'der Fuss klebt');
-  assert.match(foot, /bottom:\s*var\(--nav-tail\)/, 'unten (ueber einer Kapsel, falls je eine steht)');
-  assert.match(foot, /flex-wrap:\s*nowrap/, 'einreihig');
-  assert.match(foot, /margin-block-start:\s*auto/, 'kurzer Inhalt: Fuss an der Unterkante');
-  assert.match(foot, /background-color:\s*var\(--color-surface\)/, 'deckt den Inhalt, der darunter scrollt');
-  // R21 S7 (D9, "Detailspalten nicht kuenstlich strecken"): die Spalte ist so
-  // hoch wie ihr Inhalt, hoechstens so hoch wie die Zeile - gemessen 1920
-  // standen bis 528px leer ueber dem Fuss. Der Koerper waechst nicht mehr.
-  assert.match(body(layout, '.split-view__detail-body'), /flex:\s*0 0 auto/, 'der Koerper waechst nicht in eine gestreckte Spalte');
-  const pane = [...eachRule(layout)].find((r) => r.selector.trim() === '.split-view__detail' && r.at.some((a) => /module-surface \(min-width: 65rem\)/.test(a)));
-  assert.match(pane?.body ?? '', /align-self:\s*start/, 'die Spalte endet unter ihrem Inhalt');
-  assert.match(pane.body, /max-block-size:\s*calc\(100% - var\(--space-4\)\)/, 'hoechstens so hoch wie die Zeile, dann scrollt sie');
-  assert.match(body(dv, '.detail-view--in-pane'), /flex:\s*1 0 auto/, 'die Ansicht fuellt den Koerper');
-  // Dass die Leseansicht ihrem Fuss in der Spalte genau diese Klasse gibt und
-  // die Beschriftung in einem eigenen Knoten steht, misst test:detail-view-browser.
-
-  // EINE Reihe auch in der schmalen Spalte (1280: 552px, Aufgaben mit fuenf
-  // Aktionen - gemessen 622px Inhalt): leise Knoepfe mit Icon zeigen dort nur
-  // das Icon. Lucide ersetzt das <i> durch ein <svg> - der Selektor muss beide
-  // kennen, sonst greift er im Browser nie (erste Fassung: nur `> i`).
-  assert.match(body(layout, '.split-view__detail'), /container:\s*detail-pane\s*\/\s*inline-size/);
-  const narrow = [...eachRule(layout)].filter((r) => /@container\s+detail-pane\s*\(max-width:/.test(r.at.join(' ')));
-  const hide = narrow.find((r) => /\.btn--ghost:has\(> svg, > i\) > \.btn__label/.test(r.selector));
-  assert.ok(hide && /clip:\s*rect\(0, 0, 0, 0\)/.test(hide.body), 'die Beschriftung tritt geclippt zurueck (bleibt zugaenglich)');
+  let footers = 0;
+  let labels = 0;
+  for (const { key, split } of splits) {
+    const detail = split.querySelector('.split-view__detail');
+    const foot = split.querySelector('.split-view__detail-footer');
+    if (!foot || !split.closest('.app-page--list-detail')) continue;
+    footers += 1;
+    const get = (/** @type {any} */ el, /** @type {any} */ prop, env = WIDE) => css.value(el, prop, { env, state });
+    assert.equal(get(foot, 'position'), 'sticky', `${key}: der Fuss klebt`);
+    assert.equal(px(flat(get(foot, 'bottom'))), 0, `${key}: unten (am Desktop steht keine Kapsel)`);
+    assert.equal(get(foot, 'flex-wrap'), 'nowrap', `${key}: einreihig`);
+    assert.equal(get(foot, 'margin-block-start'), 'auto', `${key}: kurzer Inhalt, Fuss an der Unterkante`);
+    assert.equal(get(foot, 'background-color'), css.resolve('var(--color-surface)', foot, { env: WIDE, state }), `${key}: deckt den Inhalt, der darunter scrollt`);
+    // R21 S7 (D9, "Detailspalten nicht kuenstlich strecken"): die Spalte ist so
+    // hoch wie ihr Inhalt, hoechstens so hoch wie die Zeile - gemessen 1920
+    // standen bis 528px leer ueber dem Fuss. Der Koerper waechst nicht mehr.
+    assert.equal(get(detail.querySelector('.split-view__detail-body'), 'flex-grow'), '0', `${key}: der Koerper waechst nicht in eine gestreckte Spalte`);
+    assert.equal(get(detail, 'align-self'), 'start', `${key}: die Spalte endet unter ihrem Inhalt`);
+    assert.match(get(detail, 'max-block-size'), /^calc\(100% - /, `${key}: hoechstens so hoch wie die Zeile, dann scrollt sie`);
+    const view = detail.querySelector('.detail-view--in-pane');
+    if (view) assert.equal(get(view, 'flex-grow'), '1', `${key}: die Ansicht fuellt den Koerper`);
+    assert.equal(get(detail, 'container-name'), 'detail-pane', `${key}: ihre Breite entscheidet, nicht das Fenster`);
+    // EINE Reihe auch in der schmalen Spalte (1280: 552px, Aufgaben mit fuenf
+    // Aktionen - gemessen 622px Inhalt): leise Knoepfe mit Icon zeigen dort nur
+    // das Icon, die Beschriftung bleibt als Name stehen.
+    for (const btn of foot.querySelectorAll('.btn')) {
+      const label = btn.querySelector('.btn__label');
+      if (!label) continue;
+      const quiet = btn.classList.contains('btn--ghost') && Boolean(btn.querySelector('svg, i'));
+      const clipped = (/** @type {any} */ pane) => /^rect\(0/.test(String(get(label, 'clip', { ...WIDE, containers: { ...WIDE.containers, 'detail-pane': pane } })));
+      assert.equal(clipped(552), quiet, `${key}: ${nameOf(btn)} bei 552px`);
+      assert.equal(clipped(744), false, `${key}: ${nameOf(btn)} bei 744px traegt sein Wort`);
+      if (quiet) { labels += 1; assert.notEqual(get(label, 'display'), 'none', 'geclippt, nicht ausgeblendet'); }
+    }
+  }
+  assert.ok(footers >= 10 && labels >= 5, `Reichweite: ${footers} Fuesse, ${labels} leise Knoepfe`);
 });
 
 // Re-Kritik 2026-10-17 (P1, R19-Regression): mit Erledigen als vollem
@@ -1015,14 +954,23 @@ test('Detailfuss: klebt unten in der Spalte, einreihig, und steht bei kurzem Inh
 // deshalb gilt das Mehr-Menue des Telefons in jeder Breite, auch in der
 // Spalte - ohne Medien- oder Container-Bedingung.
 test('Re-Kritik P1: Starten, Archivieren und Loeschen einer Aufgabe stehen in jeder Breite im Mehr-Menue - auch in der Spalte', () => {
-  const dv = readFileSync(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-  const all = [...eachRule(dv)];
-  const hide = all.find((r) => r.selector.trim() === '.detail-view__footer:has(> .task-detail__more) > .task-detail__overflow');
-  assert.ok(hide && !hide.at.length, 'die Ueberlauf-Knoepfe treten ohne Bedingung zurueck');
-  assert.match(hide.body, /display:\s*none/);
-  const show = all.filter((r) => r.selector.trim() === '.detail-view__footer > .task-detail__more');
-  assert.equal(show.length, 1, 'eine Regel fuer den Mehr-Knopf, keine Ausblendung am Desktop daneben');
-  assert.ok(!show[0].at.length && /display:\s*inline-flex/.test(show[0].body), 'der Mehr-Knopf steht in jeder Breite');
+  let menus = 0;
+  for (const { page, state: name, root, sheet } of drawn) {
+    for (const more of root.querySelectorAll('.task-detail__more')) {
+      const foot = more.parentElement;
+      const actions = foot.children.filter((/** @type {any} */ el) => el.classList.contains('task-detail__overflow'));
+      if (!actions.length) continue;
+      menus += 1;
+      const own = appCss(sheet);
+      for (const width of [390, 1280, 1920]) for (const pane of [472, 744]) {
+        const env = { ...at(width < 768 ? PHONE : DESKTOP, { width }), containers: { 'module-surface': width, 'detail-pane': pane, 'tasks-page': width, 'page-head': width } };
+        const shows = (/** @type {any} */ el) => own.value(el, 'display', { env, state });
+        assert.deepEqual(actions.map(shows).filter((/** @type {any} */ v) => v !== 'none'), [], `${page}/${name}, ${width}px, Spalte ${pane}px: die Ueberlauf-Knoepfe treten zurueck`);
+        assert.equal(shows(more), 'inline-flex', `${page}/${name}, ${width}px, Spalte ${pane}px: der Mehr-Knopf steht`);
+      }
+    }
+  }
+  assert.ok(menus >= 1, 'Reichweite: keine gezeichnete Aufgabe mit Mehr-Menue');
   // Dass das Menue auch in der Spalte verdrahtet ist: test:page-golden (components-tasks).
 });
 
@@ -1047,21 +995,26 @@ test('A6 P1-1: kein Inhalt mit z-index malt ueber den klebenden Detailkopf - in 
   // Gemessen in der Gesundheit bei 1440x900: `elementFromPoint` im Kopfband
   // lieferte `.metric-card__value` bzw. `.cycle-cal__num` - beide
   // `position: relative; z-index: 1` wie der Kopf, und spaeter im DOM.
-  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(layout)].filter((r) => !r.at.length);
-  const head = rules.filter((r) => r.selector.trim() === '.split-view__detail-head').map((r) => r.body).join(';');
-  assert.match(head, /position:\s*sticky/, 'der Kopf klebt');
-  const z = Number(head.match(/z-index:\s*(-?\d+)/)?.[1]);
-  assert.ok(z > 0, 'der Kopf steht ueber Ebene 0');
-  // JEDES Geschwister nach dem Kopf, nicht eine Modulklasse: die Gesundheit
-  // setzt ihre Panels, die Rezepte ihr Detail, die Leseansicht Koerper und
-  // Fuss dahinter - eine Aufzaehlung vergaesse die naechste Spalte.
-  const iso = rules.filter((r) => r.selector.split(',').some((s) => /^\.split-view__detail-head\s*~\s*\*$/.test(s.trim())));
-  assert.ok(iso.some((r) => /isolation:\s*isolate/.test(r.body)),
-    'der Inhalt hinter dem Kopf ist keine eigene Stapelung - ein z-index darin schlaegt den Kopf');
-  // Und niemand nimmt sie einem Geschwister wieder weg.
-  const undo = [...eachRule(layout)].filter((r) => /isolation:\s*auto/.test(r.body));
-  assert.deepEqual(undo.map((r) => r.selector), [], 'isolation: auto hebt die Ebene wieder auf');
+  let heads = 0;
+  for (const { key, split, sheet } of splits) {
+    const head = split.querySelector('.split-view__detail-head');
+    if (!head) continue;
+    const own = appCss(sheet);
+    const get = (/** @type {any} */ el, /** @type {any} */ prop) => own.value(el, prop, { env: WIDE, state });
+    // Der Kopf der Gesundheit klebt seit R24 nicht: er deckt nichts.
+    if (split.classList.contains('health-split') && get(head, 'position') === 'static') continue;
+    heads += 1;
+    assert.equal(get(head, 'position'), 'sticky', `${key}: der Kopf klebt`);
+    assert.ok(Number(get(head, 'z-index')) > 0, `${key}: der Kopf steht ueber Ebene 0`);
+    // JEDES Geschwister nach dem Kopf, nicht eine Modulklasse: die Gesundheit
+    // setzt ihre Panels, die Rezepte ihr Detail, die Leseansicht Koerper und
+    // Fuss dahinter - eine Aufzaehlung vergaesse die naechste Spalte.
+    const siblings = head.parentElement.children;
+    for (const el of siblings.slice(siblings.indexOf(head) + 1)) {
+      assert.equal(get(el, 'isolation'), 'isolate', `${key}: ${nameOf(el)} ist keine eigene Stapelung - ein z-index darin schlaegt den Kopf`);
+    }
+  }
+  assert.ok(heads >= 15, `Reichweite: ${heads} Koepfe`);
 });
 
 // ── Mehrfachauswahl: in der Spalte „N ausgewaehlt", darunter die Pille (R19) ──
@@ -1070,15 +1023,6 @@ test('A6 P1-1: kein Inhalt mit z-index malt ueber den klebenden Detailkopf - in 
 // und zwei Loeschen mit verschiedener Reichweite standen gleichzeitig da
 // (Critique 2026-10-16). Festgelegt: ab der Schwelle zeigt die Detailspalte die
 // Auswahl samt Sammelaktionen (Muster Mail), die Pille entfaellt dort.
-
-/** Elemente, wie bulk-pill.js sie baut, auf dem kleinsten DOM dieser Suite. */
-class El extends Node {
-  constructor(tag) { super(); this.tagName = String(tag).toUpperCase(); this._text = ''; }
-  set className(v) { for (const c of String(v).split(/\s+/).filter(Boolean)) this.classList.add(c); }
-  appendChild(kid) { this.append(kid); return kid; }
-  set textContent(v) { this._text = String(v); }
-  get textContent() { return this._text + this.children.map((c) => c.textContent ?? '').join(''); }
-}
 
 // Re-Kritik 2026-10-17: die automatisch geoeffnete erste Zeile blieb im
 // Auswahlmodus violett markiert - bei "0 ausgewaehlt" sah sie ausgewaehlt aus.
@@ -1157,16 +1101,38 @@ test('setSelectionBulk: in der Spalte zeigt das Detail die Auswahl, die Pille bl
   }
 });
 
-test('Aufgaben und Kontakte setzen ihre Auswahl ueber den Baustein, nicht an ihm vorbei', () => {
-  for (const file of ['tasks/', 'contacts/']) {
-    const text = pageSource(file.slice(0, -1));
-    const src = text.replace(/^\s*\/\/.*$/gm, '');
-    assert.doesNotMatch(src, /\b(setBulkPill|clearBulkPill)\(/, `${file} setzt die Pille selbst - am Desktop schwebte sie dann ueber dem Detail`);
-    assert.match(src, /setSelectionBulk\(((?:taskState\.)?taskMd|state\._md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
+test('Aufgaben und Kontakte: die Auswahl steht in der Spalte, erst unter der Schwelle in der Pille', async () => {
+  const { withContacts } = await import('./contacts-harness.js');
+  const { withTasks } = await import('./tasks-harness.js');
+  const check = (/** @type {any} */ doc, /** @type {any} */ container, /** @type {any} */ split, /** @type {any} */ where) => {
+    const detail = container.querySelector('.split-view__detail');
+    const pane = detail.querySelector('.split-view__selection');
+    assert.equal(Boolean(pane && !pane.hidden && detail.classList.contains('is-selecting')), split, `${where}: die Spalte`);
+    assert.equal(Boolean(doc.querySelector('#bulk-pill-layer .list-bulkbar')), !split, `${where}: die Pille - am Desktop schwebte sie ueber dem Detail`);
+  };
+  const layer = (/** @type {any} */ doc) => doc.body.insertAdjacentHTML('beforeend', '<div id="bulk-pill-layer"></div>');
+  for (const split of [true, false]) {
+    await withContacts({ split }, async (page) => {
+      layer(page.doc);
+      await page.tap('#contacts-tools-menu [data-action="select-mode"]');
+      check(page.doc, page.container, split, `Kontakte, ${split ? 'breit' : 'schmal'}`);
+    });
+    await withTasks({ tasks: [taskRow()], width: split ? 1280 : 390, computed: (el) => (el?.classList?.contains('split-view__detail') ? { display: split ? 'flex' : 'none' } : {}) }, async (page) => {
+      layer(page.doc);
+      const { toggleBulkSelect } = await import('../public/pages/tasks/bulk.ts');
+      toggleBulkSelect(page.container);
+      check(page.doc, page.container, split, `Aufgaben, ${split ? 'breit' : 'schmal'}`);
+    });
   }
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const hide = [...eachRule(css)].find((r) => /^\.split-view__detail\.is-selecting > :not\(\.split-view__selection\)/.test(r.selector.trim()));
-  assert.match(hide?.body ?? '', /display:\s*none/, 'waehrend der Auswahl tritt das Detail zurueck');
+});
+
+test('waehrend der Auswahl tritt das Detail zurueck, die Ansage der Zahl nicht', () => {
+  // `display: none` naehme der Live-Region die Stimme.
+  const doc = parseHtml(`<html><body><div class="split-view"><section class="split-view__detail is-selecting">
+    <div class="split-view__empty"></div><header class="split-view__detail-head"></header><div class="split-view__detail-body"></div>
+    <div class="split-view__selection-live"></div><div class="split-view__selection"></div></section></div></body></html>`);
+  const shown = elementOf(doc, '.split-view__detail').children.filter((el) => css.value(el, 'display', { env: WIDE }) !== 'none');
+  assert.deepEqual(shown.map((el) => el.className), ['split-view__selection-live', 'split-view__selection']);
 });
 
 // ── Bearbeiten in der Spalte (R19): Kopf-Aktion und Enter melden die Spalte an ──
@@ -1235,9 +1201,6 @@ test('die Zahl der Auswahl in der Spalte wird hoeflich angesagt, entprellt und n
   } finally {
     Object.assign(document, vorher);
   }
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const hide = [...eachRule(css)].find((r) => /\.split-view__detail\.is-selecting > :not\(/.test(r.selector));
-  assert.match(hide?.selector ?? '', /:not\(\.split-view__selection-live\)/, 'die Region tritt waehrend der Auswahl nicht mit zurueck - display:none sagte nichts an');
 });
 
 // R20 (Re-Critique 2026-10-17, Alex): „Archivieren" fuer offene Aufgaben stand
@@ -1278,13 +1241,34 @@ test('setSelectionBulk: eine Aktion mit paneOnly steht in der Spalte, nicht in d
 // Filter-Chip darueber und die gewaehlte Dokumentzeile den Modulton trugen.
 // Nach der Eine-Stimme-Regel beantwortet die Zeile "wo bin ich": Modulton.
 test('die ausgewaehlte Zeile der Spaltenform traegt den Modulton, nicht den Akzent der Shell', () => {
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.split-view [data-md-id].is-selected');
-  assert.ok(rule, 'keine Regel fuer die ausgewaehlte Zeile');
-  assert.match(rule.body, /background-color:\s*color-mix\(in srgb, var\(--module-accent, var\(--color-accent\)\) var\(--tint-state\), var\(--color-surface\)\)/);
-  const chip = [...eachRule(readFileSync(new URL('../public/styles/filter-chip.css', import.meta.url), 'utf8'))]
-    .find((r) => r.selector.trim() === '.filter-chip--active' && !r.at.length);
-  assert.match(chip.body, /var\(--module-accent/, 'der aktive Filter-Chip spricht ebenfalls im Modulton');
+  // Ein Modulton, den es sonst nirgends gibt: faerbt er die Flaeche, spricht sie im Modul.
+  const tinted = (/** @type {any} */ el, /** @type {any} */ own) => {
+    const env = { ...WIDE, supports: () => true };
+    const ask = (/** @type {any} */ accent) => {
+      const page = el.closest('.app-page');
+      const before = page.getAttribute('style');
+      page.setAttribute('style', `${before ?? ''};--module-accent:${accent}`);
+      try { return own.value(el, 'background-color', { env, state: live() }); } finally {
+        if (before === null) page.removeAttribute('style'); else page.setAttribute('style', before);
+      }
+    };
+    return color(ask('#ff0000')).join() !== color(ask('#0000ff')).join();
+  };
+  let [rows, chips] = [0, 0];
+  for (const { key, split, sheet } of splits) {
+    const own = appCss(sheet);
+    // Ohne `data-md-id` ist es keine Zeile der Spaltenform; der Geburtstag von heute behaelt seine Festfarbe (birthdays.css).
+    for (const row of split.querySelectorAll('.split-view__list [data-md-id].is-selected')) {
+      if (row.classList.contains('birthday-item--today')) continue;
+      rows += 1;
+      assert.ok(tinted(row, own), `${key}: ${nameOf(row)} traegt den Akzent der Shell`);
+    }
+    for (const chip of split.closest('.app-page').querySelectorAll('.filter-chip--active').slice(0, 1)) {
+      chips += 1;
+      assert.ok(tinted(chip, own), `${key}: der aktive Filter-Chip spricht ebenfalls im Modulton`);
+    }
+  }
+  assert.ok(rows >= 10 && chips >= 1, `Reichweite: ${rows} Zeilen, ${chips} Chips`);
 });
 
 /* `?open=` GEHT MIT DEM BLATT (Critique R22, D2, a6 P2). Unter der Schwelle
@@ -1445,25 +1429,47 @@ test('R22-F: unter splitMedia fragt der Baustein die Box nicht ab', () => {
     globalThis.getComputedStyle = savedGcs;
     globalThis.window.matchMedia = savedMm;
   }
-  const cal = pageSource('calendar');
-  const agenda = cal.slice(cal.indexOf('function mountAgendaDetail('), cal.indexOf('function mountAgendaDetail(') + 1200);
-  assert.match(agenda, /splitMedia: '\(min-width: 65rem\)'/, 'die Agenda nennt die Schwelle von module-surface (layout.css)');
+});
+
+test('R22-F: die Kalender-Agenda nennt dem Baustein die Schwelle der Spaltenform', async () => {
+  const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+  const saved = { document: global.document, window: global.window, state: { ...calendar.state } };
+  const asked = /** @type {string[]} */ ([]);
+  const doc = new FakeDocument();
+  doc.body.insertAdjacentHTML('beforeend', '<div id="host"></div>');
+  setUrl('/calendar');
+  global.document = /** @type {any} */ (doc);
+  global.window = /** @type {any} */ ({ ...saved.window, addEventListener() {}, removeEventListener() {}, matchMedia: (/** @type {any} */ query) => { asked.push(query); return { matches: false, addEventListener() {}, removeEventListener() {} }; } });
+  Object.assign(calendar.state, { cursor: '2026-06-15', today: '2026-06-15', weekStart: 0, people: new Set(), hiddenSources: new Set(), events: [], tasks: [], holidays: [], users: [], scheduleEntries: [] });
+  try {
+    calendar.renderAgendaView(/** @type {any} */ (doc.body.querySelector('#host')));
+    await tick();
+  } finally {
+    Object.assign(calendar.state, saved.state);
+    global.document = saved.document;
+    global.window = saved.window;
+  }
+  assert.ok(doc.body.querySelector('.calendar-agenda-split'), 'Reichweite: die Agenda steht in Liste + Detail');
+  const widths = asked.map((query) => query.match(/^\(min-width: ([\d.]+)rem\)$/)?.[1]).filter(Boolean);
+  const html = splitOf('contacts/admin').closest('html');
+  assert.ok(widths.some((rem) => Number(rem) * 16 === px(css.resolve('var(--layout-split-threshold)', html, { env: DESKTOP }))), `gefragt: ${asked.join(' | ')}`);
 });
 
 // R23 S11 (Critique G2 P3): zeigt die Liste ihren Leerzustand, bat die Spalte
 // daneben trotzdem "Waehle eine Aufgabe". Dann tritt die leere Karte ab.
 test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.replace(/\s+/g, ' ').trim()
-    === '.split-view:has(> .split-view__list .empty-state) > .split-view__detail:has(> .split-view__empty:not([hidden]))');
-  assert.ok(rule, 'die Regel fehlt');
-  assert.match(rule.body, /visibility:\s*hidden/, 'die Karte haelt ihren Platz, zeigt aber nichts');
-  assert.ok(rule.at.some((at) => /@container module-surface \(min-width: 65rem\)/.test(at)), 'nur in der Spaltenform');
-  // Die Klasse des Leerzustands der Spalte selbst darf die Regel nicht ausloesen:
-  // sie steht in der Detailspalte, nicht in der Liste.
-  const md = readFileSync(new URL('../public/utils/master-detail.ts', import.meta.url), 'utf8');
-  assert.match(md, /<div class="split-view__empty" data-md-empty>/);
+  const seen = { leer: 0, voll: 0 };
+  for (const { key, split, sheet } of splits) {
+    const detail = split.querySelector('.split-view__detail');
+    if (!split.closest('.app-page--list-detail')) continue;
+    const prompt = detail.children.some((/** @type {any} */ el) => el.classList.contains('split-view__empty') && !el.hasAttribute('hidden'));
+    const nothing = Boolean(split.querySelector('.split-view__list .empty-state'));
+    seen[nothing ? 'leer' : 'voll'] += 1;
+    // Unsichtbar, nicht weg: die Karte haelt ihren Platz.
+    assert.equal(appCss(sheet).value(detail, 'visibility', { env: WIDE, state }) === 'hidden', prompt && nothing, `${key}: Aufforderung ${prompt}, Liste leer ${nothing}`);
+    assert.notEqual(appCss(sheet).value(detail, 'display', { env: WIDE, state }), 'none', key);
+  }
+  assert.ok(seen.leer >= 2 && seen.voll >= 10, `Reichweite: ${JSON.stringify(seen)}`);
 });
 
 // #2874: Liste -> Kanban liess in Firefox die Detailspalte stehen. Die
@@ -1473,13 +1479,22 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
 // Eine Selektor-Regel ausserhalb der Abfrage sieht den Klassenwechsel in jedem
 // Browser und setzt beides zurueck.
 test('#2874: ausserhalb von Liste + Detail setzt eine Regel ohne Container-Abfrage Spalte und Raster zurueck', () => {
-  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const base = (/** @type {string} */ part) => [...eachRule(layout)]
-    .filter((r) => !r.at.length && r.selector.split(',').some((s) => s.trim().replace(/\s+/g, ' ').endsWith(`:not(.app-page--list-detail) ${part}`)))
-    .map((r) => r.body).join(';');
-  assert.match(base('.split-view__detail'), /display:\s*none/, 'die Detailspalte geht');
-  const view = base('.split-view');
-  assert.match(view, /display:\s*flex/, 'die Huelle ist wieder die Flex-Spalte');
-  assert.match(view, /max-inline-size:\s*none/, 'ohne den Deckel der Spaltenform: das Brett nimmt die volle Breite');
-  assert.match(view, /margin-inline:\s*0/, 'und ohne die Zentrierung');
+  let boards = 0;
+  for (const { key, split, sheet } of splits) {
+    const page = split.closest('.app-page');
+    if (!page?.classList.contains('app-page--list-detail')) continue;
+    boards += 1;
+    page.classList.remove('app-page--list-detail');
+    try {
+      // Firefox haelt die Abfrage fuer erfuellt, obwohl die Flaeche ihren Namen verloren hat: WIDE bleibt.
+      const get = (/** @type {any} */ el, /** @type {any} */ prop) => appCss(sheet).value(el, prop, { env: WIDE, state: live() });
+      assert.equal(get(split.querySelector('.split-view__detail'), 'display'), 'none', `${key}: die Detailspalte geht`);
+      assert.equal(get(split, 'display'), 'flex', `${key}: die Huelle ist wieder die Flex-Spalte`);
+      assert.equal(get(split, 'max-inline-size'), 'none', `${key}: ohne den Deckel der Spaltenform, das Brett nimmt die volle Breite`);
+      assert.equal(px(get(split, 'margin-inline-start')), 0, `${key}: und ohne die Zentrierung`);
+    } finally {
+      page.classList.add('app-page--list-detail');
+    }
+  }
+  assert.ok(boards >= 15, `Reichweite: ${boards} Seiten`);
 });

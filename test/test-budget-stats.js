@@ -73,6 +73,9 @@ function freshDb() {
       transfer_entry_id INTEGER,
       is_pending INTEGER NOT NULL DEFAULT 0
     );
+    -- The household currency, the accounts and the rate cache (#3785): empty, so nothing is converted.
+    CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE budget_accounts (id INTEGER PRIMARY KEY, currency TEXT);
     CREATE TABLE budget_plans (
       category TEXT NOT NULL PRIMARY KEY, amount REAL NOT NULL,
       created_by TEXT, updated_at TEXT

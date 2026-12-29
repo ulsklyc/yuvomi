@@ -2246,7 +2246,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   overflow-x: hidden
                   overflow-y: hidden
                   font-size: 20px

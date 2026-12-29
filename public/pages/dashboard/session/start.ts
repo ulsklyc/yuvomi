@@ -2,6 +2,7 @@
 import { STOP } from './types.ts';
 import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts';
 import { overviewState } from '../state.ts';
+import { startLiveRefresh } from '/utils/live-refresh.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { REPLAY_TOUR_MARK } from '/utils/account-storage.ts';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.ts';
@@ -29,7 +30,7 @@ import { MEAL_ORDER, greeting, greetingPeriod, mastheadDateLabel, normalizeVisib
 import { primeMealTypeNames } from '/utils/meal-types.ts';
 import { localizeEventLists } from '../events.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { customizeHasChanges, customizeLeaveAllowed } from '../customize/overview.ts';
 import { setLeaveGuard } from '/utils/leave-guard.ts';
 import { createWallFit } from '../wall/program.ts';
@@ -42,6 +43,7 @@ import { updateTodayTimelineNow } from '../today/timeline.ts';
 import { maybeUpdateAutoLocation } from '../weather.ts';
 import { ONBOARDING_KEY, maybeHintCustomize, showOnboarding } from '../onboarding.ts';
 import { createPhoneProgramFit } from '../today/cockpit.ts';
+import { loadWallPeople } from '../wall/tick-off.ts';
 import { html, nothing } from 'lit-html';
 
 export function phase1(ses: OverviewSession): typeof STOP | void {
@@ -63,6 +65,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // Massstab, Dichte und Bedienbarkeit aendern sich. Ob er laeuft, hat der
   // Router bereits an der Wurzel vermerkt (utils/wall-mode.ts).
   ses.wallMode = isWallActive();
+  ses.wallPeople = [];
 
   // Ein frischer Stand von eben zeichnet sofort (`_overviewMemo`, oben) - dann
   // gibt es kein Skelett: der Inhalt steht, bevor der Browser ein Bild malt.
@@ -208,6 +211,15 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // wer fragt.
   ses.overviewRequest = (query) => dashboardRequest(query, { wall: ses.wallMode });
   ses.isCustomizing = false;
+
+  // What another device changes (#2994), on the wall too. Waits until the
+  // surface stands (phase3 sets `refreshInFlight`).
+  startLiveRefresh({
+    areas: ['tasks', 'calendar', 'rewards'],
+    signal: ses.signal,
+    isBusy: () => ses.refreshInFlight === undefined || ses.isCustomizing,
+    refresh: (interrupted) => ses.refreshDashboardData({ onlyIfChanged: true, interrupted }),
+  });
 }
 
 export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> {
@@ -234,8 +246,8 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Aus dem gemerkten Stand dieselben vier Antworten - samt der Slices, die
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
-    const [dashRes, weatherRes, prefsRes, remindersRes] = ses.memo
-      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders]
+    const [dashRes, weatherRes, prefsRes, remindersRes, wallPeople] = ses.memo
+      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders, null]
       : await Promise.all([
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
@@ -244,6 +256,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
         (takeStartPreferences() ?? api.get('/preferences')).catch(() => { ses.arrangementUnknown = true; return { data: {} }; }),
         loadPendingReminders(ses.overviewRequest),
+        ses.wallMode ? loadWallPeople(ses.user) : null,
       ]);
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
     // dieser Aufbau gehoert niemandem mehr und faesst die Flaeche nicht an.
@@ -253,6 +266,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     if (prefsRes?.offlineSnapshot) ses.arrangementUnknown = true;
     primeMealTypeNames(prefsRes?.data);
     ses.data         = dashRes;
+    ses.wallPeople   = wallPeople ?? [];
     ses.firstSteps.update(Array.isArray(ses.data?.users) ? ses.data.users.length : null);
     /* Die Zahlen an den Nav-Zielen und Modulkacheln kommen aus derselben
      * Antwort (#868). Sie hier hereinzureichen spart die zweite Aggregation,
@@ -345,7 +359,8 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
   // Den vollen Stand fuer den Rueckweg merken (`_overviewMemo`, oben): mit den
   // Slices, damit ein Aufbau daraus nichts mehr fragen muss.
   ses.rememberOverview = () => {
-    if (ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
+    // A page that was left writes nothing: a late answer would replace what was remembered since (#3701).
+    if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,
@@ -437,7 +452,7 @@ export function phase3(ses: OverviewSession): typeof STOP | void {
     if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.isCustomizing) return;
     if (crossed || measurePhoneProgram(ses.container.querySelector('#dashboard-shell'))) ses.rebuildDashboard(ses.widgetConfig);
   });
-  ses.refreshAfterSheet = () => ses.refreshDashboardData();
+  ses.refreshAfterSheet = async () => { await ses.refreshDashboardData(); };
   // Die Lage vor dem Ausklappen gehender Zeilen, fuer den naechsten Aufbau.
   ses.quietScrollTop = null;
   /** Das Markup der Flaeche aus dem aktuellen Stand - fuer den Aufbau und fuer

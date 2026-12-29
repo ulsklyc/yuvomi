@@ -23,7 +23,7 @@ import type { ApplySections, DetailViewOptions } from './types.ts';
  *
  * Kopf wie in Mail: Titel links, „Bearbeiten" rechts. „Bearbeiten" fuehrt ins
  * regulaere Formular-Modal (`edit.standalone`) - seit R19 legt es sich dabei
- * deckungsgleich in diese Spalte (`dock`, components/modal.js dockNextModal):
+ * deckungsgleich in diese Spalte (`dock`, components/modal/ dockNextModal):
  * man bearbeitet, wo man liest, und das Formular behaelt seine Fusszeile,
  * seinen Dirty-Check, seine Fokusfuehrung und den einen History-Marker.
  */

@@ -2,45 +2,33 @@
  * Geteilte Bauteile einer Auswertungsansicht
  * Zweck: EINE Grammatik für Kennzahlen, Umschalter und Panel-Kopf
  *
- * APP-WEITES VOKABULAR, KEIN MODUL-BAUSTEIN. Die vier Bauteile entstanden im
- * Budget und hießen deshalb `.budget-*`, obwohl sie schon dort von vier
- * Untertabs geteilt wurden (budget, budget-stats, split-expenses,
- * subscriptions). Ein geteiltes Bauteil mit Modulnamen ist eine Einladung,
- * beim nächsten Modul dasselbe zu tun - deshalb stehen sie hier und heißen
- * neutral. Was WIRKLICH dem Budget gehört (`.budget-tab-panel`,
- * `.budget-summary-bar`, `.budget-expenses-toggle`), heißt weiter so.
+ * APP-WEITES VOKABULAR, KEIN MODUL-BAUSTEIN, deshalb neutrale Namen. Was
+ * WIRKLICH dem Budget gehört (`.budget-tab-panel`, `.budget-summary-bar`,
+ * `.budget-expenses-toggle`), heißt auch so.
  *
  * Sie stehen zusammen, weil sie zusammen auftreten: ein Panel hat eine
  * Kopfleiste (.panel-head), darin oder darunter einen Zustands-Umschalter
  * (.segmented), und darüber eine Kennzahl-Zeile (.metric-grid) aus Karten
  * (.metric-card).
  *
- * DIE RESPONSIVE KOMPAKTSTUFE GEHÖRT DEM HOST - MIT EINER AUSNAHME SEIT
- * 2026-08-19. Polsterung und Kartenzahl werden im Budget über
- * `@container budget-page` enger gestellt; diese Stufen stehen in budget.css.
- * Grund: der Container ist eine Eigenschaft der Seite, die das Bauteil
- * einsetzt, und der Name ist es auch.
+ * DIE RESPONSIVE KOMPAKTSTUFE GEHÖRT DEM HOST - MIT EINER AUSNAHME. Polsterung
+ * und Kartenzahl werden im Budget über `@container budget-page` enger gestellt;
+ * diese Stufen stehen in budget.css. Grund: der Container ist eine Eigenschaft
+ * der Seite, die das Bauteil einsetzt, und der Name ist es auch.
  *
- * Der SCHRIFTGRAD des Werts ist die Ausnahme und steht hier. Er hing an zwei
- * Hosts, die ihn beide auf `--text-base` (16px) klemmten - also auf
- * Fussnotengroesse, wo DESIGN.md Title 1 zusagt. Die Frage „wieviel Platz hat
- * eine Karte" beantwortet ohnehin die REIHE, nicht die Seite: sie kennt ihre
+ * Der SCHRIFTGRAD des Werts ist die Ausnahme und steht hier. Die Frage „wieviel
+ * Platz hat eine Karte" beantwortet die REIHE, nicht die Seite: sie kennt ihre
  * Kartenzahl. `.metric-grid` deklariert deshalb den Container `metric-grid`,
  * und wer eine eigene Reihe aus `.metric-card` baut, tut dasselbe (siehe
  * `.health-overview__vitals-grid`).
  *
- * SEIT BLOCK 2 AUCH DIE WÄHLBARE KACHEL: `.health-metric-card` stand hier als
- * „anderes Bauteil" abgegrenzt - eine anklickbare Kachel, die eine Metrik
- * AUSWÄHLT. Der Brief (block2-brief.md) beantwortet das anders: die Signatur
- * ist dieselbe (beschrifteter Zahlenblock: Zahl + Label + optionaler Trend),
- * und ob die Karte zusätzlich wählt, ist eine VARIANTE (--select), keine
- * zweite Bauart. Vier Familien (.metric-card, .health-metric-card,
- * .housekeeping-metric, .dashboard-metric) hießen viermal neu lernen, wo die
- * Zahl steht - jetzt gibt es eine, und der Signatur-Guard in
- * test-frontend-audit.js hält Nachbauten fern.
+ * AUCH DIE WÄHLBARE KACHEL IST EINE .metric-card: die Signatur ist dieselbe
+ * (beschrifteter Zahlenblock: Zahl + Label + optionaler Trend), und ob die
+ * Karte zusätzlich wählt, ist eine VARIANTE (--select), keine zweite Bauart.
+ * Der Signatur-Guard in test-frontend-audit.js hält Nachbauten fern.
  */
 
-@layer legacy {
+@layer components {
 
 /* --------------------------------------------------------
  * Kopfleiste des Panels.
@@ -372,25 +360,18 @@
   overflow-wrap: break-word;
 }
 
-/* TITLE 1, NICHT TITLE 3.
- *
- * Hier stand `--text-xl` (20px, Title 3), während DESIGN.md für die Kennzahl
- * einer Karte Title 1 vorschreibt und den Grund gleich mitliefert: „sonst sieht
- * die Hauptaussage der Karte aus wie ihre Fussnote". Zwei Wahrheiten in zwei
- * Dateien, und die gebaute war die leisere - der Kontosaldo trug denselben Grad
- * wie die Überschrift der Karte darüber.
+/* TITLE 1, NICHT TITLE 3 (DESIGN.md: „sonst sieht die Hauptaussage der Karte
+ * aus wie ihre Fussnote").
  *
  * Der Wert bleibt in der schmalsten Spalte lesbar, weil er nicht umbrechen
  * DARF: `--text-3xl` mit dem Tracking von Title 1, und lange Beträge klemmen
- * sich über die Container-Query weiter unten auf Title 2 herunter statt in
- * zwei Zeilen zu fallen. Ein Betrag über zwei Zeilen ist keine Kennzahl mehr.
+ * sich über die Container-Query weiter unten auf Title 2 herunter statt in zwei
+ * Zeilen zu fallen. Ein Betrag über zwei Zeilen ist keine Kennzahl mehr.
  *
- * SEMIBOLD, NICHT FETT (Entscheidung 2026-10-26, DW-P2-7 Nachtrag). Seit R23
- * D12 standen Leitzahl und ruhige Werte auf 600, alle anderen Kennzahlen auf
- * 700 - eine Rolle in zwei Gewichten, je nachdem, ob die Reihe fuehrt. Die
- * Kennzahl hebt sich durch ihre GROESSE ab, wie bei Apple (Health, Wallet);
- * ein Betrag in einer Zeile ist ebenfalls semibold und eine Stufe kleiner.
- * Guard: test:typography "Title 1 traegt semibold". */
+ * SEMIBOLD, NICHT FETT (Entscheidung 2026-10-26, DW-P2-7 Nachtrag). Die
+ * Kennzahl hebt sich durch ihre GROESSE ab, wie bei Apple (Health, Wallet); ein
+ * Betrag in einer Zeile ist ebenfalls semibold und eine Stufe kleiner. Guard:
+ * test:typography "Title 1 traegt semibold". */
 .metric-card__value {
   /* `--metric-value-size` ist die Zusage einer SEITENSPALTE (siehe unten,
    * "Eine Karte je Zeile traegt Title 1"); ohne sie gilt die Stufenleiter. */
@@ -652,11 +633,8 @@
   color: var(--color-warning);
 }
 
-/* `.metric-card--over` ist entfallen (R21 S7): die Ueberschreitung des
- * Abo-Budgets stand zweimal rot - am Balken der Kostenkarte und als eigene
- * rote Karte daneben. Das Rot traegt jetzt nur der Balken
- * (`.metric-card__progress--over`, wie im Plan); die Karte nennt die Tatsache
- * in Worten samt Symbol. */
+/* Keine Variante fuer die Ueberschreitung des Abo-Budgets: die nennt die
+ * Kurzzeile der Abos (subscriptions/views/summary.ts). */
 .metric-card--balance-negative .metric-card__value { color: var(--color-danger);  }
 /* Reines Ausgaben-Tracking (keine Einnahmen im Monat): Saldo = -Ausgaben ist eine
    Tautologie, die rote Zahl wird als „im Minus" fehlgelesen (#504). Neutral statt rot. */
@@ -686,12 +664,6 @@
  * Meta-Zeile (Trend + Datum) tragen - alles optional, die Signatur bleibt
  * Zahl + Label + optionaler Trend.
  * -------------------------------------------------------- */
-/* (Hier stand die Begruendung fuer `hyphens: manual`: mit `auto` sei die
- * min-content-Breite des Labels eine Silbe, das Flex-Item wrappe dann nie auf
- * eine eigene Zeile, sondern trenne. Das galt fuer `flex-wrap: wrap`. Seit der
- * Kopf `nowrap` ist - Absatz darunter - bricht das Label ohnehin in SICH um, und
- * `manual` bewirkte nur noch, dass es dabei ohne Strich mitten im Wort brach:
- * „SAUERSTOFFSÄTTI / GUNG". Die Trennregel steht jetzt an `.metric-card__label`.) */
 /* EIN ZEICHEN BLEIBT BEI SEINEM WORT. `flex-wrap: wrap` liess das Icon allein
  * auf einer ersten Zeile stehen, sobald sein Label die Spalte nicht in einer
  * Zeile fuellte - gemessen in der Aktivitaets-Reihe der Gesundheit
@@ -711,21 +683,15 @@
   flex: 1 1 auto;
 }
 
-/* DER GLYPH GEHOERT ZU SEINEM LABEL, NICHT ZU SEINEM MODUL.
+/* DER GLYPH GEHOERT ZU SEINEM LABEL, NICHT ZU SEINEM MODUL: die Farbe eines
+ * Zeichens sagt, WAS es meldet, nicht WO es haengt.
  *
- * Hier stand `var(--module-accent)`. Auf der Gesundheits-Uebersicht hiess das:
- * neun Vitalkarten, neun Glyphen in exakt `rgb(219,96,203)` - neunmal die
- * Aussage „du bist in Gesundheit" auf einer Seite, deren Titel und Siegel das
- * schon beantwortet haben. Es ist dieselbe Messung, die 2026-08-17 die
- * Wetter-Glyphe umgestellt hat: die Farbe eines Zeichens sagt, WAS es meldet,
- * nicht WO es haengt.
- *
- * Und dieses Bauteil fuehrt seine Farbe an genau EINER Stelle - dem Wert.
+ * Dieses Bauteil fuehrt seine Farbe an genau EINER Stelle - dem Wert.
  * `trendValence()` (utils/metric-card.ts) entscheidet dort, ob eine
  * Veraenderung gut oder schlecht ist; der Glyph daneben ist das Piktogramm
  * seines Labels und traegt deshalb dessen Farbe. `inherit` holt sie aus
- * `.metric-card__head` und bleibt damit automatisch richtig, wenn die
- * Kopfzeile ihre Textrolle wechselt. */
+ * `.metric-card__head` und bleibt damit automatisch richtig, wenn die Kopfzeile
+ * ihre Textrolle wechselt. */
 .metric-card__icon {
   flex-shrink: 0;
   width: var(--icon-md);
@@ -1343,4 +1309,4 @@ svg.chart {
     transition: none;
   }
 }
-} /* @layer legacy */
+} /* @layer components */
