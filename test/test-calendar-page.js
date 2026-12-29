@@ -968,6 +968,30 @@ test('a change of view draws one part per frame: title, view, detail column, sid
   });
 });
 
+test('focus and scroll position stand while the parts of a change of view arrive (#2358)', async () => {
+  for (const view of ['agenda', 'week']) {
+    const held = heldFrames();
+    await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+      const before = label(page);
+      held.on = true;
+      const chosen = tab(page, view);
+      chosen.focus();
+      chosen.click();
+      await until(() => label(page) !== before, 'the title');
+      assert.ok(page.doc.activeElement === chosen, `${view}: with the title`);
+      await held.next(page);
+      const port = /** @type {any} */ (page.at('#cal-body .page-scrollport'));
+      port.scrollTop = 120; // someone scrolls the new view while the rest is on its way
+      for (const part of ['detail column', 'sidebar', 'nothing more']) {
+        await held.next(page);
+        assert.ok(page.at('#cal-body .page-scrollport') === port, `${view}, ${part}: the view is not drawn again`);
+        assert.equal(port.scrollTop, 120, `${view}, ${part}: the position stands`);
+        assert.ok(page.doc.activeElement === chosen, `${view}, ${part}: the focus stays on the chosen tab`);
+      }
+    });
+  }
+});
+
 test('a second change of view while the first is drawn: the last one stands, nothing of the first comes late (#2358)', async () => {
   for (const frames of [0, 1, 2]) {
     const held = heldFrames();
