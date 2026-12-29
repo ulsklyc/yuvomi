@@ -514,7 +514,7 @@ test('undo-transfer: scheitert ein Artikel, bleibt die ganze Uebergabe stehen', 
   } finally {
     db.exec('DROP TRIGGER undo_fails');
   }
-  assert.deepEqual(shoppingItems(listId).map((i) => i.name).sort(), ['Fenchel', 'Lauch']);
+  assert.deepEqual(shoppingItems(listId).map((/** @type {any} */ i) => i.name).sort(), ['Fenchel', 'Lauch']);
 });
 
 // --------------------------------------------------------------------------

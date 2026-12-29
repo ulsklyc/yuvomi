@@ -249,7 +249,7 @@ test('Auswahlmodus: das Menue tritt ab und bekommt beim Verlassen den Fokus - er
 });
 
 test('Auswahlmodus: Loeschen nennt die Zahl, sieht anders aus als sein Nachbar und fragt vorher', async () => {
-  await withContacts({ width: 390, split: false }, async ({ container, doc, tap, asked }) => {
+  await withContacts({ width: 390, split: false }, async ({ doc, tap, asked }) => {
     doc.body.insertAdjacentHTML('beforeend', '<div id="bulk-pill-layer"></div>');
     await tap('#contacts-tools-menu [data-action="select-mode"]');
     await tap('.select-circle:not([disabled])');

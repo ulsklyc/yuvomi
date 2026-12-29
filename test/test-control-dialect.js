@@ -2531,14 +2531,16 @@ test('Pillen-Rueckfrage: ohne confirm.detail bleibt die Pille, wie sie war', asy
 });
 
 test('Pillen-Rueckfrage: die Bestaetigung wartet laenger als ein Doppeltipp, Abbrechen nicht', async () => {
-  await withPillDom(async ({ setBulkPill, layer }) => {
+  await withPillDom(async (/** @type {any} */ { setBulkPill, layer }) => {
     setBulkPill({ label: '2 ausgewaehlt', actions: [
       { label: 'Loeschen', danger: true, confirm: { question: '2 Aufgaben loeschen?' }, onClick() {} },
     ] });
     // Beide Kapseln liegen bei 390 und 414px auf derselben Stelle: der zweite Tipp traefe die Bestaetigung.
+    /** @type {[() => void, number][]} */
     const waits = [];
     const { setTimeout: later } = globalThis;
-    globalThis.setTimeout = (fn, ms) => { waits.push([fn, ms]); return 0; };
+    globalThis.setTimeout = /** @type {any} */ ((/** @type {any} */ fn, /** @type {any} */ ms) => { waits.push([fn, ms]); return 0; });
+    /** @type {any} */
     let bar;
     try { bar = openConfirm(layer); } finally { globalThis.setTimeout = later; }
     const [cancel, confirm] = bar.querySelector('.list-bulkbar__choices').children;

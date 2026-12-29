@@ -14,6 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { readFileSync } from './read-source.js';
 import { DESKTOP, PHONE, at, parseHtml, px, token } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { withMeals } from './meals-harness.js';
@@ -62,6 +63,17 @@ test('Kueche mobil D11: Kapsel 36-40px hoch, 12px Luft ums Wort, der Zaehler mit
         assert.equal(read(m, badge, 'color', env), token('--color-text-primary'), `${where}: die Zahl traegt volle Tinte`);
       }
     }
+  }
+});
+
+test('Kueche: eine Seite heisst in ihrer Ueberschrift wie ihr Reiter, und der Weg in den Einkauf heisst ueberall gleich', () => {
+  const words = (/** @type {any} */ el) => String(el.textContent).trim();
+  for (const m of MOBILE) assert.equal(words(one(/** @type {any} */ (m.root), 'h1')), words(one(m.bar, '[aria-current="page"], [aria-selected="true"]')).replace(/\d+$/, ''), m.page);
+  const { toShoppingList, toShoppingListNamed } = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8')).common;
+  const named = new RegExp(`^${toShoppingListNamed.replace(/\{\{\w+\}\}/g, '.+')}$`);
+  for (const page of ['meals', 'recipes']) {
+    const said = BARS.filter((m) => m.page === page).flatMap((m) => [...m.root.querySelectorAll('button')]).map((el) => el.getAttribute('aria-label') ?? words(el));
+    assert.ok(said.some((s) => s === toShoppingList || named.test(s)), page);
   }
 });
 
@@ -502,7 +514,7 @@ test('Zeilenname der Kueche: er bricht in Woertern um, mit Trennstrich, nie geku
   // Bei 320px blieben von "Broccoli" vier Zeichen, und als Flex-Kind, das nicht waechst, stand der Name 8px breit.
   const wrong = names.map((n) => [n, ...['overflow-wrap', 'hyphens', 'flex-grow', 'text-overflow', 'white-space'].map((prop) => read(n, n.el, prop, at(PHONE, { width: 320 })))])
     .filter(([, wrap, hyphens, grow, overflow, space]) => wrap !== 'anywhere' || hyphens !== 'auto' || grow !== '1' || overflow === 'ellipsis' || space === 'nowrap')
-    .map(([n, ...got]) => `${n.page}: ${nameOf(n.el)} ${got}`);
+    .map(([n, ...got]) => { const { page, el } = /** @type {(typeof names)[number]} */ (n); return `${page}: ${nameOf(el)} ${got}`; });
   assert.deepEqual([...new Set(wrong)], []);
 });
 

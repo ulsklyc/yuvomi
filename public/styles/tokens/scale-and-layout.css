@@ -547,7 +547,7 @@
    * und schnitt das Dashboard-Raster mitten in einer Widget-Reihe ab. Nötig ist
    * nicht „nie verdeckt", sondern „nie unerreichbar"; die Begründung samt
    * Messung steht an der Regel in layout.css. ENTFALLEN bleibt --fab-lane
-   * (Guard in test-frontend-audit.js).
+   * (keine Gasse in der Zeile: test-control-cascade-pages.js).
    *
    * AUF DEM TELEFON GIBT ES DIESE ZONE NICHT MEHR (2026-08-10).
    * Der FAB sass dort ueber der Bottom-Nav und hielt sich einen Streifen ueber
