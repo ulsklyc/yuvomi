@@ -316,6 +316,15 @@ test('phone month: one drag of the finger folds or opens the grid at most once, 
 
     rows.dispatchEvent({ type: 'wheel' }); scroll(20); scroll(40);
     assert.equal(collapsed(), true, 'the wheel folds by scrolling as before');
+
+    page.at('#month-collapse').click();
+    touch('touchstart', 600); touch('touchmove', 500); touch('touchend', 500);
+    assert.equal(collapsed(), false, 'reach: opened by the button halfway down the list, a drag leaves it open');
+    cell(page, '2026-09-10').click();
+    touch('touchstart', 600); touch('touchmove', 600, 120); touch('touchmove', 520, 140); touch('touchend', 520, 140);
+    assert.equal(collapsed(), false, 'a finger that is paging does not fold it');
+    touch('touchstart', 600); touch('touchmove', 580); touch('touchmove', 575, 130); touch('touchmove', 500); touch('touchend', 500);
+    assert.equal(collapsed(), true, 'on another day the list starts at its top, so a drag folds again');
   });
 });
 

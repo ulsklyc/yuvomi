@@ -4,6 +4,7 @@
  */
 
 import { requestHeadCollapse } from '/utils/collapsing-header.ts';
+import { periodSwipeLock } from '/utils/period-swipe.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';
@@ -108,7 +109,7 @@ export function syncMonthCollapse(view: HTMLElement, list: HTMLElement) {
 }
 
 /**
- * Wann die Liste das Raster auf die Woche einklappt - als reine Entscheidung,
+ * Wann das Scrollen mit Rad oder Taste (Finger: monthPullStep) das Raster auf die Woche einklappt - als reine Entscheidung,
  * damit die zwei Fallen ohne Browser prüfbar sind:
  *
  * EINKLAPPEN nur beim Scrollen nach unten UND nur, wenn die Liste danach noch
@@ -183,17 +184,24 @@ export function wireMonthList(view: HTMLElement, list: HTMLElement) {
   // ueberlaeuft die Liste um ein paar Pixel oder gar nicht - dann kommt nie ein
   // Scroll, der einklappen duerfte, und am Listenanfang nie einer, der aufklappt.
   // EINE GESTE, HOECHSTENS EIN WECHSEL: danach ist `pull` leer, bis der Finger neu aufsetzt.
-  let pull: { x: number; y: number; atTop: boolean } | null = null;
+  let pull: { x: number; y: number; atTop: boolean; lock: ReturnType<typeof periodSwipeLock> } | null = null;
   const pulled = (touch: Touch | undefined) => {
     if (!pull || !touch) return;
-    const step = monthPullStep({ collapsed: calState._monthCollapsed, atTop: pull.atTop, dx: touch.clientX - pull.x, dy: touch.clientY - pull.y, hold });
+    const dx = touch.clientX - pull.x;
+    const dy = touch.clientY - pull.y;
+    // The same finger is paging to the next period: the grid must not fold under the neighbour it shows.
+    pull.lock ??= periodSwipeLock(dx, dy);
+    if (pull.lock === 'swipe') return;
+    const step = monthPullStep({ collapsed: calState._monthCollapsed, atTop: pull.atTop, dx, dy, hold });
     if (step === 'stay') return;
     pull = null;
     setCollapsed(step === 'collapse');
   };
   rows.addEventListener('touchstart', (e) => {
     byFinger = true;
-    pull = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, atTop: rows.scrollTop <= 0 } : null;
+    // Another day put the list back at its top without a scroll that would say so.
+    if (rows.scrollTop <= 0) hold = false;
+    pull = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, atTop: rows.scrollTop <= 0, lock: null } : null;
   }, { passive: true });
   rows.addEventListener('touchmove', (e) => pulled(e.touches[0]), { passive: true });
   // Chrome hands out moves of a scrolling finger only every 200ms: a quick flick is over before the first.
