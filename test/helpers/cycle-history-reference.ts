@@ -7,7 +7,7 @@
 import { addLocalDays } from '../../public/shared/date.ts';
 import { PAIN_SYMPTOM_VALUES } from '../../public/shared/health-cycle/bleeding-pain.ts';
 import { reconstructCycles } from '../../public/shared/health-cycle/phases.ts';
-import { dayKey, daysBetween, mean } from '../../public/shared/health-cycle/stats.ts';
+import { dayKey, mean } from '../../public/shared/health-cycle/stats.ts';
 import { normalizeFeelingEntries } from '../../public/shared/health-cycle/symptoms.ts';
 import { normalizeSymptomEntries, PHASE } from '../../public/shared/health-cycle/vocabulary.ts';
 import type { PainSummary, PeakPainDay } from '../../public/shared/health-cycle/bleeding-pain.ts';
@@ -17,6 +17,13 @@ import type { SymptomEntry } from '../../public/shared/health-cycle/vocabulary.t
 
 const MIN_CYCLES_FOR_PEAK_PAIN_DAY = 2;
 const MIN_AVG_INTENSITY_FOR_PEAK_PAIN_DAY = 2;
+
+function daysBetween(aKey: unknown, bKey: unknown): number {
+  const a = Date.parse(`${dayKey(aKey)}T00:00:00Z`);
+  const b = Date.parse(`${dayKey(bKey)}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return NaN;
+  return Math.round((b - a) / 86400000);
+}
 
 function classifyDayPhase(cyc: Omit<ReconstructedCycle, 'nextStart'>, dateKey: string): DayPhase {
   if (daysBetween(cyc.cycleStart, dateKey) >= 0 && daysBetween(dateKey, cyc.mensEnd) >= 0) return PHASE.MENSTRUATION;
