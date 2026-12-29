@@ -29,6 +29,7 @@ import { ARCHIVE_STATUS, MAX_ROTATION_POOL } from '../../services/task-fields.js
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import { attachSyncedLists } from '../../services/task-synced-list.ts';
 import { ownReminderIds } from '../../services/reminder-flags.js';
+import { followTaskDueChange } from '../../services/task-reminder-shift.ts';
 import {
   pushToCalDAV,
   pathId,
@@ -983,6 +984,8 @@ export function registerTaskUpdateRoute(router: any) {
              // Aufgabe steht (wie im Einkauf, shopping.js).
              category,
              pathId(req));
+      // Before a routine moves on and before a follow-up copies them (#4184).
+      followTaskDueChange(db.get(), task, due_date, due_time);
       setAssignments(db.get(), task.id, userIds);
       // Rotation nur bei ausdruecklichem Feld schreiben (#647: nicht
       // mitgeschickt heisst nicht angefasst); null loescht Modus und Pool.

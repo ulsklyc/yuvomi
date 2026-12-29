@@ -114,10 +114,10 @@ function seriesIdOf(row: Row | undefined): number | null {
 }
 
 /**
- * The caller's reminders of one record, as text to compare. The routes store the
- * new time of a task, of a single event and of a synced series without moving
- * `remind_at` (the dialog of the app does that itself), and for a series of the
- * household they do move it. So it is measured, not assumed. Empty means there is none. Dismissed ones count as gone, as in the app.
+ * The caller's reminders of one record, as text to compare. The routes move
+ * `remind_at` along with a task or an event (#4184), but a reminder of a series
+ * stays where it is when only its occurrence moves, and so does a stray one of
+ * a task that gets its first due date. So it is measured, not assumed. Empty means there is none. Dismissed ones count as gone, as in the app.
  */
 function ownReminders(db: Database, type: 'task' | 'event', id: number, userId: number | null): string {
   const rows = db.prepare(`
@@ -227,7 +227,7 @@ function taskAndShoppingTools(deps: ToolDeps, { requiredId, changedFields }: Inp
       name: 'update_task',
       title: 'Update task',
       annotations: CHANGES,
-      description: 'Change fields of an existing task. A field left out stays as it is, null clears it. Clearing the due date also removes the reminders of the task, those of other members included. Otherwise reminders may stay behind when the due date or time changes: reminders_unchanged true in the answer means that the reminder of the user still fires at the old time, so tell them. Use complete_task to tick it off.',
+      description: 'Change fields of an existing task. A field left out stays as it is, null clears it. Clearing the due date also removes the reminders of the task, those of other members included. Moving the due date or time moves the reminders of the task by the same distance. If reminders_unchanged true is in the answer, the reminder of the user still fires at the old time, so tell them. Use complete_task to tick it off.',
       scope: { module: 'tasks', access: 'write' },
       inputSchema: {
         type: 'object',
@@ -472,7 +472,7 @@ function eventTools(deps: ToolDeps, { requiredId, changedFields }: InputChecks):
       name: 'update_event',
       title: 'Update calendar event',
       annotations: CHANGES,
-      description: 'Change fields of an existing calendar event. A field left out stays as it is, null clears it. To move an event, send start and end together: the end does not follow the start. An event of a series (is_recurring in list_upcoming_events) needs apply_to; if it is not clear whether one occurrence or the whole series is meant, ask first. A synced series may refuse the change of a single occurrence: then tell the user, and never fall back to "series". An event of a subscribed calendar no longer receives updates from its feed once it is changed here. Reminders may stay behind when the start changes: reminders_unchanged true in the answer means that the reminder of the user still fires at the old time, so tell them.',
+      description: 'Change fields of an existing calendar event. A field left out stays as it is, null clears it. To move an event, send start and end together: the end does not follow the start. An event of a series (is_recurring in list_upcoming_events) needs apply_to; if it is not clear whether one occurrence or the whole series is meant, ask first. A synced series may refuse the change of a single occurrence: then tell the user, and never fall back to "series". An event of a subscribed calendar no longer receives updates from its feed once it is changed here. Moving an event or a whole series moves its reminders by the same distance. A reminder of the series stays behind when only one occurrence is moved: reminders_unchanged true in the answer means that the reminder of the user still fires at the old time, so tell them.',
       scope: { module: 'calendar', access: 'write' },
       inputSchema: {
         type: 'object',
