@@ -4,6 +4,7 @@
  */
 
 import { requestHeadCollapse } from '/utils/collapsing-header.ts';
+import { periodSwipeLock } from '/utils/period-swipe.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';
@@ -108,7 +109,7 @@ export function syncMonthCollapse(view: HTMLElement, list: HTMLElement) {
 }
 
 /**
- * Wann die Liste das Raster auf die Woche einklappt - als reine Entscheidung,
+ * Wann das Scrollen mit Rad oder Taste (Finger: monthPullStep) das Raster auf die Woche einklappt - als reine Entscheidung,
  * damit die zwei Fallen ohne Browser prüfbar sind:
  *
  * EINKLAPPEN nur beim Scrollen nach unten UND nur, wenn die Liste danach noch
@@ -130,6 +131,20 @@ export function monthCollapseStep({ collapsed, top, lastTop, room, hold }: { col
   return (top <= 0 && lastTop > 0) ? 'expand' : 'stay';
 }
 
+/** How far a finger travels before the grid folds or opens: a tap that slips or a short nudge does neither. */
+const PULL_PX = 48;
+
+/**
+ * What one drag of the finger over the list does (#3576). Up folds the month to the week; down opens it
+ * only when the finger went down with the list at its top. So reading back up to the first event leaves
+ * the grid alone, and the next pull opens it. A sideways drag means neither.
+ */
+function monthPullStep({ collapsed, atTop, dx, dy, hold }: { collapsed: boolean; atTop: boolean; dx: number; dy: number; hold: boolean }) {
+  if (Math.abs(dy) < PULL_PX || Math.abs(dy) <= Math.abs(dx)) return 'stay';
+  if (collapsed) return dy > 0 && atTop ? 'expand' : 'stay';
+  return dy < 0 && !hold ? 'collapse' : 'stay';
+}
+
 export function wireMonthList(view: HTMLElement, list: HTMLElement) {
   const rows = list.querySelector<HTMLElement>('#month-list-rows')!;
   const grid = view.querySelector<HTMLElement>('#month-grid')!;
@@ -138,6 +153,8 @@ export function wireMonthList(view: HTMLElement, list: HTMLElement) {
 
   let lastTop = 0;
   let hold = false;
+  // The list moves because of a finger (its momentum too), not a wheel or a key.
+  let byFinger = false;
   const setCollapsed = (value: boolean) => {
     calState._monthCollapsed = value;
     syncMonthCollapse(view, list);
@@ -154,36 +171,43 @@ export function wireMonthList(view: HTMLElement, list: HTMLElement) {
     const weeks = Number(view.style.getPropertyValue('--month-weeks')) || 5;
     const room = rows.scrollHeight - rows.clientHeight - grid.offsetHeight * (weeks - 1) / weeks;
     const step = monthCollapseStep({ collapsed: calState._monthCollapsed, top, lastTop, room, hold });
+    // A finger decides by its own way (monthPullStep): 12px of scrolling folded the month at once, and
+    // one drag there and back folded and opened it again (#3576).
+    if (byFinger && step !== 'release') { lastTop = top; return; }
     if (step === 'collapse') setCollapsed(true);
     else if (step === 'expand') setCollapsed(false);
     else if (step === 'release') hold = false;
     lastTop = top;
   }, { passive: true });
 
-  // DIE GESTE AM FINGER, NICHT NUR DAS SCROLL-EREIGNIS. Ein Tag mit drei
-  // Terminen ueberlaeuft die Liste um ein paar Pixel oder gar nicht - dann
-  // kommt nie ein Scroll, der einklappen duerfte, und am Listenanfang nie
-  // einer, der aufklappt. Hochziehen klappt deshalb auf die Woche ein,
-  // Herunterziehen am Listenanfang klappt auf. Die Pump-Falle oben gibt es
-  // hier nicht: aufgeklappt wird nur vom Finger oder vom Listenanfang NACH
-  // einer Bewegung, nie vom Klemmen.
-  let pullStart: number | null = null;
-  let pullAtTop = false;
+  // DIE GESTE AM FINGER, NICHT DAS SCROLL-EREIGNIS. Ein Tag mit drei Terminen
+  // ueberlaeuft die Liste um ein paar Pixel oder gar nicht - dann kommt nie ein
+  // Scroll, der einklappen duerfte, und am Listenanfang nie einer, der aufklappt.
+  // EINE GESTE, HOECHSTENS EIN WECHSEL: danach ist `pull` leer, bis der Finger neu aufsetzt.
+  let pull: { x: number; y: number; atTop: boolean; lock: ReturnType<typeof periodSwipeLock> } | null = null;
+  const pulled = (touch: Touch | undefined) => {
+    if (!pull || !touch) return;
+    const dx = touch.clientX - pull.x;
+    const dy = touch.clientY - pull.y;
+    // The same finger is paging to the next period: the grid must not fold under the neighbour it shows.
+    pull.lock ??= periodSwipeLock(dx, dy);
+    if (pull.lock === 'swipe') return;
+    const step = monthPullStep({ collapsed: calState._monthCollapsed, atTop: pull.atTop, dx, dy, hold });
+    if (step === 'stay') return;
+    pull = null;
+    setCollapsed(step === 'collapse');
+  };
   rows.addEventListener('touchstart', (e) => {
-    pullStart = e.touches.length === 1 ? e.touches[0].clientY : null;
-    pullAtTop = rows.scrollTop <= 0;
+    byFinger = true;
+    // Another day put the list back at its top without a scroll that would say so.
+    if (rows.scrollTop <= 0) hold = false;
+    pull = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, atTop: rows.scrollTop <= 0, lock: null } : null;
   }, { passive: true });
-  rows.addEventListener('touchmove', (e) => {
-    if (pullStart == null) return;
-    const dy = e.touches[0].clientY - pullStart;
-    if (calState._monthCollapsed && pullAtTop && dy > 32) {
-      pullStart = null;
-      setCollapsed(false);
-    } else if (!calState._monthCollapsed && !hold && dy < -32) {
-      pullStart = null;
-      setCollapsed(true);
-    }
-  }, { passive: true });
+  rows.addEventListener('touchmove', (e) => pulled(e.touches[0]), { passive: true });
+  // Chrome hands out moves of a scrolling finger only every 200ms: a quick flick is over before the first.
+  rows.addEventListener('touchend', (e) => { pulled(e.changedTouches[0]); pull = null; }, { passive: true });
+  rows.addEventListener('touchcancel', () => { pull = null; }, { passive: true });
+  for (const type of ['wheel', 'keydown', 'mousedown']) rows.addEventListener(type, () => { byFinger = false; }, { passive: true });
 
   list.querySelector<HTMLElement>('#month-collapse')!.addEventListener('click', () => {
     const next = !calState._monthCollapsed;
