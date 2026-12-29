@@ -22,7 +22,7 @@ function shellStub(name, register) {
 
 const STUBS = {
   '/sw-register.js': `
-    export function clearApiCache() {}
+    export function clearApiCache() { return globalThis.__clearApiCache?.(); }
     export const UPDATE_RELOAD_DELAY_MS = 200;
     export function onServiceWorkerUpdate() { return () => {}; }
   `,

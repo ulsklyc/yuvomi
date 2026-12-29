@@ -197,3 +197,59 @@ test('die Details des Absturzes tragen Name, Meldung und Stack - die Kopfzeile n
     });
   }
 });
+
+// ------------------------------------------------------------------ Die Grammatik des Leerzustands (utils/empty-state.ts)
+
+test('der Leerzustand: ein Titel ist eine h2, ohne Titel steht keine; die kompakte Form fuehrt nie einen', async () => {
+  const { emptyStateEl, emptyHintEl } = await import('../public/utils/empty-state.ts');
+  await withStage({}, () => {
+    const full = /** @type {any} */ (emptyStateEl({ title: 'Noch nichts', description: 'Ein Satz' }));
+    assert.deepEqual([...full.querySelectorAll('.empty-state__title')].map((el) => [el.tag, el.textContent]), [['h2', 'Noch nichts']],
+      'auf einer leeren Seite ist er der einzige Inhalt: ohne Ueberschrift ist sie fuer Vorleser strukturlos');
+    assert.equal(/** @type {any} */ (emptyStateEl({ description: 'Ein Satz' })).querySelector('h1, h2, h3, .empty-state__title'), null, 'kein leeres h2');
+    const hint = /** @type {any} */ (emptyHintEl('Keine Eintraege'));
+    assert.ok(hint.classList.contains('empty-state') && hint.classList.contains('empty-state--compact'), 'die kompakte Form ist dieselbe Grammatik');
+    assert.equal(hint.querySelector('h1, h2, h3, .empty-state__title'), null, 'ihr Abschnitt traegt den Kopf schon');
+    assert.equal(hint.textContent.trim(), 'Keine Eintraege');
+  });
+});
+
+test('die String-Form des Leerzustands ist die Element-Form, und einen onClick weist sie ab', async () => {
+  const { emptyStateEl, emptyStateHTML, emptyHintEl, emptyHintHTML } = await import('../public/utils/empty-state.ts');
+  await withStage({}, () => {
+    /** @type {any[]} */
+    const cases = [
+      { title: 'A <b>', description: 'B', hint: 'C', icon: 'inbox' },
+      { variant: 'no-results', title: 'A', terms: [{ text: 'Milch', icon: 'search' }] },
+      { variant: 'error', title: 'A', details: { summary: 'D', text: 'HTTP 500' }, action: { label: 'Neu', icon: 'plus', attrs: { id: 'neu', 'data-x': '1' } } },
+      { title: 'A', className: 'eigen', actions: [{ label: 'Eins' }, { label: 'Zwei' }] },
+      { compact: true, description: 'nur ein Satz' },
+    ];
+    for (const opts of cases) assert.equal(emptyStateHTML(opts), emptyStateEl(opts).outerHTML, JSON.stringify(opts));
+    assert.equal(emptyHintHTML('Leer', { icon: 'inbox', className: 'eigen' }), emptyHintEl('Leer', { icon: 'inbox', className: 'eigen' }).outerHTML);
+    // Er ueberlebt die Serialisierung nicht: der Knopf waere sichtbar, klickbar und ohne Wirkung.
+    assert.throws(() => emptyStateHTML({ title: 'A', action: { label: 'Neu', onClick: () => {} } }), TypeError);
+  });
+});
+
+test('ein Ladefehler der Kuechen-Seiten zeigt den Fehler mit Ausweg, nie den Leerzustand und nie nur einen Toast', async () => {
+  // Bei HTTP 500 sagte /shopping "Keine Listen - Neue Liste erstellen" bei 31 Artikeln: der Leerzustand behauptet Datenverlust.
+  const down = () => { throw Object.assign(new Error('HTTP 500'), { status: 500, data: {} }); };
+  /** @type {[string, string, any][]} */
+  const kitchen = [
+    // Die Rezeptliste neben der Woche laedt fuer sich und steht.
+    ['meals', 'withMeals', { answers: { '/meals': down }, recipes: [{ id: 1, title: 'Suppe', source: 'own', tags: [], ingredients: [] }] }],
+    ['recipes', 'withRecipes', { answers: { '/recipes': down } }],
+    ['shopping', 'withShopping', { answers: { '/shopping': down } }],
+    ['pantry', 'withPantry', { items: [{ get id() { return down(); } }] }],
+  ];
+  for (const [name, helper, options] of kitchen) {
+    const harness = /** @type {any} */ (await import(`./${name}-harness.js`));
+    await harness[helper](options, async (/** @type {any} */ page) => {
+      const states = [...page.container.querySelectorAll('.empty-state')].filter((el) => !el.closest('.split-view__detail'));
+      assert.deepEqual(states.map((el) => el.getAttribute('role')), ['alert'], `${name}: genau der Fehlerzustand`);
+      assert.ok(states[0].querySelector('button'), `${name}: ein Weg heraus`);
+      assert.deepEqual(page.toasts ?? [], [], `${name}: kein Toast daneben`);
+    });
+  }
+});

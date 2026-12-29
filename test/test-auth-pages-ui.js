@@ -786,6 +786,26 @@ test('/pair: ein falscher Code steht uebersetzt am Feld, ein anderer Fehler nich
   });
 });
 
+test('/pair: neu geladen wird erst, wenn der Offline-Cache wirklich leer ist', async () => {
+  // Das Loeschen laeuft im Worker: wer nur abschickt und neu laedt, zeigt dem Tablett die Antworten der Person davor.
+  const g = /** @type {any} */ (globalThis);
+  let cleared = () => {};
+  g.__clearApiCache = () => new Promise((resolve) => { cleared = () => resolve(undefined); });
+  try {
+    await on(pair, { answer: ({ path }) => (path.endsWith('/displays/pair') ? { body: {} } : undefined) }, async (page) => {
+      const { location } = /** @type {any} */ (page.doc).defaultView ?? g.window;
+      const before = location.href;
+      page.fill({ '#pair-code': generatePairingCode() });
+      await page.submit();
+      assert.equal(page.writes().length, 1, 'Reichweite: gekoppelt');
+      assert.equal(location.href, before, 'neu geladen, bevor der Worker quittiert hat');
+      cleared();
+      await settle();
+      assert.equal(location.href, '/');
+    });
+  } finally { delete g.__clearApiCache; }
+});
+
 // ----------------------------------------------------------- offline.html
 
 test('R24: offline.html steht auf der Buehne der Zugangsseiten und heisst wie der Zustand der App', async () => {

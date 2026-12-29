@@ -1145,3 +1145,121 @@ test('ohne Bewegung oeffnet und schliesst eine Leseansicht ohne Uebergang, sonst
     assert.notEqual(val(css, el, prop, DESKTOP) ?? 'none', 'none', cls);
   }
 });
+
+// ------------------------------------------------------------------
+// Was verborgen ist, haelt seinen Platz oder nimmt keinen Zeiger
+// ------------------------------------------------------------------
+
+/** Ein Element unter dem Zeiger (oder mit dem Fokus darin), sein Weg nach oben mit. @param {El} el @param {string} name */
+const reached = (el, name) => {
+  const more = new Map();
+  for (let at = /** @type {any} */ (el); at; at = at.parentElement) more.set(at, new Set([name]));
+  return live(more);
+};
+
+test('was erst unter dem Zeiger oder mit dem Fokus erscheint, nimmt vorher keinen Klick', () => {
+  /** @type {Set<string>} */
+  const wrong = new Set();
+  const done = new Set();
+  for (const m of MASTERS) {
+    const css = appCss(m.sheet);
+    const rest = live();
+    for (const el of candidates(css, /** @type {any} */ (m.root), 'opacity', /^0$/)) {
+      const key = `${m.sheet} ${m.width} ${el.parentElement?.className} > ${el.className}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      if (val(css, el, 'opacity', m.env, { state: rest }) !== '0') continue;
+      const shows = ['hover', 'focus-within'].some((name) => val(css, el, 'opacity', m.env, { state: reached(el, name) }) === '1');
+      if (!shows) continue;
+      // Ein Wort der eingeklappten Seitenleiste ist Text, kein Ziel.
+      if (el.classList.contains('nav-item__label') || el.classList.contains('nav-section-label')) continue;
+      if (val(css, el, 'pointer-events', m.env, { state: rest }) !== 'none' && val(css, el, 'visibility', m.env, { state: rest }) !== 'hidden') wrong.add(`${m.page} ${m.width}: ${nameOf(el)}`);
+    }
+  }
+  assert.ok(done.size >= 40, `Reichweite: ${done.size} im Ruhezustand unsichtbare Elemente gefragt`);
+  assert.deepEqual([...wrong], []);
+});
+
+test('der Griff der Einzelzeile bleibt unsichtbar stehen: die Bedienzone springt nicht (Re-Critique 2026-10-17, A2)', () => {
+  // `display: none` rueckte Menge, Avatare und Mehr-Knopf der Einzelzeile um die Griffbreite nach rechts (Einkauf 390: 276 -> 314).
+  const seen = new Set();
+  for (const { m, css, els } of drawing('.row-carrier > .swipe-row .list-row__drag', ({ page }) => /shopping|tasks/.test(page))) {
+    // Am Telefon steht der Griff erst beim Sortieren.
+    for (const page of m.root.querySelectorAll('.tasks-page, .shopping-page')) page.classList.add('is-sorting');
+    const state = live();
+    const shown = (/** @type {El} */ el) => val(css, el, 'display', m.env, { state }) !== 'none';
+    const alone = els.filter((el) => el.closest('.row-carrier')?.children.length === 1);
+    if (!els.some((el) => !alone.includes(el) && shown(el))) continue;
+    for (const el of alone) {
+      seen.add(`${m.page} ${m.width}`);
+      assert.deepEqual([shown(el), val(css, el, 'visibility', m.env, { state })], [true, 'hidden'], `${m.page}/${m.state}`);
+      const main = /** @type {El | null} */ (el.closest('.task-card__main'));
+      const columns = main && val(css, main, 'grid-template-columns', m.env, { state });
+      if (columns && m.width < 640) assert.match(columns, /1fr\) auto auto/, `${m.page}/${m.state}: die Spalte des Griffs fehlt`);
+    }
+  }
+  for (const where of ['shopping 1280', 'tasks 1280', 'tasks 375']) assert.ok(seen.has(where), `Reichweite: ${where} in ${[...seen]}`);
+});
+
+test('der Ruecksprung auf heute ist im laufenden Zeitraum unsichtbar und haelt seinen Platz (PR #1200)', () => {
+  const hits = drawing('.btn.is-current');
+  assert.ok(new Set(hits.map(({ m }) => m.page)).size >= 5, `Reichweite: ${pagesOf(hits)}`);
+  let measured = 0;
+  for (const { m, css, els } of hits) for (const el of els) {
+    assert.equal(val(css, el, 'visibility', m.env), 'hidden', m.page);
+    const display = val(css, el, 'display', m.env);
+    el.classList.remove('is-current');
+    const [elsewhere, position] = [val(css, el, 'display', m.env), val(css, el, 'position', m.env)];
+    el.classList.add('is-current');
+    // Am Telefon liegt er auf dem Wert selbst und nimmt keinen Platz ein.
+    if (position === 'absolute') continue;
+    measured += 1;
+    // Aus dem Fluss genommen liefe der Pfeil daneben mit jedem Wechsel unter dem Finger weg.
+    assert.equal(display, elsewhere, `${m.page} ${m.width}: im laufenden Zeitraum eine andere Box`);
+  }
+  assert.ok(measured >= 20, `Reichweite: ${measured} Knoepfe im Fluss`);
+});
+
+test('der Wochenkopf der Mahlzeiten kuerzt sein Datum und haelt „Heute" am Telefon auf Pfeilbreite, in einer Zeile (PR #1200)', () => {
+  const phone = at(PHONE, { width: 320 });
+  const label = first('meals', '.week-nav__label');
+  assert.deepEqual(['overflow', 'text-overflow', 'white-space'].map((p) => val(label.css, label.el, p, phone)), ['hidden', 'ellipsis', 'nowrap'], 'sonst malt der Text unter den Pfeil');
+  const today = first('meals', '.week-nav__today');
+  assert.equal(len(val(today.css, today.el, 'min-width', phone)), len(val(today.css, today.el, 'min-height', phone)), 'schmal ein Icon-Knopf, kein Wort in der Breite der Sprache');
+  assert.notEqual(val(today.css, today.el, 'flex-basis', phone), '100%');
+  const nav = first('meals', '.week-nav');
+  for (const env of [phone, WIDE]) assert.notEqual(val(nav.css, nav.el, 'flex-wrap', env), 'wrap', 'keine eigene Zeile fuer „Heute"');
+});
+
+test('die Symbolauswahl gibt ihre Hoehe an das Raster weiter: der Fuss bleibt im Bild', () => {
+  // Die Regel stand an einer Klasse, die kein Markup trug: das Raster wuchs, und Entfernen/Abbrechen lagen unter der Kante.
+  const { css, el: results } = first('components-waste', '.icon-picker__results');
+  const phone = { ...PHONE, viewportHeight: 568 };
+  const dialog = /** @type {El} */ (results.closest('dialog'));
+  assert.notEqual(val(css, dialog, 'max-height', phone) ?? 'none', 'none', 'Vorbedingung: der Dialog ist gedeckelt');
+  for (let el = results.parentElement; el && el !== dialog; el = el.parentElement) {
+    assert.deepEqual(['display', 'flex-direction', 'min-height'].map((p) => val(css, el, p, phone)), ['flex', 'column', '0'], nameOf(el));
+    assert.notEqual(val(css, el, 'max-height', phone) ?? 'none', 'none', nameOf(el));
+  }
+  assert.equal(val(css, results, 'overflow-y', phone), 'auto');
+});
+
+test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und genau EIN Rahmen umschliesst das Konto', () => {
+  const lists = drawing('.settings-sync-accounts');
+  assert.ok(pagesOf(lists).length >= 5, `Reichweite: ${pagesOf(lists)}`);
+  for (const { m, css, els } of lists) for (const el of els) assert.equal(val(css, el, 'grid-template-columns', PHONE), 'minmax(0, 1fr)', m.page);
+  for (const { m, css, els } of drawing('.settings-status-summary__details li')) for (const el of els) assert.equal(val(css, el, 'overflow-wrap', PHONE), 'anywhere', m.page);
+  const accounts = drawing('.caldav-account-item');
+  assert.ok(accounts.length >= 3, `Reichweite: ${pagesOf(accounts)}`);
+  let inner = 0;
+  for (const { m, css, els } of accounts) for (const el of els) {
+    assert.equal(val(css, el, 'border-top-style', PHONE), 'solid', m.page);
+    // Aus der Tinte gemischt: --color-border ist im dunklen Theme dunkler als die Karte (1,06:1), ein Glas-Token auf Weiss unsichtbar.
+    assert.ok(String(val(css, el, 'border-top-color', PHONE)).includes(String(token('--color-text-primary'))), m.page);
+    for (const part of el.querySelectorAll('.settings-status-summary, .settings-disclosure')) {
+      inner += 1;
+      assert.ok(['0', '0px', 'none'].some((none) => [val(css, part, 'border-left-width', PHONE), val(css, part, 'border-left-style', PHONE)].includes(none)), `${m.page}: ${nameOf(part)} rahmt ein zweites Mal`);
+    }
+  }
+  assert.ok(inner >= 3, 'Reichweite: Statuszeile und Kalenderliste im Konto');
+});
