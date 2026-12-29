@@ -374,6 +374,34 @@ test('#4101: a week moved behind the end stays when the series is saved with the
   }
 });
 
+test('#4101: a later end of the series keeps a week moved behind it', async () => {
+  const { meal, first, second, third } = await threeWeeks('Bibimbap');
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('PUT', `/meals/${meal.id}?scope=series`, { repeat_until: dateKey(22) })).status, 200);
+  const uids = await uidByDay();
+  assert.deepEqual(Object.keys(uids).sort(), [1, 8, 22, 25].map((offset) => compact(dateKey(offset))));
+  assert.deepEqual([1, 8, 25].map((offset) => uids[compact(dateKey(offset))]), [first, second, third]);
+});
+
+test('#4101: deleting from a week moved behind the end on does not make the series longer', async () => {
+  const { first, second } = await threeWeeks('Kimchi');
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('DELETE', `/meals/${mealOn(25)}?scope=future`)).status, 204);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }));
+  assert.equal(db.prepare('SELECT end_date FROM meal_recurrence_templates').pluck().get(), dateKey(15));
+  // Nor does the deleted meal come back on the day the series had for it.
+  for (const offset of [15, 22]) await api('GET', `/meals?week=${dateKey(offset)}`);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 8: second }), 'opening the weeks');
+});
+
+test('#4101: deleting from a moved week on keeps an earlier one that is behind the end too', async () => {
+  const { first, second } = await threeWeeks('Udon');
+  assert.equal(await move(8, 17), 200);
+  assert.equal(await move(15, 25), 200);
+  assert.equal((await api('DELETE', `/meals/${mealOn(25)}?scope=future`)).status, 204);
+  assert.deepEqual(await uidByDay(), onDays({ 1: first, 17: second }));
+});
+
 test('#4101: a week that stood on another week\'s day and moves on does not take that week along', async () => {
   const { meal, first, second, third } = await threeWeeks('Laksa');
   assert.equal(await move(8, 22), 200);

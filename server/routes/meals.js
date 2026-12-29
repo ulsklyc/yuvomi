@@ -719,8 +719,9 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Ein neu gesetztes (oder vorgezogenes) Ende muss die bereits
       // materialisierten Instanzen dahinter mitnehmen - sonst bliebe die Serie
       // sichtbar über ihr eigenes Ende hinaus bestehen.
-      // Only then: a meal moved behind the end stays when the end does (#4101).
-      if (nEndDate && nEndDate !== tpl.end_date) cutSeriesAfter(db.get(), templateId, nEndDate);
+      // Only an earlier end: a meal moved behind the end stays when the end
+      // stays or moves to a later day (#4101).
+      if (nEndDate && (!tpl.end_date || nEndDate < tpl.end_date)) cutSeriesAfter(db.get(), templateId, nEndDate);
 
       db.get().prepare(`
         UPDATE meals
@@ -840,7 +841,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   // schon wieder ein neues erzeugte (#619).
   if (req.query.scope === 'future' && meal.recurrence_template_id) {
     const templateId = meal.recurrence_template_id;
-    const tpl = db.get().prepare('SELECT start_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
+    const tpl = db.get().prepare('SELECT start_date, end_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
     const newEnd = addDays(meal.date, -1);
 
     withTx(db.get(), () => {
@@ -851,7 +852,8 @@ router.delete('/:id', validateRequest(), (req, res) => {
       // Ausnahmen ab).
       if (!tpl || newEnd < tpl.start_date) {
         db.get().prepare('DELETE FROM meal_recurrence_templates WHERE id = ?').run(templateId);
-      } else {
+      } else if (!tpl.end_date || newEnd < tpl.end_date) {
+        // A meal moved behind the end never makes the series longer (#4101).
         db.get().prepare('UPDATE meal_recurrence_templates SET end_date = ? WHERE id = ?')
           .run(newEnd, templateId);
       }
