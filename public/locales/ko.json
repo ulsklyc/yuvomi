@@ -3972,6 +3972,7 @@
         "remoteErrorFailed": "서버 요청이 실패했습니다.",
         "caldavSyncCalendarUnreadable": "하나의 캘린더 또는 목록을 읽을 수 없습니다. 계정의 나머지는 정상적으로 동기화되었습니다.",
         "caldavSyncNothingListed": "선택된 항목이 있지만 서버가 캘린더나 목록을 알려 주지 않았습니다. 아무것도 동기화되지 않았습니다.",
+        "caldavSyncNotSent": "여기에서 변경한 내용을 서버로 보내지 못했습니다. 변경 내용은 유지되며 다음 동기화 때 다시 시도합니다.",
         "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요.",
         "caldavErrorPasswordRequired": "다른 서버나 사용자 이름에는 비밀번호를 다시 입력해야 합니다.",
         "caldavErrorAccountGone": "이 CalDAV 계정은 더 이상 존재하지 않습니다.",

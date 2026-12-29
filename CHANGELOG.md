@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A CalDAV sync that cannot send your changes no longer reports success** (#4080). When the server
+  still answers but takes no changes, the account under Settings now says that they could not be sent
+  and are tried again on the next sync, for events and for reminder lists. One entry the server
+  refuses on its own does not mark the account.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

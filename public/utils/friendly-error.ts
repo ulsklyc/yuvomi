@@ -609,10 +609,11 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['remote_redirect_refused', 'settings.remoteErrorRedirect'],
   ['remote_failed', 'settings.remoteErrorFailed'],
   // The last run of a CalDAV account (#3530): one calendar or list was not read,
-  // or the run failed on this server and not at the remote one.
+  // local changes were not sent, or the run failed on this server and not at the remote one.
   ['caldav_sync_failed', 'settings.caldavSyncFailed'],
   ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
   ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
+  ['caldav_sync_not_sent', 'settings.caldavSyncNotSent'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],

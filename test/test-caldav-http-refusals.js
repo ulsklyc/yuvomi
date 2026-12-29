@@ -2344,3 +2344,58 @@ test('Kontosuche: eine fruehere 404 ueberdeckt keinen spaeteren Netzfehler', asy
     _setRemoteFetch(null);
   }
 });
+
+// ── The outcome at the account: reading works, sending does not (#4080) ─────────
+
+/** @type {any} */
+const server = dav;
+const SYNCS = {
+  events: {
+    waiting: () => { const cal = calendar(); pendingEventDeletion(cal); pendingEventChange(cal); },
+    run: () => caldavSync.sync(),
+    outcome: () => caldavSync.getStatus(db).accounts[0],
+    upload: () => localEvent(calendar().url),
+  },
+  reminders: {
+    waiting: () => { const list = taskList(); pendingTaskDeletion(list); pendingTaskChange(list); },
+    run: () => remindersSync.sync(),
+    outcome: () => remindersSync.getStatus(db).accounts[0],
+    upload: () => localTask(taskList()),
+  },
+};
+
+for (const [name, { waiting, run, outcome, upload }] of Object.entries(SYNCS)) {
+  for (const method of ['PUT', 'DELETE']) {
+    test(`${name}: a server that answers reads but refuses ${method} with 503 is no clean run`, async () => {
+      reset();
+      waiting();
+      server.refuse({ method, status: 503 });
+      const answer = await run();
+      assertRefused(method, 503);
+      assert.deepEqual(answer.failedAccounts.map((/** @type {any} */ f) => [f.name, f.reason]), [['Fake', 'caldav_sync_not_sent']]);
+      assert.equal(outcome().lastErrorReason, 'caldav_sync_not_sent');
+
+      server.allowAll();
+      assert.deepEqual((await run()).failedAccounts, []);
+      assert.equal(outcome().lastErrorReason, null, 'the next clean run clears it');
+    });
+  }
+
+  test(`${name}: a refused upload of a new entry counts as well`, async () => {
+    reset();
+    upload();
+    server.refuse({ method: 'PUT', status: 503 });
+    await run();
+    assertRefused('PUT', 503);
+    assert.equal(outcome().lastErrorReason, 'caldav_sync_not_sent');
+  });
+
+  test(`${name}: one entry the server refuses does not mark the account`, async () => {
+    reset();
+    waiting();
+    server.refuse({ method: 'PUT', status: 422 });
+    assert.deepEqual((await run()).failedAccounts, []);
+    assertRefused('PUT', 422);
+    assert.equal(outcome().lastErrorReason, null);
+  });
+}

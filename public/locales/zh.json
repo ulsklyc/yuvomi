@@ -3953,6 +3953,7 @@
         "remoteErrorFailed": "对服务器的请求失败。",
         "caldavSyncCalendarUnreadable": "一个日历或列表无法读取。帐户的其余部分已正常同步。",
         "caldavSyncNothingListed": "已选择部分项目，但服务器未列出任何日历或列表。未同步任何内容。",
+        "caldavSyncNotSent": "在此处所做的更改无法发送到服务器。更改会保留，并在下次同步时重试。",
         "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。",
         "caldavErrorPasswordRequired": "更换服务器或用户名后，需要重新输入密码。",
         "caldavErrorAccountGone": "此 CalDAV 账户已不存在。",

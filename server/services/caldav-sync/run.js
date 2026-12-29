@@ -31,7 +31,7 @@ import {
   uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
-import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
+import { NOTHING_LISTED, fetchFailureOf, outcomeFields, recordOutcome, sendFailureOf, settleOutcome, syncFailureOf } from '../caldav-outcome.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -626,6 +626,7 @@ async function syncAccount(account, makeClient, inbound) {
   // #2135): Aufräumen, Löschen, Ändern und Uploads. Nach der ersten
   // kontoweiten Absage geht in diesem Lauf nichts mehr an das Konto.
   const stop = outbound.createRefusalStop();
+  let sendingBrokeOff = false;
 
   // Ausgehende Löschungen und Änderungen (#593). Nach dem Inbound, weil der
   // Weg zum Objekt für Bestandstermine erst aus dessen Abruf bekannt wird;
@@ -649,6 +650,7 @@ async function syncAccount(account, makeClient, inbound) {
     });
     if (pushed) log.info(`${pushed} local change(s) pushed to the server.`);
   } catch (err) {
+    sendingBrokeOff = true;
     log.error(`Outbound changes failed for account ${account.id}:`, err.message);
   }
 
@@ -665,7 +667,10 @@ async function syncAccount(account, makeClient, inbound) {
   // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
   acc.changedCount += deletedCount;
 
-  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount, failure: fetchFailureOf(fetchErrors, fetchedCount) };
+  return {
+    eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount,
+    failure: fetchFailureOf(fetchErrors, fetchedCount) ?? sendFailureOf(stop, sendingBrokeOff),
+  };
 }
 
 /**
