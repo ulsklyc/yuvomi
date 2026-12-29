@@ -53,6 +53,7 @@ import { deleteBirthdayArtifacts } from './birthdays.js';
 import { closeFormerMoney } from './reward-money.js';
 import { endPairingCodesIssuedBy } from './display-accounts.js';
 import { endDevicePairingCodes } from './device-pairing.js';
+import { revokeConnections } from '../oauth/revoke.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { withTx } from '../db/tx.ts';
 import { revokePaymentTasksForUsers } from './payment-task-audience.js';
@@ -344,6 +345,9 @@ function deactivate(database, userId) {
   database.prepare(`
     UPDATE invites SET revoked_at = ? WHERE created_by = ? AND accepted_at IS NULL AND revoked_at IS NULL
   `).run(now, userId);
+  // The AI apps this account connected (#4175). Revoked for good: reactivating
+  // the account does not bring them back, the person connects again.
+  revokeConnections(database, { userId });
   endPairingCodes(database, userId);
   database.prepare(`
     UPDATE users SET ${FEED_TOKEN_COLUMNS.map((column) => `${column} = NULL`).join(', ')} WHERE id = ?
