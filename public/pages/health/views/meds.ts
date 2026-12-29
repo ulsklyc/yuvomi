@@ -12,7 +12,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -106,9 +106,14 @@ const MED_LOG_WINDOW_MAX_DAYS = 28 + 1;
  * @param {number} baseDays
  */
 export function medsWithPlansPath(query: string, baseDays: number) {
+  return `/health/medications${query}${query ? '&' : '?'}${medPlanParams(baseDays)}`;
+}
+
+/** The query that attaches plans and dose entries; GET /health/summary takes the same. */
+export function medPlanParams(baseDays: number) {
   const today = todayKey();
   const from = addLocalDays(today, -(Math.max(baseDays, MED_LOG_WINDOW_MAX_DAYS) - 1));
-  return `/health/medications${query}${query ? '&' : '?'}include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
+  return `include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
 }
 
 /** Zeitpunkt eines Dosis-Eintrags wie im Server (LOG_WHEN), auf Minuten. */
@@ -224,7 +229,7 @@ export function wirePrn(root: HTMLElement) {
 
 export function medListMarkup() {
   if (!meds.list.length) {
-    return html`${foreign(emptyHintHTML(t('health.meds.noMeds')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.meds.noMeds'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${meds.list.map(medCardMarkup)}`;
 }

@@ -60,7 +60,7 @@ const STUBS = {
     export const auth = {
       login: async (...a) => viaStub('login', a, { user: null }),
       loginWithPasskey: async (...a) => viaStub('loginWithPasskey', a, { user: null }),
-      me: async () => ({ user: null }),
+      me: async (...a) => viaStub('me', a, { user: null }),
       getUsers: async () => ({ data: [] }),
       logout: async () => ({ ok: true }),
       updateProfile: async () => ({ user: null }),
@@ -275,7 +275,8 @@ const STUBS = {
     // Wie das Original mit isOpen(), hier an der Kennung (isOwnContext).
     export const captureModalContext = () => {
       const id = contextId();
-      return { contextId: id, isOpen: () => isOwnContext(id) };
+      // signal faellt wie im Original, sobald ein anderer Dialog den Platz hat.
+      return { contextId: id, isOpen: () => isOwnContext(id), signal: { get aborted() { return !isOwnContext(id); } } };
     };
     // Der Oeffnungswunsch mit Signal (Phase 3, E4): ein Platz in der Reihe der
     // Wuensche, nur der neueste gilt (#1997, Codex an #2132). Er faellt bei einem
@@ -307,10 +308,6 @@ const STUBS = {
       return current === undefined || typeof context !== 'string' || current === context;
     };
     export const promptModal = async (...args) => globalThis.__promptModal?.(...args) ?? null;
-  `,
-  // The old path hands on the door, like the original.
-  '/components/modal.js': `
-    export * from '/components/modal/index.ts';
   `,
   // Focus and field errors live beside the dialog (phase 4, M5). Its own parts import them
   // relatively and keep the originals.
@@ -371,7 +368,8 @@ const STUBS = {
     // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
     // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
     // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
-    export const btnLoading = () => () => {};
+    // Wer den Riegel gegen den zweiten Tipp sehen will, setzt globalThis.__btnLoading.
+    export const btnLoading = (btn) => globalThis.__btnLoading?.(btn) ?? (() => {});
     export const btnSuccess = () => {};
     export const btnError = () => {};
   `,
@@ -388,7 +386,7 @@ const STUBS = {
     );
   `,
   '/components/modal/footer.ts': `
-    export const mountFooter = () => null;
+    export const mountFooter = (...args) => globalThis.__mountFooter?.(...args) ?? null;
     export const decorateFooterDelete = () => [];
     export const updateHeaderAction = () => null;
   `,
@@ -398,7 +396,7 @@ const STUBS = {
     export const dockNextModal = (...args) => globalThis.__dockNextModal?.(...args);
   `,
   '/components/modal/dirty.ts': `
-    export const refreshDirtySnapshot = () => {};
+    export const refreshDirtySnapshot = () => { globalThis.__refreshDirtySnapshot?.(); };
   `,
   '/components/modal/lifecycle.ts': `
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
@@ -449,7 +447,7 @@ const STUBS = {
       return footer;
     };
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
-    export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
+    export const assignedRow = (...args) => globalThis.__assignedRow?.(...args) ?? { icon: 'user', label: '', value: '' };
   `,
   '/utils/stagger.ts': `
     export const stagger = () => {};
@@ -662,6 +660,7 @@ const STUBS = {
   // und __mountKitchenSearchTrailing (der Vorrats-Harness).
   '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
+    export const getLastKitchenRoute = () => '/meals';
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
@@ -684,6 +683,7 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  '/shell/theme.ts': shellStub('theme', 'registerTheme'),
   // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).

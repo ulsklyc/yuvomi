@@ -3,7 +3,7 @@
  * Purpose: move the status on, finish for someone, put away, clear the due date - each locks its
  *          neighbours, says a refusal in the words of the app and leaves the view once the server
  *          has confirmed.
- * Dependencies: ./writes.ts, /components/modal.js, /components/detail-view/index.ts,
+ * Dependencies: ./writes.ts, /components/modal/index.ts, /components/detail-view/index.ts,
  *               /utils/task-due.ts, /utils/undo-delete.ts, /utils/friendly-error.ts
  */
 import { api } from '/api.js';

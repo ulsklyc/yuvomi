@@ -7,7 +7,7 @@ import { html } from 'lit-html';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { applyMention } from '/shared/mentions.ts';
 import { isImeComposing } from '/utils/tactile.ts';
-import type { CommentContext, TaskPerson } from './types.ts';
+import type { CommentContext, CommentPerson } from './types.ts';
 
 /**
  * Vorschläge beim Tippen eines @.
@@ -17,7 +17,7 @@ import type { CommentContext, TaskPerson } from './types.ts';
  */
 export function wireMentionSuggest(field: HTMLTextAreaElement, ctx: CommentContext) {
   let box: HTMLElement | null = null;
-  let matches: TaskPerson[] = [];
+  let matches: CommentPerson[] = [];
   let active = 0;
 
   const close = () => { box?.remove(); box = null; matches = []; };
@@ -35,7 +35,7 @@ export function wireMentionSuggest(field: HTMLTextAreaElement, ctx: CommentConte
     return { at, typed };
   };
 
-  const apply = (user: TaskPerson) => {
+  const apply = (user: CommentPerson) => {
     // Die Frage wird hier NOCH EINMAL gestellt, statt sich auf den Stand vom
     // letzten Tastendruck zu verlassen: liegt der Cursor inzwischen woanders,
     // gibt es nichts zu ersetzen, und ein blindes Einfuegen zerschnitte den

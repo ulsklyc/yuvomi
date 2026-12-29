@@ -381,7 +381,7 @@ function renderCatBars(): void {
     const titleId = `budget-stats-${kind}-title`;
     const body = rows.map((r) => {
       // Der Anteil ist der Anteil: kein Boden (Critique 2026-08-13, Guard in
-      // test:frontend-audit) - der Mindeststummel steht als Laenge im CSS.
+      // test:budget-cascade) - der Mindeststummel steht als Laenge im CSS.
       const scale = Math.abs(r.amount) / max;
       const target = targetOf(r);
       // Die Marke ist nur noch Bild: was sie sagt, steht als Text unter dem

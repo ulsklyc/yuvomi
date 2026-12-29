@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

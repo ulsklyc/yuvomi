@@ -135,7 +135,7 @@ const zug = () => new Promise((r) => setTimeout(r, 0));
  * Der Messwert-Dialog, gefahren wie im Browser: das Markup aus openModal() als
  * Panel, `onSave(panel)` verdrahtet es, Werte und Ereignisse kommen von aussen.
  * `__reportFieldError` setzt `aria-invalid` am Feld wie das Original
- * (components/modal.js) und merkt sich, was gemeldet wurde.
+ * (components/modal/) und merkt sich, was gemeldet wurde.
  */
 /**
  * @typedef {{

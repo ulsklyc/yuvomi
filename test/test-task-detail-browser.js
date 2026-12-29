@@ -94,7 +94,6 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     if (perms) (await import(paths.permissions)).setPermissions(perms);
     const row = document.createElement('div');
     row.dataset.taskId = String(data.id);
@@ -105,7 +104,7 @@ async function open(task = {}, { comments = [], options = {}, permissions = null
     root.insertAdjacentHTML('beforeend', `<div class="cockpit" data-object-kind="task" data-object-id="${data.id}">row</div><div class="other" data-object-kind="event" data-object-id="${data.id}">row</div>`);
     w.__task = data;
     mod.openTaskDetail({ task: data, currentUserId: 2, categories: [{ key: 'household' }], container: root, onChanged: () => { w.__changed += 1; }, ...opts });
-  }, { toasts: '/utils/toast-show.js', permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
+  }, { permissions: PERMISSIONS }, { ...TASK, ...task }, options, permissions);
   // The view before it stays for its exit, and the conversation arrives after the sheet.
   await until((loading) => !document.querySelector('.modal-overlay--closing') && document.querySelector('.task-comments__list')?.textContent !== loading, await said('common.loading'));
 }
@@ -210,6 +209,56 @@ test('note: a tick stands at once, sends the line it means, and falls back when 
   await check.answer({ error: 'x', code: 409 }, 409);
   await until((text) => document.querySelector('.toast')?.textContent === text, await said('tasks.checkConflict'));
   assert.equal(await attr(box, 'aria-checked'), 'true', 'and falls back');
+});
+
+test('note: a nested box ticks its own line and paints itself alone, also under a blank first line (#3794)', async () => {
+  const check = components.hold('PATCH', `${API}/tasks/7/check`);
+  await open({ description: '\n  - [ ] milk\n    - [ ] milk\n      - [ ] milk' });
+  /** Colour of each ring, and whether its text is struck through. */
+  const painted = () => components.page.$$eval('.task-detail__note .note-md-check', (els) => els.map((el) => {
+    const [ring, text] = [...el.children].map((child) => getComputedStyle(child));
+    return [ring.backgroundColor !== 'rgba(0, 0, 0, 0)', text.textDecorationLine === 'line-through'];
+  }));
+  assert.deepEqual(await painted(), [[false, false], [false, false], [false, false]]);
+  await click('.note-md-check .note-md-check > .note-md-box');
+  await untilHere(() => check.asked() === 1);
+  assert.deepEqual(sent, [['PATCH', '/tasks/7/check', { line: 2, checked: true, expect: '    - [ ] milk' }]]);
+  assert.deepEqual(await painted(), [[false, false], [true, true], [false, false]], 'neither the item above nor the one below');
+  await check.answer({ data: { description: '\n  - [ ] milk\n    - [x] milk\n      - [ ] milk' } });
+});
+
+test('note: every level stands below its parent and further in, and code stays inside the sheet (#3794)', async () => {
+  const before = components.page.viewport();
+  await components.page.setViewport({ width: 390, height: 844 });
+  try {
+    const long = 'word '.repeat(30);
+    await open({ description: `- [ ] ${long}\n  - [ ] ${long}\n    1. ${long}\n       - ${long}\n         - deeper\n\n\`\`\`\n${'x'.repeat(200)}\n  ${MARKUP}\n\`\`\`` });
+    const note = await components.page.$eval('.task-detail__note', (el) => {
+      const edge = el.getBoundingClientRect();
+      const lists = [...el.querySelectorAll('ul, ol')];
+      const first = (/** @type {Element} */ list) => {
+        const range = document.createRange();
+        const li = /** @type {Element} */ (list.firstElementChild);
+        range.selectNodeContents(li.querySelector(':scope > span:not(.note-md-box)') ?? /** @type {Node} */ (li.firstChild));
+        return range.getBoundingClientRect();
+      };
+      const at = lists.map(first);
+      return {
+        depth: lists.length,
+        below: at.slice(1).every((r, i) => r.top >= at[i].bottom - 1),
+        inward: at.slice(1).every((r, i) => r.left >= at[i].left + 8),
+        narrowest: Math.min(...at.map((r) => r.width)),
+        overflow: Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right)) - edge.right,
+        code: el.querySelector('pre code')?.textContent,
+      };
+    });
+    assert.deepEqual([note.depth, note.below, note.inward], [4, true, true], JSON.stringify(note));
+    assert.ok(note.narrowest > 150, `the deepest text keeps room to be read: ${note.narrowest}px`);
+    assert.ok(note.overflow <= 0.5, `nothing sticks out on the right: ${note.overflow}px`);
+    assert.equal(note.code, `${'x'.repeat(200)}\n  ${MARKUP}`, 'the code is text');
+  } finally {
+    await components.page.setViewport(before);
+  }
 });
 
 // ── the steps ──────────────────────────────────────────────────────────

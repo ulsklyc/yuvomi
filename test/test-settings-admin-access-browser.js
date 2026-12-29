@@ -43,7 +43,7 @@ before(async () => {
 }, { timeout: 120_000 });
 
 afterEach(async () => {
-  await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+  await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
   await hands.dialogGone();
   assert.deepEqual(await sheet.finish(), [], 'the page reported errors');
 }, HOOK);

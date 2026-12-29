@@ -80,6 +80,48 @@ async function lastTapWins({ tapPush, tapToast, navigated }) {
 }
 
 /**
+ * An ordinary navigation overtaking a reminder tap keeps the reminder (#3863).
+ * @param {{ tapToast: () => void, dismissed: string[] }} app
+ */
+async function overtakenByOrdinaryNavigation({ tapToast, dismissed }) {
+  const { navigate } = window.yuvomi;
+  const beforePath = globalThis.location.pathname;
+  /** @type {() => void} */
+  let finishReminder = () => {};
+  window.yuvomi.navigate = () => new Promise((resolve) => {
+    finishReminder = () => resolve(undefined);
+  });
+  const dismissedBefore = dismissed.length;
+  globalThis.location.pathname = '/tasks';
+  tapToast();
+  await settle();
+  globalThis.location.pathname = '/budget';
+  finishReminder();
+  await settle();
+  assert.equal(dismissed.length, dismissedBefore, 'reminder must stay when another navigation took over');
+  globalThis.location.pathname = beforePath;
+  window.yuvomi.navigate = navigate;
+}
+
+/**
+ * A page that sends on inside its own area is reached, its reminder goes (#3863): without
+ * fasting `/health/fasting` lands on `/health`, and the toast would come back with every poll.
+ * @param {{ tapToast: () => void, dismissed: string[], url: string }} app
+ */
+async function sentOnInsideItsArea({ tapToast, dismissed, url }) {
+  const { navigate } = window.yuvomi;
+  const beforePath = globalThis.location.pathname;
+  const dismissedBefore = dismissed.length;
+  window.yuvomi.navigate = async () => { globalThis.location.pathname = `/${url.split(/[/?]/)[1]}/elsewhere`; };
+  globalThis.location.pathname = '/tasks';
+  tapToast();
+  await settle();
+  assert.equal(dismissed.length, dismissedBefore + 1, 'the page was reached');
+  globalThis.location.pathname = beforePath;
+  window.yuvomi.navigate = navigate;
+}
+
+/**
  * A page that asks before it is left (utils/leave-guard.ts) gets its answer from the user only.
  * @param {{ tapPush: (url: unknown) => unknown, navigated: string[] }} app
  */
@@ -103,6 +145,52 @@ async function onlyTheUserLeavesThePage({ tapPush, navigated }) {
   assert.equal(navigated.length, before, 'the page stays');
   release();
   window.yuvomi.navigate = navigate;
+}
+
+/**
+ * A routine moves the same row on to its next turn (#3813): nobody dismissed
+ * the first toast, and the new time still has to be told, once.
+ * @param {{ notifications: any[], setPending: (rows: any[]) => void, refresh: () => unknown }} app
+ */
+async function routineTurnsRepeatOnce({ notifications, setPending, refresh }) {
+  const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
+  const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
+  for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
+    ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
+    ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
+  ])) {
+    setPending(routine(at));
+    refresh();
+    await settle();
+    assert.equal(told(), times, why);
+  }
+}
+
+/**
+ * Every origin the server writes leads from the toast to the page of its push message, under the
+ * same module name. One the client does not know falls back to the bell and leads nowhere.
+ * @param {{ container: Element, notifications: any[], navigated: string[], setPending: (rows: any[]) => void, refresh: () => unknown }} app
+ */
+async function everyOriginLeadsWhereItsPushLeads({ container, notifications, navigated, setPending, refresh }) {
+  process.env.DB_PATH ||= ':memory:';
+  const { VALID_ENTITY_TYPES } = await import('../server/routes/reminders.js');
+  /** @type {{ REMINDER_ORIGINS: Record<string, { titleKey: string, url: string }> }} */
+  const { REMINDER_ORIGINS } = await import('../server/services/notifications.js');
+  assert.deepEqual(Object.keys(REMINDER_ORIGINS).sort(), [...VALID_ENTITY_TYPES].sort(),
+    'a push of an origin without an entry is titled with the name of the app');
+  for (const [i, type] of VALID_ENTITY_TYPES.entries()) {
+    setPending([{ id: 300 + i, entity_type: type, entity_id: 7, entity_title: 'X' }]);
+    refresh();
+    await settle();
+    const toast = container.children.at(-1);
+    assert.equal(notifications.at(-1).title, REMINDER_ORIGINS[type].titleKey, `${type}: the name of the module`);
+    // The region announces the toast; a live role of its own would say it twice.
+    assert.deepEqual([toast.role, toast['aria-live']], [undefined, undefined], type);
+    navigated.length = 0;
+    toast.children[1].listeners.click();
+    await settle();
+    assert.deepEqual(navigated, [REMINDER_ORIGINS[type].url], `${type}: toast and push lead to the same page`);
+  }
 }
 
 test('reminder toast text follows the document direction in RTL locales', () => {
@@ -287,7 +375,9 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     await otherMessagesDoNothing({ tapPush, navigated });
     await lastTapWins({ tapPush, tapToast: eventAction.listeners.click, navigated });
     assert.equal(dismissed.length, 2, 'the overtaken page counts as not seen, its reminder stays');
+    await overtakenByOrdinaryNavigation({ tapToast: eventAction.listeners.click, dismissed });
     await onlyTheUserLeavesThePage({ tapPush, navigated });
+    await sentOnInsideItsArea({ tapToast: eventAction.listeners.click, dismissed, url: '/calendar' });
     Object.assign(globalThis, { __closeModal: async () => !keepsForm });
 
     // An origin this client does not know has no page: a tap keeps the reminder.
@@ -299,26 +389,16 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     unknownToast.children[1].listeners.click();
     await settle();
     assert.notEqual(unknownToast.removed, true);
-    assert.equal(dismissed.length, 2);
+    assert.equal(dismissed.length, 3);
     assert.deepEqual(navigated, ['/health/fasting', '/health/fasting', '/tasks']);
     unknownToast.children[2].listeners.click();
     await settle();
     assert.equal(unknownToast.removed, true);
     assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
 
-    // A routine moves the same row on to its next turn (#3813): nobody dismissed
-    // the first toast, and the new time still has to be told, once.
-    const routine = (/** @type {string} */ at) => [{ id: 106, entity_type: 'task', entity_title: 'Feed the cat', remind_at: at }];
-    const told = () => notifications.filter((n) => n.options.body === 'Feed the cat').length;
-    for (const [at, times, why] of /** @type {[string, number, string][]} */ ([
-      ['2026-12-27T08:00:00', 1, 'the first turn'], ['2026-12-27T08:00:00', 1, 'the same turn asked again'],
-      ['2026-12-28T08:00:00', 2, 'the next turn'], ['2026-12-28T08:00:00', 2, 'and that one once'],
-    ])) {
-      pending = routine(at);
-      refresh();
-      await settle();
-      assert.equal(told(), times, why);
-    }
+    await routineTurnsRepeatOnce({ notifications, setPending: (rows) => { pending = rows; }, refresh });
+
+    await everyOriginLeadsWhereItsPushLeads({ container, notifications, navigated, setPending: (rows) => { pending = rows; }, refresh });
 
     // Nobody is signed in: the answer says so, and the worker loads the address at once (#3834).
     stop();

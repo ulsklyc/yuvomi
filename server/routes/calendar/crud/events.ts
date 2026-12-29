@@ -18,6 +18,7 @@ import {
   MAX_TEXT,
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
+import { comparableEventTime, eventEndsBeforeStart } from '../../../services/event-interval.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -140,6 +141,11 @@ function locationAfterEdit(sent: any, stored: any) {
 
 // --------------------------------------------------------
 const SERIES_ENDS_BEFORE_START = 'recurrence_rule: the series ends before the start date.';
+const END_BEFORE_START = 'end_datetime: the end cannot be before the start.';
+
+function sendEndBeforeStart(res: any) {
+  return res.status(400).json({ error: END_BEFORE_START, code: 400, reason: 'calendar_end_before_start' });
+}
 
 /**
  * Die beiden Absagen der Seriengrenzen im PUT (#960, #1607), aus einer Stelle,
@@ -188,7 +194,7 @@ function registerEventReadRoute(router: any) {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL},
            (SELECT hws.id FROM housekeeping_work_sessions hws WHERE hws.calendar_event_id = e.id LIMIT 1) AS housekeeping_visit_id
     FROM calendar_events e
@@ -285,7 +291,7 @@ function registerEventCreateRoute(router: any) {
       const vAssigned = validateOccurrenceAssignments(db.get(), req.body.assigned_to);
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Schreiben (#2810); bis dahin warf parseAttachment, und es wurde 500.
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       // Die Form (Text, bei Beschreibung und Ort auch null) prueft das Schema
       // davor (CalendarEventCreateInput, #2810); `str()` prueft den Inhalt.
       const checks = [vTitle, vDesc, vStart, vEnd, vColor, vLoc, vRrule, vCaldav, vGoogle, vOutlook, vLocalCalendar, vAssigned, vAttachment];
@@ -300,6 +306,9 @@ function registerEventCreateRoute(router: any) {
       const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
       if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
+      if (eventEndsBeforeStart(vStart.value, vEnd.value, zoneOpts.allDay, zoneOpts.zone)) {
+        return sendEndBeforeStart(res);
+      }
       // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
       // `FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20260120` ab dem 15. Januar nimmt der
       // Validator an, und trotzdem liegt der erste Monatsletzte hinter dem UNTIL:
@@ -374,10 +383,10 @@ function registerEventCreateRoute(router: any) {
            attachment_name, attachment_mime, attachment_size, attachment_data, attachment_document_id,
            target_caldav_account_id, target_caldav_calendar_url, target_google_calendar_id,
            target_outlook_account_id, target_outlook_calendar_id, visibility,
-           countdown, local_calendar_id, series_authored)
+           countdown, is_marker, local_calendar_id, series_authored)
         -- series_authored = 1: Start und Regel stammen aus Yuvomi und bleiben
         -- es, auch wenn der Upload die Zeile zum Spiegel macht (#1935).
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
       `).run(
           vTitle.value, vDesc.value,
           vStart.value, vEnd.value,
@@ -396,6 +405,7 @@ function registerEventCreateRoute(router: any) {
           vOutlook.value.calendarId,
           normalizeVisibility(req.body.visibility),
           req.body.countdown ? 1 : 0,
+          req.body.is_marker ? 1 : 0,
           vLocalCalendar.value
         );
         setEventAssignments(db.get(), result.lastInsertRowid, userIds, {
@@ -517,7 +527,7 @@ function eventUpdateInput(req: any, database: any): EventUpdateInput {
     && req.body.attachment_data.trim() !== '';
   const removalRequested = req.body.remove_attachment === true
     || (attachmentDataProvided && req.body.attachment_data === null);
-  const vAttachment = parseAttachment(req.body.attachment_data);
+  const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
   return {
     req, database, id, rights, title, description, all_day, colorVal, recurrence_rule,
     replacementRequested, removalRequested, vAttachment,
@@ -775,6 +785,17 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   const fields: any = eventUpdateFields(req, row, input.vAttachment);
   if ('refuse' in fields) return fields;
   const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
+  const effectiveStart = start_datetime !== undefined ? start_datetime : row.start_datetime;
+  const effectiveEnd = end_datetime !== undefined ? (end_datetime || null) : row.end_datetime;
+  // Compared by value, not by what was sent: a client that sends the whole event back must still
+  // be able to rename one that was stored with its end before its start.
+  const moment = (value: string | null | undefined, allDay: boolean) => comparableEventTime(value, allDay, zoneOpts.zone);
+  const rangeChanged = zoneOpts.allDay !== Boolean(row.all_day)
+    || moment(effectiveStart, zoneOpts.allDay) !== moment(row.start_datetime, zoneOpts.allDay)
+    || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
+  if (rangeChanged && eventEndsBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
+    return refuse(sendEndBeforeStart);
+  }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
     row, recurrence_rule, start_datetime, zoneOpts.zone,
   );
@@ -816,7 +837,7 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   }
 
   return {
-    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach,
+    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach, rangeChanged,
     seriesAuthoredHere, targets,
     caldavProvided: fields.caldavProvided,
     googleProvided: fields.googleProvided,
@@ -915,6 +936,34 @@ function attachmentColumnsAfterEdit(input: EventUpdateInput, attachment: any, st
 }
 
 /**
+ * Does this request change more than the fields only Yuvomi keeps (#4098)? The
+ * marker and the countdown are no edit of a mirrored event: counted as one, they
+ * would cut a subscribed event off from its feed. Compared by value, because the
+ * form sends the whole event back; its text field loses the feed's outer spaces
+ * and its kind of line break.
+ */
+function editsMirroredEvent(input: EventUpdateInput, fresh: any, assignees: number[], colorChanged: boolean): boolean {
+  const { req, title, description, replacementRequested, removalRequested } = input;
+  const { row, targets } = fresh;
+  const text = (value: any) => String(value ?? '').replace(/\r\n?/g, '\n').trim();
+  const people = (ids: any[]) => ids.map(Number).sort((a, b) => a - b).join();
+  return fresh.rangeChanged || fresh.seriesAuthoredHere || colorChanged
+    || replacementRequested || removalRequested || req.body.remove_from_icloud === true
+    || (title !== undefined && title !== null && text(title) !== text(row.title))
+    || (description !== undefined && text(description) !== text(row.description))
+    || (fresh.locationNow !== undefined && text(fresh.locationNow) !== text(row.location))
+    || (req.body.icon !== undefined && fresh.vIcon !== row.icon)
+    || (req.body.visibility !== undefined && normalizeVisibility(req.body.visibility, row.visibility) !== row.visibility)
+    || people(assignees) !== people(storedEventAssignees(db.get(), row.id))
+    || targets.caldavAccountId !== row.target_caldav_account_id
+    || targets.caldavCalendarUrl !== row.target_caldav_calendar_url
+    || targets.googleTargetId !== row.target_google_calendar_id
+    || targets.outlookAccountId !== row.target_outlook_account_id
+    || targets.outlookCalendarId !== row.target_outlook_calendar_id
+    || targets.localCalendarId !== row.local_calendar_id;
+}
+
+/**
  * Das einfache Schreiben (und der Master-Teil des Serienwegs). Der Anhang
  * gegen den Stand, den dieses Schreiben vorfindet (#1358) - und die
  * Sichtbarkeit davor, gegen die setEventAssignments() prueft, ob sich das
@@ -945,6 +994,15 @@ function applyEventUpdate(
   const assignees = assignedTouched ? userIds : storedAssignees;
   const firstUid = firstUidOf(stored, assignees);
   const colorChanged = colorChangedFrom(stored);
+  if (stored.external_source !== 'local' && !editsMirroredEvent(input, fresh, assignees!, colorChanged)) {
+    // The row stays as the provider wrote it, down to the form of its times. Which
+    // of the same people comes first is kept, but is no edit either.
+    const flag = (sent: any, kept: any) => (sent !== undefined ? (sent ? 1 : 0) : kept);
+    db.get().prepare('UPDATE calendar_events SET countdown = ?, is_marker = ?, assigned_to = ? WHERE id = ?')
+      .run(flag(req.body.countdown, stored.countdown), flag(req.body.is_marker, stored.is_marker), firstUid, id);
+    afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
+    return stored;
+  }
   const { targets, locationNow } = fresh;
   const {
     documentId, attachmentName, attachmentMime, attachmentSize, attachmentData,
@@ -987,6 +1045,7 @@ function applyEventUpdate(
             -- das PUT eines Clients, der das Feld nicht kennt (Modul, ältere
             -- App), darf eine gesetzte Markierung nicht stillschweigend löschen.
             countdown       = ?,
+            is_marker       = ?,
             user_modified   = ?,
             color_modified  = ?,
             -- Wer Start oder Regel hier aendert, hat sie ab jetzt verfasst
@@ -1019,6 +1078,7 @@ function applyEventUpdate(
       ? normalizeVisibility(req.body.visibility, stored.visibility)
       : stored.visibility,
     req.body.countdown !== undefined ? (req.body.countdown ? 1 : 0) : stored.countdown,
+    req.body.is_marker !== undefined ? (req.body.is_marker ? 1 : 0) : stored.is_marker,
     stored.external_source !== 'local' ? 1 : stored.user_modified,
     colorChanged ? 1 : stored.color_modified,
     fresh.seriesAuthoredHere ? 1 : 0,
@@ -1103,6 +1163,7 @@ function seriesChangesFor(input: EventUpdateInput, colorTouched: boolean, v: any
     seriesChanges.visibility = normalizeVisibility(req.body.visibility, row.visibility);
   }
   if (req.body.countdown !== undefined) seriesChanges.countdown = req.body.countdown ? 1 : 0;
+  if (req.body.is_marker !== undefined) seriesChanges.is_marker = req.body.is_marker ? 1 : 0;
   return seriesChanges;
 }
 

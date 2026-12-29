@@ -7,6 +7,7 @@
  * `page-private` and `page-private-across`, hard keys of the lint baseline).
  * This suite holds:
  *   - both depcruise rules fire on an outside or cross-folder import of a private part;
+ *   - the shared dialog folder is held the same way (`modal-private`, `modal-lifecycle-router-only`, R3);
  *   - no module stands in both forms (the route table would load one, the other would be dead
  *     code that guards keep reading);
  *   - test/page-files.js lists both forms;
@@ -192,6 +193,37 @@ test('a page folder is reached only through its index.ts, a hard rule (phase 4, 
     assert.match(r.out, /Hard rules[\s\S]*public\/utils\/peek\.js\s+depcruise\/page-private\s+1/);
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/flat2\.js\s+depcruise\/page-private\s+1/);
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/tasks\/board\.ts\s+depcruise\/page-private-across\s+1/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the dialog folder is reached through its door and six named parts, hard rules (phase 4, R3, K6)', () => {
+  const dir = project('export function f(db) { return db; }\n');
+  /** @param {string} file @param {string} text */
+  const put = (file, text) => {
+    mkdirSync(join(dir, file, '..'), { recursive: true });
+    writeFileSync(join(dir, file), text);
+  };
+  try {
+    copyFileSync(DEPCRUISE_CONFIG, join(dir, '.dependency-cruiser.mjs'));
+    for (const part of ['index', 'backdrop', 'footer', 'dirty', 'dock', 'advanced-section', 'lifecycle', 'dialog']) {
+      put(`public/components/modal/${part}.ts`, 'export const x = 1;\n');
+    }
+    put('public/components/modal/inner.ts', "export { x } from './dialog.ts';\nexport { x as y } from './lifecycle.ts';\n");
+    for (const part of ['index', 'backdrop', 'footer', 'dirty', 'dock', 'advanced-section']) {
+      put(`public/pages/ok/${part}.ts`, `export { x } from '../../components/modal/${part}.ts';\n`);
+    }
+    put('public/router.ts', "export { x } from './components/modal/lifecycle.ts';\n");
+    put('public/shell/router/page.ts', "export { x } from '../../components/modal/lifecycle.ts';\n");
+    assert.equal(run(dir, '--init').code, 0);
+    assert.deepEqual(baselineOf(dir), {}, 'the door, its parts, the folder itself and the router pass');
+    put('public/pages/late/index.ts', "export { x } from '../../components/modal/lifecycle.ts';\n");
+    put('public/shell/other.ts', "export { x } from '../components/modal/lifecycle.ts';\n");
+    put('public/utils/deep.ts', "export { x } from '../components/modal/dialog.ts';\n");
+    const bad = run(dir);
+    assert.equal(bad.code, 1, bad.out);
+    assert.match(bad.out, /Hard rules[\s\S]*public\/pages\/late\/index\.ts\s+depcruise\/modal-lifecycle-router-only\s+1/);
+    assert.match(bad.out, /Hard rules[\s\S]*public\/shell\/other\.ts\s+depcruise\/modal-lifecycle-router-only\s+1/);
+    assert.match(bad.out, /Hard rules[\s\S]*public\/utils\/deep\.ts\s+depcruise\/modal-private\s+1/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

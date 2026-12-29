@@ -70,6 +70,9 @@ export async function sentBeforePagehide() {
 
 export const DROPPED = 'pantry.parkedStepDropped{"name":"Butter"}';
 
+/** #3706: a step that went out as the page closed, whose outcome is unclear. */
+export const UNCLEAR = 'pantry.parkedStepUnclear{"name":"Butter"}';
+
 /** What the parked notices say was sent. */
 export const sentOf = () => parked().map((/** @type {any} */ e) => [e.sent, e.sentVersion]);
 

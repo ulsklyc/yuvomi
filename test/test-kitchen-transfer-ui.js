@@ -454,7 +454,7 @@ test('Serien-Mahlzeit: Loeschen im Fuss fragt den Umfang UEBER dem Editor - ein 
 // #1997: Transfer und Loeschen im Mahlzeit-Dialog schliessen nur den Dialog,
 // aus dem sie kamen. Kommt die Antwort des Transfers erst, nachdem der Nutzer
 // den Dialog zugemacht und einen anderen geoeffnet hat, geht der Kontext von
-// VOR der Anfrage an closeModal (die Regel selbst: components/modal.js,
+// VOR der Anfrage an closeModal (die Regel selbst: components/modal/,
 // test-modal-dead-time.js) - und `state.modal`, das dann dem anderen
 // Mahlzeit-Dialog gehoert, bleibt stehen. Beim Loeschen parkt die Umfangsfrage
 // den Editor und gibt ihn zurueck: geschlossen wird mit dem Kontext von davor.
@@ -586,6 +586,17 @@ test('R16: das Kopfbild beschneidet (3:2, cover) und verzerrt nicht', async () =
   assert.match(frame?.body ?? '', /aspect-ratio:\s*3\s*\/\s*2/);
   assert.match(frame?.body ?? '', /overflow:\s*hidden/);
   assert.match(image?.body ?? '', /object-fit:\s*cover/, 'das Bild wird beschnitten, nicht gestaucht');
+});
+
+test('#3792: a transfer names what is usually at home, also when nothing was added', async () => {
+  const { transferMessage, nothingTransferredMessage } = await import('../public/utils/kitchen-transfer.ts');
+  assert.equal(transferMessage('meals.transferSuccess', { added: 1, usual: 2, list: 'Woche' }),
+    'meals.transferSuccess{"count":1,"list":"Woche"} kitchen.transferUsualSkipped{"count":2}');
+  assert.equal(nothingTransferredMessage({ usual: 2 }), 'kitchen.transferAllUsual');
+  assert.equal(nothingTransferredMessage({ skipped: 1 }), 'kitchen.transferAllPresent');
+  assert.equal(nothingTransferredMessage({}), 'kitchen.transferAllPresent');
+  assert.equal(nothingTransferredMessage({ skipped: 1, usual: 2 }),
+    'kitchen.transferSkipped{"count":1} kitchen.transferUsualSkipped{"count":2}');
 });
 
 test('#2877: a raised amount is told and can be undone, also when nothing new was added', async () => {

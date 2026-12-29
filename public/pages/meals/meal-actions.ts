@@ -4,11 +4,11 @@
  */
 
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { resolveShoppingTarget, announceTransfer, transferMessage, nothingTransferredMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
@@ -220,7 +220,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
       // Kachel zeigt den Übernahme-Knopf wieder an.
       announceTransfer({
         message: transferMessage('meals.transferSuccess', {
-          added: res.data.transferred, updated: res.data.updated ?? 0, skipped: res.data.skipped ?? 0, list: target.name,
+          added: res.data.transferred, updated: res.data.updated ?? 0, skipped: res.data.skipped ?? 0, usual: res.data.usual_skipped ?? 0, list: target.name,
         }),
         addedIds: res.data.added_ids ?? [],
         ingredientIds: res.data.ingredient_ids ?? [],
@@ -237,7 +237,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
         await reloadAfterSave(() => loadWeek(state.currentWeek!));
         mealsHooks.renderWeekGrid!();
       }
-      showToast(t('kitchen.transferAllPresent'), 'info');
+      showToast(nothingTransferredMessage({ skipped: res.data.skipped, usual: res.data.usual_skipped }), 'info');
     }
   } catch (err) {
     showToast(errorSentence(err), 'danger');

@@ -29,6 +29,7 @@
 
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { showToast } from '/utils/toast-show.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { iconNames, iconElement } from '/utils/lucide-icons.ts';
@@ -273,7 +274,7 @@ export function openIconPicker(
     if (!iconNames().length) {
       // Lucide ist noch nicht da (oder ausgefallen): ein leerer Dialog wäre die
       // schlechtere Antwort als keiner.
-      window.yuvomi?.showToast(t('iconPicker.unavailable'), 'danger');
+      showToast(t('iconPicker.unavailable'), 'danger');
       resolve(undefined);
       return;
     }

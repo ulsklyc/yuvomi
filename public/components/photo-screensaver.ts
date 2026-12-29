@@ -24,6 +24,9 @@ function idleMs(): number {
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
+// A small batch goes round until this many slides (ten minutes) have passed. The next one can cost
+// Immich thirty requests and more, and an album of five photos would ask for it every 100 seconds.
+const SLIDES_PER_BATCH = 30;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 type Photo = { id: string; takenAt?: string | null; city?: string | null; country?: string | null };
@@ -138,7 +141,12 @@ async function start(byHand = false): Promise<boolean> {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
     let photos: Photo[] = payload?.data?.photos || [];
-    if (!payload?.data?.enabled || !photos.length) return false;
+    if (!payload?.data?.enabled) return false;
+    if (!photos.length) {
+      // Random photos: the next request may find some, an album of mostly videos for one.
+      scheduleIdle();
+      return false;
+    }
 
     overlay = document.createElement('div');
     overlay.className = 'photo-screensaver';
@@ -183,8 +191,8 @@ async function start(byHand = false): Promise<boolean> {
       else delete overlay.dataset.night;
     };
     markNight();
-    // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865). Without an answer, or
-    // with an empty one, the current batch runs for another full round. `index`
+    // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865), always in full rounds.
+    // Without an answer, or with an empty one, the current batch runs on. `index`
     // keeps counting across batches: the corners of caption and clock hang on
     // it, and starting over would hold them in one place with a tiny album.
     let shown = 0;
@@ -205,7 +213,7 @@ async function start(byHand = false): Promise<boolean> {
       markNight();
       // A request slower than one slide keeps the current photo up.
       if (loading) return;
-      if (shown >= photos.length) {
+      if (shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) {
         await loadNextBatch();
         if (currentRun !== run) return;
       }

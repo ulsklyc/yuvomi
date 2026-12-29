@@ -1086,6 +1086,16 @@ main#component-root
                         font-size: 16px
                         font-weight: 600
                         line-height: 23.52px
+                    i.budget-plan-row__edit.icon-sm
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-shrink: 0
+                      align-self: center
+                      pointer-events: none
+                      color: rgb(107, 103, 95)
+                      font-style: italic
                   div.budget-plan-row__track
                     box-sizing: border-box
                     min-width: auto

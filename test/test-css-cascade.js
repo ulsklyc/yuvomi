@@ -96,3 +96,10 @@ test('px() rechnet round(down), cqi und vw, und wirft ohne ihre Basis', () => {
   assert.throws(() => px('100cqi'), /cqi ohne Basis/);
   assert.throws(() => px('10vw', { cqi: 100 }), /vw ohne Basis/);
 });
+
+test('Custom Properties am Pseudo-Element: seine eigene geht vor, auch in einem `var()` darin; Geerbtes rechnet am Wirt', () => {
+  const css = stylesheet('probe.css', '.t { --b: 1px; --erbt: var(--b) } .t::before { --b: 2px; --a: var(--b); width: var(--b); height: var(--a); margin: var(--erbt) } .t { height: var(--b) }');
+  const ask = (/** @type {string} */ prop, /** @type {string | undefined} */ pseudo = 'before') => css.value(el(), prop, { pseudo });
+  assert.deepEqual([ask('width'), ask('height'), ask('margin'), ask('--a')], ['2px', '2px', '1px', '2px']);
+  assert.equal(css.value(el(), 'height'), '1px', 'der Wirt sieht die des Pseudo-Elements nicht');
+});

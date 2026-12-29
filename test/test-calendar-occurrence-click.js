@@ -33,6 +33,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 const { dayHeadingLabel } = await import('../public/utils/day-label.ts');
 const { installMiniDom } = await import('./mini-dom.js');
+const { inLitDocument } = await import('./lit-markup.js');
 
 const SERIES_ID = 77;
 // Der 14. ist der Randtag: das Ladefenster reicht einen Tag vor die sichtbare
@@ -200,7 +201,8 @@ function open(view, sel, type, el, extra = {}) {
   globalThis.__openDetailView = (options) => { opened = options; };
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
   try {
-    view.fire(sel, type, { target: el, preventDefault() {}, stopPropagation() {}, ...extra });
+    // Der Kommentar-Thread in openEventDetail (#3799) zeichnet mit lit-html.
+    inLitDocument(() => view.fire(sel, type, { target: el, preventDefault() {}, stopPropagation() {}, ...extra }));
   } finally {
     delete globalThis.__openDetailView;
   }
@@ -367,4 +369,47 @@ test('Woche mobil: mehrtaegige Ganztagstermine falten mit in die eine Zeile', as
   } finally {
     globalThis.window.matchMedia = prevMatch;
   }
+});
+
+test('#4098: markers take part in the fold of the week on a phone, after the entries of the day', async () => {
+  const entry = (/** @type {number} */ id, /** @type {number} */ marker, from = '2026-06-17', to = '2026-06-17') => ({ id, title: `Entry ${id}`, start_datetime: from, end_datetime: to, all_day: 1, is_marker: marker, external_source: 'local', assigned_users: [] });
+  const events = [entry(601, 1, '2026-06-16', '2026-06-18'), entry(602, 1, '2026-06-16', '2026-06-18'), entry(603, 1), entry(604, 0)];
+  const prevMatch = globalThis.window.matchMedia;
+  const week = async (/** @type {any[]} */ shown, /** @type {boolean} */ phone, alldayExpanded = false) => {
+    globalThis.window.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: phone }));
+    let html = '';
+    await withState({ view: 'week', events: shown, alldayExpanded }, () => { html = mount((/** @type {any} */ c) => calendar.renderWeekView(c)).html(); });
+    return { html, folds: html.includes('allday-row--fold'), rows: Number(/allday-row--week[^>]*grid-template-rows:repeat\((\d+),auto\)/.exec(html)?.[1]), bands: (html.match(/grid-column:\d+ \/ span \d+;grid-row:\d+/g) ?? []).length };
+  };
+  try {
+    const folded = await week(events, true);
+    assert.deepEqual([folded.folds, folded.rows, folded.bands], [true, 1, 0], 'one row, no lane of its own');
+    const cell = folded.html.split('<div class="allday-cell"').find((part) => part.includes('Entry 604')) ?? '';
+    assert.deepEqual([...cell.matchAll(/data-id="(\d+)"/g)].map((m) => m[1]), ['604', '601', '602', '603'], 'the entry first, then the markers');
+    assert.match(cell, /class="allday-more"[^>]*>\+3</);
+    const open = await week(events, true, true);
+    assert.deepEqual([open.folds, open.rows, open.bands], [true, 4, 3]);
+    const single = await week([events[0]], true);
+    assert.deepEqual([single.folds, single.rows, single.bands], [false, 2, 1], 'one marker alone has nothing to fold');
+    const desktop = await week(events, false);
+    assert.deepEqual([desktop.folds, desktop.rows, desktop.bands], [false, 4, 3], 'the desktop shows every lane');
+  } finally {
+    globalThis.window.matchMedia = prevMatch;
+  }
+});
+
+test('#4098: month, week and day name a marker as one, and nothing else', async () => {
+  const entry = (/** @type {number} */ id, /** @type {number} */ marker) => ({ id, title: `Entry ${id}`, start_datetime: '2026-06-17', end_datetime: '2026-06-18', all_day: 1, is_marker: marker, external_source: 'local', assigned_users: [] });
+  const events = [entry(701, 1), entry(702, 0)];
+  await withState({ view: 'week', events, cursor: '2026-06-17' }, () => {
+    for (const render of ['renderWeekView', 'renderDayView']) {
+      const html = mount((/** @type {any} */ c) => /** @type {any} */ (calendar)[render](c)).html();
+      const name = (/** @type {number} */ id) => new RegExp(`data-id="${id}"[\\s\\S]*?aria-label="([^"]*)"`).exec(html)?.[1] ?? '';
+      assert.match(name(701), /^calendar\.markerLabel, Entry 701/, render);
+      assert.match(name(702), /^Entry 702/, render);
+    }
+  });
+  const cell = calendar.monthDayAriaLabel('2026-06-17', 2, /** @type {any} */ (events));
+  assert.match(cell, /calendar\.markerLabel: Entry 701/);
+  assert.doesNotMatch(cell, /calendar\.markerLabel: Entry 702/);
 });

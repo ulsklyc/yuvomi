@@ -110,11 +110,11 @@ test('ein eigenes Datum ohne Wert ist ein Fehler, nie stillschweigend "kein Abla
 // Namen, die es gibt; dieser hier verlangt fuer jedes Kernmodul einen.
 test('jedes Kernmodul der Rechtetabelle hat einen Namen in jeder Sprache', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
-  const list = source.match(/const CORE_SCOPE_MODULE_KEYS = \[([\s\S]*?)\];/);
-  assert.ok(list, 'CORE_SCOPE_MODULE_KEYS steht in admin-api.ts');
-  const keys = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.ok(keys.length >= 15, `nur ${keys.length} Kernmodule gelesen`);
+  // Ohne Katalog des Servers zeichnet das Blatt seine eigene Liste.
+  const container = new MiniElement('div');
+  __test.renderPage(/** @type {any} */ (container));
+  const keys = [...container.innerHTML.matchAll(/data-scope-module="([\w:-]+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 15, `nur ${keys.length} Kernmodule gezeichnet`);
   const dir = new URL('../public/locales/', import.meta.url);
   const missing = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {

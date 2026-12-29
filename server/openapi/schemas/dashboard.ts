@@ -118,9 +118,12 @@ export const dashboardSchemas = {
       recipe_url: { type: ['string', 'null'] },
       recipe_id: { type: ['integer', 'null'] },
       recurrence_template_id: { type: ['integer', 'null'] },
+      recurrence_date: { type: ['string', 'null'], format: 'date', description: 'The day the weekly series planned this meal for; it stays when the meal is moved.' },
       cook_user_id: { type: ['integer', 'null'] },
       cook_name: { type: ['string', 'null'] },
       cook_color: { type: ['string', 'null'] },
+      start_time: { type: ['string', 'null'], description: 'Own start time `HH:MM`; `null`: the default of the meal type.' },
+      duration_minutes: { type: ['integer', 'null'], description: 'Own duration; `null`: the default.' },
       recipe_has_image: { type: ['integer', 'null'] },
       recipe_has_own_image: { type: ['integer', 'null'] },
       recipe_image_version: { type: ['string', 'null'] },
@@ -190,7 +193,7 @@ export const dashboardSchemas = {
     properties: {
       id: { type: 'integer' },
       name: { type: 'string' },
-      kind: { type: 'string', enum: ['birthday', 'name_day'] },
+      kind: { type: 'string', enum: ['birthday', 'name_day', 'anniversary', 'memorial', 'other'] },
       next_date: { type: 'string', format: 'date' },
       days_until: { type: 'integer' },
       birth_date: { type: 'string', format: 'date' },
@@ -510,6 +513,23 @@ export const dashboardSchemas = {
       todayCount: { type: 'integer' },
     },
     required: ['items', 'todayItems', 'total', 'expiredCount', 'todayCount'],
+  },
+  LiveVersionsResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            area: { type: 'string', enum: ['calendar', 'rewards', 'tasks'] },
+            version: { type: 'integer', minimum: 0 },
+          },
+          required: ['area', 'version'],
+        },
+      },
+    },
+    required: ['data'],
   },
   DashboardResponse: {
     type: 'object',

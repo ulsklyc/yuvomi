@@ -1,6 +1,6 @@
 /**
  * Tests: Totzeit gegen den Doppeltipp (#1284)
- * Modul: /public/components/modal.js  (armPointerDeadTime + openModal)
+ * Modul: /public/components/modal/  (armPointerDeadTime + openModal)
  *
  * WAS HIER GEMESSEN WIRD - UND WARUM NICHT DIE KONSTANTE
  *
@@ -121,7 +121,7 @@ const pointerClick = (target, pointerType = 'mouse') => makeEvent('click', { tar
 const keyboardClick = (target) => makeEvent('click', { target, pointerType: '', detail: 0 });
 
 const { armPointerDeadTime } = await import('../public/components/modal/dead-time.ts');
-const { openModal, closeModal, whenModalClosed, isModalParked, captureModalContext, beginModalOpen, askOverModal } = await import('../public/components/modal.js');
+const { openModal, closeModal, whenModalClosed, isModalParked, captureModalContext, beginModalOpen, askOverModal } = await import('../public/components/modal/index.ts');
 
 // --------------------------------------------------------
 // 1) Die Sperre selbst - mit eigener Uhr, ohne openModal

@@ -4,14 +4,14 @@
  *        untersuchungen, die der HAUSHALT selbst benennt (D2). Nichts ist
  *        vorbefuellt (docs/SCOPE.md schliesst mitgelieferte Kataloge aus, die
  *        veralten) - diese Seite ist der einzige Weg, einen Typ anzulegen.
- * Abhängigkeiten: /api.js, /i18n.js, /components/modal.js
+ * Abhängigkeiten: /api.js, /i18n.js, /components/modal/index.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';

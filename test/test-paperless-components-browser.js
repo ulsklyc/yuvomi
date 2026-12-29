@@ -45,7 +45,7 @@ before(async () => {
 
 afterEach(async () => {
   assert.equal(await components.page.evaluate(() => /** @type {any} */ (window).__xss ?? null), null, 'a name ran as markup');
-  await components.page.evaluate(async (path) => (await import(path)).closeModal({ force: true }), '/components/modal.js');
+  await components.page.evaluate(async (path) => (await import(path)).closeModal({ force: true }), '/components/modal/index.js');
   await components.clear();
   sent.length = 0;
   // A refused request is part of a case: the browser reports the status itself.

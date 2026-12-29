@@ -212,9 +212,15 @@ export function defaultTaskPoints() {
 }
 
 export function setAssignments(d: ReturnType<typeof db.get>, taskId: number | bigint, userIds: any[]) {
+  // Unchanged people keep their rows, so that no other page reloads (#3981). In a
+  // new order all are written again: the readers sort by rowid (#2569).
+  const before = (d.prepare('SELECT user_id FROM task_assignments WHERE task_id = ? ORDER BY rowid').all(taskId) as { user_id: number }[])
+    .map((row) => row.user_id);
+  const wanted = [...new Set(userIds.map(Number))];
+  if (before.length === wanted.length && before.every((id, i) => id === wanted[i])) return;
   d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
   const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
-  for (const uid of userIds) ins.run(taskId, uid);
+  for (const uid of wanted) ins.run(taskId, uid);
 }
 
 export function syncHousekeepingPaymentStatus(d: ReturnType<typeof db.get>, taskId: number | bigint, status: string) {

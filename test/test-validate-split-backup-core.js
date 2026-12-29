@@ -260,9 +260,9 @@ const GUEST = guest.body.data.id;
 // SPLIT EXPENSES
 // ════════════════════════════════════════════════════════════════════════════
 
-test('split expenses: every route carries validateRequest(), 29 in all', () => {
+test('split expenses: every route carries validateRequest(), 31 in all', () => {
   const routes = splitRouter.stack.filter((/** @type {any} */ l) => l.route);
-  assert.equal(routes.length, 29);
+  assert.equal(routes.length, 31);
   for (const layer of routes) {
     assert.ok(layer.route.stack.some((/** @type {any} */ l) => l.name === 'validateRequestMiddleware'), layer.route.path);
   }

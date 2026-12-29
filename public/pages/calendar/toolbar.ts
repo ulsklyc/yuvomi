@@ -11,7 +11,7 @@ import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { swapRegion } from '/utils/content-swap.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { filterButtonHtml } from '/utils/filter-sheet.ts';
+import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
@@ -174,11 +174,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
         ${filterButtonHtml({
           id: 'cal-filters',
           count: filterCount,
-          labels: {
-            title: t('calendar.filters'),
-            open: t('calendar.filtersOpen'),
-            active: (count) => t('calendar.filtersActive', { count }),
-          },
+          labels: filterButtonLabels(),
           className: 'cal-toolbar__filter-btn',
         })}
         <span id="cal-search-live" class="sr-only" role="status" aria-live="polite"></span>
@@ -284,6 +280,20 @@ export function openScheduleWarnings(anchor: HTMLElement | undefined) {
 
 /** Welches Markup ein Kopf zuletzt bekam (renderToolbar baut Gleiches nicht neu). */
 const builtToolbars = new WeakMap();
+
+const filterButtonLabels = () => ({
+  title: t('calendar.filters'),
+  open: t('calendar.filtersOpen'),
+  active: (count: number) => t('calendar.filtersActive', { count }),
+});
+
+/** The count on the filter button alone; the next renderToolbar() builds the head anew. */
+export function syncFilterCount() {
+  const bar = calState._container?.querySelector<HTMLElement>('#cal-toolbar');
+  if (!bar) return;
+  syncFilterButton(bar.querySelector<HTMLElement>('#cal-filters'), activeFilterCount(), filterButtonLabels());
+  builtToolbars.delete(bar);
+}
 
 export function renderToolbar() {
   const bar = calState._container!.querySelector<HTMLElement>('#cal-toolbar');

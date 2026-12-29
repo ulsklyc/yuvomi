@@ -30,6 +30,14 @@
   text-overflow: ellipsis;
 }
 
+/* Under larger text (#2886) the period keeps its size on a phone, like a page
+ * title: the row has no room to give, and "Dezember 2026" was cut to "Deze...". */
+@media (max-width: 767px) {
+  html[data-large-text] .cal-toolbar__label {
+    font-size: var(--text-xs); /* 15px of a 20px root, beside 16px by default */
+  }
+}
+
 /* AB 768px EINE FESTE BREITE STATT DES GANZEN RESTS. Mit Basis 0 fuellte das
  * Label bei 1280px die ganze Mitte der Titelzeile (571px), und die Pfeile
  * standen 630px auseinander - fuer jeden Zeitraumwechsel mit der Maus ein

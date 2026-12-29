@@ -63,9 +63,13 @@ export function renderUpcomingBirthdays(allBirthdays: Birthday[], size: string, 
       : nothing;
     const occasionLabel = b.kind === 'name_day'
       ? t('birthdays.nameDay')
-      : b.next_age != null
-        ? t('birthdays.turnsAge', { age: b.next_age })
-        : '';
+      : b.kind && b.kind !== 'birthday'
+        ? (b.next_age != null && b.next_age > 0
+          ? t('birthdays.yearsCount', { count: b.next_age })
+          : t(b.kind === 'anniversary' ? 'birthdays.kindAnniversary' : b.kind === 'memorial' ? 'birthdays.kindMemorial' : 'birthdays.kindOther'))
+        : b.next_age != null
+          ? t('birthdays.turnsAge', { age: b.next_age })
+          : '';
     return html`
       <div class="list-row birthday-widget-item" data-route=${b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays'} role="button" tabindex="0" ?data-fill-row=${index >= cap}>
         <div class="list-row__lead birthday-widget-item__avatar" style=${avatarStyle}>

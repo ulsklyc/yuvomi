@@ -33,7 +33,7 @@ export const EXPECTED = {
   "setup password short": {"status":400,"body":{"error":"Password must be at least 8 characters long.","code":400}},
   "setup password nfd": {"status":400,"body":{"error":"Password must be at least 8 characters long.","code":400}},
   "setup password long": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/password","rule":"maxLength"}]}},
-  "setup language unknown": {"status":400,"body":{"error":"Unsupported language. Allowed: ar, cs, de, el, en, es, fa, fil, fr, hi, hu, id, it, ja, ko, nb, nl, pl, pt, pt-BR, ru, sv, tr, uk, vi, zh, zh-Hant","code":400}},
+  "setup language unknown": {"status":400,"body":{"error":"Unsupported language. Allowed: ar, ca, cs, de, el, en, es, fa, fil, fr, hi, hu, id, it, ja, ko, nb, nl, pl, pt, pt-BR, ru, sv, tr, uk, vi, zh, zh-Hant","code":400}},
   "setup timezone unknown": {"status":400,"body":{"error":"Invalid time zone. Expected an IANA zone such as \"Europe/Berlin\".","code":400,"reason":"invalid_timezone"}},
   "setup timezone number": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/timezone","rule":"type"}]}},
   "setup nothing created": {"probe":[]},

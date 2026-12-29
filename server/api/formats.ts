@@ -60,11 +60,12 @@ const RRULE_TAIL  = '(;(UNTIL=\\d{8}(T\\d{6}Z)?|COUNT=\\d{1,4}))?';
 const RRULE_EVERY = '(;INTERVAL=\\d{1,2})?';
 const RRULE_HEAD  = `${RRULE_EVERY}(;BYDAY=[A-Z,]{2,}(,[A-Z]{2})*)?`;
 // Ein Wochentag mit Ordnungszahl ("3SU", "-1FR", #2876) steht nur unter MONTHLY,
-// allein und ohne BYMONTHDAY - genau das, was `parseRRule` rechnet.
+// allein. Daneben darf `BYMONTHDAY=-1` stehen: beide grenzen einander ein, so
+// kommt die Regel aus Fremdkalendern und so rechnet sie `parseRRule` (#3921).
 const RRULE_NTH   = ';BYDAY=(-1|[1-4])(MO|TU|WE|TH|FR|SA|SU)';
 const RRULE_RE    = new RegExp(
   `^(FREQ=MONTHLY${RRULE_HEAD}(;BYMONTHDAY=-1)?${RRULE_TAIL}`
-  + `|FREQ=MONTHLY${RRULE_EVERY}${RRULE_NTH}${RRULE_TAIL}`
+  + `|FREQ=MONTHLY${RRULE_EVERY}${RRULE_NTH}(;BYMONTHDAY=-1)?${RRULE_TAIL}`
   + `|FREQ=(DAILY|WEEKLY|YEARLY)${RRULE_HEAD}${RRULE_TAIL})?$`
 );
 
