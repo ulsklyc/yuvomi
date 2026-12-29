@@ -370,7 +370,7 @@ test('mit einer Album-Id prueft /test gegen den ersten Eimer der Zeitleiste', as
 function fakeImmichMonths(months, answer = () => false) {
   const key = (/** @type {number} */ i) => `${2026 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}-01`;
   return fakeImmich((res, req) => {
-    const wanted = new URL(req.url, 'http://immich').searchParams.get('timeBucket');
+    const wanted = new URL(req.url ?? '', 'http://immich').searchParams.get('timeBucket');
     const month = months.findIndex((_, i) => key(i) === wanted);
     if (month >= 0 && answer(res, month)) return;
     res.writeHead(200, { 'Content-Type': 'application/json' });
