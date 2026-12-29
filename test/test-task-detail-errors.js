@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Aufgaben-Leseansicht (#1909)
- * Module: server/routes/tasks/; public/components/task-detail.ts
+ * Module: server/routes/tasks/; public/components/task-detail/
  *
  * Die Leseansicht zeigte bei jedem gescheiterten Schreibweg `err.message` oder
  * `err.data.error` - den Text des Servers ("Parent task not found.", "Comment
@@ -51,8 +51,9 @@ Element.prototype.focus = Element.prototype.focus ?? function focus() {};
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.ts');
-const taskDetail = await import('../public/components/task-detail.ts');
-const { __test: detail } = taskDetail;
+const taskDetail = await import('../public/components/task-detail/writes.ts');
+const { litDocument } = await import('./lit-markup.js');
+const { taskDetailInternals: detail } = await import('./task-detail-internals.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
@@ -288,13 +289,6 @@ test('Haken in der Beschreibung: 409 bleibt der Konflikt, sonst der Satz der App
   }
 });
 
-/** Alle Knoten mit einem Handler fuer `type`, in Dokumentreihenfolge. */
-function mitHandler(node, type, out = []) {
-  if (node?.handlers?.[type]) out.push(node);
-  for (const child of node?.childNodes ?? []) mitHandler(child, type, out);
-  return out;
-}
-
 test('Kommentar loeschen: schon geloescht zaehlt als geloescht; alles andere stellt zurueck und sagt den Satz', async () => {
   const comment = { id: 5, task_id: 7, user_id: ada, comment: 'Hallo', created_at: '2030-01-01T10:00:00Z', author_name: 'Ada' };
   for (const [err, expected] of [
@@ -302,15 +296,23 @@ test('Kommentar loeschen: schon geloescht zaehlt als geloescht; alles andere ste
     [TASK_GONE(), ['tasks.errorTaskGone']],
     [fehler(500), ['common.errorGeneric']],
   ]) {
+    /** @type {any} */
     let opts = null;
     let changed = 0;
+    /** @type {any} */
     let row;
     await mit({ delete: async () => { throw err; } }, async () => {
       row = detail.commentRowNode(comment, { onChanged: async () => { changed += 1; }, ctx: { currentUserId: ada, isAdmin: false } });
-      const [, del] = mitHandler(row, 'click');
-      assert.ok(del, 'kein Loeschen-Knopf');
-      globalThis.__undoStub = (o) => { opts = o; };
-      try { del.handlers.click(); } finally { delete globalThis.__undoStub; }
+      // #1800: Loeschen ist ein Eintrag im Mehr-Knopf, gehoert wird am Traeger.
+      const eintrag = row.querySelector('.task-comment__actions [data-action="delete-comment"]');
+      assert.ok(eintrag, 'kein Eintrag im Zeilenmenue');
+      // Stift und Mehr-Knopf liegen im selben Traeger: ihr Klick loescht nichts.
+      /** @type {any} */ (globalThis).__undoStub = () => assert.fail('ein Klick daneben loescht den Kommentar');
+      try {
+        row.querySelector('.task-comment__actions').click();
+        /** @type {any} */ (globalThis).__undoStub = (/** @type {any} */ o) => { opts = o; };
+        eintrag.click();
+      } finally { delete /** @type {any} */ (globalThis).__undoStub; }
       assert.ok(opts, 'kein Ruecknahme-Fenster');
       toasts.length = 0;
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
@@ -332,12 +334,12 @@ test('Kommentar aendern und schreiben: der Satz der App; ist der Kommentar weg, 
   ]) {
     let changed = 0;
     await mit({ patch: async () => { throw err; } }, async () => {
-      const row = globalThis.document.createElement('article');
-      row.replaceWith = () => {};
+      const row = /** @type {any} */ (litDocument.createElement('article'));
       detail.startCommentEdit(row, comment, { onChanged: async () => { changed += 1; }, ctx: { currentUserId: ada } });
-      const [form] = mitHandler(row, 'submit');
+      const form = row.querySelector('form');
       assert.ok(form, 'kein Formular');
-      await form.handlers.submit({ preventDefault() {} });
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true });
+      await new Promise((r) => setImmediate(r)); // lit gibt den Lauf des Handlers nicht zurueck
     });
     assert.deepEqual(messages(), [expected], err.data.reason ?? String(err.status));
     assertNoServerText();

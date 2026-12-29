@@ -21,11 +21,11 @@
  *           Browser an der Mindestversion einen ganzen Block verwirft
  *           (`@scope`, Nesting, Media-Bereichssyntax; `@layer` bis Phase 1a E) (#1369).
  *        5. POPOVER. Ohne Popover-API bleibt jedes Popover zu: reset.css reicht
- *           die UA-Regel `[popover] { display: none }` nach, und keine Regel
- *           schlaegt sie mit einem `display` an einer Popover-Klasse (#2107).
- *           Seit Phase 1a E oeffnen sie dort trotzdem: der Router laedt den
- *           Popover-Polyfill nur ohne die API, und jede Regel des offenen
- *           Zustands hat ihren Zwilling an `.\:popover-open` (5b).
+ *           die UA-Regel `[popover] { display: none }` nach (#2107). Offen zeigt
+ *           es sich mit dem Polyfill wie mit der API.
+ *
+ *        Teil 1, 5, 6 und 7 messen am gezeichneten Markup die Kaskade, wie sie
+ *        ein alter Browser liest (`cssOf`).
  *
  * DIE MINDESTVERSION steht in docs/installation.md, Abschnitt "Browser
  * Support", in der Zeile "Starts, every screen opens, scrolls" - erst
@@ -41,7 +41,7 @@
  * liest sie dort und prueft jeden Eintrag ihrer Verbotslisten dagegen: ein
  * Eintrag, den die Mindestversion schon kann, ist ueberfluessig. Hebt jemand
  * die Mindestversion, meldet die Suite genau die Eintraege, die dann fallen.
- * Ausfuehren: node --test test/test-old-browser-fallbacks.js
+ * Ausfuehren: npm run test:old-browser-fallbacks (braucht den Loader aus test-browser-loader.mjs)
  *
  * DIE ENTSCHEIDUNG (21.09.2026) lautet: alte Browser nur auf kritischen Pfaden
  * stuetzen. Diese Suite haelt genau diese Pfade und keinen weiteren - die
@@ -54,11 +54,8 @@
  * aber nur fuer eine Deklaration OHNE var() oder env(). Mit var() gilt die
  * Deklaration beim Parsen als gueltig, verdraengt den Zwilling in der Kaskade
  * und wird erst beim Berechnen ungueltig - dann faellt der Wert auf seinen
- * Anfangswert (`max-height: none`), nicht auf den Zwilling. In aktuellem
- * Chromium mit einer unbekannten Einheit als Ersatz fuer dvh gemessen:
- * `max-height: calc(100vh - var(--x)); max-height: calc(100Xvh - var(--x))`
- * ergab `none`, ohne var() ergab derselbe Zwilling 100vh. Elf der sechzehn
- * dvh-Deklarationen trugen var(), darunter alle Hoehengrenzen der Dialoge.
+ * Anfangswert (`max-height: none`), nicht auf den Zwilling (in Chromium mit
+ * einer unbekannten Einheit gemessen). So auch in der Kaskade unten (`lost`).
  *
  * DESHALB DREI ERLAUBTE FORMEN, und der Leser unterscheidet sie:
  *   - ohne var()/env(): der vh-Zwilling davor in derselben Regel, gleiche
@@ -66,7 +63,7 @@
  *     dieselbe Eigenschaft ohne dvh-Einheit stehen - so steht
  *     `height: -webkit-fill-available` zwischen 100vh und 100dvh, das ein
  *     Chromium ohne dvh (an der Untergrenze Chrome 105 bis 107) den Containing
- *     Block fuellen laesst, wo 100vh die grosse Hoehe waere (Review zu #1371). Jede andere Deklaration dazwischen bricht die Kette;
+ *     Block fuellen laesst. Jede andere Deklaration dazwischen bricht die Kette;
  *   - mit var()/env(): gar keine dvh-Einheit, sondern `var(--viewport-height)`
  *     aus tokens.css (dort 100vh, in `@supports (height: 100dvh)` 100dvh);
  *   - innerhalb eines `@supports`, das die Einheit selbst abfragt: nichts, denn
@@ -84,12 +81,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
+import { register } from 'node:module';
 import { posix } from 'node:path';
-import { eachRule, literalEnd, stripComments } from './css-rules.js';
+import { eachRule } from './css-rules.js';
+import { DESKTOP, PHONE, at, elementOf, parseHtml, px } from './css-cascade.js';
+import { color, eachTheme } from './css-color.js';
+import { freshCss, live, masters, nameOf, snapshot, within, withShell } from './drawn-app.js';
+import { parseComplex, parseCompound } from './fake-dom.js';
+import { PlainEvent, stage } from './overview-harness/stage.js';
+import { composite, contrastRatio } from './text-contrast.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
-import { routerSource } from './page-files.js';
 import { packageFiles } from '../scripts/build/vite-plugins.ts';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readFileSync } from './read-source.js';
@@ -335,62 +338,86 @@ test('jede dvh-Deklaration in den Stylesheets hat einen Rueckfall, der in Chrome
 });
 
 /**
- * body und .app-shell tragen fuer `height` genau drei Zeilen, in genau dieser
- * Reihenfolge (Review zu #1371). Der Guard oben laesst fill-available zwischen
- * Zwilling und dvh-Zeile nur ZU - er verlangt es nicht, und ohne diesen Test
- * gingen Entfernen und Vertauschen beide gruen durch (gemessen). Jede Zeile
- * gilt fuer andere Browser: 100dvh wo dvh bekannt ist, -webkit-fill-available
- * wo nur das bekannt ist (an der Untergrenze Chrome 105 bis 107), 100vh wo
- * keins von beiden bekannt ist (an der Untergrenze kein Browser mehr - die
- * Zeile ist der letzte Halt). Vertauscht gewaenne die falsche Zeile.
+ * EIN ALTER BROWSER ALS KASKADE. Er verwirft beim Lesen eine Deklaration, deren Wert er nicht
+ * kennt, und eine Regel, in deren Selektorliste ein unbekannter Selektor steht; `@supports`
+ * beantwortet er nach dem, was er kann. Eine Deklaration mit var()/env() behaelt er dagegen: sie
+ * gewinnt und wird erst beim Berechnen ungueltig - `lost()` sagt, ob das geschehen ist. Ebenso eine
+ * Custom Property. Grenze: die Langform einer so verlorenen Kurzform liest sich noch heil.
+ * @typedef {{ dvh: boolean, fill: boolean, popover: boolean, mix: boolean, translate: boolean }} Knows
  */
-const IOS_HEIGHT_CHAIN = ['100vh', '-webkit-fill-available', '100dvh'];
-const IOS_HEIGHT_CHAIN_CARRIERS = [
-  { file: 'public/styles/reset.css', selector: 'body' },
-  { file: 'public/styles/layout.css', selector: '.app-shell' },
-];
+const EVERYTHING = { dvh: true, fill: true, popover: true, mix: true, translate: true };
+const NO_DVH = { ...EVERYTHING, dvh: false };
+const NO_POPOVER = { ...EVERYTHING, popover: false };
+const NO_MIX = { ...EVERYTHING, mix: false };
+const OPEN_PSEUDO = /(?<!\\):popover-open\b/;
 
-test('body und .app-shell tragen die Hoehe als 100vh -> -webkit-fill-available -> 100dvh', () => {
-  const wrong = [];
-  for (const { file, selector } of IOS_HEIGHT_CHAIN_CARRIERS) {
-    const rules = [...eachRule(read(file))].filter((rule) => rule.at.length === 0 && rule.selector === selector);
-    assert.ok(rules.length > 0, `Reichweiten-Nachweis: keine Regel ${selector} in ${file} gelesen`);
-    const heights = rules.flatMap((rule) => declarations(rule.body))
-      .filter((decl) => decl.property === 'height')
-      .map((decl) => norm(decl.value));
-    if (JSON.stringify(heights) !== JSON.stringify(IOS_HEIGHT_CHAIN)) {
-      wrong.push(`${file}: ${selector} { height: ${heights.join('; height: ') || '(keine)'} }`);
-    }
+/** @type {Map<string, ReturnType<typeof freshCss>>} */
+const browsers = new Map();
+/** Die Kaskade der Shell samt dem Seitenblatt `own`, gelesen von diesem Browser. @param {Knows} knows @param {string} [own] */
+function cssOf(knows, own = '') {
+  const key = `${own}|${JSON.stringify(knows)}`;
+  let css = browsers.get(key);
+  if (!css) {
+    css = freshCss(own);
+    const drops = (/** @type {string} */ value) => !/\b(?:var|env)\s*\(/i.test(value)
+      && ((!knows.dvh && hasUnit(value)) || (!knows.mix && /color-mix\(/i.test(value)) || (!knows.fill && /-webkit-fill-available/.test(value)));
+    for (const rule of css.rules) rule.decls = rule.decls.filter((d) => d.prop.startsWith('--') || !drops(d.value));
+    if (!knows.popover) css.rules.splice(0, css.rules.length, ...css.rules.filter((r) => !r.selectors.some((s) => OPEN_PSEUDO.test(s))));
+    browsers.set(key, css);
   }
-  assert.deepEqual(wrong, [],
-    `body und .app-shell brauchen genau height: ${IOS_HEIGHT_CHAIN.join('; height: ')} - in dieser `
-    + 'Reihenfolge. Chrome 105 bis 107 kennt -webkit-fill-available, aber kein dvh: fehlt die '
-    + 'Zeile oder steht sie vor 100vh, gilt dort 100vh, auf dem Telefon die GROSSE Hoehe bei '
-    + 'eingefahrener Adressleiste, und die untere Navigation liegt unter der Leiste. An beiden Stellen, weil '
-    + 'fill-available sich am Containing Block misst - body mit 100vh gaebe der Shell wieder die '
-    + 'grosse Hoehe:\n' + wrong.join('\n'));
+  return css;
+}
+
+/** Je Browser EINE Funktion: die Kaskade merkt sich ihre Antworten an ihr. @type {Map<Knows, (condition: string) => boolean>} */
+const supports = new Map();
+/** `base` in diesem Browser. @param {Knows} knows @param {typeof DESKTOP} [base] */
+function envOf(knows, base = DESKTOP) {
+  if (!supports.has(knows)) {
+    supports.set(knows, (condition) => (hasUnit(condition) ? knows.dvh
+      : /:popover-open/.test(condition) ? knows.popover
+        : /color-mix\(/.test(condition) ? knows.mix
+          : /translate:/.test(condition) ? knows.translate : true));
+  }
+  return { ...base, supports: supports.get(knows) };
+}
+
+/** Faellt der Wert in diesem Browser beim Berechnen auf seinen Anfangswert? @param {Knows} knows @param {string | null} value */
+const lost = (knows, value) => value != null && ((!knows.dvh && hasUnit(value)) || (!knows.mix && /color-mix\(/i.test(value)));
+
+/**
+ * Was in diesem Browser am Element gilt; `null`, wo nichts oder nur Ungueltiges steht.
+ * @param {Knows} knows @param {string} own @param {any} el @param {string} prop
+ * @param {{ base?: any, state?: any, pseudo?: string }} [query]
+ */
+function shown(knows, own, el, prop, { base = DESKTOP, state = live(), pseudo } = {}) {
+  const css = cssOf(knows, own);
+  const value = css.value(el, prop, { env: within(css, envOf(knows, base), base.containers), state, pseudo });
+  return lost(knows, value) ? null : value;
+}
+
+/**
+ * Die Hoehe von body und .app-shell je Browser (Review zu #1371): 100dvh, wo dvh bekannt ist;
+ * -webkit-fill-available, wo nur das bekannt ist (an der Untergrenze Chrome 105 bis 107) - dort waere
+ * 100vh die GROSSE Hoehe bei eingefahrener Adressleiste, und die untere Navigation laege unter der
+ * Leiste; 100vh, wo keins von beiden bekannt ist (der letzte Halt). An beiden Stellen, weil
+ * fill-available sich am Containing Block misst.
+ */
+test('body und .app-shell sind in jedem Browser so hoch wie das Fenster, das er kennt', async () => {
+  await withShell({ width: 390 }, ({ doc, app }) => {
+    for (const [name, knows, height] of /** @type {[string, Knows, string][]} */ ([
+      ['mit dvh', EVERYTHING, '100dvh'], ['ohne dvh', NO_DVH, '-webkit-fill-available'],
+      ['ohne dvh und fill-available', { ...NO_DVH, fill: false }, '100vh'],
+    ])) {
+      for (const el of [doc.body, app]) assert.equal(shown(knows, '', el, 'height', { base: PHONE }), height, `${name}: ${nameOf(el)}`);
+      assert.equal(shown(knows, '', app, '--viewport-height', { base: PHONE }), knows.dvh ? '100dvh' : '100vh', `${name}: --viewport-height`);
+    }
+  });
 });
 
 test('die Ausnahmen haben ihren Anlass noch', () => {
   const lapsed = EXCEPTIONS.filter((ex) => !ex.stillValid());
   assert.deepEqual(lapsed.map((ex) => `${ex.file}: ${ex.selector} - ${ex.reason}`), [],
     'Der Grund dieser Ausnahme besteht nicht mehr - den Rueckfall ergaenzen und sie streichen');
-});
-
-test('--viewport-height ist 100vh und wird erst in @supports zu 100dvh', () => {
-  const rules = [...eachRule(read('public/styles/tokens.css'))];
-  const find = (supports) => rules.findIndex((rule) => rule.selector === ':root'
-    && (supports ? rule.at.length === 1 && guardedBySupports(rule.at) : rule.at.length === 0)
-    && declarations(rule.body).some((d) => d.property === '--viewport-height'));
-  const base = find(false);
-  const modern = find(true);
-  assert.ok(base >= 0, 'tokens.css: kein --viewport-height auf :root ausserhalb von @-Bloecken');
-  assert.ok(modern >= 0, 'tokens.css: kein --viewport-height in einem @supports, das dvh abfragt');
-  const value = (index) => declarations(rules[index].body).find((d) => d.property === '--viewport-height').value;
-  assert.equal(norm(value(base)), '100vh', 'der Grundwert ist der Rueckfall fuer Browser ohne dvh');
-  assert.equal(norm(value(modern)), '100dvh');
-  assert.ok(modern > base,
-    'Die @supports-Regel muss HINTER dem :root-Block stehen - gleiche Spezifitaet, die spaetere gewinnt');
 });
 
 /**
@@ -408,77 +435,22 @@ test('--viewport-height ist 100vh und wird erst in @supports zu 100dvh', () => {
  *   App wird um die Hoehe der Statusleiste zu hoch und die Tab-Leiste rutscht
  *   unter den Rand (gemessen im Simulator, iPhone 17 Pro, iOS 27, 01.12.2026).
  *
- * Der Guard liest deshalb den Stil und verlangt die dazu passende Hoehe: bei
- * `black-translucent` die lvh-Weiche, die die Kaskade gewinnt (in
- * `@media (display-mode: standalone)` hinter einem `@supports`, das lvh
- * abfragt, und in der Ladereihenfolge HINTER der Grundregel - eine lvh-Regel
- * in pwa.css verloere gegen `.app-shell { height: 100dvh }`), bei jedem
- * anderen Stil KEINE lvh-Regel im Standalone.
+ * Der Fall liest deshalb den Stil und misst, was im Standalone gilt: bei `black-translucent` die
+ * volle Hoehe `100lvh`, bei jedem anderen Stil dieselbe Hoehe wie im Browser-Tab.
  */
-const STANDALONE_FILL = [
-  { selector: ':root', property: '--viewport-height', value: '100lvh' },
-  { selector: 'body', property: 'height', value: '100lvh' },
-  { selector: '.app-shell', property: 'height', value: '100lvh' },
-  { selector: '.app-loading', property: 'min-height', value: '100lvh' },
-];
-const inStandalone = (at) => at.some((preamble) => /^@media\b/i.test(preamble)
-  && /display-mode\s*:\s*standalone/i.test(preamble) && !/\bnot\b/i.test(preamble));
-const guardedByLvh = (at) => at.some((preamble) => /^@supports\b/i.test(preamble)
-  && !/\bnot\b/i.test(preamble) && /\d+lvh\b/i.test(preamble));
-
-/** Der Wert von `apple-mobile-web-app-status-bar-style` in index.html, oder null. */
-function statusBarStyle() {
-  const html = withoutHtmlComments(read('public/index.html'));
-  const tag = html.match(/<meta\b[^>]*\bname=["']apple-mobile-web-app-status-bar-style["'][^>]*>/i)?.[0];
-  return tag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.trim().toLowerCase() ?? null;
-}
-
-function indexStylesheets() {
-  const html = withoutHtmlComments(read('public/index.html'));
-  return [...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi)]
-    .map(([tag]) => tag.match(/\bhref=["']\/?([^"']+)["']/i)?.[1])
-    .filter(Boolean)
-    .map((href) => `public/${href}`);
-}
-
-test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #2390)', () => {
-  const style = statusBarStyle();
-  assert.ok(style, 'Reichweiten-Nachweis: index.html traegt kein apple-mobile-web-app-status-bar-style - liest der Meta-Leser noch?');
-  const translucent = style === 'black-translucent';
-  const files = indexStylesheets();
-  assert.ok(files.includes('public/styles/layout.css'),
-    'Reichweiten-Nachweis: index.html laedt layout.css nicht - liest der Link-Leser noch?');
-  const sequence = files.flatMap((file) => [...eachRule(read(file))].map((rule) => ({ ...rule, file })));
-  const problems = [];
-  for (const { selector, property, value } of STANDALONE_FILL) {
-    const carries = (rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector)
-      && declarations(rule.body).some((d) => d.property === property);
-    let base = -1;
-    let fill = -1;
-    sequence.forEach((rule, index) => {
-      if (!carries(rule)) return;
-      const standalone = inStandalone(rule.at);
-      const lvh = declarations(rule.body).find((d) => d.property === property && norm(d.value) === value);
-      if (standalone && lvh) fill = index;
-      else if (!standalone) base = index;
-    });
-    if (base < 0) {
-      problems.push(`${selector} { ${property} }: keine Grundregel gelesen (Reichweiten-Nachweis)`);
-    } else if (!translucent) {
-      if (fill >= 0) {
-        problems.push(`${selector} { ${property}: ${value} } in ${sequence[fill].file}: bei `
-          + `status-bar-style "${style}" beginnt das Fenster unter der Statusleiste, lvh ist um deren Hoehe zu gross`);
-      }
-    } else if (fill < 0 || !guardedByLvh(sequence[fill].at)) {
-      problems.push(`${selector} { ${property}: ${value} } fehlt in @media (display-mode: standalone) `
-        + '> @supports (height: 100lvh)');
-    } else if (fill < base) {
-      problems.push(`${selector} { ${property}: ${value} } steht in ${sequence[fill].file} VOR der Grundregel `
-        + `in ${sequence[base].file} und verliert die Kaskade`);
+test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #2390)', async () => {
+  const index = parseHtml(read('public/index.html'));
+  const style = elementOf(index, 'meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content');
+  const mode = (/** @type {string} */ display) => ({ ...PHONE, media: { ...PHONE.media, 'display-mode': display } });
+  await withShell({ width: 390 }, ({ doc, app }) => {
+    const measured = [[app, '--viewport-height'], [doc.body, 'height'], [app, 'height'], [elementOf(index, '.app-loading'), 'min-height']];
+    for (const [el, prop] of /** @type {[any, string][]} */ (measured)) {
+      const tab = shown(EVERYTHING, '', el, prop, { base: mode('browser') });
+      assert.ok(tab, `Reichweite: ${nameOf(el)} traegt ${prop}`);
+      assert.equal(shown(EVERYTHING, '', el, prop, { base: mode('standalone') }), style === 'black-translucent' ? '100lvh' : tab,
+        `status-bar-style "${style}": ${prop} an ${nameOf(el)}`);
     }
-  }
-  assert.deepEqual(problems, [],
-    `Statusleiste "${style}" und Fensterhoehe passen nicht zusammen (#2417, #2390):\n` + problems.join('\n'));
+  });
 });
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1030,219 +1002,149 @@ test('kein Stylesheet nutzt ein Konstrukt, das an der Mindestversion einen ganze
     + 'ausschreiben):\n' + offenders.join('\n'));
 });
 
-// DIE PILLE DER MOBILEN KAPSEL (R20, Review): sie verschiebt das aktive Ziel
-// mit `translate` und schneidet mit `overflow: clip`. Ohne `translate`
-// schrumpfte die Kapsel ohne den Versatz, und die Pille stuende leer. Jede
-// Regel, die die Pille baut, steht deshalb in `@supports (translate: 0)`; ohne
-// die Eigenschaft minimiert die Kapsel wie in R19. An der Untergrenze
-// (Chrome 105, Firefox 115, Safari 15.4) kennt jeder Browser `translate`, die
-// Weiche greift dort also immer; sie bleibt, weil sie die Pille an ihre
-// Voraussetzung bindet statt an eine Versionsannahme.
-test('die Pille der Kapsel steht nur dort, wo translate gilt', () => {
-  const pillRules = [...eachRule(read('public/styles/layout.css'))].filter(({ selector, body }) => (
-    /nav-item--pill/.test(selector)
-    || /var\(--nav-(?:pill-width|pill-shift|item-width)/.test(body)
-    || (/\.nav-bottom__items/.test(selector) && /overflow:\s*clip/.test(body))
-  ));
-  assert.ok(pillRules.length >= 4, `Reichweite: nur ${pillRules.length} Regeln der Pille gefunden`);
-  const open = pillRules.filter(({ at }) => !at.some((a) => /^@supports \(translate: 0\)/.test(a)))
-    .map(({ selector }) => selector);
-  assert.deepEqual(open, [], 'Regeln der Pille ohne @supports (translate: 0)');
+// DIE PILLE DER MOBILEN KAPSEL (R20, Review): sie verschiebt das aktive Ziel mit `translate` und
+// schneidet mit `overflow: clip`. Ohne `translate` schrumpfte die Kapsel ohne den Versatz, und die
+// Pille stuende leer; dann minimiert die Kapsel wie in R19. An der Untergrenze (Chrome 105, Firefox
+// 115, Safari 15.4) kennt jeder Browser `translate`; die Weiche bindet die Pille an ihre
+// Voraussetzung statt an eine Versionsannahme.
+test('die Pille der Kapsel steht nur dort, wo translate gilt', async () => {
+  await withShell({ width: 390 }, ({ $ }) => {
+    $('.nav-bottom').classList.add('nav-bottom--minimized');
+    const [active, idle] = [$('.nav-bottom__items .nav-item'), $('.nav-bottom__items .nav-item:last-child')];
+    active.classList.add('nav-item--pill');
+    $('.nav-bottom').setAttribute('style', '--nav-pill-width: 91px; --nav-pill-shift: 37px; --nav-item-width: 53px; --nav-flat-scale: 0.83; --nav-flat-unscale: 1.21');
+    const pill = (/** @type {Knows} */ knows) => {
+      const of = (/** @type {any} */ el, /** @type {string} */ prop) => shown(knows, '', el, prop, { base: PHONE });
+      return { width: of($('.nav-bottom__items'), 'inline-size'), clip: of($('.nav-bottom__items'), 'overflow') === 'clip', shift: of(active, 'translate'), slot: of(idle, 'inline-size'),
+        hidden: of(idle, 'visibility') === 'hidden' || of(idle, 'opacity') === '0', noIndicator: of($('.nav-bottom__indicator'), 'opacity') === '0', flat: of($('.nav-bottom__items'), 'scale'), unflat: of(active, 'scale') };
+    };
+    assert.deepEqual(pill(EVERYTHING), { width: '91px', clip: true, shift: '37px 0', slot: '53px', hidden: true, noIndicator: true, flat: '1 0.83', unflat: '1 1.21' }, 'Reichweite: mit translate steht die Pille');
+    const without = pill({ ...EVERYTHING, translate: false });
+    assert.deepEqual({ ...without, width: without.width === '91px', slot: without.slot === '53px' },
+      { width: false, clip: false, shift: null, slot: false, hidden: false, noIndicator: false, flat: null, unflat: null }, 'ohne translate bleibt nichts von ihr');
+  });
 });
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Teil 5: Popover ohne Popover-API (#2107)
- * ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * Jedes Popover der App verlaesst sich fuer den geschlossenen Zustand auf das
- * UA-Blatt (`[popover] { display: none }`). Ein Browser ohne die API (Chrome
- * < 114, Firefox < 125, Safari < 17, also ueber der Untergrenze der Doku)
- * hat diese Regel nicht und verwirft jede Autorenregel mit
- * `:popover-open`, auch `.popover-menu:not(:popover-open)`. In einer WebView
- * mit Chrome 106 stand deshalb jedes Menue der Seite offen und fing die Klicks
- * darunter ab. reset.css reicht die UA-Regel in
- * `@supports not selector(:popover-open)` nach.
  *
- * Zwei Zusagen:
- *   1. der Rueckfall steht in einem Stylesheet, das index.html laedt;
- *   2. keine Regel, die in so einem Browser gilt, setzt `display` (ausser
- *      `none`) an einer Klasse, die im Markup ein `popover`-Attribut traegt.
- *      `[popover]` hat die Spezifitaet einer Klasse: eine spaeter geladene
- *      `.x-menu { display: flex }` schluege den Rueckfall still. Erlaubt ist
- *      `display` unter `:popover-open` (die Regel faellt dort weg) und in
- *      `@supports selector(:popover-open)`.
- */
-const POPOVER_FALLBACK_AT = /^@supports not selector\(\s*:popover-open\s*\)$/;
-
-// Selektorliste an Kommas ausserhalb von Klammern trennen.
-function selectorParts(selector) {
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < selector.length; i += 1) {
-    const c = selector[i];
-    if (c === '(') depth += 1;
-    else if (c === ')') depth -= 1;
-    else if (c === ',' && depth === 0) {
-      parts.push(selector.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(selector.slice(start));
-  return parts.map((part) => part.trim()).filter(Boolean);
-}
-
-// Das Subjekt eines Selektors: der letzte zusammengesetzte Teil hinter dem
-// letzten Kombinator. Klammerinhalte zaehlen nicht (`:not(.a .b)`).
-function subjectCompound(part) {
-  let flat = part;
-  while (/\([^()]*\)/.test(flat)) flat = flat.replace(/\([^()]*\)/g, '');
-  return flat.trim().split(/\s*[>+~]\s*|\s+/).pop();
-}
-
-/**
- * Klassen der Elemente, die ein `popover`-Attribut tragen - aus Markup in
- * Template-Literalen (`class="a b" ... popover`) und aus DOM-Code
- * (`el.className = 'a b'` vor `el.setAttribute('popover', ...)`).
- * `popovertarget` ist kein Popover.
- */
-function popoverClasses(source) {
-  const classes = new Set();
-  const add = (list) => list.split(/\s+/)
-    .filter((name) => /^[\w-]+$/.test(name))
-    .forEach((name) => classes.add(name));
-  for (const tag of source.matchAll(/<[a-z][\w-]*\s([^<>]*)>/gi)) {
-    const attrs = tag[1];
-    if (!/(?:^|\s)popover(?![\w-])/.test(attrs)) continue;
-    const cls = attrs.match(/(?:^|\s)class="([^"]*)"/);
-    if (cls) add(cls[1]);
-  }
-  for (const call of source.matchAll(/\b(\w+)\.setAttribute\(\s*['"]popover['"]/g)) {
-    const before = source.slice(Math.max(0, call.index - 800), call.index);
-    const assignments = [...before.matchAll(new RegExp(`\\b${call[1]}\\.className\\s*=\\s*(['"\`])([^'"\`]*)\\1`, 'g'))];
-    if (assignments.length) add(assignments.at(-1)[2]);
-  }
-  return classes;
-}
-
-function popoverDisplayFindings(css, classes) {
-  const findings = [];
-  for (const { selector, body, at } of eachRule(css)) {
-    if (at.some((a) => /^@supports selector\(\s*:popover-open\s*\)$/.test(a))) continue;
-    const display = declarations(body).filter((d) => d.property === 'display' && !/^none\b/i.test(d.value));
-    if (!display.length) continue;
-    for (const part of selectorParts(selector)) {
-      if (part.includes(':popover-open')) continue;
-      const subject = subjectCompound(part);
-      const hit = [...classes].find((name) => new RegExp(`\\.${name}(?![\\w-])`).test(subject));
-      if (hit) findings.push({ selector: part, className: hit, value: display.at(-1).value });
-    }
-  }
-  return findings;
-}
-
-const hasPopoverFallback = (css) => [...eachRule(css)].some(({ selector, body, at }) => (
-  selector === '[popover]'
-  && at.length === 1 && POPOVER_FALLBACK_AT.test(at[0])
-  && declarations(body).some((d) => d.property === 'display' && /^none$/i.test(d.value))
-));
-
-test('Leser: Popover-Klassen aus Markup und DOM-Code, nicht aus popovertarget (erfundene Faelle)', () => {
-  const names = (source) => [...popoverClasses(source)].sort();
-  assert.deepEqual(names('<div class="popover-menu x-menu" id="${esc(id)}" popover role="menu">'), ['popover-menu', 'x-menu']);
-  assert.deepEqual(names('<span class="tip" role="tooltip" popover="manual" hidden>'), ['tip']);
-  assert.deepEqual(names('<button class="trigger" popovertarget="m">'), []);
-  assert.deepEqual(names([
-    "const menu = document.createElement('div');",
-    "menu.className = 'ctx-menu';",
-    "menu.setAttribute('role', 'menu');",
-    "menu.setAttribute('popover', 'auto');",
-    "button.className = 'not-a-popover';",
-    "button.setAttribute('popovertarget', 'x');",
-  ].join('\n')), ['ctx-menu']);
-});
-
-test('Leser: display an einer Popover-Klasse schlaegt den Rueckfall, unter :popover-open nicht (erfundene Faelle)', () => {
-  const classes = new Set(['popover-menu', 'x-menu']);
-  const hits = (css) => popoverDisplayFindings(css, classes).map((f) => f.selector);
-  assert.deepEqual(hits('.popover-menu { display: flex }'), ['.popover-menu']);
-  assert.deepEqual(hits('.page .x-menu, .other { display: grid }'), ['.page .x-menu']);
-  assert.deepEqual(hits('@media (min-width: 768px) { .x-menu.is-wide { display: block } }'), ['.x-menu.is-wide']);
-  assert.deepEqual(hits([
-    '.popover-menu:popover-open { display: flex }',
-    '.popover-menu:not(:popover-open) { display: block }',
-    '.popover-menu { display: none }',
-    '.popover-menu__item { display: flex }',
-    '.popover-menu .row { display: flex }',
-    '@supports selector(:popover-open) { .x-menu { display: flex } }',
-    '.popover-menu { position: fixed }',
-  ].join('\n')), []);
-  assert.equal(hasPopoverFallback('@supports not selector(:popover-open) { [popover] { display: none; } }'), true);
-  assert.equal(hasPopoverFallback('[popover] { display: none; }'), false);
-  assert.equal(hasPopoverFallback('@supports selector(:popover-open) { [popover] { display: none; } }'), false);
-  assert.equal(hasPopoverFallback('@supports not selector(:popover-open) { [popover] { opacity: 0; } }'), false);
-});
-
-test('ohne Popover-API bleibt jedes Popover zu: der Rueckfall steht im Basis-Blatt (#2107)', () => {
-  const linked = [...read('public/index.html').matchAll(/<link\s[^>]*rel="stylesheet"[^>]*href="\/([^"]+\.css)"/g)]
-    .map((m) => `public/${m[1]}`);
-  const carriers = linked.filter((file) => hasPopoverFallback(read(file)));
-  assert.ok(linked.length >= 5, `Reichweite: nur ${linked.length} Stylesheets in index.html gefunden`);
-  assert.deepEqual(carriers, ['public/styles/reset.css'],
-    'Genau ein von index.html geladenes Stylesheet traegt `@supports not selector(:popover-open) '
-    + '{ [popover] { display: none } }` - sonst steht in einem Browser ohne Popover-API jedes Menue offen');
-});
-
-test('keine Regel setzt display an einem Popover ausserhalb von :popover-open (#2107)', () => {
-  const classes = new Set();
-  for (const file of appScripts()) popoverClasses(read(file)).forEach((name) => classes.add(name));
-  // Reichweite: die bekannten Popover-Familien muessen gefunden werden, sonst
-  // ist der Leser blind und der Test gruen ueber einer leeren Menge.
-  for (const known of ['popover-menu', 'nav-sidebar__account-menu', 'documents-context-menu',
-    'ydp-popover', 'note-category-overflow-tooltip', 'filter-popover', 'fasting-help__tooltip']) {
-    assert.ok(classes.has(known), `Reichweite: Popover-Klasse ${known} nicht gefunden`);
-  }
-  const offenders = [];
-  for (const file of appStylesheets()) {
-    for (const f of popoverDisplayFindings(read(file), classes)) {
-      offenders.push(`${file}: ${f.selector} { display: ${f.value} } (Popover-Klasse .${f.className})`);
-    }
-  }
-  assert.deepEqual(offenders, [],
-    'Diese Regel schlaegt in einem Browser ohne Popover-API den Rueckfall `[popover] { display: none }` '
-    + '(reset.css) - das Panel stuende offen. `display` an einem Popover nur unter `:popover-open`:\n'
-    + offenders.join('\n'));
-});
-
-/* ──────────────────────────────────────────────────────────────────────────
- * (5b) Der Popover-Polyfill (Phase 1a E, Entscheidung Ulas 09.11.2026)
+ * Jedes Popover der App verlaesst sich fuer den geschlossenen Zustand auf das UA-Blatt
+ * (`[popover] { display: none }`). Ein Browser ohne die API (Chrome < 114, Firefox < 125,
+ * Safari < 17, also ueber der Untergrenze der Doku) hat diese Regel nicht und verwirft jede
+ * Autorenregel mit `:popover-open`, auch `.popover-menu:not(:popover-open)`. In einer WebView mit
+ * Chrome 106 stand deshalb jedes Menue offen und fing die Klicks darunter ab. reset.css reicht die
+ * UA-Regel nach; eine spaeter geladene `.x-menu { display: flex }` schluege sie still.
  *
- * Wo die API fehlt (Chrome 105-113, Firefox 115-124, Safari 15.4-16), laedt
- * der Router `@oddbird/popover-polyfill` (utils/popover-support.ts). Zwei
- * Zusagen:
- *   1. Der Polyfill kommt NUR per dynamischem Import hinter der Probe - nie
- *      statisch, sonst laedt ihn jeder Browser (und Vite legte ihn in den
- *      Start-Chunk).
- *   2. Er kennt `:popover-open` in CSS nicht, sondern setzt die Klasse
- *      `.\:popover-open`. Jede Regel, die vom offenen Zustand abhaengt, hat
- *      ihren Zwilling an dieser Klasse im Rueckfall-Block von reset.css -
- *      sonst stuende das Menue offen, aber unsichtbar. "Jede" heisst (#2650):
- *      auch in `@media` (der Zwilling steht im selben `@media` im
- *      Rueckfall-Block, oder der Zwilling der Basisebene setzt denselben Wert),
- *      auch zusammengesetzt (`.a.b:popover-open`, `.a:popover-open .c`) und
- *      auch als Bedingung (`:has(:popover-open)`). Ein unbekannter Selektor
- *      macht die ganze Liste ungueltig - der Zwilling ist deshalb eine eigene
- *      Regel, nie ein Glied derselben Liste.
- *      Nicht verlangt: `:not(:popover-open)` allein (der geschlossene Zustand,
- *      den `[popover] { display: none }` traegt), `transition*` (ohne
- *      `@starting-style` blendet unter dem Polyfill nichts) und alles in
- *      `@starting-style` (Chrome 117, also nie zusammen mit dem Polyfill).
+ * SEIT PHASE 1a E (Entscheidung Ulas 09.11.2026) oeffnen sie dort trotzdem: der Router laedt
+ * `@oddbird/popover-polyfill` (utils/popover-support.ts). Der kennt `:popover-open` in CSS nicht,
+ * sondern setzt die Klasse `.\:popover-open`; jede Regel des offenen Zustands braucht ihren Zwilling
+ * an dieser Klasse in reset.css, in ihrer Schicht oder hoeher - auch in `@media` und als Bedingung
+ * (`:has(:popover-open)`, #2650). Gemessen wird am Ergebnis: offen gilt mit dem Polyfill an jedem
+ * Element dasselbe wie mit der API. Nicht verlangt: `transition*` (ohne `@starting-style` blendet
+ * unter dem Polyfill nichts).
  * ────────────────────────────────────────────────────────────────────────── */
+const OPEN_CLASS = ':popover-open';
+
+/** Popover, das kein Abzug zeigt: der Hinweis auf uebrige Notiz-Kategorien. */
+const UNDRAWN = /** @type {[string, string][]} */ ([
+  ['notes.css', '<span class="note-category-overflow-tooltip" popover="manual"></span>'],
+]);
+
+/** Jedes gezeichnete Popover, je Seitenblatt, Breite und Klasse einmal. @returns {Promise<{ where: string, own: string, env: any, root: any, el: any }[]>} */
+async function popovers() {
+  const seen = new Set();
+  const out = [];
+  for (const m of await masters(() => true)) {
+    for (const el of m.root.querySelectorAll('[popover]')) {
+      const key = `${m.sheet}|${m.width}|${el.className}`;
+      if (!seen.has(key)) out.push({ where: `${m.page}/${m.state}: ${nameOf(el)}`, own: m.sheet, env: m.env, root: m.root, el });
+      seen.add(key);
+    }
+  }
+  for (const [own, html] of UNDRAWN) {
+    const root = parseHtml(`<html><body>${html}</body></html>`);
+    out.push({ where: `ohne Abzug: ${html}`, own, env: DESKTOP, root, el: elementOf(root, '[popover]') });
+  }
+  for (const known of ['popover-menu', 'nav-sidebar__account-menu', 'ydp-popover', 'filter-popover', 'fasting-help__tooltip']) {
+    assert.ok(out.some(({ el }) => el.classList.contains(known)), `Reichweite: ein Abzug zeigt .${known}`);
+  }
+  return out;
+}
+
+test('ohne Popover-API bleibt jedes Popover zu (#2107)', async () => {
+  const open = [];
+  for (const { where, own, env, el } of await popovers()) {
+    for (const width of [390, 834, 1280]) {
+      const display = shown(NO_POPOVER, own, el, 'display', { base: at(env, { width }), state: snapshot() });
+      if (display !== 'none') open.push(`${where} bei ${width}px: display ${display}`);
+    }
+  }
+  assert.deepEqual(open, [], 'in einem Browser ohne Popover-API staende dieses Panel offen');
+});
+
+/** Die Eigenschaften, die eine Regel des offenen Zustands setzt, ohne `transition*`. @param {string} own */
+const openProps = (own) => [...new Set(cssOf(EVERYTHING, own).rules.filter((r) => r.selectors.some((s) => OPEN_PSEUDO.test(s)))
+  .flatMap((r) => r.decls.map((d) => d.prop)))].filter((prop) => !/^transition|^--/.test(prop));
+
+/** @type {Record<string, string>} */
+const INITIAL = { opacity: '1', 'pointer-events': 'auto', transform: 'none', translate: 'none', visibility: 'visible' };
+/**
+ * Wo sich ein offenes Popover mit dem Polyfill anders zeigt als mit der API: am Popover, an seinen
+ * Nachfahren, seinen Vorfahren und deren Kindern. Jedes andere Popover ist zu (eigener Fall).
+ * @param {{ own: string, env: any, root: any, el: any }} popover
+ * @param {[any, Set<string>][]} [more] weitere Zustaende, etwa ein leeres Suchfeld
+ */
+function polyfillGaps({ own, env, el }, more = []) {
+  const around = new Set([el, ...el.descendants()]);
+  for (let up = el.parentElement; up && up.tag !== '#root'; up = up.parentElement) [up, ...up.children].forEach((n) => { if (n === el || !n.hasAttribute('popover')) around.add(n); });
+  const props = openProps(own);
+  const read = (/** @type {Knows} */ knows, /** @type {any} */ state) => [...around].flatMap((n) => props.map((prop) => {
+    const value = shown(knows, own, n, prop, { base: env, state });
+    // Ein offenes Popover ohne eigenes `display` ist mit der API ein Block (UA-Blatt).
+    return `${nameOf(n)} ${prop}: ${value ?? (n === el && prop === 'display' ? 'block' : INITIAL[prop] ?? null)}`;
+  }));
+  const native = read(EVERYTHING, Object.assign(live(new Map([...more, [el, new Set(['popover-open'])]])), { snapshot: true }));
+  el.classList.add(OPEN_CLASS);
+  try {
+    const state = Object.assign(live(new Map(more)), { snapshot: true });
+    const polyfilled = read(NO_POPOVER, state);
+    const z = shown(NO_POPOVER, own, el, 'z-index', { base: env, state });
+    // Ohne Top-Layer hebt nur der z-index das offene Popover ueber Dialoge und Meldungen: der groesste, den es gibt.
+    return [...(z === '2147483647' ? [] : [`z-index ${z}`]), ...native.flatMap((line, i) => (line.replace(` ${OPEN_CLASS}`, '') === polyfilled[i].replace(` ${OPEN_CLASS}`, '') ? [] : [`mit API ${line}, mit Polyfill ${polyfilled[i]}`]))];
+  } finally {
+    el.classList.remove(OPEN_CLASS);
+  }
+}
+
+test('offen zeigt sich jedes Popover mit dem Polyfill wie mit der API, und ueber allem', async () => {
+  const gaps = [];
+  for (const popover of await popovers()) {
+    const { el, own, env } = popover;
+    el.removeAttribute('hidden'); // der Fasten-Hinweis nimmt es beim Oeffnen selbst weg
+    assert.notEqual(shown(EVERYTHING, own, el, 'display', { base: env, state: live(new Map([[el, new Set(['popover-open'])]])) }), 'none', `Reichweite: ${popover.where} oeffnet`);
+    gaps.push(...polyfillGaps(popover).map((gap) => `${popover.where}: ${gap}`));
+  }
+  assert.deepEqual(gaps, [], 'dem Zwilling an `.\\:popover-open` in reset.css fehlt etwas, oder er steht in einer tieferen Schicht');
+});
+
+test('die Faltzeile haelt mit offenem Menue still und faltet mit geschlossenem - mit dem Polyfill wie mit der API (#2650)', async () => {
+  const rows = (await masters(() => true)).flatMap((m) => m.root.querySelectorAll('.page-toolbar').filter((row) => row.querySelector('[popover]')).map((row) => ({ m, row })))
+    .filter(({ m }, i, all) => all.findIndex((other) => other.m.sheet === m.sheet) === i);
+  assert.ok(rows.length >= 3, `Reichweite: nur ${rows.length} Faltzeilen mit Menue`);
+  for (const { m, row } of rows) {
+    const el = row.querySelector('[popover]');
+    row.classList.add('page-toolbar--fold-row', 'is-collapsed');
+    row.setAttribute('style', '--fold-row-h: 48px');
+    // Ein Suchfeld im Kopf ist leer.
+    const more = /** @type {[any, Set<string>][]} */ (row.querySelectorAll('input').map((/** @type {any} */ input) => [input, new Set(['placeholder-shown'])]));
+    const folds = (/** @type {Knows} */ knows, /** @type {any} */ state) => shown(knows, m.sheet, row, 'translate', { base: PHONE, state });
+    for (const knows of [EVERYTHING, NO_POPOVER]) assert.equal(folds(knows, live(new Map(more))), '0 calc(-1 * 48px)', `${m.page}/${m.state}: geschlossen faltet sie`);
+    assert.equal(folds(EVERYTHING, live(new Map([...more, [el, new Set(['popover-open'])]]))), null, `${m.page}/${m.state}: offen steht sie`);
+    assert.deepEqual(polyfillGaps({ own: m.sheet, env: PHONE, root: m.root, el }, more), [], `${m.page}/${m.state}`);
+  }
+});
+
 const POLYFILL = '@oddbird/popover-polyfill';
-const NOT_OPEN_STATE = /^transition/;
-// `:popover-open`, das nicht direkt in `:not(` steht.
-const OPEN_PSEUDO = /(?<!:not\()(?<!\\):popover-open\b/g;
 
 /**
  * Statische und dynamische Importe des Polyfills in einer Quelle.
@@ -1254,413 +1156,14 @@ function polyfillImports(source) {
   return { static: statics.filter(ofPolyfill), dynamic: dynamic.filter(ofPolyfill) };
 }
 
-/**
- * Schluessel aus At-Kette und Selektor: `@media (...) > .a.\:popover-open`.
- * @param {string[]} at
- * @param {string} selector
- */
-const twinKey = (at, selector) => [...at.map(norm), norm(selector)].join(' > ');
-
-/**
- * Was der Polyfill verliert: Zwilling-Schluessel -> Eigenschaft -> Wert, je
- * Regel, die vom offenen Zustand abhaengt. Der Schluessel nennt den Zwilling,
- * der verlangt ist (`:popover-open` -> `.\:popover-open`), samt `@media`-Kette.
- * @param {string} css
- */
-function openStateRules(css) {
-  /** @type {Map<string, Map<string, TwinValue>>} */
-  const map = new Map();
-  for (const { selector, body, at, layer } of eachRule(css)) {
-    if (at.some((a) => /^@starting-style\b/i.test(a) || /^@supports\s+(?:not\s+)?selector\(\s*:popover-open\s*\)$/i.test(a))) continue;
-    const props = declarations(body).filter((d) => !NOT_OPEN_STATE.test(d.property));
-    if (!props.length) continue;
-    for (const part of selectorParts(selector)) {
-      if (!OPEN_PSEUDO.test(part)) continue;
-      OPEN_PSEUDO.lastIndex = 0;
-      const key = twinKey(at, part.replace(OPEN_PSEUDO, '.\\:popover-open'));
-      const entry = map.get(key) ?? new Map();
-      for (const d of props) entry.set(d.property, { value: norm(d.value), layer });
-      map.set(key, entry);
-    }
-  }
-  return map;
-}
-
-/**
- * Die Zwillinge im Rueckfall-Block, gleich verschluesselt (ohne die
- * `@supports`-Stufe selbst).
- * @param {string} css
- */
-function polyfillTwins(css) {
-  /** @type {Map<string, Map<string, TwinValue>>} */
-  const map = new Map();
-  for (const { selector, body, at, layer } of eachRule(css)) {
-    if (!at.length || !POPOVER_FALLBACK_AT.test(at[0])) continue;
-    for (const part of selectorParts(selector)) {
-      if (!part.includes('.\\:popover-open')) continue;
-      const key = twinKey(at.slice(1), part);
-      const entry = map.get(key) ?? new Map();
-      for (const d of declarations(body)) entry.set(d.property, { value: norm(d.value), layer });
-      map.set(key, entry);
-    }
-  }
-  return map;
-}
-
-/** @typedef {{ value: string, layer: string }} TwinValue */
-
-/**
- * Das Ziel einer @import-Anweisung (ohne Kommentar, Leerraum normalisiert). Mit `layer(...)`,
- * `supports(...)` oder einer Medienangabe hinge die Schichtfolge am Kontext: das liest er nicht.
- * @param {string} stmt
- */
-function importTarget(stmt) {
-  const m = /^@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)|"([^"]*)"|'([^']*)')$/i.exec(stmt);
-  if (!m) throw new Error(`Schichtfolge: nur "@import url(...);" ohne Zusatz ist lesbar, nicht "${stmt}"`);
-  return (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '').trim();
-}
-
-/**
- * Loest ein @import-Ziel relativ zum importierenden Blatt auf. Externe URLs,
- * data:-URIs und Pfade ausserhalb von public/ liefern null.
- * @param {string} fromFile
- * @param {string} target
- * @returns {string | null}
- */
-function resolveImportPath(fromFile, target) {
-  if (/^(?:https?:|data:|\/\/)/i.test(target)) return null;
-  const clean = target.split(/[?#]/)[0];
-  if (!clean) return null;
-  const resolved = clean.startsWith('/')
-    ? posix.normalize(`public/${clean.slice(1)}`)
-    : posix.normalize(posix.join(posix.dirname(fromFile), clean));
-  return resolved.startsWith('public/') ? resolved : null;
-}
-
-/**
- * Sammelt @layer-Deklarationen (Anweisungen und erste Bloecke) sowie @import-Regeln
- * eines Blatts in Quellreihenfolge. Kommentare, Strings und url(...) zaehlen nicht;
- * verschachtelte @layer-Regeln innerhalb einer Schicht sind Unter-Schichten und
- * fuehren keine neue Schicht auf oberster Ebene ein.
- *
- * Was er falsch einordnen wuerde, wirft: `@layer` unter @media/@supports/... (zaehlt im Browser
- * nur, wenn die Bedingung gilt) und ein `@import` hinter einem Block (verwirft der Browser).
- * @param {string} css
- * @returns {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>}
- */
-function scanLayerEvents(css) {
-  const src = stripComments(css);
-  /** @type {Array<{ kind: 'layer', name: string } | { kind: 'import', target: string }>} */
-  const events = [];
-  /** @type {boolean[]} */
-  const blockIsLayer = [];
-  let layerDepth = 0;
-  let index = 0;
-  let start = 0;
-  let blockSeen = false;
-  const unconditional = (/** @type {string} */ rule) => {
-    if (layerDepth === 0 && blockIsLayer.length) throw new Error(`Schichtfolge: "${rule}" steht unter einer Bedingung`);
-  };
-
-  while (index < src.length) {
-    const literal = literalEnd(src, index);
-    if (literal > index) {
-      index = literal;
-      continue;
-    }
-
-    const ch = src[index];
-    if (ch === ';') {
-      const stmt = src.slice(start, index).trim().replace(/\s+/g, ' ');
-      if (/^@import\b/i.test(stmt)) {
-        if (blockSeen) throw new Error(`Schichtfolge: "${stmt}" steht hinter oder in einem Block`);
-        events.push({ kind: 'import', target: importTarget(stmt) });
-      } else if (layerDepth === 0) {
-        if (/^@layer\s+/i.test(stmt)) {
-          unconditional(stmt);
-          for (const raw of stmt.slice(6).split(',')) {
-            const top = raw.trim().split('.')[0].trim();
-            if (top) events.push({ kind: 'layer', name: top });
-          }
-        }
-      }
-      index += 1;
-      start = index;
-      continue;
-    }
-
-    if (ch === '}') {
-      if (blockIsLayer.pop()) layerDepth -= 1;
-      index += 1;
-      start = index;
-      continue;
-    }
-
-    if (ch !== '{') {
-      index += 1;
-      continue;
-    }
-
-    blockSeen = true;
-    const preamble = src.slice(start, index).trim().replace(/\s+/g, ' ');
-    if (/^@layer\b/i.test(preamble)) {
-      unconditional(preamble);
-      const name = preamble.slice(6).trim();
-      if (layerDepth === 0 && name) {
-        const top = name.split('.')[0].trim();
-        if (top) events.push({ kind: 'layer', name: top });
-      }
-      blockIsLayer.push(true);
-      layerDepth += 1;
-      index += 1;
-      start = index;
-      continue;
-    }
-    if (/^@(?:media|supports|container|scope|starting-style)\b/i.test(preamble)) {
-      blockIsLayer.push(false);
-      index += 1;
-      start = index;
-      continue;
-    }
-
-    let depth = 1;
-    let end = index + 1;
-    while (end < src.length && depth > 0) {
-      const skip = literalEnd(src, end);
-      if (skip > end) {
-        end = skip;
-        continue;
-      }
-      if (src[end] === '{') depth += 1;
-      else if (src[end] === '}') depth -= 1;
-      end += 1;
-    }
-    index = end;
-    start = index;
-  }
-
-  return events;
-}
-
-/**
- * Die Schichten in der Reihenfolge der geladenen Stylesheets (CSS Cascade 5),
- * unten zuerst: jedes `@layer a, b;` und jeder erste `@layer x {`-Block in
- * Quellreihenfolge (mit `@import` an Ort und Stelle). Doppelte Namen behalten
- * ihre erste Position. Die Basisebene ohne Schicht steht ganz oben - eine
- * ungeschichtete Regel schlaegt jede benannte Schicht (im echten Bestand
- * verbietet sie test:layer-boundary).
- * @param {string[]} files
- * @param {(file: string) => string} readSheet
- * @returns {string[]}
- */
-function layerOrderFromSheets(files, readSheet) {
-  /** @type {string[]} */
-  const order = [];
-  /** @type {Set<string>} */
-  const seenLayers = new Set();
-  /** @type {Set<string>} */
-  const visited = new Set();
-
-  const addLayer = (/** @type {string} */ name) => {
-    if (!name || seenLayers.has(name)) return;
-    seenLayers.add(name);
-    order.push(name);
-  };
-
-  const visit = (/** @type {string} */ file) => {
-    if (visited.has(file)) return;
-    visited.add(file);
-    for (const event of scanLayerEvents(readSheet(file))) {
-      if (event.kind === 'layer') {
-        addLayer(event.name);
-        continue;
-      }
-      const next = resolveImportPath(file, event.target);
-      if (next) visit(next);
-    }
-  };
-
-  for (const file of files) visit(file);
-  order.push('');
-  return order;
-}
-
-const loadedStylesheets = () => [...new Set([...indexStylesheets(), ...appStylesheets()])];
-const LAYER_ORDER = layerOrderFromSheets(loadedStylesheets(), read);
-/** Der Rang einer Schicht; ein unbekannter Name ist ein Fehler, kein stiller Rang -1. */
-const layerRank = (/** @type {string} */ layer) => {
-  const rank = LAYER_ORDER.indexOf(layer.split('.')[0]);
-  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der berechneten Schichtfolge (${LAYER_ORDER.join(', ')})`);
-  return rank;
-};
-
-/**
- * Was an den Zwillingen fehlt: `<Schluessel> { prop }` je fehlender Eigenschaft.
- * Eine Regel in `@media` ist gedeckt, wenn ihr Zwilling im selben `@media`
- * steht oder der Zwilling der Basisebene denselben Wert setzt. Und der
- * Zwilling steht in keiner tieferen Schicht als die Regel: steht ein
- * Seitenblatt in `@layer pages`, schlaegt seine geschlossene Grundregel einen
- * Zwilling aus `legacy` unabhaengig von der Spezifitaet.
- * @param {Map<string, Map<string, TwinValue>>} open
- * @param {Map<string, Map<string, TwinValue>>} twins
- */
-function missingTwins(open, twins) {
-  const missing = [];
-  const covers = (/** @type {TwinValue | undefined} */ twin, /** @type {TwinValue} */ rule) => (
-    twin !== undefined && layerRank(twin.layer) >= layerRank(rule.layer)
-  );
-  for (const [key, props] of open) {
-    const baseKey = key.split(' > ').filter((step) => !step.startsWith('@')).join(' > ');
-    for (const [prop, rule] of props) {
-      if (covers(twins.get(key)?.get(prop), rule)) continue;
-      const base = twins.get(baseKey)?.get(prop);
-      if (baseKey !== key && base?.value === rule.value && covers(base, rule)) continue;
-      missing.push(`${key} { ${prop} }`);
-    }
-  }
-  return missing.sort();
-}
-
-test('Leser: Schichtfolge aus @layer-Anweisungen, Bloecken, @import und Kommentaren (erfundene Faelle)', () => {
-  /** @param {Record<string, string>} map */
-  const readerOf = (map) => (/** @type {string} */ file) => {
-    if (!(file in map)) throw new Error(`unerwarteter Dateizugriff: ${file}`);
-    return map[file];
-  };
-  const order = (/** @type {string[]} */ files, /** @type {Record<string, string>} */ map) => (
-    layerOrderFromSheets(files, readerOf(map))
-  );
-
-  // Mehrere @layer-Anweisungen; doppelte Namen behalten ihre erste Position.
-  assert.deepEqual(
-    order(['public/styles/tokens.css'], {
-      'public/styles/tokens.css': [
-        '@layer first, second;',
-        '@layer second, third, first;',
-        '@layer fourth.sub, third.other;',
-      ].join('\n'),
-    }),
-    ['first', 'second', 'third', 'fourth', ''],
-  );
-
-  // @layer-Block vor der Anweisung und in einem anderen geladenen Blatt;
-  // verschachtelte Unter-Schichten zaehlen nicht.
-  assert.deepEqual(
-    order(['public/styles/early.css', 'public/styles/tokens.css', 'public/styles/late.css'], {
-      'public/styles/early.css': '@layer extra { .a { color: red; } }',
-      'public/styles/tokens.css': [
-        '@layer pre { @layer nested { .b { color: blue; } } }',
-        '@layer base, pre, components;',
-        '@layer { .anon { color: green; } }',
-      ].join('\n'),
-      'public/styles/late.css': '@layer pages { .d { color: black; } }',
-    }),
-    ['extra', 'pre', 'base', 'components', 'pages', ''],
-  );
-
-  // @import wirkt an seiner Stelle, zyklisch und doppelt bricht ab.
-  assert.deepEqual(
-    order(['public/styles/tokens.css', 'public/styles/app.css'], {
-      'public/styles/tokens.css': '@import url("/styles/imported.css");\n@layer after-import;',
-      'public/styles/imported.css': '@import "./deep.css";\n@layer mid { .m { color: red; } }',
-      'public/styles/deep.css': '@import "/styles/tokens.css";\n@layer deep;',
-      'public/styles/app.css': [
-        '@import url("https://example.com/ignored.css");',
-        '@layer tail;',
-      ].join('\n'),
-    }),
-    ['deep', 'mid', 'after-import', 'tail', ''],
-  );
-
-  // Block-Kommentare, /* in einem Block-Kommentar und Strings mit falschem @layer-Text zaehlen nicht.
-  assert.deepEqual(
-    order(['public/styles/tokens.css'], {
-      'public/styles/tokens.css': [
-        '/* @layer fake, also-fake; */',
-        '/*',
-        '  @layer multi-line { .x { color: red; } }',
-        '*/',
-        '/* outer /* @layer inside-open; */',
-        '.a { content: "@layer in-string;"; }',
-        '.b { content: "/*"; }',
-        '@layer real;',
-        '.c { content: "*/"; }',
-      ].join('\n'),
-    }),
-    ['real', ''],
-  );
-
-  // Was von Bedingung, Kontext oder Platz abhaengt, wirft, statt eine falsche Folge zu nennen.
-  for (const [css, message] of /** @type {Array<[string, RegExp]>} */ ([
-    ['@media not all { @layer pages; }', /unter einer Bedingung/],
-    ['@supports (zz: 1) { @layer pages { .a { color: red; } } }', /unter einer Bedingung/],
-    ['@import url("/styles/x.css") layer(ext);', /ohne Zusatz/],
-    ['@import url("/styles/x.css") layer;', /ohne Zusatz/],
-    ['@import url("/styles/x.css") print;', /ohne Zusatz/],
-    ['@layer first { } @import url("/styles/x.css");', /hinter oder in einem Block/],
-    ['.a { color: red; } @import url("/styles/x.css");', /hinter oder in einem Block/],
-    ['@media print { @import url("/styles/x.css"); }', /hinter oder in einem Block/],
-  ])) {
-    assert.throws(() => order(['public/styles/a.css'], { 'public/styles/a.css': css, 'public/styles/x.css': '' }), message, css);
-  }
-  assert.deepEqual(order(['public/styles/a.css'], {
-    'public/styles/a.css': '@layer a { @media print { @layer sub { .a { color: red; } } } }',
-  }), ['a', ''], 'eine Bedingung in einer Schicht bleibt erlaubt');
-});
-
-test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Faelle)', () => {
+test('Leser: statische und dynamische Importe des Polyfills (erfundene Faelle)', () => {
   assert.deepEqual(polyfillImports("import '@oddbird/popover-polyfill';"), { static: [POLYFILL], dynamic: [] });
   assert.deepEqual(polyfillImports("const m = await import('@oddbird/popover-polyfill/fn');"), { static: [], dynamic: [`${POLYFILL}/fn`] });
   assert.deepEqual(polyfillImports("// import '@oddbird/popover-polyfill';\nimport x from '/x.js';"), { static: [], dynamic: [] });
-  const open = openStateRules([
-    '.a:popover-open { display: flex; transition: none }',
-    '.b:popover-open, .c:popover-open { opacity: 1 }',
-    '.d:not(:popover-open) { opacity: 0 }',
-    '@media (max-width: 1px) { .a:popover-open { display: grid } .b:popover-open { opacity: 1 } }',
-    '.f:popover-open { color: red }',
-    '.g.h:popover-open { display: grid }',
-    '.i:popover-open .j { opacity: 1 }',
-    '.k:not(:has(:popover-open)) { translate: 0 -1px }',
-    '@starting-style { .a:popover-open { opacity: 0 } }',
-    '@supports selector(:popover-open) { .l:popover-open { opacity: 1 } }',
-  ].join('\n'));
-  assert.deepEqual([...open.keys()].sort(), [
-    '.a.\\:popover-open', '.b.\\:popover-open', '.c.\\:popover-open', '.f.\\:popover-open',
-    '.g.h.\\:popover-open', '.i.\\:popover-open .j', '.k:not(:has(.\\:popover-open))',
-    '@media (max-width: 1px) > .a.\\:popover-open', '@media (max-width: 1px) > .b.\\:popover-open',
-  ]);
-  assert.deepEqual([...(open.get('.a.\\:popover-open')?.keys() ?? [])], ['display'], 'transition zaehlt nicht');
-  const twins = polyfillTwins([
-    '@supports not selector(:popover-open) {',
-    '  .a.\\:popover-open, .b.\\:popover-open { display: flex; opacity: 1 }',
-    '  .f.\\:popover-open { color: red } .g.h.\\:popover-open { display: grid }',
-    '  .i.\\:popover-open .j { opacity: 1 }',
-    '  @media (max-width: 1px) { .k:not(:has(.\\:popover-open)) { translate: 0 -1px } }',
-    '}',
-    '.c.\\:popover-open { opacity: 1 }',
-  ].join('\n'));
-  assert.deepEqual(missingTwins(open, twins), [
-    '.c.\\:popover-open { opacity }',
-    '.k:not(:has(.\\:popover-open)) { translate }',
-    '@media (max-width: 1px) > .a.\\:popover-open { display }',
-  ], 'ausserhalb des Rueckfall-Blocks zaehlt nichts; in @media deckt die Basis nur denselben Wert; '
-    + 'ein Zwilling in einem anderen @media deckt nicht');
-  // Schicht: die Regel steht in `pages`, ein Zwilling aus `legacy` verliert gegen ihre Grundregel.
-  const inPages = openStateRules('@layer pages { .m { opacity: 0 } .m:popover-open { opacity: 1 } }');
-  const twinIn = (/** @type {string} */ layer) => polyfillTwins(
-    `@layer ${layer} { @supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } } }`);
-  assert.deepEqual(missingTwins(inPages, twinIn('legacy')), ['.m.\\:popover-open { opacity }'], 'ein tieferer Zwilling deckt nicht');
-  assert.deepEqual(missingTwins(inPages, twinIn('pages')), [], 'derselbe Rang deckt');
-  assert.deepEqual(missingTwins(openStateRules('@layer legacy { .m:popover-open { opacity: 1 } }'), twinIn('pages')), [], 'ein hoeherer deckt');
-  const unlayered = polyfillTwins('@supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } }');
-  assert.deepEqual(missingTwins(inPages, unlayered), [], 'die Basisebene ohne Schicht steht ueber jeder Schicht');
-  assert.deepEqual(missingTwins(openStateRules('.m:popover-open { opacity: 1 }'), twinIn('extensions')), ['.m.\\:popover-open { opacity }'],
-    'gegen eine ungeschichtete Regel deckt keine Schicht');
-  assert.throws(() => missingTwins(openStateRules('@layer pagez { .m:popover-open { opacity: 1 } }'), twinIn('pages')), /@layer pagez/,
-    'ein unbekannter Schichtname faellt auf, statt den Rang still auszulassen');
 });
 
-test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => {
+// Statisch geladen, laege er im Start-Chunk und jeder Browser zahlte dafuer.
+test('der Popover-Polyfill haengt an genau einem dynamischen Import', () => {
   const sites = [];
   for (const file of appScripts()) {
     const found = polyfillImports(read(file));
@@ -1669,16 +1172,49 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
   assert.deepEqual(sites.map((x) => x.file), ['public/utils/popover-support.ts'], 'genau eine Stelle laedt den Polyfill');
   assert.deepEqual(sites[0].static, [], 'statisch geladen, laedt ihn jeder Browser');
   assert.deepEqual(sites[0].dynamic, [`${POLYFILL}/fn`]);
-  const source = read('public/utils/popover-support.ts');
-  const fn = source.slice(source.indexOf('export async function ensurePopoverApi('));
-  const probe = fn.indexOf('if (!needsPopoverPolyfill()) return false;');
-  assert.ok(probe > 0 && probe < fn.indexOf(`import('${POLYFILL}/fn')`), 'der Import steht hinter der Probe');
-  // Der Router wartet vor dem ersten Seitenaufbau darauf.
-  const router = routerSource();
-  const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
-  const awaited = router.indexOf('await popoverReady;');
-  assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),
-    'router.ts setzt den Polyfill vor der ersten Navigation');
+});
+
+test('der Router zeichnet die erste Seite erst, wenn der Polyfill steht', async () => {
+  // router.ts laeuft echt; nur die Probe haelt der Test in der Hand, und die Anmeldeseite ist ein leeres <main>.
+  register(`data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
+    if (specifier.endsWith('/pages/login/index.ts')) return { url: 'data:text/javascript,export const render = (box) => { box.append(document.createElement("main")); }', shortCircuit: true };
+    if (!specifier.startsWith('/') || !context.parentURL?.startsWith('${PUBLIC.href}')) return next(specifier, context);
+    if (specifier === '/utils/popover-support.ts') return { url: 'data:text/javascript,export const ensurePopoverApi = () => globalThis.__popoverReady', shortCircuit: true };
+    return next('${PUBLIC.href}' + specifier.slice(1), context);
+  }`)}`);
+  /** @type {(applied: boolean) => void} */
+  let ready = () => {};
+  const popoverReady = new Promise((resolve) => { ready = resolve; });
+  const answer = (/** @type {string} */ body) => new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  const s = stage({ width: 390, globals: {
+    __popoverReady: popoverReady, customElements: { define() {}, get() {} }, HTMLElement: class {}, Element: class {}, Event: PlainEvent, CustomEvent: PlainEvent,
+    fetch: async (/** @type {any} */ url) => {
+      const locale = /\/locales\/[\w-]+\.json/.exec(String(url?.url ?? url))?.[0];
+      return answer(locale ? read(`public${locale}`) : '{}');
+    },
+  } });
+  try {
+    history.replaceState(null, '', '/login');
+    const app = s.doc.createElement('div');
+    app.id = 'app';
+    s.doc.body.append(app);
+    // Das Blatt der Seite ist sofort da.
+    const append = s.doc.head.appendChild.bind(s.doc.head);
+    s.doc.head.appendChild = (/** @type {any} */ node) => { queueMicrotask(() => node.onload?.()); return append(node); };
+    await import('../public/router.ts');
+    const drawn = async () => { for (let i = 0; i < 40 && !app.children.length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 5); }); return Boolean(app.querySelector('main')); };
+    assert.equal(await drawn(), false, 'ohne den Polyfill steht noch keine Seite');
+    ready(true);
+    assert.equal(await drawn(), true, 'danach zeichnet der Router');
+    // Der einzige Fall in Node, der router.ts ganz laedt: er reicht den Modulblaettern die Reihenfolge der Seitenleiste (R14).
+    const { shellState } = await import('../public/shell/router/state.ts');
+    const { moduleOrder } = await import('../public/shell/modules.ts');
+    shellState._moduleOrder = ['tasks', 'calendar'];
+    assert.deepEqual(moduleOrder(), ['tasks', 'calendar']);
+    shellState._moduleOrder = [];
+  } finally {
+    s.restore();
+  }
 });
 
 test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehler haelt den Start nicht auf', async () => {
@@ -1711,394 +1247,245 @@ test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehle
   }
 });
 
-test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in reset.css, in ihrer Schicht', () => {
-  /** @type {Map<string, Map<string, TwinValue>>} */
-  const open = new Map();
-  const resetTwins = polyfillTwins(read('public/styles/reset.css'));
-  /** @type {string[]} */
-  const missing = [];
-  for (const file of appStylesheets()) {
-    // Je Blatt, damit jede Regel ihre eigene Schicht traegt: ein Seitenblatt in
-    // `@layer pages` braucht seinen Zwilling in reset.css in `@layer pages`.
-    const own = openStateRules(read(file));
-    for (const [key, props] of own) open.set(key, new Map([...(open.get(key) ?? []), ...props]));
-    missing.push(...missingTwins(own, resetTwins).map((m) => `${file}: ${m}`));
-  }
-  assert.deepEqual(LAYER_ORDER, [
-    'popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components',
-    'legacy', 'pages', 'utilities', 'extensions', '',
-  ], 'die berechnete Schichtfolge der echten Stylesheets entspricht der erwarteten Reihenfolge');
-  for (const known of ['popover-menu', 'filter-popover', 'ydp-popover', 'documents-context-menu']) {
-    assert.ok(open.has(`.${known}.\\:popover-open`), `Reichweite: keine Regel .${known}:popover-open gefunden`);
-  }
-  // Reichweite in @media und an einer Bedingung (#2650).
-  assert.ok([...open.keys()].some((key) => key.startsWith('@media')), 'Reichweite: keine Regel in @media gelesen');
-  assert.ok([...open.keys()].some((key) => key.includes(':has(.\\:popover-open)')), 'Reichweite: keine :has(:popover-open)-Regel gelesen');
-  assert.deepEqual(missing.sort(), [],
-    'Mit dem Popover-Polyfill traegt ein offenes Popover die Klasse `.\\:popover-open`, `:popover-open` gilt dort nicht. '
-    + 'Diese Zwillinge fehlen im Block `@supports not selector(:popover-open)` in reset.css, in der Schicht ihres Blatts '
-    + 'oder hoeher - das Menue stuende offen, aber unsichtbar');
-  const base = [...eachRule(read('public/styles/reset.css'))]
-    .find((r) => r.selector === '[popover].\\:popover-open' && r.at.length === 1 && POPOVER_FALLBACK_AT.test(r.at[0]));
-  assert.ok(base, 'reset.css: `[popover].\\:popover-open` im Rueckfall-Block fehlt');
-  assert.match(base.body, /z-index:\s*var\(--z-top-layer\)/, 'ohne Top-Layer hebt der z-index das offene Popover ueber Dialoge und Meldungen');
-  assert.match(read('public/styles/tokens.css'), /--z-top-layer:\s*2147483647;/, 'tokens.css: --z-top-layer steht fuer die Top Layer, der groesste z-index');
-});
-
 /* ──────────────────────────────────────────────────────────────────────────
  * (6) Wand-Modus ohne dvh (#2183)
  *
- * Die Wand stand mit `min-height: 100dvh` da. Chrome < 108 verwirft die
- * Zeile, und ein vh-Zwilling ist auf der Wand verboten (test:frontend-audit,
- * Wand-Guard: auf dem Telefon ist 100vh die GROSSE Hoehe). Ergebnis auf einem
- * Wandrahmen mit Android-WebView 106: die Wand war so hoch wie ihr Inhalt, und
- * Datenstand, Kuechentimer und Ausstieg standen mitten im Bild.
- *
- * Die Shell hat die Hoehe schon, mit Rueckfallkette (100vh ->
- * -webkit-fill-available -> 100dvh), und `.page-transition` reicht sie als
- * `height: 100%` durch. Die Wand fuellt diesen Platz ueber `min-height: 100%`
- * an der Seite und Flex darunter - in jedem Browser, ohne Viewport-Einheit.
+ * Die Wand stand mit `min-height: 100dvh` da. Chrome < 108 verwirft die Zeile, und ein vh-Zwilling
+ * ist auf der Wand verboten (auf dem Telefon ist 100vh die GROSSE Hoehe). Ergebnis auf einem
+ * Wandrahmen mit Android-WebView 106: der Ausstieg stand mitten im Bild. Die Shell hat die Hoehe
+ * schon, mit Rueckfallkette, und `.page-transition` reicht sie durch; die Wand fuellt diesen Platz.
  * ────────────────────────────────────────────────────────────────────────── */
-const wallRule = (css, selector) => [...eachRule(css)]
-  .find((r) => !r.at.length && r.selector.replace(/\s+/g, ' ').trim() === selector);
-const decl = (rule, property) => (rule ? declarations(rule.body).filter((d) => d.property === property).at(-1)?.value : undefined);
-
-test('die Wand nimmt ihre Hoehe von der Shell, nicht vom Viewport (#2183)', () => {
-  const css = read('public/styles/dashboard.css');
-  const viewportHeight = /(?<![\w.])(?:\d*\.)?\d+[dsl]?vh\b/i;
-  const wallHeights = [...eachRule(css)]
-    .filter((r) => /(^|[\s,])\.wall(?![\w-])/.test(r.selector))
-    .flatMap((r) => declarations(r.body)
-      .filter((d) => /^(min-|max-)?height$/.test(d.property) && viewportHeight.test(d.value))
-      .map((d) => `${r.selector.trim()} { ${d.text} }`));
-  assert.deepEqual(wallHeights, [],
-    'Die Wand-Flaeche haengt ihre Hoehe an eine Viewport-Einheit - ohne dvh (Chrome < 108) ist sie '
-    + 'dann so hoch wie ihr Inhalt und der Fuss steht mitten im Bild:\n' + wallHeights.join('\n'));
-
-  // Die Kette von der Shell bis zur Flaeche, Glied fuer Glied.
-  assert.equal(decl(wallRule(read('public/styles/layout.css'), '.page-transition'), 'height'), '100%',
-    '.page-transition reicht die Hoehe der Shell nicht mehr durch - min-height: 100% darunter griffe ins Leere');
-  const page = wallRule(css, '.dashboard--wall');
-  assert.equal(decl(page, 'min-height'), '100%', '.dashboard--wall fuellt die Hoehe der Shell nicht');
-  const shell = wallRule(css, '.dashboard--wall .dashboard-shell');
-  assert.equal(decl(shell, 'display'), 'flex', 'die Shell der Wand reicht die Hoehe nicht weiter (display: flex)');
-  assert.equal(decl(shell, 'flex-direction'), 'column');
-  assert.match(decl(shell, 'flex') || '', /^1\b/, 'die Shell der Wand waechst nicht in die Seite (flex: 1 ...)');
-  assert.match(decl(wallRule(css, '.wall'), 'flex') || '', /^1\b/, 'die Wand-Flaeche waechst nicht in die Shell (flex: 1 ...)');
+test('die Wand nimmt ihre Hoehe von der Shell, nicht vom Viewport (#2183)', async () => {
+  const [wall] = await masters((state) => state === 'admin-wall');
+  await withShell({ width: 1280, wall: true, page: '<div class="page-transition"></div>' }, ({ $ }) => {
+    assert.equal(shown(NO_DVH, 'dashboard.css', $('.page-transition'), 'height'), '100%', '.page-transition reicht die Hoehe der Shell durch');
+  });
+  const el = (/** @type {string} */ sel) => elementOf(/** @type {any} */ (wall.root), sel);
+  const chain = ['.dashboard--wall', '.dashboard-shell', '.wall'].map(el);
+  const of = (/** @type {any} */ node, /** @type {string} */ prop) => shown(NO_DVH, 'dashboard.css', node, prop, { base: wall.env });
+  for (const node of chain) {
+    for (const prop of ['height', 'min-height', 'max-height', 'block-size', 'min-block-size']) {
+      const value = cssOf(EVERYTHING, 'dashboard.css').value(node, prop, { env: within(cssOf(EVERYTHING, 'dashboard.css'), envOf(EVERYTHING, wall.env)), state: live() });
+      assert.doesNotMatch(String(value), /\d[dsl]?v(?:h|b)\b/i, `${nameOf(node)}: ${prop} haengt am Viewport`);
+    }
+  }
+  const [page, shell, surface] = chain;
+  assert.equal(of(page, 'min-height'), '100%', 'die Seite fuellt die Hoehe der Shell');
+  // Von der Seite bis zur Flaeche waechst jedes Glied in einer Spalte.
+  for (const [parent, child] of [[page, shell], [shell, surface]]) {
+    assert.equal(child.parentElement, parent, 'Reichweite: die Glieder liegen direkt ineinander');
+    assert.deepEqual([of(parent, 'display'), of(parent, 'flex-direction')], ['flex', 'column'], nameOf(parent));
+    assert.ok(Number(of(child, 'flex-grow')) >= 1, `${nameOf(child)} waechst nicht`);
+  }
 });
 
 /* ──────────────────────────────────────────────────────────────────────────
- * (7) color-mix() ohne Unterstuetzung (#2184; Entscheidung 25.10.2026:
- *     gezielte Rueckfaelle)
+ * (7) color-mix() ohne Unterstuetzung (#2184; Entscheidung 25.10.2026: gezielte Rueckfaelle)
  *
- * Chrome < 111, Firefox < 113, Safari < 16.2 kennen color-mix() nicht. Fast
- * jede Stelle traegt ein var(): die Deklaration gilt beim Parsen als gueltig,
- * gewinnt die Kaskade und faellt erst beim Berechnen auf ihren Anfangswert -
- * eine Flaeche wird durchsichtig, ein `border` verschwindet ganz. Ein Zwilling
- * davor (das dvh-Muster) wirkt deshalb nicht.
+ * Chrome < 111, Firefox < 113, Safari < 16.2 kennen color-mix() nicht. Fast jede Stelle traegt ein
+ * var(): die Deklaration gewinnt die Kaskade und faellt erst beim Berechnen auf ihren Anfangswert -
+ * eine Flaeche wird durchsichtig, ein `border` verschwindet ganz. Ein Zwilling davor (das
+ * dvh-Muster) wirkt deshalb nicht.
  *
- * Die meisten der rund 270 Stellen kosten dort nur Tonung, und das ist die
- * Zusage der Zeile "Starts, every screen opens, scrolls" in
- * docs/installation.md. Einen Rueckfall bekommt nur, was INFORMATION verliert:
- * Schrift, die ohne ihre Flaeche unlesbar wird (weiss auf durchsichtig), eine
- * Auswahl, die nur an der Tonung hing, eine Flaeche, die Inhalt verdecken muss,
- * eine vom Nutzer gewaehlte Farbe ohne andere Spur, eine leere Checkbox ohne
- * Rand. Alle Rueckfaelle stehen in EINEM Block in reset.css (neben dem
- * Popover-Rueckfall, im zweiten Blatt nach den Tokens) und nehmen nur
- * Token-Werte. Sie muessen die color-mix-Regeln der spaeter geladenen Blaetter
- * schlagen, also hoehere Spezifitaet (`:root ` davor).
+ * Die meisten der rund 270 Stellen kosten dort nur Tonung, und das ist die Zusage der Zeile
+ * "Starts, every screen opens, scrolls" in docs/installation.md. Einen Rueckfall bekommt nur, was
+ * INFORMATION verliert: Schrift, die ohne ihre Flaeche unlesbar wird, eine Auswahl, die nur an der
+ * Tonung hing, eine Flaeche, die Inhalt verdecken muss, eine vom Nutzer gewaehlte Farbe ohne andere
+ * Spur, eine leere Checkbox ohne Rand. Die Rueckfaelle stehen in reset.css.
  *
- * Bewusst ohne Rueckfall (Spur bleibt): Kalendertermine (farbige Kante),
- * Segment-Steuerungen und Unter-Reiter (eigene Flaeche + Schatten), Auswahl
- * mit Modulkante (Gesundheit, Widget-Groesse), Dialog-Hintergruende (der Dialog
- * hat seine eigene Flaeche), Skelette, Glyphen-Schimmer, Hover/Fokus/Drag.
+ * Bewusst ohne Rueckfall (Spur bleibt): Kalendertermine (farbige Kante), Segment-Steuerungen und
+ * Unter-Reiter (eigene Flaeche + Schatten), Auswahl mit Modulkante (Gesundheit, Widget-Groesse),
+ * Dialog-Hintergruende (der Dialog hat seine eigene Flaeche), Skelette, Glyphen-Schimmer,
+ * Hover/Fokus/Drag.
  * ────────────────────────────────────────────────────────────────────────── */
-const COLOR_MIX_FALLBACK_AT = /^@supports not \(color: color-mix\(in srgb, red, red\)\)$/;
+/** Die Farben, die Haushalt und Seite inline setzen. */
+const CHOSEN = '#b3261e';
+const INLINE = ['--note-color', '--holi-color', '--schedule-color'].map((name) => `${name}: ${CHOSEN}`).join('; ');
 
 /**
- * Was einen Rueckfall braucht. `selector` ist ein Teil der Quell-Selektorliste,
- * wortgleich; `property` die Eigenschaft der color-mix-Zeile dort. Bedingungen
- * aus `@media`/`@container` der Quelle muss der Rueckfall wiederholen.
+ * Das kleinste Markup, das `selector` trifft, in der Shell: je Glied ein Element, `:not()` bleibt weg.
+ * @param {string} selector
+ * @returns {any} das getroffene Element
  */
-const COLOR_MIX_FALLBACKS = [
-  // Schrift auf einer Fuellung: ohne sie unlesbar. (Der Primaerknopf fuellt sich
-  // aus einem Token, eigener Test unten.)
-  { file: 'public/styles/glass.css', selector: '.page-fab:not(.page-fab--docked)', property: 'background-color',
-    why: 'das weisse Plus des Schnellknopfs auf durchsichtiger Flaeche' },
-  { file: 'public/styles/glass.css', selector: '.toast:not(.toast--danger):not(.toast--warning)', property: 'background-color',
-    why: 'Meldungstext (helle Schrift) ohne Grund ueber der Seite' },
-  { file: 'public/styles/glass.css', selector: '.list-bulkbar', property: 'background-color',
-    why: 'Sammelaktionen, dieselbe Glasregel wie die Meldung' },
-  { file: 'public/styles/calendar.css', selector: '.month-day__holiday', property: 'background',
-    why: 'Feiertagsname in --holi-ink (weiss) auf durchsichtiger Flaeche' },
-  { file: 'public/styles/calendar.css', selector: '.allday-holiday', property: 'background',
-    why: 'wie oben, Ganztagszeile der Woche und des Tags' },
-  { file: 'public/styles/documents.css', selector: '.dms-result__open', property: 'background',
-    why: 'Oeffnen-Zeichen in Flaechenfarbe auf dem Vorschaubild' },
-  { file: 'public/styles/documents.css', selector: '.document-viewer__pdf-indicator', property: 'background',
-    why: 'Seitenzahl ueber dem PDF ohne eigenen Grund' },
-  // Flaechen, die Inhalt verdecken muessen.
-  { file: 'public/styles/layout.css', selector: '.search-overlay', property: 'background-color',
-    why: 'Suchergebnisse ueber der durchscheinenden Seite' },
-  { file: 'public/styles/layout.css', selector: '.search-overlay', property: 'background-color',
-    media: '@media (min-width: 768px)', why: 'am Desktop die Abblendung hinter dem Suchfeld' },
-  // Auswahl, die nur an der Tonung hing.
-  { file: 'public/styles/layout.css', selector: '.search-result[aria-selected="true"]', property: 'background-color',
-    why: 'der Treffer, den Enter oeffnet' },
-  { file: 'public/styles/layout.css', selector: '.split-view [data-md-id].is-selected', property: 'background-color',
-    media: '@container module-surface (min-width: 65rem)', why: 'die Zeile, deren Detail daneben steht' },
-  { file: 'public/styles/tasks.css', selector: '.tasks-page .task-card--selected > .task-card__main', property: 'background-color',
-    why: 'die Aufgabe, deren Detail daneben steht' },
-  { file: 'public/styles/contacts.css', selector: '.contact-item--selected', property: 'background-color',
-    why: 'der gewaehlte Kontakt' },
-  { file: 'public/styles/documents.css', selector: '.document-row.is-selected', property: 'background-color',
-    why: 'das gewaehlte Dokument' },
-  { file: 'public/styles/split-expenses.css', selector: '.split-group--active', property: 'background',
-    why: 'die gewaehlte Gruppe' },
-  { file: 'public/styles/budget.css', selector: '.budget-bar-row.is-category-selected', property: 'background',
-    why: 'die Kategorie, nach der die Liste filtert' },
-  { file: 'public/styles/filter-chip.css', selector: '.filter-chip--active', property: 'background-color',
-    why: 'der aktive Filter - Flaeche, Kante und Schrift hingen alle an color-mix()' },
-  { file: 'public/styles/documents.css', selector: '.documents-folder-chip[data-folder-active]', property: 'background-color',
-    media: '@media (max-width: 1023px)', why: 'der offene Ordner als Chip' },
-  { file: 'public/styles/documents.css', selector: '.documents-folder-chip[data-category-active]', property: 'background-color',
-    media: '@media (max-width: 767px)', why: 'die gewaehlte Kategorie als Chip' },
-  // Vom Nutzer gewaehlte Farbe ohne andere Spur.
-  { file: 'public/styles/notes.css', selector: '.note-card', property: 'background',
-    why: 'die Farbe der Notiz' },
-  { file: 'public/styles/glass.css', selector: '.dashboard .note-item', property: 'background-color',
-    why: 'die Farbe der Notiz auf der Uebersicht' },
-  { file: 'public/styles/schedule.css', selector: '.schedule-overview__block', property: 'background',
-    why: 'die Farbe der Schichtart - der Block hat keine Kante' },
-  // Leerer Zustand ohne Rand.
-  { file: 'public/styles/typography.css', selector: '.note-md-box', property: 'border',
-    why: 'die offene Checkbox einer Notiz-Checkliste - `border` faellt ganz weg' },
-];
-
-// Spezifitaet (a, b, c) eines einzelnen Selektors. Reicht fuer die Formen der
-// App: :not()/:is()/:has() zaehlen ihr Argument, :where() nichts.
-function specificity(selector) {
-  let s = selector;
-  let a = 0; let b = 0; let c = 0;
-  const add = ([x, y, z]) => { a += x; b += y; c += z; };
-  for (;;) {
-    const m = s.match(/:(not|is|has|where)\(([^()]*)\)/);
-    if (!m) break;
-    if (m[1] !== 'where') {
-      const inner = selectorParts(m[2]).map(specificity)
-        .sort((p, q) => (q[0] - p[0]) || (q[1] - p[1]) || (q[2] - p[2]))[0] || [0, 0, 0];
-      add(inner);
+function drawn(selector) {
+  const root = parseHtml(`<html><body><div class="app-shell"><div class="app-content"></div></div></body></html>`);
+  /** @type {any} */
+  let node = elementOf(root, '.app-content');
+  for (const { combinator, compound } of parseComplex(selector)) {
+    const parts = parseCompound(compound);
+    const el = parseHtml(`<${parts.find((p) => p.type === 'tag')?.name ?? 'div'}></div>`).children[0];
+    for (const part of parts) {
+      if (part.type === 'class') el.classList.add(part.name);
+      if (part.type === 'attr') el.setAttribute(part.name, part.value ?? '');
     }
-    s = s.replace(m[0], ' ');
+    (/[+~]/.test(combinator) ? node.parentElement : node).append(el);
+    node = el;
   }
-  s = s.replace(/"[^"]*"|'[^']*'/g, '');
-  a += (s.match(/#[\w-]+/g) || []).length;
-  b += (s.match(/\.[\w-]+/g) || []).length + (s.match(/\[[^\]]*\]/g) || []).length
-    + (s.match(/(?<!:):(?!:)[\w-]+/g) || []).length;
-  c += (s.match(/::[\w-]+/g) || []).length
-    + (s.replace(/\[[^\]]*\]/g, '').match(/(?:^|[\s>+~(])([a-z][\w-]*)/gi) || []).length;
-  return [a, b, c];
+  node.setAttribute('style', INLINE);
+  return node;
 }
-const higher = (p, q) => p[0] !== q[0] ? p[0] > q[0] : p[1] !== q[1] ? p[1] > q[1] : p[2] > q[2];
-const family = (property) => (/^background(-color)?$/.test(property) ? 'background'
-  : /^border(-color)?$/.test(property) ? 'border' : property);
-const conditions = (at) => at.filter((a) => /^@(media|container)\b/.test(a)).map(norm);
-
-/** Die Rueckfall-Regeln eines Blatts: nur im color-mix-@supports. */
-function colorMixFallbackRules(css) {
-  return [...eachRule(css)].filter(({ at }) => at.length
-    && COLOR_MIX_FALLBACK_AT.test(at[0].replace(/\s+/g, ' ').trim()));
-}
-
-/** Wirkt ein Rueckfall fuer diesen Eintrag? Liefert den Grund, wenn nicht. */
-function fallbackProblem(entry, fallbackRules) {
-  const want = entry.media ? [norm(entry.media)] : [];
-  const candidates = fallbackRules.filter((r) => JSON.stringify(conditions(r.at)) === JSON.stringify(want));
-  for (const rule of candidates) {
-    const part = selectorParts(rule.selector).find((p) => p.replace(/^:root\s+/, '') === entry.selector);
-    if (!part) continue;
-    const ds = declarations(rule.body).filter((d) => family(d.property) === family(entry.property));
-    if (!ds.length) return `${part}: setzt ${entry.property} nicht`;
-    if (ds.some((d) => /color-mix\(/i.test(d.value))) return `${part}: der Rueckfall nimmt selbst color-mix()`;
-    if (entry.layer !== undefined && layerRank(rule.layer) < layerRank(entry.layer)) {
-      return `${part}: steht in @layer ${rule.layer}, die Quelle in @layer ${entry.layer} - die Quelle gewinnt unabhaengig von der Spezifitaet`;
-    }
-    if (!higher(specificity(part), specificity(entry.selector))) {
-      return `${part}: Spezifitaet (${specificity(part).join(",")}) schlaegt ${entry.selector} (${specificity(entry.selector).join(",")}) nicht`;
-    }
-    return null;
-  }
-  return 'kein Rueckfall' + (entry.media ? ` unter ${entry.media}` : '');
-}
-
-test('Leser: Spezifitaet und color-mix-Rueckfaelle (erfundene Faelle)', () => {
-  assert.deepEqual(specificity('.a'), [0, 1, 0]);
-  assert.deepEqual(specificity(':root .a'), [0, 2, 0]);
-  assert.deepEqual(specificity('.a:not(.b):not(.c)'), [0, 3, 0]);
-  assert.deepEqual(specificity('.a [data-x].b'), [0, 3, 0]);
-  assert.deepEqual(specificity('.a > .b::before'), [0, 2, 1]);
-  assert.deepEqual(specificity('dialog.a::backdrop'), [0, 1, 2]);
-  assert.deepEqual(specificity('.a:where(.b, .c)'), [0, 1, 0]);
-  assert.deepEqual(specificity('.a[aria-selected="true"]'), [0, 2, 0]);
-
-  const entry = { selector: '.a', property: 'background-color' };
-  const rules = (css) => colorMixFallbackRules(css);
-  const at = '@supports not (color: color-mix(in srgb, red, red))';
-  assert.equal(fallbackProblem(entry, rules(`${at} { :root .a { background-color: var(--x); } }`)), null);
-  assert.equal(fallbackProblem(entry, rules(`${at} { :root .z, :root .a { background: var(--x); } }`)), null,
-    'background und background-color sind dieselbe Familie, Selektorlisten zaehlen');
-  assert.match(fallbackProblem(entry, rules(`${at} { .a { background-color: var(--x); } }`)), /Spezifitaet/);
-  assert.match(fallbackProblem(entry, rules(`${at} { :root .a { color: red; } }`)), /setzt background-color nicht/);
-  assert.match(fallbackProblem(entry, rules(`${at} { :root .a { background-color: color-mix(in srgb, red, blue); } }`)), /selbst color-mix/);
-  assert.match(fallbackProblem(entry, rules(':root .a { background-color: var(--x); }')), /kein Rueckfall/);
-  assert.match(fallbackProblem(entry, rules(`@supports (color: color-mix(in srgb, red, red)) { :root .a { background-color: var(--x); } }`)), /kein Rueckfall/);
-  const media = { ...entry, media: '@media (min-width: 768px)' };
-  assert.match(fallbackProblem(media, rules(`${at} { :root .a { background-color: var(--x); } }`)), /unter @media/);
-  assert.equal(fallbackProblem(media, rules(`${at} { @media (min-width: 768px) { :root .a { background-color: var(--x); } } }`)), null);
-  // Schicht: die Quelle steht in `pages`, ein Rueckfall aus `legacy` verliert unabhaengig von der Spezifitaet.
-  const inPages = { ...entry, layer: 'pages' };
-  assert.match(fallbackProblem(inPages, rules(`@layer legacy { ${at} { :root .a { background-color: var(--x); } } }`)) ?? 'kein Befund', /@layer legacy/);
-  assert.equal(fallbackProblem(inPages, rules(`@layer pages { ${at} { :root .a { background-color: var(--x); } } }`)), null);
-});
-
-test('ohne color-mix() bleibt lesbar, was nur an der Tonung hing: die Rueckfaelle stehen im Basis-Blatt (#2184)', () => {
-  const linked = [...read('public/index.html').matchAll(/<link\s[^>]*rel="stylesheet"[^>]*href="\/([^"]+\.css)"/g)]
-    .map((m) => `public/${m[1]}`);
-  const carriers = linked.filter((file) => colorMixFallbackRules(read(file)).length);
-  assert.deepEqual(carriers, ['public/styles/reset.css'],
-    'Genau ein von index.html geladenes Blatt traegt die color-mix-Rueckfaelle '
-    + '(`@supports not (color: color-mix(in srgb, red, red))`) - verstreut verliert man den Ueberblick');
-  // Und nirgends sonst: ein Modulblatt laedt spaeter und fiele aus der Liste.
-  const elsewhere = appStylesheets().filter((file) => file !== 'public/styles/reset.css'
-    && colorMixFallbackRules(read(file)).length);
-  assert.deepEqual(elsewhere, [], 'color-mix-Rueckfaelle ausserhalb von reset.css');
-
-  const fallbackRules = colorMixFallbackRules(read('public/styles/reset.css'));
-  const problems = [];
-  for (const entry of COLOR_MIX_FALLBACKS) {
-    // Die Quelle besteht noch: sonst ist der Eintrag ueberfluessig.
-    const source = [...eachRule(read(entry.file))].find((r) => selectorParts(r.selector).includes(entry.selector)
-      && JSON.stringify(conditions(r.at)) === JSON.stringify(entry.media ? [norm(entry.media)] : [])
-      && declarations(r.body).some((d) => d.property === entry.property && /color-mix\(/i.test(d.value)));
-    if (!source) {
-      problems.push(`${entry.file}: ${entry.selector} { ${entry.property}: color-mix(...) } besteht nicht mehr - Eintrag und Rueckfall streichen`);
-      continue;
-    }
-    const problem = fallbackProblem({ ...entry, layer: source.layer }, fallbackRules);
-    if (problem) problems.push(`${entry.file}: ${entry.selector}${entry.media ? ` (${entry.media})` : ''} - ${problem} (${entry.why})`);
-  }
-  assert.ok(COLOR_MIX_FALLBACKS.length >= 20, 'Reichweite: die Liste ist geschrumpft');
-  assert.deepEqual(problems, [],
-    'In einem Browser ohne color-mix() (Chrome < 111, Safari < 16.2) geht hier Information verloren, '
-    + 'und der Rueckfall in reset.css fehlt oder wirkt nicht:\n' + problems.join('\n'));
-});
 
 /**
- * Der Sweep fuer neue Stellen: eine Regel, die ihre Schrift fuer eine Fuellung
- * waehlt (die Ink-Token auf Vollton, die Flaechenfarbe als Schrift) und die
- * Fuellung per color-mix() setzt, wird ohne color-mix() unlesbar. Ruhezustand
- * zaehlt; Hover/Fokus/Drag nicht.
+ * Was einen Rueckfall braucht: das Element, die Eigenschaft und was daran haengt. `width`: das Fenster
+ * (Vorgabe 1280). `keeps`: `ink` - die Schrift steht lesbar darauf; `covers` - die Flaeche verdeckt; `dims` - sie blendet ab;
+ * `selected` - der Zustand ohne die genannte Klasse oder das Attribut sieht anders aus; `chosen` - die
+ * gewaehlte Farbe ist zu sehen; `line` - die Kante steht.
+ */
+const COLOR_MIX_FALLBACKS = /** @type {{ own: string, selector: string, keeps: string, why: string, width?: number, state?: string }[]} */ ([
+  { own: '', selector: '.page-fab:not(.page-fab--docked)', keeps: 'ink',
+    why: 'das weisse Plus des Schnellknopfs auf durchsichtiger Flaeche' },
+  { own: '', selector: '.toast:not(.toast--danger):not(.toast--warning)', keeps: 'ink',
+    why: 'Meldungstext (helle Schrift) ohne Grund ueber der Seite' },
+  { own: '', selector: '.list-bulkbar', keeps: 'ink',
+    why: 'Sammelaktionen, dieselbe Glasregel wie die Meldung' },
+  { own: 'calendar.css', selector: '.month-day__holiday', keeps: 'ink',
+    why: 'Feiertagsname in --holi-ink (weiss) auf durchsichtiger Flaeche' },
+  { own: 'calendar.css', selector: '.allday-holiday', keeps: 'ink',
+    why: 'wie oben, Ganztagszeile der Woche und des Tags' },
+  { own: 'documents.css', selector: '.dms-result__open', keeps: 'ink',
+    why: 'Oeffnen-Zeichen in Flaechenfarbe auf dem Vorschaubild' },
+  { own: 'documents.css', selector: '.document-viewer__pdf-indicator', keeps: 'ink',
+    why: 'Seitenzahl ueber dem PDF ohne eigenen Grund' },
+  { own: '', selector: '.search-overlay', keeps: 'covers', width: 390,
+    why: 'Suchergebnisse ueber der durchscheinenden Seite' },
+  { own: '', selector: '.search-overlay', keeps: 'dims',
+    why: 'am Desktop die Abblendung hinter dem Suchfeld' },
+  { own: '', selector: '.search-result[aria-selected="true"]', keeps: 'selected', state: 'aria-selected',
+    why: 'der Treffer, den Enter oeffnet' },
+  { own: '', selector: '.split-view [data-md-id].is-selected', keeps: 'selected', state: 'is-selected',
+    why: 'die Zeile, deren Detail daneben steht' },
+  { own: 'tasks.css', selector: '.tasks-page .task-card--selected > .task-card__main', keeps: 'selected', state: 'task-card--selected',
+    why: 'die Aufgabe, deren Detail daneben steht' },
+  { own: 'contacts.css', selector: '.contact-item--selected', keeps: 'selected', state: 'contact-item--selected',
+    why: 'der gewaehlte Kontakt' },
+  { own: 'documents.css', selector: '.document-row.is-selected', keeps: 'selected', state: 'is-selected',
+    why: 'das gewaehlte Dokument' },
+  { own: 'split-expenses.css', selector: '.split-group--active', keeps: 'selected', state: 'split-group--active',
+    why: 'die gewaehlte Gruppe' },
+  { own: 'budget.css', selector: '.budget-bar-row.is-category-selected', keeps: 'selected', state: 'is-category-selected',
+    why: 'die Kategorie, nach der die Liste filtert' },
+  { own: '', selector: '.filter-chip--active', keeps: 'selected', state: 'filter-chip--active',
+    why: 'der aktive Filter - Flaeche, Kante und Schrift hingen alle an color-mix()' },
+  { own: 'documents.css', selector: '.documents-folder-chip[data-folder-active]', keeps: 'selected', state: 'data-folder-active', width: 1023,
+    why: 'der offene Ordner als Chip' },
+  { own: 'documents.css', selector: '.documents-folder-chip[data-category-active]', keeps: 'selected', state: 'data-category-active', width: 767,
+    why: 'die gewaehlte Kategorie als Chip' },
+  { own: 'notes.css', selector: '.note-card', keeps: 'chosen',
+    why: 'die Farbe der Notiz' },
+  { own: 'dashboard.css', selector: '.dashboard .note-item', keeps: 'chosen',
+    why: 'die Farbe der Notiz auf der Uebersicht' },
+  { own: 'schedule.css', selector: '.schedule-overview__block', keeps: 'chosen',
+    why: 'die Farbe der Schichtart - der Block hat keine Kante' },
+  { own: 'notes.css', selector: '.note-md-box', keeps: 'line',
+    why: 'die offene Checkbox einer Notiz-Checkliste - `border` faellt ganz weg' },
+]);
+
+/** Der Vollton einer Farbe auf Weiss. @param {string | null} value */
+const solid = (value) => composite(color(value), [255, 255, 255]);
+
+for (const { own, selector, keeps, why, width = 1280, state } of COLOR_MIX_FALLBACKS) {
+  test(`ohne color-mix() bleibt: ${why} (#2184)`, () => {
+    const el = drawn(selector);
+    const base = at(width < 1024 ? PHONE : DESKTOP, { width });
+    eachTheme(el.closest('html'), base, (env, theme) => {
+      const of = (/** @type {Knows} */ knows, /** @type {string} */ prop) => shown(knows, own, el, prop, { base: env });
+      const where = `${theme}: ${selector}`;
+      if (keeps === 'line') {
+        assert.match(String(of(EVERYTHING, 'border')), /color-mix\(/, `${where}: haengt nicht mehr an color-mix() - Eintrag und Rueckfall streichen`);
+        assert.equal(of(NO_MIX, 'border-top-style'), 'solid', where);
+        assert.ok(px(of(NO_MIX, 'border-top-width')) >= 1 && color(of(NO_MIX, 'border-top-color'))[3] === 1, where);
+        return;
+      }
+      assert.match(String(of(EVERYTHING, 'background-color')), /color-mix\(/, `${where}: haengt nicht mehr an color-mix() - Eintrag und Rueckfall streichen`);
+      const fill = of(NO_MIX, 'background-color');
+      assert.ok(fill && color(fill)[3] > 0, `${where}: ohne color-mix() bleibt die Flaeche durchsichtig (${fill})`);
+      if (keeps === 'ink') {
+        const ink = of(NO_MIX, 'color') ?? 'var(--color-text-primary)';
+        const ratio = contrastRatio(solid(cssOf(NO_MIX, own).resolve(ink, el, { env: envOf(NO_MIX, env), state: live() })), solid(fill));
+        assert.ok(ratio >= 3, `${where}: Schrift ${ink} auf ${fill} nur ${ratio.toFixed(2)}:1`);
+      }
+      if (keeps === 'covers') assert.equal(color(fill)[3], 1, `${where}: die Flaeche deckt nicht`);
+      if (keeps === 'chosen') assert.match(`${fill} ${of(NO_MIX, 'box-shadow')}`, new RegExp(CHOSEN), `${where}: von der gewaehlten Farbe ist nichts zu sehen`);
+      if (keeps === 'selected') {
+        const holder = el.closest(`.${state}, [${state}]`);
+        const had = holder.getAttribute(state);
+        if (had == null) holder.classList.remove(state); else holder.removeAttribute(state);
+        try {
+          assert.notEqual(of(NO_MIX, 'background-color'), fill, `${where}: gewaehlt sieht aus wie nicht gewaehlt`);
+        } finally {
+          if (had == null) holder.classList.add(state); else holder.setAttribute(state, had);
+        }
+      }
+    });
+  });
+}
+
+/**
+ * Der Sweep fuer neue Stellen: eine Regel, die ihre Schrift fuer eine Fuellung waehlt (die Ink-Token
+ * auf Vollton, die Flaechenfarbe als Schrift) und die Fuellung per color-mix() setzt, wird ohne
+ * color-mix() unlesbar. Der Ruhezustand zaehlt; Hover/Fokus/Drag nicht.
  */
 const INK_FOR_A_FILL = /var\(--(color-ink-on-vivid|color-text-on-accent|holi-ink|color-surface)\b/;
-test('jede Schrift, die eine color-mix-Fuellung braucht, hat einen Rueckfall (#2184)', () => {
-  const listed = new Set(COLOR_MIX_FALLBACKS.map((e) => `${e.file}|${e.selector}`));
-  const offenders = [];
+test('jede Schrift, die eine color-mix-Fuellung braucht, behaelt ohne color-mix() eine Flaeche (#2184)', () => {
+  const bare = [];
   let seen = 0;
-  for (const file of appStylesheets()) {
-    for (const { selector, body } of eachRule(read(file))) {
-      if (/^@/.test(selector)) continue;
-      const ds = declarations(body.replace(/\/\*[\s\S]*?\*\//g, ''));
-      const fill = ds.find((d) => family(d.property) === 'background' && /color-mix\(/i.test(d.value));
-      const ink = ds.find((d) => d.property === 'color' && INK_FOR_A_FILL.test(d.value));
-      if (!fill || !ink) continue;
-      for (const part of selectorParts(selector)) {
-        if (/:(hover|focus|focus-visible|focus-within|active)\b|drag|sortable/.test(part)) continue;
+  for (const own of readdirSync(new URL('styles/', PUBLIC)).filter((f) => f.endsWith('.css')).sort()) {
+    for (const rule of cssOf(EVERYTHING, own).rules) {
+      if (!rule.decls.some((d) => d.prop === 'background-color' && /color-mix\(/i.test(d.value)) || !rule.decls.some((d) => d.prop === 'color' && INK_FOR_A_FILL.test(d.value))) continue;
+      for (const selector of rule.selectors) {
+        if (/:(hover|focus|focus-visible|focus-within|active)\b|drag|sortable|::/.test(selector)) continue;
         seen += 1;
-        if (!listed.has(`${file}|${part}`)) offenders.push(`${file}: ${part} { ${fill.property}: color-mix(...); ${ink.text} }`);
+        const fill = shown(NO_MIX, own, drawn(selector), 'background-color', { base: { ...DESKTOP, viewport: /max-width/.test(rule.at.join()) ? 390 : 1280 } });
+        if (!fill || !color(fill)[3]) bare.push(`${own}: ${selector} (${fill})`);
       }
     }
   }
-  assert.ok(seen >= 3, `Reichweite: nur ${seen} Schrift-auf-Fuellung-Regeln gefunden - greift der Leser noch?`);
-  assert.deepEqual(offenders, [],
-    'Ohne color-mix() steht diese Schrift auf einer durchsichtigen Flaeche. Rueckfall in reset.css '
-    + 'und Eintrag in COLOR_MIX_FALLBACKS:\n' + offenders.join('\n'));
+  assert.ok(seen >= 3, `Reichweite: nur ${seen} Schrift-auf-Fuellung-Regeln gefunden`);
+  assert.deepEqual([...new Set(bare)], [], 'Ohne color-mix() steht diese Schrift auf einer durchsichtigen Flaeche: Rueckfall in reset.css');
 });
 
 /**
- * Der Primaerknopf ist der wichtigste Fall und laeuft anders: ueber Tokens wie
- * --viewport-height. Ein Rueckfall in reset.css braeuchte fuer den Hover
- * `:root .btn--primary:hover` (0,3,0) und stiege damit ueber die
- * Rueckmelde-Zustaende `button.<zustand>:is(:enabled, :disabled)` (0,2,1,
- * test:frontend-audit, #2180) - ein gruener Erfolgsknopf waere unter dem
- * Zeiger wieder lila. Mit Token gibt es keinen Spezifitaetsstreit.
+ * Der Primaerknopf laeuft ueber Tokens wie --viewport-height. Ein Rueckfall in reset.css braeuchte fuer
+ * den Hover `:root .btn--primary:hover` und stiege damit ueber die Rueckmelde-Zustaende
+ * `button.<zustand>:is(:enabled, :disabled)` (#2180) - ein gruener Erfolgsknopf waere unter dem Zeiger
+ * wieder lila.
  */
-test('der Primaerknopf fuellt sich aus einem Token: Vollton ohne color-mix(), Abdunklung im @supports (#2184)', () => {
-  const tokens = [...eachRule(read('public/styles/tokens.css'))];
-  const setters = (name) => tokens.flatMap((r) => declarations(r.body)
-    .filter((d) => d.property === name).map((d) => ({ at: r.at.map((a) => a.replace(/\s+/g, ' ').trim()), selector: r.selector.trim(), value: d.value })));
-  const plain = { '--btn-primary-fill': 'var(--color-accent)', '--btn-primary-fill-hover': 'var(--color-accent-hover)' };
-  for (const [name, value] of Object.entries(plain)) {
-    const all = setters(name);
-    const base = all.filter((x) => !x.at.length && x.selector === ':root');
-    const mixed = all.filter((x) => x.at.length === 1 && x.at[0] === '@supports (color: color-mix(in srgb, red, red))' && x.selector === ':root');
-    assert.deepEqual(base.map((x) => x.value), [value],
-      `${name}: an :root ohne Bedingung muss der Vollton stehen (${value}) - ohne color-mix() sonst keine Flaeche`);
-    assert.equal(mixed.length, 1, `${name}: die Abdunklung gehoert in @supports (color: color-mix(in srgb, red, red))`);
-    assert.match(mixed[0].value, /^color-mix\(/);
-    assert.equal(all.length, 2, `${name}: weitere Stellen setzen den Token:\n${JSON.stringify(all, null, 1)}`);
+test('der Primaerknopf ist ohne color-mix() der Vollton, und seine Rueckmeldung bleibt unter dem Zeiger stehen (#2184)', () => {
+  const el = drawn('button.btn.btn--primary');
+  const under = (/** @type {string[]} */ ...names) => live(new Map([[el, new Set(['enabled', ...names])]]));
+  const fill = (/** @type {Knows} */ knows, /** @type {any} */ state) => shown(knows, '', el, 'background-color', { state });
+  const token = (/** @type {string} */ name) => cssOf(NO_MIX).resolve(`var(${name})`, el, { env: envOf(NO_MIX), state: live() });
+  assert.equal(fill(NO_MIX, under()), token('--color-accent'));
+  assert.equal(fill(NO_MIX, under('hover')), token('--color-accent-hover'));
+  for (const state of [under(), under('hover')]) assert.match(String(fill(EVERYTHING, state)), /^color-mix\(/, 'mit color-mix() ist er abgedunkelt');
+  assert.notEqual(fill(EVERYTHING, under()), fill(EVERYTHING, under('hover')), 'und unter dem Zeiger staerker');
+  for (const feedback of ['btn--success', 'btn--error-static']) {
+    el.classList.add(feedback);
+    for (const knows of [EVERYTHING, NO_MIX]) {
+      const rest = fill(knows, under());
+      assert.ok(rest && rest !== token('--color-accent'), `Reichweite: ${feedback} hat eine eigene Flaeche`);
+      assert.equal(fill(knows, under('hover')), rest, `${feedback} wird unter dem Zeiger wieder zum Primaerknopf`);
+    }
+    el.classList.remove(feedback);
   }
-  const layout = read('public/styles/layout.css');
-  assert.equal(decl(wallRule(layout, '.btn--primary'), 'background-color'), 'var(--btn-primary-fill)');
-  assert.equal(decl(wallRule(layout, '.btn--primary:hover'), 'background-color'), 'var(--btn-primary-fill-hover)');
 });
 
-// Bewusst ohne Rueckfall, aber nur wegen EINER Spur: die Feiertage der
-// Schichtplan-Uebersicht verlieren ohne color-mix() ihre getoente Flaeche, die
-// Schrift ist neutral (--color-text-primary), und die vom Haushalt gewaehlte
-// Farbe traegt der Vollton-Punkt vor dem Namen (--dot-color ohne color-mix()).
-// Faellt der Punkt weg oder wird er selbst abgetoent, verliert der Feiertag
-// seine Farbe ganz - dann braucht er einen Eintrag in COLOR_MIX_FALLBACKS wie
-// .month-day__holiday (Schichtplan PR 3, Altlast 2).
+// Bewusst ohne Rueckfall, aber nur wegen EINER Spur: die Feiertage der Schichtplan-Uebersicht verlieren
+// ohne color-mix() ihre getoente Flaeche, die Schrift ist neutral, und die vom Haushalt gewaehlte Farbe
+// traegt der Vollton-Punkt vor dem Namen. Faellt der Punkt weg oder wird er selbst abgetoent, verliert
+// der Feiertag seine Farbe ganz (Schichtplan PR 3, Altlast 2).
 test('die Feiertage der Schichtplan-Uebersicht behalten ihre Farbe ohne color-mix(): Vollton-Punkt, Schrift neutral (#2184)', () => {
-  // Gerechnet, nicht abgeschrieben: die Farbe des Punkts wird ueber die
-  // Custom Properties seiner Vorfahren (der Feiertag, dann :root der Tokens)
-  // bis zu ihrem Ursprung aufgeloest; ebenso die Schrift des Feiertags.
-  const unconditional = (/** @type {string} */ css) => [...eachRule(css)].filter((r) => r.at.every((/** @type {string} */ a) => /^@layer\b/.test(a.trim())));
-  const rules = unconditional(read('public/styles/schedule.css'));
-  const root = unconditional(read('public/styles/tokens.css')).filter((/** @type {any} */ r) => r.selector.trim() === ':root');
-  const parts = (/** @type {{ selector: string }} */ r) => r.selector.split(',').map((x) => x.replace(/\s+/g, ' ').trim());
-  const last = (/** @type {Array<{ body: string }>} */ list, /** @type {string} */ property) => list.flatMap((r) => declarations(r.body).filter((/** @type {any} */ d) => d.property === property).map((/** @type {any} */ d) => String(d.value))).at(-1);
-  const host = rules.filter((r) => parts(r).includes('.schedule-overview__holiday'));
-  const dot = rules.filter((r) => parts(r).some((x) => x.startsWith('.schedule-overview__holiday') && x.endsWith('::before')));
-  // Loest var(--x) ueber die Kette Feiertag -> :root auf. `--holi-color` setzt
-  // die Seite inline am Feiertag (views/overview.ts): dort endet die Kette.
-  /** @type {(value: string | undefined, seen?: string[]) => string[]} */
-  const resolve = (value, seen = []) => {
-    const ref = /^var\((--[\w-]+)\)$/.exec(String(value ?? '').trim());
-    if (!ref || ref[1] === '--holi-color') return [...seen, String(value)];
-    const next = last(host, ref[1]) ?? last(root, ref[1]);
-    return next === undefined ? [...seen, String(value)] : resolve(next, [...seen, String(value)]);
-  };
-
-  assert.ok(dot.length && last(dot, 'content') !== undefined && !/^none$/.test(last(dot, 'content') ?? ''), 'vor dem Namen steht ein Punkt');
-  // Eine Flaeche: ein display, das Groessen annimmt (ein inline-Pseudo ist 0x0),
-  // und beide Groessen gesetzt, ueber die Token-Kette zu einer Laenge > 0.
-  assert.ok(['inline-block', 'block', 'inline-flex', 'flex', 'inline-grid', 'grid'].includes(String(last(dot, 'display'))), `der Punkt nimmt eine Groesse an: display ${last(dot, 'display')}`);
-  for (const size of ['inline-size', 'block-size']) {
-    const chain = resolve(last(dot, size));
-    const length = /^([\d.]+)(px|rem|em)$/.exec(String(chain.at(-1)).trim());
-    assert.ok(length && Number(length[1]) > 0, `der Punkt hat eine ${size} > 0: ${chain.join(' -> ')}`);
-  }
-  // Die Farbe traegt die Hintergrund-Deklaration, die in der Kaskade zuletzt
-  // gewinnt (background oder background-color, in Reihenfolge), und nichts
-  // blendet den Punkt aus oder um.
-  const paints = dot.flatMap((r) => declarations(r.body).filter((/** @type {any} */ d) => d.property === 'background' || d.property === 'background-color').map((/** @type {any} */ d) => String(d.value)));
-  for (const fade of ['opacity', 'filter', 'mix-blend-mode']) assert.equal(last(dot, fade), undefined, `der Punkt traegt kein ${fade}`);
-  const dotChain = resolve(paints.at(-1));
-  assert.equal(dotChain.at(-1), 'var(--holi-color)', `der Punkt traegt die Farbe des Feiertags: ${dotChain.join(' -> ')}`);
-  assert.ok(!dotChain.some((v) => /color-mix\(/.test(v)), `ohne color-mix() bleibt der Punkt Vollton: ${dotChain.join(' -> ')}`);
-
-  const inkChain = resolve(last(host, 'color'));
-  assert.ok(!inkChain.some((v) => /--holi-(color|ink)\b/.test(v)), `die Schrift haengt nicht an der Feiertagsfarbe (sonst braeuchte sie die Flaeche): ${inkChain.join(' -> ')}`);
-  assert.ok(inkChain.length > 1 && !/color-mix\(|^var\(/.test(inkChain.at(-1) ?? 'var('), `die Schrift loest zu einem festen Wert auf: ${inkChain.join(' -> ')}`);
+  const name = drawn('.schedule-overview__holiday > span');
+  name.parentElement.setAttribute('style', INLINE);
+  name.removeAttribute('style');
+  eachTheme(name.closest('html'), DESKTOP, (env, theme) => {
+    const dot = (/** @type {string} */ prop) => shown(NO_MIX, 'schedule.css', name, prop, { base: env, pseudo: 'before' });
+    assert.ok(![null, 'none'].includes(dot('content')), `${theme}: vor dem Namen steht ein Punkt`);
+    assert.match(String(dot('display')), /^(?:inline-)?(?:block|flex|grid)$/, `${theme}: er nimmt eine Groesse an`);
+    for (const size of ['inline-size', 'block-size']) assert.ok(px(dot(size)) > 0, `${theme}: ${size}`);
+    assert.equal(dot('background-color'), CHOSEN, `${theme}: er traegt die Farbe des Feiertags`);
+    for (const fade of ['opacity', 'filter', 'mix-blend-mode']) assert.ok([null, '1', 'none', 'normal'].includes(dot(fade)), `${theme}: nichts blendet ihn aus`);
+    const ink = shown(NO_MIX, 'schedule.css', name.parentElement, 'color', { base: env });
+    assert.ok(ink && ink !== CHOSEN && color(ink)[3] === 1, `${theme}: die Schrift haengt an keiner Flaeche (${ink})`);
+  });
 });

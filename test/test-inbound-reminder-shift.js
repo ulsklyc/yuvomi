@@ -48,13 +48,15 @@ const { sync: caldavSync } = await import('../server/services/caldav-sync.js');
 const { sync: appleSync } = await import('../server/services/apple-calendar.js');
 const { sync: icsSync } = await import('../server/services/ics-subscription.js');
 const { __test: google } = await import('../server/services/google-calendar.js');
+const { processDueNotifications } = await import('../server/services/notifications.js');
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 const CAL = 'https://dav.example/cal-a/';
 const UID = 'moved-in-provider@example.org';
 
-let OWNER; let ANNA;
+/** @type {number} */ let OWNER;
+/** @type {number} */ let ANNA;
 let actingUser = null;
 
 // --------------------------------------------------------------------------
@@ -368,6 +370,133 @@ describe('#1377 - was beim Mitwandern gilt', () => {
 
     google.upsertGoogleEvents(db, [gTimed('gev-8', baseMs + MOVE)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [naive(baseMs - HOUR)]);
+  });
+});
+
+// --------------------------------------------------------------------------
+// Was wirklich ankommt: der echte Zustelllauf vor und nach dem Verschieben
+// --------------------------------------------------------------------------
+describe('eine verschobene Erinnerung wird zur neuen Zeit auch zugestellt', () => {
+  beforeEach(() => {
+    mock.timers.setTime(NOW);
+    resetTables();
+    for (const t of ['notification_deliveries', 'push_subscriptions']) db.prepare(`DELETE FROM ${t}`).run();
+    db.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+      VALUES (?, 'https://push.example/a', 'p', 'a')`).run(ANNA);
+  });
+  after(() => mock.timers.setTime(NOW));
+
+  /** @type {string[]} */
+  let heard;
+  /** @type {{ tag: string, renotify?: boolean }[]} */
+  let pushed;
+  /** @type {{ listEnabledChannelsForUser: () => object[] }} */
+  const channelStore = { listEnabledChannelsForUser: () => [] };
+  // `channel_id` haengt am Schluessel `channels`; die Attrappe legt die Zeile an.
+  function seedChannel() {
+    db.prepare('DELETE FROM notification_channels').run();
+    const id = Number(db.prepare(`INSERT INTO notification_channels (provider, name, scope, config_json)
+      VALUES ('ntfy', 'Haushalt', 'household', '{}') RETURNING id`).get().id);
+    channelStore.listEnabledChannelsForUser = () => [{ id, provider: 'ntfy', scope: 'household' }];
+  }
+  /** @param {number} ms @param {{ pushService?: any, ntfy?: () => Promise<void> }} [fakes] */
+  async function deliverAt(ms, { pushService, ntfy } = {}) {
+    mock.timers.setTime(ms);
+    await processDueNotifications(db, {
+      now: new Date(ms),
+      channelStore,
+      pushService: pushService ?? {
+        /** @param {unknown} _db @param {number} _user @param {any} payload */
+        sendPushToUser: async (_db, _user, payload) => { heard.push('push'); pushed.push(payload); return 1; },
+      },
+      providers: /** @type {any} */ ({ ntfy: { send: ntfy ?? (async () => { heard.push('ntfy'); }) } }),
+    });
+  }
+
+  const oldDue = baseMs - HOUR + 60_000;
+  const newDue = baseMs + MOVE - HOUR + 60_000;
+  /** @param {string} id @param {number} startMs @param {object} [extra] */
+  const move = (id, startMs, extra) => google.upsertGoogleEvents(db, [gTimed(id, startMs, extra)], null, '#4A90E2', {});
+
+  /** @param {string} id */
+  async function imported(id) {
+    heard = [];
+    pushed = [];
+    seedChannel();
+    move(id, baseMs);
+    const ev = eventBy(id);
+    await setReminders(ev.id, [naive(baseMs - HOUR)]);
+    return ev;
+  }
+
+  it('nach dem ersten Klingeln verschoben: Push und Haushaltskanal melden sich zur neuen Zeit', async () => {
+    await imported('gev-20');
+    await deliverAt(oldDue);
+    assert.deepEqual(heard, ['push', 'ntfy']);
+
+    move('gev-20', baseMs + MOVE);
+    await deliverAt(oldDue + 60_000);
+    assert.deepEqual(heard, ['push', 'ntfy'], 'nicht sofort');
+    await deliverAt(newDue);
+    assert.deepEqual(heard, ['push', 'ntfy', 'push', 'ntfy']);
+    await deliverAt(newDue + 60_000);
+    assert.equal(heard.length, 4, 'und nur einmal');
+    // Dieselbe Zeile, dieselbe `tag`: ohne `renotify` ersetzt der Browser die
+    // noch stehende Meldung, ohne sich zu melden (#3734).
+    assert.equal(pushed[1].tag, pushed[0].tag);
+    assert.deepEqual(pushed.map((p) => p.renotify), [true, true]);
+  });
+
+  it('halb zugestellt (Kanal im Wiederholversuch) und verschoben: auch der Push kommt wieder', async () => {
+    await imported('gev-21');
+    await deliverAt(oldDue, { ntfy: async () => { throw new Error('down'); } });
+    assert.deepEqual(heard, ['push']);
+
+    move('gev-21', baseMs + MOVE);
+    await deliverAt(newDue);
+    assert.deepEqual(heard, ['push', 'push', 'ntfy']);
+  });
+
+  it('zwei Zugewiesene: der Haushaltskanal hoert auch die neue Zeit nur einmal', async () => {
+    const ev = await imported('gev-22');
+    db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
+      VALUES ('event', ?, ?, ?, ?)`).run(ev.id, naive(baseMs - HOUR), OWNER, ANNA);
+    await deliverAt(oldDue);
+    move('gev-22', baseMs + MOVE);
+    await deliverAt(newDue);
+    assert.equal(heard.filter((h) => h === 'ntfy').length, 2, 'je Zeit einmal');
+  });
+
+  it('in die Vergangenheit verschoben klingelt nichts noch einmal', async () => {
+    await imported('gev-23');
+    await deliverAt(oldDue);
+    move('gev-23', baseMs - MOVE);
+    await deliverAt(oldDue + 60_000);
+    assert.deepEqual(heard, ['push', 'ntfy']);
+  });
+
+  it('nur anders geschrieben klingelt nichts noch einmal', async () => {
+    await imported('gev-24');
+    await deliverAt(oldDue);
+    move('gev-24', baseMs, {
+      start: { dateTime: `${naive(baseMs + 2 * HOUR)}+02:00`, timeZone: 'Europe/Berlin' },
+    });
+    await deliverAt(oldDue + 60_000);
+    assert.deepEqual(heard, ['push', 'ntfy']);
+  });
+
+  it('verschoben, waehrend der Push unterwegs ist: die neue Zeit kommt trotzdem', async () => {
+    await imported('gev-25');
+    /** @type {((sent: number) => void)[]} */
+    const inFlight = [];
+    const run = deliverAt(oldDue, {
+      pushService: { sendPushToUser: () => new Promise((resolve) => { inFlight.push(resolve); }) },
+    });
+    move('gev-25', baseMs + MOVE);
+    inFlight[0](1);
+    await run;
+    await deliverAt(newDue);
+    assert.deepEqual(heard, ['push', 'ntfy']);
   });
 });
 

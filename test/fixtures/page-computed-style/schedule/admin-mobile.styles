@@ -55,6 +55,7 @@ main#component-root
         position: relative
         box-sizing: border-box
         min-height: auto
+        flex-wrap: wrap
         flex-grow: 1
         flex-basis: 100%
         order: 5
@@ -68,9 +69,7 @@ main#component-root
           box-sizing: border-box
           min-height: auto
           margin-right: auto
-          contain: inline-size
           flex-grow: 1
-          flex-basis: 0px
           align-items: center
           row-gap: 0px
           column-gap: 0px
@@ -118,18 +117,14 @@ main#component-root
           span.period-stepper__value.schedule-overview__week-label
             display: block
             box-sizing: border-box
+            min-width: 92px
             min-height: auto
-            overflow-x: hidden
-            overflow-y: hidden
-            text-overflow: ellipsis
             flex-grow: 1
-            flex-basis: 0px
             user-select: none
             font-size: 14px
             font-weight: 600
             line-height: 20.58px
             text-align: center
-            white-space: nowrap
           button.btn.btn--icon.period-stepper__next
             display: flex
             min-width: 48px
@@ -206,192 +201,201 @@ main#component-root
             white-space: nowrap
             visibility: hidden
             cursor: pointer
-        div.has-seg-indicator.schedule-overview__mode.segmented
+        div.schedule-overview__tools
           display: flex
-          position: relative
           box-sizing: border-box
-          isolation: isolate
           min-width: auto
           min-height: auto
-          padding-top: 1px
-          padding-right: 1px
-          padding-bottom: 1px
-          padding-left: 1px
-          border-top-width: 1px
-          border-right-width: 1px
-          border-bottom-width: 1px
-          border-left-width: 1px
-          border-top-style: solid
-          border-right-style: solid
-          border-bottom-style: solid
-          border-left-style: solid
-          border-top-color: rgb(228, 224, 215)
-          border-right-color: rgb(228, 224, 215)
-          border-bottom-color: rgb(228, 224, 215)
-          border-left-color: rgb(228, 224, 215)
-          border-top-left-radius: 12px
-          border-top-right-radius: 12px
-          border-bottom-right-radius: 12px
-          border-bottom-left-radius: 12px
-          background-color: rgb(237, 234, 227)
-          flex-shrink: 0
+          align-items: center
           row-gap: 4px
           column-gap: 4px
           user-select: none
-          span.seg-indicator
-            display: block
-            position: absolute
+          div.has-seg-indicator.schedule-overview__mode.segmented
+            display: flex
+            position: relative
             box-sizing: border-box
-            z-index: -1
-            border-top-left-radius: 10px
-            border-top-right-radius: 10px
-            border-bottom-right-radius: 10px
-            border-bottom-left-radius: 10px
-            background-color: rgb(255, 255, 255)
-            box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
-            pointer-events: none
-            user-select: none
-          button.is-active.segmented__item
-            display: flex
-            min-width: auto
-            min-height: 44px
-            padding-top: 0px
-            padding-right: 8px
-            padding-bottom: 0px
-            padding-left: 8px
-            border-top-width: 0px
-            border-right-width: 0px
-            border-bottom-width: 0px
-            border-left-width: 0px
-            border-top-style: none
-            border-right-style: none
-            border-bottom-style: none
-            border-left-style: none
-            border-top-left-radius: 10px
-            border-top-right-radius: 10px
-            border-bottom-right-radius: 10px
-            border-bottom-left-radius: 10px
-            background-color: rgba(0, 0, 0, 0)
-            justify-content: center
-            align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            user-select: none
-            color: color(srgb 0.0341177 0.311765 0.419608)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
-          button.segmented__item
-            display: flex
-            min-width: auto
-            min-height: 44px
-            padding-top: 0px
-            padding-right: 8px
-            padding-bottom: 0px
-            padding-left: 8px
-            border-top-width: 0px
-            border-right-width: 0px
-            border-bottom-width: 0px
-            border-left-width: 0px
-            border-top-style: none
-            border-right-style: none
-            border-bottom-style: none
-            border-left-style: none
-            border-top-left-radius: 10px
-            border-top-right-radius: 10px
-            border-bottom-right-radius: 10px
-            border-bottom-left-radius: 10px
-            background-color: rgba(0, 0, 0, 0)
-            justify-content: center
-            align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            user-select: none
-            color: rgb(99, 97, 91)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
-        button.btn.btn--secondary.schedule-overview__people
-          display: flex
-          min-width: 48px
-          min-height: 48px
-          padding-top: 8px
-          padding-right: 8px
-          padding-bottom: 8px
-          padding-left: 8px
-          border-top-width: 1px
-          border-right-width: 1px
-          border-bottom-width: 1px
-          border-left-width: 1px
-          border-top-style: solid
-          border-right-style: solid
-          border-bottom-style: solid
-          border-left-style: solid
-          border-top-color: rgb(228, 224, 215)
-          border-right-color: rgb(228, 224, 215)
-          border-bottom-color: rgb(228, 224, 215)
-          border-left-color: rgb(228, 224, 215)
-          border-top-left-radius: 9999px
-          border-top-right-radius: 9999px
-          border-bottom-right-radius: 9999px
-          border-bottom-left-radius: 9999px
-          background-color: rgba(0, 0, 0, 0)
-          flex-shrink: 0
-          justify-content: center
-          align-items: center
-          row-gap: 8px
-          column-gap: 8px
-          user-select: none
-          color: rgb(108, 58, 237)
-          font-size: 14px
-          font-weight: 500
-          line-height: 20.58px
-          text-align: center
-          white-space: nowrap
-          cursor: pointer
-          span.avatar-stack
-            display: flex
-            box-sizing: border-box
+            isolation: isolate
             min-width: auto
             min-height: auto
-            align-items: center
-            row-gap: 2px
-            column-gap: 2px
+            padding-top: 1px
+            padding-right: 1px
+            padding-bottom: 1px
+            padding-left: 1px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: rgb(237, 234, 227)
+            flex-shrink: 0
+            row-gap: 4px
+            column-gap: 4px
             user-select: none
-            span.avatar-stack__item
+            span.seg-indicator
+              display: block
+              position: absolute
+              box-sizing: border-box
+              z-index: -1
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+              pointer-events: none
+              user-select: none
+            button.is-active.segmented__item
+              display: flex
+              min-width: auto
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 8px
+              padding-bottom: 0px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: none
+              color: color(srgb 0.0341177 0.311765 0.419608)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+            button.segmented__item
+              display: flex
+              min-width: auto
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 8px
+              padding-bottom: 0px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+          button.btn.btn--secondary.schedule-overview__people
+            display: flex
+            min-width: 48px
+            min-height: 48px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            flex-shrink: 0
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            span.avatar-stack
               display: flex
               box-sizing: border-box
               min-width: auto
               min-height: auto
-              border-top-width: 2px
-              border-right-width: 2px
-              border-bottom-width: 2px
-              border-left-width: 2px
-              border-top-style: solid
-              border-right-style: solid
-              border-bottom-style: solid
-              border-left-style: solid
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: rgb(219, 39, 119)
-              overflow-x: hidden
-              overflow-y: hidden
-              flex-shrink: 0
-              justify-content: center
               align-items: center
+              row-gap: 2px
+              column-gap: 2px
               user-select: none
-              color: rgb(255, 255, 255)
-              font-size: 11px
-              font-weight: 700
-              line-height: 16.17px
+              span.avatar-stack__item
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                border-top-width: 2px
+                border-right-width: 2px
+                border-bottom-width: 2px
+                border-left-width: 2px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(219, 39, 119)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                user-select: none
+                color: rgb(255, 255, 255)
+                font-size: 11px
+                font-weight: 700
+                line-height: 16.17px
       div.page-toolbar__actions
         display: none
         box-sizing: border-box
@@ -1095,7 +1099,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1112,7 +1116,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1129,7 +1133,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1146,7 +1150,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1163,7 +1167,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1180,7 +1184,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1197,7 +1201,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1214,7 +1218,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1231,7 +1235,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1248,7 +1252,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1265,7 +1269,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1282,7 +1286,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1299,7 +1303,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1316,7 +1320,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1333,7 +1337,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1350,7 +1354,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1367,7 +1371,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1384,7 +1388,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1401,7 +1405,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1418,7 +1422,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1435,7 +1439,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1452,7 +1456,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1469,7 +1473,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label
@@ -1486,7 +1490,7 @@ main#component-root
                   display: flex
                   box-sizing: border-box
                   padding-top: 4px
-                  padding-right: 8px
+                  padding-right: 4px
                   justify-content: flex-end
                   align-items: flex-start
                   span.week-view__time-label

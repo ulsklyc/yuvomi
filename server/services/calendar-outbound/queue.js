@@ -10,10 +10,14 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
+import { appleCredentials } from '../apple-credentials.js';
 import { isAccountWideRefusal } from '../../utils/caldav-client.js';
+import { HttpError } from '../../utils/http-error.js';
+import { sharedObjectOf } from './shared-object.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
+import { rowsLeavingIcloud } from './leaving.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -322,6 +326,9 @@ export function dropDeletionsWithoutAccount(conn) {
  * verschwundenen Kalender nie wieder (er schaltet ihn ab), und ein Auftrag
  * ohne gespeicherte Adresse hat keinen anderen Weg.
  *
+ * `keep`: Aufträge, über die der Aufrufer selbst entscheidet (Termine, die
+ * iCloud verlassen: ihre Zeile ist noch da, icloud-removal.js).
+ *
  * `listedUrls` ist die Auflistung DIESES Laufs und muss vom Aufrufer als
  * brauchbar befunden sein: eine leere gilt bei allen Anbietern als
  * unvollständige Antwort, nicht als leeres Konto, und darf hier nicht ankommen.
@@ -336,9 +343,10 @@ export function dropDeletionsWithoutAccount(conn) {
  * @param {object} p
  * @param {number} [p.accountId]  bei CalDAV das Konto, dessen Auflistung das ist
  * @param {Iterable<string>} p.listedUrls  jede Collection, die der Server nennt
+ * @param {(row: any) => boolean} [p.keep]
  * @returns {number} abgeräumte Aufträge
  */
-export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null, listedUrls }) {
+export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null, listedUrls, keep = () => false }) {
   const listed = [...(listedUrls || [])];
   if (listed.length === 0) return 0;
   let rows;
@@ -351,7 +359,7 @@ export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null
   const gone = new Map();
   for (const row of rows) {
     const calendarUrl = row.calendar_external_id;
-    if (!calendarUrl || listed.some((url) => sameCalendarUrl(url, calendarUrl))) continue;
+    if (!calendarUrl || keep(row) || listed.some((url) => sameCalendarUrl(url, calendarUrl))) continue;
     dropDeletion(conn, row.id);
     gone.set(calendarUrl, (gone.get(calendarUrl) || 0) + 1);
   }
@@ -478,22 +486,30 @@ export function markOutbound(conn, eventId, { dirty = false, moveTo = null, canc
 }
 
 /**
+ * Ein Termin, den jemand aus iCloud nehmen will, fehlt hier, auch wenn iCloud
+ * es abgelehnt hat: seine Änderungen gehen nicht mehr hinauf. Vorgemerkt
+ * bleiben sie, das schützt sie vor dem Abruf, und öffnet jemand den Termin
+ * wieder für alle, gehen sie nach.
  * @param {Connection} conn
  * @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht
  */
 export function pendingUpdates(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingUpdates');
   if (!filter) return [];
-  return conn.prepare(`
+  const rows = conn.prepare(`
     SELECT * FROM calendar_events
     WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
     ORDER BY id
   `).all(source, ...filter.args);
+  if (source !== 'apple' || !rows.length) return rows;
+  const leaving = rowsLeavingIcloud(conn, { refused: true });
+  return rows.filter((/** @type {any} */ row) => !leaving.has(row.id));
 }
 
 /** @param {Connection} conn */
 export function pendingUpdateCount(conn, source, { accountId = null } = {}) {
+  if (source === 'apple') return pendingUpdates(conn, source).length;
   const filter = accountCountFilter(source, accountId);
   return conn.prepare(`
     SELECT COUNT(*) AS c FROM calendar_events
@@ -750,15 +766,33 @@ function acceptsOutbound(conn, event) {
     if (event.caldav_account_id == null) return false;
     return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
   }
-  if (source === 'apple') {
-    return !!(cfg(conn, 'apple_caldav_url') || process.env.APPLE_CALDAV_URL);
-  }
+  // The same question the sync run asks. An address alone is no connection: a
+  // deletion queued without name and password would wait for nobody (#3743).
+  if (source === 'apple') return appleCredentials(conn) !== null;
   return false;
+}
+
+/**
+ * Nähme das Löschen dieses Termins beim Anbieter Termine mit, für die er nicht
+ * steht? Dann ist er ein geändertes Vorkommen einer Serie, die im selben
+ * Kalenderobjekt liegt. Ohne ausgehenden Weg wird nur lokal gelöscht, und es
+ * gibt nichts zu schützen.
+ * @param {Connection} conn
+ * @param {any} event
+ * @returns {{ seriesId: number|null }|null}
+ */
+export function deletionTakesSeries(conn, event) {
+  if (!event?.external_calendar_id || !acceptsOutbound(conn, event)) return null;
+  return sharedObjectOf(conn, event);
 }
 
 /**
  * Merkt ein gerade lokal gelöschtes Event für die Löschung beim Provider vor.
  * Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile aufgerufen werden.
+ *
+ * Wirft 409 `calendar_foreign_series_occurrence` für ein Vorkommen, dessen
+ * Kalenderobjekt noch andere Termine trägt: gelöscht würde das Objekt, also die
+ * ganze Serie. Der Rufer läuft in einer Transaktion und speichert dann nichts.
  * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
@@ -773,6 +807,11 @@ export function queueEventDeletion(conn, event) {
     return false;
   }
   if (!acceptsOutbound(conn, event)) return false;
+  if (sharedObjectOf(conn, event)) {
+    throw new HttpError(409, 'This event is one occurrence of a series in a synced calendar. It cannot be deleted on its own; delete the series instead.', {
+      reason: 'calendar_foreign_series_occurrence',
+    });
+  }
 
   const calId = calendarExternalId(conn, event);
   // Ohne Kalender und ohne Objekt-URL gibt es keinen Weg zum entfernten Objekt.
@@ -801,6 +840,14 @@ export function queueEventDeletion(conn, event) {
       WHERE source = ? AND event_external_id = ? AND etag IS NOT NULL
         AND caldav_account_id IS ?
     `).run(event.external_source, event.external_calendar_id, accountId);
+  }
+  // Ein aufgegebenes Entfernen aus iCloud steht als Merker mit verbrauchten
+  // Versuchen da (leaving.js). Dieser Wunsch ist neu und beginnt von vorn.
+  if (queued && event.external_source === 'apple') {
+    conn.prepare(`
+      UPDATE calendar_pending_deletions SET attempts = 0, last_error = NULL
+      WHERE source = 'apple' AND event_external_id = ?
+    `).run(event.external_calendar_id);
   }
   return queued;
 }

@@ -43,7 +43,8 @@ export function emailMatchKey(value) {
  * @param {object} database
  * @param {unknown} address
  * @param {object} [opts]
- * @param {boolean} [opts.secondary=false] - auch `contact_emails.value` pruefen
+ * @param {boolean|'admins'} [opts.secondary=false] - auch `contact_emails.value`
+ *   pruefen; 'admins': nur bei Konten mit der Rolle Admin
  * @param {boolean} [opts.unlinkedOnly=false] - nur Konten ohne `oidc_sub`
  * @param {number|null} [opts.excludeUserId=null] - dieses Konto auslassen
  * @param {boolean} [opts.withoutSplitGuests=false] - Gaeste der geteilten
@@ -65,7 +66,7 @@ export function accountIdsByEmail(database, address, {
     where.push('NOT EXISTS (SELECT 1 FROM split_expense_guest_users sg WHERE sg.user_id = u.id)');
   }
   const rows = database.prepare(`
-    SELECT u.id AS id, c.email AS email${secondary ? ', ce.value AS alt' : ''}
+    SELECT u.id AS id, c.email AS email${secondary ? ', u.role AS role, ce.value AS alt' : ''}
     FROM users u
     JOIN contacts c ON c.family_user_id = u.id
     ${secondary ? 'LEFT JOIN contact_emails ce ON ce.contact_id = c.id' : ''}
@@ -74,7 +75,7 @@ export function accountIdsByEmail(database, address, {
   const ids = new Set();
   for (const row of rows) {
     if (excludeUserId !== null && excludeUserId !== undefined && row.id === excludeUserId) continue;
-    if (emailMatchKey(row.email) === key || (secondary && emailMatchKey(row.alt) === key)) {
+    if (emailMatchKey(row.email) === key || ((secondary === true || (secondary === 'admins' && row.role === 'admin')) && emailMatchKey(row.alt) === key)) {
       ids.add(row.id);
     }
   }

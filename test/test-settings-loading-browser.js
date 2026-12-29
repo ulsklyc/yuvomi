@@ -491,9 +491,9 @@ test('the sheet of an extension module draws each of its sections once, with wha
   const ENTRY = '/api/v1/modules/assets/frame-test/settings.js';
   const PATH = '/settings/modules/ext/frame-test';
   const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(async (path, own) => { (await import(path)).setExtensionSettingsModules(own); }, '/settings/registry.js', modules);
-  settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query }) {
+  settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query, app }) {
     const line = document.createElement('p');
-    line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source') });
+    line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source'), app: Object.isFrozen(app) && Object.keys(app).sort().join() });
     container.append(line);
   }`);
   await register([{ id: 'frame-test', name: 'Rahmentest', enabled: true, status: 'enabled', icon: 'star', settings: { entry: ENTRY, sections: ['household', 'mine'] } }]);
@@ -515,15 +515,15 @@ test('the sheet of an extension module draws each of its sections once, with wha
     assert.deepEqual([admin.title, admin.current], ['Rahmentest', 'Rahmentest'], 'the sheet stands in the sidebar under its name');
     assert.deepEqual(admin.scopes, ['Für mich', 'Für den Haushalt']);
     assert.deepEqual(admin.told, [
-      { section: 'mine', role: 'admin', source: 'direct', under: 'Für mich' },
-      { section: 'household', role: 'admin', source: 'direct', under: 'Für den Haushalt' },
+      { section: 'mine', role: 'admin', source: 'direct', app: 'navigate,showToast', under: 'Für mich' },
+      { section: 'household', role: 'admin', source: 'direct', app: 'navigate,showToast', under: 'Für den Haushalt' },
     ], 'the own first, whatever order the module names');
     assert.equal(admin.descriptions, 0, 'a module without a description gets no empty line');
     assert.equal(admin.status, 0, 'nor a line about being on');
 
     await settings.draw(`${PATH}?source=direct`, { role: 'member', waitFor: '.settings-leaf [data-told]' });
     const member = await seen();
-    assert.deepEqual(member.told, [{ section: 'mine', role: 'member', source: 'direct', under: null }], 'a member gets the own section, without a heading over one scope');
+    assert.deepEqual(member.told, [{ section: 'mine', role: 'member', source: 'direct', app: 'navigate,showToast', under: null }], 'a member gets the own section, without a heading over one scope');
     assert.deepEqual(member.scopes, []);
     await settings.clear();
 
@@ -533,5 +533,48 @@ test('the sheet of an extension module draws each of its sections once, with wha
     assert.equal(await settings.page.$eval('.settings-leaf-header p', (el) => el.textContent.trim()), 'Was das Modul tut.');
   } finally {
     await register([]);
+  }
+});
+
+test('#2359: pointerdown on an overview row warms the sheet loader before click', async () => {
+  const ENTRY = '/api/v1/modules/assets/warm-browser-test/settings.js';
+  const PATH = '/settings/modules/ext/warm-browser-test';
+  const register = (/** @type {unknown[]} */ modules) => phone.page.evaluate(async (path, own) => { (await import(path)).setExtensionSettingsModules(own); }, '/settings/registry.js', modules);
+  phone.components.stubScript(ENTRY, `window.__warmLoaded = (window.__warmLoaded || 0) + 1; export async function render(container) { container.textContent = 'warm-ok'; }`);
+  await register([{ id: 'warm-browser-test', name: 'Vorwärmtest', enabled: true, status: 'enabled', icon: 'zap', settings: { entry: ENTRY, sections: ['mine'] } }]);
+  try {
+    await phone.page.evaluate(() => { /** @type {any} */ (window).__warmLoaded = 0; });
+    await phone.draw('/settings', { waitFor: '.settings-overview' });
+    await phone.page.evaluate((href) => {
+      const row = document.querySelector(`.settings-overview__row[href="${href}"]`);
+      if (!row) throw new Error('row missing');
+      row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, isPrimary: true }));
+    }, PATH);
+    await phone.page.waitForFunction(() => /** @type {any} */ (window).__warmLoaded >= 1, { polling: 20, timeout: 2000 });
+    assert.equal(await phone.page.evaluate(() => /** @type {any} */ (window).__warmLoaded), 1, 'module imported once on pointerdown');
+    await phone.update(PATH);
+    assert.equal(await phone.page.evaluate(() => /** @type {any} */ (window).__warmLoaded), 1, 'navigation reuses the warmed module');
+  } finally {
+    await register([]);
+  }
+});
+
+test('#2359: drill-down transition waits for the first section without blocking on later sections', async () => {
+  await watchTransitions(phone);
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  // Hold a request that only the THIRD section (sync-reminders) needs; first two are ready immediately.
+  await phone.hold('/calendar/caldav/accounts');
+  const change = phone.update(TASKS_SHEET);
+  try {
+    await phone.page.waitForFunction(() => /** @type {any} */ (window).__changes[0]?.after, { polling: 20, timeout: 2000 });
+    const [into] = await phone.page.evaluate(() => /** @type {any} */ (window).__changes);
+    assert.equal(into.after.content, true, 'first section rendered inside the transition');
+    // The third section starts on a later task after paint, so it must still load without blocking the transition.
+    await phone.page.waitForFunction(() => (/** @type {any} */ (window).__settingsHeld?.() ?? 0) > 0, { polling: 20, timeout: 2000 });
+    assert.ok(await phone.heldCount() > 0, 'later section request still runs after the transition');
+  } finally {
+    await phone.release();
+    await change;
+    await phone.page.evaluate(() => /** @type {any} */ (window).__stopWatching());
   }
 });

@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * @typedef {string | { select: string, value: string } | { fill: string, value: string }} Step a click on a selector, the choice of an option of a select, or text typed into a field
- * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: Step[], lucide?: boolean, rejects?: RegExp, params?: Record<string, unknown>, path?: string, offline?: boolean }} State
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: Step[], lucide?: boolean, rejects?: RegExp, params?: Record<string, unknown>, path?: string, offline?: boolean, shows?: string }} State
  * @typedef {{ module: string, style: string, navModule?: string | null, app?: boolean, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
  * `role`: a role of the visibility matrix seed, or `anonymous` (test/test-page-golden.js
  * ANONYMOUS) for the routes before the sign-in.
@@ -52,6 +52,7 @@ import { fileURLToPath } from 'node:url';
  * sheet it loads for the route, for the reader; the app links its sheets itself.
  * `lucide`: the harness document loads the icons (a part that opens only with them).
  * `offline`: the connection drops once the state stood, before its `actions`.
+ * `shows`: what the state is named after; without it on the page after the last step the state fails.
  * The statements a seed uses; `get` only on an INSERT ... RETURNING id.
  * @typedef {{ prepare: (sql: string) => { run: (...params: unknown[]) => unknown, get: (...params: unknown[]) => { id: number } } }} Database
  * @typedef {{ db: Database, ids: Record<string, number>, shift: (key: string, days: number) => string, dates: { today: string } }} SeedOptions

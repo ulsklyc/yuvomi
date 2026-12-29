@@ -684,7 +684,7 @@ test('Geburtstage: die Kontakte zum Import laden nicht - der Satz der Stelle ode
   for (const [err, expected] of [
     [fehler(500), 'common.errorServer'],
     [fehler(400), 'common.errorGeneric'],
-    [fehler(403, 'cross_module_access'), 'common.errorNoPermission'],
+    [fehler(403, 'cross_module_access'), 'common.errorCrossModuleAccess'],
   ]) {
     await mitGeburtstagen(() => mit({ get: () => { throw err; } }, () => birthdays.openImportModal()));
     assert.deepEqual(toasts, [[expected, 'danger']], `${err.status}`);
@@ -933,7 +933,7 @@ test('Inventar (#2810): der Orts-Verwalter schickt Reihenfolgen als Zahlen, der 
 // Kommt die Antwort erst, nachdem der Nutzer den Dialog geschlossen und einen
 // anderen geoeffnet hat, darf das force-Schliessen nur den eigenen treffen. Ob
 // der Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-// components/modal.js (am echten Modul gemessen in test-modal-dead-time.js);
+// components/modal/ (am echten Modul gemessen in test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: jeder Erfolgsweg reicht den Kontext von VOR der
 // Anfrage hinein. Gefahren wird je Weg der echte Handler; die schreibende
 // Anfrage wechselt den Kontext.

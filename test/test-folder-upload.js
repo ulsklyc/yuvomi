@@ -17,6 +17,7 @@ import {
   runRateLimitedOperation,
   supportsDirectoryUpload,
 } from '../public/utils/folder-upload.ts';
+import { setDisplayTimeZone } from '../public/shared/timezone.ts';
 
 function file(path, {
   size = 128,
@@ -42,6 +43,15 @@ test('formats the duplicate suffix without locale-dependent punctuation', () => 
     formatFolderUploadTimestamp(new Date(2026, 7, 31, 22, 30, 45)),
     '2026-08-31 22-30',
   );
+});
+
+test('formats the duplicate suffix in the household timezone instead of the device timezone (#3748)', (t) => {
+  t.after(() => setDisplayTimeZone(null));
+  // Two zones, so that the device running the test cannot stand in either way.
+  for (const [zone, suffix] of [['Europe/Berlin', '2026-08-31 22-30'], ['Asia/Tokyo', '2026-09-01 05-30']]) {
+    setDisplayTimeZone(zone);
+    assert.equal(formatFolderUploadTimestamp(new Date('2026-08-31T20:30:45Z')), suffix, zone);
+  }
 });
 
 test('creates the selected root and nests its files and child folders below it', () => {
@@ -672,4 +682,16 @@ test('#1995: without the predicate a "gone" answer stays a failure per entry, as
     ['folder', 'request-failed'],
     ['file', 'parent-failed'],
   ]);
+});
+
+test('plans OpenDocument files the browser gives no type, and no other ZIP (#3797)', () => {
+  const plan = buildFolderUploadPlan([
+    file('House/a.odt', { type: '' }),
+    file('House/b.ods', { type: 'application/zip' }),
+    file('House/c.zip', { type: 'application/zip' }),
+  ], {
+    ...baseOptions,
+    allowedMimeTypes: ['application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet'],
+  });
+  assert.deepEqual(plan.files.map((entry) => entry.reason), [null, null, 'unsupported-type']);
 });

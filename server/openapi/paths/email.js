@@ -50,7 +50,7 @@ export function emailPaths() {
       post: withValidationRefusal(op({
         summary: 'Send a test email to validate SMTP settings',
         tag: 'Email',
-        description: 'Answers 200 with `data.ok`. A failed test carries `data.reason` (`not_configured`, `auth`, `connection`, `tls`, `rejected` or `unknown`) next to the server message in `data.error`. Without a recipient (no `to` and no e-mail address on the account) the answer is a 400 with `reason: email_no_recipient`.',
+        description: 'Answers 200 with `data.ok`. A failed test carries `data.reason` (`not_configured`, `auth`, `connection`, `tls`, `rejected`, `greeting`, `stalled` or `unknown`) next to the server message in `data.error`. `greeting` (the connection was opened but no greeting came) and `stalled` (the server stopped replying or closed the connection later) also carry `data.step`: `greeting` or the SMTP command without a reply. Without a recipient (no `to` and no e-mail address on the account) the answer is a 400 with `reason: email_no_recipient`.',
         admin: true,
         stateChanging: true,
         requestBody: {

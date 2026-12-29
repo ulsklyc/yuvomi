@@ -6,6 +6,23 @@
 
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
+import type { YearlyDayKind } from '/shared/yearly-day-kinds.ts';
+
+/** A household member a birthday matters to (#2233). */
+interface BirthdayPerson {
+  id: number;
+  display_name?: string | null;
+  color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** A selectable household member from GET /family/members. */
+interface BirthdayMember {
+  id: number;
+  display_name?: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+}
 
 /**
  * A birthday as GET /birthdays answers it: the row, the fields `hydrateBirthday` adds
@@ -14,6 +31,7 @@ import type { wirePageSearch } from '/utils/page-search.ts';
 export interface Birthday {
   id: number;
   name: string;
+  kind?: YearlyDayKind;
   birth_date: string;
   year_unknown?: boolean | number;
   name_day?: string | null;
@@ -29,6 +47,8 @@ export interface Birthday {
   contact_name?: string | null;
   /** One unlinked contact of the same name, with read access to contacts. */
   suggested_contact_id?: number | null;
+  /** Who created the entry: with `family_user_id` it decides whose it is (`mayChangeBirthday`). */
+  created_by?: number | null;
   family_user_id?: number | null;
   family_display_name?: string | null;
   family_avatar_color?: string | null;
@@ -38,6 +58,9 @@ export interface Birthday {
   days_until?: number | null;
   next_name_day?: string | null;
   name_day_days_until?: number | null;
+  /** Household members this birthday matters to (#2233); empty means everyone. */
+  people?: BirthdayPerson[];
+  person_ids?: number[];
 }
 
 /** A contact the import offers (GET /birthdays/import/candidates). */
@@ -73,9 +96,12 @@ type PageSearch = ReturnType<typeof wirePageSearch>;
 /** The one state of the page: the data the list shows and the module state of its parts. */
 export interface BirthdaysState {
   birthdays: Birthday[];
+  members: BirthdayMember[];
+  onlyMine: boolean;
   query: string;
   loading: boolean;
   _container: HTMLElement | null;
+  _userId: number | null;
   _md: MasterDetail | null;
   _search: PageSearch | null;
 }
@@ -93,7 +119,7 @@ export interface BirthdaysHooks {
 }
 
 /** What the age line reads (`ageMeta`). */
-export type BirthdayAgeFields = Pick<Birthday, 'next_birthday' | 'next_age' | 'days_until'>;
+export type BirthdayAgeFields = Pick<Birthday, 'kind' | 'next_birthday' | 'next_age' | 'days_until'>;
 /** What the countdown reads (`countdownChip`, `countBirthdaysSoon`). */
 export type BirthdayCountdownFields = Pick<Birthday, 'days_until' | 'name_day_days_until'>;
 /** What the avatar reads (`photoAvatar`). */

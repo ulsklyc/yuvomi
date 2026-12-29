@@ -16,12 +16,20 @@ const answers = (status, description) => ({
   500: SERVER_ERROR,
 });
 
+/** The setting of the daily summary, as both of its operations answer it. @param {string} description */
+const summaryAnswer = (description) => ({
+  200: { description, content: { 'application/json': { schema: { $ref: '#/components/schemas/DailySummaryResponse' } } } },
+  401: UNAUTHORIZED,
+  500: SERVER_ERROR,
+});
+
 /** The operations with a body. */
 const WITH_INPUT = [
   ['/api/v1/push/subscribe', 'post'],
   ['/api/v1/push/unsubscribe', 'post'],
   ['/api/v1/push/wall-mode', 'put'],
   ['/api/v1/push/test', 'post'],
+  ['/api/v1/push/daily-summary', 'put'],
 ];
 
 export function pushPaths() {
@@ -32,6 +40,10 @@ export function pushPaths() {
     '/api/v1/push/unsubscribe': { post: op({ summary: 'Remove a push subscription', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/PushUnsubscribeInput'), responses: answers(204, 'Removed, or there was no such subscription of the caller') }) },
     '/api/v1/push/wall-mode': { put: op({ summary: 'Pause or resume push delivery for the current device while it shows the wall', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/PushWallModeInput'), responses: answers(204, 'Pause set or cleared, or there was no such subscription of the caller') }) },
     '/api/v1/push/test': { post: op({ summary: 'Send a test push to the current user', tag: 'Push', stateChanging: true, requestBody: { ...jsonBody('#/components/schemas/PushTestInput'), required: false }, responses: answers(200, '`{ data: { sent, devices } }`: how many subscriptions received the push, and how many the caller had before sending (a subscription the push service reports as gone is removed while sending).') }) },
+    '/api/v1/push/daily-summary': {
+      get: op({ summary: 'Get your daily summary setting', tag: 'Push', responses: summaryAnswer('Your setting; `enabled` is false until you switch it on.') }),
+      put: op({ summary: 'Change your daily summary setting', tag: 'Push', stateChanging: true, requestBody: jsonBody('#/components/schemas/DailySummaryInput'), responses: summaryAnswer('The setting as it is now.'), description: 'One message a day with today\'s events and the tasks due today that are yours or nobody\'s, as far as you may see them. It goes to your push subscriptions and your own channels, never to a channel of the household. Nothing is sent on a day with nothing in it. A field left out keeps its value; `locale` alone changes nothing while no summary was ever set up. A time that has already passed today counts from tomorrow.' }),
+    },
   };
   for (const [path, method] of WITH_INPUT) withValidationRefusal(paths[path][method]);
   return paths;

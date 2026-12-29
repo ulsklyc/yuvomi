@@ -26,7 +26,11 @@ export const spec = {
     },
     'admin-error': {
       role: 'admin',
-      stubs: [['GET', '/api/v1/health/vitals', { error: 'Internal server error.', code: 500 }, 500]],
+      // The summary fails first, then the area route the page falls back to.
+      stubs: [
+        ['GET', '/api/v1/health/summary', { error: 'Internal server error.', code: 500 }, 500],
+        ['GET', '/api/v1/health/vitals', { error: 'Internal server error.', code: 500 }, 500],
+      ],
       console: [/^\[Health\] overview mount error: ApiError: Internal server error\.$/],
     },
     // The areas without a dialog state of their own (the overview is the default).

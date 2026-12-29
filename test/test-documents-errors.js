@@ -907,7 +907,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
   // Codex an #1994: der Dialog der Handlung wird nur geschlossen, wenn er noch
   // der offene ist. Zwischen Anfrage und Antwort wechselt hier das Modal. Ob der
   // Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-  // components/modal.js (am echten Modul gemessen in test-modal-dead-time.js),
+  // components/modal/ (am echten Modul gemessen in test-modal-dead-time.js),
   // wie auf den Erfolgswegen (#1997); hier zaehlt die Verdrahtung: der Kontext
   // von VOR der Anfrage geht hinein, nie keiner und nie der von jetzt.
   let modal = 'dialog-der-handlung';
@@ -940,7 +940,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
 test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwerfen?" geparkt liegt - er geht beim Zurueckholen zu', async () => {
   // Die Rueckfrage laeuft selbst durch openModal(): der Kontext von vor der
   // Anfrage ist dann nicht mehr "aktuell", obwohl der Dialog nicht ersetzt,
-  // sondern nur geparkt ist. Eine Pruefung per isModalContextCurrent() schloss
+  // sondern nur geparkt ist. Eine Pruefung am Signal des Kontexts schloss
   // deshalb nichts, und nach "Abbrechen" stand der Dialog mit einem Ziel offen,
   // das es nicht mehr gibt. closeModal({ context }) merkt ihn sich und schliesst
   // ihn, sobald er zurueck ist (am echten Modul gemessen in test-modal-dead-time.js);
@@ -969,7 +969,7 @@ test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwer
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
 // EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (am echten Modul gemessen in
+// closeModal({ context }) in components/modal/ (am echten Modul gemessen in
 // test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder Erfolgsweg
 // reicht den VOR der Anfrage gemerkten Kontext hinein. Ohne ihn traefe das
 // force-Schliessen den Dialog, der gerade offen ist, samt seinen Eingaben.

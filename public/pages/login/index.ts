@@ -2,7 +2,7 @@
  * Modul: Login-Seite
  * Zweck: Anmeldeformular mit Username/Passwort, Fehlerbehandlung, Session-Start
  * Abhängigkeiten: /api.js, /utils/passkeys.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                 /shell/navigation.ts
+ *                 /shell/navigation.ts, /utils/account-storage.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf und Fehlerfeld
  * kommen als Templates aus utils/auth-ui.ts; das Pfeil-Symbol des
@@ -16,6 +16,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { authHero, authError, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
+import { dropDeviceChoices } from '/utils/account-storage.ts';
 
 /** Was `/auth/oidc/config` über die Anmeldewege sagt. */
 interface OidcConfig {
@@ -52,6 +53,7 @@ function setAppBranding(appName: unknown) {
 
 /** Rendert die Login-Seite in den gegebenen Container. */
 export async function render(container: HTMLElement): Promise<void> {
+  dropDeviceChoices();
   const storedAppName = getStoredAppName();
 
   // SSO-Kapabilität VOR dem ersten Paint ermitteln, damit der SSO-Block nicht

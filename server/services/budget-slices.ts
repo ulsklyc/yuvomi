@@ -41,6 +41,10 @@ import type { SearchActor, SearchRow, TableSearchQuery } from './search-text.ts'
 import { SEARCH_LIMIT, firstMatches, pick } from './search-text.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import * as splitExpenses from './split-expenses.js';
+import { budgetPeriod } from '../../public/shared/budget-period.ts';
+import { budgetMonthStart } from './budget-month-start.js';
+import { householdAmounts } from './budget-household-amount.ts';
+import type { HouseholdConversion } from './budget-household-amount.ts';
 
 // The JS reader infers its option types from its defaults; this is the shape the
 // overview calls it with. Same function, same call.
@@ -54,7 +58,7 @@ export type BudgetOverviewOptions = Readonly<{
   month: string;
 }>;
 
-type BudgetTopExpense = { category: unknown; amount: number };
+type BudgetTopExpense = { category: unknown; categoryName: string | null; amount: number };
 
 type BudgetTile = {
   month: string;
@@ -63,9 +67,12 @@ type BudgetTile = {
   balance: number;
   entryCount: number;
   topExpenseCategory: unknown;
+  topExpenseCategoryName: string | null;
   topExpenseAmount: number;
   topExpenses: BudgetTopExpense[];
   savingsGoal?: number | null;
+  /** Only when an account in another currency is in the month (#3785). */
+  conversion?: HouseholdConversion;
 };
 
 export type BudgetOverview = { budget: BudgetTile };
@@ -84,6 +91,7 @@ export function emptyBudgetOverview(month: string): BudgetOverview {
       balance: 0,
       entryCount: 0,
       topExpenseCategory: null,
+      topExpenseCategoryName: null,
       topExpenseAmount: 0,
       topExpenses: [],
       savingsGoal: null,
@@ -104,6 +112,7 @@ export function budgetBlockFailed(month: string): BudgetOverview {
       balance: 0,
       entryCount: 0,
       topExpenseCategory: null,
+      topExpenseCategoryName: null,
       topExpenseAmount: 0,
       topExpenses: [],
     },
@@ -113,7 +122,7 @@ export function budgetBlockFailed(month: string): BudgetOverview {
 const passThrough: SliceGuard = (_name, read) => read();
 
 type TotalsRow = { income: number | null; expenses: number | null; balance: number | null; entry_count: number | null };
-type TopExpenseRow = { category: unknown; amount: number | null };
+type TopExpenseRow = { category: unknown; category_name: string | null; amount: number | null };
 
 /**
  * The budget block of the overview.
@@ -134,23 +143,26 @@ export function budgetOverviewSlice(
   const userId = actor.userId;
   const currentMonth = options.month;
   return guard('budget', (): BudgetOverview => {
-    const from = `${currentMonth}-01`;
-    const to = `${currentMonth}-31`;
+    const startDay = budgetMonthStart(db);
+    const { from, to, end } = budgetPeriod(currentMonth, startDay);
     // Personal or shared (#476/#505): in personal mode the dashboard widget shows
     // the own budget (owner_id = me), otherwise the whole household budget.
     const ownerClause = resolveBudgetMode(db) === 'personal' ? ' AND owner_id = ?' : '';
     const ownerParams = ownerClause ? [userId] : [];
 
+    // Over all accounts, in the household currency (#3785).
+    const household = householdAmounts(db);
+    const amount = household.expr();
     const totals = db.prepare(`
       SELECT
-        SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS income,
-        SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END) AS expenses,
-        SUM(amount) AS balance,
+        SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+        SUM(CASE WHEN ${amount} < 0 THEN ${amount} ELSE 0 END) AS expenses,
+        SUM(${amount}) AS balance,
         COUNT(*) AS entry_count
       FROM budget_entries
       -- Erwartete, noch unbestaetigte Buchungen zaehlen nicht mit (#637), wie in
       -- Uebersicht, Statistik, Plan und Kontostand.
-      WHERE date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND transfer_entry_id IS NULL
+      WHERE date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND +transfer_entry_id IS NULL
     `).get(from, to, ...ownerParams) as TotalsRow | undefined;
 
     // The largest expense categories, not only the largest one: the tall budget
@@ -159,16 +171,31 @@ export function budgetOverviewSlice(
     // shows more (U14, height becomes content) - the same grouping, two rows more.
     // The first stays as `topExpenseCategory`/`topExpenseAmount` as well - the flat
     // tile and older clients read exactly these two fields.
+    //
+    // `category_name` (#3420): a category of one's own always has a row in
+    // `budget_categories` under its current name, including after a rename -
+    // unlike the key, the name is read fresh on every answer, not cached
+    // anywhere. A built-in category (`housing`, `food`, ...) has a row there
+    // too (the baseline seed's own, untranslated name), but the client ignores
+    // it: budgetCategoryLabel() in public/pages/dashboard/format.ts translates
+    // a built-in from its key first and only falls back to this name - and then
+    // the key itself - for a category this household made. Deleting a category
+    // leaves the key in past entries with no row to join, so the name is NULL.
     const topExpenses = db.prepare(`
-      SELECT category, SUM(amount) AS amount
-      FROM budget_entries
-      WHERE amount < 0 AND date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND transfer_entry_id IS NULL
-      GROUP BY category
+      SELECT be.category, bc.name AS category_name, SUM(${household.expr('be')}) AS amount
+      FROM budget_entries be
+      LEFT JOIN budget_categories bc ON bc.key = be.category
+      WHERE be.amount < 0 AND be.date BETWEEN ? AND ?${ownerClause} AND be.is_pending = 0 AND +be.transfer_entry_id IS NULL
+      GROUP BY be.category, bc.name
       -- Two categories with the same sum: the name decides, not the scan order.
-      ORDER BY ABS(SUM(amount)) DESC, category ASC
+      ORDER BY ABS(SUM(${household.expr('be')})) DESC, be.category ASC
       LIMIT 5
     `).all(from, to, ...ownerParams) as TopExpenseRow[];
     const topExpense = topExpenses[0];
+
+    const conversion = household.conversion(
+      `date BETWEEN ? AND ?${ownerClause} AND is_pending = 0 AND transfer_entry_id IS NULL`, [from, to, ...ownerParams]);
+    const figure = (value: number | null | undefined) => (conversion ? Math.round((value || 0) * 100) / 100 : value || 0);
 
     // Monthly savings goal (budget plan #468): its own guard, so older or minimal
     // databases without a budget_plans table do not fail the budget aggregation.
@@ -181,14 +208,18 @@ export function budgetOverviewSlice(
     return {
       budget: {
         month: currentMonth,
-        income: totals?.income || 0,
-        expenses: Math.abs(totals?.expenses || 0),
-        balance: totals?.balance || 0,
+        // Only off the calendar month: the tile shows the days it sums (#2063).
+        ...(startDay === 1 ? {} : { period: { from, to: end } }),
+        income: figure(totals?.income),
+        expenses: Math.abs(figure(totals?.expenses)),
+        balance: figure(totals?.balance),
         entryCount: totals?.entry_count || 0,
         topExpenseCategory: topExpense?.category || null,
-        topExpenseAmount: Math.abs(topExpense?.amount || 0),
-        topExpenses: topExpenses.map((row) => ({ category: row.category, amount: Math.abs(row.amount || 0) })),
+        topExpenseCategoryName: topExpense?.category_name || null,
+        topExpenseAmount: Math.abs(figure(topExpense?.amount)),
+        topExpenses: topExpenses.map((row) => ({ category: row.category, categoryName: row.category_name || null, amount: Math.abs(figure(row.amount)) })),
         savingsGoal,
+        ...(conversion ? { conversion } : {}),
       },
     };
   }, budgetBlockFailed(currentMonth));

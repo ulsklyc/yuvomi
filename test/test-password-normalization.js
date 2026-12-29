@@ -40,6 +40,43 @@ async function argon2idOf(password, hash) {
   return key.equals(expected);
 }
 
+// Start, Portwahl und Abbau liegen im Helfer - inklusive des Grundes, warum
+// hier kein `process.exit(0)` mehr steht.
+const { baseUrl: BASE } = await startTestServer({
+  name: 'password-normalization',
+  env: {
+    SESSION_SECRET: 'test-password-nfc-secret-minimum-32ch',
+    // Der Login-Limiter zählt Fehlversuche; die Suite prüft mehrere davon bewusst.
+    RATE_LIMIT_MAX_ATTEMPTS: '100',
+  },
+});
+const db = await import('../server/db.js');
+
+async function login(username, password) {
+  const res = await fetch(`${BASE}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  const cookie = cookieHeader(res.headers.get('set-cookie'));
+  if (res.status !== 200) return { status: res.status, cookie: null, csrfToken: null };
+  const meRes = await fetch(`${BASE}/api/v1/auth/me`, { headers: { Cookie: cookie } });
+  const me = await meRes.json();
+  return { status: res.status, cookie, csrfToken: me.csrfToken };
+}
+
+function passwordHashOf(username) {
+  return db.get().prepare('SELECT password_hash FROM users WHERE username = ?').get(username).password_hash;
+}
+
+// Admin mit Umlaut-Passwort anlegen (Setup schickt die NFC-Form, wie Safari).
+const setupRes = await fetch(`${BASE}/api/v1/auth/setup`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: NFC }),
+});
+assert.equal(setupRes.status, 201);
+
 // --------------------------------------------------------
 // Unit: server/utils/password.js
 // --------------------------------------------------------
@@ -83,43 +120,6 @@ test('verifyPassword scheitert an einem Nicht-Hash statt zu werfen', async () =>
 // --------------------------------------------------------
 // Integration: Login-, Setup- und Change-Password-Routen
 // --------------------------------------------------------
-
-// Start, Portwahl und Abbau liegen im Helfer - inklusive des Grundes, warum
-// hier kein `process.exit(0)` mehr steht.
-const { baseUrl: BASE } = await startTestServer({
-  name: 'password-normalization',
-  env: {
-    SESSION_SECRET: 'test-password-nfc-secret-minimum-32ch',
-    // Der Login-Limiter zählt Fehlversuche; die Suite prüft mehrere davon bewusst.
-    RATE_LIMIT_MAX_ATTEMPTS: '100',
-  },
-});
-const db = await import('../server/db.js');
-
-async function login(username, password) {
-  const res = await fetch(`${BASE}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-  const cookie = cookieHeader(res.headers.get('set-cookie'));
-  if (res.status !== 200) return { status: res.status, cookie: null, csrfToken: null };
-  const meRes = await fetch(`${BASE}/api/v1/auth/me`, { headers: { Cookie: cookie } });
-  const me = await meRes.json();
-  return { status: res.status, cookie, csrfToken: me.csrfToken };
-}
-
-function passwordHashOf(username) {
-  return db.get().prepare('SELECT password_hash FROM users WHERE username = ?').get(username).password_hash;
-}
-
-// Admin mit Umlaut-Passwort anlegen (Setup schickt die NFC-Form, wie Safari).
-const setupRes = await fetch(`${BASE}/api/v1/auth/setup`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: NFC }),
-});
-assert.equal(setupRes.status, 201);
 
 test('POST /auth/login: NFD-Eingabe (Firefox) passt auf ein NFC-gesetztes Passwort', async () => {
   const nfd = await login('admin', NFD);

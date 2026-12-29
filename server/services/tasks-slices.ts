@@ -178,7 +178,7 @@ export function tasksOverviewSlice(
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
       ORDER BY
-        CASE WHEN __due_sort < @now THEN 0 ELSE 1 END ASC,
+        CASE WHEN t.is_routine = 0 AND __due_sort < @now THEN 0 ELSE 1 END ASC,
         __due_sort IS NULL ASC,
         __due_sort ASC,
         CASE t.priority
@@ -207,6 +207,8 @@ export function tasksOverviewSlice(
       SELECT COUNT(*) AS n FROM tasks t
       WHERE t.status != 'done' AND t.archived_at IS NULL
         AND t.due_date < @today
+        -- A routine is not overdue: it moves on or waits for its turn (#1713).
+        AND t.is_routine = 0
         AND ${taskScopeWhere('t', { bind: '@today' })}
         AND ${taskVisibleSql}${taskCategoryAnd}
     `).get({ today, me: userId, ...taskCategoryBinds }) as { n: number }).n, TASKS_BLOCK_FAILED.overdueTaskCount);
@@ -359,4 +361,23 @@ export function tasksSearchSlice(db: Database, actor: SearchActor, query: IndexS
              t.id ASC
     LIMIT @limit
   `).all({ match, userId, limit }) as SearchRow[]).map((row) => withExcerpt(row, q, [row._body]));
+}
+
+/**
+ * The open tasks due on `today` that are this member's or nobody's, for their daily
+ * summary (#3798). The rows of the overview's "due today", without the overdue ones and
+ * without what somebody else is assigned to; the same row rule decides what they may see.
+ */
+export function tasksDueTodayFor(db: Database, actor: RowReader, today: string): { id: number; title: string }[] {
+  return db.prepare(`
+    SELECT t.id, t.title
+    FROM tasks t
+    WHERE t.status != 'done' AND t.archived_at IS NULL
+      AND t.due_date = @today
+      AND ${taskScopeWhere('t', { bind: '@today' })}
+      AND ${taskVisibleWhere(actor, 't')}
+      AND (EXISTS (SELECT 1 FROM task_assignments mine WHERE mine.task_id = t.id AND mine.user_id = @me)
+        OR NOT EXISTS (SELECT 1 FROM task_assignments anyone WHERE anyone.task_id = t.id))
+    ORDER BY t.due_time IS NULL, t.due_time, t.id
+  `).all({ today, me: actor.userId }) as { id: number; title: string }[];
 }

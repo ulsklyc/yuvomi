@@ -7,8 +7,11 @@ import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
 import { num, collectErrors } from '../../api/formats.ts';
+import { budgetPeriod, budgetPeriodDays, budgetMonthOf } from '../../../public/shared/budget-period.ts';
+import { householdAmounts } from '../../services/budget-household-amount.ts';
+import { budgetMonthStart } from '../../services/budget-month-start.js';
 import {
-  bookedOnly, cents, thisMonthLocalKey, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
+  bookedOnly, cents, budgetToday, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
 } from './helpers.js';
 
 const router = express.Router();
@@ -66,7 +69,7 @@ function planContext(context) {
  * kuenftiger Aufrufer, der die Argumente vergisst, fremde private Ausgaben
  * wieder ueber ihre Kategorie-Summe verraet - und zwar gruen, ohne Fehler.
  *
- * @param {object} database
+ * @param {any} database
  * @param {string} month  YYYY-MM
  * @param {{ filter: {clause: string, params: any[]}, categoryExpr: {expr: string, params: any[]} }
  *        | { householdWide: true }} context
@@ -74,9 +77,9 @@ function planContext(context) {
  */
 export function computePlanProgress(database, month, context) {
   const { f, c } = planContext(context);
-  const from = `${month}-01`;
-  const to   = `${month}-31`;
-  const isCurrentMonth = month === thisMonthLocalKey();
+  const startDay = budgetMonthStart(database);
+  const { from, to } = budgetPeriod(month, startDay);
+  const isCurrentMonth = month === budgetMonthOf(budgetToday(database, startDay), startDay);
 
   const planRows = database.prepare('SELECT category, amount FROM budget_plans').all();
   const planMap  = new Map(planRows.map((r) => [r.category, cents(r.amount)]));
@@ -86,9 +89,11 @@ export function computePlanProgress(database, month, context) {
   // in SQLite die ECHTE Spalte, und der maskierte Betrag landete wieder unter
   // seiner echten Kategorie. Der Bind des Ausdrucks steht in der SELECT-Liste,
   // also VOR den WHERE-Binds.
+  const household = householdAmounts(database); // in the household currency (#3785)
+  const amount = household.expr();
   const spentRows = database.prepare(`
-    SELECT ${c.expr} AS category, SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS spent
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL GROUP BY 1
+    SELECT ${c.expr} AS category, SUM(CASE WHEN ${amount} < 0 THEN -${amount} ELSE 0 END) AS spent
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL GROUP BY 1
   `).all(...c.params, from, to, ...f.params);
   const spentMap = new Map(spentRows.map((r) => [r.category, cents(r.spent || 0)]));
 
@@ -112,9 +117,9 @@ export function computePlanProgress(database, month, context) {
   const totalActual  = cents(plans.reduce((s, p) => s + p.actual, 0));
 
   const totals = database.prepare(`
-    SELECT SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS income,
-           SUM(amount) AS balance
-    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL
+    SELECT SUM(CASE WHEN ${amount} > 0 THEN ${amount} ELSE 0 END) AS income,
+           SUM(${amount}) AS balance
+    FROM budget_entries WHERE date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND +transfer_entry_id IS NULL
   `).get(from, to, ...f.params);
   const income  = cents(totals.income || 0);
   const balance = cents(totals.balance || 0); // Netto-Ersparnis des Monats
@@ -129,7 +134,12 @@ export function computePlanProgress(database, month, context) {
     income,
   } : null;
 
-  return { month, isCurrentMonth, plans, savings, totalPlanned, totalActual };
+  const conversion = household.conversion(
+    `date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL`, [from, to, ...f.params]);
+  return {
+    month, period: budgetPeriodDays(month, startDay), isCurrentMonth, plans, savings, totalPlanned, totalActual,
+    ...(conversion ? { conversion } : {}),
+  };
 }
 
 /**
@@ -140,7 +150,8 @@ export function computePlanProgress(database, month, context) {
 router.get('/plans', validateRequest(), (req, res) => {
   // `month` is `YYYY-MM` with a month 01-12 or absent: the schema refuses
   // anything else (#2810), the fallback is only the default.
-  const month = req.query.month || thisMonthLocalKey();
+  const startDay = budgetMonthStart(db.get());
+  const month = req.query.month || budgetMonthOf(budgetToday(db.get(), startDay), startDay);
   // Sichtbarkeit/Scope wie Summary und Statistik (#476/#505/#659).
   res.json({
     data: computePlanProgress(db.get(), month, {

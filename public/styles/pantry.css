@@ -24,7 +24,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.pantry-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Vorrat PR 2c, wie Mahlzeiten PR 2). */
 .has-kitchen-tabs .pantry-page {
@@ -67,11 +67,9 @@
 }
 
 /* Die Sammelaktions-Leiste („Alles auf die Einkaufsliste", sobald der
- * Fast-leer-Filter aktiv ist) braucht in dieser Seite keinen Träger mehr: sie
- * ist seit Etappe 5 die Pille der unteren Shell-Zone (.list-bulkbar in
- * layout.css, gesetzt über utils/bulk-pill.ts). Hier stand zuletzt ein
- * `.pantry-bulkbar-slot`, der ihr die Content-Spalte gab - der letzte Rest
- * eines Wohnorts im Inhalt. */
+ * Fast-leer-Filter aktiv ist) braucht in dieser Seite keinen Träger: sie ist die
+ * Pille der unteren Shell-Zone (.list-bulkbar, gesetzt über
+ * utils/bulk-pill.ts). */
 
 /* Scroller, Lesemaß, FAB-Auslauf, Gruppen-Abstand: .list-scroller
  * (styles/list-row.css), im Markup neben .pantry-list.
@@ -96,14 +94,11 @@
   flex-direction: column;
 }
 
-/* KEINE reservierte FAB-Gasse mehr. Sie stand hier und in shopping.css als
- * `padding-inline-end: var(--fab-lane)` und war kollisionsfrei um den Preis von
- * 76px in JEDER Zeile - bei 320px 24% der Viewportbreite. Den Freiraum trägt
- * stattdessen `--fab-safe-zone` (Marge an .app-content, layout.css): kein Platz
- * in der Zeile, sondern ein kürzerer Scrollport. */
-
-/* `.pantry-empty-hint` ist entfallen (Block 2): ohne Fundstelle im Markup -
- * der Vorrat rendert seine Leerzustände über mountEmptyState. */
+/* KEINE reservierte FAB-Gasse: ein `padding-inline-end` in der Zeile kostet 76px
+ * in JEDER Zeile, bei 320px 24% der Viewportbreite. Den Freiraum trägt
+ * `--fab-safe-zone` als Nachlauf am Ende des Scrollports (Polster an
+ * .page-scrollport, layout/mobile-frame.css): kein Platz in der Zeile, und der
+ * Scrollport bleibt fensterhoch. */
 
 /* Der Kopf endet an der Kuechen-Leiste, nicht am Lesemass (Re-Critique
  * 2026-09-27, D3): die Primaeraktion steht in allen vier Kuechen-Tabs an
@@ -121,6 +116,11 @@
  * .list-group__count und der Träger .row-carrier (bis Runde 5 .list-rows).
  * Der Vorrat war hier der Ausreißer -
  * 14px/text-transform:none gegen 12px/uppercase in den beiden Geschwistertabs. */
+
+/* Der Satz ueber den Treffern, wenn nichts genau passt (#3842). */
+.pantry-similar {
+  margin-block-end: var(--space-3);
+}
 
 /* Lange Listen rechnen nur, was in Sicht ist (Critique R21 S8; dieselbe Regel
  * wie die Agenda in calendar.css): ab dem zweiten Lagerort ueberspringt der
@@ -217,6 +217,11 @@
   color: var(--color-text-secondary);
 }
 
+/* The purchase date is a fact about stock on the shelf (#2883). */
+.pantry-row--out .pantry-row__bought {
+  display: none;
+}
+
 .pantry-badge--danger  { color: var(--color-danger); }
 .pantry-badge--warning { color: var(--color-warning); }
 
@@ -264,7 +269,7 @@
   color: var(--module-accent);
 }
 
-/* `.row-action:hover` (layout.css, `legacy`) verliert gegen den Akzent oben,
+/* `.row-action:hover` (layout.css, `components`) verliert gegen den Akzent oben,
  * seit dieses Blatt in `@layer pages` liegt. */
 .pantry-row__cart:hover {
   color: var(--color-text-primary);
@@ -440,9 +445,9 @@
 
 /* The cart of a product row (#1448, step 3) stands beside the toggle, not
  * inside it. Without a cart (the product is neither low nor out) the empty
- * actions zone takes no room, unless it carries the more button of a product
- * without batches: without a minimum that row has no cart (#2118) but must
- * keep its delete. */
+ * actions zone takes no room, unless it carries the more button: a product
+ * row someone may write keeps its menu (edit, merge, delete; #1448, step 5),
+ * also one without batches and without a minimum, which has no cart (#2118). */
 .pantry-product__actions:not(:has(.pantry-row__cart, .row-action--more)) {
   display: none;
 }
@@ -520,8 +525,8 @@
  * Formular
  * -------------------------------------------------------- */
 
-/* Zwei Felder nebeneinander (Menge/Einheit, Ort/Kategorie): `.form-pair` in
- * layout.css (R17, E6) - die Regel stand hier und galt im Einkauf nie. */
+/* Zwei Felder nebeneinander (Menge/Einheit, Ort/Kategorie): `.form-pair`
+ * (layout/modal.css; R17, E6). */
 
 /* Löschen links, Abbrechen/Speichern rechts: die destruktive Aktion teilt sich
  * keine Kante mit der Primäraktion. */
@@ -534,6 +539,14 @@
  * the whole width like a field. */
 .pantry-form__take {
   align-self: flex-start;
+}
+
+/* "New storage location / category" (#3014) under its select, as wide as its
+ * word and never wider than its half of the pair: a long word wraps. */
+.pantry-form__new {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {

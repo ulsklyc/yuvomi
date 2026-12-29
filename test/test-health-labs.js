@@ -11,6 +11,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withHealth } from './health-harness.js';
 import { sheet, PHONE, DESKTOP } from './css-cascade.js';
+import { litDocument, nodesMarkup } from './lit-markup.js';
+
+const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
+const { reloadLabs } = await import('../public/pages/health/views/labs.ts');
+const { labs } = await import('../public/pages/health/views/labs-model.ts');
 
 const {
   deriveFlag,
@@ -18,6 +23,7 @@ const {
   analyteNames,
   analyteTrend,
   defaultTrendAnalyte,
+  referencePosition,
   LAB_FLAGS,
 } = await import('../public/utils/health-labs.ts');
 
@@ -233,6 +239,36 @@ test('Laborwerte mobil: Zeilen statt seitlich scrollender Tabelle, auffaellige z
   });
 });
 
+// #1798: where a value stands to its reference was only readable by comparing numbers.
+test('referencePosition: the range takes the same place in every row, the point follows the value', () => {
+  assert.deepEqual(referencePosition(5, 0, 10), { from: 0.25, to: 0.75, point: 0.5 });
+  assert.equal(referencePosition(150, 15, 150)?.point, 0.75, 'on the upper limit');
+  assert.ok((referencePosition(22, 30, 100)?.point ?? 1) < 0.25, 'below the range');
+  assert.equal(referencePosition(9999, 0, 10)?.point, 0.96, 'far outside it stays inside the bar');
+  assert.equal(referencePosition(-9999, 0, 10)?.point, 0.04);
+});
+
+test('referencePosition: one limit draws an open range, none draws nothing', () => {
+  assert.deepEqual(referencePosition(4, null, 8), { from: 0, to: 0.75, point: 0.375 });
+  assert.deepEqual(referencePosition(60, 30, null), { from: 0.25, to: 1, point: 0.5 });
+  for (const [value, low, high] of [[4.2, null, null], [null, 1, 2], [4, 5, 5], [4, 6, 5], [4, null, 0], [4, 0, null]]) {
+    assert.equal(referencePosition(value, low, high), null, JSON.stringify([value, low, high]));
+  }
+});
+
+test('lab results: each row with a reference shows the value on its range, in both layouts (#1798)', async () => {
+  await withHealth(labsSeite, ({ container }) => {
+    const rows = /** @type {any[]} */ ([...container.querySelectorAll('.health-lab-table tbody tr')]);
+    assert.deepEqual(rows.map((row) => row.querySelectorAll('.health-lab-range').length), [1, 1, 0, 1], 'none for the value without a reference');
+    assert.equal(container.querySelectorAll('.health-lab-rows__row > .health-lab-range').length, 3, 'and the same on a phone');
+    const vitD = rows[1].querySelector('.health-lab-range');
+    assert.equal(vitD.getAttribute('aria-hidden'), 'true', 'the text next to it says the same');
+    assert.ok(vitD.classList.contains('health-lab-range--out'));
+    assert.ok(parseFloat(vitD.querySelector('.health-lab-range__point').getAttribute('cx')) < 25, 'below the band');
+    assert.ok(!rows[0].querySelector('.health-lab-range').classList.contains('health-lab-range--out'));
+  });
+});
+
 // Re-Critique 2026-10-17 (Persona Sam): wer per Tastatur einen anderen Befund
 // waehlte, verlor den Fokus an BODY - der Neuaufbau tauschte die Liste aus.
 // Gemessen im Browser (Playwright, 1440 und 390): vorher BODY, nachher die
@@ -277,4 +313,93 @@ test('defaultTrendAnalyte: der auffaellige Wert des neuesten Befunds fuehrt, nic
   const calm = reports.map((r) => ({ ...r, results: r.results.map((x) => ({ ...x, flag: 'normal' })) }));
   assert.equal(defaultTrendAnalyte(calm), 'Ferritin');
   assert.equal(defaultTrendAnalyte([]), null);
+});
+
+// #3698: ein gespeicherter Laborwert verschwand mit einem Klick, ohne Frage
+// und ohne Ruecknahme. Wie bei den anderen Einzelzeilen des Moduls geht die
+// Zeile sofort aus dem Bild, der Server erst nach der Undo-Frist.
+test('#3698: deleting a saved lab value offers undo and waits to delete on the server', async () => {
+  const hb = { id: 4, analyte: 'Hb', value_num: 14, unit: 'g/dL', ref_low: 13, ref_high: 17, flag: 'normal' };
+  const crp = { id: 5, analyte: 'CRP', value_num: 3, unit: 'mg/L', ref_low: null, ref_high: 5, flag: 'normal' };
+  const report = { id: 2, report_date: '2026-01-01', results: [hb, crp] };
+  healthHelpers.setViewStateForTest('labs', { reports: [report], selectedReportId: 2, trendAnalyte: 'Hb' });
+
+  /** @type {string[]} */
+  const calls = [];
+  const g = /** @type {any} */ (globalThis);
+  const keep = { api: g.__apiStub, undo: g.__undoStub, window: g.window };
+  /** @type {{ commit: (ctx?: { keepalive?: boolean }) => unknown, restore: (err?: unknown) => void } | null} */
+  let undo = null;
+  g.__apiStub = {
+    get: async () => ({ data: [{ id: 2, report_date: '2026-01-01', results: [hb, crp] }] }),
+    delete: async (/** @type {string} */ path) => { calls.push(path); return { data: {} }; },
+  };
+  g.__undoStub = (/** @type {typeof undo} */ opts) => { undo = opts; };
+  g.window = g.window ?? {};
+
+  let markup = '';
+  /** @type {{ click: () => void, disabled: boolean, dataset: { resultDel: string }, addEventListener: (type: string, fn: () => void) => void }[]} */
+  let deleteButtons = [];
+  const host = {
+    ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      markup = nodesMarkup(nodes);
+      deleteButtons = [...markup.matchAll(/data-result-del="(\d+)"/g)].map((m) => {
+        const btn = {
+          disabled: false,
+          dataset: { resultDel: m[1] },
+          /** @type {() => void} */
+          click: () => {},
+          addEventListener(/** @type {string} */ type, /** @type {() => void} */ fn) { if (type === 'click') btn.click = fn; },
+        };
+        return btn;
+      });
+    },
+    querySelector: () => null,
+    querySelectorAll(/** @type {string} */ sel) { return sel === '[data-result-del]' ? deleteButtons : []; },
+  };
+  const panel = /** @type {any} */ ({
+    querySelector: (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null),
+  });
+
+  try {
+    healthHelpers.renderResultEditor(panel, /** @type {any} */ (report));
+    assert.equal(deleteButtons.length, 2, 'both saved values have a delete button');
+    deleteButtons[0].click();
+    assert.deepEqual(calls, [], 'the server delete waits for the undo window');
+    assert.ok(undo, 'an undo is offered');
+    assert.deepEqual(report.results.map((r) => r.id), [5], 'the value leaves the open form at once');
+    assert.doesNotMatch(markup, /data-result-del="4"/);
+
+    // A reload during the window must not bring the value back from the server.
+    await reloadLabs();
+    assert.deepEqual((labs.reports[0].results || []).map((r) => r.id), [5], 'a reload keeps the pending value hidden');
+
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual((labs.reports[0].results || []).map((r) => r.id), [4, 5], 'undo puts the value back');
+
+    undo = null;
+    healthHelpers.renderResultEditor(panel, labs.reports[0]);
+    deleteButtons[0].click();
+    assert.ok(undo, 'deleting again offers undo');
+    // The form can already be closed: undo still restores the value in the report.
+    panel.querySelector = () => null;
+    /** @type {any} */ (undo).restore();
+    assert.deepEqual((labs.reports[0].results || []).map((r) => r.id), [4, 5], 'undo works after the form is closed');
+
+    undo = null;
+    panel.querySelector = (/** @type {string} */ sel) => (sel === '#lab-results-editor' ? host : null);
+    healthHelpers.renderResultEditor(panel, labs.reports[0]);
+    deleteButtons[0].click();
+    assert.ok(undo, 'the third delete offers undo');
+    await /** @type {any} */ (undo).commit({ keepalive: false });
+    assert.deepEqual(calls, ['/health/results/4'], 'the row is deleted only after the undo window');
+  } finally {
+    healthHelpers.setViewStateForTest('labs', { reports: [], selectedReportId: null, trendAnalyte: null });
+    for (const [k, v] of [['__apiStub', keep.api], ['__undoStub', keep.undo], ['window', keep.window]]) {
+      if (v === undefined) delete g[k]; else g[k] = v;
+    }
+  }
 });

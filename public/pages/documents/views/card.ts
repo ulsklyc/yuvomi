@@ -50,27 +50,13 @@ function renderMeta(doc: FamilyDocument, { showSize = true, stats = nothing }: {
   `;
 }
 
-// Kompaktes Vorschaubild (Issue #533): nur DMS-Dokumente mit vorhandenem Konto,
-// deren Provider Thumbnails liefert. Papra hat keinen Thumb-Endpoint -> gar nicht
-// erst anfragen, damit keine ins Leere laufenden 415-Requests entstehen.
-function docSupportsThumbnail(doc: FamilyDocument): boolean {
-  return documentStorageBackend(doc) === 'dms'
-    && Boolean(doc.dms_account_id)
-    && doc.dms_provider === 'paperless';
-}
-
-// Icon-Slot einer Karte: Kategorie-Glyph, plus (bei Thumbnail-Support) ein Bild,
-// das nach erfolgreichem Laden das Glyph ersetzt. Schlägt das Laden fehl, bleibt
-// das Glyph stehen (Fallback auf die bisherige Darstellung). Lokale Bilder und
-// PDFs bringen ihr Bild erst mit wireLocalThumbs() - hier steht nur die Glyphe,
-// die es verdecken kann.
+// Icon-Slot einer Karte: das Kategorie-Glyph. Hat das Dokument eine Vorschau
+// (documentThumbKind: Bilder und PDFs lokal oder in Drive, alles aus Paperless),
+// bringt wireLocalThumbs() das Bild, das es verdeckt; scheitert es, bleibt das
+// Glyph stehen.
 function renderDocIconSlot(doc: FamilyDocument): Markup {
   const icon = html`<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
-  const dms = docSupportsThumbnail(doc);
-  if (!dms && !documentThumbKind(doc)) return icon;
-  const glyph = html`<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
-  if (!dms) return glyph;
-  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" hidden>`;
+  return documentThumbKind(doc) ? html`<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>` : icon;
 }
 
 /* Der Rahmen eines Vorschaubilds, in Zeile (42px-Kachel) und Karte (grosse
@@ -90,7 +76,8 @@ function renderRowGlyph(doc: FamilyDocument): Markup {
 }
 
 /* HANDSCHRIFT DES MODULS (Critique 2026-09-25, Entscheidung 2): ein lokales
- * Bild zeigt sich selbst, ein lokales PDF seine erste Seite. Geladen wird erst,
+ * Bild zeigt sich selbst, ein lokales PDF seine erste Seite, eines in Drive das
+ * Vorschaubild von Drive (#2061), eines aus Paperless das von dort (#4091). Geladen wird erst,
  * wenn der Rahmen in die Naehe des Blicks kommt; was diese Seite schon einmal
  * gerendert hat, steht beim naechsten Neuzeichnen (Filter, Suche, Ansicht)
  * sofort wieder da. Speicher, Warteschlange und Grenzen: utils/document-thumbs.ts. */
@@ -159,18 +146,16 @@ export function fileTypeLabel(filename: string | null | undefined): string {
   return ext ? ext.toUpperCase() : '';
 }
 
-// Zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
+// Trefferliste beim Verlinken: zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
 // Cache-Fall ab, in dem das Bild schon vor dem Listener-Bind fertig geladen ist.
+// Bis es geladen ist, traegt das Bild `data-thumb-pending`, nie `hidden`: ein
+// lazy-Bild ohne Flaeche kommt nie in Bildnaehe, und Chromium laedt es nie (#4089).
 export function wireThumbnails(root: ParentNode): void {
   root.querySelectorAll<HTMLImageElement>('img[data-thumb]').forEach((img) => {
     const reveal = () => {
       if (!img.naturalWidth) { img.remove(); return; }
-      img.hidden = false;
+      img.removeAttribute('data-thumb-pending');
       img.parentElement?.querySelector('[data-thumb-icon]')?.setAttribute('hidden', '');
-      // Erst wenn ein Thumbnail steht, signalisiert der Icon-Slot per Cursor/Hover,
-      // dass er (wie die ganze Karte) den Viewer öffnet. data-thumb-clickable grenzt
-      // die Karten-Thumbnails vom rein identifizierenden Picker-Thumbnail ab.
-      if (img.dataset.thumb === 'clickable') img.parentElement?.classList.add('document-thumb--ready');
     };
     if (img.complete) { reveal(); return; }
     img.addEventListener('load', reveal, { once: true });

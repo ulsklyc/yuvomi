@@ -458,7 +458,7 @@ test('calendar occurrence endpoints expose route-specific requests and occurrenc
 
   const sharedFields = [
     'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-    'location', 'color', 'icon', 'assigned_to', 'visibility', 'countdown',
+    'location', 'color', 'icon', 'assigned_to', 'visibility', 'countdown', 'is_marker',
     'attachment_name', 'attachment_data', 'remove_attachment',
     'document_folder_name', 'document_name', 'document_description',
     'reminder_offsets',
@@ -474,6 +474,7 @@ test('calendar occurrence endpoints expose route-specific requests and occurrenc
     'target_outlook_account_id',
     'target_outlook_calendar_id',
     'recurrence_rule',
+    'local_calendar_id',
     'confirmed_orphan_count',
   ]);
   assert.equal(onlyMutation.properties.recurrence_rule, undefined);

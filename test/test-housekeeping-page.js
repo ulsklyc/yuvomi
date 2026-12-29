@@ -20,7 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withHousekeeping, visitRow } from './housekeeping-harness.js';
+import { withHousekeeping, visitRow, workerRow } from './housekeeping-harness.js';
 import { markupOf } from './lit-markup.js';
 import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
@@ -204,6 +204,7 @@ test('der Knopf an der Person: Einchecken fuehrt, nach dem Besuch "Erneut einche
   await withHousekeeping({ workers }, ({ container }) => {
     const knopf = (/** @type {number} */ id) => {
       const btn = one(container, `[data-worker-check="${id}"]`);
+      assert.equal(btn.hasAttribute('disabled'), false, 'der Knopf ist der einzige Weg hinein UND hinaus (#1133)');
       return [btn.classList.contains('btn--primary') ? 'primary' : 'secondary', btn.textContent.trim()];
     };
     assert.deepEqual(knopf(1), ['primary', 'housekeeping.checkIn'], 'noch nicht da: Einchecken fuehrt');
@@ -235,6 +236,29 @@ test('ein Besuch geht mit Rueckgaengig statt Rueckfrage und nennt seinen Tag', a
     assert.equal(undos.length, 1, 'Loeschen mit Rueckweg');
     assert.match(undos[0].message, /^housekeeping\.visitDeletedNamed\{"date":"[^"]+"\}$/, 'der Satz nennt den Tag');
     assert.ok(!page.asked.some((a) => a.startsWith('DELETE')), 'am Server geschieht bis zum Ende der Frist nichts');
+  });
+});
+
+test('Bezahlen fragt auf jedem Weg vorher, und ein Nein bucht nichts (#1136)', async () => {
+  /** @type {any[][]} */
+  const questions = [];
+  let answer = false;
+  const globals = { __confirmOverModal: (/** @type {any[]} */ ...q) => { questions.push(q); return answer; } };
+  await withHousekeeping({ tab: 'reports', globals }, async (page) => {
+    const paid = () => page.asked.filter((a) => a.endsWith('/pay')).length;
+    await page.tap('[data-pay-visit="31"]');
+    await page.tap('[data-open-visit="31"]');
+    const { panel } = page.openDialog();
+    one(panel, '#visit-report-pay').click();
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.equal(questions.length, 2, 'die Zeile und der Bericht fragen beide');
+    assert.equal(paid(), 0, 'zweimal Nein');
+    await page.hk.payVisit(visitRow({ payment_task_id: 8 }), async () => {});
+    await page.hk.payVisit(visitRow({ payment_task_id: null }), async () => {});
+    assert.deepEqual(questions.slice(2).map((q) => q[1]?.detail), ['housekeeping.markPaidConfirmDetailTask', 'housekeeping.markPaidConfirmDetail'], 'die Frage nennt die Zahlungsaufgabe, wenn es eine gibt');
+    answer = true;
+    await page.hk.payVisit(visitRow({}), async () => {});
+    assert.equal(paid(), 1);
   });
 });
 
@@ -371,6 +395,20 @@ test('der Zeitraum der Berichte bringt sein Layout mit: Zeile mit Seitenpolster,
   });
 });
 
+// Die eine Regel aus utils/period-stepper.ts, an der Seite (#1200): der Reset ruht im laufenden Monat.
+test('der Monatskopf der Berichte: der Reset ruht im laufenden Monat und erscheint daneben', async () => {
+  // Der Bericht nennt den Monat, nach dem gefragt wurde - wie die Route.
+  const visits = (/** @type {string} */ path) => ({ data: { month: new URLSearchParams(path.split('?')[1]).get('month'), visits: [], totals: { pending: 0, paid: 0 } } });
+  await withHousekeeping({ tab: 'reports', answers: { '/housekeeping/visits': visits } }, async (page) => {
+    const reset = () => { const el = one(page.container, '#housekeeping-report-current'); return [el.classList.contains('is-current'), /** @type {any} */ (el).inert ?? el.hasAttribute('inert')]; };
+    assert.deepEqual(reset(), [true, true]);
+    await page.tap('#housekeeping-report-prev');
+    assert.deepEqual(reset(), [false, false], 'einen Monat zurueck fuehrt er heim');
+    await page.tap('#housekeeping-report-current');
+    assert.deepEqual(reset(), [true, true]);
+  });
+});
+
 // R24 (E2): die Kurzzeile "in jeder Breite" ist EIN Baustein mit der mobilen
 // Zeile; panel.css zeigt sie ausserhalb jeder Breitenabfrage.
 test('die Kurzzeile der Berichte steht in jeder Breite', async () => {
@@ -379,5 +417,253 @@ test('die Kurzzeile der Berichte steht in jeder Breite', async () => {
     for (const env of [PHONE, DESKTOP, at(DESKTOP, { width: 1440 })]) {
       assert.equal(sheet('panel.css').value(glance, 'display', { env }), 'block', `bei ${env.viewport}px sichtbar`);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Die Saetze: Bestand, Raster, Tarif-Typ
+// ---------------------------------------------------------------------------
+
+/** Was am Feld gemeldet wurde und was hinausging. */
+function mitMeldungen() {
+  /** @type {string[]} */
+  const fields = [];
+  /** @type {any[]} */
+  const bodies = [];
+  return {
+    fields, bodies,
+    options: {
+      write: (/** @type {string} */ _m, /** @type {string} */ _p, /** @type {unknown} */ body) => { bodies.push(body); return { data: {} }; },
+      globals: { __reportFieldError: (/** @type {any} */ el) => { fields.push(String(el?.getAttribute?.('name'))); } },
+    },
+  };
+}
+
+// R21 S9b: "Bearbeiten zeigt 200 statt 200,00".
+test('Saetze der Haushaltshilfe: der Bestand steht in den Stellen der Waehrung, neben dem Raster bleibt er speicherbar, neu getippt nicht', async () => {
+  const value = (/** @type {any} */ panel, /** @type {string} */ name) => panel.querySelector(`[name="${name}"]`)?.value;
+  await withHousekeeping({ tab: 'staff', workers: [workerRow({ daily_rate: 200, hourly_rate: 20 })] }, async (page) => {
+    await page.tap('[data-edit-worker]');
+    const { panel } = page.openDialog();
+    assert.deepEqual([value(panel, 'daily_rate'), value(panel, 'hourly_rate')], ['200,00', '20,00']);
+  });
+  await withHousekeeping({ tab: 'reports', visits: [visitRow({ daily_rate: 200, extras: 5 })] }, async (page) => {
+    await page.tap('[data-edit-visit="31"]');
+    const { panel } = page.openDialog();
+    assert.deepEqual([value(panel, 'daily_rate'), value(panel, 'extras')], ['200,00', '5,00']);
+  });
+
+  /** Reiter, Zeile, Formular, Feld, Bestand. @type {Array<[string, string, string, string, Record<string, unknown>, Record<string, string>]>} */
+  const faelle = [
+    ['staff', '[data-edit-worker]', '#housekeeping-worker-form', 'daily_rate', { workers: [workerRow({ daily_rate: 12.345, hourly_rate: 0 })] }, { rate_type: 'daily' }],
+    ['staff', '[data-edit-worker]', '#housekeeping-worker-form', 'hourly_rate', { workers: [workerRow({ rate_type: 'hourly', daily_rate: 0, hourly_rate: 12.345 })] }, { rate_type: 'hourly' }],
+    ['reports', '[data-edit-visit="31"]', '#housekeeping-visit-form', 'daily_rate', { visits: [visitRow({ daily_rate: 12.345 })] }, { date: '2026-09-02' }],
+    ['reports', '[data-edit-visit="31"]', '#housekeeping-visit-form', 'extras', { visits: [visitRow({ extras: 12.345 })] }, { date: '2026-09-02' }],
+  ];
+  for (const [tab, row, form, field, data, rest] of faelle) {
+    for (const [typed, ok] of /** @type {const} */ ([[null, true], ['7,891', false], ['1.200', false]])) {
+      const m = mitMeldungen();
+      await withHousekeeping({ tab: /** @type {any} */ (tab), ...data, ...m.options }, async (page) => {
+        await page.tap(row);
+        page.openDialog();
+        await page.submit(form, { ...rest, ...(typed ? { [field]: typed } : {}) });
+        const where = `${form} ${field}, ${typed ?? 'unangetastet'}`;
+        assert.deepEqual(m.fields, ok ? [] : [field], where);
+        assert.equal(m.bodies.length, ok ? 1 : 0, where);
+        if (ok) assert.equal(m.bodies[0][field], 12.345, `${where}: nichts gerundet`);
+      });
+    }
+  }
+});
+
+// Ein per `hidden` verstecktes Feld nimmt weiter an der Pruefung des Browsers teil: ein liegengebliebener
+// Tagessatz blockierte das Speichern, ohne dass etwas zu sehen war.
+test('Tarif-Typ: das Feld des anderen Typs ist gesperrt, nicht nur versteckt - beim Oeffnen und nach dem Umschalten', async () => {
+  for (const rate_type of /** @type {const} */ (['daily', 'hourly'])) {
+    await withHousekeeping({ tab: 'staff', workers: [workerRow({ rate_type, hourly_rate: 20 })] }, async (page) => {
+      // Die Seite stellt die Felder NACH openModal() am Panel im Dokument: es muss dann schon stehen.
+      page.opened.push = (/** @type {any[]} */ ...configs) => { const n = Array.prototype.push.apply(page.opened, configs); page.openDialog(); return n; };
+      await page.tap('[data-edit-worker]');
+      const panel = one(page.doc.body, '.modal-panel');
+      const [daily, hourly, type] = ['daily_rate', 'hourly_rate', 'rate_type'].map((n) => /** @type {any} */ (panel.querySelector(`[name="${n}"]`)));
+      assert.deepEqual([Boolean(daily.disabled), Boolean(hourly.disabled)], [rate_type === 'hourly', rate_type === 'daily'], `${rate_type}: beim Oeffnen`);
+      type.value = rate_type === 'daily' ? 'hourly' : 'daily';
+      type.dispatchEvent(/** @type {any} */ ({ type: 'change', target: type }));
+      assert.deepEqual([Boolean(daily.disabled), Boolean(hourly.disabled)], [rate_type === 'daily', rate_type === 'hourly'], `${rate_type}: nach dem Umschalten`);
+    });
+  }
+});
+
+// #2095, #2111: wer nur Tag und Monat nannte, bekommt nirgends das Platzhalterjahr 2000 zu sehen.
+test('Personal ohne Geburtsjahr: das Profil zeigt kein Jahr, der Editor waehlt "Jahr unbekannt" vor und schickt es mit', async () => {
+  /** @type {any[]} */
+  const sent = [];
+  for (const unknown of [true, false]) {
+    const workers = [workerRow({ birth_date: '2000-03-15', birth_year_unknown: unknown })];
+    // Das Leseblatt bekommt, wer Personal nicht verwalten darf.
+    await withHousekeeping({ access: 'read', tab: 'staff', workers }, async (page) => {
+      await page.tap('[data-open-worker]');
+      const row = page.openDialog().panel.querySelectorAll('.housekeeping-report-details > div').find((el) => el.querySelector('dt')?.textContent === 'housekeeping.workerBirthDate');
+      assert.ok(row, 'die Zeile steht da');
+      assert.equal(/2000/.test(row.textContent), !unknown, `Profil: ${row.textContent}`);
+    });
+    await withHousekeeping({
+      tab: 'staff', workers,
+      write: (_method, _path, body) => { sent.push(body); return { data: {} }; },
+    }, async (page) => {
+      await page.tap('[data-edit-worker]');
+      const { panel } = page.openDialog();
+      assert.equal(/** @type {any} */ (one(panel, '#housekeeping-worker-birth-date-year-unknown')).checked, unknown);
+      await page.submit('#housekeeping-worker-form');
+    });
+  }
+  assert.deepEqual(sent.map((b) => [b.birth_date, b.birth_year_unknown]), [['2000-03-15', true], ['2000-03-15', false]]);
+});
+
+test('#4110: das Datumsfeld der Dialoge laesst dem Kalenderknopf seinen Platz', async () => {
+  await withHousekeeping({ tab: 'reports' }, async (page) => {
+    await page.tap('[data-edit-visit="31"]');
+    const { panel } = page.openDialog();
+    // Der Datumswaehler baut sein Feld erst im Browser: dasselbe Markup an seiner Stelle.
+    one(panel, 'yuvomi-datepicker').insertAdjacentHTML('beforeend', '<div class="ydp"><input class="form-input ydp__input"><button class="ydp__trigger"></button></div>');
+    const field = one(panel, '.housekeeping-field .ydp__input');
+    assert.equal(css.value(field, 'padding-right', { env: PHONE }), '40px');
+  });
+});
+
+test('Besuch: ohne Tag geht nichts raus, und ein zweiter Versuch laedt den Beleg nicht noch einmal hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {unknown[]} */
+  const reported = [];
+  /** @type {string[]} */
+  const loading = [];
+  g.__reportFieldError = (/** @type {unknown} */ _field, /** @type {unknown} */ text) => reported.push(text);
+  g.__btnLoading = () => { loading.push('+'); return () => loading.push('-'); };
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  /** @type {any[]} */
+  const linked = [];
+  try {
+    await withHousekeeping({
+      tab: 'reports',
+      write: (method, path, body) => {
+        if (path === '/documents') return { data: { id: 90 } };
+        if (method === 'PUT') {
+          linked.push(/** @type {any} */ (body).receipt_document_id);
+          if (linked.length === 1) throw Object.assign(new Error('x'), { status: 503, data: {} });
+        }
+        return { data: {} };
+      },
+    }, async (page) => {
+      const { setPermissions } = await import('../public/permissions.ts');
+      setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+      await page.tap('[data-edit-visit="31"]');
+      const { panel } = page.openDialog();
+      one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+      const written = () => page.asked.filter((path) => /^(POST|PUT) /.test(path));
+
+      await page.submit('#housekeeping-visit-form', { date: '', daily_rate: '45', extras: '0' });
+      assert.deepEqual(reported, ['common.required']);
+      assert.deepEqual(written(), [], 'auch der Beleg nicht');
+
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(loading, ['+', '-'], 'gesperrt, nach dem Fehler wieder frei');
+      await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+      assert.deepEqual(written(), ['POST /documents', 'PUT /housekeeping/visits/31', 'PUT /housekeeping/visits/31']);
+      assert.deepEqual(linked, [90, 90], 'beide Versuche nennen denselben Beleg');
+    });
+  } finally {
+    delete g.__reportFieldError;
+    delete g.__btnLoading;
+    delete g.FileReader;
+  }
+});
+
+test('Besuch: nur ein Beleg, der gerade geloescht wird, geht beim naechsten Versuch neu hoch', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  g.FileReader = class { readAsDataURL() { Object.assign(this, { result: 'data:,x' }); /** @type {any} */ (this).onload?.({ target: this }); } };
+  try {
+    for (const [status, reason, linked] of /** @type {Array<[number, string, number[]]>} */ ([
+      [429, 'rate_limited', [90, 90]],
+      [409, 'DOCUMENT_DELETE_IN_PROGRESS', [90, 91]],
+    ])) {
+      /** @type {any[]} */
+      const sent = [];
+      let uploads = 0;
+      await withHousekeeping({
+        tab: 'reports',
+        write: (method, path, body) => {
+          if (path === '/documents') { uploads += 1; return { data: { id: 89 + uploads } }; }
+          if (method === 'PUT') {
+            sent.push(/** @type {any} */ (body).receipt_document_id);
+            if (sent.length === 1) throw Object.assign(new Error('x'), { status, data: { reason } });
+          }
+          return { data: {} };
+        },
+      }, async (page) => {
+        const { setPermissions } = await import('../public/permissions.ts');
+        setPermissions({ admin: false, modules: { housekeeping: 'write', documents: 'write' }, widgets: {}, capabilities: {} });
+        await page.tap('[data-edit-visit="31"]');
+        const { panel } = page.openDialog();
+        one(panel, '#housekeeping-receipt-file').files = [{ name: 'beleg.pdf', type: 'application/pdf', size: 10 }];
+        for (let i = 0; i < 2; i += 1) await page.submit('#housekeeping-visit-form', { date: '2026-09-02', daily_rate: '45', extras: '0' });
+        assert.deepEqual(sent, linked, reason);
+        assert.equal(uploads, new Set(linked).size, `${reason}: Uploads`);
+      });
+    }
+  } finally {
+    delete g.FileReader;
+  }
+});
+
+test('Haushaltshilfe anlegen: Speichern sperrt seinen Knopf fuer die Dauer der Anfrage', async () => {
+  /** @type {any} */
+  const g = globalThis;
+  /** @type {string[]} */
+  const loading = [];
+  g.__btnLoading = (/** @type {FakeEl} */ btn) => { loading.push(String(btn.getAttribute('type'))); return () => loading.push('frei'); };
+  try {
+    await withHousekeeping({ tab: 'staff', write: () => { throw Object.assign(new Error('x'), { status: 503, data: {} }); } }, async (page) => {
+      page.hk.openStaffModal(null, one(page.container, '#housekeeping-content'));
+      page.openDialog();
+      await page.submit('#housekeeping-worker-form', { display_name: 'Ana', daily_rate: '40' });
+      assert.ok(page.asked.includes('POST /housekeeping/worker'), 'Reichweite');
+      assert.deepEqual(loading, ['submit', 'frei']);
+    });
+  } finally {
+    delete g.__btnLoading;
+  }
+});
+
+test('ein Neuladen im Ruecknahmefenster holt die geloeschte Arbeit nicht zurueck, Rueckgaengig schon', async () => {
+  const tasks = [1, 2, 3].map((id) => ({ id, name: `Arbeit ${id}`, area: 'Bad', frequency_days: 7, last_completed: '2026-09-01T08:00:00.000Z' }));
+  /** @type {any[]} */
+  const undos = [];
+  await withHousekeeping({ tab: 'tasks', tasks, globals: { __undoStub: (/** @type {any} */ o) => undos.push(o) } }, async (page) => {
+    const shown = () => page.container.querySelectorAll('[data-edit-task]').map((el) => el.getAttribute('data-edit-task')).sort();
+    await page.tap('[data-edit-task="2"]');
+    one(page.openDialog().panel, '[data-delete-task="2"]').click();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    const before = page.asked.length;
+    // Der Server kennt die Arbeit bis zum Ablauf der Frist; Abhaken laedt alles neu.
+    await page.tap('[data-complete-task="1"]');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    assert.ok(page.asked.slice(before).some((a) => a.startsWith('/housekeeping/decay-tasks')), `Reichweite: die Liste wurde neu geladen (${page.asked.slice(before)})`);
+    assert.deepEqual(shown(), ['1', '3'], 'die geloeschte Zeile bleibt weg, solange ihr Toast laeuft');
+    undos[0].restore();
+    assert.deepEqual(shown(), ['1', '2', '3']);
+  });
+});
+
+test('eine gespeicherte Kraft kann mitlesen: das eigene Konto wird danach neu gefragt', async () => {
+  /** @type {string[]} */
+  const log = [];
+  await withHousekeeping({ tab: 'staff', workers: [workerRow()], write: (method, path) => { log.push(`${method} ${path}`); return { data: {} }; } }, async (page) => {
+    /** @type {any} */ (globalThis).__apiStub.me = async () => { log.push('auth.me'); return { user: null }; };
+    await page.tap('[data-edit-worker]');
+    page.openDialog();
+    await page.submit('#housekeeping-worker-form');
+    assert.deepEqual(log, ['POST /housekeeping/worker', 'auth.me'], 'sonst blieben die Sichtbarkeitsfelder bis zum naechsten Laden verborgen');
   });
 });

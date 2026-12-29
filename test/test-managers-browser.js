@@ -62,7 +62,7 @@ after(async () => {
 
 /** Mounts the element `tag` of `module`, `options` go to configure(). @param {string} module @param {string} tag @param {any} [options] */
 async function mount(module, tag, options) {
-  await components.render(module, async (root, _mod, name, toasts, opts) => {
+  await components.render(module, async (root, _mod, name, opts) => {
     const w = /** @type {any} */ (window);
     w.__toasts = [];
     w.__events = [];
@@ -73,7 +73,6 @@ async function mount(module, tag, options) {
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(toasts)).showToast };
     w.__toastWatch ??= new MutationObserver((records) => {
       for (const node of records.flatMap((r) => [...r.addedNodes])) {
         if (!(node instanceof HTMLElement) || !node.classList.contains('toast')) continue;
@@ -89,7 +88,7 @@ async function mount(module, tag, options) {
     }
     root.appendChild(el);
     if (opts) el.configure(opts);
-  }, tag, '/utils/toast-show.js', options);
+  }, tag, options);
 }
 
 /** @param {string} key @param {Record<string, unknown>} [params] @returns {Promise<string>} */

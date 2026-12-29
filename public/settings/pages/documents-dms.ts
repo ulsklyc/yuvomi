@@ -4,7 +4,8 @@ import { t } from '/i18n.js';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import {
   createDisclosure,
   createInlineError,

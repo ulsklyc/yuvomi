@@ -8,6 +8,9 @@ import type { Recipe, RecipesHooks, RecipesModuleState, RecipesPageState } from 
 /** The module lets of recipes.js, as fields: the parts read and write them here. */
 export const recipesMod: RecipesModuleState = {
   _container: null,
+  /** Wer angemeldet ist ("als gegessen erfassen", #1327). */
+  _userId: null,
+  _userName: null,
   /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */
   _stepperSeq: 0,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
@@ -44,6 +47,8 @@ export const state: RecipesPageState = {
   // sichtbar, sobald mindestens ein gespiegeltes Rezept existiert (siehe
   // renderSourceFilter).
   sourceFilter: 'all',
+  // "Kochbar": nur Rezepte, deren Zutaten alle bestaetigt vorraetig sind (#1688).
+  cookableOnly: false,
   // Rezept-IDs, die im Wochenplan der AKTUELLEN Woche stehen (loadPlannedRecipes).
   plannedRecipeIds: new Set(),
   // Gewaehlte Portionen je Rezept (R24, E12): der Stepper ueber den Zutaten.

@@ -19,6 +19,8 @@ interface ThemeShell {
 const slot = shellSlot<ThemeShell>('theme');
 
 export const registerTheme = slot.register;
+/** For shared parts that also run without a router: null there (./slot.ts, peek). */
+export const peekTheme = slot.peek;
 
 export const applyTheme = (value: string): void => slot.get().applyTheme(value);
 export const setThemeColor = (lightColor: string, darkColor?: string): void => slot.get().setThemeColor(lightColor, darkColor);

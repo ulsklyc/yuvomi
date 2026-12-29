@@ -819,7 +819,9 @@ for (const [label, way] of Object.entries(WAYS)) {
     const url = way.setup();
     const id  = way.create(url, 'Alt');
     if (way.table !== 'shopping_items') {
-      db.prepare(`UPDATE ${way.table} SET visibility = 'private', assigned_to = 1, description = 'lokal' WHERE id = ?`).run(id);
+      // Zu iCloud geht nur, was alle sehen (test:icloud-visibility).
+      db.prepare(`UPDATE ${way.table} SET visibility = ?, assigned_to = 1, description = 'lokal' WHERE id = ?`)
+        .run(way.source === 'apple' ? 'all' : 'private', id);
     } else {
       db.prepare("UPDATE shopping_items SET notes = 'lokal', quantity = '3' WHERE id = ?").run(id);
     }

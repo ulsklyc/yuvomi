@@ -73,7 +73,7 @@ export function adoptPageFab() {
  * aria-label zurückzufallen: ein Rückfall wäre genau der lange Satz, den diese
  * Regel abgeschafft hat, und er fiele niemandem auf. So bleibt der schwebende
  * Knopf stehen - sichtbar falsch statt unsichtbar uneinheitlich. Ein Guard in
- * test-frontend-audit hält dazu, dass jeder `.page-fab` das Attribut trägt.
+ * test:control-cascade hält dazu, dass jeder `.page-fab` das Attribut trägt.
  *
  * ZWEI SACHEN DOCKEN NICHT AN, jede aus ihrem eigenen Grund:
  *   - eine .page-fab-group (das Speed-Dial der Übersicht): sie ist ein Menü,

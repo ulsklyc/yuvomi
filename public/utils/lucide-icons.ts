@@ -86,6 +86,15 @@ export function hasIcon(name: string): boolean {
 }
 
 /**
+ * The stored name if it can be drawn, else `fallback`: a row may carry no name,
+ * or one Lucide does not have. Before Lucide is there the name stays.
+ */
+export function iconOrFallback(name: string | null | undefined, fallback: string): string {
+  if (!name) return fallback;
+  return globalThis.window?.lucide?.icons && !hasIcon(name) ? fallback : name;
+}
+
+/**
  * Ein Symbol als fertiges `<svg>`.
  *
  * GIBT `null` STATT ZU WERFEN, wenn der Name unbekannt ist. Ein Symbolname

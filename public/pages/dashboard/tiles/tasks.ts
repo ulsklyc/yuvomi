@@ -2,6 +2,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { PRIORITY_LABELS, formatDueDate } from '../format.ts';
+import { routineDueText } from '/utils/task-fields.ts';
 import { fillRows, listMoreLine, listRowCap, listTotal, tileSpan } from '../tile-grid.ts';
 import { foreign } from '../markup.ts';
 import { TASK_STATUS_IN_PROGRESS, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
@@ -14,6 +15,7 @@ export interface Task {
   priority: 'urgent' | 'high' | 'medium' | 'low' | 'none';
   due_date?: string | null;
   due_time?: string | null;
+  is_routine?: number | boolean | null;
   assigned_users?: AssignedUser[] | null;
 }
 
@@ -33,7 +35,11 @@ export function renderUrgentTasks(allTasks: Task[], openTotal: number | null = n
   }
 
   const items = tasks.map((t: Task, index) => {
-    const due = formatDueDate(t.due_date, t.due_time);
+    // A routine is never overdue (#1713): its own words, no danger tone.
+    const routine = t.is_routine ? routineDueText(t.due_date) : null;
+    const due = routine
+      ? { text: routine.label, overdue: false, soon: routine.days <= 1 }
+      : formatDueDate(t.due_date, t.due_time);
     // Begonnen traegt dasselbe Zeichen wie in der Aufgabenliste (#1251), keine
     // eigene Bauart, und es steht in der Fuehrung der Zeile: dort, wo sonst der
     // Prioritaetspunkt steht (DW-P1-4 - EIN Zeichen je Fuehrung). Das Wort steht

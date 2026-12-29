@@ -47,6 +47,12 @@ export const MAX_GUEST_PHONE = 100;
 /** Laenge der E-Mail-Adresse eines neuen Gastes (nach trim gezaehlt). */
 export const MAX_GUEST_EMAIL = 200;
 
+/** Length of `exchange_snapshot` as JSON text. */
+export const MAX_EXCHANGE_SNAPSHOT = 2000;
+
+/** First dates of a series: not before 2000. Refuses the years, the route reads the date. */
+export const SERIES_START_PATTERN = '^(?![01]\\d{3}-)';
+
 /** Laenge eines Cursorteils (`before_date`, `before_at`) der Listen. */
 export const MAX_CURSOR_TEXT = 64;
 

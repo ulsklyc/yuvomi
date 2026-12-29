@@ -37,6 +37,7 @@ main#component-root
         box-sizing: border-box
         min-width: 44px
         min-height: 44px
+        margin-right: -8px
         margin-left: -8px
         padding-right: 8px
         padding-left: 8px
@@ -626,6 +627,9 @@ main#component-root
         flex-grow: 1
         row-gap: 16px
         column-gap: 16px
+        div.health-stage
+          display: none
+          box-sizing: border-box
         section.health-priority-region
           display: none
           box-sizing: border-box
@@ -3715,6 +3719,23 @@ main#component-root
                               color: rgb(99, 97, 91)
                               font-variant-numeric: tabular-nums
                               white-space: nowrap
+                              svg.health-lab-range.health-lab-range--out
+                                display: block
+                                box-sizing: border-box
+                                min-width: 96px
+                                max-width: 160px
+                                margin-top: 4px
+                                rect.health-lab-range__track
+                                  box-sizing: border-box
+                                  fill: rgb(228, 224, 215)
+                                rect.health-lab-range__band
+                                  box-sizing: border-box
+                                  fill: rgb(30, 123, 53)
+                                circle.health-lab-range__point
+                                  box-sizing: border-box
+                                  fill: rgb(143, 79, 0)
+                                  stroke: rgb(255, 255, 255)
+                                  stroke-width: 2px
                           tr
                             box-sizing: border-box
                             vertical-align: middle
@@ -3807,6 +3828,23 @@ main#component-root
                               color: rgb(99, 97, 91)
                               font-variant-numeric: tabular-nums
                               white-space: nowrap
+                              svg.health-lab-range
+                                display: block
+                                box-sizing: border-box
+                                min-width: 96px
+                                max-width: 160px
+                                margin-top: 4px
+                                rect.health-lab-range__track
+                                  box-sizing: border-box
+                                  fill: rgb(228, 224, 215)
+                                rect.health-lab-range__band
+                                  box-sizing: border-box
+                                  fill: rgb(30, 123, 53)
+                                circle.health-lab-range__point
+                                  box-sizing: border-box
+                                  fill: rgb(29, 27, 23)
+                                  stroke: rgb(255, 255, 255)
+                                  stroke-width: 2px
                           tr
                             box-sizing: border-box
                             vertical-align: middle
@@ -3890,6 +3928,23 @@ main#component-root
                               color: rgb(99, 97, 91)
                               font-variant-numeric: tabular-nums
                               white-space: nowrap
+                              svg.health-lab-range.health-lab-range--out
+                                display: block
+                                box-sizing: border-box
+                                min-width: 96px
+                                max-width: 160px
+                                margin-top: 4px
+                                rect.health-lab-range__track
+                                  box-sizing: border-box
+                                  fill: rgb(228, 224, 215)
+                                rect.health-lab-range__band
+                                  box-sizing: border-box
+                                  fill: rgb(30, 123, 53)
+                                circle.health-lab-range__point
+                                  box-sizing: border-box
+                                  fill: rgb(143, 79, 0)
+                                  stroke: rgb(255, 255, 255)
+                                  stroke-width: 2px
                     ul.health-lab-rows
                       display: none
                       box-sizing: border-box
@@ -3987,6 +4042,24 @@ main#component-root
                               display: block
                               box-sizing: border-box
                               font-style: italic
+                        svg.health-lab-range.health-lab-range--out
+                          display: block
+                          box-sizing: border-box
+                          max-width: 100%
+                          margin-top: 4px
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          rect.health-lab-range__track
+                            box-sizing: border-box
+                            fill: rgb(228, 224, 215)
+                          rect.health-lab-range__band
+                            box-sizing: border-box
+                            fill: rgb(30, 123, 53)
+                          circle.health-lab-range__point
+                            box-sizing: border-box
+                            fill: rgb(143, 79, 0)
+                            stroke: rgb(255, 255, 255)
+                            stroke-width: 2px
                       li.health-lab-rows__row.health-lab-rows__row--high
                         display: grid
                         box-sizing: border-box
@@ -4080,6 +4153,24 @@ main#component-root
                               display: block
                               box-sizing: border-box
                               font-style: italic
+                        svg.health-lab-range.health-lab-range--out
+                          display: block
+                          box-sizing: border-box
+                          max-width: 100%
+                          margin-top: 4px
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          rect.health-lab-range__track
+                            box-sizing: border-box
+                            fill: rgb(228, 224, 215)
+                          rect.health-lab-range__band
+                            box-sizing: border-box
+                            fill: rgb(30, 123, 53)
+                          circle.health-lab-range__point
+                            box-sizing: border-box
+                            fill: rgb(143, 79, 0)
+                            stroke: rgb(255, 255, 255)
+                            stroke-width: 2px
                       li.health-lab-rows__row
                         display: grid
                         box-sizing: border-box
@@ -4172,6 +4263,24 @@ main#component-root
                               display: block
                               box-sizing: border-box
                               font-style: italic
+                        svg.health-lab-range
+                          display: block
+                          box-sizing: border-box
+                          max-width: 100%
+                          margin-top: 4px
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          rect.health-lab-range__track
+                            box-sizing: border-box
+                            fill: rgb(228, 224, 215)
+                          rect.health-lab-range__band
+                            box-sizing: border-box
+                            fill: rgb(30, 123, 53)
+                          circle.health-lab-range__point
+                            box-sizing: border-box
+                            fill: rgb(29, 27, 23)
+                            stroke: rgb(255, 255, 255)
+                            stroke-width: 2px
                     div#health-lab-trend.health-lab-trend
                       display: flex
                       box-sizing: border-box
@@ -4202,32 +4311,23 @@ main#component-root
                           font-size: 14px
                           font-weight: 500
                           line-height: 20.58px
-                      div.empty-state.empty-state--compact
+                      div.card-empty-row
                         display: flex
                         box-sizing: border-box
                         min-width: auto
-                        min-height: auto
-                        padding-top: 16px
-                        padding-right: 12px
-                        padding-bottom: 16px
-                        padding-left: 12px
-                        flex-direction: column
-                        flex-shrink: 0
-                        justify-content: center
+                        min-height: 44px
+                        justify-content: space-between
                         align-items: center
-                        row-gap: 8px
-                        column-gap: 8px
-                        text-align: center
-                        p.empty-state__description
+                        row-gap: 12px
+                        column-gap: 12px
+                        span.card-empty-row__text
+                          display: block
                           box-sizing: border-box
-                          min-width: auto
-                          max-width: 280px
                           min-height: auto
-                          margin-top: 0px
-                          margin-bottom: 0px
+                          flex-grow: 1
                           color: rgb(99, 97, 91)
-                          font-size: 13px
-                          line-height: 19.11px
+                          font-size: 15px
+                          line-height: 22.05px
             section.health-panel
               display: none
               box-sizing: border-box

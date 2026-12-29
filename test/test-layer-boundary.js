@@ -201,10 +201,11 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
 // index.html: the first `@layer a, b;` a browser meets fixes the order for the document.
 // Every app rule stands in a layer. A rule outside any layer beats every layered rule
 // whatever its specificity, so one unwrapped sheet - or one injected <style> - turns the
-// cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
-// `legacy` into their layer page by page, until `legacy` is empty and goes.
+// cascade round for all the others. The sheets of a page stand in `pages`, the shared parts in
+// `components`. `legacy`, where phase 4 kept every sheet on its way there, is gone: a sheet that
+// names it again would create a layer after `extensions`, above the whole app.
 
-const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'components', 'pages', 'utilities', 'extensions'];
 const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
 const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
 
@@ -594,8 +595,8 @@ function evalCssExpr(node, constEnv) {
     return evalCssExpr(constEnv.get(node.name), constEnv);
   }
   if (node.type === 'ConditionalExpression') {
-    const cons = evalCssExpr(node.consequent, constEnv) ?? [''];
-    const alt = evalCssExpr(node.alternate, constEnv) ?? [''];
+    const cons = evalCssExpr(node.consequent, constEnv) ?? [EXPR];
+    const alt = evalCssExpr(node.alternate, constEnv) ?? [EXPR];
     return [...cons, ...alt];
   }
   if (node.type === 'CallExpression'
@@ -705,12 +706,20 @@ function checkInjectedStyles(code, file, layerOrder) {
         }
       }
     }
+    // Handed to anything but an append: where the element goes is not readable here, so it counts
+    // as light DOM and its content is checked.
+    if (node.type === 'CallExpression' && !['appendChild', 'append', 'prepend', 'replaceChildren', 'insertBefore'].includes(node.callee?.property?.name)) {
+      for (const arg of node.arguments ?? []) {
+        const argKey = bindingKey(arg);
+        if (argKey && styleVars.has(argKey)) ensure(argKey).escaped = true;
+      }
+    }
     if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property?.type === 'Identifier' ? node.callee.property.name : null;
       const receiver = node.callee.object;
       const receiverKey = bindingKey(receiver);
 
-      if (method && ['appendChild', 'append', 'prepend', 'replaceChildren'].includes(method)) {
+      if (method && ['appendChild', 'append', 'prepend', 'replaceChildren', 'insertBefore'].includes(method)) {
         for (const arg of node.arguments ?? []) {
           const argKey = bindingKey(arg);
           if (argKey && styleVars.has(argKey)) {
@@ -825,7 +834,7 @@ test('every rule of every app stylesheet stands in a layer of the order', () => 
   assert.deepEqual(problems, [], `broken or external stylesheet links / @imports:\n${problems.join('\n')}`);
   assert.deepEqual(statements, [{ file: path.join('styles', 'tokens.css'), names: LAYER_ORDER }],
     'the layer order stands once across every linked and imported stylesheet');
-  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer legacy { ... } after its @import lines`);
+  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer components { ... } (shared) or @layer pages { ... } (one page) after its @import lines`);
   assert.deepEqual(unknown, [], 'a layer outside the order is appended after extensions and beats all of them');
 });
 
@@ -855,17 +864,17 @@ test('layer-boundary self-test: catches unlayered <link> and external @import ta
   try {
     mkdirSync(path.join(dir, 'styles'), { recursive: true });
     mkdirSync(path.join(dir, 'vendor'), { recursive: true });
-    writeFileSync(path.join(dir, 'styles', 'tokens.css'), '@layer reset, legacy, extensions;\n@layer legacy { :root { color: black; } }\n');
+    writeFileSync(path.join(dir, 'styles', 'tokens.css'), '@layer reset, components, extensions;\n@layer components { :root { color: black; } }\n');
     writeFileSync(path.join(dir, 'vendor', 'lib.css'), '.vendor { color: red; }\n');
     writeFileSync(path.join(dir, 'vendor', 'imported.css'), '.imp { color: blue; }\n');
-    writeFileSync(path.join(dir, 'styles', 'app.css'), "@import url('/vendor/imported.css');\n@layer legacy { .app { color: green; } }\n");
+    writeFileSync(path.join(dir, 'styles', 'app.css'), "@import url('/vendor/imported.css');\n@layer components { .app { color: green; } }\n");
     writeFileSync(path.join(dir, 'index.html'), '<link rel="stylesheet" href="/styles/tokens.css"><link href="/vendor/lib.css" rel="stylesheet">');
 
     const res = checkStylesheetGraph({
       publicDir: dir,
       htmlFiles: [path.join(dir, 'index.html')],
       cssFiles: [path.join(dir, 'styles', 'tokens.css'), path.join(dir, 'styles', 'app.css')],
-      layerOrder: ['reset', 'legacy', 'extensions'],
+      layerOrder: ['reset', 'components', 'extensions'],
     });
     assert.ok(res.outside.some((x) => x.includes('vendor/lib.css')), `expected vendor/lib.css unlayered rule, got ${JSON.stringify(res.outside)}`);
     assert.ok(res.outside.some((x) => x.includes('vendor/imported.css')), `expected vendor/imported.css unlayered rule, got ${JSON.stringify(res.outside)}`);
@@ -885,7 +894,7 @@ test('layer-boundary self-test: rejects unknown @layer names and anonymous @impo
       publicDir: dir,
       htmlFiles: [],
       cssFiles: [path.join(dir, 'styles', 'bad.css')],
-      layerOrder: ['legacy', 'extensions'],
+      layerOrder: ['components', 'extensions'],
     });
     assert.ok(graph.unknown.some((x) => x.includes('layer(bogus)')), `expected unknown import layer, got ${JSON.stringify(graph.unknown)}`);
     assert.ok(graph.unknown.some((x) => x.includes('anonymous')), `expected anonymous import layer, got ${JSON.stringify(graph.unknown)}`);
@@ -896,27 +905,27 @@ test('layer-boundary self-test: rejects unknown @layer names and anonymous @impo
   const bogus = checkInjectedStyles(
     "const s = document.createElement('style'); s.textContent = `@layer bogus { .x { color: red; } }`; document.head.appendChild(s);",
     'bogus.js',
-    ['legacy', 'extensions'],
+    ['components', 'extensions'],
   );
   assert.ok(bogus.offenders.some((o) => o.includes('unknown @layer bogus')), `expected bogus layer rejection, got ${JSON.stringify(bogus.offenders)}`);
 
   const bogusImport = checkInjectedStyles(
     "const s = document.createElement('style'); s.textContent = `@import url('/x.css') layer(bogus);`; document.head.appendChild(s);",
     'bogus-import.js',
-    ['legacy', 'extensions'],
+    ['components', 'extensions'],
   );
   assert.ok(bogusImport.offenders.some((o) => o.includes('unknown @import layer(bogus)')), `expected bogus import rejection, got ${JSON.stringify(bogusImport.offenders)}`);
 
   const ok = checkInjectedStyles(
     "const s = document.createElement('style'); s.textContent = `@layer extensions { .x { color: red; } }`; document.head.appendChild(s);",
     'ok.js',
-    ['legacy', 'extensions'],
+    ['components', 'extensions'],
   );
   assert.deepEqual(ok.offenders, []);
 });
 
 test('layer-boundary self-test: catches createTextNode, concat, innerText, insertRule, and dynamic <style> fills', () => {
-  const layers = ['legacy', 'extensions'];
+  const layers = ['components', 'extensions'];
   const viaTextNode = checkInjectedStyles(
     "const s = document.createElement('style'); s.appendChild(document.createTextNode('.a { color: red; }')); document.head.appendChild(s);",
     'text-node.js',
@@ -945,6 +954,16 @@ test('layer-boundary self-test: catches createTextNode, concat, innerText, inser
   );
   assert.equal(viaInsertRule.offenders.length, 1, JSON.stringify(viaInsertRule));
 
+  // A second fill next to a layered one: the good one must not hide it.
+  for (const second of ["s.innerText = '.a { color: red; }'", "s.sheet.insertRule('.a { color: red; }', 0)"]) {
+    const both = checkInjectedStyles(
+      `const s = document.createElement('style'); s.textContent = '@layer components { .b { color: red; } }'; document.head.appendChild(s); ${second};`,
+      'second-fill.js',
+      layers,
+    );
+    assert.equal(both.offenders.length, 1, `${second}: ${JSON.stringify(both)}`);
+  }
+
   const viaDynamic = checkInjectedStyles(
     "const s = document.createElement('style'); s.textContent = blocks.join('\\n'); document.head.appendChild(s);",
     'dynamic.js',
@@ -953,7 +972,7 @@ test('layer-boundary self-test: catches createTextNode, concat, innerText, inser
   assert.equal(viaDynamic.offenders.length, 1, JSON.stringify(viaDynamic));
 
   const layeredTextNode = checkInjectedStyles(
-    "const s = document.createElement('style'); s.appendChild(document.createTextNode('@layer legacy { .a { color: red; } }')); document.head.appendChild(s);",
+    "const s = document.createElement('style'); s.appendChild(document.createTextNode('@layer components { .a { color: red; } }')); document.head.appendChild(s);",
     'layered-text-node.js',
     layers,
   );
@@ -964,17 +983,19 @@ test('layer-boundary self-test: a dynamic value stands only inside a @layer bloc
   const check = (/** @type {string} */ template) => checkInjectedStyles(
     `const s = document.createElement('style'); s.textContent = ${template}; document.head.appendChild(s);`,
     'dynamic-next-to-layer.js',
-    ['legacy', 'extensions'],
+    ['components', 'extensions'],
   ).offenders.length;
-  assert.equal(check('`${extra}\\n@layer legacy { .a { color: red; } }`'), 1, 'before the block');
-  assert.equal(check('`@layer legacy { .a { color: red; } }\\n${extra}`'), 1, 'after the block');
-  assert.equal(check("'@layer legacy { .a { color: red; } }' + extra"), 1, 'appended');
-  assert.equal(check('`@layer legacy {\\n${extra}\\n}`'), 0, 'inside the block');
+  assert.equal(check('`${extra}\\n@layer components { .a { color: red; } }`'), 1, 'before the block');
+  assert.equal(check('`@layer components { .a { color: red; } }\\n${extra}`'), 1, 'after the block');
+  assert.equal(check("'@layer components { .a { color: red; } }' + extra"), 1, 'appended');
+  assert.equal(check("'@layer components { .a { color: red; } }' + (dark ? extra : '')"), 1, 'in one branch of a condition');
+  assert.equal(check("'@layer components { .a { color: red; } }' + (dark ? '' : extra)"), 1, 'in the other branch');
+  assert.equal(check('`@layer components {\\n${extra}\\n}`'), 0, 'inside the block');
 });
 
 test('layer-boundary self-test: a comment mark inside url() opens no comment', () => {
   assert.deepEqual(
-    layerStatements('@layer legacy { a { background: url(x/*y) } } @layer bogus, more; /* end */'),
+    layerStatements('@layer components { a { background: url(x/*y) } } @layer bogus, more; /* end */'),
     [['bogus', 'more']],
   );
 });
@@ -997,8 +1018,17 @@ test('layer-boundary self-test: checks light-DOM <style> even in a file that als
       }
     }
   `;
-  const res = checkInjectedStyles(mixed, 'mixed.js', ['legacy', 'extensions']);
+  const res = checkInjectedStyles(mixed, 'mixed.js', ['components', 'extensions']);
   assert.equal(res.shadowSkipped, 1);
   assert.equal(res.seen, 1);
   assert.ok(res.offenders.some((o) => o.includes('lightStyle')), `expected lightStyle offender, got ${JSON.stringify(res.offenders)}`);
+
+  // One name in two functions: the shadow root of the first says nothing about the second.
+  for (const insert of ['document.head.insertBefore(style, null)', 'anchor.after(style)', 'mount(style)']) {
+    const shared = checkInjectedStyles(`
+      function inShadow(host) { const root = host.attachShadow({ mode: 'open' }); const style = document.createElement('style'); style.textContent = '.a { color: red; }'; root.appendChild(style); }
+      function inPage(anchor) { const style = document.createElement('style'); style.textContent = '.leak { color: red; }'; ${insert}; }
+    `, 'shared-name.js', ['components', 'extensions']);
+    assert.ok(shared.offenders.length > 0, `${insert} passed unseen`);
+  }
 });
