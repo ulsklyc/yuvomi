@@ -38,6 +38,13 @@ const OUTCOME_KEY = { fulfilled: 'Approved', rejected: 'Rejected' };
  */
 const told = new Map();
 
+/*
+ * The requests whose child is being told right now. A send goes from device to
+ * device, so a second one beside it could reach a device first and leave the
+ * older outcome standing there (#4131). The running one looks again at its end.
+ */
+const telling = new Set();
+
 /**
  * @param {any} database
  * @param {any} row
@@ -82,6 +89,18 @@ export function notifyRewardRequest(database, row, actorId) {
 }
 
 /**
+ * The status the request has now; empty when it is gone.
+ *
+ * @param {any} database
+ * @param {any} row
+ * @returns {string}
+ */
+function currentStatus(database, row) {
+  return database.prepare('SELECT status FROM reward_redemptions WHERE id = ? AND created_at = ?')
+    .get(row.id, row.created_at)?.status ?? '';
+}
+
+/**
  * To the person the request is about, when it was approved or rejected.
  *
  * @param {any} database
@@ -90,12 +109,23 @@ export function notifyRewardRequest(database, row, actorId) {
  */
 export function notifyRewardDecision(database, row, actorId) {
   later(async () => {
-    const outcome = OUTCOME_KEY[row.status];
-    if (!outcome || row.user_id === actorId) return;
+    if (!OUTCOME_KEY[row.status] || row.user_id === actorId) return;
     const request = `${row.id}:${row.created_at}`;
-    if (told.get(request) === outcome) return;
-    told.set(request, outcome);
-    const payload = payloadFor(database, row, `rewards.notify${KIND_KEY[row.kind]}${outcome}`, `reward-decision-${row.id}`);
-    await sendPersonalNotice(database, row.user_id, { module: 'rewards', payload });
+    if (telling.has(request)) return;
+    telling.add(request);
+    try {
+      let outcome = OUTCOME_KEY[row.status];
+      while (outcome && told.get(request) !== outcome) {
+        /** @type {Record<string, string | boolean>} */
+        const payload = payloadFor(database, row, `rewards.notify${KIND_KEY[row.kind]}${outcome}`, `reward-decision-${row.id}`);
+        // Same tag, other outcome: without `renotify` it replaces the standing notice silently.
+        if (told.has(request)) payload.renotify = true;
+        told.set(request, outcome);
+        await sendPersonalNotice(database, row.user_id, { module: 'rewards', payload });
+        outcome = OUTCOME_KEY[currentStatus(database, row)];
+      }
+    } finally {
+      telling.delete(request);
+    }
   });
 }
