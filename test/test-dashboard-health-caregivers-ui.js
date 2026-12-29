@@ -529,6 +529,42 @@ for (const area of AREAS) {
   });
 }
 
+for (const { id, path, rows, row } of AREAS) {
+  test(`${id}: switching from 7 to 8 and back while both answers are out ends with person 7 (#4145)`, async () => {
+    const view = /** @type {any} */ (await import(`../public/pages/health/views/${id}-model.ts`))[id];
+    Object.assign(view, { members: [], personId: null });
+    let hold = false;
+    /** @type {{ person: number, release: () => void }[]} */
+    const out = [];
+    await withHealth({ route: `${id === 'overview' ? '/health' : `/health/${id}`}?person=7`, answers: {
+      '/family/members': { data: PEOPLE },
+      [path]: (/** @type {string} */ asked) => {
+        const person = personAsked(asked);
+        const body = { data: [{ id: person * 10, user_id: person, ...row }] };
+        return hold ? new Promise((resolve) => { out.push({ person, release: () => resolve(body) }); }) : body;
+      },
+    } }, async (page) => {
+      const choose = async (/** @type {number} */ person) => {
+        const item = /** @type {any} */ (page.doc.querySelector(`#health-person-menu-${id} [data-person-id="${person}"]`));
+        assert.ok(item, `the switcher offers person ${person}`);
+        item.dispatchEvent({ type: 'click', bubbles: true });
+        await settle(40);
+      };
+      hold = true;
+      await choose(8);
+      await choose(7);
+      assert.deepEqual(out.map((o) => o.person), [8, 7], 'both answers are out');
+      // The newer answer first, then the one for person 8.
+      for (const { release } of [...out].reverse()) { release(); await settle(40); }
+      assert.deepEqual({ person: view.personId, rows: view[rows].map((/** @type {any} */ r) => r.user_id) }, { person: 7, rows: [7] });
+      assert.equal(view.loaded, true);
+      assert.equal(page.doc.querySelectorAll('.health-person-switcher__trigger').length, 1);
+      assert.match(page.doc.querySelector('.health-person-switcher__trigger')?.textContent ?? '', /Mia/);
+      assert.equal(view.root.querySelector('[role="status"] .sr-only'), null, 'no loading picture is left');
+    });
+  });
+}
+
 test('a list that arrives late takes neither an old address nor an old choice over the newer one (#4145)', async () => {
   const prevStub = g.__apiStub;
   const prevLocation = globalThis.location;
