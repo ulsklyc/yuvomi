@@ -57,6 +57,7 @@ const ALLOWED_IMAGE_MIMES = new Map([
 ]);
 
 const MAX_WALK_DEPTH = 20;
+const MAX_IMAGE_URL_CHARS = 4000; // longer than the address of any real picture
 const MAX_ID_NODES = 10_000; // nodes searched for the target of an `@id`
 
 // Everything below is page-controlled and goes through `markupToText()`, whose
@@ -418,13 +419,14 @@ function readInstructions(raw) {
   const steps = [];
   let chars = 0;
   let cut = false;
+  const isFull = () => steps.length >= MAX_STEPS || chars >= MAX_INSTRUCTION_CHARS;
   /**
    * @param {unknown} node
    * @param {string | undefined} sectionTitle
    * @param {number} depth
    */
   const collect = (node, sectionTitle, depth) => {
-    if (depth > MAX_WALK_DEPTH || !node) return;
+    if (depth > MAX_WALK_DEPTH || !node || (cut && isFull())) return;
     if (Array.isArray(node)) {
       for (const item of node) collect(item, sectionTitle, depth + 1);
       return;
@@ -442,7 +444,7 @@ function readInstructions(raw) {
     }
     const entry = toStepEntry(node, sectionTitle);
     if (!entry) return;
-    if (steps.length >= MAX_STEPS || chars >= MAX_INSTRUCTION_CHARS) {
+    if (isFull()) {
       cut = true;
       return;
     }
@@ -525,7 +527,7 @@ function addressedNodes(blocks) {
  * @returns {string | null}
  */
 function resolveHttpImageUrl(candidate, baseUrl) {
-  if (typeof candidate !== 'string') return null;
+  if (typeof candidate !== 'string' || candidate.length > MAX_IMAGE_URL_CHARS) return null;
   const trimmed = candidate.trim();
   if (!trimmed) return null;
   try {
@@ -557,7 +559,10 @@ export function extractImageUrl(raw, baseUrl, byId = new Map(), depth = 0) {
   }
   if (typeof raw === 'object') {
     const given = /** @type {Record<string, unknown>} */ (raw);
-    const obj = given.url || given.contentUrl ? given : byId.get(String(given['@id'])) ?? given;
+    const id = String(given['@id']);
+    const obj = given.url || given.contentUrl ? given : byId.get(id) ?? given;
+    // One try per node: a page may name one unusable picture thousands of times.
+    if (obj !== given) byId.delete(id);
     return resolveHttpImageUrl(obj.url, baseUrl) || resolveHttpImageUrl(obj.contentUrl, baseUrl);
   }
   return null;

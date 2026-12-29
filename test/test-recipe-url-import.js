@@ -657,6 +657,13 @@ test('a picture named by @id is read from the same document, within bounds', () 
   const started = Date.now();
   assert.equal(image(Array.from({ length: 20_000 }, (_, i) => ({ '@id': `x${i}` })), Array.from({ length: 20_000 }, (_, i) => ({ '@id': `y${i}` }))), null);
   assert.ok(Date.now() - started < 1000, `took ${Date.now() - started} ms`);
+  // Many references to one node with a long address it cannot use: the node is read once.
+  const again = Date.now();
+  const refs = Array.from({ length: 40_000 }, () => ({ '@id': 'n' }));
+  assert.equal(image(refs, [{ '@id': 'n', url: `ftp://x/${'a'.repeat(1_000_000)}` }]), null);
+  assert.equal(image(refs, [{ '@id': 'n', url: `ftp://x/${'ü'.repeat(3_000)}` }]), null);
+  assert.ok(Date.now() - again < 1000, `took ${Date.now() - again} ms`);
+  assert.equal(image(`https://example.com/${'a'.repeat(5_000)}.jpg`, []), null, 'no address is that long');
 });
 
 test('POST /from-url has a budget of its own per account, spent before the address is read', async () => {
