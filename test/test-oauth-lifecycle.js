@@ -27,7 +27,7 @@ process.env.DB_ENCRYPTION_AUTO_KEY = 'false';
 const { get, backupToFile, restoreFromFile } = await import('../server/db.js');
 const { default: Database } = await import('../server/utils/sqlite-driver.js');
 const { createOAuthServer } = await import('../server/oauth/http.ts');
-const { createClient } = await import('../server/oauth/clients.ts');
+const { createClient, listClients, revokeClient } = await import('../server/oauth/clients.ts');
 const { removeExpired } = await import('../server/oauth/cleanup.ts');
 const { revokeConnections } = await import('../server/oauth/revoke.ts');
 const { hashKey } = await import('../server/oauth/adapter.ts');
@@ -46,7 +46,8 @@ after(() => app.close());
 afterEach(() => mock.timers.reset());
 
 const REDIRECT = 'https://app.example.net/callback';
-const { clientId } = /** @type {any} */ (createClient(database(), { name: 'App', redirectUris: [REDIRECT], authMethod: 'none', createdBy: admin }));
+const register = () => /** @type {any} */ (createClient(database(), { name: 'App', redirectUris: [REDIRECT], authMethod: 'none', createdBy: admin })).clientId;
+let clientId = register(); // a restore ends it, so the tests behind one register again
 const keeper = /** @type {any} */ (createClient(database(), { name: 'Keeper', redirectUris: [REDIRECT], authMethod: 'client_secret_post', createdBy: admin }));
 
 /** @param {string} refreshToken */
@@ -176,6 +177,9 @@ test('connect, back up, disconnect, restore: it stays disconnected', async () =>
   revokeConnections(database(), { connectionId: row.id });
   await restoreFromFile(backup);
   assert.ok(rowOf(row.id).revoked_at, 'the backup knew it as connected');
+  assert.equal((await refresh(tokens.refresh_token)).status, 401, 'the app is revoked as well');
+  // Not only because of that: with the app registered as before, its token is refused too.
+  database().prepare('UPDATE oauth_clients SET revoked_at = NULL WHERE client_id = ?').run(clientId);
   const refused = await refresh(tokens.refresh_token);
   assert.equal(refused.status, 400);
   assert.equal(refused.json.error, 'invalid_grant');
@@ -185,22 +189,44 @@ test('connect, back up, disconnect, restore: it stays disconnected', async () =>
   assert.equal(database().prepare('SELECT COUNT(*) AS n FROM oauth_records').get().n, 0);
   assert.deepEqual(leftovers(), []);
   assert.equal(database().pragma('journal_mode', { simple: true }), 'wal');
-  // The registered app is still there, and connecting again works.
+  // Registered again, connecting works.
+  clientId = register();
   assert.equal((await refresh((await connect(admin)).tokens.refresh_token)).status, 200);
 });
 
-test('a failure while ending them stops the restore before the swap', async () => {
-  const backup = path.join(dir, 'stubborn.db');
-  await connect(admin);
+test('a restored backup brings no registered app back, whether it was revoked since or not', async () => {
+  const leaked = /** @type {any} */ (createClient(database(), { name: 'Leaked', redirectUris: [REDIRECT], authMethod: 'client_secret_post', createdBy: admin }));
+  const kept = register();
+  const backup = path.join(dir, 'apps.db');
   await backupToFile(backup);
-  const file = new Database(backup);
-  file.exec("CREATE TRIGGER stubborn BEFORE UPDATE ON oauth_connections BEGIN SELECT RAISE(ABORT, 'stubborn'); END");
-  file.close();
-  database().prepare("INSERT INTO sync_config (key, value) VALUES ('oauth_probe', 'now')").run();
-  await assert.rejects(restoreFromFile(backup), /stubborn/);
-  assert.equal(database().prepare("SELECT value FROM sync_config WHERE key = 'oauth_probe'").get().value, 'now', 'the old database is still in place');
-  assert.deepEqual(leftovers(), []);
+  revokeClient(database(), leaked.id);
+  household(database()).setSwitch(false);
+  await restoreFromFile(backup);
+  assert.deepEqual(listClients(database()).filter((client) => client.revokedAt === null).map((client) => client.name), []);
+  // The switch is a setting like any other and comes from the backup.
+  assert.equal(database().prepare("SELECT value FROM sync_config WHERE key = 'ai_connect_enabled'").get().value, '1');
+  for (const id of [leaked.clientId, kept]) {
+    assert.equal((await app.open(createBrowser(), { clientId: id, redirectUri: REDIRECT, challenge: pkce().challenge })).id, null);
+  }
+  const answer = await app.token({ grant_type: 'refresh_token', refresh_token: 'x', client_id: leaked.clientId, client_secret: leaked.clientSecret });
+  assert.equal(answer.status, 401);
+  clientId = register();
 });
+
+for (const table of ['oauth_connections', 'oauth_clients']) {
+  test(`a failure while ending ${table} stops the restore before the swap`, async () => {
+    const backup = path.join(dir, `stubborn-${table}.db`);
+    await connect(admin);
+    await backupToFile(backup);
+    const file = new Database(backup);
+    file.exec(`CREATE TRIGGER stubborn BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT, 'stubborn'); END`);
+    file.close();
+    database().prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('oauth_probe', ?)").run(table);
+    await assert.rejects(restoreFromFile(backup), /stubborn/);
+    assert.equal(database().prepare("SELECT value FROM sync_config WHERE key = 'oauth_probe'").get().value, table, 'the old database is still in place');
+    assert.deepEqual(leftovers(), []);
+  });
+}
 
 test('a backup from before migration 335 restores as before', async () => {
   const backup = path.join(dir, 'old.db');
@@ -229,29 +255,30 @@ test('the restore script ends them as well, from a plain and from an encrypted b
   };
   const state = (/** @type {string} */ file) => {
     const connection = open(file);
-    const answer = connection.prepare('SELECT COUNT(*) AS connections, SUM(revoked_at IS NULL) AS open, (SELECT COUNT(*) FROM oauth_records) AS records FROM oauth_connections').get();
+    const answer = connection.prepare('SELECT COUNT(*) AS connections, SUM(revoked_at IS NULL) AS open, (SELECT COUNT(*) FROM oauth_records) AS records, (SELECT COUNT(*) FROM oauth_clients WHERE revoked_at IS NULL) AS apps FROM oauth_connections').get();
     connection.close();
     return answer;
   };
   // One row, whatever ran before.
   database().prepare(`INSERT INTO oauth_connections (user_id, client_id, client_name, redirect_host, scopes, grant_hash)
     VALUES (?, 'c', 'c', 'h', '[]', ?)`).run(admin, hashKey('cli'));
+  register();
   const plain = path.join(dir, 'plain.db');
   await backupToFile(plain);
   const first = path.join(tempDir('oauth-cli-a'), 'first.db');
   await run(plain, first);
   const after1 = state(first);
   assert.ok(after1.connections >= 1);
-  assert.deepEqual([after1.open, after1.records], [0, 0]);
+  assert.deepEqual([after1.open, after1.records, after1.apps], [0, 0, 0]);
 
   const connection = open(first);
-  connection.exec("UPDATE oauth_connections SET revoked_at = NULL; INSERT INTO oauth_records (kind, id_hash, payload, expires_at) VALUES ('Grant', 'x', '{}', 9999999999)");
+  connection.exec("UPDATE oauth_connections SET revoked_at = NULL; UPDATE oauth_clients SET revoked_at = NULL; INSERT INTO oauth_records (kind, id_hash, payload, expires_at) VALUES ('Grant', 'x', '{}', 9999999999)");
   connection.pragma('journal_mode = DELETE');
   connection.close();
   const second = path.join(tempDir('oauth-cli-b'), 'second.db');
   await run(first, second);
   const after2 = state(second);
-  assert.deepEqual([after2.connections, after2.open, after2.records], [after1.connections, 0, 0]);
+  assert.deepEqual([after2.connections, after2.open, after2.records, after2.apps], [after1.connections, 0, 0, 0]);
   assert.ok(existsSync(first));
 });
 

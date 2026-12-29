@@ -24,7 +24,7 @@ import { createLogger } from '../logger.js';
 import { RESTORE_IN_PROGRESS_MESSAGE, RESTORE_IN_PROGRESS_REASON } from '../utils/restore-messages.js';
 import { setRestoreRunning, activeWriters, restoreWaitTimeoutMs, waitUntilIdle } from '../utils/restore-state.js';
 import { BACKUP_STATUS_KEYS } from '../utils/backup-status.js';
-import { revokeConnections } from '../oauth/revoke.ts';
+import { revokeAllForRestore } from '../oauth/revoke.ts';
 import { schemaVersion } from './migrate.ts';
 import { restoreError, validateBackupFile, unlinkIfExists } from './backup.ts';
 import type { ReasonedError } from './backup.ts';
@@ -657,8 +657,10 @@ function resetHealthFeed(database: SqliteDatabase): void {
 /**
  * End every AI app connection of the backup (#4175). Somebody may have
  * disconnected an app since the backup was made, and the file knows nothing of
- * it: its tokens would work again. Which ones cannot be told, so all of them
- * end, and the people connect again.
+ * it: its tokens would work again, and so would the secret of a registered app
+ * that was revoked. Which ones cannot be told, so all connections end and all
+ * registered apps are revoked; people connect again, an administrator registers
+ * again. The household switch stays as the backup has it.
  *
  * On the staged copy, BEFORE the swap, and it throws: a failure here stops the
  * restore while the old database is still in place. Not beside
@@ -676,7 +678,7 @@ function endStagedAiConnections(handle: DbHandle, stagingPath: string): void {
     if (!staged.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'oauth_connections'").get()) return;
     staged.pragma('journal_mode = DELETE');
     staged.pragma('synchronous = FULL');
-    revokeConnections(staged, 'all');
+    revokeAllForRestore(staged);
   } finally {
     staged.close();
   }

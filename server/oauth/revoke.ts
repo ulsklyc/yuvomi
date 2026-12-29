@@ -54,3 +54,15 @@ export function revokeConnections(database: Writable, which: ConnectionSelector)
     database.prepare(`UPDATE oauth_connections SET revoked_at = ? WHERE revoked_at IS NULL AND ${where}`).run(now, value);
   });
 }
+
+/**
+ * For a restored backup: every connection ends and every registered app is
+ * revoked, in one transaction. The file cannot know what was ended since it was
+ * made, an app whose secret leaked included; an administrator registers again.
+ */
+export function revokeAllForRestore(database: Writable): void {
+  withTx(database, () => {
+    revokeConnections(database, 'all');
+    database.prepare('UPDATE oauth_clients SET revoked_at = ? WHERE revoked_at IS NULL').run(new Date().toISOString());
+  });
+}
