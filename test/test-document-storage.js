@@ -23,6 +23,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
 import express from 'express';
+import { SHAREABLE_MIME } from '../public/utils/web-share.ts';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'document-storage-test-secret';
@@ -1484,6 +1485,9 @@ test('document meta keeps provider compatibility and reports the active upload b
   assert.equal(result.response.status, 200);
   assert.deepEqual(result.body.data.storage_providers, ['local', 'external']);
   assert.equal(result.body.data.active_upload_backend, 'local');
+  // Was der Client zum Teilen anbietet (Web Share API), muss hochladbar sein: eine Teilmenge der Antwort.
+  assert.deepEqual([...SHAREABLE_MIME].filter((mime) => !result.body.data.allowed_mime_types.includes(mime)), []);
+  assert.ok([...SHAREABLE_MIME].length > 0);
 
   setConfig({ enabled: '1' });
   result = await routeCall(harness, 'GET', '/meta/options');

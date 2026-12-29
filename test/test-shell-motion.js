@@ -14,8 +14,10 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { DESKTOP } from './css-cascade.js';
+import { DESKTOP, PHONE } from './css-cascade.js';
+import { val } from './drawn-masters.js';
 import { appCss, one, withShell } from './drawn-app.js';
+import { until } from './overview-harness/stage.js';
 
 // Der Loader der Suiten antwortet auf jedes Bewegungs-Token mit dem Rueckfall des Aufrufers - gleich, wonach er
 // fragt. Hier zaehlt, WELCHES Token eine Bewegung liest: diese Suite nimmt den echten Leser.
@@ -220,7 +222,7 @@ test('R22-F: ein Wechsel fragt nur nach laufenden Ausfahrten, wenn das Mehr-Blat
   }));
 });
 
-/** Ein Zug am Blatt nach unten, ohne loszulassen. @param {any} sheet */
+/** Ein Zug am Blatt nach unten; loslassen kann, was zurueckkommt. @param {any} sheet */
 function pull(sheet) {
   let clock = 1000;
   const touch = (/** @type {string} */ type, /** @type {number} */ y) => {
@@ -230,6 +232,7 @@ function pull(sheet) {
   touch('touchstart', 300);
   touch('touchmove', 330);
   touch('touchmove', 360);
+  return touch;
 }
 
 test('Blatt-Geste: beide Blaetter reichen ihren Grund durch - er verblasst mit dem Zug', async () => {
@@ -250,6 +253,29 @@ test('Blatt-Geste: beide Blaetter reichen ihren Grund durch - er verblasst mit d
     _wireSheetSwipe(panel);
     pull(panel);
     assert.ok(Number(/** @type {any} */ (one(doc.body, '.modal-overlay__scrim')).style.getPropertyValue('--sheet-pull')) > 0, 'Dialog: der Grund bleibt beim Zug voll stehen');
+  });
+});
+
+test('Blatt-Geste: das Mehr-Blatt schliesst per Zug und steht beim naechsten Oeffnen wieder in Ruhelage; ein kurzer Zug federt zurueck', async () => {
+  await withShell({}, async ({ doc, app }) => {
+    const sheet = /** @type {any} */ (one(app, '#more-sheet'));
+    // Ohne Web Animations federt es ueber die Transition auf `translate`, mit Dauer und Kurve der Tokens.
+    const [ms, curve] = ['--duration-lg', '--ease-out'].map((name) => appCss().resolve(`var(${name})`));
+    const springs = () => [PHONE, { ...PHONE, supports: false }].every((env) => val(appCss(), sheet, 'transition', env)?.includes(`translate ${ms} ${curve}`));
+    assert.ok(springs(), 'das geschlossene Blatt');
+    doc.rectOf = (/** @type {any} */ el) => (el === sheet ? { left: 0, top: 300, width: 390, height: 500 } : null);
+    for (const [weg, zu] of /** @type {[number, boolean][]} */ ([[375, false], [500, true]])) {
+      openMore(app);
+      assert.ok(springs(), 'das offene Blatt');
+      const touch = pull(sheet);
+      // Langsam zu Ende gezogen: der Weg entscheidet, nicht das Tempo.
+      for (let i = 0; i < 10; i += 1) touch('touchmove', weg);
+      touch('touchend', weg);
+      assert.equal(sheet.getAttribute('aria-hidden') === 'true', zu, `Zug bis ${weg}`);
+      // Die Marke des Zugs faellt mit dem Ende der Feder; bis dahin steht die Transition still.
+      await until(() => !sheet.style.translate && !sheet.hasAttribute('data-sheet-drag'), `Zug bis ${weg}: das Blatt behaelt seinen Versatz`);
+      if (!zu) one(app, '#more-btn').click();
+    }
   });
 });
 
