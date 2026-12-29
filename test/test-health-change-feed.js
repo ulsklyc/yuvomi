@@ -302,7 +302,7 @@ test('a malformed request for the feed is 400', async () => {
     'updated_since=', 'updated_since=yesterday', 'updated_since=2026-01-01', 'updated_since=2026-01-01T00:00:00',
     'updated_since=2026-13-40T00:00:00Z', `updated_since=${LONG_AGO}&cursor=${cursor}`,
     `cursor=${cursor}&limit=0`, `cursor=${cursor}&limit=1001`, `cursor=${cursor}&limit=abc`, `cursor=${cursor}&limit=1.5`,
-    `cursor=${cursor}&type=weight`, `cursor=${cursor}&from=2026-01-01`, `updated_since=${LONG_AGO}&to=2026-01-01`,
+    `cursor=${cursor}&type=weight`, `cursor=${cursor}&latest=1`, `cursor=${cursor}&from=2026-01-01`, `updated_since=${LONG_AGO}&to=2026-01-01`,
   ];
   for (const query of bad) {
     const res = await call(alice, 'GET', `/vitals?${query}`);

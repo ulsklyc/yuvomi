@@ -1,7 +1,7 @@
 /**
  * Module: the change feed of the vitals and activities lists (#1002)
  * Purpose: answer `?updated_since=` and `?cursor=`: the rows written and the
- *          ids removed since a position in `health_changes` (migration 301),
+ *          ids removed since a position in `health_changes` (migration 332),
  *          as far as the caller may read them. Every access check happens at
  *          read time with the clause of the plain list; the cursor only names a
  *          position. It is sealed, because the position counts the writes of
@@ -118,9 +118,9 @@ export function answerFeed(req, res, kind) {
     res.status(400).json({ error, code: 400, reason: 'health_sync_request_invalid' });
   const { cursor, updated_since: since, limit: rawLimit } = req.query;
   if (cursor !== undefined && since !== undefined) return invalid('Send either cursor or updated_since.');
-  // A row that left a type or date filter would never be reported as gone.
-  if (['type', 'from', 'to'].some((name) => req.query[name] !== undefined)) {
-    return invalid('type, from and to cannot be combined with cursor or updated_since.');
+  // A row that left a type or date filter would never be reported as gone; `latest` is another answer.
+  if (['type', 'from', 'to', 'latest'].some((name) => req.query[name] !== undefined)) {
+    return invalid('type, from, to and latest cannot be combined with cursor or updated_since.');
   }
   const limit = rawLimit === undefined ? FEED_DEFAULT_LIMIT : Number(/^\d+$/.test(rawLimit) ? rawLimit : NaN);
   if (!(limit >= 1 && limit <= FEED_MAX_LIMIT)) return invalid(`limit must be 1 to ${FEED_MAX_LIMIT}.`);
