@@ -21,15 +21,45 @@ const SILENT = /^(?:script|style|title|option|svg)$/;
 // Ein `var()` ohne Wert und ohne Rueckfall ist im Browser ungueltig: die Farbe erbt, der Grund bleibt durchsichtig.
 const inherits = (/** @type {string | null} */ v) => !v || /^(?:inherit|unset|initial|none|currentcolor)$/i.test(v) || v.includes('var(--');
 
-/** @type {Map<string, Set<string>>} */
-const paintedClasses = new Map();
-/** Die Klassen, an denen eine Farbregel des Blatts haengt; nur sie unterscheiden zwei Orte. @param {string} sheet */
-function classesOf(sheet) {
-  let out = paintedClasses.get(sheet);
+/** @type {WeakMap<object, Set<string>>} */
+const paintedClasses = new WeakMap();
+/**
+ * Die Klassen, an denen eine Farbregel des Blatts haengt; nur sie unterscheiden zwei Orte.
+ * `cssOf` nur fuer die Gegenprobe, sonst gilt die echte Kaskade.
+ * @param {string} sheet @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf]
+ */
+function classesOf(sheet, cssOf = appCss) {
+  const css = cssOf(sheet);
+  let out = paintedClasses.get(css);
   if (!out) {
-    out = new Set(appCss(sheet).rules.filter((r) => r.decls.some((/** @type {any} */ d) => PAINT.test(d.prop)))
+    out = new Set(css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => PAINT.test(d.prop)))
       .flatMap((r) => r.selectors).flatMap((s) => s.match(/\.[\w-]+/g) ?? []).map((c) => c.slice(1)));
-    paintedClasses.set(sheet, out);
+    paintedClasses.set(css, out);
+  }
+  return out;
+}
+
+/** @type {WeakMap<object, Set<string>>} */
+const paintedAttrs = new WeakMap();
+/**
+ * Die Attribute, an denen eine Farbregel des Blatts haengt. Zwei Orte, die sich nur darin unterscheiden
+ * (`[data-phase]`), zaehlen sonst als einer und nur der erste wird gemessen (#4168).
+ * @param {string} sheet @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf]
+ */
+function attrsOf(sheet, cssOf = appCss) {
+  const css = cssOf(sheet);
+  let out = paintedAttrs.get(css);
+  if (!out) {
+    out = new Set();
+    for (const rule of css.rules) {
+      if (!rule.decls.some((/** @type {any} */ d) => PAINT.test(d.prop))) continue;
+      for (const selector of rule.selectors) {
+        for (const step of parseComplex(selector)) {
+          for (const part of parseCompound(step.compound)) if (part.type === 'attr') out.add(part.name);
+        }
+      }
+    }
+    paintedAttrs.set(css, out);
   }
   return out;
 }
@@ -88,22 +118,27 @@ const isLarge = (css, el, env) => {
   return size >= 24 || (size >= 18.66 && /bold|[7-9]00/.test(String(inherited(css, el, 'font-weight', env))));
 };
 
-/** Jeder verschiedene Text-Ort eines Themes. @param {'light' | 'dark'} theme */
-export function weakTexts(theme) {
+/**
+ * Jeder verschiedene Text-Ort eines Themes. `cssOf` nur fuer die Gegenprobe: die Suite misst die echte Kaskade.
+ * @param {'light' | 'dark'} theme @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf]
+ */
+export function weakTexts(theme, cssOf = appCss) {
   /** @type {Map<string, Spot & { asked?: boolean }>} */
   const memo = new Map();
   /** @type {Map<string, string>} */
   const weak = new Map();
   let texts = 0;
   for (const m of MASTERS) {
-    const css = appCss(m.sheet);
-    const painted = classesOf(m.sheet);
+    const css = cssOf(m.sheet);
+    const painted = classesOf(m.sheet, cssOf);
+    const attrs = attrsOf(m.sheet, cssOf);
     const state = snapshot();
     const env = within(css, { ...m.env, supports: () => true, media: { .../** @type {any} */ (m.env).media, 'prefers-color-scheme': theme } });
     const html = /** @type {El} */ (/** @type {any} */ (m.root).querySelector('html'));
     html.setAttribute('data-theme', theme);
     const walk = (/** @type {El} */ el, /** @type {Spot} */ up) => {
-      const marks = KEPT.map((name) => (el.getAttribute(name) == null ? '' : `[${name}=${el.getAttribute(name)}]`)).join('');
+      const kept = [...new Set([...KEPT, ...attrs])];
+      const marks = kept.map((name) => (el.getAttribute(name) == null ? '' : `[${name}=${el.getAttribute(name)}]`)).join('');
       const key = `${up.key}>${el.tag}.${el.className.split(/\s+/).filter((c) => painted.has(c)).sort().join('.')}${marks}`;
       const place = `${m.sheet}|${m.env.viewport}|${key}`;
       let spot = memo.get(place);
@@ -124,61 +159,65 @@ export function weakTexts(theme) {
 
 /**
  * Offene Stellen unter dem Ziel. Die Liste ist exakt: eine neue macht den Fall rot, eine behobene auch (dann hier streichen).
+ * Der Name traegt sein gemessenes Verhaeltnis (`name|4.44`): faellt es, wird der Fall rot, auch wenn der Name bleibt (#4168).
  * @type {Record<'light' | 'dark', { rest: string[], gesture: string[], undrawn: string[] }>}
  */
 export const OPEN = {
   light: {
     rest: [
-      '.cycle-ring__phase', // health: 3.77
-      '.doc-attach-picker__item-meta', // components-tasks: 4.30
-      '.kanban-col__title', // tasks: 4.44
-      '.waste-badge.waste-badge--coalesced', // waste: 4.23
+      '.cycle-ring__phase|3.77',
+      '.doc-attach-picker__item-meta|4.30',
+      '.kanban-col__title|4.44',
+      '.waste-badge.waste-badge--coalesced|4.23'
     ],
     gesture: [
-      '.btn--secondary:hover -> .btn.btn--secondary.btn--sm', // settings-admin-api: 4.25
-      '.budget-plan-row:not(.budget-plan-row--static):hover -> .budget-plan-row__foot span', // budget: 4.44
-      '.doc-attach-picker__item:hover -> .doc-attach-picker__item-meta', // components-tasks: 4.30
-      '.list-row:hover -> .housekeeping-task__status', // housekeeping: 4.48
-      '.list-row:hover -> .pantry-badge.pantry-badge--danger', // pantry: 4.48
-      '.metric-card--tile:hover -> .metric-card__label', // shell: 4.41
-      '.metric-card--tile:hover -> .metric-card__note', // shell: 4.41
-      '.rw-standing__id:hover .rw-standing__name -> .rw-standing__name', // rewards: 4.23
-      '.subtask-item__add:hover -> .subtask-item__add span', // components-tasks: 4.23
-      '.widget__link:hover -> .widget__link', // dashboard: 4.23
+      '.btn--secondary:hover -> .btn.btn--secondary.btn--sm|4.25',
+      '.budget-plan-row:not(.budget-plan-row--static):hover -> .budget-plan-row__foot span|4.44',
+      '.doc-attach-picker__item:hover -> .doc-attach-picker__item-meta|4.30',
+      '.list-row:hover -> .housekeeping-task__status|4.48',
+      '.list-row:hover -> .pantry-badge.pantry-badge--danger|4.48',
+      '.metric-card--tile:hover -> .metric-card__label|4.41',
+      '.metric-card--tile:hover -> .metric-card__note|4.41',
+      '.rw-standing__id:hover .rw-standing__name -> .rw-standing__name|4.23',
+      '.subtask-item__add:hover -> .subtask-item__add span|4.23',
+      '.widget__link:hover -> .widget__link|4.23'
     ],
     undrawn: [
-      '.empty-state .empty-state__icon', // 2.27, schmueckendes Zeichen (aria-hidden) ueber dem Titel
-      '.settings-module-status--error', // settings.css: 3.65
+      '.empty-state .empty-state__icon|2.27', // schmueckendes Zeichen (aria-hidden) ueber dem Titel
+      '.settings-module-status--error|3.65' // settings.css
     ],
   },
   dark: {
     rest: [
-      '.btn.btn--danger-outline.btn--sm', // settings-module-kitchen: 4.44
-      '.btn.btn--secondary.shopping-transfer__btn', // meals: 4.14
-      '.note-card__creator span', // shell: 4.23
-      '.recipe-row__stock.recipe-row__stock--out_of_stock', // recipes: 4.18
-      '.shopping-transfer__label', // meals: 4.14
-      '.task-comment__mention.task-comment__mention--me', // components-tasks: 4.14
+      '.btn.btn--danger-outline.btn--sm|4.44',
+      '.btn.btn--secondary.shopping-transfer__btn|4.14',
+      '.note-card__creator span|4.23',
+      '.recipe-row__stock.recipe-row__stock--out_of_stock|4.18',
+      '.shopping-transfer__label|4.14',
+      '.task-comment__mention.task-comment__mention--me|4.14'
     ],
     gesture: [
-      '.btn--secondary:hover -> .btn.btn--secondary', // schedule: 4.44
-      '.btn--secondary:hover -> .btn.btn--secondary.btn--sm', // settings-admin-api: 3.82
-      '.btn--secondary:hover -> .btn.btn--secondary.housekeeping-check-small span', // housekeeping: 4.44
-      '.contacts-page .contact-item:hover -> .contact-item__meta-sep', // contacts: 4.20
-      '.dashboard .note-item:hover -> .note-md-p', // dashboard: 4.09
-      '.list-row:hover -> .contact-item__meta-sep', // contacts: 4.20
-      '.list-row:hover -> .housekeeping-task__status', // housekeeping: 4.44
-      '.list-row:hover -> .pantry-badge.pantry-badge--danger', // pantry: 4.44
+      '.btn--secondary:hover -> .btn.btn--secondary|4.44',
+      '.btn--secondary:hover -> .btn.btn--secondary.btn--sm|3.82',
+      '.btn--secondary:hover -> .btn.btn--secondary.housekeeping-check-small span|4.44',
+      '.contacts-page .contact-item:hover -> .contact-item__meta-sep|4.20',
+      '.dashboard .note-item:hover -> .note-md-p|4.09',
+      '.list-row:hover -> .contact-item__meta-sep|4.20',
+      '.list-row:hover -> .housekeeping-task__status|4.44',
+      '.list-row:hover -> .pantry-badge.pantry-badge--danger|4.44'
     ],
     undrawn: [
-      '.empty-state .empty-state__icon', // 2.93, schmueckendes Zeichen (aria-hidden) ueber dem Titel
+      '.empty-state .empty-state__icon|2.93', // schmueckendes Zeichen (aria-hidden) ueber dem Titel
     ],
   },
 };
+/** Name und gemessenes Verhaeltnis, wie `OPEN` sie fuehrt. @param {string} place @param {string} ratio */
+const listed = (place, ratio) => `${place}|${ratio}`;
 /** @param {Map<string, string>} weak @param {string[]} open */
 export function assertOnly(weak, open) {
-  assert.deepEqual([...weak].filter(([place]) => !open.includes(place)).map((x) => x.join('  ')).sort(), [], 'unter dem Ziel');
-  assert.deepEqual(open.filter((place) => !weak.has(place)), [], 'behoben: aus OPEN streichen');
+  const found = [...weak].map(([place, where]) => listed(place, where.split(': ').at(-1) ?? '')).sort();
+  assert.deepEqual(found.filter((line) => !open.includes(line)), [], 'unter dem Ziel');
+  assert.deepEqual(open.filter((line) => !found.includes(line)).sort(), [], 'behoben oder veraendert: aus OPEN streichen');
 }
 
 /** Zeiger, Druck und Fokus in einem Selektor, ausserhalb von `:not()`. */
@@ -187,22 +226,28 @@ const gesturesOf = (/** @type {string} */ s) => GESTURES.filter((g) => new RegEx
 
 /**
  * Je Regel, die unter Zeiger, Druck oder Fokus Farbe oder Grund setzt, das erste Element, das sie trifft: seine Texte in diesem Zustand.
- * @param {'light' | 'dark'} theme
+ * `cssOf` nur fuer die Gegenprobe: die Suite misst die echte Kaskade.
+ * @param {'light' | 'dark'} theme @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf]
  */
-export function weakGestures(theme) {
+export function weakGestures(theme, cssOf = appCss) {
   /** @type {Map<string, string>} */
   const weak = new Map();
   /** @type {Set<string>} */
   const met = new Set();
   for (const m of MASTERS) {
-    const css = appCss(m.sheet);
+    const css = cssOf(m.sheet);
     const root = /** @type {any} */ (m.root);
     const env = within(css, { ...m.env, supports: () => true, media: { .../** @type {any} */ (m.env).media, 'prefers-color-scheme': theme } });
     const html = /** @type {El} */ (root.querySelector('html'));
     const all = /** @type {El[]} */ ([...root.querySelectorAll('*')]);
     /** @type {Map<string, El[]>} */
     const byClass = new Map();
-    for (const el of all) for (const c of el.className.split(/\s+/)) byClass.set(c, [...(byClass.get(c) ?? []), el]);
+    /** @type {Map<string, El[]>} */
+    const byTag = new Map();
+    for (const el of all) {
+      byTag.set(el.tag, [...(byTag.get(el.tag) ?? []), el]);
+      for (const c of el.className.split(/\s+/)) byClass.set(c, [...(byClass.get(c) ?? []), el]);
+    }
     html.setAttribute('data-theme', theme);
     for (const rule of css.rules) {
       if (!rule.decls.some((/** @type {any} */ d) => /^(?:color|background|background-color|--.*)$/.test(d.prop))) continue;
@@ -211,9 +256,12 @@ export function weakGestures(theme) {
         const id = `${m.sheet}|${m.env.viewport}|${selector}`;
         if (!gestures.length || /::/.test(selector) || met.has(id)) continue;
         const last = /** @type {string} */ (selector.split(/[\s>+~]+(?![^(]*\))/).at(-1));
-        const cls = /\.([\w-]+)/.exec(last.replace(/:[\w-]+\(.*\)/g, ''))?.[1];
-        if (!cls) continue;
-        for (const el of byClass.get(cls) ?? []) {
+        const plain = last.replace(/:[\w-]+\(.*\)/g, '');
+        const cls = /\.([\w-]+)/.exec(plain)?.[1];
+        // Ein Ziel ohne Klasse (`summary:hover`, `button:focus`) hat frueher hier aufgehoert (#4168).
+        const tag = cls ? '' : /^([a-z][\w-]*)/.exec(plain)?.[1] ?? '';
+        if (!cls && !tag) continue;
+        for (const el of cls ? byClass.get(cls) ?? [] : byTag.get(tag) ?? []) {
           if (el.getAttribute('disabled') != null) continue;
           /** @type {Map<any, Set<string>>} */
           const held = new Map();
@@ -310,7 +358,7 @@ function once(fn) {
 // `:is(:enabled, :disabled)` und `:not(:disabled)` treffen auch den bedienbaren Knopf.
 const onlyOff = (/** @type {string} */ s) => /:disabled|\[disabled\]|aria-disabled/.test(s.replace(/:is\([^()]*:enabled[^()]*\)/g, '').replace(/:not\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ''));
 /** Die Selektoren der Regeln, die Schrift oder Grund setzen. @param {string} sheet */
-const inkSelectors = (sheet) => [...new Set(appCss(sheet).rules
+const inkSelectors = (sheet, cssOf = appCss) => [...new Set(cssOf(sheet).rules
   .filter((r) => !r.at.some((/** @type {string} */ a) => /print|forced-colors|prefers-contrast/.test(a)) && r.decls.some((/** @type {any} */ d) => /^(?:color|background|background-color)$/.test(d.prop)))
   .flatMap((r) => r.selectors))].filter((s) => s !== 'html' && !s.includes('::') && !onlyOff(s));
 
@@ -320,8 +368,11 @@ const GLYPHS = ['.dms-result__open', ':root .dms-result__open', '.rw-own__target
 /** Ihr Grund kommt erst zur Laufzeit (`style` aus `prefersInkText()`, test:contrast). */
 const RUNTIME_GROUND = ['.nav-sidebar__avatar--ink', '.nav-sidebar__avatar--on-color', '.quick-link-face--ink'];
 
-/** @param {'light' | 'dark'} theme */
-export function weakUndrawn(theme) {
+/**
+ * @param {'light' | 'dark'} theme
+ * @param {(sheet: string) => ReturnType<typeof appCss>} [cssOf] nur fuer die Gegenprobe: die Suite misst die echte Kaskade
+ */
+export function weakUndrawn(theme, cssOf = appCss) {
   /** @type {Map<string, string>} */
   const weak = new Map();
   /** @type {Set<string>} */
@@ -329,10 +380,11 @@ export function weakUndrawn(theme) {
   /** @type {Set<string>} */
   const measured = new Set();
   const drawn = drawnSelectors();
-  for (const sheet of new Set(MASTERS.map((m) => m.sheet))) {
-    const css = appCss(sheet);
+  // reminders.css gehoert keiner aufgezeichneten Seite: loadReminderStyles() haengt es zur Laufzeit an (offline.ts, #4168).
+  for (const sheet of new Set([...MASTERS.map((m) => m.sheet), 'reminders.css'])) {
+    const css = cssOf(sheet);
     const env = within(css, { ...DESKTOP, supports: () => true, media: { ...DESKTOP.media, 'prefers-color-scheme': theme } });
-    for (const selector of inkSelectors(sheet)) {
+    for (const selector of inkSelectors(sheet, cssOf)) {
       if (drawn.has(selector) || measured.has(selector) || RUNTIME_GROUND.includes(selector)) continue;
       if (/\[data-theme="?(light|dark)/.exec(selector)?.[1] === (theme === 'light' ? 'dark' : 'light')) continue;
       const built = build(selector, theme);
