@@ -1357,6 +1357,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
   const ZONES = ['--fab-safe-zone', '--bulk-pill-safe-zone', '--install-prompt-tail'];
   const wrong = new Set();
   const asked = new Set();
+  const clipping = new Set();
   let own = 0;
   for (const m of MASTERS) {
     const main = /** @type {El | null} */ (m.root.querySelector('.app-content'));
@@ -1364,7 +1365,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
     const css = appCss(m.sheet);
     const ports = /** @type {El[]} */ ([...main.querySelectorAll('.page-scrollport')]);
     const inner = ports.filter((p) => !p.querySelector('.page-scrollport'));
-    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.page-transition > *')]);
+    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.app-page')]);
     const key = `${m.page} ${[main, ...ports, ...roots].map(chain).join('|')}`;
     if (asked.has(key)) continue;
     asked.add(key);
@@ -1384,7 +1385,10 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
       for (const p of inner) if (tail(p, 'padding-bottom') !== 500) say(p, `legt seinen Boden selbst fest bei ${env.viewport}px`);
       // Ein clippender Modul-Root scrollt nicht: ohne markierten Port darin stuende der Nachlauf im Leeren.
       for (const root of roots) {
-        if (flow(root, env) === 'hidden' && !root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
+        // Der Fehlerbildschirm von Kalender und Schichtplan steht ohne Liste da.
+        if (flow(root, env) !== 'hidden' || root.querySelector('.empty-state[role="alert"]')) continue;
+        clipping.add(m.page);
+        if ( !root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
       }
     }
     // Ohne Position entkommen `.sr-only`-Kinder dem Clipping: 21 Namen machten #main-content zum zweiten Scroller.
@@ -1393,7 +1397,7 @@ test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau ein
       if (![PHONE, WIDE].some((env) => /auto|scroll/.test(flow(p, env)))) say(p, 'scrollt nirgends');
     }
   }
-  assert.ok(own >= 20, `Reichweite: ${own} Scrollports`);
+  assert.ok(own >= 20 && clipping.size >= 8, `Reichweite: ${own} Scrollports, clippende Seiten: ${[...clipping]}`);
   assert.deepEqual([...wrong].sort(), []);
 });
 
