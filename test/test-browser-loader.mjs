@@ -22,7 +22,7 @@ function shellStub(name, register) {
 
 const STUBS = {
   '/sw-register.js': `
-    export function clearApiCache() {}
+    export function clearApiCache() { return globalThis.__clearApiCache?.(); }
     export const UPDATE_RELOAD_DELAY_MS = 200;
     export function onServiceWorkerUpdate() { return () => {}; }
   `,
@@ -662,7 +662,7 @@ const STUBS = {
   '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const getLastKitchenRoute = () => '/meals';
-    export const refreshKitchenBadges = () => {};
+    export const refreshKitchenBadges = () => { globalThis.__refreshKitchenBadges?.(); };
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
   `,

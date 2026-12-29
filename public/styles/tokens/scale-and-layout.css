@@ -444,7 +444,7 @@
    * Bahn waechst zwischen den beiden Grenzen mit der Flaeche mit. Die Schwelle,
    * ab der die Detailspalte erscheint, steht als Wert hier, damit sie einen
    * Namen hat - `@container` kann keine Variable lesen, die Regel in layout.css
-   * schreibt sie deshalb aus, und test:frontend-audit (PAGE-019) haelt beide
+   * schreibt sie deshalb aus, und test:page-frame (PAGE-019) haelt beide
    * gleich.
    *
    * 65rem = 1040px Modulflaeche: ein 1280er-Laptop (1060px neben der
@@ -547,7 +547,7 @@
    * und schnitt das Dashboard-Raster mitten in einer Widget-Reihe ab. Nötig ist
    * nicht „nie verdeckt", sondern „nie unerreichbar"; die Begründung samt
    * Messung steht an der Regel in layout.css. ENTFALLEN bleibt --fab-lane
-   * (Guard in test-frontend-audit.js).
+   * (keine Gasse in der Zeile: test-control-cascade-pages.js).
    *
    * AUF DEM TELEFON GIBT ES DIESE ZONE NICHT MEHR (2026-08-10).
    * Der FAB sass dort ueber der Bottom-Nav und hielt sich einen Streifen ueber

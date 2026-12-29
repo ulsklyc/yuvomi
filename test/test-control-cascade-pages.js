@@ -16,6 +16,7 @@ import { MASTERS, WIDE, drawing, first, len, master, pagesOf, token, val } from 
 import { readFileSync } from './read-source.js';
 import { markupOf } from './lit-markup.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml } from './css-cascade.js';
+import { matchesComplex } from './fake-dom.js';
 import { CHART } from '../public/utils/chart.ts';
 import { contrastRatio } from '../public/utils/contrast.ts';
 
@@ -394,6 +395,15 @@ test('Kuechenleiste: kein Reiter gibt nach, die Leiste scrollt, und kein Label w
   assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab', 150, (el, read) => read(el, 'flex', PHONE) !== '0 0 auto' && `${read(el, 'flex', PHONE)}`), []);
   assert.deepEqual(offenders('.sub-tabs-bar', 60, (el, read) => read(el, 'overflow-x', PHONE) !== 'auto' && 'scrollt nicht'), []);
   assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab__label', 150, (el, read) => read(el, 'text-overflow', PHONE) === 'ellipsis' && 'gekuerzt'), []);
+});
+
+test('jede Listenseite zeichnet die geteilte Zeile im geteilten Traeger, und am Telefon steht die Ansichtswahl der Aufgaben im Menue', () => {
+  // Agenda, Kontakte und Aufgaben standen mit einem eigenen Nachbau der Zeile darin.
+  const shared = pagesOf(drawing('.row-carrier .list-row'));
+  assert.deepEqual(['birthdays', 'budget', 'calendar', 'contacts', 'documents', 'housekeeping', 'inventory', 'pantry', 'recipes', 'rewards', 'schedule', 'shopping', 'tasks', 'waste'].filter((page) => !shared.includes(page)), []);
+  // Eine 76px-Gasse fuer den FAB in jeder Zeile liess bei 320px rund vier Zeichen Namen uebrig; Platz macht der Nachlauf.
+  assert.deepEqual(offenders('.row-carrier .list-row', 300, (el, read) => len(read(el, 'padding-inline-end', PHONE) ?? '0px') > 32 && 'haelt eine Gasse frei'), []);
+  assert.deepEqual(offenders('.tasks-view-toggle', 1, (el, read) => (read(el, 'display', PHONE) !== 'none' || read(el, 'display', WIDE) === 'none') && 'steht auf der falschen Breite'), []);
 });
 
 test('Uebersicht der Einstellungen: ein Traeger je Bereich, einspaltig in jeder Breite, die Beschreibung nur neben Platz', () => {
@@ -1144,4 +1154,277 @@ test('ohne Bewegung oeffnet und schliesst eine Leseansicht ohne Uebergang, sonst
     assert.equal(val(css, el, prop, still), 'none', cls);
     assert.notEqual(val(css, el, prop, DESKTOP) ?? 'none', 'none', cls);
   }
+});
+
+// ------------------------------------------------------------------
+// Was verborgen ist, haelt seinen Platz oder nimmt keinen Zeiger
+// ------------------------------------------------------------------
+
+/** Ein Element unter dem Zeiger (oder mit dem Fokus darin), sein Weg nach oben mit. @param {El} el @param {string} name */
+const reached = (el, name) => {
+  const more = new Map();
+  for (let at = /** @type {any} */ (el); at; at = at.parentElement) more.set(at, new Set([name]));
+  return live(more);
+};
+
+test('was erst unter dem Zeiger oder mit dem Fokus erscheint, nimmt vorher keinen Klick', async () => {
+  /** @type {Set<string>} */
+  const wrong = new Set();
+  const done = new Set();
+  /** @type {Set<string>} */
+  const revealed = new Set();
+  /** @param {string} where @param {any} css @param {any} root @param {Env} env */
+  const ask = (where, css, root, env) => {
+    const rest = live();
+    for (const el of candidates(css, root, 'opacity', /^0$/)) {
+      const key = `${where} ${el.parentElement?.className} > ${el.className}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      if (val(css, el, 'opacity', env, { state: rest }) !== '0') continue;
+      const shows = ['hover', 'focus-within'].some((name) => val(css, el, 'opacity', env, { state: reached(el, name) }) === '1');
+      if (!shows) continue;
+      // Ein Wort der eingeklappten Seitenleiste ist Text, kein Ziel.
+      if (el.classList.contains('nav-item__label') || el.classList.contains('nav-section-label')) continue;
+      revealed.add(el.className);
+      if (val(css, el, 'pointer-events', env, { state: rest }) !== 'none' && val(css, el, 'visibility', env, { state: rest }) !== 'hidden') wrong.add(`${where}: ${nameOf(el)}`);
+    }
+  };
+  for (const m of MASTERS) ask(`${m.sheet} ${m.width}`, appCss(m.sheet), m.root, m.env);
+  assert.ok(done.size >= 40, `Reichweite: ${done.size} im Ruhezustand unsichtbare Elemente gefragt`);
+  // Die eingeklappte Seitenleiste zeichnet kein Abzug.
+  await withShell({ width: 1280 }, ({ doc, app }) => {
+    /** @type {any} */ (doc.documentElement).classList.add('sidebar-collapsed');
+    ask('eingeklappte Seitenleiste', appCss(), app, DESKTOP);
+  });
+  assert.ok(revealed.has('nav-sidebar__account-chevron'), `Reichweite: eingeblendet wird ${[...revealed]}`);
+  assert.deepEqual([...wrong], []);
+});
+
+test('der Griff der Einzelzeile bleibt unsichtbar stehen: die Bedienzone springt nicht (Re-Critique 2026-10-17, A2)', () => {
+  // `display: none` rueckte Menge, Avatare und Mehr-Knopf der Einzelzeile um die Griffbreite nach rechts (Einkauf 390: 276 -> 314).
+  const seen = new Set();
+  for (const { m, css, els } of drawing('.row-carrier > .swipe-row .list-row__drag', ({ page }) => /shopping|tasks/.test(page))) {
+    // Am Telefon steht der Griff erst beim Sortieren.
+    for (const page of m.root.querySelectorAll('.tasks-page, .shopping-page')) page.classList.add('is-sorting');
+    const state = live();
+    const shown = (/** @type {El} */ el) => val(css, el, 'display', m.env, { state }) !== 'none';
+    const alone = els.filter((el) => el.closest('.row-carrier')?.children.length === 1);
+    if (!els.some((el) => !alone.includes(el) && shown(el))) continue;
+    for (const el of alone) {
+      seen.add(`${m.page} ${m.width}`);
+      assert.deepEqual([shown(el), val(css, el, 'visibility', m.env, { state })], [true, 'hidden'], `${m.page}/${m.state}`);
+      const main = /** @type {El | null} */ (el.closest('.task-card__main'));
+      const columns = main && val(css, main, 'grid-template-columns', m.env, { state });
+      if (columns && m.width < 640) assert.match(columns, /1fr\) auto auto/, `${m.page}/${m.state}: die Spalte des Griffs fehlt`);
+    }
+  }
+  for (const where of ['shopping 1280', 'tasks 1280', 'tasks 375']) assert.ok(seen.has(where), `Reichweite: ${where} in ${[...seen]}`);
+});
+
+test('der Ruecksprung auf heute ist im laufenden Zeitraum unsichtbar und haelt seinen Platz (PR #1200)', () => {
+  const hits = drawing('.btn.is-current');
+  assert.ok(new Set(hits.map(({ m }) => m.page)).size >= 5, `Reichweite: ${pagesOf(hits)}`);
+  let measured = 0;
+  for (const { m, css, els } of hits) for (const el of els) {
+    assert.equal(val(css, el, 'visibility', m.env), 'hidden', m.page);
+    const display = val(css, el, 'display', m.env);
+    el.classList.remove('is-current');
+    const [elsewhere, position] = [val(css, el, 'display', m.env), val(css, el, 'position', m.env)];
+    el.classList.add('is-current');
+    // Am Telefon liegt er auf dem Wert selbst und nimmt keinen Platz ein.
+    if (position === 'absolute') continue;
+    measured += 1;
+    // Aus dem Fluss genommen liefe der Pfeil daneben mit jedem Wechsel unter dem Finger weg.
+    assert.equal(display, elsewhere, `${m.page} ${m.width}: im laufenden Zeitraum eine andere Box`);
+  }
+  assert.ok(measured >= 20, `Reichweite: ${measured} Knoepfe im Fluss`);
+});
+
+test('der Wochenkopf der Mahlzeiten kuerzt sein Datum und haelt „Heute" am Telefon auf Pfeilbreite, in einer Zeile (PR #1200)', () => {
+  const phone = at(PHONE, { width: 320 });
+  const label = first('meals', '.week-nav__label');
+  assert.deepEqual(['overflow', 'text-overflow', 'white-space'].map((p) => val(label.css, label.el, p, phone)), ['hidden', 'ellipsis', 'nowrap'], 'sonst malt der Text unter den Pfeil');
+  const today = first('meals', '.week-nav__today');
+  assert.equal(len(val(today.css, today.el, 'min-width', phone)), len(val(today.css, today.el, 'min-height', phone)), 'schmal ein Icon-Knopf, kein Wort in der Breite der Sprache');
+  assert.notEqual(val(today.css, today.el, 'flex-basis', phone), '100%');
+  const nav = first('meals', '.week-nav');
+  for (const env of [phone, WIDE]) assert.notEqual(val(nav.css, nav.el, 'flex-wrap', env), 'wrap', 'keine eigene Zeile fuer „Heute"');
+});
+
+test('die Symbolauswahl gibt ihre Hoehe an das Raster weiter: der Fuss bleibt im Bild', () => {
+  // Die Regel stand an einer Klasse, die kein Markup trug: das Raster wuchs, und Entfernen/Abbrechen lagen unter der Kante.
+  const { css, el: results } = first('components-waste', '.icon-picker__results');
+  const phone = { ...PHONE, viewportHeight: 568 };
+  const dialog = /** @type {El} */ (results.closest('dialog'));
+  assert.notEqual(val(css, dialog, 'max-height', phone) ?? 'none', 'none', 'Vorbedingung: der Dialog ist gedeckelt');
+  assert.notEqual(results.parentElement, dialog, 'Reichweite: zwischen Dialog und Raster steht der Wrapper');
+  for (let el = results.parentElement; el && el !== dialog; el = el.parentElement) {
+    assert.deepEqual(['display', 'flex-direction', 'min-height'].map((p) => val(css, el, p, phone)), ['flex', 'column', '0'], nameOf(el));
+    assert.notEqual(val(css, el, 'max-height', phone) ?? 'none', 'none', nameOf(el));
+  }
+  assert.equal(val(css, results, 'overflow-y', phone), 'auto');
+});
+
+test('Sync-Konten: eine lange Adresse sprengt am Telefon die Spalte nicht, und genau EIN Rahmen umschliesst das Konto', () => {
+  const lists = drawing('.settings-sync-accounts');
+  assert.ok(pagesOf(lists).length >= 5, `Reichweite: ${pagesOf(lists)}`);
+  for (const { m, css, els } of lists) for (const el of els) assert.equal(val(css, el, 'grid-template-columns', PHONE), 'minmax(0, 1fr)', m.page);
+  for (const { m, css, els } of drawing('.settings-status-summary__details li')) for (const el of els) assert.equal(val(css, el, 'overflow-wrap', PHONE), 'anywhere', m.page);
+  const accounts = drawing('.caldav-account-item');
+  assert.ok(accounts.length >= 3, `Reichweite: ${pagesOf(accounts)}`);
+  let inner = 0;
+  for (const { m, css, els } of accounts) for (const el of els) {
+    assert.equal(val(css, el, 'border-top-style', PHONE), 'solid', m.page);
+    // Aus der Tinte gemischt: --color-border ist im dunklen Theme dunkler als die Karte (1,06:1), ein Glas-Token auf Weiss unsichtbar.
+    assert.ok(String(val(css, el, 'border-top-color', PHONE)).includes(String(token('--color-text-primary'))), m.page);
+    for (const part of el.querySelectorAll('.settings-status-summary, .settings-disclosure')) {
+      inner += 1;
+      assert.ok(['0', '0px', 'none'].some((none) => [val(css, part, 'border-left-width', PHONE), val(css, part, 'border-left-style', PHONE)].includes(none)), `${m.page}: ${nameOf(part)} rahmt ein zweites Mal`);
+    }
+  }
+  assert.ok(inner >= 3, 'Reichweite: Statuszeile und Kalenderliste im Konto');
+});
+
+// ------------------------------------------------------------------
+// Fokusring, FAB, Zielgroesse (bis 2026-12-29 Regex in test-frontend-audit.js)
+// ------------------------------------------------------------------
+
+test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und einen der beiden Abstaende', () => {
+  // Sechs Spezifikationen standen nebeneinander; beim Durchtabben sprangen Farbe und Abstand.
+  // Wer eine andere Farbe braucht, setzt `--focus-ring-color` um (Gefahr, FAB, Konto), nicht den Ring.
+  // `prefers-contrast` hebt die Breite: ein woertlich geschriebener Ring gleicht dem Token nur ohne diese Vorgabe.
+  const CONTRAST = { ...WIDE, media: { ...WIDE.media, 'prefers-contrast': 'more' } };
+  const width = appCss().resolve('var(--focus-ring-width)', elementOf('<html><body></body></html>', 'body'), { env: CONTRAST });
+  assert.notEqual(width, token('--focus-ring-width'), 'Reichweite: hoher Kontrast hebt die Breite');
+  const plain = `${token('--focus-ring-width')} solid ${token('--focus-ring-color')}`;
+  const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
+  const recolor = appCss().rules.filter((r) => r.decls.some((/** @type {any} */ d) => d.prop === '--focus-ring-color')).flatMap((r) => r.selectors).filter((s) => !/^(?::root|html)$/.test(s));
+  const recolors = (/** @type {El} */ el, /** @type {any} */ state) => recolor.some((s) => matchesComplex(s, el, state));
+  let [rings, after] = [0, 0];
+  const wrong = new Set();
+  /** @type {Map<string, string[]>} */
+  const rulesOf = new Map();
+  const asked = new Set();
+  for (const { m, css, els } of drawing('button, a[href], input, select, textarea, summary, [tabindex="0"]')) {
+    const selectors = rulesOf.get(m.sheet) ?? css.rules.filter((r) => r.decls.some((/** @type {any} */ d) => /^(?:outline|--focus-ring-color)/.test(d.prop))).flatMap((r) => r.selectors).filter((s) => !/::(?!after)/.test(s));
+    rulesOf.set(m.sheet, selectors);
+    for (const el of els) {
+      const state = live(new Map([[el, new Set(['focus', 'focus-visible'])]]));
+      // Wen dieselben Ringregeln treffen, der hat denselben Ring: die Kaskade antwortet einmal je Satz.
+      const key = [m.sheet, ...selectors.flatMap((s, i) => (matchesComplex(s.replace('::after', ''), el, /** @type {any} */ (state)) ? [i] : []))].join();
+      if (asked.has(key)) continue;
+      asked.add(key);
+      // Tag im Monatsraster, Haken an der Wand und Mitgliedszeile zeichnen ihren Ring am `::after`.
+      for (const pseudo of [undefined, 'after']) {
+        const read = (/** @type {string} */ prop, env = WIDE) => val(css, el, prop, env, { state, pseudo });
+        const outline = read('outline');
+        if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
+        if (pseudo) after += 1; else rings += 1;
+        // Nur wo eine Regel die Ringfarbe umsetzt oder der Ring abweicht, fragt der Fall das Element selbst (teuer).
+        const asks = outline === plain && !recolors(el, state) ? plain : `${token('--focus-ring-width')} solid ${css.resolve('var(--focus-ring-color)', el, { env: WIDE, state })}`;
+        if (outline !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${outline} statt ${asks}`);
+        const more = read('outline', CONTRAST) ?? '';
+        if (!more.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} bleibt bei hohem Kontrast ${more}`);
+        const offset = read('outline-offset');
+        if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+      }
+    }
+  }
+  assert.ok(rings >= 40 && after >= 2, `Reichweite: ${rings} Ringe, ${after} am ::after`);
+  assert.deepEqual([...wrong].sort(), []);
+});
+
+test('#634: der FAB jeder Seite bleibt sichtbar und tippbar, und kein Blatt erreicht ihn nur ueber seine Seite', () => {
+  const pages = drawing('.page-fab').filter(({ els }) => !els[0].closest('.page-toolbar'));
+  assert.ok(pagesOf(pages).length >= 10, `Reichweite: ${pagesOf(pages)}`);
+  const wrong = new Set();
+  let moved = 0;
+  for (const { m, css, els: [fab] } of pages) {
+    const look = () => css.rules.flatMap((r) => r.selectors).filter((s) => /\.page-fab|#[\w-]*fab/.test(s) && matchesComplex(s, fab, /** @type {any} */ (live())));
+    for (const env of [PHONE, WIDE]) {
+      if (val(css, fab, 'opacity', env) === '0') wrong.add(`${m.page}: unsichtbar`);
+      if (val(css, fab, 'pointer-events', env) === 'none') wrong.add(`${m.page}: nimmt keinen Tipp`);
+    }
+    // adoptPageFab() hebt ihn (das Schnellmenue samt Gruppe) in die Shell: was nur in der Seite traf, trifft danach nicht mehr.
+    const unit = /** @type {El} */ (fab.closest('.page-fab-group') ?? fab);
+    if (unit.closest('.fab-layer')) continue;
+    moved += 1;
+    const home = /** @type {El} */ (unit.parentElement);
+    const next = home.children[home.children.indexOf(unit) + 1] ?? null;
+    const here = look();
+    const shell = /** @type {El} */ (one(m.root, '.app-shell'));
+    shell.insertAdjacentHTML('beforeend', '<div class="fab-layer" id="fab-layer"></div>');
+    const layer = /** @type {El} */ (shell.children.at(-1));
+    layer.append(unit);
+    const there = look();
+    if (val(css, fab, 'display', WIDE) === 'none' && len(val(css, shell, '--fab-tail', WIDE) ?? '0px') !== 0) wrong.add(`${m.page}: ausgeblendet, sein Nachlauf bleibt`);
+    home.insertBefore(unit, next);
+    layer.remove();
+    for (const s of here.filter((x) => !there.includes(x))) wrong.add(`${m.page}: "${s}" trifft ihn nur in der Seite`);
+  }
+  assert.ok(moved >= 10, `Reichweite: ${moved} FABs in die Shell gehoben`);
+  assert.deepEqual([...wrong], []);
+});
+
+test('der Nachlauf der Shell haengt am innersten Scrollport der Seite, genau einmal, und nie an der Box um ihn herum', () => {
+  // An .app-content verkuerzte er den Port der Seite (76px totes Band), an einem eigenen dritten Padding-Wert verschwand er.
+  const ZONES = ['--fab-safe-zone', '--bulk-pill-safe-zone', '--install-prompt-tail'];
+  const wrong = new Set();
+  const asked = new Set();
+  const clipping = new Set();
+  let own = 0;
+  for (const m of MASTERS) {
+    const main = /** @type {El | null} */ (m.root.querySelector('.app-content'));
+    if (!main) continue;
+    const css = appCss(m.sheet);
+    const ports = /** @type {El[]} */ ([...main.querySelectorAll('.page-scrollport')]);
+    const inner = ports.filter((p) => !p.querySelector('.page-scrollport'));
+    const roots = /** @type {El[]} */ ([...main.querySelectorAll('.app-page, .meals-page, .shopping-page')]);
+    const key = `${m.page} ${[main, ...ports, ...roots].map(chain).join('|')}`;
+    if (asked.has(key)) continue;
+    asked.add(key);
+    own += inner.length;
+    // Die Kaskade zerlegt `overflow` nicht in seine Achsen.
+    const flow = (/** @type {El} */ el, /** @type {Env} */ env) => String(val(css, el, 'overflow-y', env) ?? val(css, el, 'overflow', env) ?? 'visible').split(' ').at(-1) ?? '';
+    const say = (/** @type {El} */ el, /** @type {string} */ what) => wrong.add(`${m.page}: ${nameOf(el)} ${what}`);
+    for (const env of [PHONE, WIDE]) {
+      const tail = (/** @type {El} */ el, /** @type {string} */ prop) => {
+        const kept = el.getAttribute('style');
+        const [none, some] = ['0px', '500px'].map((v) => { el.setAttribute('style', `${kept ?? ''};--shell-tail:${v};${ZONES.map((z) => `${z}:${v}`).join(';')}`); return len(val(css, el, prop, env) ?? '0px'); });
+        if (kept == null) el.removeAttribute('style'); else el.setAttribute('style', kept);
+        return some - none;
+      };
+      if (tail(main, 'padding-bottom') !== (inner.length ? 0 : 500)) say(main, inner.length ? 'polstert, obwohl ihr Kind scrollt' : 'haelt den Nachlauf nicht frei');
+      if (tail(main, 'margin-bottom') !== 0) say(main, 'verkuerzt sich um den Nachlauf');
+      for (const p of inner) if (tail(p, 'padding-bottom') !== 500) say(p, `legt seinen Boden selbst fest bei ${env.viewport}px`);
+      // Ein clippender Modul-Root scrollt nicht: ohne markierten Port darin stuende der Nachlauf im Leeren.
+      for (const root of roots) {
+        // Der Fehlerbildschirm von Kalender und Schichtplan steht ohne Liste da.
+        if (flow(root, env) !== 'hidden' || root.querySelector('.empty-state[role="alert"]')) continue;
+        clipping.add(m.page);
+        if (!root.matches('.page-scrollport') && !root.querySelector('.page-scrollport')) say(root, 'clippt ohne markierten Scrollport');
+      }
+    }
+    // Ohne Position entkommen `.sr-only`-Kinder dem Clipping: 21 Namen machten #main-content zum zweiten Scroller.
+    for (const p of ports) {
+      if ((val(css, p, 'position', PHONE) ?? 'static') === 'static') say(p, 'ist kein Containing Block');
+      if (![PHONE, WIDE].some((env) => /auto|scroll/.test(flow(p, env)))) say(p, 'scrollt nirgends');
+    }
+  }
+  assert.ok(own >= 20 && clipping.size >= 8 && clipping.has('meals') && clipping.has('shopping'), `Reichweite: ${own} Scrollports, clippende Seiten: ${[...clipping]}`);
+  assert.deepEqual([...wrong].sort(), []);
+});
+
+test('Zielgroesse: am Zeiger und am Finger gilt die Zahl aus DESIGN.md, und der Zeiger entscheidet, nicht die Breite', () => {
+  const bullet = /- \*\*Touch-Targets:\*\*[\s\S]*?(?=\n- )/.exec(readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8'))?.[0].replace(/\s+/g, ' ') ?? '';
+  const stated = /`--target-base` (\d+)px auf Zeigerger(?:ä|ae?)ten.*?`@media \(hover: none\)` auf (\d+)px/.exec(bullet);
+  assert.ok(stated, `DESIGN.md nennt beide Zahlen mit ihrem Kriterium: ${bullet}`);
+  const [pointer, finger] = [Number(stated[1]), Number(stated[2])];
+  const root = elementOf('<html><body></body></html>', 'body');
+  const size = (/** @type {string} */ name, /** @type {Env} */ env) => len(appCss().resolve(`var(${name})`, root, { env }));
+  for (const width of [390, 1180, 1440]) {
+    assert.equal(size('--target-base', at(DESKTOP, { width })), pointer, `Maus bei ${width}px`);
+    assert.equal(size('--target-base', at(PHONE, { width })), finger, `Finger bei ${width}px`);
+  }
+  assert.ok(pointer >= size('--target-md', DESKTOP), 'nicht unter der Untergrenze --target-md');
 });

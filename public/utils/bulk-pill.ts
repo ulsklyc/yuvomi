@@ -324,7 +324,7 @@ function paint(spec: BulkSpec, pending: BulkAction | null): HTMLElement | null {
  * @param spec.actions
  *   `count` setzt eine Marke an die Kapsel, sichtbar erst dort, wo das Subjekt
  *   wegfällt. `danger` gibt ihr die Tinte der Gefahr, `confirm` die Rückfrage -
- *   beides gehört zusammen und ein Guard prüft das (test-frontend-audit.js).
+ *   beides gehört zusammen, geprüft an der Pille jeder Seite, die löscht (z. B. test-tasks-page.js).
  *   `confirm.detail` ist optional: eine Folge, die die Frage nicht trägt
  *   (Dokumente: kein Papierkorb), als eigene Zeile unter Frage und Wahl.
  */

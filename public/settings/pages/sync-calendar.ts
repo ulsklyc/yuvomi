@@ -15,7 +15,7 @@ import { appleProvider, APPLE_PROVIDER_ID } from './sync-calendar/apple.ts';
 import { bindDefaultAssigneeBackfill } from './sync-calendar/backfill.ts';
 import { loadCalDAVAccounts, openAccountDialog } from './sync-calendar/caldav.ts';
 import { isAdmin, type User } from './sync-calendar/common.ts';
-import { googleProvider, GOOGLE_PROVIDER_ID } from './sync-calendar/google.ts';
+import { googleProvider, GOOGLE_PROVIDER_ID, type GoogleStatus } from './sync-calendar/google.ts';
 import { copyFieldValue, googleAcceptsRedirect } from './sync-calendar/google-setup.ts';
 import { outlookProvider, OUTLOOK_PROVIDER_ID } from './sync-calendar/outlook.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
@@ -74,14 +74,17 @@ async function renderMoreProviders(container: HTMLElement, user: User) {
     api.get('/calendar/outlook/status'),
   ])).map((answer) => (answer.status === 'fulfilled' ? answer.value : null));
 
-  const [providers] = elementsOf(html`<div class="settings-providers"
-    >${googleProvider(google, user)}${outlookProvider(outlook?.data, user)}${appleProvider(apple, user)}</div>`);
   const admin = isAdmin(user);
+  const googleNotice = (status: GoogleStatus) => reauthBanner(t('settings.googleCalendar'), admin, status.configured,
+    html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/google/auth">${t('settings.outlookReconnect')}</a>`);
+
+  const [providers] = elementsOf(html`<div class="settings-providers"
+    >${googleProvider(google, user, (status) => drawReauthBanners(container, [googleNotice(status)]))}${outlookProvider(outlook?.data, user)}${appleProvider(apple, user)}</div>`);
   drawReauthBanners(container, [
-    google?.connected && google.needsReauth && reauthBanner(t('settings.googleCalendar'),
-      admin ? html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/google/auth">${t('settings.outlookReconnect')}</a>` : nothing),
-    outlook?.data?.accounts?.some((account: { needsReauth?: boolean }) => account.needsReauth) && reauthBanner(t('settings.outlookCalendar'),
-      admin ? html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/outlook/auth">${t('settings.outlookReconnect')}</a>` : nothing),
+    google?.connected && google.needsReauth && googleNotice(google),
+    outlook?.data?.accounts?.some((account: { needsReauth?: boolean }) => account.needsReauth)
+      && reauthBanner(t('settings.outlookCalendar'), admin, outlook.data.configured,
+        html`<a class="btn btn--primary btn--sm" href="/api/v1/calendar/outlook/auth">${t('settings.outlookReconnect')}</a>`),
   ]);
 
   host.replaceChildren(createDisclosure({
@@ -92,10 +95,16 @@ async function renderMoreProviders(container: HTMLElement, user: User) {
   }));
 }
 
-/** A refused sign-in stands at the top of the sheet, not only on its card behind "More providers" (#3663). */
-const reauthBanner = (name: string, reconnect: Markup | typeof nothing) => html`<div
-  class="settings-banner settings-banner--error" role="alert"
-  ><p>${name}: ${t('settings.outlookReauthRequired')}</p>${reconnect}</div>`;
+/**
+ * A refused sign-in stands at the top of the sheet, not only on its card behind "More providers" (#3663).
+ * Without the credentials in the environment the way to the provider ends on a 503, so the notice
+ * says what is missing instead of linking there (#4115).
+ */
+function reauthBanner(name: string, admin: boolean, configured: boolean | undefined, reconnect: Markup): Markup {
+  const next = configured ? reconnect : html`<p>${t('settings.notConfigured')}</p>`;
+  return html`<div class="settings-banner settings-banner--error" role="alert"
+    ><p>${name}: ${t('settings.outlookReauthRequired')}</p>${admin ? next : nothing}</div>`;
+}
 
 function drawReauthBanners(container: HTMLElement, banners: unknown[]) {
   container.querySelector('#sync-calendar-banner')?.before(...elementsOf(html`${banners.filter(Boolean)}`));

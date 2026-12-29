@@ -18,6 +18,9 @@ const log = createLogger('CalDAV');
 /** @type {SyncFailure} */
 const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
 
+/** @type {SyncFailure} */
+const RUN_FAILED = { reason: 'caldav_sync_failed' };
+
 /** The server names no collection although some are selected: an incomplete answer. @type {SyncFailure} */
 export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
 
@@ -29,7 +32,7 @@ export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
  */
 export function syncFailureOf(err) {
   const failure = remoteFailure(err);
-  if (!failure) return { reason: 'caldav_sync_failed' };
+  if (!failure) return RUN_FAILED;
   return failure.params ? { reason: failure.reason, params: failure.params } : { reason: failure.reason };
 }
 
@@ -71,8 +74,10 @@ export function recordOutcome(conn, accountId, direction, failure) {
 
 /**
  * Keeps the outcome of one account of a run and notes a failure for the answer.
- * Not when the account got another server or sign-in, or was deleted, while the
- * run waited: how the old one ended says nothing about it.
+ * When the account got another server or sign-in while the run waited, how the old
+ * one ended says nothing about it: nothing is kept, but the answer names the
+ * account with the general case, as it was not synced as it stands now (#4083).
+ * A deleted account is left out of both.
  * @param {any} conn
  * @param {{ id: number, name: string, caldav_url: string, username: string, password: string }} account  as the run read it
  * @param {Direction} direction
@@ -81,7 +86,11 @@ export function recordOutcome(conn, accountId, direction, failure) {
  */
 export function settleOutcome(conn, account, direction, failure, failed) {
   const current = conn.prepare('SELECT caldav_url, username, password FROM caldav_accounts WHERE id = ?').get(account.id);
-  if (!current || !sameConnection(current, account)) return;
+  if (!current) return;
+  if (!sameConnection(current, account)) {
+    failed.push({ id: account.id, name: account.name, ...RUN_FAILED });
+    return;
+  }
   recordOutcome(conn, account.id, direction, failure);
   if (failure) failed.push({ id: account.id, name: account.name, ...failure });
 }

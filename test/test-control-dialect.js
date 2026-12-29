@@ -2529,3 +2529,25 @@ test('Pillen-Rueckfrage: ohne confirm.detail bleibt die Pille, wie sie war', asy
     assert.equal(bar.getAttribute('aria-labelledby'), bar.children[0].id);
   });
 });
+
+test('Pillen-Rueckfrage: die Bestaetigung wartet laenger als ein Doppeltipp, Abbrechen nicht', async () => {
+  await withPillDom(async (/** @type {any} */ { setBulkPill, layer }) => {
+    setBulkPill({ label: '2 ausgewaehlt', actions: [
+      { label: 'Loeschen', danger: true, confirm: { question: '2 Aufgaben loeschen?' }, onClick() {} },
+    ] });
+    // Beide Kapseln liegen bei 390 und 414px auf derselben Stelle: der zweite Tipp traefe die Bestaetigung.
+    /** @type {[() => void, number][]} */
+    const waits = [];
+    const { setTimeout: later } = globalThis;
+    globalThis.setTimeout = /** @type {any} */ ((/** @type {any} */ fn, /** @type {any} */ ms) => { waits.push([fn, ms]); return 0; });
+    /** @type {any} */
+    let bar;
+    try { bar = openConfirm(layer); } finally { globalThis.setTimeout = later; }
+    const [cancel, confirm] = bar.querySelector('.list-bulkbar__choices').children;
+    assert.deepEqual([Boolean(cancel.disabled), confirm.disabled], [false, true]);
+    assert.equal(waits.length, 1);
+    assert.ok(waits[0][1] >= 250 && waits[0][1] <= 500, `zwischen Doppeltipp und gelesener Antwort: ${waits[0][1]}ms`);
+    waits[0][0]();
+    assert.equal(confirm.disabled, false);
+  });
+});

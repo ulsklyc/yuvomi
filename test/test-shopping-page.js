@@ -240,6 +240,27 @@ test('#3792: Zutaten abwaehlen - der Import laesst sie weg, die Vorschau zaehlt 
   });
 });
 
+test('Import aus dem Essensplan: die Meldung nennt die Liste, und Rueckgaengig nimmt genau das Angelegte zurueck', async () => {
+  // R23 D2: hier stand ein Toast ohne Ruecknahme und mit leerem Listennamen.
+  const counts = { transferred: 2, added: 2, updated: 0, skipped: 0, meals: 1 };
+  const write = (/** @type {string} */ _m, /** @type {string} */ path, /** @type {any} */ body) => (path.endsWith('/import-meal-plan')
+    ? { data: body.preview ? { ...counts, preview: true, items: [] } : { ...counts, added_ids: [31, 32], updated_items: [], ingredient_ids: [7] } } : { data: {} });
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.equal(page.toasts.length, 1);
+    const [message, , , undo] = /** @type {any[]} */ (page.toasts[0]);
+    assert.match(message, /^meals\.transferSuccess\{.*"list":"[^"]+"/, 'die Meldung nennt die Liste');
+    assert.equal(typeof undo, 'function', 'und bietet Rueckgaengig an');
+    await undo();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/items/undo-transfer'), [{ ids: [31, 32], ingredient_ids: [7] }]);
+  });
+});
+
 test('#3792 part 2: usual ingredients appear unchecked with indicator, can be re-included once, and keep state across range changes', async () => {
   const items = [
     { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
@@ -411,6 +432,22 @@ test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Kn
     assert.equal(page.container.querySelector('.shopping-item[data-item-id="6"]'), neighbour, 'die Nachbarzeile wurde nicht neu gezeichnet');
     assert.equal(page.container.querySelector('.items-lanes'), lanes, 'der Listentraeger bleibt stehen');
     assert.ok(list.isConnected);
+  });
+});
+
+test('Sammel-Pille: Loeschen nennt die Zahl und fragt, bevor es die abgehakten Artikel nimmt', async () => {
+  await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    const layer = /** @type {any} */ (page.doc.querySelector('#bulk-pill-layer'));
+    const remove = layer.querySelector('.list-bulkbar__action--danger');
+    assert.ok(remove, 'Loeschen sieht nicht aus wie "In den Vorrat"');
+    const count = remove.querySelector('.list-bulkbar__action-count');
+    assert.deepEqual([count?.textContent, count?.getAttribute('aria-hidden')], ['1', 'true'], 'die Zahl ist fuers Auge, der Name nennt sie schon');
+    remove.click();
+    assert.ok(layer.querySelector('.list-bulkbar--confirming'), 'der erste Tipp fragt');
+    assert.match(layer.querySelector('.list-bulkbar__subject').textContent, /shopping\.clearCheckedConfirm/);
+    assert.ok(page.container.querySelector('.shopping-item[data-item-id="5"]'), 'und loescht noch nichts');
   });
 });
 

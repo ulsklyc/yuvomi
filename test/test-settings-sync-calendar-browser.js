@@ -840,6 +840,72 @@ test('google, outlook and apple: an answer that comes after the sheet was left s
   }
 });
 
+/** The notices at the top of the sheet: words, links and role of each. */
+const notices = () => sheet.page.$$eval('.settings-banner--error', (all) => all
+  .filter((el) => !el.closest('#sync-calendar-banner'))
+  .map((el) => ({ text: el.textContent?.replace(/\s+/g, ' ').trim(), links: [...el.querySelectorAll('a')].map((a) => a.getAttribute('href')), role: el.getAttribute('role') })));
+
+test('the notice at the top (#3663): each refused sign-in with its own way back, gone once disconnected', async () => {
+  const google = { ...LINKED, needsReauth: true };
+  const outlook = { configured: true, accounts: [OUT, { ...OUT, id: 6, needsReauth: true }] };
+  sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
+  sheet.answer('GET /calendar/outlook/accounts/6/calendars', { data: [] });
+  sheet.answer('GET /calendar/google/calendars', { data: [] });
+  const expired = await sheet.t('settings.outlookReauthRequired');
+  const again = await sheet.t('settings.outlookReconnect');
+  const notice = async (/** @type {string} */ key, /** @type {string[]} */ links, more = '') => ({ text: `${await sheet.t(key)}: ${expired}${more}`, links, role: 'alert' });
+  const G = await notice('settings.googleCalendar', ['/api/v1/calendar/google/auth'], again);
+  const O = await notice('settings.outlookCalendar', ['/api/v1/calendar/outlook/auth'], again);
+
+  await openSync({ google });
+  assert.deepEqual(await notices(), [G]);
+  await openSync({ google: LINKED, outlook });
+  assert.deepEqual(await notices(), [O]);
+  await openSync({ google, outlook });
+  assert.deepEqual(await notices(), [G, O]);
+  sheet.answer('DELETE /calendar/google/disconnect', { ok: true });
+  await sheet.navigated();
+  await press(GOOGLE, 'settings.disconnect');
+  await sheet.answerQuestion(true);
+  await sheet.toast();
+  await sheet.until('the sheet is drawn again', () => /** @type {any} */ (window).__settingsNavigated?.length === 1);
+  await openSync({ google: { configured: true, connected: false, needsReauth: false }, outlook: { configured: true, accounts: [] } });
+  assert.deepEqual(await notices(), [], 'nothing connected, nothing to reconnect');
+
+  // Without the credentials the link would end on a 503 (#4115).
+  const missing = await sheet.t('settings.notConfigured');
+  await openSync({ google: { ...google, configured: false }, outlook: { ...outlook, configured: false } });
+  assert.deepEqual(await notices(), [await notice('settings.googleCalendar', [], missing), await notice('settings.outlookCalendar', [], missing)]);
+  await openSync({ google, member: true });
+  assert.deepEqual((await notices()).at(-1), await notice('settings.googleCalendar', []), 'a member is told and offered nothing');
+});
+
+test('the notice at the top comes up when a sign-in is refused while the sheet is open (#4115)', async () => {
+  await openGoogle();
+  assert.deepEqual(await notices(), []);
+  sheet.answer('POST /calendar/google/sync', REAUTH, 409);
+  sheet.answer('PUT /calendar/google/readonly', REAUTH, 409);
+  sheet.answer('GET /calendar/google/status', { ...LINKED, needsReauth: true });
+  // Both leave before either is refused; the notice comes once.
+  sheet.takeWrites();
+  await sheet.page.evaluate((lock, card, words) => {
+    /** @type {HTMLElement} */ (document.querySelector(lock)).click();
+    /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${card} .btn`)]).find((el) => el.textContent?.trim() === words)?.click();
+  }, G_LOCK, GOOGLE, await sheet.t('settings.syncNow'));
+  await sheet.until('the notice stands', () => document.querySelector('.settings-banner--error'));
+  await pause();
+  assert.deepEqual(calls().sort(), ['POST /calendar/google/sync', 'PUT /calendar/google/readonly']);
+  assert.deepEqual((await notices()).map(({ links }) => links), [['/api/v1/calendar/google/auth']]);
+
+  await openOutlook();
+  sheet.answer('GET /calendar/outlook/accounts/5/calendars', refusal('outlook_reauth_required', 409), 409);
+  await sheet.navigated();
+  await press(O_CARD, 'settings.caldavRefreshCalendars');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('settings.outlookReauthRequired')]);
+  await sheet.until('the sheet is drawn again', () => /** @type {any} */ (window).__settingsNavigated?.length === 1);
+  assert.deepEqual((await sheet.navigated()).map(([path]) => path), [HREF]);
+});
+
 test('the way back from OAuth: the banner says how it went, the providers open, the address is cleared', async () => {
   for (const [query, key, role, card] of [
     ['sync_ok=google', 'settings.syncSuccessGoogle', 'status', GOOGLE], ['sync_ok=outlook', 'settings.syncSuccessOutlook', 'status', OUTLOOK],
