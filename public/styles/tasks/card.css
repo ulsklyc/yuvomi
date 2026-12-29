@@ -61,8 +61,9 @@
  * zurückgenommene Fläche kam auf /tasks nie an (Codex an #1230). Gleich
  * spezifisch gewinnt jetzt die Ladereihenfolge, dieselbe Abmachung, die der
  * Kommentar in glass.css nennt („glass.css < page CSS"). Die Fläche bleibt auch
- * unter dem Zeiger: `.task-card:hover` (oben, ebenso spezifisch) tönt jede
- * offene Karte, deshalb steht die Hover-Fassung in derselben Regel. Guard:
+ * unter dem Zeiger: gegen `.task-card:hover` (oben, ebenso spezifisch) gewinnt
+ * schon die Ladereihenfolge, die Hover-Fassung sichert das gegen eine
+ * spezifischere Hover-Regel ab. Guard:
  * test-frontend-audit.js, „keine spezifischere Regel ueberschreibt eine
  * zurueckgenommene Zustandsregel". */
 .tasks-page .task-card--done,
