@@ -35,6 +35,7 @@ import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { createRetryState, settingRowTemplate } from '/settings/components.ts';
 import { resolveExtensionLabel } from '/utils/extension-i18n.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { getPreferences } from '/settings/preferences-cache.ts';
 import {
   effectiveCapabilityAccess as resolveCapabilityAccess,
   isPermissionDeviation,
@@ -147,6 +148,7 @@ const state: {
   loadedFor: string | null;
   expanded: Set<string>;
   loadFailed: boolean;
+  aiConnect: boolean;
 } = {
   catalog: null,       // { modules, widgets, roles, members, defaults }
   mode: 'role',        // 'role' | 'user'
@@ -156,6 +158,7 @@ const state: {
   loadedFor: null,     // subjectKey(), dessen Rechte in draft/inherited stehen
   expanded: new Set(), // aufgeklappte Modulzeilen (Widgets + Zusatzrechte)
   loadFailed: false,   // das Laden der Rechte fuer das aktuelle Subjekt scheiterte
+  aiConnect: false,    // the household switch `ai_connect_enabled` (#4167)
 };
 
 /* EINE VERALTETE ANTWORT SCHRIEB IN DAS NEUE SUBJEKT (Codex an #1485, P1).
@@ -180,8 +183,20 @@ const moduleLabel = (key: string) => {
 
 const widgetsForModule = (moduleKey: string) => state.catalog!.widgets.filter((w) => w.module === moduleKey);
 const generalWidgets = () => state.catalog!.widgets.filter((w) => !w.module);
-const capabilitiesForModule = (moduleKey: string) => (state.catalog!.capabilities || []).filter((item) => item.module === moduleKey);
+/*
+ * THE CAPABILITIES THIS SHEET SHOWS: row, overview chip and child summary read the
+ * same list. `ai_connect` (#4167) stands there only while the household switch is
+ * on: without it the right opens nothing, and a row for it would promise something.
+ * A stored value stays in the draft and goes back with every save, hidden or not.
+ */
+const shownCapabilities = (catalog: ChildStartCatalog | null) =>
+  (catalog?.capabilities || []).filter((item) => state.aiConnect || item.key !== 'ai_connect');
+const capabilitiesForModule = (moduleKey: string) => shownCapabilities(state.catalog).filter((item) => item.module === moduleKey);
+/** Capabilities that belong to no module. */
+const generalCapabilities = () => shownCapabilities(state.catalog).filter((item) => !item.module);
 const capabilityLabel = (item: PermissionCapability) => t(item.labelKey);
+/** What a right allows, where its name does not say enough. */
+const capabilityHint = (item: PermissionCapability) => (item.key === 'ai_connect' ? t('settings.permCapabilityAiConnectHint') : '');
 
 // Effektiver Modul-Zugriff (Draft ?? geerbt ?? Standard 'write').
 function effectiveModuleAccess(moduleKey: string) {
@@ -257,15 +272,16 @@ function accessShort(value: string) {
 // mit.
 const domId = (group: string | null | undefined) => `perm-${String(group).replace(/[^a-z0-9_-]/gi, '-')}`;
 
-function accessSelect({ group, label, current, options, disabled = false }: {
+function accessSelect({ group, label, current, options, disabled = false, describedBy = null }: {
   group: string;
   label: string;
   current: string;
   options: AccessOption[];
   disabled?: boolean;
+  describedBy?: string | null;
 }) {
   return html`<select class="form-input perm-select" id="${domId(group)}" data-group="${group}"
-    aria-label="${label}" ?disabled=${disabled}>${options.map((o) => html`
+    aria-label="${label}" aria-describedby=${describedBy ?? nothing} ?disabled=${disabled}>${options.map((o) => html`
       <option value="${o.value}" ?selected=${o.value === current}>${o.label}</option>`)}
     </select>`;
 }
@@ -305,10 +321,14 @@ function capabilityRow(item: PermissionCapability) {
   const current = state.draft.capabilities[item.key]
     ?? (state.mode === 'user' ? 'inherit' : effectiveCapabilityAccess(item));
   const group = `capability:${item.key}`;
+  const hint = capabilityHint(item);
+  const descriptionId = hint ? `${domId(group)}-hint` : null;
   return settingRowTemplate({
     label,
     labelFor: domId(group),
-    control: accessSelect({ group, label, current, options: capabilityOptions() }),
+    description: hint,
+    descriptionId,
+    control: accessSelect({ group, label, current, options: capabilityOptions(), describedBy: descriptionId }),
     className: 'perm-row perm-row--capability',
   });
 }
@@ -356,7 +376,7 @@ function deviationChips() {
       chips.push(html`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="eye-off" aria-hidden="true"></i>${widgetLabel(w.id)}</span>`);
     }
   }
-  for (const item of state.catalog!.capabilities || []) {
+  for (const item of shownCapabilities(state.catalog)) {
     const access = effectiveCapabilityAccess(item);
     if (!isPermissionDeviation(item, access)) continue;
     chips.push(html`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="${access === 'allow' ? 'tags' : 'eye-off'}" aria-hidden="true"></i>${capabilityLabel(item)} · ${accessShort(access)}</span>`);
@@ -409,7 +429,7 @@ export function childStartSummary(catalog: ChildStartCatalog | null = state.cata
     add(accessShort(access), moduleLabel(key));
   }
   for (const [key, access] of Object.entries(start.capabilities || {})) {
-    const item = (catalog!.capabilities || []).find((entry) => entry.key === key);
+    const item = shownCapabilities(catalog).find((entry) => entry.key === key);
     if (!item) continue;
     add(t(access === 'allow' ? 'settings.permCapabilityAllowed' : 'settings.permCapabilityBlocked'), capabilityLabel(item));
   }
@@ -457,6 +477,7 @@ function renderMatrix(container: HTMLElement) {
   }
 
   const general = generalWidgets();
+  const generalRights = generalCapabilities();
   const childStart = state.mode === 'role' && state.subjectId === 'child' ? childStartSummary() : '';
   // Die Matrix-Ueberschrift ist die erste unter dem h1 des Blatts, also h2 -
   // als h3 stand sie seit dem Blatt je Modul (R10) ohne sichtbares h2 davor.
@@ -471,7 +492,12 @@ function renderMatrix(container: HTMLElement) {
       ${childStart ? html`<p class="perm-matrix__hint perm-matrix__hint--child" id="perm-child-start">${childStart}</p>` : nothing}
     </div>
     <div id="perm-summary">${summary()}</div>
-    <div class="row-carrier settings-group perm-list">${state.catalog!.modules.map((mod) => moduleGroup(mod, container))}${general.length
+    <div class="row-carrier settings-group perm-list">${state.catalog!.modules.map((mod) => moduleGroup(mod, container))}${generalRights.length
+      ? html`<div class="settings-group perm-modgroup perm-modgroup--general">
+        <p class="perm-modgroup__general-title">${t('settings.permGeneralHeading')}</p>
+        <div class="settings-group perm-modgroup__capabilities">${generalRights.map(capabilityRow)}</div>
+      </div>`
+      : nothing}${general.length
       ? html`<div class="settings-group perm-modgroup perm-modgroup--general">
         <p class="perm-modgroup__general-title">${t('settings.permWidgetsHeading')}</p>
         <div class="settings-group perm-modgroup__widgets">${general.map(widgetRow)}</div>
@@ -862,6 +888,8 @@ export async function render(container: HTMLElement) {
     return;
   }
 
+  // An unreadable answer counts as "off": the row stays away, the rest of the sheet works.
+  state.aiConnect = await getPreferences().then((prefs) => prefs.ai_connect_enabled === true, () => false);
   state.catalog = catalog;
   state.mode = 'role';
   state.subjectId = null;
