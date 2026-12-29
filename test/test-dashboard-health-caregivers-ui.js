@@ -402,6 +402,74 @@ test('a slow answer for the person before never stands under the new one', async
   });
 });
 
+/**
+ * The overview at `route`, drawn afresh with no choice stored. `denied` takes the storage away.
+ * @param {string} route
+ * @param {{ denied?: boolean }} [options]
+ */
+async function overviewAt(route, { denied = false } = {}) {
+  const { overview } = await import('../public/pages/health/views/overview-model.ts');
+  Object.assign(overview, { members: [], personId: null });
+  /** @type {any} */
+  let shown;
+  let storage = /** @type {any} */ (null);
+  /** @type {Function} */
+  let setItem = () => {};
+  try {
+    await withHealth({ route, answers: {
+      ...HEALTH_ANSWERS,
+      '/family/members': () => {
+        // Asked before the address is taken over, so the choice cannot be written down.
+        if (denied && !storage) {
+          storage = globalThis.sessionStorage;
+          setItem = storage.setItem;
+          storage.setItem = () => { throw new Error('storage denied'); };
+        }
+        return { data: PEOPLE };
+      },
+    } }, async () => {
+      shown = { person: overview.personId, meds: overview.meds.map((/** @type {any} */ m) => m.name) };
+    });
+  } finally {
+    if (storage) storage.setItem = setItem;
+  }
+  return shown;
+}
+
+test('the overview at ?person=7 shows the medications of person 7, not the own ones under that name', async () => {
+  assert.deepEqual(await overviewAt('/health?person=7'), { person: 7, meds: ['Med of 7'] });
+  assert.deepEqual(await overviewAt('/health?person=999'), { person: 1, meds: ['Med of 1'] });
+  assert.deepEqual(await overviewAt('/health'), { person: 1, meds: ['Med of 1'] });
+});
+
+test('without session storage the person of the address is still the one shown', async () => {
+  assert.deepEqual(await overviewAt('/health?person=7', { denied: true }), { person: 7, meds: ['Med of 7'] });
+
+  const prevStub = g.__apiStub;
+  const prevStorage = globalThis.sessionStorage;
+  const deny = () => { throw new Error('storage denied'); };
+  g.__apiStub = { get: async () => ({ data: PEOPLE }) };
+  globalThis.sessionStorage = /** @type {any} */ ({ getItem: deny, setItem: deny, removeItem: deny });
+  try {
+    const view = /** @type {any} */ ({ members: [], personId: null, meId: 1 });
+    await vitals.loadHealthMembers(view, { id: 1 }, { search: '?person=7' });
+    assert.equal(view.personId, 7);
+    // Back to an entry that names person 8 in an area that stands.
+    view.loaded = true;
+    const prevLocation = globalThis.location;
+    g.location = { search: '?person=8' };
+    try {
+      vitals.adoptSessionPerson(view);
+    } finally {
+      g.location = prevLocation;
+    }
+    assert.equal(view.loaded, false, 'the area loads again for person 8');
+  } finally {
+    globalThis.sessionStorage = prevStorage;
+    g.__apiStub = prevStub;
+  }
+});
+
 test('the height of the figures counts the care rows of the tallest card in each row (#1951)', () => {
   const figures = { pinnedNotes: [{ id: 1, pinned: 1, title: 'Note' }], housekeeping: { configured: true, visitsThisMonth: 2, unpaidAmount: 0 } };
   const spans = (/** @type {Record<string, unknown>} */ health) => {

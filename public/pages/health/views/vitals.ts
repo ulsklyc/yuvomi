@@ -57,21 +57,28 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
   }
-  adoptAddressPerson(view, search);
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei
   // seiner eigenen Erinnerung und nicht wieder bei mir.
-  view.personId = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
+  view.personId = chosenPerson(view, search);
+}
+
+/** The person a view shows, checked against its list: the address, else the choice of the session. */
+export function chosenPerson(view: Pick<AreaState, 'members' | 'meId'>, search?: string) {
+  const stored = adoptAddressPerson(view, search) ?? readHealthPerson(view.meId);
+  return pickHealthPerson({ members: view.members, meId: view.meId, stored });
 }
 
 /**
  * `?person=<id>` in the address is the choice of the whole module (#1951): a link, a reload, and
  * back and forward. An id outside the list of members changes nothing.
+ * @returns the person of the address, also where the browser keeps no choice (storage denied)
  */
 function adoptAddressPerson(view: Pick<AreaState, 'members' | 'meId'>, search = globalThis.location?.search ?? '') {
   const requested = readHealthPersonParam(search);
-  if (requested == null || !view.members.some((m) => Number(m.id) === requested)) return;
+  if (requested == null || !view.members.some((m) => Number(m.id) === requested)) return null;
   if (requested !== (readHealthPerson(view.meId) ?? view.meId)) writeHealthPerson(view.meId, requested);
+  return requested;
 }
 
 /**
@@ -81,8 +88,7 @@ function adoptAddressPerson(view: Pick<AreaState, 'members' | 'meId'>, search = 
  */
 export function adoptSessionPerson(view: AreaState) {
   if (!view.loaded || !view.members.length) return;
-  adoptAddressPerson(view);
-  const want = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
+  const want = chosenPerson(view);
   if (want != null && want !== view.personId) view.loaded = false;
 }
 
