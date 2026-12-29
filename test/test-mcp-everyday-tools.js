@@ -373,23 +373,23 @@ test('a series whose rule counts from another day than the household sees keeps 
   assert.deepEqual(starts(), startsBefore);
 }));
 
-test('a moved record says that the reminder of the caller stayed where it was', async () => {
+test('a moved record takes the reminder of the caller along, or says that it stayed where it was', async () => {
   const start = { start_datetime: `${day(2)}T12:00`, end_datetime: `${day(2)}T13:00` };
   /** @param {string} type @param {number} id */
   const own = (type, id) => db.prepare('SELECT remind_at FROM reminders WHERE entity_type = ? AND entity_id = ? AND created_by = ?').all(type, id, OWNER);
 
-  // A synced series; for one of the household the route itself moves the reminder.
-  for (const [choice, id, stays] of /** @type {[object, number, boolean][]} */ ([
-    [{}, seedEvent(), true],
-    [{ apply_to: 'series' }, seedSeries({ external_source: 'google' }), true],
-    [{ apply_to: 'series' }, seedSeries(), false],
+  // The route itself moves the reminder (#4184).
+  for (const [choice, id] of /** @type {[object, number][]} */ ([
+    [{}, seedEvent()],
+    [{ apply_to: 'series' }, seedSeries({ external_source: 'google' })],
+    [{ apply_to: 'series' }, seedSeries()],
   ])) {
-        const before = own('event', id);
+    const before = own('event', id);
     assert.equal(before.length, 1);
     assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, title: 'X', end_datetime: `${day(2)}T11:30` })));
     assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, start_datetime: `${day(2)}T10:00` })), 'the same time again');
-    assert.equal((await call('update_event', { event_id: id, ...choice, ...start })).reminders_unchanged, stays ? true : undefined);
-    assert.equal(own('event', id)[0].remind_at, `${day(2)}T0${stays ? 6 : 8}:00:00`);
+    assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, ...start })));
+    assert.equal(own('event', id)[0].remind_at, `${day(2)}T08:00:00`);
     db.prepare("DELETE FROM reminders WHERE entity_type = 'event' AND entity_id = ?").run(id);
     assert.ok(!('reminders_unchanged' in await call('update_event', { event_id: id, ...choice, start_datetime: `${day(2)}T09:00` })), 'no reminder');
   }
@@ -403,16 +403,26 @@ test('a moved record says that the reminder of the caller stayed where it was', 
     assert.equal(answer.reminders_unchanged, expected);
   }
 
-  const task = seedTask();
-  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: day(4) })));
-  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(task, `${day(4)}T06:00:00`, OWNER);
-  const before = own('task', task);
-  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, title: 'X', due_date: day(4) })));
-  assert.equal((await call('update_task', { task_id: task, due_date: day(5) })).reminders_unchanged, true);
-  assert.equal((await call('update_task', { task_id: task, due_time: '18:00' })).reminders_unchanged, true);
-  assert.deepEqual(own('task', task), before, 'the route leaves the reminder alone');
-  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: null })));
-  assert.deepEqual(own('task', task), []);
+  // In UTC a day is always 24 hours.
+  await inHousehold('UTC', async () => {
+    const task = seedTask();
+    assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: day(4) })));
+    db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(task, `${day(4)}T06:00:00`, OWNER);
+    const at = () => own('task', task)[0].remind_at;
+    assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, title: 'X', due_date: day(4) })));
+    assert.equal(at(), `${day(4)}T06:00:00`);
+    assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: day(5) })));
+    assert.equal(at(), `${day(5)}T06:00:00`);
+    assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_time: '18:00' })));
+    assert.equal(at(), `${day(5)}T14:00:00`);
+    assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: null })));
+    assert.deepEqual(own('task', task), []);
+
+    // A stray reminder on a task without a due date has no distance to follow.
+    db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(task, `${day(4)}T06:00:00`, OWNER);
+    assert.equal((await call('update_task', { task_id: task, due_date: day(5) })).reminders_unchanged, true);
+    assert.equal(at(), `${day(4)}T06:00:00`);
+  });
 });
 
 test('an occurrence with a reminder of its own takes it along and says nothing', async () => {
@@ -431,7 +441,7 @@ test('the descriptions name what a model cannot see for itself', async () => {
   const { tools } = await rpc(owner, 'tools/list');
   /** @param {string} name */
   const text = (name) => tools.find((/** @type {any} */ tool) => tool.name === name).description;
-  for (const name of ['update_event', 'update_task']) assert.match(text(name), /reminders may stay behind.*reminders_unchanged/i);
+  for (const name of ['update_event', 'update_task']) assert.match(text(name), /moves (the|its) reminders.*same distance.*reminders_unchanged/i);
   for (const name of ['list_upcoming_events', 'update_event']) assert.match(text(name), /synced series may refuse.*tell the user.*never/i);
   assert.match(text('update_event'), /subscribed calendar.*no longer/i);
   assert.match(text('complete_task'), /next_due_date null.*not mean/i);

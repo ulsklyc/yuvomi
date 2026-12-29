@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Reminders move along when an event or a task is moved** (#4184). `PUT /calendar/{id}` and
+  `PUT /tasks/{id}` now shift the reminders of all members by the same distance as the start or the
+  due time, so "one hour before" stays one hour before. Until now the dialog moved only the
+  reminders of the person saving, and a change over the API or MCP moved none, except for a series
+  of the household. A reminder moved into the future can go off again.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

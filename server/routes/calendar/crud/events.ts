@@ -56,6 +56,7 @@ import {
 } from '../../../services/local-calendars.js';
 import {
   CalendarOccurrenceError,
+  followInboundStartChange,
   isEligibleLocalSeries,
   rekeySeriesAfterUpdate,
   updateSeriesWithOverrides,
@@ -1254,10 +1255,13 @@ function registerEventUpdateRoute(router: any) {
           if (!usesSeriesPath(req, id, now.row)) {
             withTx(db.get(), () => {
               const before = applyUpdate();
+              const after = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+              // Everybody's reminders follow a moved start, with the rule of a
+              // move at the provider (#4184). The series way does that itself.
+              followInboundStartChange(db.get(), id, before.start_datetime, after.start_datetime);
               // Ausnahmen tragen den Originalstart (#2034, Format A): aendert sich
               // die Uhr der Serie, wandern sie in derselben Transaktion mit.
               if (before.recurrence_rule) {
-                const after = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
                 rekeySeriesAfterUpdate(db.get(), before, after, householdTimeZone(db.get()));
               }
             });
