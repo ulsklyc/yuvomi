@@ -188,6 +188,9 @@ const gesture = () => {
 };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const PHOTOS = { data: { enabled: true, photos: [{ id: 'p1' }] } };
+// For cases that count idle starts while photos change: a batch that ran out would ask for the next
+// one (#3865). Enough for 20 minutes.
+const MANY_PHOTOS = { data: { enabled: true, photos: Array.from({ length: 60 }, (_, i) => ({ id: `p${i}` })) } };
 
 let component;
 async function page() {
@@ -401,7 +404,7 @@ test('a change while the admin preview is open leaves the preview alone', async 
   await freshCase();
   const opened = preview();
   assert.equal(requests.length, 1);
-  requests[0].resolve(PHOTOS);
+  requests[0].resolve(MANY_PHOTOS);
   assert.equal(await opened, true);
   assert.equal(overlays(), 1);
 
@@ -424,7 +427,7 @@ test('never: no idle period starts it, a start by hand still does, and a new del
 
   const opened = preview();
   assert.equal(requests.length, 1);
-  requests[0].resolve(PHOTOS);
+  requests[0].resolve(MANY_PHOTOS);
   assert.equal(await opened, true);
   mock.timers.tick(60_000);
   assert.equal(overlays(), 1, 'asked for by hand, it stays');

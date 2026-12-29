@@ -161,7 +161,9 @@ async function albumPhotos(cfg) {
     .map((bucket) => ({ ...bucket, rank: -Math.log(1 - Math.random()) / bucket.count }))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, MAX_ALBUM_BUCKETS + MAX_EXTRA_BUCKETS);
-  const share = buckets.length > MAX_ALBUM_BUCKETS ? Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS) : Infinity;
+  const wholeAlbum = buckets.length <= MAX_ALBUM_BUCKETS;
+  const share = Math.ceil(PHOTOS_PER_START / MAX_ALBUM_BUCKETS);
+  let seen = 0;
   let picked = /** @type {Photo[]} */ ([]);
   // What a month has beyond its share, for the months that hold fewer photos or only videos.
   let spare = /** @type {Photo[]} */ ([]);
@@ -170,9 +172,20 @@ async function albumPhotos(cfg) {
   for (const [i, { timeBucket }] of ranked.entries()) {
     if (i >= MAX_ALBUM_BUCKETS && picked.length + spare.length >= PHOTOS_PER_START) break;
     try {
-      const photos = shuffled(await bucketPhotos(cfg, timeBucket));
-      picked = picked.concat(photos.slice(0, share));
-      if (share !== Infinity) spare = spare.concat(photos.slice(share, PHOTOS_PER_START));
+      const photos = await bucketPhotos(cfg, timeBucket);
+      if (wholeAlbum) {
+        // Reservoir sampling: the n-th photo gets in with a chance of 30 in n and takes a random
+        // place. That gives every photo the same chance without keeping them all.
+        for (const photo of photos) {
+          seen += 1;
+          const place = picked.length < PHOTOS_PER_START ? picked.length : Math.floor(Math.random() * seen);
+          if (place < PHOTOS_PER_START) picked[place] = photo;
+        }
+        continue;
+      }
+      const drawn = shuffled(photos);
+      picked = picked.concat(drawn.slice(0, share));
+      spare = spare.concat(drawn.slice(share, PHOTOS_PER_START));
     } catch (error) {
       if (!(error instanceof AnswerTooLargeError)) throw error;
       failure = error;
