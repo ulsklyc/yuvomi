@@ -16,9 +16,9 @@ import { bbtSeries } from '/shared/health-cycle/temperature.ts';
 import { periodFlowLoad, heavyBleedingSignal, painSummary } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';
-import { cycle, cyclePatterns, cycleSettings } from './cycle-model.ts';
+import { cycle, currentCycleReader, cycleSettings } from './cycle-model.ts';
 import { advancedSectionTemplate, chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
-import type { SymptomPattern, SymptomPatternReader } from '/shared/health-cycle/symptoms.ts';
+import type { SymptomPattern, CycleReader } from '/shared/health-cycle/symptoms.ts';
 import type { CycleDayLogRow } from '../types.ts';
 
 /** Ein Punkt der einfachen Liniendiagramme: Datum und Wert. */
@@ -421,7 +421,7 @@ function symptomCyclePatternMarkup(pattern: SymptomPattern, symptomLabel: string
     </div>`;
 }
 
-function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], patterns: SymptomPatternReader) {
+function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], reader: CycleReader) {
   const top = freq.slice(0, 8);
   const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => html`
     <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${t(SYMPTOM_PHASE_LABEL_KEYS[key])}</span>`);
@@ -444,7 +444,7 @@ function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDa
     // bereits als EIN Block, siehe dort).
     const trend = symptomIntensityTrend(dayLogs, row.key);
     const trendChart = trend.length >= 2 ? symptomIntensityTrendChartMarkup(trend, label) : nothing;
-    const pattern = patterns(row.key);
+    const pattern = reader.pattern(row.key);
     const patternMarkup = symptomCyclePatternMarkup(pattern, label);
     const detailsInner = [patternMarkup, trendChart].filter((part) => part !== nothing);
     const details = detailsInner.length
@@ -639,9 +639,9 @@ function painSummaryTileMarkup(summary: ReturnType<typeof painSummary>) {
  * Auswahl endlich sichtbar wirksam, auch ohne erst zum Kalender hochzuscrollen.
  * candidates garantiert bereits totalCount>=2, der Satz ist also nie leer.
  */
-export function symptomLikelihoodMarkup(patterns: SymptomPatternReader = cyclePatterns()) {
+export function symptomLikelihoodMarkup(reader: CycleReader = currentCycleReader()) {
   const candidates = SYMPTOM_TYPES.filter((s) => {
-    const p = patterns(s.value);
+    const p = reader.pattern(s.value);
     return p.totalCount >= MIN_HISTORY_GAPS && p.occurredCount > 0;
   });
   if (!candidates.length) return nothing;
@@ -652,7 +652,7 @@ export function symptomLikelihoodMarkup(patterns: SymptomPatternReader = cyclePa
 
   const selectedType = selected ? symptomType(selected) : null;
   const sentence = selectedType
-    ? symptomCyclePatternSentence(patterns(selected!), t(selectedType.labelKey))
+    ? symptomCyclePatternSentence(reader.pattern(selected!), t(selectedType.labelKey))
     : '';
 
   return html`
@@ -663,11 +663,11 @@ export function symptomLikelihoodMarkup(patterns: SymptomPatternReader = cyclePa
     </div>`;
 }
 
-export function cycleTrendsMarkup(patterns: SymptomPatternReader = cyclePatterns()) {
+export function cycleTrendsMarkup(reader: CycleReader = currentCycleReader()) {
   const lengthTrend = cycleLengthTrend(cycle.periods);
   const settings = cycleSettings();
-  const symptomFreq = symptomFrequencyByPhase(cycle.logs, cycle.periods, settings);
-  const feelingFreq = feelingFrequencyByPhase(cycle.logs, cycle.periods, settings);
+  const symptomFreq = symptomFrequencyByPhase(cycle.logs, cycle.periods, settings, reader);
+  const feelingFreq = feelingFrequencyByPhase(cycle.logs, cycle.periods, settings, reader);
   const bbt = bbtSeries(cycle.logs);
 
   // B-3: Blutungslast NUR für abgeschlossene Perioden mit mindestens einem
@@ -684,14 +684,14 @@ export function cycleTrendsMarkup(patterns: SymptomPatternReader = cyclePatterns
     .filter(Boolean) as FlowLoadPoint[];
 
   const heavySignal = heavyBleedingSignal(cycle.periods, cycle.logs);
-  const pain = painSummary(cycle.logs, cycle.periods, settings, todayKey());
+  const pain = painSummary(cycle.logs, cycle.periods, settings, todayKey(), reader);
 
   const sections = [
     painSummaryTileMarkup(pain),
     lengthTrend.length >= 2 ? cycleLengthTrendChartMarkup(lengthTrend) : nothing,
     flowLoadTrend.length >= 2 ? flowLoadTrendChartMarkup(flowLoadTrend) : nothing,
     heavyBleedingHintMarkup(heavySignal),
-    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, patterns) : nothing,
+    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, reader) : nothing,
     feelingFreq.length ? feelingFrequencyChartMarkup(feelingFreq) : nothing,
     bbt.length >= 2 ? bbtTrendChartMarkup(bbt) : nothing,
   ].filter((section) => section !== nothing);

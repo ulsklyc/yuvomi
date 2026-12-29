@@ -5641,7 +5641,7 @@ often-but-mildly logged one — something a plain occurrence count can't show.
 **A per-symptom cycle-day pattern view** (`symptomCyclePattern()`) answers a third question neither
 of the above can: not "how often" or "how severe," but "which cycle day does this symptom
 reliably land on." It reuses `symptomFrequencyByPhase()`'s cycle-boundary reconstruction, factored
-out into a shared internal `reconstructCycles()` helper (and a shared `classifyDayPhase()` for the
+out into a shared internal `reconstructCycles()` helper (and a shared `phaseOnDay()` for the
 three-bucket classification) rather than a third copy of the same math. For up to the six most
 recent cycles it returns each cycle's actual length, which cycle-day(s) the symptom occurred on
 (1-indexed from that cycle's own start, so cycles of different lengths line up), and a per-day

@@ -17,7 +17,7 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthState } from '../state.ts';
 import { mountAreaLoadError } from '../common.ts';
-import { cycle, cycleOpenPeriod, cyclePatterns, cycleSettings, isOwnCycleView } from './cycle-model.ts';
+import { cycle, cycleOpenPeriod, currentCycleReader, cycleSettings, isOwnCycleView } from './cycle-model.ts';
 import type { CyclePrediction } from './cycle-model.ts';
 import type { CycleSettingsRow } from '../types.ts';
 import { cycleCanEdit, readOnly } from '../access.ts';
@@ -159,7 +159,7 @@ export function renderCycleShell() {
   // Zyklus ersetzt das kalendarische Eisprungdatum (siehe predictCycle()-Doku).
   const prediction = predictCycle(cycle.periods, cycleSettings(), todayKey(), cycle.logs) as CyclePrediction;
 
-  const patterns = cyclePatterns();
+  const reader = currentCycleReader();
 
   // EINMAL pro Render berechnet (vorher zweimal - einmal
   // in der Bubble, einmal im Kalender, macht zusammen ~21 redundante volle
@@ -171,7 +171,7 @@ export function renderCycleShell() {
   // dieselbe Konsens-/Datenschutz-Logik wie beim Intimitäts-Marker (own-gated
   // in cycleCalendarMarkup()), hier nur zusätzlich vor der Berechnung selbst
   // statt erst vor der Anzeige.
-  const pms = own ? pmsWindow(cycle.logs, cycle.periods, cycleSettings(), todayKey(), patterns) : null;
+  const pms = own ? pmsWindow(cycle.logs, cycle.periods, cycleSettings(), todayKey(), reader) : null;
 
   const persons = html`
     ${foreign(personSwitcherMarkup(cycle.members, cycle.personId, cycle.meId,
@@ -184,10 +184,10 @@ export function renderCycleShell() {
   if (prediction.isPregnant) {
     draw(cycle.root, html`
       ${persons}
-      ${own ? cycleBubbleMarkup(prediction, pms, darf, { patterns }) : nothing}
+      ${own ? cycleBubbleMarkup(prediction, pms, darf, { reader }) : nothing}
       ${cyclePregnancyMarkup(prediction, darf)}
       ${darf ? cycleTodayActionsMarkup(true) : nothing}
-      ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf, patterns), prediction.hasData ? cycleTrendsMarkup(patterns) : nothing)}
+      ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf, reader), prediction.hasData ? cycleTrendsMarkup(reader) : nothing)}
       ${prediction.hasData ? cycleHistoryMarkup(darf) : nothing}
       ${cycleFooterMarkup(darf)}
     `);
@@ -226,7 +226,7 @@ export function renderCycleShell() {
   watchCycleTodayPlace();
   draw(cycle.root, html`
     ${persons}
-    ${own ? cycleBubbleMarkup(prediction, pms, darf, { withRing: true, patterns }) : nothing}
+    ${own ? cycleBubbleMarkup(prediction, pms, darf, { withRing: true, reader }) : nothing}
     <div class="cycle-hero">
       ${cycleRingMarkup(prediction)}
       ${/* DIE LEGENDE STEHT AM RING, DEN SIE ERKLAERT (R21 S7, Critique a5):
@@ -241,7 +241,7 @@ export function renderCycleShell() {
     </div>
     ${todayLeads ? nothing : cycleRingLegendMarkup(prediction)}
     ${darf && !todayLeads ? cycleTodayActionsMarkup() : nothing}
-    ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf, patterns), cycleTrendsMarkup(patterns))}
+    ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf, reader), cycleTrendsMarkup(reader))}
     ${cycleHistoryMarkup(darf)}
     ${cycleFooterMarkup(darf, prediction)}
   `);
