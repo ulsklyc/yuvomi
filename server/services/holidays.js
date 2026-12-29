@@ -125,8 +125,11 @@ async function getSubdivisions(countryIsoCode, locale = null) {
   const raw = await apiFetch(`/Subdivisions?countryIsoCode=${encodeURIComponent(countryIsoCode)}`);
   // OpenHolidays fuehrt Namen je SPRACHE, nicht je Locale: `pt-BR` fragt nach PT.
   const langCode = typeof locale === 'string' && locale ? locale.split('-')[0].toUpperCase() : undefined;
+  // OpenHolidays fuehrt die franzoesischen Ferienzonen mit LEEREM isoCode (FR-ZA/ZB/ZC, #3575):
+  // `??` liesse ihn stehen, alle drei Zonen haetten denselben leeren Wert, gespeichert wuerde
+  // "keine Region", und die Auswahl zeigte danach die letzte Zone.
   return (raw ?? []).map((s) => ({
-    isoCode: s.isoCode ?? s.code,
+    isoCode: s.isoCode || s.code,
     name: resolveName(s.name, langCode) || s.shortName || s.isoCode || s.code,
   })).sort((a, b) => a.name.localeCompare(b.name, locale || undefined));
 }
