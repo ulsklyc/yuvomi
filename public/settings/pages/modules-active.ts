@@ -474,7 +474,8 @@ async function switchModule(input: HTMLInputElement, state: SwitchState, rerende
     const myPut = ++newestPut;
     const response = await savePreferences(payload);
     if (myPut === newestPut) {
-      unsure = false;
+      // A sheet that was opened meanwhile does not know this save: its next one asks first.
+      unsure = !input.isConnected;
       state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
       setDisabledModules(state.confirmed);
     }
@@ -618,6 +619,8 @@ function renderPage(container: HTMLElement, preferences: Preferences, thirdParty
         void allSaved().then(() => { if (input.isConnected) return render(container); });
         return;
       }
+      // The sheet is gone: its list must not pass for one that the open sheet has drawn.
+      if (!input.isConnected) return;
       const drawCustom = (box: HTMLInputElement, module: ThirdPartyModule) => {
         box.checked = Boolean(module.enabled && module.status === 'enabled');
         box.disabled = module.status === 'error';

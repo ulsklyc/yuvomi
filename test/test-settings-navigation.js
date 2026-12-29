@@ -2471,7 +2471,7 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
 async function withActiveModules(context, run) {
   const { render } = await import('../public/settings/pages/modules-active.ts');
   const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
-  /** @type {{ server: string[], lamp: { id: string, name: string, enabled: boolean, status: string }, extra?: { id: string, name: string, enabled: boolean, status: string }, shown?: { id: string, name: string, enabled: boolean, status: string }, keepShown?: boolean, listFails: boolean, patchFails: boolean }} */
+  /** @type {{ server: string[], lamp: { id: string, name: string, enabled: boolean, status: string }, extra?: { id: string, name: string, enabled: boolean, status: string }, listFails: boolean, patchFails: boolean }} */
   const on = { server: [], lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
   /** @type {Save[]} */
   const puts = [];
@@ -2489,10 +2489,11 @@ async function withActiveModules(context, run) {
       if (path === '/preferences') return { data: { disabled_modules: [...on.server] } };
       if (path === '/modules') return { data: on.extra ? [{ ...on.lamp }, { ...on.extra }] : [{ ...on.lamp }] };
       if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
+      // The list as it is when it is asked for: a late answer brings what was true then.
+      const then = on.extra ? [{ ...on.lamp }, { ...on.extra }] : [{ ...on.lamp }];
       if (held.modules) { const wait = held.modules; delete held.modules; await wait; }
       if (on.listFails) throw new Error('no list');
-      // `shown` is the lamp as a patch found it. A list that is already on its way keeps that.
-      return { data: on.extra ? [{ ...(on.shown ?? on.lamp) }, { ...on.extra }] : [{ ...(on.shown ?? on.lamp) }] };
+      return { data: then };
     },
     patch: async (_path, body) => {
       const wait = held.patch; delete held.patch; await wait;
@@ -2501,7 +2502,6 @@ async function withActiveModules(context, run) {
         Object.assign(on.extra, { enabled: true, status: 'enabled' }, body);
         return { data: {} };
       }
-      if (on.keepShown) on.shown = { ...on.lamp };
       Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body);
       return { data: {} };
     },
@@ -2545,7 +2545,7 @@ async function withActiveModules(context, run) {
             assert.equal(Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled')), on.server.includes(id), `${why}: the row of ${id}`);
           }
         };
-        return { flip, agrees, box };
+        return { flip, agrees, box, leave: () => container.remove() };
       };
 
       await run({ open, render, puts, held, on, asked: api.asked, IDS });
@@ -2721,41 +2721,32 @@ test('a late or lost answer to a module switch undoes nothing (#3967)', (context
 // Three ways the sheet can show a switch that the server no longer has (#4108).
 test('a late module list, a repaired module, and a failed question leave the switches as the server has them (#4108)', (context) => withActiveModules(context, async ({ open, puts, held, on }) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
-  // The list of the first switch arrives after the second one was drawn.
+  // The lamp is switched on and its list is late; the bell is switched off meanwhile.
+  on.extra = { id: 'bell', name: 'Bell', enabled: true, status: 'enabled' };
   let sheet = await open();
   let letGo = () => {};
   held.modules = new Promise((resolve) => { letGo = () => resolve(); });
   await sheet.flip('lamp');
+  await puts[0].answer(true);
+  assert.equal(held.modules, undefined, 'the list of the first switch is waiting');
   context.mock.timers.tick(8000);
-  on.lamp = { ...on.lamp, enabled: false, status: 'disabled' };
-  await sheet.flip('lamp');
+  await settle();
+  await sheet.flip('bell');
+  await puts[1].answer(true);
+  assert.deepEqual([on.extra.enabled, sheet.box('bell').checked], [false, false]);
   letGo();
   await settle();
-  await puts[0].answer(true);
-  await puts[1].answer(true);
-  assert.equal(sheet.box('lamp').checked, false, 'the older list is not drawn over the newer one');
+  assert.deepEqual(['lamp', 'bell'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[true, false], [false, false]], 'the older list is not drawn over the newer one');
 
-  // A module with an error is repaired while the sheet is open. The patch is
-  // held until the switch is drawn, and the list keeps the lamp it found.
+  // The files of the bell are repaired while the sheet is open, and the lamp is switched.
+  on.extra = { id: 'bell', name: 'Bell', enabled: false, status: 'error' };
   sheet = await open();
-  on.keepShown = true;
-  on.lamp = { ...on.lamp, enabled: false, status: 'error' };
-  held.patch = new Promise((resolve) => { letGo = () => resolve(); });
-  const flipping = sheet.flip('lamp');
-  await settle();
-  letGo();
-  await flipping;
-  for (let turn = 0; puts.length < 1 && turn < 20; turn += 1) await settle();
-  await puts[0].answer(true);
-  assert.equal(sheet.box('lamp').disabled, true, 'an error locks the switch');
-  delete on.keepShown;
-  delete on.shown;
-  on.lamp = { ...on.lamp, enabled: true, status: 'enabled' };
-  // The repair is what the next list of this module says. A built-in switch does not ask for it.
+  assert.deepEqual([sheet.box('bell').checked, sheet.box('bell').disabled], [false, true], 'an error locks the switch');
+  on.extra = { id: 'bell', name: 'Bell', enabled: true, status: 'enabled' };
   await sheet.flip('lamp');
-  for (let turn = 0; puts.length < 2 && turn < 20; turn += 1) await settle();
-  await puts[1].answer(true);
-  assert.deepEqual([sheet.box('lamp').checked, sheet.box('lamp').disabled], [true, false], 'the repaired module is drawn');
+  await puts[0].answer(true);
+  assert.deepEqual([sheet.box('bell').checked, sheet.box('bell').disabled], [true, false], 'the repaired module is drawn');
+  delete on.extra;
 
   // The question for the list fails, and the first save is answered after it.
   sheet = await open();
@@ -2803,6 +2794,45 @@ test('a late module list, a repaired module, and a failed question leave the swi
     [true, false, true, false],
     'the first custom switch is released from the newer list',
   );
+  delete on.extra;
+}));
+
+test('a late answer for a sheet that is gone changes nothing on the one that is open (#4108)', (context) => withActiveModules(context, async ({ open, puts, held, on }) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  // The save of the first sheet is answered after the second one was drawn: that one does not
+  // know it, so its next save asks for the list first.
+  const left = await open();
+  await left.flip('tasks');
+  context.mock.timers.tick(8000);
+  await settle();
+  left.leave();
+  let [late] = puts;
+  let sheet = await open();
+  assert.equal(sheet.box('tasks').checked, true, 'not saved yet when the sheet was opened');
+  await late.answer(true);
+  await sheet.flip('notes');
+  assert.deepEqual(puts[0].sent, ['notes', 'tasks'], 'the earlier switch is not undone');
+  await puts[0].answer(true);
+  sheet.agrees('opened again before the late answer');
+
+  // The list for the first sheet is asked for last and comes first. The second one draws its own.
+  on.extra = { id: 'bell', name: 'Bell', enabled: false, status: 'disabled' };
+  const gone = await open();
+  await gone.flip('lamp');
+  context.mock.timers.tick(8000);
+  await settle();
+  gone.leave();
+  [late] = puts;
+  sheet = await open();
+  let letGo = () => {};
+  held.modules = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('bell');
+  await puts[0].answer(true);
+  assert.equal(held.modules, undefined, 'the list of the open sheet is waiting');
+  await late.answer(true);
+  letGo();
+  await settle();
+  assert.deepEqual(['lamp', 'bell'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[true, false], [true, false]], 'the open sheet shows what the server has');
   delete on.extra;
 }));
 
