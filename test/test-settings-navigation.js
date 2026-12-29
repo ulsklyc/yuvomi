@@ -3176,6 +3176,34 @@ test('S1: ein Modul geht nur in Aktive Module an und aus', async () => {
   assert.deepEqual(writers, ['modules-active.ts'], 'ein zweites Blatt schaltet Module fuer den Haushalt');
 });
 
+// Re-Critique 2026-09-27 (A7 P1-3): "Belohnungen aktivieren" stand hier UND in Aktive Module.
+test('das Blatt Belohnungen schaltet das Modul nicht: zwei eigene Schalter, und keiner schreibt disabled_modules', async () => {
+  const { render } = await import('../public/settings/pages/modules-rewards.ts');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+  /** @type {any[]} */
+  const puts = [];
+  const { stub } = apiStub({ get: () => ({ data: { disabled_modules: [] } }), put: (_path, body) => { puts.push(body); return { data: {} }; } });
+  await withStage({ globals: { __apiStub: stub }, yuvomi: { showToast() {} } }, async ({ doc }) => {
+    resetPreferencesCache();
+    try {
+      const host = /** @type {any} */ (doc.createElement('div'));
+      doc.body.append(host);
+      await render(host, /** @type {any} */ ({ user: { role: 'admin' } }));
+      const switches = [...host.querySelectorAll('input[type="checkbox"]')];
+      assert.deepEqual(switches.map((el) => el.closest('label').querySelector('.toggle-row__label').textContent.trim()),
+        ['settings.rewardsApprovalLabel', 'settings.rewardsLateDecayLabel']);
+      for (const el of switches) {
+        el.checked = !el.checked;
+        el.dispatchEvent({ type: 'change', bubbles: true });
+        await settle();
+      }
+      assert.deepEqual(puts.map((body) => Object.keys(body)), [['rewards_require_approval'], ['tasks_late_decay_enabled']]);
+    } finally {
+      resetPreferencesCache();
+    }
+  });
+});
+
 /*
  * OHNE SERVICE WORKER HAENGT NICHTS (Re-Critique 2026-09-28, A7 P1-2).
  * `navigator.serviceWorker.ready` loest nie auf, solange keine Registrierung
@@ -4252,6 +4280,38 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(installedByText({ ...record, installedByName: '' }), 'settings.moduleDetailFormerMember', 'ein leerer Name ist kein Name');
   assert.equal(installedByText(record), null, 'ohne das Feld keine Zeile');
   assert.equal(installedByText(null), null);
+});
+
+// #2064, DECISIONS 15: Yuvomi prueft fremden Code nicht, also sagen es die Details auch nicht - die Pruefung ist die des Admins.
+// Die Zeilen stehen vollzaehlig hier: jede weitere ist rot, wie auch immer sie heisst.
+test('#2064: die Details eines Moduls von GitHub nennen Herkunft und Commit, aber nirgends geprueft oder vertrauenswuerdig', async () => {
+  /** @type {string} */
+  const path = '/settings/pages/modules-active/module-details.ts';
+  const { moduleDetails } = await import(path);
+  const g = /** @type {any} */ (globalThis);
+  const prev = g.document;
+  g.document = litDocument;
+  try {
+    const sha = '0123456789abcdef0123456789abcdef01234567';
+    const details = moduleDetails({ id: 'probe', version: '1.0.0', description: 'Beschreibung', approved: true, install: {
+      source: 'github', url: 'https://github.com/owner-1/repo', ref: 'main', commit: sha, previousCommit: 'f'.repeat(40),
+      approved: true, verified: true, installedAt: '2026-01-02T10:00:00.000Z', installedByName: 'Ana',
+    } });
+    assert.deepEqual([...details.querySelectorAll('.settings-info-label')].map((el) => el.textContent.trim()), ['Id', 'Version', 'Description', 'Source', 'Commit', 'Changes', 'InstalledAt', 'InstalledBy', 'Folder']
+      .map((name) => `settings.moduleDetail${name}`));
+    // Der Loader zeichnet Schluessel statt Texte: genau diese stehen in den Details.
+    const keys = [...new Set(details.outerHTML.match(/settings\.\w+/g))].sort();
+    assert.deepEqual(keys, ['settings.moduleCommitCopy', 'settings.moduleCommitOpen', 'settings.moduleCompareLink', 'settings.moduleDetailChanges', 'settings.moduleDetailCommit',
+      'settings.moduleDetailDescription', 'settings.moduleDetailFolder', 'settings.moduleDetailId', 'settings.moduleDetailInstalledAt', 'settings.moduleDetailInstalledBy',
+      'settings.moduleDetailSource', 'settings.moduleDetailVersion', 'settings.moduleDetailsToggle', 'settings.moduleSourceGithub']);
+    for (const [locale, claim] of /** @type {[string, RegExp][]} */ ([['de', /gepr(ü|ue)ft|verifi|vertrau|sicher/i], ['en', /verif|trust|checked|safe|secure/i]])) {
+      const texts = JSON.parse(await readFile(new URL(`../public/locales/${locale}.json`, import.meta.url), 'utf8'));
+      for (const key of keys) assert.doesNotMatch(texts.settings[key.slice('settings.'.length)], claim, `${locale} ${key}`);
+    }
+    assert.doesNotMatch(details.outerHTML, /verified|shield|badge/i, 'auch kein Zeichen und kein Etikett');
+  } finally {
+    g.document = prev;
+  }
 });
 
 // #2064: die Details nennen den Commit, der WIRKLICH installiert ist (kurz,
