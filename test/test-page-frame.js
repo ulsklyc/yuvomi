@@ -402,6 +402,8 @@ function surface(mode, modifier, body = '<div class="split-view"><div class="spl
 }
 /** The width at which list and detail stand side by side. */
 const SPLIT_AT = Number(px(flat(appCss('').resolve('var(--layout-split-threshold)', parseHtml('<html><body></body></html>').querySelector('body'), { env: DESKTOP }))));
+/** The width at which the split stops growing. */
+const SPLIT_CAP = Number(px(flat(surface('reading', 'app-page--list-detail')('.split-view', 'max-inline-size', SPLIT_AT))));
 
 test('PAGE-019: list and detail part at one width of the PAGE, on tracks that end where the header ends', () => {
   const read = surface('reading', 'app-page--list-detail');
@@ -440,11 +442,12 @@ test('PAGE-019: every sheet that asks for the width of the split asks for the sa
         const hit = /^@container\s+(?:module|settings)-surface\s*\(min-width:\s*([\d.]+)(rem|px)\)/.exec(query);
         if (!hit) continue;
         const width = `${Number(hit[1]) * (hit[2] === 'rem' ? 16 : 1)}`;
+        if (Number(width) === SPLIT_CAP) assert.match(rule.selector, /split-view/, `${m.sheet}: only the split itself widens at its cap`);
         asked.set(width, (asked.get(width) ?? new Set()).add(m.sheet));
       }
     }
   }
-  assert.deepEqual([...asked.keys()].map(Number).sort((a, b) => a - b), [SPLIT_AT, 1344], 'the threshold and the cap of the split, no third width');
+  assert.deepEqual([...asked.keys()].map(Number).sort((a, b) => a - b), [SPLIT_AT, SPLIT_CAP], 'the threshold and the cap of the split, no third width');
   assert.ok((asked.get(String(SPLIT_AT))?.size ?? 0) >= 8, 'reach');
   // The two navigation lists beside a sheet share one track.
   const nav = appCss('').resolve('var(--layout-nav-list)', parseHtml('<html><body></body></html>').querySelector('body'), { env: DESKTOP });

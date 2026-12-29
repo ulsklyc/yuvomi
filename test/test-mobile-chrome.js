@@ -1117,7 +1117,8 @@ test('die Seitenleiste zeigt jedes Modul ohne Scrollen, auf 1280 x 800 und verdi
   // Vorher brauchte die Liste 750px und sah 580: Geburtstage, Gesundheit und Budget lagen unter der Falz (Critique 2026-09-26).
   await withShell({ width: 1280 }, ({ $ }) => {
     assert.ok($('.nav-sidebar').querySelectorAll('.nav-item').length >= 16, 'Reichweite: jedes Modul, Einstellungen und Konto');
-    for (const height of [900, 800, 768]) {
+    // 800px Fenster sind genau die 758px der Abfrage: 801 ist das kleinste unverdichtete.
+    for (const height of [900, 801, 800, 768]) {
       const { room, need } = sidebarNeeds($, height);
       assert.ok(need > 500, `Reichweite: ${need}px`);
       assert.ok(need <= room, `${height}px Fenster: die Leiste braucht ${need}px und hat ${room}px`);
@@ -1129,6 +1130,12 @@ test('die Seitenleiste zeigt jedes Modul ohne Scrollen, auf 1280 x 800 und verdi
     assert.equal(menu.getAttribute('role'), 'menu');
     assert.equal($('.nav-sidebar__account-trigger').getAttribute('popovertarget'), 'nav-account-menu');
     for (const entry of ['.nav-account__help', '.nav-item--changelog', '.nav-account__logout']) assert.equal(one(menu, entry).getAttribute('role'), 'menuitem');
+    // Die geteilte Menue-Bedienung: ein Tipp auf einen Eintrag schliesst, ohne dass das Menue selbst etwas dafuer tut.
+    let closed = 0;
+    /** @type {any} */ (menu).hidePopover = () => { closed += 1; };
+    menu.insertAdjacentHTML('beforeend', '<button class="popover-menu__item" role="menuitem">Eintrag</button>');
+    /** @type {any} */ (menu.querySelectorAll('.popover-menu__item').at(-1)).click();
+    assert.equal(closed, 1, 'das Konto-Menue braucht installPopoverMenus()');
   });
 });
 

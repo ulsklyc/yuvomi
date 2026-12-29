@@ -644,3 +644,31 @@ test('a silent refresh that ends after leaving draws nothing, and nothing asks t
     }
   });
 });
+
+test('the weather asked for by hand says nothing on the next page when its answer comes after leaving (#977)', async () => {
+  /** @type {unknown[][]} */
+  const toasts = [];
+  await withStage({ yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); } } }, async (s) => {
+    const { wireWeatherRefresh } = await import('../public/pages/dashboard/weather.ts');
+    const api = /** @type {any} */ (globalThis).__apiStub;
+    try {
+      for (const leave of [false, true]) {
+        toasts.length = 0;
+        /** @type {(value?: unknown) => void} */
+        let answer = () => {};
+        const held = new Promise((resolve) => { answer = resolve; });
+        /** @type {any} */ (globalThis).__apiStub = { ...api, get: async () => { await held; return { data: null }; } };
+        const root = s.doc.createElement('div');
+        root.insertAdjacentHTML('beforeend', '<button id="weather-refresh-btn"></button>');
+        const page = new AbortController();
+        wireWeatherRefresh(/** @type {any} */ (root), null, page.signal);
+        /** @type {any} */ (root.querySelector('#weather-refresh-btn')).click();
+        await settle();
+        if (leave) page.abort();
+        answer();
+        await settle();
+        assert.equal(toasts.length, leave ? 0 : 1, leave ? 'a toast on the page that stands now' : 'reach: a failed refresh by hand is told');
+      }
+    } finally { /** @type {any} */ (globalThis).__apiStub = api; }
+  });
+});

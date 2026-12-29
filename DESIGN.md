@@ -1854,7 +1854,7 @@ angedockte Primaerknopf sprang mit (Belohnungen 271/431px). Seitdem gilt:
 - Unter der Schwelle steht alles einspaltig in Quelltextreihenfolge auf dem Lesemass.
 
 Gemessen 1280 / 1440: Liste 612 / 720px, Seitenspalte 360 / 412px, Kopfkante 1248 / 1408 in
-allen Reitern. Guard: PAGE-020 in `test:frontend-audit`.
+allen Reitern. Guard: PAGE-020 in `test:page-frame`.
 
 **Das Budget folgt derselben Regel mit seiner eigenen Bahn** (`--budget-lane`, Lesemass +
 Abstand + Seitenleiste; die Variable steht an `.budget-page`, damit der Kopf sie liest). Der
@@ -1922,7 +1922,7 @@ Jede Adresse von vor R10 leitet per `replaceState` auf Blatt plus `?section=<abs
 eigene Links zeigen direkt auf das neue Blatt (test:settings-navigation). Ab der Split-Schwelle
 steht links die Liste (`--layout-nav-list`, 320px, Suche klebt an ihrer Kante), rechts das
 Blatt im Lesemass, das erste Blatt vorgewaehlt. Eigene Shell statt Baustein, weil jedes Blatt
-eine Router-Route mit Dirty-Guard ist - PAGE-017 fuehrt sie in `OWN_LIST_DETAIL_SHELL`.
+eine Router-Route mit Dirty-Guard ist - PAGE-017 zaehlt `.settings-shell` als Liste + Detail.
 Geprueft in R19 (2026-10-16, Befund „1920: rechts 426px leer“): die Liste fluchtet mit dem
 Kopf (x 430) wie jedes Modul, das Blatt ist ein Formular und bleibt im Lesemass (774-1494). Der
 Rest rechts ist das Lesemass, kein Loch - ein breiteres Blatt zoege die Felder auf 900px, und eine
@@ -2027,10 +2027,9 @@ die getoenten Kacheln der Seitenleiste, die Module nennen. Guards: `test:health-
 P2-2"), `test:health-nav-areas` ("R24 G5 P2-7"),
 `test:health-cycle`, `test:control-dialect` (Dialogfuesse ohne Inline-Stil).
 
-Guard: PAGE-017 bis PAGE-019 in `test/test-frontend-audit.js` - jede Seite steht genau einmal in
-dieser Tabelle, keine Kernseite fuehrt `data`, eine Lesemass-Seite fuehrt `reading`/`form`, eine
-Liste-+-Detail-Seite haengt den Baustein ein (Ausnahmeliste, die nur schrumpft, bis die Module
-ihn eingehaengt haben), und jede Split-Abfrage in `public/styles/` steht an der Schwelle aus
+Guard: PAGE-017 bis PAGE-019 in `test/test-page-frame.js`, gemessen an den gezeichneten Seiten - jede
+Seite steht genau einmal in dieser Tabelle, keine Kernseite fuehrt `data`, der gezeichnete Modus
+passt zum Regime, und jede Split-Abfrage der geladenen Blaetter steht an der Schwelle aus
 tokens.css.
 
 ## Elevation & Depth
@@ -4499,10 +4498,9 @@ erscheinen. Wenn es stoert, ist der Weg nicht `scrollbar-width: none` zurueck, s
 Fade von der Maske auf ein ueberlagertes Gradient-Pseudoelement; dann liegt er ueber dem
 Inhalt statt ueber der Box.
 
-Pruefebene: **Struktur**, zwei Guards. `Seitenmenue: der Scrollbalken ist am Desktop
-sichtbar (#970)` (test-frontend-audit.js) misst den Zustand IN der Desktop-Query statt das
-Vorkommen einer Zeichenfolge in der Datei, verbietet dort `scrollbar-width: none` und das
-versteckte Pseudo-Element und besteht auf `scrollbar-color` aus Tokens statt als Literal.
+Pruefebene: **Struktur**, zwei Guards. `Seitenleiste: der Scrollbalken ist mit der Maus zu
+greifen (#970) ...` (test-mobile-chrome.js) misst den geltenden Wert an der gezeichneten
+Seitenleiste am Desktop: duenn, getoent, und das Pseudo-Element ist nicht versteckt.
 `Der Listen-Scroller traegt einen duennen, getoenten Scrollbalken (#1039)`
 (test-shopping.js) haelt beide Engine-Fassungen und den Hover fest. Das Vorbild in
 budget.css hat keinen - der Guard haengt an der Kopie, nicht am Original.

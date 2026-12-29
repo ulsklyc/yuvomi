@@ -1157,26 +1157,36 @@ const reached = (el, name) => {
   return live(more);
 };
 
-test('was erst unter dem Zeiger oder mit dem Fokus erscheint, nimmt vorher keinen Klick', () => {
+test('was erst unter dem Zeiger oder mit dem Fokus erscheint, nimmt vorher keinen Klick', async () => {
   /** @type {Set<string>} */
   const wrong = new Set();
   const done = new Set();
-  for (const m of MASTERS) {
-    const css = appCss(m.sheet);
+  /** @type {Set<string>} */
+  const revealed = new Set();
+  /** @param {string} where @param {any} css @param {any} root @param {Env} env */
+  const ask = (where, css, root, env) => {
     const rest = live();
-    for (const el of candidates(css, /** @type {any} */ (m.root), 'opacity', /^0$/)) {
-      const key = `${m.sheet} ${m.width} ${el.parentElement?.className} > ${el.className}`;
+    for (const el of candidates(css, root, 'opacity', /^0$/)) {
+      const key = `${where} ${el.parentElement?.className} > ${el.className}`;
       if (done.has(key)) continue;
       done.add(key);
-      if (val(css, el, 'opacity', m.env, { state: rest }) !== '0') continue;
-      const shows = ['hover', 'focus-within'].some((name) => val(css, el, 'opacity', m.env, { state: reached(el, name) }) === '1');
+      if (val(css, el, 'opacity', env, { state: rest }) !== '0') continue;
+      const shows = ['hover', 'focus-within'].some((name) => val(css, el, 'opacity', env, { state: reached(el, name) }) === '1');
       if (!shows) continue;
       // Ein Wort der eingeklappten Seitenleiste ist Text, kein Ziel.
       if (el.classList.contains('nav-item__label') || el.classList.contains('nav-section-label')) continue;
-      if (val(css, el, 'pointer-events', m.env, { state: rest }) !== 'none' && val(css, el, 'visibility', m.env, { state: rest }) !== 'hidden') wrong.add(`${m.page} ${m.width}: ${nameOf(el)}`);
+      revealed.add(el.className);
+      if (val(css, el, 'pointer-events', env, { state: rest }) !== 'none' && val(css, el, 'visibility', env, { state: rest }) !== 'hidden') wrong.add(`${where}: ${nameOf(el)}`);
     }
-  }
+  };
+  for (const m of MASTERS) ask(`${m.sheet} ${m.width}`, appCss(m.sheet), m.root, m.env);
   assert.ok(done.size >= 40, `Reichweite: ${done.size} im Ruhezustand unsichtbare Elemente gefragt`);
+  // Die eingeklappte Seitenleiste zeichnet kein Abzug.
+  await withShell({ width: 1280 }, ({ doc, app }) => {
+    /** @type {any} */ (doc.documentElement).classList.add('sidebar-collapsed');
+    ask('eingeklappte Seitenleiste', appCss(), app, DESKTOP);
+  });
+  assert.ok(revealed.has('nav-sidebar__account-chevron'), `Reichweite: eingeblendet wird ${[...revealed]}`);
   assert.deepEqual([...wrong], []);
 });
 
@@ -1237,6 +1247,7 @@ test('die Symbolauswahl gibt ihre Hoehe an das Raster weiter: der Fuss bleibt im
   const phone = { ...PHONE, viewportHeight: 568 };
   const dialog = /** @type {El} */ (results.closest('dialog'));
   assert.notEqual(val(css, dialog, 'max-height', phone) ?? 'none', 'none', 'Vorbedingung: der Dialog ist gedeckelt');
+  assert.notEqual(results.parentElement, dialog, 'Reichweite: zwischen Dialog und Raster steht der Wrapper');
   for (let el = results.parentElement; el && el !== dialog; el = el.parentElement) {
     assert.deepEqual(['display', 'flex-direction', 'min-height'].map((p) => val(css, el, p, phone)), ['flex', 'column', '0'], nameOf(el));
     assert.notEqual(val(css, el, 'max-height', phone) ?? 'none', 'none', nameOf(el));

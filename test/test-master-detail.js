@@ -8,7 +8,7 @@
  * nach `ArrowDown` oder `pushState` sucht, bliebe gruen, sobald der Handler
  * danebenliegt. Die Suite faehrt die echten Funktionen auf dem kleinsten DOM
  * (test/master-detail-dom.js). Was dabei ZU SEHEN ist, misst die Kaskade am gezeichneten Markup (css-cascade.js);
- * Spalten und Listenbahn haelt PAGE-019 in test:frontend-audit.
+ * Spalten und Listenbahn haelt PAGE-019 in test:page-frame.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

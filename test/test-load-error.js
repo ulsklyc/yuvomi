@@ -249,7 +249,7 @@ test('ein Ladefehler der Kuechen-Seiten zeigt den Fehler mit Ausweg, nie den Lee
       const states = [...page.container.querySelectorAll('.empty-state')].filter((el) => !el.closest('.split-view__detail'));
       assert.deepEqual(states.map((el) => el.getAttribute('role')), ['alert'], `${name}: genau der Fehlerzustand`);
       assert.ok(states[0].querySelector('button'), `${name}: ein Weg heraus`);
-      assert.deepEqual(page.toasts ?? [], [], `${name}: kein Toast daneben`);
+      assert.deepEqual(page.toasts, [], `${name}: kein Toast daneben`);
     });
   }
 });
