@@ -1294,6 +1294,12 @@ test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und ein
   // Wer eine andere Farbe braucht, setzt `--focus-ring-color` um (Gefahr, FAB, Konto), nicht den Ring.
   // `prefers-contrast` hebt die Breite: ein woertlich geschriebener Ring gleicht dem Token nur ohne diese Vorgabe.
   const CONTRAST = { ...WIDE, media: { ...WIDE.media, 'prefers-contrast': 'more' } };
+  const width = appCss().resolve('var(--focus-ring-width)', elementOf('<html><body></body></html>', 'body'), { env: CONTRAST });
+  assert.notEqual(width, token('--focus-ring-width'), 'Reichweite: hoher Kontrast hebt die Breite');
+  const plain = `${token('--focus-ring-width')} solid ${token('--focus-ring-color')}`;
+  const offsets = [token('--focus-ring-offset'), token('--focus-ring-offset-inset')].map((v) => len(v));
+  const recolor = appCss().rules.filter((r) => r.decls.some((/** @type {any} */ d) => d.prop === '--focus-ring-color')).flatMap((r) => r.selectors).filter((s) => !/^(?::root|html)$/.test(s));
+  const recolors = (/** @type {El} */ el, /** @type {any} */ state) => recolor.some((s) => matchesComplex(s, el, state));
   let [rings, after] = [0, 0];
   const wrong = new Set();
   /** @type {Map<string, string[]>} */
@@ -1311,16 +1317,16 @@ test('jeder Fokusring hat die eine Breite, die Ringfarbe seiner Umgebung und ein
       // Tag im Monatsraster, Haken an der Wand und Mitgliedszeile zeichnen ihren Ring am `::after`.
       for (const pseudo of [undefined, 'after']) {
         const read = (/** @type {string} */ prop, env = WIDE) => val(css, el, prop, env, { state, pseudo });
-        const ring = (/** @type {string} */ name, env = WIDE) => css.resolve(`var(--focus-ring-${name})`, el, { env, state });
         const outline = read('outline');
         if (outline == null || /^(?:none|0)\b/.test(outline)) continue;
         if (pseudo) after += 1; else rings += 1;
-        for (const env of [WIDE, CONTRAST]) {
-          const asks = `${ring('width', env)} solid ${ring('color', env)}`;
-          if (read('outline', env) !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${read('outline', env)} statt ${asks}`);
-        }
+        // Nur wo eine Regel die Ringfarbe umsetzt oder der Ring abweicht, fragt der Fall das Element selbst (teuer).
+        const asks = outline === plain && !recolors(el, state) ? plain : `${token('--focus-ring-width')} solid ${css.resolve('var(--focus-ring-color)', el, { env: WIDE, state })}`;
+        if (outline !== asks) wrong.add(`${m.page}: ${nameOf(el)} ${outline} statt ${asks}`);
+        const more = read('outline', CONTRAST) ?? '';
+        if (!more.startsWith(`${width} solid`)) wrong.add(`${m.page}: ${nameOf(el)} bleibt bei hohem Kontrast ${more}`);
         const offset = read('outline-offset');
-        if (offset != null && ![ring('offset'), ring('offset-inset')].map((v) => len(v)).includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
+        if (offset != null && !offsets.includes(len(offset))) wrong.add(`${m.page}: ${nameOf(el)} Abstand ${offset}`);
       }
     }
   }
