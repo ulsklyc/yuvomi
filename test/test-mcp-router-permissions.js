@@ -170,7 +170,7 @@ test('Split-Guest erreicht über /mcp kein Kern-Tool (#823)', async () => {
   const res = await callAs(GUEST, 'list_tasks');
   assert.equal(res.result.isError, true);
   assert.equal(JSON.stringify(res).includes('Heizung entlüften'), false);
-  assert.deepEqual(await toolsFor(GUEST), ['call_api_operation', 'get_api_operation', 'list_api_operations']);
+  assert.deepEqual(await toolsFor(GUEST), ['call_api_operation', 'get_api_operation', 'list_api_operations', 'read_api_operation']);
 });
 
 test('Der Guest-Status hängt am Konto, nicht am Endpoint', async () => {
