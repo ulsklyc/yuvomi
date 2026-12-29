@@ -46,6 +46,8 @@ import { startScheduler as startPushScheduler } from './services/push-scheduler.
 import { startScheduler as startMedicationScheduler } from './services/medication-scheduler.js';
 import { startScheduler as startRecipeProviderScheduler } from './services/recipe-provider-sync.js';
 import { startWasteSourceScheduler } from './services/waste-source-scheduler.js';
+import { startOAuthCleanup } from './oauth/cleanup.ts';
+import { oauthHandler } from './oauth/http.ts';
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
 import { ssoProviderNotice } from './auth/sso-provider.ts';
@@ -599,6 +601,12 @@ app.use('/feed', icsFeedsRouter);
 // Eigener Namespace außerhalb von /api/v1 → kein CSRF, kein Guest-Guard.
 app.use('/mcp', apiLimiter, requireAuth, trackAdmittedWrite, mcpRouter);
 
+// OAuth server for AI app connections (#4175): exact addresses only, with its own
+// limiter, switch and restore gate (server/oauth/http.ts). Before the 404 rule for
+// /.well-known below.
+app.use('/oauth', oauthHandler);
+app.use('/.well-known', oauthHandler);
+
 // Alle weiteren API-Routen erfordern Authentifizierung + CSRF-Schutz
 // Kopplung eines Wandtabletts (#1208): VOR requireAuth, wie /auth/login. Ein
 // frisch aufgehaengtes Geraet hat noch nichts, womit es sich ausweisen koennte -
@@ -1009,6 +1017,7 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   startMedicationScheduler();
   startRecipeProviderScheduler();
   startWasteSourceScheduler();
+  startOAuthCleanup();
 });
 
 // --------------------------------------------------------

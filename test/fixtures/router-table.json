@@ -99,6 +99,8 @@
  "GET /mcp [methodNotAllowed]",
  "DELETE /mcp [methodNotAllowed]",
  "USE /mcp <anonymous>",
+ "USE /oauth oauthHandler",
+ "USE /.well-known oauthHandler",
  "ROUTER /api/v1/displays router",
  "POST /api/v1/displays/pair [<anonymous>, validateRequestMiddleware, <anonymous>]",
  "USE /api/v1 requireAuth",
