@@ -588,6 +588,7 @@ test('a region yields its most specific supported locale', () => {
   assert.equal(regionLocale('pt-BR'), 'pt-BR');
   assert.equal(regionLocale('pt-PT'), 'pt');
   assert.equal(regionLocale('nb-NO'), 'nb');
+  assert.equal(regionLocale('ca-ES'), 'ca');
   assert.equal(regionLocale('zh-Hant-TW'), 'zh-Hant');
   assert.equal(regionLocale('zh-Hant-HK'), 'zh-Hant');
   assert.equal(regionLocale('zh-Hant-MO'), 'zh-Hant');

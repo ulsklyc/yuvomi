@@ -590,7 +590,7 @@ without this repository's private tooling.
 
 - Web Component prefix: `yuvomi-` (one component per file). Not every file in `public/components/` is a Web Component: most are ES modules that export functions, such as `openModal`, `openDetailView` or `renderUserMultiSelect`.
 - All UI text via i18n keys (`t('key')`) - never hardcode text in components. German (`de`) is the reference locale.
-- **Adding a new i18n key:** add it to **all** files in `public/locales/` (27 languages),
+- **Adding a new i18n key:** add it to **all** files in `public/locales/` (28 languages),
   each with a real translation. `npm run test:i18n-translated` counts values that are a
   word-for-word copy of the English text and fails when that number grows, so an English
   placeholder does not pass. The JSON files are 4-space indented

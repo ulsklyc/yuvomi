@@ -5160,7 +5160,6 @@ dialog#shared-modal-overlay.modal-overlay
             min-width: auto
             max-width: 720px
             min-height: auto
-            margin-bottom: 16px
             flex-direction: column
             row-gap: 4px
             column-gap: 4px
@@ -5242,7 +5241,6 @@ dialog#shared-modal-overlay.modal-overlay
             min-width: auto
             max-width: 720px
             min-height: auto
-            margin-bottom: 16px
             flex-direction: column
             row-gap: 4px
             column-gap: 4px

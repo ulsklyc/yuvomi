@@ -7,7 +7,7 @@ import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catLabel, categoryIcon } from '../common.ts';
+import { catLabel, categoryIcon, categoryIconName } from '../common.ts';
 
 /**
  * Die Kategorien, die einen Chip bekommen: nur BELEGTE (R10 L8, A5 P2-6).
@@ -63,10 +63,10 @@ export function renderCategoryFilters() {
   watchChipRow(bar);
   const asButton = keys.length > CONTACT_CHIP_MAX || state._chipOverflowWidth != null;
   bar.classList.toggle('contacts-filters--button', asButton);
-  // Nur neu bauen, wenn sich die Menge der Chips geaendert hat: renderList()
+  // Nur neu bauen, wenn sich die Menge der Chips oder ein Zeichen geaendert hat: renderList()
   // ruft hier bei jedem Tastendruck der Suche, und ein Neubau naehme einem
   // gerade fokussierten Chip den Fokus.
-  const signature = `${asButton ? 'button:' : ''}${keys.join(',')}`;
+  const signature = `${asButton ? 'button:' : ''}${keys.map((k) => `${k}:${categoryIconName(k)}`).join(',')}`;
   if (asButton) {
     const button = bar.querySelector<HTMLElement>('#contacts-category-filter');
     if (bar.dataset.chips === signature && button) { syncFilterButton(button, active ? 1 : 0); return; }

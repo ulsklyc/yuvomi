@@ -492,6 +492,54 @@
   font-variant-numeric: tabular-nums;
 }
 
+.shopping-import-items__usual {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.shopping-usual {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.shopping-usual-form {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.shopping-usual-form .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shopping-usual-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping-usual-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+}
+
+.shopping-usual-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.shopping-usual__empty {
+  margin: 0;
+}
+
 /* --------------------------------------------------------
  * Quick-Add Eingabe
  * -------------------------------------------------------- */

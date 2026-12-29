@@ -560,8 +560,8 @@ function deviceClock(iso, deviceHour) {
   };
 }
 
-/** The real theme-init.js on `/` with wall mode on, as the page head runs it. */
-function themeInitNight(entries, DateImpl) {
+/** The root element after the real theme-init.js ran, as the page head runs it. */
+function themeInit(entries, { pathname = '/', DateImpl = Date } = {}) {
   const attrs = new Map();
   const root = {
     setAttribute: (k, v) => { attrs.set(k, String(v)); },
@@ -571,10 +571,13 @@ function themeInitNight(entries, DateImpl) {
   };
   const doc = { documentElement: root, querySelectorAll: () => [], querySelector: () => null };
   new Function('localStorage', 'sessionStorage', 'document', 'location', 'Date', read('../public/theme-init.js'))(
-    makeStorage({ 'yuvomi-wall-mode': '1', ...entries }), makeStorage(), doc, { pathname: '/' }, DateImpl,
+    makeStorage(entries), makeStorage(), doc, { pathname }, DateImpl,
   );
-  return root.hasAttribute('data-wall-night');
+  return root;
 }
+
+/** Whether the first paint of the wall on `/` is a night. */
+const themeInitNight = (entries, DateImpl) => themeInit({ 'yuvomi-wall-mode': '1', ...entries }, { DateImpl }).hasAttribute('data-wall-night');
 
 test('night hours: 22 to 6 unless chosen, stored on this device, the default as no key', async () => {
   await page();
@@ -637,12 +640,29 @@ test('theme-init.js paints the night on the household clock and the hours of thi
     'without a household zone the device hour applies: 11:00 is day');
   assert.equal(themeInitNight({ 'yuvomi-night-hours': '10-14' }, deviceClock('2026-10-08T17:30:00Z', 11)), true,
     'and the chosen hours too');
-  // And the module agrees with the first paint at that instant.
-  setZone('Asia/Kolkata');
+  // And the module agrees with the first paint at that instant: theme-init reads what the module wrote.
+  const written = makeStorage();
+  withStorage(written, () => setZone('Asia/Kolkata'));
   try {
+    assert.equal(themeInitNight(Object.fromEntries(written.map), noonOnDevice), true, 'both name the same storage key');
     assert.equal(night.isNightHours(new noonOnDevice()), true);
   } finally {
     setZone(null);
+  }
+});
+
+test('theme-init.js starts the wall exactly where the module shows it (utils/wall-mode.ts)', async () => {
+  await page();
+  const { setWallModeEnabled, wallShowsOn } = await import('../public/utils/wall-mode.ts');
+  for (const enabled of [true, false]) {
+    const storage = makeStorage();
+    withStorage(storage, () => setWallModeEnabled(enabled));
+    for (const pathname of ['/', '/tasks', '/settings']) {
+      const root = themeInit(Object.fromEntries(storage.map), { pathname });
+      assert.equal(root.hasAttribute('data-wall-mode'), withStorage(storage, () => wallShowsOn(pathname)),
+        `${pathname}, wall mode ${enabled ? 'on' : 'off'}: the first paint and the page disagree`);
+    }
+    assert.equal(withStorage(storage, () => wallShowsOn('/')), enabled, 'precondition: the wall shows on the overview only');
   }
 });
 

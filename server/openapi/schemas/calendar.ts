@@ -28,7 +28,7 @@ const { reminder_offsets: _occurrenceOnly, ...calendarEventMutationProperties } 
   attachment_name: { type: ['string', 'null'], description: 'File name for a new attachment; falls back to `Attachment`. MIME type and size are read from `attachment_data`.' },
   attachment_data: {
     type: ['string', 'null'],
-    description: 'A base64 data URL (`data:<mime>;base64,<bytes>`) for a new attachment. PNG, JPEG, WebP, GIF, PDF, plain text, Word and Excel files; the bytes have to match the type, and the file has to be non-empty and within the upload limit. Text that is no base64 data URL answers 400 `attachment_data must be a base64 data URL.`, every other case its own 400 sentence, and nothing is written.',
+    description: 'A base64 data URL (`data:<mime>;base64,<bytes>`) for a new attachment. PNG, JPEG, WebP, GIF, PDF, plain text, Word, Excel and OpenDocument (ODT, ODS, ODP) files; the bytes have to match the type, and the file has to be non-empty and within the upload limit. Text that is no base64 data URL answers 400 `attachment_data must be a base64 data URL.`, every other case its own 400 sentence, and nothing is written.',
   },
   recurrence_rule: {
     type: ['string', 'null'],

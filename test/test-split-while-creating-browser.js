@@ -1,7 +1,7 @@
 /**
  * Test: split an expense while creating it, in the browser (#2592)
  * Purpose: the switch in the new-entry dialog, the group field of the handover,
- *          and that a repeated submit creates nothing twice. The real budget
+ *          and that a repeated submit creates nothing twice, a payment included. The real budget
  *          page in real Chrome with the real routers, like
  *          test-budget-refusals-browser.js.
  * Run: npm run test:split-while-creating-browser
@@ -802,4 +802,48 @@ test('a restored group becomes the one of the page only once the list has it', a
     await page.evaluate(() => /** @type {any} */ (window).__restored);
     assert.deepEqual(await pageGroup(page), { active: TRIP, listed: true, drawn: String(TRIP), settle: true });
   }, { lastGroup: TRIP });
+});
+
+/** Ben has paid 25 for both: the payment dialog opens with Anna's debt of 12.50 filled in. */
+async function openPayment(/** @type {any} */ page) {
+  await press(page, '#budget-tab-split-expenses');
+  await page.waitForSelector('#split-settle:not([disabled])', { timeout: 5000 });
+  await press(page, '#split-settle');
+  await page.waitForSelector('#split-settlement-form', { timeout: 5000 });
+}
+const paymentClosed = (/** @type {any} */ page) => page.waitForFunction(() => !document.querySelector('#split-settlement-form'), { timeout: 5000 });
+async function oweBen() {
+  wipe();
+  db.exec('DELETE FROM settlements');
+  const res = await fetch(`${baseUrl}/api/v1/split-expenses/groups/${HOME}/expenses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Dinner', amount: '25.00', currency: 'EUR', payer_id: Number(B), split_method: 'equal', expense_date: TODAY, participants: [Number(A), Number(B)] }),
+  });
+  assert.equal(res.status, 201, await res.text());
+}
+
+test('a double tap registers one payment', async () => {
+  await oweBen();
+  await withPage(async (page) => {
+    await openPayment(page);
+    await page.$eval('#split-save-settlement', (/** @type {HTMLButtonElement} */ el) => { el.click(); el.click(); });
+    await paymentClosed(page);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }, { lastGroup: HOME });
+  assert.equal(count('settlements'), 1);
+});
+
+test('a payment whose answer is lost can be sent again and is registered once', async () => {
+  await oweBen();
+  await withPage(async (page) => {
+    await openPayment(page);
+    loseNextAnswer = '/split-expenses/groups/';
+    await press(page, '#split-save-settlement');
+    await waitToast(page);
+    assert.equal(count('settlements'), 1, 'precondition: the first request saved it');
+    await press(page, '#split-save-settlement');
+    await paymentClosed(page);
+  }, { lastGroup: HOME });
+  assert.equal(count('settlements'), 1);
 });

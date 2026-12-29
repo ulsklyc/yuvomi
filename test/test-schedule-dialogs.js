@@ -513,6 +513,24 @@ test('eine Schichtart ist eine Zeile; ihr Dialog speichert Art und Felder mit ei
   });
 });
 
+test('#1773: each cycle day has one small plus that names its day, and the new row takes the focus', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    const plus = [...form.querySelectorAll('[data-action="add-pattern-day-row"]')];
+    assert.deepEqual(plus.map((el) => el.getAttribute('aria-label')), Array.from({ length: 7 }, (_, i) => `schedule.addCycleDayShift{"day":${i + 1}}`));
+    assert.ok(plus.every((el) => el.classList.contains('row-action') && !el.classList.contains('btn')), 'the row action of the app, no full button per day');
+    const group = form.querySelector('[data-day-group="2"]');
+    assert.equal(plus[2].parentElement, group.querySelector('[data-day-group-label]').parentElement, 'next to the name of its day');
+    assert.equal(group.querySelector('select[data-day]').getAttribute('aria-labelledby'), group.querySelector('[data-day-group-label]').id, 'the field that takes the focus is named after its day');
+    const before = group.querySelectorAll('[data-day-row]').length;
+    plus[2].click();
+    const rows = group.querySelectorAll('[data-day-row]');
+    assert.equal(rows.length, before + 1);
+    assert.equal(page.doc.activeElement, rows[rows.length - 1].querySelector('select[data-day]'));
+  });
+});
+
 // Ein Plan ist ebenso eine Zeile; die Zyklustage sind ein Block seines
 // Dialogs ohne eigenes Speichern. Getippt wird die Laenge bei jedem
 // Tastendruck (7 -> "1" -> "14"): ueberzaehlige Tage werden verborgen, nie

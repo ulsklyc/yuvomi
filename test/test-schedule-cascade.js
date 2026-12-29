@@ -237,7 +237,7 @@ test('Planblock auf der Achse wie der Kalender-Termin, Punkt nur ohne Stunde', a
 // Kopf und Werkzeuge
 // ------------------------------------------------------------------
 
-test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem Wert, der Zeitraum kuerzt', async () => {
+test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem Wert, der Zeitraum wird nie gekuerzt (#4073)', async () => {
   const nav = one(WEEK.root, '.schedule-nav');
   const tabs = one(WEEK.root, '.schedule-tabs');
   const stepper = one(nav, '.schedule-overview__stepper');
@@ -251,9 +251,14 @@ test('R16/R22: mobil EINE Werkzeugzeile unter den Reitern, Heute liegt auf dem W
     assert.deepEqual([read(reset, 'position', env), read(reset, 'color', env)], ['absolute', 'transparent'], `${width}px: Heute liegt auf dem Wert`);
     // Vorher setzte die natuerliche Breite der Werkzeuge (441px bei 390) die Breite der ganzen Sektion.
     assert.equal(read(stepper, 'min-width', env), '0', `${width}px: der Zeitraum darf schrumpfen`);
-    assert.deepEqual([read(label, 'text-overflow', env), read(label, 'overflow', env), read(label, 'white-space', env)], ['ellipsis', 'hidden', 'nowrap'], `${width}px`);
+    // Er misst sich an seinem Text (keine Basis 0, keine Eindaemmung): passt er nicht neben die Werkzeuge, bricht die Zeile.
+    assert.deepEqual([read(nav, 'flex-wrap', env), read(stepper, 'flex-basis', env), read(stepper, 'contain', env), read(label, 'flex-basis', env)], ['wrap', 'auto', null, 'auto'], `${width}px`);
+    assert.deepEqual([read(label, 'text-overflow', env), read(label, 'overflow', env), read(label, 'white-space', env)], [null, null, 'normal'], `${width}px`);
+    const tools = one(nav, '.schedule-overview__tools');
+    assert.deepEqual([read(tools, 'display', env), tools.children.length], ['flex', 2], `${width}px: Woche/Tag und Personen bleiben beieinander`);
   }
   for (const env of [PHONE, DESKTOP]) assert.equal(read(one(WEEK.root, '.schedule-overview'), 'grid-template-columns', env), 'minmax(0, 1fr)', 'die Sektion waechst nicht mit ihrem Inhalt');
+  for (const env of [TABLET, DESKTOP]) assert.deepEqual([read(one(nav, '.schedule-overview__tools'), 'display', env), read(label, 'white-space', env)], ['contents', 'nowrap'], 'ab 768px steht alles in der Titelzeile');
   assert.notEqual(read(nav, 'flex-basis', TABLET), '100%', 'ab 768px teilt der Zeitraum die Zeile mit dem Titel');
   assert.deepEqual([px(read(label, 'font-size', DESKTOP)), read(label, 'font-weight', DESKTOP)], [16, '600'], 'der Zeitraum 16 halbfett wie im Budget (G1-Schichtplan-P3-3)');
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/shifts' }, async ({ container }) => {

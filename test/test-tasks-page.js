@@ -777,7 +777,7 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
-test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff und ihre Wischgeste', async () => {
   // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
   // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
   // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
@@ -788,6 +788,7 @@ test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet,
   await withTasks({ tasks }, async (page) => {
     const griffe = page.container.querySelectorAll('.list-row__drag');
     assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    for (const row of page.container.querySelectorAll('.swipe-row')) assert.equal(/** @type {any} */ (row).listeners.get('touchstart')?.length, 1, 'R22-F F2.1: die nachgekommene Zeile laesst sich wischen');
     griffe.forEach((griff, i) => {
       assert.match(
         String(griff.getAttribute('aria-label')),
@@ -819,6 +820,70 @@ test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs
         assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/tactile.ts waehlt danach gross oder klein)`);
       }
     });
+  }
+});
+
+/** Packt die aufgeschobenen Eintraege der Zeilenmenues aus, wie das Oeffnen des Menues es tut. @param {any} root */
+function menusOpen(root) {
+  for (const tpl of root.querySelectorAll('template[data-popover-entries]')) tpl.replaceWith(tpl.content);
+}
+
+test('#748: eine Teilaufgabe laesst sich im Zeilenmenue umbenennen und mit Rueckweg loeschen', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const prompts = [];
+  /** @type {any[]} */
+  const undos = [];
+  g.__undoStub = (/** @type {any} */ opts) => { undos.push(opts); };
+  g.__promptModal = (/** @type {unknown[]} */ ...args) => { prompts.push(args); return 'Tonne raus'; };
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, subtasks: [{ id: 71, title: 'Tonnne', status: 'open' }], subtask_total: 1 })] }, async (page) => {
+      menusOpen(page.container);
+      const item = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const [rename, remove] = ['rename-subtask', 'delete-subtask'].map((action) => one(item, `.popover-menu [data-action="${action}"]`));
+      assert.ok(remove.classList.contains('popover-menu__item--danger') && !rename.classList.contains('popover-menu__item--danger'), 'nur Loeschen ist der rote Eintrag');
+      rename.click();
+      await page.quiet();
+      assert.equal(prompts.length, 1, 'Umbenennen fragt nach dem neuen Titel');
+      assert.ok(page.asked.includes('PUT /tasks/71') || page.asked.includes('PATCH /tasks/71'), `und schreibt ihn: ${page.asked}`);
+      // Loeschen: keine Rueckfrage, die Zeile tritt ab, der Server erfaehrt es erst nach der Frist (utils/undo-delete.ts).
+      menusOpen(page.container);
+      const row = one(page.container, '.subtask-item[data-subtask-id="71"]');
+      const deletes = () => page.asked.filter((/** @type {string} */ a) => a.startsWith('DELETE'));
+      one(row, '[data-action="delete-subtask"]').click();
+      await settle(5);
+      assert.deepEqual([undos.length, row.hidden, page.opened.length, deletes()], [1, true, 0, []], 'sofort weg, ohne Dialog, noch nicht geloescht');
+      assert.match(undos[0].message, /common\.deletedNamed/);
+      undos[0].restore();
+      assert.equal(row.hidden, false, 'Rueckgaengig holt sie zurueck');
+      await undos[0].commit({ keepalive: false });
+      await page.quiet();
+      assert.deepEqual(deletes(), ['DELETE /tasks/71'], 'nach der Frist');
+    });
+  } finally {
+    delete g.__promptModal;
+    delete g.__undoStub;
+  }
+});
+
+test('#868: die Aufgabenliste zaehlt das Nav-Badge nicht selbst - ihre Liste ist gefiltert', async () => {
+  const { navBadgeRoutes, resetNavBadges, setNavBadge } = await import('../public/utils/nav-badges.ts');
+  const { invalidateModuleCounts, registerModules } = await import('../public/shell/modules.ts');
+  let asked = 0;
+  registerModules(/** @type {any} */ ({ invalidateModuleCounts: () => { asked += 1; } }));
+  resetNavBadges();
+  try {
+    await withTasks({ tasks: [taskRow({ id: 7, due_date: '2020-01-01' }), taskRow({ id: 8, due_date: '2020-01-02' })] }, async () => {
+      assert.ok(!navBadgeRoutes().includes('/tasks'), `gesetzt: ${navBadgeRoutes()}`);
+      assert.equal(asked, 0, 'das Zeichnen fragt auch keine neuen Zahlen an: die Meldung haengt am Schreiben (test:shell-slots)');
+      invalidateModuleCounts();
+      assert.equal(asked, 1, 'Gegenprobe: die Meldung kaeme hier an');
+      setNavBadge('/tasks', 2);
+      assert.ok(navBadgeRoutes().includes('/tasks'), 'Gegenprobe: ein gesetztes Badge steht in der Liste');
+    });
+  } finally {
+    resetNavBadges();
+    registerModules(/** @type {any} */ (null));
   }
 });
 
@@ -970,6 +1035,31 @@ test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () =
       page.state.filters.priority = [];
     }, state);
   }
+});
+
+// The overview links to `?due=today`; the page said "Tasks" and "Filter 3" and nothing else (#1503).
+test('"Due by today" stands on the page while it filters, and its chip takes it off again (#1503)', async () => {
+  await withTasks({ search: '?due=today', tasks: [taskRow()] }, async (page) => {
+    const row = () => one(page.container, '#tasks-due-row');
+    assert.equal(row().hidden, false, 'the filter is named without opening the sheet');
+    const chip = one(row(), '[data-clear-due-today]');
+    assert.match(String(chip.textContent), /tasks\.filterDueToday/);
+    assert.equal(chip.getAttribute('aria-label'), 'subscriptions.removeFilter{"label":"tasks.filterDueToday"}');
+    one(page.container, '[data-view="history"]').click();
+    assert.equal(row().hidden, false, 'the row goes with the old body, not before it');
+    await page.quiet();
+    assert.equal(row().hidden, true, 'the history has no filter');
+    one(page.container, '[data-view="list"]').click();
+    await page.quiet();
+    assert.equal(row().hidden, false);
+    const before = page.asked.length;
+    one(row(), '[data-clear-due-today]').click();
+    await page.quiet();
+    assert.equal(page.state.dueToday, false);
+    assert.equal(row().hidden, true);
+    assert.equal(row().querySelector('[data-clear-due-today]'), null);
+    assert.ok(page.asked.slice(before).some((path) => path.includes('/tasks')), 'the list is loaded again');
+  });
 });
 
 test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
@@ -1198,4 +1288,36 @@ test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nich
     assert.match(one(page.container, '#task-list').textContent, /Offene Aufgabe/);
     assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
   });
+});
+
+test('R20 D3: im Auswahlmodus waehlt ein Tipp irgendwo auf der Zeile, die Seite traegt den Modus, die Zeile ihre Wahl', async () => {
+  await withTasks({ tasks: [taskRow({ id: 7 }), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+    const root = one(page.container, '.tasks-page');
+    const card = () => one(page.container, '.task-card[data-task-id="8"]');
+    assert.equal(root.classList.contains('is-selecting'), false);
+    page.state.bulkSelectMode = true;
+    try {
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      assert.ok(root.classList.contains('is-selecting'));
+      const before = page.opened.length;
+      one(card(), '.task-card__meta, .task-card__body').click();
+      await page.quiet();
+      assert.deepEqual([...page.state.selectedTaskIds].map(Number), [8], 'die Metazeile waehlt');
+      assert.ok(card().classList.contains('task-card--selected'));
+      assert.equal(page.opened.length, before, 'und oeffnet nichts');
+    } finally {
+      page.state.bulkSelectMode = false;
+      page.state.selectedTaskIds.clear();
+    }
+  });
+});
+
+test('R22-F F2.1: unter 65rem fragt der Aufbau der Liste kein Layout der Detailspalte ab', async () => {
+  // getComputedStyle loest die Container-Abfrage auf und erzwang mobil zweimal je Wechsel ein Layout (4x CPU: 13 ms).
+  for (const [width, asks] of /** @type {[number, boolean][]} */ ([[390, false], [1039, false], [1280, true]])) {
+    let detail = 0;
+    await withTasks({ width, computed: (/** @type {any} */ el) => { if (el?.classList?.contains('split-view__detail')) detail += 1; return {}; } }, () => {});
+    assert.equal(detail > 0, asks, `${width}px: ${detail} Abfragen`);
+  }
 });

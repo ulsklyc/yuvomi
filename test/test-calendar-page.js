@@ -443,6 +443,21 @@ test('phone week: all-day entries are one line plus "+n", which opens and closes
   });
 });
 
+test('phone week: opening and closing the row draws bands and markers as a fresh page does (#4098)', async () => {
+  const events = [eventRow(5, TODAY, '2026-09-25'), eventRow(6, TODAY, '2026-09-25', { is_marker: 1 })];
+  await withCalendar({ view: 'week', width: PHONE, events }, (page) => {
+    const drawn = () => page.container.querySelectorAll('.allday-row [data-id]').map((el) => Boolean(el.closest('.allday-cell')));
+    const lanes = () => page.at('.allday-row').style.gridTemplateRows;
+    assert.deepEqual(drawn(), [true, true, true, true], 'folded: an entry of each day');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[false, false], 'repeat(3,auto)'], 'open: one band each');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'), 'the focus stays in the row');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[true, true, true, true], 'repeat(1,auto)'], 'folded again: no lane stays behind');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'));
+  });
+});
+
 test('the band under the pointer is the hour a double click creates, and only for a real pointer (R22 D20)', async () => {
   const rect = () => ({ left: 0, top: 0, width: 100, height: 1440 });
   const move = async (/** @type {Page} */ page, /** @type {Record<string, unknown>} */ over = {}) => {
@@ -1068,4 +1083,19 @@ test('the two questions before saving a series leave the editor open', async () 
     await confirmLocalWholeSeriesEdit(/** @type {any} */ (SWIM));
   });
   assert.deepEqual(asked, [['calendar.overrideOrphanConfirmTitle{"count":2}', false], ['calendar.editWholeSeriesOnlyTitle', false]]);
+});
+
+test('Enter on an empty day of the month hands the focus to its hint, not to the "Day" tab (R20 D6)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    page.press(cell(page, '2026-09-10'), 'Enter');
+    await page.quiet();
+    assert.equal(page.state.view, 'day');
+    assert.equal(/** @type {any} */ (page.doc.activeElement)?.id, 'day-empty-hint');
+    assert.equal(page.at('#day-empty-hint').getAttribute('tabindex'), '-1', 'it can take the focus');
+  });
+  await withCalendar({ view: 'month', width: DESKTOP, events: [SWIM] }, async (page) => {
+    page.press(cell(page, TODAY), 'Enter');
+    await page.quiet();
+    assert.match(/** @type {any} */ (page.doc.activeElement)?.textContent ?? '', /Schwimmen/, 'with an entry the entry');
+  });
 });

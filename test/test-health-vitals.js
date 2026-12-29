@@ -353,7 +353,7 @@ test('M3: leere Metriken stehen in EINER Zeile „Weitere Messwerte", deren Zeil
   await imBlatt(() => {
     const html = markupOf(health.moreMetricsMarkup([/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('height'))), /** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('head_circumference')))]));
     // `.row-divided` statt `.row-carrier`: die Gesundheit hat einen vollen Kopf,
-    // ein Traeger auf dem Mass waere PAGE-016 (test-frontend-audit.js).
+    // ein Traeger auf dem Mass waere PAGE-016 (test-page-frame.js).
     assert.match(html, /^\s*<div class="row-divided health-vitals__more-list">/);
     // Die Reihenfolge der Attribute ist frei (lit-html setzt gebundene nach den festen).
     const umschalter = /<button type="button" class="health-vitals__more-row health-vitals__more-toggle"[^>]*>/.exec(html)?.[0] ?? '';

@@ -192,6 +192,12 @@ export async function openSheetPage(harness, opts) {
         el.click();
         return false;
       }, yes ? '#confirm-modal-ok' : '#confirm-modal-cancel');
+      // A form under the question stays inert until the question has faded out. A person cannot
+      // reach it before that, el.click() can, and would send it as part of the question.
+      await sheet.until('the form under the question is back', () => {
+        const next = document.querySelector('dialog[open]:has(#confirm-modal-ok)');
+        return !document.querySelector('dialog[inert]') || Boolean(next && next !== /** @type {any} */ (window).__question);
+      });
       return asked;
     },
 

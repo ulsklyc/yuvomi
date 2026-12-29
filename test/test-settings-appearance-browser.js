@@ -48,6 +48,7 @@ afterEach(async () => {
     localStorage.clear();
     for (const [key, value] of Object.entries(start)) localStorage.setItem(key, value);
     document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-large-text');
     document.documentElement.removeAttribute('data-screensaver-idle');
     window.dispatchEvent(new Event('appinstalled')); // drops a deferred install prompt
     await (await import(`${dir}i18n.js`)).setLocale('de');
@@ -108,6 +109,105 @@ test('the theme is one choice of three with its icon, kept on this device', asyn
   await sheet.click('#theme-toggle [role="radio"]');
   assert.equal(await sheet.page.evaluate(() => document.documentElement.getAttribute('data-theme')), null, 'System leaves it to the device');
   assert.deepEqual(sheet.takeWrites(), []);
+});
+
+test('larger text keeps its pending choice across leaving and returning, and reverts on rejection (#4013)', async () => {
+  /** Holds only PUT /preferences so switching sheets keeps reading the cached GET. */
+  const holdPut = () => sheet.page.evaluate(() => {
+    const real = window.fetch;
+    /** @type {any} */ (window).__releasePut = () => {};
+    /** @type {any} */ (window).__restoreFetch = () => { window.fetch = real; };
+    const gate = new Promise((resolve) => { /** @type {any} */ (window).__releasePut = resolve; });
+    window.fetch = (input, init) => (String(input).includes('/preferences') && init?.method === 'PUT'
+      ? gate.then(() => real(input, init))
+      : real(input, init));
+  });
+  const releaseAndRestorePut = () => sheet.page.evaluate(() => {
+    /** @type {any} */ (window).__releasePut?.();
+    /** @type {any} */ (window).__restoreFetch?.();
+  });
+  const switchState = () => sheet.page.evaluate(() => {
+    const el = /** @type {HTMLInputElement} */ (document.querySelector('#large-text-toggle'));
+    return [el.checked, el.disabled];
+  });
+
+  await openAppearance({ large_text: false });
+  savesAs({ large_text: true });
+  await holdPut();
+  try {
+    await sheet.click('#large-text-toggle');
+    assert.deepEqual(await switchState(), [true, true]);
+
+    // Leave and return inside the same settings visit: preferences cache still holds false.
+    await sheet.update(DEVICE);
+    await sheet.until('device sheet stands', () => document.querySelector('#wall-mode-toggle'));
+    await sheet.update(APPEARANCE);
+    await sheet.until('appearance sheet stands again', () => document.querySelector('#large-text-toggle'));
+    assert.deepEqual(await switchState(), [true, true], 'returning during save shows the pending choice, not the stale cached answer');
+
+    await releaseAndRestorePut();
+    await sheet.until('toggle unlocks after save', () => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector('#large-text-toggle'));
+      return el !== null && !el.disabled;
+    });
+    assert.equal((await sheet.see('#large-text-toggle')).checked, true);
+    assert.equal(await sheet.page.evaluate(() => document.documentElement.hasAttribute('data-large-text')), true);
+    assert.deepEqual(await sheet.takeToasts(), [], 'larger text shows no success toast');
+  } finally {
+    await releaseAndRestorePut();
+  }
+
+  // Same leave-and-return flow when the save fails: the returned switch reverts to off.
+  await sheet.page.evaluate(() => document.documentElement.removeAttribute('data-large-text'));
+  await openAppearance({ large_text: false });
+  sheet.answer('PUT /preferences', refusal('not_authorized', 403), 403);
+  await holdPut();
+  try {
+    await sheet.click('#large-text-toggle');
+    await sheet.update(DEVICE);
+    await sheet.until('device sheet stands', () => document.querySelector('#wall-mode-toggle'));
+    await sheet.update(APPEARANCE);
+    await sheet.until('appearance sheet stands again', () => document.querySelector('#large-text-toggle'));
+    assert.deepEqual(await switchState(), [true, true]);
+
+    await releaseAndRestorePut();
+    await sheet.until('toggle reverts and unlocks after refusal', () => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector('#large-text-toggle'));
+      return el !== null && !el.checked && !el.disabled;
+    });
+    assert.equal(await sheet.page.evaluate(() => document.documentElement.hasAttribute('data-large-text')), false);
+    assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorNoPermission')]);
+  } finally {
+    await releaseAndRestorePut();
+  }
+});
+
+test('larger text shows the full error sentence for refused and offline saves (#4013)', async () => {
+  await openAppearance({ large_text: false });
+  sheet.answer('PUT /preferences', refusal('not_authorized', 403), 403);
+  await sheet.click('#large-text-toggle');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorNoPermission')]);
+  assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+
+  sheet.answer('PUT /preferences', refusal(undefined, 500), 500);
+  await sheet.click('#large-text-toggle');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('settings.preferenceSaveFailed')]);
+  assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+
+  await sheet.page.evaluate(() => {
+    const real = window.fetch;
+    /** @type {any} */ (window).__restoreFetch = () => { window.fetch = real; };
+    window.fetch = (input, init) => (String(input).includes('/preferences') && init?.method === 'PUT'
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : real(input, init));
+  });
+  try {
+    await sheet.click('#large-text-toggle');
+    assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorOfflineMutation')]);
+    assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+  } finally {
+    await sheet.page.evaluate(() => /** @type {any} */ (window).__restoreFetch());
+  }
 });
 
 test('another display language redraws the sheet in it; one that does not load puts the choice back and says why', async () => {

@@ -276,8 +276,7 @@
  * Modultoenung: wer mit der Maus ueber die zweite Gruppe fuhr, sah zwei
  * gewaehlte Gruppen. Gewaehlt bleibt die Toenung (wie die Auswahl in jeder
  * Liste + Detail, layout.css); Hover ist die neutrale Flaeche einer Zeile,
- * und nur wo es Hover gibt (Regel am Dateiende - vor einem Raster duerfen
- * hier keine Media-Queries stehen, test:frontend-audit). */
+ * und nur wo es Hover gibt (Regel am Dateiende). */
 .split-group--active {
   background: color-mix(in srgb, var(--module-accent) var(--tint-state), var(--color-surface));
 }

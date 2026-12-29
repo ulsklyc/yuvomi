@@ -56,5 +56,6 @@
   "PATCH /me/profile | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
   "POST /me/avatar/gravatar | requireAuth csrfMiddleware rateLimit#11 validateRequestMiddleware <anon>",
   "PATCH /me/password | requireAuth csrfMiddleware validateRequestMiddleware rateLimit#2 <anon>",
-  "DELETE /users/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>"
+  "DELETE /users/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
+  "POST /users/:id/reactivate | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>"
 ]

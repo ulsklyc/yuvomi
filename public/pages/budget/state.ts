@@ -100,4 +100,5 @@ export const budgetMod: BudgetModuleState = {
 export const budgetHooks: BudgetHooks = {
   renderBody: null,
   openEntryReadView: null,
+  syncPeriod: null,
 };

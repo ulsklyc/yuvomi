@@ -3652,15 +3652,56 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  i.cat-row__icon.icon-md
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
+                  button.cat-row__icon-button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
                     flex-shrink: 0
+                    justify-content: center
+                    align-items: center
                     user-select: text
                     color: rgb(99, 97, 91)
-                    font-style: italic
+                    text-align: center
+                    cursor: pointer
+                    span
+                      display: grid
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -3979,15 +4020,56 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  i.cat-row__icon.icon-md
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
+                  button.cat-row__icon-button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
                     flex-shrink: 0
+                    justify-content: center
+                    align-items: center
                     user-select: text
                     color: rgb(99, 97, 91)
-                    font-style: italic
+                    text-align: center
+                    cursor: pointer
+                    span
+                      display: grid
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -4308,15 +4390,56 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  i.cat-row__icon.icon-md
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
+                  button.cat-row__icon-button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
                     flex-shrink: 0
+                    justify-content: center
+                    align-items: center
                     user-select: text
                     color: rgb(99, 97, 91)
-                    font-style: italic
+                    text-align: center
+                    cursor: pointer
+                    span
+                      display: grid
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -4637,15 +4760,56 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  i.cat-row__icon.icon-md
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
+                  button.cat-row__icon-button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
                     flex-shrink: 0
+                    justify-content: center
+                    align-items: center
                     user-select: text
                     color: rgb(99, 97, 91)
-                    font-style: italic
+                    text-align: center
+                    cursor: pointer
+                    span
+                      display: grid
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -4966,15 +5130,56 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 8px
                   column-gap: 8px
                   user-select: text
-                  i.cat-row__icon.icon-md
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
+                  button.cat-row__icon-button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
                     flex-shrink: 0
+                    justify-content: center
+                    align-items: center
                     user-select: text
                     color: rgb(99, 97, 91)
-                    font-style: italic
+                    text-align: center
+                    cursor: pointer
+                    span
+                      display: grid
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        pointer-events: none
+                        user-select: text
+                        font-style: italic
                   button.cat-row__name
                     display: block
                     min-height: auto
@@ -5283,6 +5488,61 @@ dialog#shared-modal-overlay.modal-overlay
                 row-gap: 8px
                 column-gap: 8px
                 user-select: text
+                button.btn.btn--ghost.btn--icon.cat-row__icon-button
+                  display: flex
+                  min-width: 44px
+                  min-height: 44px
+                  padding-top: 8px
+                  padding-right: 8px
+                  padding-bottom: 8px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  text-align: center
+                  white-space: nowrap
+                  cursor: pointer
+                  span
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    align-items: center
+                    justify-items: center
+                    user-select: text
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-shrink: 0
+                      pointer-events: none
+                      user-select: text
+                      font-style: italic
                 input.form-input
                   display: block
                   min-height: 40px

@@ -225,8 +225,8 @@ function createBellSvg() {
  *
  * KEINE ZAHL MEHR AN DIESER STELLE: hier stand "exakt drei", waehrend die
  * Tabelle unten laengst mehr trug - dieselbe Drift, gegen die die Modulliste
- * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt ein Guard
- * in test/test-frontend-audit.js, nicht dieser Satz.
+ * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt
+ * test:fasting-reminders, nicht dieser Satz.
  *
  * GEBURTSTAGE SPRECHEN MIT DER STIMME DES KALENDERS, und das ist richtig:
  * `syncBirthdayReminder` (server/services/birthdays.js) haengt die Erinnerung an

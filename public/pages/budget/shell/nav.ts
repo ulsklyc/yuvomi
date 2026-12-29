@@ -174,6 +174,11 @@ export function resetSessionFilters(target: BudgetPageState): void {
   target.loanFilterId = null;
   target.loanStatusFilter = 'active';
   target.accountsShowArchived = false;
+  // The search as well: it takes the month out of the head (#1505), and a visit starts with its month.
+  target.ledgerQuery = '';
+  target.ledgerResults = null;
+  target.ledgerError = null;
+  budgetMod._ledgerSeq += 1;
 }
 
 // --------------------------------------------------------

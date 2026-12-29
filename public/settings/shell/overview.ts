@@ -15,6 +15,7 @@ import {
   settingsSheetsForDomain,
   settingsLeafLabel,
   settingsLeafDescription,
+  warmSettingsLeaf,
   type SettingsDomain,
   type SettingsLeaf,
   type SettingsUser,
@@ -82,6 +83,13 @@ export function renderOverview(content: HTMLElement, domains: readonly SettingsD
   ></section>`);
 
   overviewUsers.set(overview, user);
+  const warmRow = (event: Event) => {
+    if (event instanceof PointerEvent && event.button > 0) return;
+    const row = (event.target as Element | null)?.closest?.<HTMLElement>('.settings-overview__row');
+    if (row?.dataset.leafId) warmSettingsLeaf(row.dataset.leafId, user);
+  };
+  overview.addEventListener('pointerdown', warmRow, { passive: true });
+  overview.addEventListener('focusin', warmRow);
   content.replaceChildren(overview);
   return overview;
 }

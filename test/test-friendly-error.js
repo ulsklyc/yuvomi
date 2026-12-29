@@ -268,8 +268,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
   // dass eine ECHTE Antwort sie traegt, misst test:recipes-errors.
   const recipesServer = ['../server/routes/recipes.js', '../server/routes/meals.js'].map(read).join('\n');
   // Die Abos ebenso; dass eine ECHTE Antwort sie traegt, misst
-  // test:subscriptions-errors.
-  const subscriptionsServer = read('../server/routes/subscriptions.js');
+  // test:subscriptions-errors, bei den frueheren Zahlungen (#1056)
+  // test:subscription-history.
+  const subscriptionsServer = ['../server/routes/subscriptions.js', '../server/routes/subscription-helpers.ts', '../server/routes/subscription-history.ts']
+    .map(read).join('\n');
   // Inventar, Notizen, Kontakte und Geburtstage ebenso (dazu die Dienste, die
   // den Grund an ihre Route zurueckgeben); dass eine ECHTE Antwort ihn traegt,
   // misst test:inventory-notes-errors.
@@ -317,6 +319,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // eine Pruefung steht im Dienst, die Erinnerungsliste in ihrer Route; die
     // echte Antwort misst test:sync-default-assignees.
     '../server/services/default-assignees.js', '../server/routes/calendar/caldav.js',
+    // Wie der letzte Lauf eines CalDAV-Kontos ausging (#3530), in der 200-Antwort;
+    // die echte Antwort misst test:caldav.
+    '../server/services/caldav-outcome.js',
     // Toasts der Einstellungen (#1909). Abo-Quelle und Stichwort misst
     // test:sync-default-assignees bzw. test:tasks-errors, Outlook
     // test:calendar-routes, Mitglied entfernen test:user-deactivation.
@@ -744,6 +749,7 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
     ['members_username_taken', 'settings.memberErrorUsernameTaken'],
     ['members_member_not_found', 'settings.memberErrorGone'],
+    ['account_already_active', 'settings.memberAlreadyActiveError'],
     ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
     ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
     // SSO-Verknuepfung im Konto-Blatt (#1909); die echte Antwort misst

@@ -21,6 +21,9 @@ type CaldavAccount = {
   name: string;
   caldavUrl: string | null;
   lastSync: string | null;
+  /** How the reminder run ended; the account itself carries the outcome of the calendar run. */
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
 };
 
 type ReminderList = {
@@ -205,13 +208,21 @@ function accountCard(account: CaldavAccount, reminderLists: ReminderList[], refr
     }
   };
 
+  const summary = createStatusSummary({
+    title: account.name,
+    status: account.lastErrorReason ? t('settings.syncPartiallyFailed')
+      : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    details,
+    tone: account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+  });
+  if (account.lastErrorReason) {
+    summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
+      errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'settings.reminderSyncFailed'),
+    ));
+  }
+
   const [card] = elementsOf(html`<article class="caldav-account-item"
-    >${createStatusSummary({
-      title: account.name,
-      status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
-      details,
-      tone: account.lastSync ? 'success' : 'neutral',
-    })}${isICloudAccount(account.caldavUrl)
+    >${summary}${isICloudAccount(account.caldavUrl)
       ? html`<p class="settings-card-description caldav-reminder-note">${t('settings.caldavRemindersAppleNote')}</p>`
       : nothing
     }<div class="caldav-calendars-list"
@@ -280,6 +291,17 @@ async function loadAccounts(container: HTMLElement) {
     return;
   }
 
+  // `/caldav/accounts` tells how the calendar run ended; this page shows its own (#3530).
+  // Without an answer it claims no failure.
+  const outcomes: CaldavAccount[] = await api.get('/calendar/caldav/reminders/status')
+    .then((res) => res.data?.accounts ?? [], () => []);
+  if (overtaken()) return;
+  for (const account of accounts) {
+    const outcome = outcomes.find(({ id }) => id === account.id);
+    account.lastErrorReason = outcome?.lastErrorReason ?? null;
+    account.lastErrorParams = outcome?.lastErrorParams;
+  }
+
   for (const account of accounts) {
     let reminderLists: ReminderList[];
     try {
@@ -301,8 +323,10 @@ function bindSyncButton(container: HTMLElement) {
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
     try {
-      await api.post('/calendar/caldav/reminders/sync');
-      showToast(t('settings.reminderSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/reminders/sync');
+      // The run answers 200 even when an account failed (#3530); the card says which and why.
+      if (res.data?.failedAccounts?.length) showToast(t('settings.reminderSyncFailed'), 'danger');
+      else showToast(t('settings.reminderSyncSuccess'), 'success');
       await reloadAfterSave(() => loadAccounts(container));
     } catch (err) {
       showToast(errorSentence(err, 'settings.reminderSyncFailed'), 'danger');

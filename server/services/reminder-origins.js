@@ -63,6 +63,7 @@ export const FEED_MODULE = Object.freeze({
   cycle:                 'health',
   schedule:              'schedule',
   waste:                 'waste',
+  meals:                 'meals',
 });
 
 /**

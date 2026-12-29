@@ -70,6 +70,27 @@ export const handoverTooLargeAnswer = () => ({
 export const shoppingNameKey = (name) => ingredientMatchKey(name);
 
 /**
+ * How many names were left out as usually at home (#3792): by name, like `added`
+ * and `skipped`, so salt in five meals counts once.
+ * @param {Array<{ name: string }>} whole
+ * @param {Array<{ name: string }>} kept
+ */
+export function namesLeftOut(whole, kept) {
+  const names = (/** @type {Array<{ name: string }>} */ entries) => new Set(entries.map((entry) => shoppingNameKey(entry.name))).size;
+  return names(whole) - names(kept);
+}
+
+/**
+ * Household-wide ingredient keys marked as usually at home (#3792).
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @returns {Set<string>}
+ */
+export function usualIngredientKeys(database) {
+  const rows = database.prepare('SELECT ingredient_key FROM shopping_usual_ingredients').all();
+  return new Set(rows.map((row) => row.ingredient_key));
+}
+
+/**
  * Rows of one batch with the same name become one row.
  * @param {Array<{name: string, quantity?: string|null, category?: string, added_from_meal?: number|null, ingredientIds?: number[]}>} rows
  */
@@ -149,30 +170,50 @@ export function previewHandover(database, listId, rows) {
 
 /**
  * The same answer per name, for the choice in the import dialog (#3792).
- * @returns {{ name: string, quantity: string|null, outcome: 'added'|'updated'|'skipped' }[]}
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} listId
+ * @param {Array<{name: string, quantity?: string|null, category?: string}>} rows
+ * @param {Set<string>} [usualKeys]
+ * @returns {{ name: string, quantity: string|null, outcome: 'added'|'updated'|'skipped', usual?: true }[]}
  */
-export function previewItems(database, listId, rows) {
+export function previewItems(database, listId, rows, usualKeys = new Set()) {
   const present = openItems(database, listId);
   return mergeSameName(rows).map((row) => {
-    const item = present.get(shoppingNameKey(row.name));
+    const key = shoppingNameKey(row.name);
+    const item = present.get(key);
     const raised = item && addedQuantity(item.quantity, row.quantity);
-    return { name: row.name, quantity: row.quantity, outcome: !item ? 'added' : raised ? 'updated' : 'skipped' };
+    return {
+      name: row.name,
+      quantity: row.quantity,
+      outcome: !item ? 'added' : raised ? 'updated' : 'skipped',
+      ...(usualKeys.has(key) ? { usual: true } : {}),
+    };
   });
 }
 
 /**
- * A source without the ingredients somebody left out (#3792), compared like every
- * kitchen name. They stay unmarked in the plan and are offered again next time.
+ * A source without the ingredients somebody left out or marked as usually at home
+ * (#3792), compared like every kitchen name. Explicit `names` (exclude) always win;
+ * `include` overrides `usual` for this one transfer. Excluded ingredients stay
+ * unmarked in the plan and are offered again next time.
  * @param {ReturnType<typeof mealPlanSource>} source
- * @param {string[]} names
+ * @param {string[]} [names]
+ * @param {{ usual?: Set<string>, include?: string[] }} [options]
  */
-export function leaveOut(source, names) {
+export function leaveOut(source, names = [], { usual = new Set(), include = [] } = {}) {
   const out = new Set(names.map(shoppingNameKey));
-  if (!out.size) return source;
-  const ingredients = source.ingredients.filter((ingredient) => !out.has(shoppingNameKey(ingredient.name)));
+  if (!out.size && !usual.size) return source;
+  const included = new Set(include.map(shoppingNameKey));
+  const kept = (/** @type {{ name: string }} */ entry) => {
+    const key = shoppingNameKey(entry.name);
+    if (out.has(key)) return false;
+    if (usual.has(key) && !included.has(key)) return false;
+    return true;
+  };
+  const ingredients = source.ingredients.filter(kept);
   return {
     ingredients,
-    rows: source.rows.filter((row) => !out.has(shoppingNameKey(row.name))),
+    rows: source.rows.filter(kept),
     meals: new Set(ingredients.map((ingredient) => ingredient.meal_id)).size,
   };
 }

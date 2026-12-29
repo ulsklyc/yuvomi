@@ -12,6 +12,8 @@ export interface FocusMemo {
   cls: string | null;
   data: Record<string, string | undefined>;
   rowId: string | null;
+  /** Other occurrences of the same series were on the page too. */
+  series: boolean;
   popoverTarget?: string | null;
 }
 
@@ -216,7 +218,16 @@ export function rememberFocus(el: (Element & Partial<HTMLElement>) | null): Focu
     // der Fokus landete nach dem Speichern zuverlaessig auf der ERSTEN Zeile.
     rowId: (el.closest?.('[data-id]') as HTMLElement | null)?.dataset?.id ?? null,
     popoverTarget: el.getAttribute?.('popovertarget') ?? null,
+    series: _hasOtherOccurrence(el as HTMLElement),
   };
+}
+
+/** Does another occurrence of the same series (same `data-id`, another start) stand on the page? */
+function _hasOtherOccurrence(el: HTMLElement): boolean {
+  const { id, occurrence } = el.dataset ?? {};
+  if (!id || !occurrence) return false;
+  return [...document.getElementsByTagName(el.tagName) as HTMLCollectionOf<HTMLElement>]
+    .some((other) => other.dataset.id === id && !!other.dataset.occurrence && other.dataset.occurrence !== occurrence);
 }
 
 /**
@@ -270,7 +281,9 @@ function _findAgain(memo: FocusMemo): HTMLElement | null {
   // kennt, haelt eine Mahlzeitenkarte fuer identitaetslos und laesst den
   // Rueckfall auf die Wurzel laufen, obwohl der Knopf eindeutig bestimmt waere
   // (Review zu #1070).
-  const istIdentitaet = (k: string) => k === 'action' || k === 'id' || /Id$/.test(k);
+  // In a series the start is identity as well: saving only one occurrence gives
+  // it an id of its own, and the old id then belongs to the other occurrences.
+  const istIdentitaet = (k: string) => k === 'action' || k === 'id' || /Id$/.test(k) || (memo.series && k === 'occurrence');
   // DERSELBE EINTRAG MEHRFACH IM BILD (#3875): in "Personen" steht ein Termin in
   // jeder zugewiesenen Spalte und an jedem Tag. `data-copy-*` nennt die Kopie,
   // nicht den Eintrag: es entscheidet zuerst mit und faellt dann weg, sonst

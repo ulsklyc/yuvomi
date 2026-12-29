@@ -242,6 +242,21 @@ test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des B
   assert.equal(overlay.closedVia, 'onClose', 'Esc hat das Modal nicht geschlossen');
 });
 
+test('Esc waehrend einer IME-Umwandlung bricht die Umwandlung ab, nicht das Formular', async () => {
+  await fresh();
+  let closed = false;
+  const overlay = open({ onClose: () => { closed = true; } });
+  const target = makeNode('input');
+  target.closest = () => overlay;
+  for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+    const esc = /** @type {any} */ (document)._fire('keydown', makeEvent('keydown', { key: 'Escape', target, ...composing }));
+    assert.equal(closed, false);
+    assert.equal(esc.defaultPrevented, true, 'sonst schliesst der Close-Request des Dialogs trotzdem');
+  }
+  /** @type {any} */ (document)._fire('keydown', makeEvent('keydown', { key: 'Escape', target }));
+  assert.equal(closed, true, 'ein gewoehnliches Esc danach schliesst');
+});
+
 test('Esc in einem Popover oder eigenen Dialog darueber gehoert dem, nicht dem Modal', async () => {
   await fresh();
   let closed = false;

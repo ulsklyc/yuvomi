@@ -74,7 +74,7 @@ router.get('/', validateRequest(), (req, res) => {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM calendar_events e
     LEFT JOIN users u_assigned ON u_assigned.id = e.assigned_to
@@ -230,7 +230,7 @@ router.get('/search', validateRequest(), (req, res) => {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM search_index s
     JOIN calendar_events e ON e.id = s.entity_id

@@ -15,14 +15,15 @@ import { state } from './state.ts';
 /**
  * The pre-filled event of the form. An allow list: what is not named here is
  * not copied - no id, no repeat rule, no countdown, no attachment, no external
- * ids. The calendar fields are read to preselect the sync target only; the
+ * ids. The marker is copied: it is how the event is drawn, like colour and
+ * icon. The calendar fields are read to preselect the sync target only; the
  * request is built from the form.
  */
 function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
   const members = new Set(state.users.map((user) => Number(user.id)));
   const assigned = event.assigned_users ?? [];
   return {
-    title: event.title,
+    title: event.plain_title ?? event.title,
     description: event.description,
     start_datetime: event.start_datetime,
     end_datetime: event.end_datetime ?? (event.all_day ? event.start_datetime : null),
@@ -32,6 +33,7 @@ function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
     location: locationToCopy(event.location).replace(/[^\S\r\n]*[\r\n]\s*/g, ' '),
     color: event.color,
     icon: event.icon,
+    is_marker: event.is_marker,
     // What hides an event of an unshared subscription is the subscription, and
     // the copy has none: its `all` would show it to the whole household.
     visibility: fromUnsharedSubscription(event) ? 'private' : event.visibility,

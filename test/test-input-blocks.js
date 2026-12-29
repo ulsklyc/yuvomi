@@ -314,7 +314,9 @@ test('Portionen: der Mahlzeit-Dialog traegt den Stepper, sobald ein Rezept die Z
     assert.equal(one(slot, '[data-servings-stepper] output').textContent, '2', 'die Portionen des Rezepts');
     one(slot, '[data-servings-step="1"]').click();
     assert.equal(/** @type {any} */ (one(panel, '.ingredient-row__qty')).value || one(panel, '.ingredient-row__qty').getAttribute('value'), '300 g', 'drei statt zwei Portionen');
-    assert.equal(panel.querySelectorAll('input[type="number"], input[inputmode="decimal"], #modal-recipe-scale').length, 0, 'kein Faktorfeld daneben');
+    // The duration of the meal (#2676) is the one number field the dialog has.
+    const numbers = panel.querySelectorAll('input[type="number"], input[inputmode="decimal"], #modal-recipe-scale');
+    assert.deepEqual([...numbers].map((/** @type {any} */ field) => field.id), ['modal-duration'], 'kein Faktorfeld daneben');
     assert.deepEqual(panel.querySelectorAll('.form-group[style], .form-field[style]').map((el) => el.getAttribute('style')).filter((v) => /display|align/.test(String(v))), [], 'kein Formfeld legt sich per Inline-Stil');
   });
   for (const file of readdirSync(new URL('../public/locales/', import.meta.url))) {

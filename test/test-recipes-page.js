@@ -460,6 +460,9 @@ test('#1507: jedes Feld einer Zutat nennt seine Zeile, auch nach Hinzufuegen und
   await withRecipes({}, async ({ tap, pane, openDialog }) => {
     await tap('#recipes-detail-edit', pane());
     const { panel } = await openDialog();
+    const first = all(panel, '.ingredient-row')[0];
+    assert.deepEqual(all(first, '.ingredient-row__label').map((el) => el.textContent), ['meals.ingredientNamePlaceholder', 'meals.ingredientQtyPlaceholder', 'meals.ingredientCategoryLabel'], 'written out, not only in the placeholder');
+    assert.equal(all(first, '.ingredient-row__qty')[0].getAttribute('placeholder'), 'meals.ingredientQtyExample', 'the quantity shows how to write one');
     const names = (/** @type {string} */ part) => all(panel, `.ingredient-row__${part}`).map((el) => el.getAttribute('aria-label'));
     const places = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => `meals.ingredientNamePlaceholder ${i + 1}`);
     assert.deepEqual(names('name'), places(3));

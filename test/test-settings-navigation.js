@@ -2471,6 +2471,249 @@ test('ein gescheiterter Re-Render nimmt den gespeicherten Schalter NICHT zurueck
   assert.equal(input.checked, true);
 });
 
+/**
+ * The sheet of the active modules with a server that answers each save when the case says so.
+ * `on` is that server: the list it has, the module of the household's own, and what fails.
+ * @typedef {{ sent: string[], answer: (ok: boolean, list?: string[]) => Promise<void> }} Save
+ * @typedef {{ get?: Promise<void>, patch?: Promise<void> }} Held
+ * @param {import('node:test').TestContext} context
+ * @param {(stage: { open: (how?: { again?: boolean }) => Promise<any>, render: (container: HTMLElement) => Promise<void>, puts: Save[], held: Held, on: any, asked: string[], IDS: string[] }) => Promise<void>} run
+ */
+async function withActiveModules(context, run) {
+  const { render } = await import('../public/settings/pages/modules-active.ts');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+  const on = { server: /** @type {string[]} */ ([]), lamp: { id: 'lamp', name: 'Lamp', enabled: false, status: 'disabled' }, listFails: false, patchFails: false };
+  /** @type {Save[]} */
+  const puts = [];
+  /** Holds the next request of the kind until it is let go. @type {Held} */
+  const held = {};
+  const api = apiStub({
+    get: async (path) => {
+      if (path === '/preferences' && held.get) {
+        const [wait, then] = [held.get, [...on.server]];
+        delete held.get;
+        await wait;
+        return { data: { disabled_modules: then } };
+      }
+      if (path === '/preferences') return { data: { disabled_modules: [...on.server] } };
+      if (!path.startsWith('/modules?')) return { data: { webInstall: false } };
+      if (on.listFails) throw new Error('no list');
+      return { data: [{ ...on.lamp }] };
+    },
+    patch: async (_path, body) => { const wait = held.patch; delete held.patch; await wait; if (on.patchFails) throw new Error('busy'); Object.assign(on.lamp, { enabled: true, status: 'enabled' }, body); return { data: {} }; },
+    put: (_path, body) => new Promise((resolve, reject) => {
+      const sent = /** @type {{ disabled_modules: string[] }} */ (body).disabled_modules;
+      puts.push({ sent: sent.toSorted(), answer: async (ok, list = sent) => {
+        if (ok) { on.server = list; resolve({ data: { disabled_modules: [...list] } }); } else reject(new Error('refused'));
+        await settle();
+      } });
+    }),
+  });
+  const restore = installGlobals({ __apiStub: api.stub, CSS: { escape: String } });
+  try {
+    await withStage({}, async () => {
+      const IDS = ['tasks', 'notes', 'contacts', 'meals'];
+      const open = async ({ again = false } = {}) => {
+        resetPreferencesCache();
+        if (!again) { on.server = []; puts.length = 0; }
+        const container = document.createElement('div');
+        document.body.append(container);
+        const drawn = render(container);
+        if (again) {
+          await settle();
+          assert.equal(container.querySelector('input'), null, 'the sheet waits for what is still being saved');
+          for (let i = 0; i < puts.length; i += 1) await puts[i].answer(true);
+        }
+        await drawn;
+        const box = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (container.querySelector(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"], [data-third-party-module-toggle="${id}"])`));
+        const flip = async (/** @type {string[]} */ ...ids) => {
+          for (const id of ids) {
+            box(id).checked = !box(id).checked;
+            box(id).dispatchEvent(/** @type {any} */ ({ type: 'change', bubbles: true }));
+          }
+          await settle();
+        };
+        /** The sheet agrees with the server: switches free, state and row alike. */
+        const agrees = (/** @type {string} */ why) => {
+          assert.deepEqual(IDS.filter((id) => !box(id).checked), IDS.filter((id) => on.server.includes(id)), why);
+          assert.deepEqual(IDS.filter((id) => box(id).disabled), [], `${why}: nothing stays locked`);
+          for (const id of ['tasks', 'notes', 'contacts']) {
+            assert.equal(Boolean(container.querySelector(`[data-module-row-id="${id}"]`)?.className.includes('--disabled')), on.server.includes(id), `${why}: the row of ${id}`);
+          }
+        };
+        return { flip, agrees, box };
+      };
+
+      await run({ open, render, puts, held, on, asked: api.asked, IDS });
+    });
+  } finally {
+    context.mock.timers.reset();
+    restore();
+    resetPreferencesCache();
+  }
+}
+
+test('module switches are saved one after another, each with its own change; a refused one is carried by none (#3967)', (context) => withActiveModules(context, async ({ open, puts, asked, IDS }) => {
+  let sheet = await open();
+  await sheet.flip('tasks', 'notes', 'contacts', 'meals');
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']], 'the others wait');
+  assert.deepEqual(IDS.map((id) => sheet.box(id).disabled), [true, true, true, true], 'and are locked until it is their turn');
+  await puts[0].answer(false);
+  assert.deepEqual(puts[1].sent, ['notes'], 'the refused one is not carried along');
+  await puts[1].answer(true);
+  assert.deepEqual(['contacts', 'meals'].map((id) => [sheet.box(id).checked, sheet.box(id).disabled]), [[false, true], [false, true]], 'a waiting switch keeps what was set on it');
+  await puts[2].answer(false);
+  assert.deepEqual(puts[3].sent, ['meals', 'notes']);
+  await puts[3].answer(true);
+  sheet.agrees('refused, saved, refused, saved');
+  assert.equal(asked.filter((path) => path === '/preferences').length, 3, 'loaded once, and asked for after each refusal');
+  await sheet.flip('health');
+  assert.deepEqual(puts[4].sent, ['health', 'meals', 'notes'], 'the next switch turns nothing on again');
+  // Another device switched the contacts off: also the refused one after it shows that.
+  await sheet.flip('contacts');
+  await puts[4].answer(true, ['contacts', 'health', 'meals', 'notes']);
+  await puts[5].answer(false);
+  sheet.agrees('switched elsewhere, then refused here');
+}));
+
+test('a module of the household\'s own, and a sheet that is left and opened again, keep to what the server has (#3967)', (context) => withActiveModules(context, async ({ open, puts, on }) => {
+  // A module of the household's own changes nothing of the list; without the module list the sheet is loaded again, after the last save.
+  let sheet = await open();
+  on.listFails = true;
+  await sheet.flip('lamp', 'tasks');
+  assert.deepEqual(puts.map(({ sent }) => sent), [[]]);
+  await puts[0].answer(true);
+  const before = sheet.box('tasks');
+  assert.deepEqual([puts[1].sent, before.isConnected], [['tasks'], true], 'not loaded again while a switch is being saved');
+  on.listFails = false;
+  await puts[1].answer(true);
+  assert.notEqual(sheet.box('tasks'), before, 'loaded again');
+  sheet.agrees('after loading again');
+  await sheet.flip('notes');
+  assert.deepEqual(puts[2].sent, ['notes', 'tasks']);
+  await puts[2].answer(true);
+
+  // The module is switched, only the list is refused: the switch shows what the module is. Refused itself, it goes back.
+  sheet = await open();
+  assert.equal(sheet.box('lamp').checked, true);
+  await sheet.flip('lamp');
+  await puts[0].answer(false);
+  assert.deepEqual([on.lamp.enabled, sheet.box('lamp').checked, sheet.box('lamp').disabled], [false, false, false]);
+  on.patchFails = true;
+  await sheet.flip('lamp');
+  assert.deepEqual([puts.length, sheet.box('lamp').checked, sheet.box('lamp').disabled], [1, false, false]);
+  // Without a connection nothing loads: the sheet stays as it stands.
+  on.listFails = true;
+  const standing = sheet.box('lamp');
+  await sheet.flip('lamp');
+  assert.deepEqual([standing.isConnected, standing.checked, standing.disabled], [true, false, false]);
+  on.patchFails = false;
+  await sheet.flip('lamp');
+  await puts[1].answer(false);
+  assert.deepEqual([standing.isConnected, standing.disabled], [true, false], 'nor when only the list was refused');
+  on.listFails = false;
+  puts.pop();
+
+  // Left and opened again while two are being saved: the new sheet knows both.
+  await sheet.flip('tasks', 'notes');
+  puts.shift();
+  sheet = await open({ again: true });
+  sheet.agrees('opened again');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts.at(-1)?.sent, ['contacts', 'notes', 'tasks']);
+  await puts.at(-1)?.answer(true);
+}));
+
+test('a late or lost answer to a module switch undoes nothing (#3967)', (context) => withActiveModules(context, async ({ open, render, puts, held, on, asked }) => {
+  // A save without an answer holds up neither the next one nor a sheet that is opened, not for good.
+  // The server took it: the next one carries it along, and the late answer changes nothing.
+  let sheet = await open();
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  await sheet.flip('tasks', 'notes');
+  on.server = ['tasks'];
+  const container = document.createElement('div');
+  const drawn = render(container);
+  await settle();
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks'], ['notes', 'tasks']]);
+  assert.equal(container.querySelector('input'), null);
+  await puts[1].answer(true);
+  await drawn;
+  assert.ok(container.querySelector('input'));
+  on.server = ['tasks', 'notes'];
+  const both = on.server;
+  await puts[0].answer(true);
+  on.server = both;
+  sheet.agrees('answered late');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'notes', 'tasks']);
+  await puts[2].answer(true);
+  // Late, but nothing came after it: its answer counts.
+  await sheet.flip('meals');
+  context.mock.timers.tick(8000);
+  await puts[3].answer(true);
+  sheet.agrees('late and alone');
+  const before = asked.length;
+  await sheet.flip('meals');
+  await puts[4].answer(true);
+  assert.deepEqual(asked.slice(before), ['PUT /preferences'], 'every save was answered: nothing to ask first');
+
+  // The next one is refused while the first is still open; the first is answered after it.
+  sheet = await open();
+  await sheet.flip('tasks', 'notes');
+  context.mock.timers.tick(8000);
+  await settle();
+  await puts[1].answer(false);
+  await puts[0].answer(true);
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'tasks'], 'the late one is not taken back');
+  await puts[2].answer(true);
+  sheet.agrees('refused, then answered late');
+  // The server took it, only the answer was lost.
+  await sheet.flip('meals');
+  on.server = ['contacts', 'meals', 'tasks'];
+  await puts[3].answer(false);
+  await sheet.flip('notes');
+  assert.deepEqual(puts[4].sent, ['contacts', 'meals', 'notes', 'tasks'], 'nor one whose answer was lost');
+  await puts[4].answer(true);
+  sheet.agrees('answer lost');
+
+  // Asking for the list takes too long, and a later switch is saved meanwhile: the old answer
+  // counts for nothing, and nothing is sent with it.
+  sheet = await open();
+  await sheet.flip('meals');
+  await puts[0].answer(false);
+  let letGo = () => {};
+  held.get = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('tasks', 'notes');
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts[1].sent, ['notes']);
+  await puts[1].answer(true);
+  letGo();
+  await settle();
+  assert.equal(puts.length, 2, 'nothing is sent with a list that is out of date');
+  sheet.agrees('asked too long');
+  await sheet.flip('contacts');
+  assert.deepEqual(puts[2].sent, ['contacts', 'notes']);
+  await puts[2].answer(true);
+
+  // The same for a module of the household's own: it is switched, the list stays with the later one.
+  sheet = await open();
+  held.patch = new Promise((resolve) => { letGo = () => resolve(); });
+  await sheet.flip('lamp', 'tasks');
+  context.mock.timers.tick(8000);
+  await settle();
+  assert.deepEqual(puts.map(({ sent }) => sent), [['tasks']]);
+  letGo();
+  await settle();
+  assert.equal(puts.length, 1, 'no list is sent beside the later one');
+  await puts[0].answer(true);
+  sheet.agrees('own module switched late');
+  assert.equal(sheet.box('lamp').checked, on.lamp.enabled);
+}));
+
 test('all locales contain the settings IA translation foundation', async () => {
   const localesDirectory = new URL('../public/locales/', import.meta.url);
   const localeFiles = (await readdir(localesDirectory)).filter((file) => file.endsWith('.json'));
@@ -3109,6 +3352,7 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
     ['feed-cycle', 'module-health', 'cycle'],
     ['feed-inventory', 'module-inventory', 'inventory'],
     ['feed-waste', 'module-waste', 'waste'],
+    ['feed-meals', 'module-kitchen', 'meals'],
   ]) {
     const section = home(id);
     assert.equal(section?.sheetId, sheet, `${id} steht im Blatt ${sheet}`);
@@ -3236,14 +3480,18 @@ test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt
     const gated = settingsSheetsForDomain('modules', member)
       .filter((leaf) => leaf.module && leaf.module !== 'dashboard');
     assert.ok(gated.length >= 6, `nur ${gated.length} Modulblaetter fuer Mitglieder - die Schleife misst zu wenig`);
+    // Die Kueche hat kein eigenes Recht: was ein Mitglied dort sieht, ist der
+    // Feed des Essensplans (#1759), also entscheidet `meals`.
+    const rightOf = (/** @type {(typeof gated)[number]} */ leaf) => (leaf.id === 'module-kitchen' ? 'meals' : String(leaf.module));
+    assert.ok(gated.some((leaf) => leaf.id === 'module-kitchen'), 'Mitglieder sehen die Kueche (ihr eigener Feed)');
     for (const leaf of gated) {
-      setPermissions({ admin: false, modules: { [String(leaf.module)]: 'none' } });
-      assert.ok(!sheetIds().includes(leaf.id), `${leaf.id} bleibt trotz ${leaf.module}: none`);
+      setPermissions({ admin: false, modules: { [rightOf(leaf)]: 'none' } });
+      assert.ok(!sheetIds().includes(leaf.id), `${leaf.id} bleibt trotz ${rightOf(leaf)}: none`);
       assert.equal(findSettingsLeaf(leaf.path, member), null, `${leaf.path} oeffnet trotz none`);
     }
 
     // Ein Blatt ohne Modul (Navigation) haengt an keinem Recht.
-    setPermissions({ admin: false, modules: Object.fromEntries(gated.map((leaf) => [leaf.module, 'none'])) });
+    setPermissions({ admin: false, modules: Object.fromEntries(gated.map((leaf) => [rightOf(leaf), 'none'])) });
     assert.deepEqual(sheetIds(), ['modules-navigation'], 'ohne jedes Modulrecht bleibt genau das modulfreie Blatt');
 
     // Ein Admin ist nie eingeschraenkt, was auch immer in der Tabelle steht.
@@ -3553,7 +3801,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
     'personal-appearance', 'personal-notifications', 'admin-family', 'modules-countdowns',
     'personal-calendar', 'personal-feeds', 'modules-calendar', 'options-schedule', 'options-tasks', 'options-contacts',
     'options-budget', 'options-housekeeping', 'options-health', 'modules-rewards', 'personal-health',
-    'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste',
+    'feed-birthdays', 'feed-schedule', 'feed-cycle', 'feed-inventory', 'feed-waste', 'feed-meals',
   ];
   for (const id of GROUPED) {
     const html = rendered.get(id) ?? '';
@@ -4428,7 +4676,7 @@ test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile pas
 test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und keine zwei gleich', async () => {
   const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/utils/region-presets.ts');
   const keeps = REGION_CODES.filter(regionKeepsLanguage).sort();
-  assert.deepEqual(keeps, ['de-CH', 'en-CA', 'en-PH', 'fil-PH', 'fr-CA'],
+  assert.deepEqual(keeps, ['ca-ES', 'de-CH', 'en-CA', 'en-PH', 'es-ES', 'fil-PH', 'fr-CA'],
     'Laender mit mehreren Voreinstellungen und die Schweiz behalten ihre Sprache');
   const dir = new URL('../public/locales/', import.meta.url);
   const locales = (await readdir(dir)).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
@@ -4812,3 +5060,171 @@ for (const broken of [null, {}]) {
     }
   });
 }
+
+test('#2359: loadSettingsSection deduplicates imports and retries after rejection', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.loadSettingsSection, 'function', 'registry must export loadSettingsSection');
+  let calls = 0;
+  let shouldFail = true;
+  const fakeModule = { render: () => {} };
+  /** @type {any} */
+  const section = {
+    id: 'test-warm-section',
+    sheetId: 'test-warm-sheet',
+    scope: 'mine',
+    adminOnly: false,
+    loader: () => {
+      calls += 1;
+      if (shouldFail) return Promise.reject(new Error('transient network error'));
+      return Promise.resolve(fakeModule);
+    },
+  };
+  await assert.rejects(() => registry.loadSettingsSection(section), /transient network error/);
+  assert.equal(calls, 1);
+
+  shouldFail = false;
+  const [first, second] = await Promise.all([
+    registry.loadSettingsSection(section),
+    registry.loadSettingsSection(section),
+  ]);
+  assert.equal(first, fakeModule);
+  assert.equal(second, fakeModule);
+  assert.equal(calls, 2, 'concurrent calls share one import after retry');
+
+  const third = await registry.loadSettingsSection(section);
+  assert.equal(third, fakeModule);
+  assert.equal(calls, 2, 'resolved import stays cached');
+});
+
+test('#2359: warmSettingsLeaf only warms visible sections for the user and swallows failures', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  assert.equal(typeof registry.warmSettingsLeaf, 'function', 'registry must export warmSettingsLeaf');
+  const mineEntry = '/api/v1/modules/assets/warm-test/mine.js';
+  registry.setExtensionSettingsModules([{
+    id: 'warm-test',
+    name: 'Warm test',
+    enabled: true,
+    status: 'enabled',
+    settings: { entry: mineEntry, sections: ['mine', 'household'] },
+  }]);
+  try {
+    const memberLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', member);
+    const adminLeaf = registry.findSettingsLeaf('/settings/modules/ext/warm-test', admin);
+    assert.equal(registry.settingsSheetSections(memberLeaf, member).length, 1);
+    assert.equal(registry.settingsSheetSections(adminLeaf, admin).length, 2);
+
+    // Speculative warm-up must never reject or throw for missing leaves or unreachable dynamic imports.
+    await assert.doesNotReject(async () => {
+      registry.warmSettingsLeaf('extension-warm-test', member);
+      registry.warmSettingsLeaf('does-not-exist', member);
+      registry.warmSettingsLeaf(null, member);
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  } finally {
+    registry.setExtensionSettingsModules([]);
+  }
+});
+
+test('#2359: readThemeDeclarations skips unrelated CSS rules and non-screen media blocks', async () => {
+  const { readThemeDeclarations } = await import('../public/utils/module-color-overrides.ts');
+  let unrelatedStyleReads = 0;
+  let printRulesWalked = 0;
+  /**
+   * @param {Array<[string, string]>} entries
+   * @param {(() => void)} [onRead]
+   */
+  const makeStyle = (entries, onRead) => {
+    const map = new Map(entries);
+    /** @type {Record<string | number | symbol, any>} */
+    const obj = {
+      get length() { onRead?.(); return entries.length; },
+      /** @param {string} k */
+      getPropertyValue: (k) => map.get(k) ?? '',
+    };
+    entries.forEach(([k], i) => { obj[i] = k; });
+    obj[Symbol.iterator] = function* () { onRead?.(); for (const [k] of entries) yield k; };
+    return obj;
+  };
+  const fakeDoc = {
+    styleSheets: [{
+      ownerNode: null,
+      cssRules: [
+        { selectorText: '.unrelated-card', style: makeStyle([['--card-pad', '1rem']], () => { unrelatedStyleReads += 1; }) },
+        { selectorText: ':root', style: makeStyle([['--module-tasks', '#123456']]) },
+        {
+          conditionText: 'print',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#999999']]) }]; },
+        },
+        {
+          conditionText: 'screen',
+          cssRules: [{ selectorText: '[data-theme="dark"]', style: makeStyle([['--module-tasks', '#654321']]) }],
+        },
+        {
+          conditionText: '(max-width: 639px)',
+          get cssRules() { printRulesWalked += 1; return [{ selectorText: ':root', style: makeStyle([['--module-tasks', '#000000']]) }]; },
+        },
+      ],
+    }],
+  };
+  const maps = readThemeDeclarations(/** @type {any} */ (fakeDoc));
+  assert.equal(maps.light.get('--module-tasks'), '#123456');
+  assert.equal(maps.dark.get('--module-tasks'), '#654321');
+  assert.equal(unrelatedStyleReads, 0, 'unrelated rules must not enumerate style declarations');
+  assert.equal(printRulesWalked, 0, 'non-matching @media blocks must not be walked');
+});
+
+test('#2359: the color pickers of a module are built when it opens, and only once', async () => {
+  const { moduleColorsSection, bindModuleColors } = await import('../public/settings/pages/personal-appearance/module-colors.ts');
+  await withStage({}, async ({ doc }) => {
+    const root = /** @type {any} */ (doc.createElement('main'));
+    doc.body.append(root);
+    draw(root, moduleColorsSection(/** @type {any} */ ({ module_colors: { tasks: { light: '#B91C1C' } }, offModules: [] })));
+    bindModuleColors(root);
+    const toggle = root.querySelector('#module-color-tasks-toggle');
+    const panel = root.querySelector('#module-color-tasks-panel');
+    assert.ok(!panel.querySelector('#module-color-tasks-light'), 'closed: nothing is built');
+    toggle.click();
+    const light = panel.querySelector('#module-color-tasks-light');
+    assert.equal(light.value ?? light.getAttribute('value'), '#B91C1C', 'the saved tone');
+    toggle.click();
+    toggle.click();
+    assert.ok(panel.querySelector('#module-color-tasks-light') === light, 'opened again: the same picker');
+  });
+});
+
+test('#2359: later sections wait a frame only in a drill-down that is on screen', async () => {
+  const registry = await import('../public/settings/registry.ts');
+  const { renderLeafContent } = await import('../public/settings/shell/leaf.ts');
+  // The entry cannot be imported here: every section that starts ends in its own error state.
+  registry.setExtensionSettingsModules([{ id: 'late-test', name: 'Late', enabled: true, status: 'enabled', settings: { entry: '/api/v1/modules/assets/late-test/s.js', sections: ['mine', 'household'] } }]);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, drill, visibility, search, expected] of /** @type {Array<[string, boolean, string, string, number]>} */ ([
+      ['drill-down', true, 'visible', '', 1],
+      ['any other way in', false, 'visible', '', 2],
+      ['a tab in the background', true, 'hidden', '', 2],
+      ['a deep link', true, 'visible', 'section=x', 2],
+    ])) {
+      /** @type {Function[]} */
+      const frames = [];
+      await withStage({ globals: { requestAnimationFrame: (/** @type {Function} */ fn) => frames.push(fn) } }, async ({ doc }) => {
+        Object.defineProperty(doc, 'visibilityState', { value: visibility, configurable: true });
+        const content = /** @type {any} */ (doc.createElement('main'));
+        doc.body.append(content);
+        const leaf = registry.findSettingsLeaf('/settings/modules/ext/late-test', admin);
+        const domain = registry.SETTINGS_DOMAINS.find((entry) => entry.id === leaf?.domainId);
+        const done = renderLeafContent(content, /** @type {any} */ (leaf), /** @type {any} */ (domain), admin, new URLSearchParams(search), drill ? { onFirstSection() {} } : {});
+        await settle(30);
+        const started = () => [...content.querySelectorAll('.settings-sheet-section')].filter((/** @type {any} */ host) => host.querySelector('button')).length;
+        assert.equal(started(), expected, name);
+        for (const frame of frames) frame();
+        await done;
+        assert.equal(started(), 2, `${name}: all sections in the end`);
+      });
+    }
+  } finally {
+    console.error = quiet;
+    registry.setExtensionSettingsModules([]);
+  }
+});

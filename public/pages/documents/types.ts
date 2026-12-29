@@ -105,12 +105,6 @@ export interface DocumentsPageState {
   expanded: Set<number>;
 }
 
-/** An open context popover (context-menu.ts). */
-interface ContextMenuHandle {
-  el: HTMLElement;
-  anchorBtn: HTMLElement;
-}
-
 /** The module variables of the page that more than one part reads or writes (`docState`). */
 export interface DocumentsPageVars {
   _paperlessFolders: Awaited<ReturnType<typeof mountPaperlessFolders>> | null;
@@ -122,7 +116,8 @@ export interface DocumentsPageVars {
   _thumbs: ReturnType<typeof createDocumentThumbs> | null;
   _thumbObserver: IntersectionObserver | null;
   otherStatusProbe: number;
-  _contextMenu: ContextMenuHandle | null;
+  /** The open row or folder menu (context-menu.ts). */
+  _contextMenu: HTMLElement | null;
 }
 
 /** The calls from a lower part up into a higher one; index.ts installs them (`docHooks`). */

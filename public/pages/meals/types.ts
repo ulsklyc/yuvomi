@@ -40,6 +40,12 @@ export interface Meal {
   cook_user_id?: number | null;
   cook_name?: string | null;
   cook_color?: string | null;
+  /** Own start time `HH:MM` and duration (#2676); `null`: the default of the meal type. */
+  start_time?: string | null;
+  duration_minutes?: number | null;
+  /** The two of the series; `null` without one, or when it has none. */
+  recurrence_start_time?: string | null;
+  recurrence_duration_minutes?: number | null;
 }
 
 /** A recipe of the rail (GET /recipes). */

@@ -274,7 +274,7 @@ test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
  * auch den Snack an die Wand, `selectTodayMeal()` lief aber nur Fruehstueck,
  * Mittag und Abend ab: ein Tag, dessen einzige offene Mahlzeit der Snack war,
  * zeigte keine Mahlzeit. Eingeordnet wird er an seiner nominalen Slot-Zeit
- * (MEAL_SORT_TIME, 15:30) zwischen Mittag und Abend.
+ * (MEAL_DEFAULT_TIMES, 15:30) zwischen Mittag und Abend.
  *
  * Zone und Uhr stehen still (Europe/Berlin, Juli = UTC+2), ohne `await`
  * zwischen Stellen und Zuruecksetzen - die Tests laufen verschraenkt. */

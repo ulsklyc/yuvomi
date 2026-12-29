@@ -307,6 +307,9 @@ const SERVER_REASONS = [
   'subscriptions_category_exists', 'subscriptions_payment_method_exists',
   'subscriptions_end_before_next_payment', 'subscriptions_occurrence_count_too_low', 'subscriptions_logo_content_mismatch',
   'subscriptions_no_logo_found',
+  // The earlier payments (#1056), routes/subscription-history.ts.
+  'subscriptions_history_range', 'subscriptions_history_not_past', 'subscriptions_history_too_long',
+  'subscriptions_history_too_many', 'subscriptions_history_changed', 'subscriptions_history_not_booked',
 ];
 
 test('Server: jeder Grund der Abos hat einen Satz, und genau die "gibt es nicht mehr" stehen in GONE_REASONS', () => {
@@ -1443,6 +1446,7 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     const panel = formular({ ...ABO_FORM, '#subscription-cycle': 'weekly', '#subscription-next-date': tag(-15), ...form.werte });
     panel.querySelector('#subscription-auto-renew').checked = form.auto ?? true;
     panel.querySelector('#subscription-enabled').checked = form.enabled ?? true;
+    panel.querySelector('#subscription-book-expense').checked = form.booked ?? true;
     /** @type {string[]} */
     const fragen = [];
     /** @type {any[]} */
@@ -1479,6 +1483,10 @@ test('Seite: automatisch verlaengern mit altem Datum fragt vorher, mit Anzahl; A
     const { fragen, gesendet } = await speichern(form, existing, 'skip');
     assert.deepEqual([fragen.length, gesendet.length, gesendet[0]?.missed], [0, 1, undefined], JSON.stringify(form));
   }
+  // Ohne Buchung (#3788) gibt es nichts zu fragen; wird wieder gebucht, wird gefragt.
+  const unbooked = await speichern({ booked: false }, null, 'book');
+  assert.deepEqual([unbooked.fragen.length, unbooked.gesendet[0]?.book_expense, unbooked.gesendet[0]?.missed], [0, false, undefined]);
+  assert.equal((await speichern({}, { ...abo(), auto_renew: true, book_expense: false, next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
   // Abgeschlossen und wieder aufgenommen: der Vertrag lief vielleicht weiter.
   assert.equal((await speichern({}, { ...abo(), auto_renew: true, status: 'completed', next_payment_date: tag(-15) }, 'skip')).fragen.length, 1);
   // Kein Termin mehr bis zum Ende: "ab dem naechsten beginnen" wiese der Server ab und steht nicht da.

@@ -337,6 +337,34 @@ test('ICS: a series shares its thread, keeps it when occurrences change, loses i
   assert.equal(stored('bring the score'), undefined);
 });
 
+test('CalDAV and iCloud: the object decides which rows share a thread, not the UID (#4053)', async () => {
+  const account = Number(db.prepare("INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('dav', 'https://dav.example', 'u', 'p')").run().lastInsertRowid);
+  for (const [source, accountId] of /** @type {[string, number | null][]} */ ([['caldav', account], ['apple', null]])) {
+    const row = (/** @type {string} */ uid, /** @type {string | null} */ url) => Number(db.prepare(`
+      INSERT INTO calendar_events (title, start_datetime, created_by, external_source, external_calendar_id, external_object_url, caldav_account_id)
+      VALUES (?, '2027-03-08T10:00:00Z', ?, ?, ?, ?, ?)
+    `).run(uid, ADA, source, uid, url, accountId).lastInsertRowid);
+    const meeting = row('meeting', 'https://dav.example/c/a.ics');
+    const moved = row('meeting::2027-03-15', 'https://dav.example/c/a.ics');
+    const other = row('meeting::2027-03-08', 'https://dav.example/c/b.ics');
+    const otherMoved = row('meeting::2027-03-08::2027-04-05', 'https://dav.example/c/b.ics');
+    const early = row('old', null);
+    const earlyMoved = row('old::2027-03-15', null);
+
+    await say(BEN, moved, `${source} agenda`);
+    await say(BEN, otherMoved, `${source} other`);
+    await say(BEN, earlyMoved, `${source} early`);
+    assert.deepEqual(await texts(CAY, meeting), [`${source} agenda`], 'a series and its changed occurrence share one thread');
+    assert.deepEqual(await texts(CAY, other), [`${source} other`]);
+    assert.deepEqual(await texts(CAY, early), [`${source} early`], 'rows without an address yet go by their UID');
+    assert.deepEqual([stored(`${source} agenda`)?.entity_id, stored(`${source} other`)?.entity_id], [meeting, other], 'stored on the series');
+
+    db.prepare('DELETE FROM calendar_events WHERE id IN (?, ?)').run(meeting, moved);
+    assert.equal(stored(`${source} agenda`), undefined);
+    assert.deepEqual(await texts(BEN, other), [`${source} other`]);
+  }
+});
+
 test('the author deactivated keeps the comment; the author deleted takes it', async () => {
   const id = await newEvent('Farewell');
   const dee = addUser('Dee');

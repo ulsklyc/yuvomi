@@ -135,6 +135,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MODULES.md.
 
 ### Changed
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
@@ -195,16 +198,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
-- **A tap on a push notification no longer forces a frozen tab to load before it wakes up** (#3834).
-  When the open window did not answer the worker's question within 3 seconds, the worker loaded the
-  address into it directly, which could throw away an unsaved form the tab's own in-app guard never
-  got a chance to ask about. The worker now only loads a window in place when it has explicitly said
-  nobody is signed in there; a silent window - frozen or still starting up - is left alone, and the
-  tap opens a new window instead.
 - **Adding a location or category from the pantry item form** (#3923). A name that differs only in
   capital letters is now found on Turkish and Azerbaijani devices, names with umlauts or accents are
   told apart the way the server does it, and after write access was taken away the form no longer
   asks for a name.
+- **Calendar: the keyboard focus no longer jumps to another date of a series.** After saving only one
+  date of a repeating event while one other date was in view, the focus landed on that other date.
 - **Calendar, Blocks view: a swipe to another week no longer jumps back to the top** (#3886), for example on a
   phone held sideways.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
@@ -212,6 +211,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it now creates one split expense, and a failed save says so.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A double tap on "Register payment" registers one payment.** In Split Expenses the second tap
+  registered the same payment again and shifted the balance. Sending the unchanged form again after a
+  lost answer no longer registers it twice either.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
 - **Actions on a detail row stay together when they wrap** (#3947). On an event's location row,

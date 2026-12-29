@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import net from 'node:net';
 import { UI_LOCKING_ENV_KEYS, createEmailService } from '../server/services/email.js';
 
 function makeDb() {
@@ -418,4 +419,110 @@ test('POST /test ohne eigene Adresse nennt den Fall email_no_recipient', async (
   const { status, json } = await call(makeRouteApp(db, svc, { userEmail: null }), 'POST', '/api/v1/email/test', {});
   assert.equal(status, 400);
   assert.equal(json.reason, 'email_no_recipient');
+});
+
+// --- A server that is reached and then goes silent (#4050) ------------------
+// Real nodemailer against a local server that answers until `silent` (or closes
+// at `close`). The reply timeout is shortened, the phases are the real ones.
+
+/** @typedef {{ silent?: string, close?: string, pipelining?: boolean }} Behaviour */
+
+/** @param {Behaviour} [behaviour] */
+async function fakeSmtp({ silent, close, pipelining = true } = {}) {
+  /** @type {Set<net.Socket>} */
+  const sockets = new Set();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => {});
+    let buffer = '';
+    let inBody = false;
+    let quiet = false; // replies come in order: after the first one missing, none follows
+    const reply = (/** @type {string} */ at, /** @type {string} */ text) => {
+      quiet ||= at === silent;
+      if (at === close) socket.end();
+      else if (!quiet) socket.write(`${text}\r\n`);
+    };
+    reply('greeting', '220 fake ready');
+    socket.on('data', (chunk) => {
+      buffer += chunk;
+      for (let end = buffer.indexOf('\r\n'); end >= 0; end = buffer.indexOf('\r\n')) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (inBody) {
+          if (line === '.') { inBody = false; reply('body', '250 queued'); }
+          continue;
+        }
+        const verb = line.split(' ')[0].toUpperCase();
+        if (verb === 'EHLO') reply(verb, `250-fake\r\n${pipelining ? '250-PIPELINING\r\n' : ''}250 AUTH PLAIN`);
+        else if (verb === 'AUTH') reply(verb, '235 ok');
+        else if (verb === 'DATA') { inBody = silent !== verb; reply(verb, '354 go'); }
+        else if (verb === 'QUIT') socket.end('221 bye\r\n');
+        else reply(verb, '250 ok');
+      }
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  return {
+    port: /** @type {import('node:net').AddressInfo} */ (server.address()).port,
+    stop: () => { for (const s of sockets) s.destroy(); server.close(); },
+  };
+}
+
+async function testAgainst(/** @type {Behaviour} */ behaviour) {
+  const smtp = await fakeSmtp(behaviour);
+  const db = makeDb();
+  setCfg(db, {
+    email_smtp_host: '127.0.0.1', email_smtp_port: String(smtp.port), email_smtp_secure: 'none',
+    email_smtp_user: 'mailuser', email_smtp_pass: 'mail-secret', email_from_address: 'a@test.local',
+  });
+  const svc = createEmailService({ env: {}, timeoutMs: 300 });
+  const logged = /** @type {string[]} */ ([]);
+  const { warn } = console;
+  console.warn = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    const result = await svc.sendTest(db, 'admin@test.local');
+    const error = await svc.sendMail(db, { to: 'x@test.local', subject: 's', text: 't' }).then(() => null, (e) => e);
+    return { result, error, log: logged.join('\n') };
+  } finally {
+    console.warn = warn;
+    smtp.stop();
+  }
+}
+
+for (const [label, behaviour, reason, step] of /** @type {[string, Behaviour, string, string][]} */ ([
+  ['no greeting', { silent: 'greeting' }, 'greeting', 'greeting'],
+  ['closed before the greeting', { close: 'greeting' }, 'greeting', 'greeting'],
+  ['silent after EHLO', { silent: 'EHLO' }, 'stalled', 'EHLO'],
+  ['silent after AUTH', { silent: 'AUTH' }, 'stalled', 'AUTH'],
+  ['silent after MAIL, pipelined', { silent: 'MAIL' }, 'stalled', 'MAIL'],
+  ['silent after RCPT', { silent: 'RCPT', pipelining: false }, 'stalled', 'RCPT'],
+  ['silent after DATA', { silent: 'DATA' }, 'stalled', 'DATA'],
+  ['message never accepted', { silent: 'body' }, 'stalled', 'DATA'],
+  ['closed at AUTH', { close: 'AUTH' }, 'stalled', 'AUTH'],
+])) {
+  test(`a reached server is not called unreachable: ${label}`, async () => {
+    const { result, error, log } = await testAgainst(behaviour);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, reason);
+    assert.equal('step' in result && result.step, step);
+    assert.match(log, new RegExp(`SMTP test failed: .*\\(SMTP step: ${step}\\)`));
+    assert.match(error.message, new RegExp(`\\(SMTP step: ${step}\\)`), 'real sending names the step too');
+    assert.doesNotMatch(log + JSON.stringify(result) + error.message, /mail-secret|mailuser|AG1haWx1c2Vy|bWFpbC/);
+  });
+}
+
+test('a port nobody listens on stays "connection", without a step', async () => {
+  const smtp = await fakeSmtp();
+  smtp.stop();
+  const db = makeDb();
+  setCfg(db, { email_smtp_host: '127.0.0.1', email_smtp_port: String(smtp.port), email_smtp_secure: 'none', email_from_address: 'a@test.local' });
+  const { warn } = console;
+  console.warn = () => {};
+  try {
+    const result = await createEmailService({ env: {} }).sendTest(db, 'admin@test.local');
+    assert.equal(result.reason, 'connection');
+    assert.equal('step' in result, false);
+  } finally {
+    console.warn = warn;
+  }
 });

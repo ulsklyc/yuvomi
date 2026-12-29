@@ -16,7 +16,7 @@ import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
 import { memberDetailsFor } from '../../services/member-details.js';
-import { RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
+import { reactivateUser, RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
@@ -637,5 +637,31 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
       }
       throw err;
     }
+  });
+}
+
+export function buildUserReactivationRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
+  /**
+   * POST /api/v1/auth/users/:id/reactivate
+   * Admin only. Brings a deactivated account back as a member (#3782).
+   * Clears `deactivated_at` and keeps `role = 'member'`. Nothing that
+   * `deactivate()` ended is restored silently.
+   * Response: { user: User }
+   */
+  targetRouter.post('/users/:id/reactivate', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+    const userId = Number(req.params.id);
+    if (isDisplayAccount(db.get(), userId)) {
+      return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
+    }
+    const outcome = reactivateUser(db.get(), userId);
+    if (outcome === 'not_found') {
+      return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
+    }
+    if (outcome === 'already_active') {
+      return res.status(409).json({ error: 'This account is already active.', code: 409, reason: 'account_already_active' });
+    }
+    log.info('User reactivated', { userId });
+    const updated = adminUserRow(userId);
+    res.json({ user: publicUser(updated) });
   });
 }

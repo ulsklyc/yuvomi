@@ -1325,6 +1325,44 @@ test('M9: laesst die Bar-Zeile dem Titel keine 88px, falten die Kontrollen und d
   } finally { s.restore(); }
 });
 
+test('#1503: the count of a folded filter button stands on the "..." while the head is docked', () => {
+  const s = dockStub();
+  try {
+    const trigger = s.actions.querySelector(':scope > .page-tools-btn[popovertarget]');
+    const badge = () => trigger.querySelector('.page-tools-btn__fold-count');
+    const count = new (/** @type {any} */ (global.Element))('span', { cls: ['page-filter-btn__count'] });
+    count.textContent = '3';
+    s.filter.append(count);
+    s.filter.setAttribute('id', 'tasks-filter-btn');
+    const header = wireCollapsingHeader(/** @type {Parameters<typeof wireCollapsingHeader>[0]} */ (/** @type {unknown} */ (s.toolbar)));
+    s.toolbar.classList.add('is-docked');
+    header.update();
+    assert.equal(badge(), null, 'no active filter, no count');
+    s.filter.classList.add('page-filter-btn--active');
+    header.update();
+    assert.equal(badge()?.textContent, '3');
+    assert.equal(trigger.getAttribute('aria-describedby'), 'tasks-filter-btn', 'and the button says it aloud');
+    count.textContent = '2';
+    header.update();
+    assert.equal(badge()?.textContent, '2', 'the count follows a change');
+    s.filter.classList.remove('page-filter-btn--active');
+    header.update();
+    assert.equal(badge(), null, 'gone with the last filter');
+    assert.equal(trigger.hasAttribute('aria-describedby'), false);
+  } finally { s.restore(); }
+});
+
+test('#1503: the count on the "..." is drawn only docked and folded', () => {
+  const css = sheet('layout.css');
+  const shown = (/** @type {string} */ cls, /** @type {typeof PHONE} */ env) => {
+    const tree = parseHtml(`<div class="page-toolbar ${cls}"><div class="page-toolbar__actions"><button class="page-tools-btn"><span class="page-filter-btn__count page-tools-btn__fold-count">3</span></button></div></div>`);
+    return css.value(select(tree, '.page-tools-btn__fold-count')[0], 'display', { env }) !== 'none';
+  };
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold is-docked', PHONE), true);
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold', PHONE), false, 'the filter button itself still stands there');
+  assert.equal(shown('page-toolbar--stacked page-toolbar--dock-fold is-docked', DESKTOP), false);
+});
+
 test('M9: im Werkzeugmenue stehen die gefalteten Kontrollen, ein Eintrag klickt das Original', () => {
   const s = dockStub();
   try {

@@ -22,7 +22,7 @@ import { idempotentHeaders } from '/utils/health-meds.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks, splitState } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, reportFailure, subcategoryLabel, wireSubcategory } from '../common.ts';
 import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, loadGroups, pendingExpenseDeletes, refreshDashboard, showGroup } from '../data.ts';
@@ -307,7 +307,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
           if (isEdit) throw err;
           save.disabled = false;
           if (groupSelect) groupSelect.disabled = false;
-          showToast(errorSentence(err), 'danger');
+          reportFailure(err);
           return;
         }
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
@@ -349,7 +349,7 @@ function wireHandoverGroup(panel: HTMLElement, offered: SplitGroup[], redrawPart
     } catch (err) {
       // A later choice counts instead, and a closed dialog has nothing to say.
       if (own !== request || !select.isConnected) return;
-      showToast(errorSentence(err), 'danger');
+      reportFailure(err);
       select.value = shown;
       save.disabled = false;
       return;
