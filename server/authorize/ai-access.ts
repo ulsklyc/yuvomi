@@ -36,6 +36,15 @@ function switchedOn(database: Database): boolean {
   return row?.value === '1';
 }
 
+/**
+ * Does this instance offer AI app connections at all? The switch and a BASE_URL
+ * that is an https origin; asked by every OAuth address before anything else
+ * (server/oauth/http.ts, #4175).
+ */
+export function aiConnectionsEnabled(database: Database): boolean {
+  return switchedOn(database) && baseUrlIsHttpsOrigin();
+}
+
 /** A person of the household: no guest, wall display or household help, not deactivated. */
 function isHouseholdMember(database: Database, userId: number): boolean {
   return Boolean(database

@@ -1,0 +1,218 @@
+/**
+ * Module: the OAuth server for AI app connections (#4175)
+ * Purpose: `oidc-provider`, configured for one job - an app gets an opaque
+ *          token for `<BASE_URL>/mcp` after a person agreed on our own page.
+ *
+ * THE LIBRARY IS LOADED ON THE FIRST ADMITTED REQUEST, by dynamic import: an
+ * instance that never turned the switch on never loads it.
+ *
+ * CONSENT EVERY TIME: the policy has one prompt, and only an answer given to
+ * THIS request resolves it (`result.consent`). The grant of an earlier consent
+ * is never looked up, and the adapter keeps no session of the library.
+ * Measured without that: a second start in the same browser got a code for the
+ * person before.
+ *
+ * WHO MAY: `mayUseAiConnection()` is asked in `findAccount`, which the library
+ * calls when the request is resumed, at the exchange and at every refresh.
+ *
+ * REFRESH TOKENS go to every app whose registration lists the grant type. The
+ * published documents of Claude, ChatGPT and VS Code all do, and none of them
+ * mentions `offline_access`. An app without a secret gets a new refresh token
+ * each time (reuse is then a sign of theft); one with a secret keeps its own.
+ *
+ * NOTHING SECRET IN THE LOG: only the name and code of an error and the name
+ * of the route, never a message or an address of a request.
+ *
+ * Dependencies: oidc-provider (dynamic), adapter.ts, keys.ts, document-fetch.ts
+ */
+
+import { timingSafeEqual } from 'node:crypto';
+import type { OidcClient, OidcContext, Provider } from 'oidc-provider';
+import { mayUseAiConnection } from '../authorize/index.ts';
+import { createLogger } from '../logger.js';
+import { createAdapter, hashKey } from './adapter.ts';
+import { isAllowedRedirectUri } from './clients.ts';
+import { createDocumentFetch, MAX_DOCUMENT_BYTES } from './document-fetch.ts';
+import { cookieKey, signingKey } from './keys.ts';
+import {
+  ACCESS_TOKEN_SECONDS, CODE_SECONDS, CONNECTION_SECONDS, REQUEST_SECONDS, epochSeconds,
+} from './lifetimes.ts';
+import type { OAuthDatabase } from './revoke.ts';
+import { MODULE_SCOPES } from './scopes.ts';
+
+const log = createLogger('OAuth');
+
+export const ROUTES = {
+  authorization: '/oauth/authorize',
+  token: '/oauth/token',
+  revocation: '/oauth/revoke',
+  jwks: '/oauth/jwks',
+} as const;
+export const DISCOVERY = '/.well-known/oauth-authorization-server';
+
+/** The origin all addresses are built from; `aiConnectionsEnabled()` has checked its shape. */
+export const publicOrigin = (): string => new URL(String(process.env.BASE_URL).trim()).origin;
+/** The one resource a token is good for. */
+export const mcpResource = (): string => `${publicOrigin()}/mcp`;
+
+/** The hash of what the app sent against the stored hash, in constant time. */
+function compareHashedSecret(this: OidcClient, actual: string): boolean {
+  const sent = Buffer.from(hashKey(String(actual)));
+  const stored = Buffer.from(String(this.clientSecret));
+  return sent.length === stored.length && timingSafeEqual(sent, stored);
+}
+
+const off = { enabled: false };
+
+type Options = { connection: () => OAuthDatabase; fetchDocument?: ReturnType<typeof createDocumentFetch> };
+
+async function buildProvider({ connection, fetchDocument = createDocumentFetch() }: Options): Promise<Provider> {
+  const { Provider: Library, errors, interactionPolicy } = await import('oidc-provider');
+  const origin = publicOrigin();
+  const resource = mcpResource();
+  const { Check, Prompt } = interactionPolicy;
+  const grantOf = (ctx: OidcContext) => ctx.oidc?.result?.consent?.grantId;
+  /** Never longer than the consent itself. */
+  const untilGrantEnds = (ctx: OidcContext, most: number) => {
+    const end = ctx?.oidc?.entities?.Grant?.exp;
+    return end === undefined ? most : Math.max(1, Math.min(most, end - epochSeconds()));
+  };
+
+  const provider = new Library(origin, {
+    adapter: createAdapter(connection, () => new errors.InvalidGrant('no longer valid')),
+    jwks: { keys: [signingKey(connection())] },
+    routes: ROUTES,
+    scopes: ['offline_access'],
+    responseTypes: ['code'],
+    clientAuthMethods: ['none', 'client_secret_basic', 'client_secret_post', 'private_key_jwt'],
+    enabledJWA: { clientAuthSigningAlgValues: ['RS256', 'PS256', 'ES256', 'Ed25519', 'EdDSA'] },
+    clientDefaults: { id_token_signed_response_alg: 'ES256' },
+    pkce: { required: () => true },
+    clientBasedCORS: () => true, // the token address takes no cookie
+    cookies: {
+      keys: [cookieKey()],
+      names: { session: 'yuvomi_oauth_session', interaction: 'yuvomi_oauth_request', resume: 'yuvomi_oauth_resume' },
+      long: { httpOnly: true, sameSite: 'lax', signed: true },
+      // The consent page asks for its request under another path.
+      short: { httpOnly: true, sameSite: 'lax', signed: true, path: '/' },
+    },
+    fetch: fetchDocument,
+    fetchResponseBodyLimits: {
+      'client_id metadata document': MAX_DOCUMENT_BYTES,
+      jwks_uri: MAX_DOCUMENT_BYTES,
+      sector_identifier_uri: MAX_DOCUMENT_BYTES,
+    },
+    features: {
+      devInteractions: off,
+      dPoP: off,
+      pushedAuthorizationRequests: off,
+      rpInitiatedLogout: off,
+      userinfo: off,
+      clientIdMetadataDocument: {
+        enabled: true,
+        ack: 'draft-03',
+        allowFetch: () => true, // document-fetch.ts decides
+        allowClient: (_ctx: OidcContext, client: OidcClient) => client.redirectUris.every(isAllowedRedirectUri),
+      },
+      revocation: {
+        enabled: true,
+        allowedPolicy: (_ctx: OidcContext, client: OidcClient, token: { clientId: string }) => token.clientId === client.clientId,
+      },
+      resourceIndicators: {
+        enabled: true,
+        defaultResource: () => resource,
+        useGrantedResource: () => true,
+        getResourceServerInfo: (_ctx: OidcContext, asked: string) => {
+          if (asked !== resource) throw new errors.InvalidTarget('unknown resource');
+          return {
+            scope: MODULE_SCOPES.join(' '), audience: resource, accessTokenFormat: 'opaque', accessTokenTTL: ACCESS_TOKEN_SECONDS,
+          };
+        },
+      },
+    },
+    findAccount: (_ctx: OidcContext, accountId: string) => (mayUseAiConnection(connection(), Number(accountId))
+      ? { accountId, claims: () => ({ sub: accountId }) }
+      : undefined),
+    interactions: {
+      url: (_ctx: OidcContext, request: { uid: string }) => `/connect?request=${request.uid}`,
+      policy: [new Prompt(
+        { name: 'consent', requestable: true },
+        new Check('consent_every_time', 'a person has to agree', (ctx) => !grantOf(ctx)),
+      )],
+    },
+    loadExistingGrant: (ctx: OidcContext) => {
+      const grantId = grantOf(ctx);
+      return grantId ? provider.Grant.find(grantId) : undefined;
+    },
+    issueRefreshToken: (_ctx: OidcContext, client: OidcClient) => client.grantTypeAllowed('refresh_token'),
+    rotateRefreshToken: (ctx: OidcContext) => ctx.oidc?.client?.clientAuthMethod === 'none',
+    revokeGrantPolicy: () => true,
+    expiresWithSession: () => false,
+    ttl: {
+      AccessToken: (ctx: OidcContext) => untilGrantEnds(ctx, ACCESS_TOKEN_SECONDS),
+      AuthorizationCode: CODE_SECONDS,
+      Grant: CONNECTION_SECONDS,
+      Interaction: REQUEST_SECONDS,
+      RefreshToken: (ctx: OidcContext) => untilGrantEnds(ctx, CONNECTION_SECONDS),
+      Session: REQUEST_SECONDS,
+      IdToken: CODE_SECONDS,
+    },
+    renderError: (ctx: OidcContext, out: { error: string; error_description?: string }) => {
+      ctx.type = 'json';
+      ctx.body = { error: out.error, error_description: out.error_description };
+    },
+  });
+
+  // The addresses come from Host and X-Forwarded-Proto; http.ts sets both from BASE_URL.
+  provider.proxy = true;
+  // Rows hold the hash of a secret. Without this the hash itself would open the door.
+  provider.Client.prototype.compareClientSecret = compareHashedSecret;
+
+  // What the library announces beyond what this server offers.
+  provider.use(async (ctx, next) => {
+    await next();
+    if (ctx.path !== DISCOVERY || !ctx.body?.issuer) return;
+    ctx.body = {
+      issuer: ctx.body.issuer,
+      authorization_endpoint: ctx.body.authorization_endpoint,
+      token_endpoint: ctx.body.token_endpoint,
+      revocation_endpoint: ctx.body.revocation_endpoint,
+      jwks_uri: ctx.body.jwks_uri,
+      scopes_supported: [...MODULE_SCOPES, 'offline_access'],
+      response_types_supported: ['code'],
+      response_modes_supported: ['query'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      code_challenge_methods_supported: ['S256'],
+      token_endpoint_auth_methods_supported: ctx.body.token_endpoint_auth_methods_supported,
+      token_endpoint_auth_signing_alg_values_supported: ctx.body.token_endpoint_auth_signing_alg_values_supported,
+      authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
+    };
+  });
+
+  const report = (error: Error & { code?: unknown }, ctx?: OidcContext) => {
+    log.error(`${ctx?.oidc?.route ?? 'request'} failed: ${error?.name ?? 'Error'}${typeof error?.code === 'string' ? ` ${error.code}` : ''}`);
+  };
+  provider.on('server_error', (ctx, error) => report(error, ctx));
+  provider.on('error', report); // without a listener the library prints the stack
+  return provider;
+}
+
+/**
+ * One provider per origin and signing key: a restored database brings its own
+ * key, and a changed BASE_URL its own addresses.
+ */
+export function createProviderCache(options: Options): () => Promise<Provider> {
+  let current: { id: string; provider: Promise<Provider> } | null = null;
+  return async function currentProvider() {
+    const id = `${publicOrigin()} ${signingKey(options.connection()).kid}`;
+    if (current?.id !== id) current = { id, provider: buildProvider(options) };
+    const entry = current;
+    try {
+      return await entry.provider;
+    } catch (error) {
+      if (current === entry) current = null; // tried again by the next request
+      throw error;
+    }
+  };
+}
