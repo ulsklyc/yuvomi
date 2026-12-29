@@ -428,6 +428,26 @@ test('every photo of a month gets its turn, not only the first ones', async () =
   });
 });
 
+test('an album of up to ten months gives every photo the same chance, wherever it stands', async () => {
+  const months = [{ ids: newIds(10) }, { ids: newIds(100) }, { ids: newIds(40) }];
+  await withAlbum(await fakeImmichMonths(months), async () => {
+    const count = new Map();
+    const starts = 600;
+    for (let start = 0; start < starts; start += 1) {
+      const { photos } = (await call('GET', '/photos')).body.data;
+      assert.equal(new Set(photos.map((/** @type {any} */ p) => p.id)).size, 30);
+      for (const { id } of photos) count.set(id, (count.get(id) || 0) + 1);
+    }
+    // 30 of 150 are drawn, so each group of ten gets a fifth of its 6000 chances: 1200, give or
+    // take 29. Seven times that is far outside chance.
+    const all = months.flatMap((month) => month.ids);
+    for (let i = 0; i < all.length; i += 10) {
+      const got = all.slice(i, i + 10).reduce((sum, id) => sum + (count.get(id) || 0), 0);
+      assert.ok(Math.abs(got - 1200) < 210, `photos ${i} to ${i + 9}: ${got} instead of about 1200`);
+    }
+  });
+});
+
 test('a month with many photos comes up more often than one with a single photo', async () => {
   const large = newIds(500);
   const months = [...Array.from({ length: 40 }, () => ({ ids: newIds(1) })), { ids: large }];
