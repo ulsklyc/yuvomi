@@ -15,6 +15,7 @@ const rowIds = (c) => [...c.querySelectorAll('.shopping-item[data-item-id]')].ma
 
 test('Laden-Filter (#4148): ein anderswo geloeschter Laden laesst die gefilterte Liste nicht leer', async () => {
   const stores = [{ id: 10, name: 'Bäcker' }, { id: 30, name: 'Eisenwaren' }];
+  /** @type {any} */
   const schrauben = itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 });
   let fails = false;
   await withShopping({
