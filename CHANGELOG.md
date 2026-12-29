@@ -198,6 +198,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function on it gets an error.
 
 ### Fixed
+- **Persian dates match the calendar grid** (#4129). Month names, years and day labels now
+  follow the Gregorian dates in the input fields, with Persian names and digits.
 - **CalDAV settings no longer show a sync as fine when it was not** (#4083). "Sync now" reports a
   failure when the address or sign-in of the account was changed while the sync was still running.
   The reminders page shows "Unknown" with the reason, not "Connected", when it cannot find out how

@@ -21,7 +21,7 @@ import { symptomLikelihoodMarkup } from './cycle-trends.ts';
 function cycleMonthLabel(anchorKey: string) {
   const d = parseLocalDateKey(`${anchorKey.slice(0, 7)}-01`);
   try {
-    return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(d);
+    return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long', year: 'numeric' }).format(d);
   } catch {
     return anchorKey.slice(0, 7);
   }
