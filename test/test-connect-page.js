@@ -91,6 +91,7 @@ async function on({ search = `?request=${ID}`, request = REQUEST, answer = () =>
     await run({
       $, container, asked, assigned, navigated,
       text: () => container.textContent,
+      focused: () => (container.contains(s.doc.activeElement) ? s.doc.activeElement : null),
       has: (/** @type {string} */ selector) => container.querySelector(selector) !== null,
       posts: () => asked.filter((one) => one.method === 'POST'),
       choose: (/** @type {string} */ module, /** @type {string} */ level) => {
@@ -202,13 +203,29 @@ test('every refusal of the server has a notice of its own, and an app that is aw
   for (const [status, reason, notice] of /** @type {[number, string, string][]} */ ([
     [404, 'ai_request_not_found', 'gone'], [403, 'ai_connect_not_allowed', 'notAllowed'], [403, 'browser_session_required', 'notAllowed'], [409, 'ai_connect_account_changed', 'otherAccount'],
   ])) {
-    await on({ answer: refuses(status, reason) }, async ({ approve, text, assigned, has }) => {
+    await on({ answer: refuses(status, reason) }, async ({ approve, text, assigned, has, focused }) => {
       await approve();
       assert.match(text(), new RegExp(`aiConnect\\.${notice}Title`));
       assert.equal(has('#connect-form'), false);
       assert.deepEqual(assigned, []);
+      assert.match(focused()?.textContent ?? '', new RegExp(`aiConnect\\.${notice}Title`), 'the pressed button is gone, the notice has the focus');
     });
   }
+  // A right went away while the page was open: the page is read again, the old choice would fail for ever.
+  let grantable = REQUEST.grantable;
+  await on({
+    answer: (one) => (one.method === 'GET' ? { body: { data: { ...REQUEST, grantable } } } : refuses(409, 'ai_connect_nothing_granted')(one)),
+  }, async ({ approve, has, text, asked, focused }) => {
+    grantable = /** @type {any} */ ({ tasks: 'read' });
+    await approve();
+    assert.deepEqual(asked.map((/** @type {Asked} */ one) => one.method), ['GET', 'POST', 'GET']);
+    assert.equal(has('#connect-module-calendar'), false);
+    assert.equal(has('#connect-module-tasks'), true);
+    assert.match(focused()?.textContent ?? '', /aiConnect\.heading/);
+    grantable = /** @type {any} */ ({});
+    await approve();
+    assert.match(text(), /aiConnect\.nothingTitle/);
+  });
   await on({ answer: refuses(409, 'ai_connect_app_unreachable') }, async ({ $, approve, posts }) => {
     await approve();
     assert.equal($('#connect-error').hidden, false);

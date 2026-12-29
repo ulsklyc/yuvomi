@@ -566,7 +566,7 @@
 ["paths /api/v1/permissions/user/{userId}","fff19b5357546f4a60e57dc4aafb8ceaea31ef422bc4be766f8a4ecff65c22c5"],
 ["paths /api/v1/oauth/requests/{id}","1c7e283c44213ba7b7d2e8451a75962d26bbcf5dde1c778a179f10aaf4e8a521"],
 ["paths /api/v1/oauth/requests/{id}/decision","266c847f0f1a819da32e44964b7a44743949513e8ea022e06301cc9341fa2d56"],
-["paths /api/v1/oauth/connections","626a7b4d11c25ac39d8caed0a7ab5bb214498bcda151cec4193fe4bee8da66f0"],
+["paths /api/v1/oauth/connections","23570119c6b1cba8b29a34baeea4b25a6c1991603d7e99475f97e66d3738ee96"],
 ["paths /api/v1/oauth/connections/{id}","ac949d21f3e70cc22773fd572042856cc9d0840a6797f9752ac5651ff6dcc772"],
 ["paths /api/v1/oauth/clients","5955a3cd63cb0434c84298fe23b68a253ded524545ebddfddc686a0d0a675b06"],
 ["paths /api/v1/oauth/clients/{id}","0de258884cf87865700d7162db67800d5be75d49e62ae9c2587349344cc6ab11"],

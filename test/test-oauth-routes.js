@@ -216,6 +216,11 @@ test('who may not use AI apps hears that, can still refuse, and nothing outside 
     assert.equal(answer.status, 403);
     assert.equal(answer.json.reason, 'ai_connect_not_allowed');
   }
+  // The permission is asked before the id is: neither a lost nor a malformed one is heard about first.
+  for (const other of ['request-of-nobody-at-all-0001', 'short']) {
+    const answer = await childs.ask('GET', `/requests/${other}`);
+    assert.deepEqual([answer.status, answer.json.reason], [403, 'ai_connect_not_allowed'], other);
+  }
   const refused = await childs.ask('POST', `/requests/${id}/decision`, { decision: 'refuse', person_id: child.id });
   assert.equal(refused.json.data.status, 'refused');
   assert.equal(new URL(String((await childs.ask('GET', refused.json.data.redirect_to, undefined, PAGE)).headers.location)).searchParams.get('error'), 'access_denied');
@@ -271,12 +276,18 @@ test('everybody sees their own connections, of the others only person and app, a
       id: a.row.id, app: { name: 'Registered', host: null }, redirect_host: 'app.example.net', scopes: ['calendar:read', 'tasks:read', 'tasks:write'],
       created_at: a.row.created_at, last_used_at: null,
     }],
-    others: [{ person: { id: ben.id, name: name(ben) }, app_name: 'Registered' }],
+    others: [{ person: { id: ben.id, name: name(ben) }, app: { name: 'Registered', host: null } }],
   });
   const all = (await boss.ask('GET', '/connections')).json.data;
   assert.deepEqual(all.own, []);
   assert.deepEqual(new Set(all.others.map((/** @type {any} */ other) => other.id)), new Set([a.row.id, b.row.id]));
   assert.ok(!JSON.stringify(all).includes('tasks'), 'not even an administrator reads what the others allowed');
+
+  // Two apps can carry one name: the address of the one that describes itself stands with it, for the others as well.
+  const known = b.row.client_id;
+  db.prepare('UPDATE oauth_connections SET client_id = ? WHERE id = ?').run('https://documented.example.net/app', b.row.id);
+  assert.deepEqual((await a.page.ask('GET', '/connections')).json.data.others[0].app, { name: 'Registered', host: 'documented.example.net' });
+  db.prepare('UPDATE oauth_connections SET client_id = ? WHERE id = ?').run(known, b.row.id);
 
   // Household help has an account and sees nothing.
   const help = person();

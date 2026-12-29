@@ -108,7 +108,7 @@ function connectionPaths() {
       get: op({
         summary: 'List connected AI apps',
         tag: TAG,
-        description: `${OFF} \`own\` holds the connections of the signed-in person. \`others\` holds person and app name for the connections of the other members, never what the app may do; \`id\` is only there for an administrator. An account that is no household member gets two empty lists. Ended and expired connections are left out.`,
+        description: `${OFF} \`own\` holds the connections of the signed-in person. \`others\` holds person and app for the connections of the other members, never what the app may do; \`id\` is only there for an administrator. An account that is no household member gets two empty lists. Ended and expired connections are left out.`,
         responses: {
           200: answer({
             type: 'object',
@@ -133,11 +133,11 @@ function connectionPaths() {
                 type: 'array',
                 items: {
                   type: 'object',
-                  required: ['person', 'app_name'],
+                  required: ['person', 'app'],
                   properties: {
                     id: { type: 'integer', description: 'Only for an administrator.' },
                     person: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'integer' }, name: { type: 'string' } } },
-                    app_name: { type: 'string' },
+                    app,
                   },
                 },
               },

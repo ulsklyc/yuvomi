@@ -930,7 +930,7 @@
  "ROUTER /api/v1/oauth router",
  "USE /api/v1/oauth <anonymous>",
  "USE /api/v1/oauth requireBrowserSessionMiddleware",
- "GET /api/v1/oauth/requests/:id [refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/oauth/requests/:id [refuseWhileRestoring, mayConnect, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/oauth/requests/:id/decision [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/oauth/connections [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/oauth/connections/:id [validateRequestMiddleware, <anonymous>]",

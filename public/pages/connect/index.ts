@@ -19,7 +19,7 @@ import { appPageFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/u
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { navigate } from '/shell/navigation.ts';
-import { chosenModules, isUnreachable, noticeOf, readAddress, returnPath } from '/pages/connect/model.ts';
+import { chosenModules, isNothingGranted, isUnreachable, noticeOf, readAddress, returnPath } from '/pages/connect/model.ts';
 import type { ConnectRequest, Notice } from '/pages/connect/model.ts';
 import { loadingTemplate, requestTemplate } from '/pages/connect/view.ts';
 
@@ -38,6 +38,17 @@ function showNotice(body: HTMLElement, notice: Notice) {
       ? { label: t('aiConnect.reload'), onClick: () => window.location.reload() }
       : { label: t('aiConnect.toOverview'), tone: 'secondary', onClick: () => navigate('/') },
   })?.setAttribute('role', 'status');
+}
+
+/** The pressed button is gone with the form: whoever does not see the page hears what stands there now. */
+function focusOn(el: HTMLElement | null) {
+  el?.setAttribute('tabindex', '-1');
+  el?.focus();
+}
+
+function showOutcome(body: HTMLElement, notice: Notice) {
+  showNotice(body, notice);
+  focusOn(body.querySelector<HTMLElement>('[role="status"]'));
 }
 
 export async function render(container: HTMLElement, { user = null, signal }: { user?: { id: number } | null; signal?: AbortSignal } = {}) {
@@ -102,12 +113,16 @@ export async function render(container: HTMLElement, { user = null, signal }: { 
         });
         if (signal?.aborted) return;
         const target = returnPath(data.redirect_to);
-        showNotice(body, target ? 'decided' : 'failed');
+        showOutcome(body, target ? 'decided' : 'failed');
         if (target) window.location.assign(target);
       } catch (error) {
         if (signal?.aborted) return;
         const notice = noticeOf(error);
-        if (notice) return showNotice(body, notice);
+        if (notice) return showOutcome(body, notice);
+        if (isNothingGranted(error)) {
+          await load();
+          return focusOn(body.querySelector<HTMLElement>('h2'));
+        }
         sending = false;
         refresh();
         errorEl.textContent = isUnreachable(error) ? t('aiConnect.unreachableRetry') : errorSentence(error);

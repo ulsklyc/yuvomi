@@ -25,16 +25,24 @@ type Row = {
   scopes: string; created_at: string; last_used_at: string | null;
 };
 
+/** The name is the app's own claim; `host` tells two apps of one name apart, null for a registered one. */
+type ShownApp = { name: string; host: string | null };
+
 export type OwnConnection = {
   id: number;
-  app: { name: string; host: string | null };
+  app: ShownApp;
   redirect_host: string;
   scopes: string[];
   created_at: string;
   last_used_at: string | null;
 };
 /** `id` only for an administrator, who may end it. */
-export type OtherConnection = { id?: number; person: { id: number; name: string }; app_name: string };
+export type OtherConnection = { id?: number; person: { id: number; name: string }; app: ShownApp };
+
+const shownAppOf = (row: Row): ShownApp => ({
+  name: row.client_name,
+  host: describesItself(row.client_id) ? new URL(row.client_id).host : null,
+});
 
 export function listConnections(
   database: OAuthDatabase, { userId, administrator }: { userId: number; administrator: boolean },
@@ -49,7 +57,7 @@ export function listConnections(
   return {
     own: rows.filter((row) => row.user_id === userId).map((row) => ({
       id: row.id,
-      app: { name: row.client_name, host: describesItself(row.client_id) ? new URL(row.client_id).host : null },
+      app: shownAppOf(row),
       redirect_host: row.redirect_host,
       scopes: parseScopes(row.scopes) ?? [],
       created_at: row.created_at,
@@ -58,7 +66,7 @@ export function listConnections(
     others: rows.filter((row) => row.user_id !== userId).map((row) => ({
       ...(administrator ? { id: row.id } : {}),
       person: { id: row.user_id, name: row.display_name },
-      app_name: row.client_name,
+      app: shownAppOf(row),
     })),
   };
 }

@@ -62,6 +62,9 @@ export function noticeOf(error: unknown): Notice | null {
 /** The app stays away for a moment: the request is still there and can be answered again. */
 export const isUnreachable = (error: unknown): boolean => (error as Refusal)?.data?.reason === 'ai_connect_app_unreachable';
 
+/** A right went away while the page was open: what can be given has to be read again. */
+export const isNothingGranted = (error: unknown): boolean => (error as Refusal)?.data?.reason === 'ai_connect_nothing_granted';
+
 /** The modules a person can give, in the order the server names them. */
 export const grantableModules = (request: ConnectRequest): string[] => Object.keys(request.grantable);
 

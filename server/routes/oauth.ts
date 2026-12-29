@@ -49,12 +49,17 @@ router.use((_req: any, _res: any, next: (skip?: string) => void) => {
 });
 router.use(requireBrowserSession('aiConnections'));
 
+/** Asked before the id is looked at. Not for the decision: refusing is open to everybody. */
+function mayConnect(req: any, res: any, next: () => void) {
+  if (mayUseAiConnection(db.get(), req.authUserId)) next();
+  else res.status(403).json(NOT_ALLOWED);
+}
+
 /** GET /api/v1/oauth/requests/:id - what an app asks for, for the person who is signed in. */
-router.get('/requests/:id', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
+router.get('/requests/:id', refuseWhileRestoring, mayConnect, validateRequest(), async (req: any, res: any) => {
   const request = await readRequest(req, res, req.params.id);
   if (!request) return res.status(404).json(REQUEST_GONE);
   const userId: number = req.authUserId;
-  if (!mayUseAiConnection(db.get(), userId)) return res.status(403).json(NOT_ALLOWED);
   const person = db.get().prepare('SELECT id, display_name AS name FROM users WHERE id = ?').get(userId);
   return res.json({
     data: {
