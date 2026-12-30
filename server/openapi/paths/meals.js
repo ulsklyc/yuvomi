@@ -382,7 +382,7 @@ const CASE_REASONS = {
   '/api/v1/meals': { post: SELECTED_RECIPE_GONE },
   '/api/v1/meals/{id}': { put: `${SELECTED_RECIPE_GONE}, \`meals_series_day_taken\` (409, a meal of a weekly series cannot move to a day on which its series has a meal, also one not listed yet)` },
   '/api/v1/meals/apply-plan': { post: SELECTED_RECIPE_GONE },
-  '/api/v1/meals/import-plan': { post: '`meals_import_no_connection` (409, no Mealie connection is active)' },
+  '/api/v1/meals/import-plan': { post: '`meals_import_no_connection` (409, no Mealie connection is active), `restore_in_progress` (503, a restore began meanwhile)' },
   '/api/v1/meals/{id}/to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
   '/api/v1/meals/week-to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
 };
