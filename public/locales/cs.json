@@ -2207,6 +2207,7 @@
         "clearResponsibleFilter": "Zrušit filtr odpovědnosti",
         "groupByDay": "Podle dne",
         "groupByResponsible": "Podle odpovědnosti",
+        "accountViewGroupByType": "Seskupit podle typu",
         "responsibleNobody": "Nikdo",
         "handoverToSplit": "Převést do sdílených výdajů",
         "loanRemainingInstallmentsForecast": "{{forecast}} (plán: {{plan}})",
