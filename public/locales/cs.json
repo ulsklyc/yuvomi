@@ -4080,6 +4080,7 @@
         "caldavSyncCalendarUnreadable": "Jeden kalendář nebo seznam se nepodařilo načíst. Zbytek účtu se synchronizoval normálně.",
         "caldavSyncNothingListed": "Server neuvedl žádné kalendáře ani seznamy, přestože jsou některé vybrané. Nic se nesynchronizovalo.",
         "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
+        "caldavSyncAccountChanged": "Účet byl změněn během synchronizace. Synchronizujte prosím znovu.",
         "caldavErrorPasswordRequired": "Pro jiný server nebo uživatelské jméno zadej heslo znovu.",
         "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",
         "outlookErrorAccountGone": "Tento účet Outlook už neexistuje.",

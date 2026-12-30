@@ -339,7 +339,13 @@ function bindSyncButton(container: HTMLElement) {
     try {
       const res = await api.post('/calendar/caldav/reminders/sync');
       // The run answers 200 even when an account failed (#3530); the card says which and why.
-      if (res.data?.failedAccounts?.length) showToast(t('settings.reminderSyncFailed'), 'danger');
+      const failedAccounts: { id: number; name: string; reason: string; params?: unknown }[] = res.data?.failedAccounts ?? [];
+      // One account named, and the account itself got changed while this run waited for
+      // it (#4136): say so, instead of the sentence of the place, which here would read as
+      // "the sync failed" with neither cause nor next step for a change just saved as correct.
+      if (failedAccounts.length === 1 && failedAccounts[0].reason === 'caldav_account_changed_during_sync') {
+        showToast(errorSentence({ data: failedAccounts[0] }, 'settings.reminderSyncFailed'), 'danger');
+      } else if (failedAccounts.length) showToast(t('settings.reminderSyncFailed'), 'danger');
       else showToast(t('settings.reminderSyncSuccess'), 'success');
       await reloadAfterSave(() => loadAccounts(container));
     } catch (err) {

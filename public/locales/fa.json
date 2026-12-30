@@ -3976,6 +3976,7 @@
         "caldavSyncCalendarUnreadable": "یک تقویم یا فهرست خوانده نشد. بقیه حساب به‌طور معمول همگام‌سازی شد.",
         "caldavSyncNothingListed": "سرور هیچ تقویم یا فهرستی اعلام نکرد، با اینکه مواردی انتخاب شده‌اند. چیزی همگام‌سازی نشد.",
         "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید.",
+        "caldavSyncAccountChanged": "حساب در حین اجرای همگام‌سازی تغییر کرد. لطفاً دوباره همگام‌سازی کنید.",
         "caldavErrorPasswordRequired": "برای سرور یا نام کاربری دیگر، رمز عبور را دوباره وارد کنید.",
         "caldavErrorAccountGone": "این حساب CalDAV دیگر وجود ندارد.",
         "outlookErrorAccountGone": "این حساب Outlook دیگر وجود ندارد.",

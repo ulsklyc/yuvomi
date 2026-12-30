@@ -613,6 +613,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['caldav_sync_failed', 'settings.caldavSyncFailed'],
   ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
   ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
+  // The account got another server or sign-in while this run waited for it: its
+  // outcome is not recorded for this run, and a plain retry is the next step (#4136).
+  ['caldav_account_changed_during_sync', 'settings.caldavSyncAccountChanged'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],

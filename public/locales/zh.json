@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "一个日历或列表无法读取。帐户的其余部分已正常同步。",
         "caldavSyncNothingListed": "已选择部分项目，但服务器未列出任何日历或列表。未同步任何内容。",
         "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。",
+        "caldavSyncAccountChanged": "同步运行期间账户已更改。请重新同步。",
         "caldavErrorPasswordRequired": "更换服务器或用户名后，需要重新输入密码。",
         "caldavErrorAccountGone": "此 CalDAV 账户已不存在。",
         "outlookErrorAccountGone": "此 Outlook 账户已不存在。",

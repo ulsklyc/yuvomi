@@ -21,6 +21,9 @@ const PART_UNREADABLE = { reason: 'caldav_sync_calendar_unreadable' };
 /** @type {SyncFailure} */
 const RUN_FAILED = { reason: 'caldav_sync_failed' };
 
+/** The account got another server or sign-in while the run waited for this one (#4136). @type {SyncFailure} */
+const ACCOUNT_CHANGED_DURING_RUN = { reason: 'caldav_account_changed_during_sync' };
+
 /** The server names no collection although some are selected: an incomplete answer. @type {SyncFailure} */
 export const NOTHING_LISTED = { reason: 'caldav_sync_nothing_listed' };
 
@@ -76,7 +79,7 @@ export function recordOutcome(conn, accountId, direction, failure) {
  * Keeps the outcome of one account of a run and notes a failure for the answer.
  * When the account got another server or sign-in while the run waited, how the old
  * one ended says nothing about it: nothing is kept, but the answer names the
- * account with the general case, as it was not synced as it stands now (#4083).
+ * account with its own case, as it was not synced as it stands now (#4083, #4136).
  * A deleted account is left out of both.
  * @param {any} conn
  * @param {{ id: number, name: string, caldav_url: string, username: string, password: string }} account  as the run read it
@@ -88,7 +91,7 @@ export function settleOutcome(conn, account, direction, failure, failed) {
   const current = conn.prepare('SELECT caldav_url, username, password FROM caldav_accounts WHERE id = ?').get(account.id);
   if (!current) return;
   if (!sameConnection(current, account)) {
-    failed.push({ id: account.id, name: account.name, ...RUN_FAILED });
+    failed.push({ id: account.id, name: account.name, ...ACCOUNT_CHANGED_DURING_RUN });
     return;
   }
   recordOutcome(conn, account.id, direction, failure);

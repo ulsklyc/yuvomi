@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "एक कैलेंडर या सूची पढ़ी नहीं जा सकी। खाते का बाकी हिस्सा सामान्य रूप से सिंक हो गया।",
         "caldavSyncNothingListed": "सर्वर ने कोई कैलेंडर या सूची नहीं बताई, जबकि कुछ चुने हुए हैं। कुछ भी सिंक नहीं हुआ।",
         "caldavErrorAccountChanged": "यह खाता अभी किसी और जगह बदला गया है। कृपया फिर से सहेजें।",
+        "caldavSyncAccountChanged": "सिंक चलने के दौरान खाता बदल गया। कृपया फिर से सिंक करें।",
         "caldavErrorPasswordRequired": "किसी दूसरे सर्वर या उपयोगकर्ता नाम के लिए पासवर्ड फिर से दर्ज करें।",
         "caldavErrorAccountGone": "यह CalDAV खाता अब मौजूद नहीं है।",
         "outlookErrorAccountGone": "यह Outlook खाता अब मौजूद नहीं है।",

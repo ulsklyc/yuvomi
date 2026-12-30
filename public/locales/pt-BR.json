@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "Não foi possível ler um calendário ou lista. O restante da conta sincronizou normalmente.",
         "caldavSyncNothingListed": "O servidor não informou nenhum calendário ou lista, embora haja itens selecionados. Nada foi sincronizado.",
         "caldavErrorAccountChanged": "A conta acabou de ser alterada em outro lugar. Salve novamente.",
+        "caldavSyncAccountChanged": "A conta foi alterada enquanto a sincronização estava em execução. Sincronize novamente.",
         "caldavErrorPasswordRequired": "Um servidor ou nome de usuário diferente exige a senha novamente.",
         "caldavErrorAccountGone": "Esta conta CalDAV não existe mais.",
         "outlookErrorAccountGone": "Esta conta do Outlook não existe mais.",
