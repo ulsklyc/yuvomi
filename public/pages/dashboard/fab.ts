@@ -41,7 +41,7 @@ export function renderNewPill() {
   return html`
         <div class="page-toolbar__actions dashboard-overview__new">
           <button type="button" class="page-fab btn btn--primary page-fab--docked popover-menu__trigger" id="fab-main"
-                  data-dock-label=${label} aria-label=${t('nav.quickActions')} title="${t('nav.quickActions')} (n)"
+                  data-dock-label=${label} data-action-label=${t('nav.quickActions')} title="${t('nav.quickActions')} (n)"
                   aria-keyshortcuts="n" aria-haspopup="menu" aria-expanded="false" popovertarget="dashboard-new-menu">
             <i data-lucide="plus" aria-hidden="true"></i><span class="toolbar-new-btn__label">${label}</span>
           </button>

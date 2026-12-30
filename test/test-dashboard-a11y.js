@@ -870,9 +870,8 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
   assert.doesNotMatch(phone, /data-widget-options/, 'Telefon: Optionen-Eintrag fehlt');
 });
 
-// R14 P12 (Re-Critique 2026-09-28, A8 P3-2): die Uebersicht war der einzige
-// schwebende FAB am Desktop (48x48 @1360,820, nur "Schnellaktionen" als Name);
-// jedes andere Modul dockt als Pille mit Nomen im Kopf an.
+// R14 P12 (Re-Critique 2026-09-28, A8 P3-2): Wie die anderen Module zeigt die
+// Uebersicht am Desktop eine Pille mit sichtbarem Namen statt eines schwebenden Plus.
 test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit demselben Menue', async () => { await withStage({ width: 1280 }, () => {
   const desk = { ...globalThis.window, matchMedia: (q) => ({ matches: /min-width:\s*1024px/.test(q), media: q }) };
   globalThis.window = desk;
@@ -881,6 +880,8 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   assert.ok(pill, 'die Pille steht im Kopf');
   assert.match(pill, /class="page-fab btn btn--primary page-fab--docked/, 'dieselbe angedockte Form wie jedes Modul');
   assert.match(pill, /data-dock-label="dashboard\.fabNew"/);
+  assert.doesNotMatch(pill, /aria-label=/, 'der sichtbare Text gibt der Pille ihren Namen (#4208)');
+  assert.match(pill, /data-action-label="nav\.quickActions"/, 'beim Abdocken bekommt das Plus seinen Namen zurueck');
   assert.match(pill, /<span class="toolbar-new-btn__label">dashboard\.fabNew<\/span>/, 'sichtbares Wort, nicht nur ein Plus');
   assert.match(pill, /aria-haspopup="menu"/);
   const target = pill.match(/popovertarget="([^"]+)"/)?.[1];
