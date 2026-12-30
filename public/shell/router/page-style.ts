@@ -262,4 +262,16 @@ export function applyChosenTheme(value: string) {
   } catch {
     // Theme gilt für diese Sitzung, überlebt den Reload aber nicht.
   }
+
+  // #3291: `/manifest.webmanifest` legt Status- und Gestenleiste der
+  // installierten Android-PWA fest, bevor irgendein Skript dieser Seite
+  // laeuft - `localStorage` erreicht die Route also nie. Dieses Cookie ist
+  // das einzige Signal, das beim naechsten Abruf des Manifests mitkommt (die
+  // Route liest es in server/index.js). `max-age` absichtlich lang: das
+  // Cookie soll die Wahl ueberleben, nicht die Sitzung.
+  try {
+    document.cookie = `yuvomi-theme=${value}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // Ohne Cookie bleibt die installierte App beim hellen Standardfarbpaar.
+  }
 }

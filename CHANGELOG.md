@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The installed Android app's system bars stay light in dark theme** (#3291). Android paints the
+  gesture bar and status bar of an installed PWA from the Web App Manifest's `theme_color`/
+  `background_color`, not from the page's own `<meta name="theme-color">` tags, and not (yet, on
+  Android) from the manifest's `color_scheme_dark`. `/manifest.webmanifest` now reads the
+  `yuvomi-theme` cookie that choosing Dark in Settings → Appearance already writes alongside its
+  `localStorage` entry, and serves the dark colour pair when it says `dark`. Choosing System still
+  serves the light pair: there is no per-request signal for the device's OS theme.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

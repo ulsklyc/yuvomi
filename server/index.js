@@ -536,6 +536,19 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // fall back to default
   }
 
+  // #3291: Android legt die Statusbar UND die Gestenleiste der installierten
+  // PWA auf theme_color/background_color DIESES Manifests fest - nicht auf
+  // die theme-color-Metas in index.html (die liest nur der In-Page-Browser)
+  // und nicht auf `color_scheme_dark` (siehe Kommentar unten; Android folgt
+  // dem Schluessel heute noch nicht). Ohne Signal bei diesem Request blieb die
+  // Leiste hell, auch wer die App ausdruecklich auf Dunkel gestellt hatte -
+  // das war der helle Streifen aus #3291. `applyChosenTheme`
+  // (shell/router/page-style.ts) schreibt seither ein `yuvomi-theme`-Cookie
+  // neben dem localStorage-Eintrag; das ist das einzige Signal, das bei
+  // diesem Request ankommt. Kein Cookie oder "system"/"light" darin: helles
+  // Standardpaar wie bisher.
+  const isDark = /(?:^|;\s*)yuvomi-theme=dark(?:;|$)/.test(req.headers.cookie || '');
+
   res.type('application/manifest+json');
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.json({
@@ -553,18 +566,18 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // Ohne den Schluessel folgt die App der Geraeteorientierung - und der
     // Systemsperre, die der Nutzer gesetzt hat. Ein ausdrueckliches 'any' waere
     // wieder eine Ansage und nicht dasselbe.
-    // theme_color/background_color muessen mit public/manifest.json und den
-    // theme-color-Metas in index.html zusammenbleiben: der App-Grund
-    // (#F5F3ED = --neutral-100, warmes Papier).
-    theme_color: '#F5F3ED',
-    background_color: '#F5F3ED',
+    // theme_color/background_color muessen mit dem Dark-Cookie oben
+    // zusammenbleiben: hell (#F5F3ED = --neutral-100, warmes Papier) oder
+    // dunkel (#191816 = --neutral-100 im Dark-Block), nie ein Drittwert.
+    theme_color: isDark ? '#191816' : '#F5F3ED',
+    background_color: isDark ? '#191816' : '#F5F3ED',
     // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
     // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
     // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
-    // selbst folgt dem heute, so weit bekannt, noch nicht - der Streifen aus
-    // #3291 bleibt also vorerst. Derselbe #191816-Wert wie die dunkle
-    // theme-color-Meta in index.html und --_neutral-100 im Dark-Block von
-    // tokens.css.
+    // selbst folgt dem heute, so weit bekannt, noch nicht fuer die installierte
+    // App - deshalb das Cookie oben zusaetzlich. Derselbe #191816-Wert wie die
+    // dunkle theme-color-Meta in index.html und --_neutral-100 im Dark-Block
+    // von tokens.css.
     color_scheme_dark: {
       theme_color: '#191816',
       background_color: '#191816',

@@ -45,16 +45,18 @@ function serverManifestSource() {
  * Ausgewertet statt zeilenweise gelesen: ein Regex ueber `key: wert,` sieht nur
  * einzeilige Eintraege, und genau daran waere der Guard vorbeigelaufen - ein
  * ueber drei Zeilen verteiltes Ternaer haette `orientation` klaglos wieder
- * eingefuehrt. Der Wert wird ausgerechnet, nicht erraten; `appName` ist die
- * einzige Laufzeit-Groesse und bekommt einen festen Platzhalter.
+ * eingefuehrt. Der Wert wird ausgerechnet, nicht erraten; `appName` und
+ * `isDark` sind die einzigen Laufzeit-Groessen (Refs #3291: `isDark` steht fuer
+ * das `yuvomi-theme=dark`-Cookie) und bekommen feste Platzhalter.
+ * @param {boolean} [isDark]
  */
-function serverManifest() {
+function serverManifest(isDark = false) {
   const src = serverManifestSource();
   const objStart = src.indexOf('res.json({');
   assert.notEqual(objStart, -1, 'res.json({...}) nicht gefunden');
   const literal = src.slice(objStart + 'res.json('.length).trimEnd().replace(/\);?$/, '');
   // eslint-disable-next-line no-new-func
-  return new Function('appName', `return ${literal};`)('TEST_APP_NAME');
+  return new Function('appName', 'isDark', `return ${literal};`)('TEST_APP_NAME', isDark);
 }
 
 // --------------------------------------------------------
@@ -165,4 +167,27 @@ test('die Route wird wirklich ausgelesen', () => {
   assert.equal(server.display, 'standalone');
   assert.ok(Object.keys(server).length >= 10, 'die Route liefert auffaellig wenige Schluessel');
   assert.ok(server.icons.length >= 4, 'die Route fuehrt keine Icons');
+});
+
+// --------------------------------------------------------
+// Dunkles Cookie (#3291): der helle Streifen unter der Gestenleiste
+// --------------------------------------------------------
+
+test('ohne Dark-Cookie bleibt theme_color/background_color hell (unveraendertes Verhalten)', () => {
+  const server = serverManifest(false);
+  assert.equal(server.theme_color, '#F5F3ED');
+  assert.equal(server.background_color, '#F5F3ED');
+});
+
+test('mit yuvomi-theme=dark-Cookie liefert die Route das dunkle Farbpaar', () => {
+  const server = serverManifest(true);
+  assert.equal(server.theme_color, '#191816',
+    'Android legt Statusbar/Gestenleiste der installierten App auf dieses Feld fest - ohne Umschalten bleibt der Streifen aus #3291 hell');
+  assert.equal(server.background_color, '#191816');
+});
+
+test('das Dark-Cookie wird aus dem rohen Cookie-Header gelesen, nicht erraten', () => {
+  const src = serverManifestSource();
+  assert.match(src, /req\.headers\.cookie/, 'die Route liest req.headers.cookie nicht');
+  assert.match(src, /yuvomi-theme=dark/, 'die Route prueft nicht auf das yuvomi-theme=dark-Cookie');
 });
