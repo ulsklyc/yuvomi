@@ -314,7 +314,7 @@ export function regionShortLabel(code: string, locale: string, {
  * "Chinesisch (traditionell)" - Simplified, Traditional) overrun the budget in
  * most languages.
  */
-export const SHORT_NAME_LANGUAGES = ['nb', 'pt-BR', 'zh', 'zh-Hant'];
+export const SHORT_NAME_LANGUAGES = ['en-GB', 'nb', 'pt-BR', 'zh', 'zh-Hant'];
 
 /**
  * Under which tag a UI language looks up its NAME when the code alone says too

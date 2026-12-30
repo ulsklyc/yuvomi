@@ -96,6 +96,7 @@ export const OWM_LANG_BY_LOCALE = Object.freeze({
   de: 'de',
   el: 'el',
   en: 'en',
+  'en-GB': 'en',
   es: 'es',
   fa: 'fa',
   fil: null,

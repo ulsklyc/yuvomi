@@ -79,7 +79,7 @@ for (const [setName, dir] of Object.entries(SETS)) {
   });
 
   for (const [code, values] of locales) {
-    if (code === 'de' || code === 'en') continue;
+if (code === 'de' || code === 'en' || code === 'en-GB') continue;
     const expected = baseline[setName]?.[code];
     const hits = copiedFromEnglish(de, en, values);
 
