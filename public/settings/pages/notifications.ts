@@ -157,7 +157,7 @@ function renderPage(container: HTMLElement, user: SettingsUser | null | undefine
     </section>
     <section class="settings-section" id="daily-summary-section"></section>
     <section class="settings-section" id="notification-channels-section"></section>
-    ${user?.role === 'admin' ? `
+    ${user?.role === 'admin' ? html`
     <section class="settings-section" id="shopping-webhook-section">
       <h2 class="settings-section__title">${t('settings.shoppingWebhookTitle')}</h2>
       <p class="form-hint">${t('settings.shoppingWebhookDescription')}</p>
