@@ -2391,6 +2391,7 @@
         "clearResponsibleFilter": "إزالة مرشِّح المسؤول",
         "groupByDay": "حسب اليوم",
         "groupByResponsible": "حسب المسؤول",
+        "accountViewGroupByType": "التجميع حسب النوع",
         "responsibleNobody": "لا أحد",
         "handoverToSplit": "نقل إلى النفقات المشتركة",
         "loanRemainingInstallmentsForecast": "{{forecast}} (الخطة: {{plan}})",
