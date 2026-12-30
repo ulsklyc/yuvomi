@@ -696,6 +696,34 @@ test('flushOutbound holt die Objekte aus der abgeleiteten Collection', async () 
   assert.strictEqual(reloadTask(task.id).outbound_dirty, 0);
 });
 
+test('a new CalDAV shopping item remembers its name once, keeping category and amount (#2806)', async () => {
+  const accountId = reset();
+  enableList(accountId, 'shopping');
+  db.prepare('DELETE FROM shopping_known_names').run();
+  db.prepare(`INSERT INTO shopping_known_names (name_key, name, category, quantity, use_count, last_used_at)
+              VALUES ('milch kaufen', 'Milch kaufen', 'Milchprodukte', '2 l', 1, '2000-01-01T00:00:00Z')`).run();
+  const client = fakeClient({ objects: [{ url: OBJ_URL, etag: 'e1', data: serverTodo() }] });
+
+  await sync({ createClient: async () => client });
+  await sync({ createClient: async () => client });
+
+  const rows = db.prepare('SELECT category, quantity, use_count FROM shopping_known_names').all();
+  assert.deepStrictEqual(rows.map((/** @type {object} */ row) => ({ ...row })), [{ category: 'Milchprodukte', quantity: '2 l', use_count: 2 }]);
+});
+
+test('a CalDAV item with an unknown name is remembered with the category it was filed under (#2806)', async () => {
+  const accountId = reset();
+  enableList(accountId, 'shopping');
+  db.prepare('DELETE FROM shopping_known_names').run();
+  const client = fakeClient({ objects: [{ url: OBJ_URL, etag: 'e1', data: serverTodo() }] });
+
+  await sync({ createClient: async () => client });
+
+  const filed = db.prepare("SELECT category FROM shopping_items WHERE external_source = 'caldav'").get();
+  assert.ok(filed.category);
+  assert.strictEqual(db.prepare('SELECT category FROM shopping_known_names').get().category, filed.category);
+});
+
 test('Zwei Sofortversuche laufen nicht ineinander (#593)', async () => {
   // Aufgaben und Einkauf teilen die Buchhaltung derselben Konten. Hinter jeder
   // Schreibroute steht ein Sofortversuch, und zwei davon gleichzeitig laesen

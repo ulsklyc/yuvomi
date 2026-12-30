@@ -874,7 +874,37 @@ not bought and removes the row. Only "Remove checked" keeps it: clearing turns t
 through `ON DELETE SET NULL`, and from then on the row is permanent history. Index `idx_shopping_purchases_name_date` serves the lookup of
 the last purchase by name, newest first.
 
-### Shopping List Changes (migration v196)
+### Shopping Known Names (migration v336, #2806)
+The item names the household has used, one row per normalised name, so the quick-add suggestions
+survive clearing or deleting a list. Not a product catalogue: there is no page to maintain it.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT |
+| name_key | TEXT | NOT NULL, UNIQUE - `ingredientMatchKey(name)`, so "Äpfel" and "äpfel" are one row |
+| name | TEXT | NOT NULL - the latest spelling |
+| category | TEXT | nullable, Shopping Categories name; follows a rename or deletion of the category |
+| quantity | TEXT | nullable, the last amount |
+| use_count | INTEGER | NOT NULL |
+| last_used_at | TEXT | NOT NULL, ISO 8601 - orders the suggestions |
+
+There is no `created_at` / `updated_at`: the date that matters is `last_used_at`, and a row is memory
+derived from use, not a record somebody maintains by hand. The migration fills the table from the
+items on the lists at that moment. After it, only `server/services/shopping-known-names.ts` writes.
+
+**Counts as a use:** an item newly put on a list (the add field, a row inserted by meals, recipes or
+the pantry, a housekeeping supply request, a new item from CalDAV reminders), and a ticked item
+brought back by the quick-add (`readded: true` on `PATCH /shopping/items/{itemId}`).
+
+**Does not count:** duplicating a list, unticking on the list, adding to the amount of an item that
+is already there, and editing an item. An edit of name, category or amount still updates the row (a
+name not known yet starts at 1); renaming from the CalDAV side does not.
+
+A source without a category (CalDAV, housekeeping, `Sonstiges` from the kitchen) keeps the
+remembered one, and so does the amount when the source states none of the household's own. Adding or
+editing with an empty amount clears it. Undoing an addition does not lower the count.
+Renaming an item to another key removes the old name if it was used only once.
+
 One row per list, a counter that says *that* the list or its items changed, never what. Every
 list has a row from the start (backfilled with 0 for existing lists, an insert trigger on
 `shopping_lists` for new ones), because a client takes the first version it sees as its baseline
@@ -930,11 +960,15 @@ The three flags are optional but must be real booleans when present — a string
 otherwise silently act as `true`; the route answers `400` instead. A body-less POST answers `400`
 ("Name is required."), not `500`.
 
-`GET /shopping/suggestions?q=` additionally returns each suggested name's most recently used
-`category` and `quantity`, not the name alone, so picking a suggestion in quick-add restores its usual
-aisle placement instead of defaulting to the fallback category (the gap #1103 opened with). Results
-are ordered by most recently used first (`MAX(created_at)`, tie-broken by row id) rather than
-alphabetically.
+`GET /shopping/suggestions?q=` returns each suggested name with its remembered `category` and
+`quantity`, not the name alone, so picking a suggestion in quick-add restores its usual aisle
+placement instead of defaulting to the fallback category (the gap #1103 opened with); either can be
+`null`. It reads only [Shopping Known Names](#shopping-known-names-migration-v336-2806), so a name
+stays suggested after its items are cleared or deleted. At most 8 names whose normalised key starts
+with the normalised query (`ingredientMatchKey`; `%` and `_` are plain text), most recently used
+first rather than alphabetically. The search also ignores accents, folding both sides like the global
+search (`foldLikeIndex`): "a" finds "Arroz" and "Água", "ap" finds "Äpfel". Only the search does:
+"Água" and "Agua" stay two names.
 
 The item POST route's own default category (when none is given) is `Sonstiges` by name as long as
 the household still has that category, and only then the *last* category by `sort_order` — "last"
@@ -6853,7 +6887,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   ticked during the undo window stays; the page acknowledges the receipt only when the server
   deleted exactly as many rows as it removed - fewer means someone unticked one of them in the
   window and the server kept it, and the next poll brings it back.
-- **Checked-off section (#1816, from D#1624):** ticking an item takes it out of its category into one group at the end of the list, collapsed by default, built from the same group grammar as a category head (button in the `h2`, chevron, count). The count is part of the button's accessible name (`aria-labelledby` on word and number), and a category's count shows **open items only**. A category whose items are all checked, and the section itself while empty, stay in the DOM with `hidden`: their row carrier is the target when a row comes back, so the common gesture never rebuilds the list. **The row moves as a DOM node** (`settleItemPlacements`), which keeps the scroll position (#276), the SortableJS instances and the swipe wiring. **Nothing moves under the finger:** there is one shared pause, three times `--duration-2xl` (1.2 s). Every own tick or untick restarts it for all waiting rows, and only when it runs out do they move together. A tick arriving from someone else (live refresh) or the rollback of a refused write moves at once while nobody is tapping here, and joins the running pause otherwise without extending it. Waiting rows keep their place across a rebuild of the list as well (`heldRows`, read by `listSections`). Under reduced motion the pause stays and only the collapse is skipped. The pause is dropped on a list switch, on a page build and when the route is left. Focus stays in the list: it goes to the next open row in reading order across category borders (else the previous one), and when the zone is empty to the moved row's own check where it now stands, or to its group head if that carrier is collapsed — never to `body`. The open state is device state like the category collapse, kept per member and per list in `localStorage` under `yuvomi:shopping:tickedOpen:v1:<userId>:<listId>`; only "open" is stored, because closed is the default. **Bringing a row back:** submitting a name that is checked off on the open list — picked from the suggestions or typed by hand, compared trimmed and without case like the suggestion query — unchecks that row instead of posting a second one, and a toast says so. What the form states overwrites, what it leaves empty stays: a typed amount replaces the row's, and the category is written only if it was chosen in the form (the select always shows some value, and a row whose category is not among the options would otherwise be rewritten silently). The dropdown marks such names. The match is only made while the items the page holds belong to the open list; during a list switch the name counts as new. A name that is not checked off on the list is added as before.
+- **Checked-off section (#1816, from D#1624):** ticking an item takes it out of its category into one group at the end of the list, collapsed by default, built from the same group grammar as a category head (button in the `h2`, chevron, count). The count is part of the button's accessible name (`aria-labelledby` on word and number), and a category's count shows **open items only**. A category whose items are all checked, and the section itself while empty, stay in the DOM with `hidden`: their row carrier is the target when a row comes back, so the common gesture never rebuilds the list. **The row moves as a DOM node** (`settleItemPlacements`), which keeps the scroll position (#276), the SortableJS instances and the swipe wiring. **Nothing moves under the finger:** there is one shared pause, three times `--duration-2xl` (1.2 s). Every own tick or untick restarts it for all waiting rows, and only when it runs out do they move together. A tick arriving from someone else (live refresh) or the rollback of a refused write moves at once while nobody is tapping here, and joins the running pause otherwise without extending it. Waiting rows keep their place across a rebuild of the list as well (`heldRows`, read by `listSections`). Under reduced motion the pause stays and only the collapse is skipped. The pause is dropped on a list switch, on a page build and when the route is left. Focus stays in the list: it goes to the next open row in reading order across category borders (else the previous one), and when the zone is empty to the moved row's own check where it now stands, or to its group head if that carrier is collapsed — never to `body`. The open state is device state like the category collapse, kept per member and per list in `localStorage` under `yuvomi:shopping:tickedOpen:v1:<userId>:<listId>`; only "open" is stored, because closed is the default. **Bringing a row back:** submitting a name that is checked off on the open list — picked from the suggestions or typed by hand, compared trimmed and without case (accents count here, unlike in the suggestion query) — unchecks that row instead of posting a second one, and a toast says so. What the form states overwrites, what it leaves empty stays: a typed amount replaces the row's, and the category is written only if it was chosen in the form (the select always shows some value, and a row whose category is not among the options would otherwise be rewritten silently). The dropdown marks such names. The match is only made while the items the page holds belong to the open list; during a list switch the name counts as new. A name that is not checked off on the list is added as before.
 - **Manual item order within an aisle (v1.87.0, #678):** every row carries a drag handle next to its edit and delete actions. Dragging reorders within the category group only — a drag across groups would be a category change, which the item dialog already does, and ranks are per category anyway. The handle is a real button and takes ArrowUp/ArrowDown once focused, sharing one persistence path with the drag; that keyboard route is required of every `makeSortable` caller (see the header of `public/utils/sortable.ts`) and is guarded in `test:frontend-audit`. Its `aria-label` carries the position, and a `role="status"` live region announces each move, reusing `category.reorderAnnounce`. Checked rows are filtered out of the drag and their handle is disabled — since #1816 they sit in the "Checked off" section at the end of the list, which carries no sortable at all (it mixes categories, and ranks are per category). A category holding a single row hides its handle via `:only-child`. `PATCH /api/v1/shopping/:listId/items/reorder` takes `{ category, order }` and requires the **complete** group: a partial list would leave the omitted ranks colliding with the newly assigned ones. The page therefore sends the rows in the category's carrier in DOM order and appends **every other item of that category it holds** — the checked ones in the section at the end, and a row that was just brought back and is still waiting there for the pause. The rest is "not in the carrier", not "checked". Requests are serialised per category with at most one follow-up queued, so rapid moves settle in the order they were made instead of letting the arrival order at the server decide; the follow-up reads the DOM when it starts, so any number of moves costs two requests. The list id is captured when a move is queued, so switching lists mid-flight neither misroutes the write nor overwrites the new list's state.
 - **Send the list to a member by email (#944):** an entry in the overflow menu mails the list's open
   items to one household member, grouped by category in the same shop order the screen shows.

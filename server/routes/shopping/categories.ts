@@ -8,6 +8,7 @@ import { withTx } from '../../db/tx.ts';
 import { str, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { categoryIconName } from '../../services/icon-name.js';
+import { replaceKnownCategory } from '../../services/shopping-known-names.ts';
 import {
   pathId,
   loadCategories,
@@ -31,6 +32,7 @@ function renameKitchenCategory(from: string, to: string | null) {
   for (const table of KITCHEN_CATEGORY_TABLES) {
     db.get().prepare(`UPDATE ${table} SET category = ? WHERE category = ?`).run(to, from);
   }
+  replaceKnownCategory(db.get(), from, to);
 }
 
 export function registerCategoryRoutes(router: any) {

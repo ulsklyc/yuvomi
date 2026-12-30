@@ -11,6 +11,7 @@ import { validateRequest } from '../../api/validate-request.ts';
 import { dataUrlContentMatches } from '../../utils/file-signature.js';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { userId } from './core.ts';
+import { rememberAddedName } from '../../services/shopping-known-names.ts';
 
 const MAX_PHOTO_DATA_LENGTH = 6 * 1024 * 1024;
 
@@ -85,10 +86,12 @@ export function registerSupplyRoutes(router: any) {
     const actorId = userId(req);
     const result = withTx(db.get(), () => {
       const listId = defaultShoppingList(actorId);
+      const category = defaultShoppingCategory();
       const item = db.get().prepare(`
         INSERT INTO shopping_items (list_id, name, quantity, category)
         VALUES (?, ?, ?, ?)
-      `).run(listId, vName.value, vQuantity.value, defaultShoppingCategory());
+      `).run(listId, vName.value, vQuantity.value, category);
+      rememberAddedName(db.get(), { name: vName.value!, storedCategory: category });
       const request = db.get().prepare(`
         INSERT INTO housekeeping_supply_requests (name, quantity, shopping_item_id, created_by)
         VALUES (?, ?, ?, ?)

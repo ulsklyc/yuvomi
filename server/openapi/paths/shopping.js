@@ -211,14 +211,14 @@ function shoppingHistoryAndItemPaths() {
         operationId: 'listShoppingSuggestions',
         description: 'Contract change (#1103): response items are now objects { name, category, quantity } instead of '
           + 'plain name strings (string[] before), and the list is ordered by most recently used first instead of alphabetically. '
-          + 'Category and quantity come from the most recent item row with that name - the latest statement about '
-          + 'how the household files the article today.',
+          + 'Since #2806 the names are remembered apart from the lists, so clearing or deleting a list keeps them; '
+          + 'category and quantity are the last ones remembered for the name.',
         tag: 'Shopping',
         params: [{
           name: 'q',
           in: 'query',
           required: false,
-          description: 'The start of the name, without regard to case for ASCII letters. At most 8 names come back. Without it, or with nothing but spaces, the list is empty.',
+          description: 'The start of the name, without regard to case, accents or extra spaces; % and _ are plain text. At most 8 names come back. Without it, or with nothing but spaces, the list is empty.',
           schema: { type: 'string' },
         }],
         responses: typed(200, 'ShoppingSuggestionsResponse', { 400: BAD_REQUEST }),

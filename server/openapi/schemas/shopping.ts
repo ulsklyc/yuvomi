@@ -99,7 +99,7 @@ export const shoppingSchemas = {
     type: 'object',
     properties: {
       name: { type: 'string' },
-      category: { type: 'string' },
+      category: { type: ['string', 'null'] },
       quantity: { type: ['string', 'null'] },
     },
     required: ['name', 'category', 'quantity'],
@@ -199,6 +199,10 @@ export const shoppingSchemas = {
       is_checked: {
         anyOf: [{ type: 'boolean' }, { type: 'integer', enum: [0, 1] }],
         description: '`true`/`false` or `1`/`0` (the app sends the numbers). Responses carry 0 or 1.',
+      },
+      readded: {
+        type: 'boolean',
+        description: 'Sent with `is_checked: 0` by the quick-add that brings a ticked item back: it counts as a use of the name. Unticking without it does not.',
       },
       name: { type: 'string', description: 'Empty after trimming is the route\'s 400.' },
       quantity: { type: ['string', 'null'] },

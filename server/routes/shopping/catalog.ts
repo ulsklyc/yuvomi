@@ -8,52 +8,30 @@ import { withTx } from '../../db/tx.ts';
 import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { ingredientMatchKey } from '../../../public/shared/ingredient-match-key.ts';
+import { firstMatches, foldLikeIndex } from '../../services/search-text.ts';
 import {
   pathId,
   bodyId,
 } from './core.ts';
 
 export function registerCatalogRoutes(router: any) {
-  // --------------------------------------------------------
   // GET /api/v1/shopping/suggestions?q=…
-  // Autocomplete-Vorschläge aus bisherigen Artikelnamen.
+  // Remembered names starting with q, accents ignored, last used first (#1103,
+  // #2806). Category and quantity travel along, so a picked suggestion lands in
+  // its usual aisle.
   // Response: { data: { name, category, quantity }[] }
-  //
-  // KATEGORIE UND MENGE REISEN MIT (#1103). Ein Name allein macht aus der Liste
-  // bisheriger Einkaeufe keinen Vorschlag, der etwas spart - ohne die Kategorie
-  // landet jeder abgetippte Vorschlag wieder in "Sonstiges" und die
-  // Gang-Reihenfolge, derentwegen jemand ueberhaupt Kategorien pflegt, ist beim
-  // naechsten Einkauf neu zu sortieren. Die juengste Zeile mit diesem Namen
-  // entscheidet, welche Kategorie/Menge vorgeschlagen wird - sie ist die
-  // aktuellste Aussage darueber, wie der Haushalt den Artikel heute einordnet.
-  //
-  // REIHENFOLGE NACH ZULETZT VERWENDET, NICHT ALPHABETISCH (#1103). Ein
-  // Haushalt kauft dieselbe Handvoll Artikel immer wieder - die zuletzt
-  // eingekauften stehen oben, statt hinter allem, was zufaellig frueher im
-  // Alphabet liegt.
-  // --------------------------------------------------------
   router.get('/suggestions', validateRequest(), (req: any, res: any) => {
-    const q = (req.query.q ?? '').trim();
-    if (q.length < 1) return res.json({ data: [] });
+    const key = foldLikeIndex(ingredientMatchKey(req.query.q));
+    if (!key) return res.json({ data: [] });
 
-    const names = db.get().prepare(`
-    SELECT name, MAX(created_at) AS latest, MAX(id) AS latest_id FROM shopping_items
-    WHERE name LIKE ? COLLATE NOCASE
-    GROUP BY name
-    ORDER BY latest DESC, latest_id DESC
-    LIMIT 8
-  `).all(`${q}%`);
-
-    const mostRecent = db.get().prepare(`
-    SELECT category, quantity FROM shopping_items
-    WHERE name = ?
-    ORDER BY created_at DESC, id DESC
-    LIMIT 1
-  `);
-    const data = names.map((r: any) => {
-      const recent = mostRecent.get(r.name);
-      return { name: r.name, category: recent?.category ?? null, quantity: recent?.quantity ?? null };
-    });
+    // SQLite cannot fold accents, so the rows are matched here, one by one and
+    // only until the eighth hit.
+    const rows = db.get().prepare(`
+      SELECT name_key, name, category, quantity FROM shopping_known_names
+      ORDER BY last_used_at DESC, id DESC
+    `).iterate() as Iterable<{ name_key: string; name: string; category: string | null; quantity: string | null }>;
+    const data = firstMatches(rows, (nameKey) => foldLikeIndex(nameKey).startsWith(key), (row) => [row.name_key], 8)
+      .map(({ name, category, quantity }) => ({ name, category, quantity }));
 
     res.json({ data });
   });

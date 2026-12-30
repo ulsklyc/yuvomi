@@ -1244,6 +1244,7 @@ test('Laden-Filter (#2825): zeigt nur dessen Zeilen und Summe, plant neue Artike
     submit(c.querySelector('#quick-add-form'));
     await page.quiet();
     assert.equal(/** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]).planned_store_id, 10, 'ein zurueckgeholter Artikel ohne Plan bekommt den des Filters');
+    assert.equal(/** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]).readded, true, 'the return counts as a use (#2806)');
 
     page.shop.revealHighlightedItem(c, 6);
     assert.ok(rowIds(c).includes(6), 'der Treffer steht trotz Filter');
