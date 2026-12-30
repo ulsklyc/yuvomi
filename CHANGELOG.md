@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **On the desktop dashboard, voice control can now find the New button by its visible name.** It used to be named Quick actions, even though the button said New. The phone's plus button keeps its Quick actions name. (#4208)
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

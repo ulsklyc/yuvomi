@@ -881,6 +881,7 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   assert.ok(pill, 'die Pille steht im Kopf');
   assert.match(pill, /class="page-fab btn btn--primary page-fab--docked/, 'dieselbe angedockte Form wie jedes Modul');
   assert.match(pill, /data-dock-label="dashboard\.fabNew"/);
+  assert.match(pill, /aria-label="dashboard\.fabNew"/, 'Sprachsteuerung erreicht die Pille beim sichtbaren Wort (#4208)');
   assert.match(pill, /<span class="toolbar-new-btn__label">dashboard\.fabNew<\/span>/, 'sichtbares Wort, nicht nur ein Plus');
   assert.match(pill, /aria-haspopup="menu"/);
   const target = pill.match(/popovertarget="([^"]+)"/)?.[1];
