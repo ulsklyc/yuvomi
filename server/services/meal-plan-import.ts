@@ -29,7 +29,7 @@ export type PlanEntry = {
 type RecipeRow = { id: number; title: string; notes: string | null; recipe_url: string | null };
 type IngredientRow = { name: string; quantity: string | null; category: string | null };
 
-export type PlanAssignment = {
+type PlanAssignment = {
   date: string;
   meal_type: string;
   title: string;

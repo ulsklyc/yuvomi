@@ -38,6 +38,8 @@ export function mealsToolsMenuMarkup(): Markup {
     label: t('common.moreActions'),
     items: [
       { action: 'randomize-plan', label: t('meals.randomizePlan'), icon: 'shuffle' },
+      // Hidden until wireImportPlan() knows an active Mealie connection (#1411).
+      { action: 'import-plan', label: t('meals.importPlan'), icon: 'download', attrs: { hidden: true } },
       { action: 'toggle-rail', label: t('meals.showRecipes'), icon: 'panel-bottom', checked: true },
     ],
   }))}`;

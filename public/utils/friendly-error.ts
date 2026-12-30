@@ -249,6 +249,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Eine Mahlzeit aus einem Rezept, das es nicht mehr gibt (server/routes/meals.js).
   ['meals_selected_recipe_not_found', 'recipes.errorRecipeGone'],
   ['meals_series_day_taken', 'meals.errorSeriesDayTaken'],
+  ['meals_import_no_connection', 'meals.errorImportNoConnection'],
   // Abos (#1909). Die "gibt es nicht mehr" stehen auch in GONE_REASONS. Die
   // 404 eines Abos heisst nur "geloescht": die Schreibrouten lesen es ohne
   // Sichtbarkeitsfilter, ein fremdes privates Abo endet mit 403. Ein Loeschen

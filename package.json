@@ -133,7 +133,7 @@
     "test:shopping-order-migration": "node --test test/test-shopping-order-migration.js",
     "test:meals": "node --loader ./test/test-browser-loader.mjs test/test-meals.js",
     "test:meals-routes": "node --test test/test-meals-routes.js",
-    "test:meals-import": "node --test test/test-meals-import-plan.js",
+    "test:meals-import": "node --test test/test-meals-import-plan.js && node --loader ./test/test-browser-loader.mjs --test test/test-meals-import-ui.js",
     "test:meals-time": "node --test test/test-meals-time.js && node --loader ./test/test-browser-loader.mjs --test test/test-meals-time-ui.js",
     "test:meals-cook": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-cook.js test/test-meals-cook-ui.js test/test-meals-cook-series.js",
     "test:meals-type-names": "node --loader ./test/test-browser-loader.mjs --test test/test-meals-type-names.js",

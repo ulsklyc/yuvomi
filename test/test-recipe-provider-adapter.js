@@ -121,7 +121,10 @@ test('testConnection: Netzwerkfehler → ok=false, status=0, error gesetzt', asy
 });
 
 test('listRecipeSummaries: paginiert bis total_pages erreicht ist', async () => {
+  /** @type {URL[]} */
+  const asked = [];
   mockHandler((req, res) => {
+    asked.push(new URL(String(req.url), account.base_url));
     const page = Number(new URL(req.url ?? '/', base).searchParams.get('page'));
     if (page === 1) return sendJson(res, { items: [{ id: 'id-a', slug: 'a' }, { id: 'id-b', slug: 'b' }], total_pages: 2 });
     return sendJson(res, { items: [{ id: 'id-c', slug: 'c' }], total_pages: 2 });
@@ -692,15 +695,17 @@ test('getAdapter: an inherited name is an unknown provider, never an adapter', (
 // --------------------------------------------------------------------------
 
 test('listMealPlan: asks for the range and returns normalized entries over all pages', async () => {
+  /** @type {URL[]} */
+  const asked = [];
   mockHandler((req, res) => {
-    const page = Number(new URL(req.url, base).searchParams.get('page'));
+    asked.push(new URL(String(req.url), account.base_url));
+    const page = Number(new URL(String(req.url), account.base_url).searchParams.get('page'));
     sendJson(res, page === 1
       ? { total_pages: 2, items: [{ date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipe: { name: 'Miso ramen' } }] }
       : { total_pages: 2, items: [{ date: '2026-12-30', entryType: 'side', title: 'Eating out', text: null, recipeId: null, recipe: null }] });
   });
   const entries = await new MealieAdapter(account).listMealPlan('2026-12-28', '2027-01-03');
-  const asked = calls.map((c) => new URL(c.url));
-  assert.deepEqual(asked.map((u) => u.pathname), ['/api/households/mealplans', '/api/households/mealplans']);
+    assert.deepEqual(asked.map((u) => u.pathname), ['/api/households/mealplans', '/api/households/mealplans']);
   assert.deepEqual(asked.map((u) => [u.searchParams.get('start_date'), u.searchParams.get('end_date'), u.searchParams.get('page')]),
     [['2026-12-28', '2027-01-03', '1'], ['2026-12-28', '2027-01-03', '2']]);
   assert.deepEqual(entries, [

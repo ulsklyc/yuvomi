@@ -18,6 +18,7 @@ import { getWeekStartOf } from './common.ts';
 import { loadCategories, loadLists, loadMembers, loadRecipes, loadWeek } from './data.ts';
 import { startWeek, syncTodayButton, updateWeekLabel, weekNavHtml } from './views/week-nav.ts';
 import { openMealModal } from './dialogs/meal.ts';
+import { wireImportPlan } from './import-plan.ts';
 import { renderWeekGrid } from './views/week-grid.ts';
 import { renderRecipeSidebar, wireRailToggle, wireRecipeSidebar } from './views/recipe-rail.ts';
 import { mealsLayoutMarkup, mealsToolsMenuMarkup, wireNav } from './views/frame.ts';
@@ -94,6 +95,7 @@ export async function render(container: HTMLElement, { user: _user }: { user?: {
   wireNav();
   wireRecipeSidebar();
   wireRailToggle();
+  void wireImportPlan(container);
   openMealFromQuery();
 
   // `?.`: bei `read` steht kein FAB im Markup. Der Riegel selbst sitzt in

@@ -260,9 +260,13 @@ export class MealieAdapter {
     };
   }
 
-  // The household's meal plan of a date range, both ends included (#1411). An
-  // entry has a recipe, or a title and text of its own; `entryType` stays
-  // Mealie's word (breakfast, lunch, dinner, side, snack, drink, dessert).
+  /**
+   * The household's meal plan of a date range, both ends included (#1411). An
+   * entry has a recipe, or a title and text of its own; `entryType` stays
+   * Mealie's word (breakfast, lunch, dinner, side, snack, drink, dessert).
+   * @param {string} from
+   * @param {string} to
+   */
   async listMealPlan(from, to) {
     const entries = [];
     let page = 1;

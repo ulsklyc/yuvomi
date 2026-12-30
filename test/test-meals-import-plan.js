@@ -69,7 +69,7 @@ function connect({ plan = [], planError, listError, recipes = [ramen], provider 
     },
   }));
 }
-const stored = () => db.prepare('SELECT date, meal_type, title, recipe_id FROM meals ORDER BY date, id').all().map((r) => ({ ...r }));
+const stored = () => db.prepare('SELECT date, meal_type, title, recipe_id FROM meals ORDER BY date, id').all().map((/** @type {any} */ r) => ({ ...r }));
 const withStatus = (/** @type {number} */ status) => Object.assign(new Error('refused'), { status });
 
 test('a recipe new in Mealie arrives linked, with its ingredients: the mirror is refreshed first', async () => {
@@ -92,7 +92,7 @@ test('entries without a recipe take their title, else the first line of the text
     entry({ date: '2026-12-30', title: '  ' }),
   ] });
   const r = await importPlan();
-  assert.deepEqual(stored().map((m) => [m.date, m.title, m.recipe_id]), [['2026-12-28', 'Eating out', null], ['2026-12-29', 'Leftovers', null]]);
+  assert.deepEqual(stored().map((/** @type {any} */ m) => [m.date, m.title, m.recipe_id]), [['2026-12-28', 'Eating out', null], ['2026-12-29', 'Leftovers', null]]);
   assert.equal(r.body.skipped.empty, 1);
   assert.equal(r.body.unlinked, 0, 'an entry that never had a recipe is not a missing link');
 });
@@ -105,7 +105,7 @@ test('a slot with a meal stays, and a second import adds nothing', async () => {
   const second = await importPlan();
   assert.equal(second.status, 201);
   assert.deepEqual([second.body.data.length, second.body.skipped.occupied], [0, 2]);
-  assert.deepEqual(stored().map((m) => m.title), ['Ours', 'Soup']);
+  assert.deepEqual(stored().map((/** @type {any} */ m) => m.title), ['Ours', 'Soup']);
 });
 
 test('two imports at once do not double the week', async () => {
@@ -117,14 +117,14 @@ test('two imports at once do not double the week', async () => {
 test('two Mealie entries for one empty slot both arrive', async () => {
   connect({ plan: [entry({ title: 'Soup' }), entry({ title: 'Bread' })] });
   await importPlan();
-  assert.deepEqual(stored().map((m) => m.title), ['Soup', 'Bread']);
+  assert.deepEqual(stored().map((/** @type {any} */ m) => m.title), ['Soup', 'Bread']);
 });
 
 test('types Yuvomi does not have, and days outside the range, are not guessed', async () => {
   connect({ plan: [entry({ entryType: 'side', title: 'Rice' }), entry({ entryType: 'dessert', title: 'Cake' }), entry({ date: '2027-02-01', title: 'Later' }), entry({ entryType: 'lunch', title: 'Wrap' })] });
   const r = await importPlan();
   assert.equal(r.body.skipped.unsupported, 2);
-  assert.deepEqual(stored().map((m) => [m.meal_type, m.title]), [['lunch', 'Wrap']]);
+  assert.deepEqual(stored().map((/** @type {any} */ m) => [m.meal_type, m.title]), [['lunch', 'Wrap']]);
 });
 
 test('a failed refresh does not stop the import; the missing link is counted', async () => {
@@ -132,7 +132,7 @@ test('a failed refresh does not stop the import; the missing link is counted', a
   const r = await importPlan();
   assert.equal(r.status, 201);
   assert.deepEqual([r.body.refreshed, r.body.unlinked], [false, 1]);
-  assert.deepEqual(stored().map((m) => [m.title, m.recipe_id]), [['Miso ramen', null]]);
+  assert.deepEqual(stored().map((/** @type {any} */ m) => [m.title, m.recipe_id]), [['Miso ramen', null]]);
 });
 
 test('a plan Mealie refuses is 502 with the case, and nothing is written', async () => {

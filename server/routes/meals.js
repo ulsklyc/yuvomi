@@ -670,7 +670,7 @@ async function refreshMirrors(accounts) {
       const result = await syncOne(account.id);
       if (result === SKIPPED_FOR_RESTORE || result.failed) fresh = false;
     } catch (err) {
-      log.warn(`Recipe refresh before the plan import failed for account ${account.id}:`, err?.message);
+      log.warn(`Recipe refresh before the plan import failed for account ${account.id}:`, err instanceof Error ? err.message : err);
       fresh = false;
     }
   }
@@ -683,12 +683,12 @@ async function refreshMirrors(accounts) {
  * Reads the Mealie plan of the range and fills the slots that are empty (#1411).
  * Response: 201 { data: Meal[], skipped: { occupied, unsupported, empty }, unlinked, refreshed }
  */
-router.post('/import-plan', validateRequest(), async (req, res) => {
+router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /** @type {any} */ res) => {
   const vFrom = date(req.body.from, 'from', true);
   const vTo = date(req.body.to, 'to', true);
   const errors = collectErrors([vFrom, vTo]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-  const range = { from: vFrom.value, to: vTo.value };
+  const range = { from: String(vFrom.value), to: String(vTo.value) };
   if (range.to < range.from || range.to > addDays(range.from, MAX_IMPORT_DAYS - 1)) {
     return res.status(400).json({ error: `The range must be 1 to ${MAX_IMPORT_DAYS} days.`, code: 400 });
   }
@@ -702,13 +702,14 @@ router.post('/import-plan', validateRequest(), async (req, res) => {
   // As a job: a restore waits for it instead of being written into. Every plan is
   // read before the first meal is written, so a refusal leaves nothing behind.
   const outcome = await runDbJob(async (database) => {
+    /** @type {{ account: { id: number }, entries: import('../services/meal-plan-import.ts').PlanEntry[] }[]} */
     const plans = [];
     try {
       for (const account of accounts) {
         plans.push({ account, entries: await getAdapter(account).listMealPlan(range.from, range.to) });
       }
     } catch (err) {
-      log.warn('Reading the meal plan from Mealie failed:', err?.message);
+      log.warn('Reading the meal plan from Mealie failed:', err instanceof Error ? err.message : err);
       return { failure: classifyProviderFailure(err) ?? {} };
     }
     return withTx(database, () => {
@@ -725,7 +726,7 @@ router.post('/import-plan', validateRequest(), async (req, res) => {
       const isOccupied = slotOccupancyChecker();
       const free = planned.filter((assignment) => !isOccupied(assignment.date, assignment.meal_type));
       skipped.occupied = planned.length - free.length;
-      const data = free.map((assignment) => createMealRecord(assignment, actorId));
+      const data = free.map((/** @type {any} */ assignment) => createMealRecord(assignment, actorId));
       return { data, skipped, unlinked: free.filter((assignment) => assignment.unlinked).length, refreshed };
     });
   });
