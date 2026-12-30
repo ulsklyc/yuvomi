@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Verantwoordelijkfilter wissen",
         "groupByDay": "Per dag",
         "groupByResponsible": "Op verantwoordelijke",
+        "accountViewGroupByType": "Groeperen op type",
         "responsibleNobody": "Niemand",
         "handoverToSplit": "Naar gedeelde uitgaven",
         "loanRemainingInstallmentsForecast": "{{forecast}} (volgens plan: {{plan}})",

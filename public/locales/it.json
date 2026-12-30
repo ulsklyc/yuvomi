@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Rimuovi il filtro responsabile",
         "groupByDay": "Per giorno",
         "groupByResponsible": "Per responsabile",
+        "accountViewGroupByType": "Raggruppa per tipo",
         "responsibleNobody": "Nessuno",
         "handoverToSplit": "Passa alle spese condivise",
         "loanRemainingInstallmentsForecast": "{{forecast}} (piano: {{plan}})",

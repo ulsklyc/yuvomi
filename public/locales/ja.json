@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "担当フィルターを解除",
         "groupByDay": "日ごと",
         "groupByResponsible": "担当ごと",
+        "accountViewGroupByType": "タイプでグループ化",
         "responsibleNobody": "担当なし",
         "handoverToSplit": "共有支出に移す",
         "loanRemainingInstallmentsForecast": "{{forecast}}（計画: {{plan}}）",
