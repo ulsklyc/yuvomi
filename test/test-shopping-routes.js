@@ -100,29 +100,85 @@ test('GET /suggestions: trägt Kategorie + Menge der zuletzt verwendeten Zeile m
   assert.deepEqual(r.body.data, [{ name: 'Käse', category: secondCat.name, quantity: '1 Stück' }]);
 });
 
-test('GET /suggestions: created_at schlägt id - jünger gewinnt auch mit KLEINERER id (#1165)', async () => {
-  const cats = await call('GET', '/categories');
-  const [firstCat, secondCat] = cats.body.data;
+test('GET /suggestions: the last use orders the names, not the order of adding (#2806)', async () => {
   const list = await newList('Sugg3');
-  // Zwei Zeilen desselben Namens; danach bekommt die ZUERST angelegte (kleinere
-  // id) per UPDATE den späteren Zeitstempel. Wer created_at ignoriert und nur
-  // nach id sortiert, greift die falsche Zeile - Review #1165: die Tests davor
-  // fügten in derselben Sekunde ein und übten so nur den id-Tiebreak.
-  const older = await call('POST', `/${list}/items`, { name: 'Quark', category: firstCat.name, quantity: '500 g' });
-  await call('POST', `/${list}/items`, { name: 'Quark', category: secondCat.name, quantity: '250 g' });
-  db.prepare(`UPDATE shopping_items
-              SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+1 hour') WHERE id = ?`)
-    .run(older.body.data.id);
-  // Und ein zweiter Name mit GRÖSSERER id, aber älterem Zeitstempel: auch die
-  // Namens-Reihenfolge muss an created_at hängen, nicht an der höchsten id.
-  await call('POST', `/${list}/items`, { name: 'Quitten', category: secondCat.name, quantity: '1 kg' });
+  await call('POST', `/${list}/items`, { name: 'Quark', quantity: '500 g' });
+  await call('POST', `/${list}/items`, { name: 'Quitten', quantity: '1 kg' });
+  db.prepare("UPDATE shopping_known_names SET last_used_at = '2099-01-01T00:00:00Z' WHERE name_key = 'quark'").run();
 
   const r = await call('GET', '/suggestions?q=Qu');
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.body.data, [
-    { name: 'Quark', category: firstCat.name, quantity: '500 g' },
-    { name: 'Quitten', category: secondCat.name, quantity: '1 kg' },
-  ]);
+  assert.deepEqual(r.body.data.map((/** @type {{ name: string }} */ s) => s.name), ['Quark', 'Quitten']);
+});
+
+test('GET /suggestions: a name survives clearing, deleting the item and deleting the list (#2806)', async () => {
+  const category = (await call('GET', '/categories')).body.data[1].name;
+  const list = await newList('Sugg forget');
+  const add = async (/** @type {string} */ name) => (await call('POST', `/${list}/items`, { name, category, quantity: '2' })).body.data;
+  const expectSuggested = async (/** @type {string} */ name) => {
+    const r = await call('GET', `/suggestions?q=${name.slice(0, 4)}`);
+    assert.deepEqual(r.body.data, [{ name, category, quantity: '2' }]);
+  };
+
+  const cleared = await add('Geraeumt');
+  await call('PATCH', `/items/${cleared.id}`, { is_checked: 1 });
+  assert.equal((await call('DELETE', `/${list}/items/checked`)).status, 200);
+  await expectSuggested('Geraeumt');
+
+  const removed = await add('Entfernt');
+  assert.equal((await call('DELETE', `/items/${removed.id}`)).status, 200);
+  await expectSuggested('Entfernt');
+
+  await add('Mitliste');
+  assert.equal((await call('DELETE', `/${list}`)).status, 200);
+  await expectSuggested('Mitliste');
+});
+
+test('GET /suggestions: the start is compared by the normalised key, umlauts included (#2806)', async () => {
+  const list = await newList('Sugg umlaut');
+  await call('POST', `/${list}/items`, { name: 'Äpfel' });
+  await call('POST', `/${list}/items`, { name: 'äpfel' });
+  for (const q of ['äp', 'ÄPF']) {
+    const r = await call('GET', `/suggestions?q=${encodeURIComponent(q)}`);
+    assert.deepEqual(r.body.data.map((/** @type {{ name: string }} */ s) => s.name), ['äpfel'], q);
+  }
+  // The known-names tests below start from an unknown "äpfel".
+  db.prepare("DELETE FROM shopping_known_names WHERE name_key = 'äpfel'").run();
+});
+
+test('GET /suggestions: the search ignores accents, the names stay apart (#2806)', async () => {
+  const list = await newList('Sugg accents');
+  for (const name of ['Arroz', 'Água', 'Agua', 'Äpfel']) await call('POST', `/${list}/items`, { name });
+  const suggested = async (/** @type {string} */ q) => (await call('GET', `/suggestions?q=${encodeURIComponent(q)}`)).body.data.map((/** @type {{ name: string }} */ s) => s.name);
+
+  // Added within the same second or later: the last added comes first.
+  for (const q of ['a', 'á', 'A']) assert.deepEqual((await suggested(q)).slice(0, 4), ['Äpfel', 'Agua', 'Água', 'Arroz'], q);
+  for (const q of ['ag', 'ÁG']) assert.deepEqual(await suggested(q), ['Agua', 'Água'], q);
+  for (const q of ['äp', 'ap']) assert.deepEqual(await suggested(q), ['Äpfel'], q);
+  assert.deepEqual(await suggested('\u0301'), [], 'a lone accent is no search');
+
+  // At most 8 matches, also past newer names that do not match.
+  for (let i = 0; i < 10; i += 1) await call('POST', `/${list}/items`, { name: `Ólimit ${i}` });
+  await call('POST', `/${list}/items`, { name: 'Zuletzt' });
+  assert.deepEqual(await suggested('olimit'), [9, 8, 7, 6, 5, 4, 3, 2].map((i) => `Ólimit ${i}`));
+
+  // The known-names tests below start from an unknown "äpfel".
+  db.prepare("DELETE FROM shopping_known_names WHERE name_key IN ('arroz', 'água', 'agua', 'äpfel', 'zuletzt') OR name_key LIKE 'ólimit %'").run();
+});
+
+test('GET /suggestions: % and _ are plain text (#2806)', async () => {
+  const list = await newList('Sugg wildcard');
+  await call('POST', `/${list}/items`, { name: '%Rabatt' });
+  await call('POST', `/${list}/items`, { name: '_Rest' });
+  for (const [q, names] of /** @type {Array<[string, string[]]>} */ ([['%', ['%Rabatt']], ['_', ['_Rest']], ['%a', []]])) {
+    const r = await call('GET', `/suggestions?q=${encodeURIComponent(q)}`);
+    assert.deepEqual(r.body.data.map((/** @type {{ name: string }} */ s) => s.name), names, q);
+  }
+});
+
+test('GET /suggestions: a name without category or amount answers null (#2806)', async () => {
+  db.prepare("INSERT INTO shopping_known_names (name_key, name, use_count, last_used_at) VALUES ('ohnegang', 'Ohnegang', 1, '2030-01-01T00:00:00Z')").run();
+  const r = await call('GET', '/suggestions?q=Ohneg');
+  assert.deepEqual(r.body.data, [{ name: 'Ohnegang', category: null, quantity: null }]);
 });
 
 // --------------------------------------------------------------------------

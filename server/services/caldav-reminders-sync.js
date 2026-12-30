@@ -15,6 +15,7 @@ const log = createLogger('CalDAV-Reminders');
 import { withTx } from '../db/tx.ts';
 import { parseVTODO } from './ics-parser.js';
 import { markSeen, pruneRemoved } from './caldav-reminders-prune.js';
+import { rememberAddedName } from './shopping-known-names.ts';
 import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn } from '../utils/caldav-client.js';
 import { householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { setItemTags, setTags } from '../utils/task-tags.js';
@@ -685,12 +686,16 @@ function upsertShoppingItem(conn, sel, todo, accountId, objectUrl = null) {
   } else {
     // category bleibt beim Spalten-Default - die Kategorie ist hier der Gang im
     // Laden, eine verwaltete Liste. CATEGORIES landet in den Tags.
-    const row = conn.prepare(`
-      INSERT INTO shopping_items
-        (list_id, name, is_checked, external_uid, external_source, external_account_id, external_object_url)
-      VALUES (?, ?, ?, ?, 'caldav', ?, ?)
-    `).run(listId, todo.summary, isChecked, todo.uid, accountId, objectUrl);
-    itemId = row.lastInsertRowid;
+    itemId = withTx(conn, () => {
+      const row = conn.prepare(`
+        INSERT INTO shopping_items
+          (list_id, name, is_checked, external_uid, external_source, external_account_id, external_object_url)
+        VALUES (?, ?, ?, ?, 'caldav', ?, ?)
+        RETURNING id, category
+      `).get(listId, todo.summary, isChecked, todo.uid, accountId, objectUrl);
+      rememberAddedName(conn, { name: todo.summary, storedCategory: row.category });
+      return row.id;
+    });
   }
 
   // CATEGORIES → Tags (#586). Anders als bei Aufgaben ist das eine Einbahn-

@@ -40,6 +40,7 @@
 
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { aggregateMealIngredients } from './shopping-import.js';
+import { rememberAddedName } from './shopping-known-names.ts';
 import { MAX_QUANTITY_PART, MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
 import { MAX_SHORT } from '../api/formats.ts';
 
@@ -252,8 +253,16 @@ export function handOverToShoppingList(database, listId, rows, { addAmounts = fa
     const item = present.get(shoppingNameKey(row.name));
     const after = item && addAmounts ? addedQuantity(item.quantity, row.quantity) : null;
     if (!item) {
-      const info = insert.run(listId, row.name, row.quantity, row.category || 'Sonstiges', row.added_from_meal ?? null);
+      const category = row.category || 'Sonstiges';
+      const info = insert.run(listId, row.name, row.quantity, category, row.added_from_meal ?? null);
       addedIds.push(Number(info.lastInsertRowid));
+      // 'Sonstiges' is what a source without a category carries, and the amount
+      // is the dish's, not the household's: neither overwrites the remembered one.
+      rememberAddedName(database, {
+        name: row.name,
+        category: category === 'Sonstiges' ? undefined : category,
+        storedCategory: category,
+      });
     } else if (after) {
       raise.run(after, item.id);
       updatedItems.push({ id: Number(item.id), before: item.quantity ?? null, after });

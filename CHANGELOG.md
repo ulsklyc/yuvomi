@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Shopping keeps suggesting a name after its item is gone** (#2806). Removing checked items,
+  deleting an item or deleting a whole list no longer makes the add field forget what you buy:
+  typing the first letters still offers the name, with its last category and amount. Upper and
+  lower case no longer matter for umlauts and other non-English letters either, and neither do
+  accents: typing "a" also finds "Água", while "Água" and "Agua" stay two names. The names on your
+  lists at the time of the update are carried over; names removed before it are not. Correcting a
+  name that was used only once also drops the old spelling from the suggestions.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

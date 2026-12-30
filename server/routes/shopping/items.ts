@@ -21,6 +21,7 @@ import {
   moveShoppingMirror,
 } from '../../services/caldav-todo-outbound.js';
 import { shoppingNameKey } from '../../services/kitchen-handover.js';
+import { forgetReplacedName, rememberAddedName, rememberEditedName } from '../../services/shopping-known-names.ts';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
@@ -298,6 +299,24 @@ export function registerItemRoutes(router: any) {
         WHERE id = ?
       `).run(is_checked ? 1 : 0, name.trim(), quantity ?? null, category, vNotes.value, vUrl.value,
           priceCents ?? null, storeId ?? null, plannedStoreId ?? null, targetListId, itemId);
+
+        // Remembered names (#2806). A renamed item carries all its values to the
+        // new name, any other edit only what it changed.
+        const renamed = shoppingNameKey(name) !== shoppingNameKey(item.name);
+        const amount = quantity || null;
+        const known = {
+          name,
+          storedCategory: category,
+          ...((renamed || category !== item.category) && { category }),
+          ...((renamed || amount !== (item.quantity || null)) && { quantity: amount }),
+        };
+        forgetReplacedName(db.get(), item.name, name);
+        // Only the quick-add says `readded`: unticking on the list is no use.
+        if (req.body.readded === true && item.is_checked && !is_checked) {
+          rememberAddedName(db.get(), known);
+        } else if (name.trim() !== item.name.trim() || 'category' in known || 'quantity' in known) {
+          rememberEditedName(db.get(), known);
+        }
 
         // Kategoriewechsel heißt Positionswechsel: die Handsortierung zählt je
         // Kategorie (#678), der alte Rang gilt in der neuen Nachbarschaft nicht.
@@ -606,10 +625,20 @@ export function registerListItemRoutes(router: any) {
       plannedStoreId = parsed.value;
     }
 
-    const { result, list_change } = withListChange(listId, () => db.get().prepare(`
-    INSERT INTO shopping_items (list_id, name, quantity, category, notes, url, planned_store_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value, plannedStoreId));
+    const { result, list_change } = withListChange(listId, () => withTx(db.get(), () => {
+      const info = db.get().prepare(`
+      INSERT INTO shopping_items (list_id, name, quantity, category, notes, url, planned_store_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value, plannedStoreId);
+      // A fallback category or an amount not sent leaves the remembered one.
+      rememberAddedName(db.get(), {
+        name: vName.value!,
+        category: req.body.category ? vCat.value : undefined,
+        storedCategory: vCat.value || defaultCat,
+        quantity: req.body.quantity === undefined ? undefined : vQty.value,
+      });
+      return info;
+    }));
 
     const item = db.get()
       .prepare(`SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE id = ?`)

@@ -85,8 +85,9 @@ export async function reviveTickedItem(container: HTMLElement, item: ShoppingIte
   // Haken fiel, das Schreiben der Menge scheiterte, und das Formular meldete
   // trotzdem "ist wieder auf der Liste" und leerte sich - die getippte Menge
   // war weg und die Fehlermeldung von der Erfolgsmeldung ueberschrieben.
+  // `readded` tells the server this untick is a use of the name (#2806).
   const antwort = await shopHooks.toggleShoppingItem!(id, 1, container, {
-    settleNow: true, extra: hatAenderung ? changes : null,
+    settleNow: true, extra: { ...changes, readded: true },
   });
 
   const current = state.items.find((i) => i.id === id);

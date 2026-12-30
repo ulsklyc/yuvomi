@@ -222,6 +222,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   shopping_categories: 'shopping',
   shopping_item_tags: 'shopping',
   shopping_items: 'shopping',
+  shopping_known_names: 'shopping',
   shopping_list_changes: 'shopping',
   shopping_lists: 'shopping',
   shopping_move_notices: 'shopping',

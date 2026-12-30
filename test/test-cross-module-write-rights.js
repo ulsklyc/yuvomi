@@ -348,11 +348,24 @@ async function ohneEinkaufsliste(fn) {
   }
 }
 
+test('a supply request remembers the name, not its category or amount (#2806)', async () => {
+  asMember({ housekeeping: 'write', shopping: 'write' });
+  db.prepare(`INSERT INTO shopping_known_names (name_key, name, category, quantity, use_count, last_used_at)
+              VALUES ('seife', 'Seife', 'Drogerie', '1', 1, '2000-01-01T00:00:00Z')`).run();
+  const res = await call('POST', '/housekeeping/supply-requests', { name: 'Seife', quantity: '4' });
+  assert.equal(res.status, 201);
+  const row = db.prepare("SELECT category, quantity, use_count FROM shopping_known_names WHERE name_key = 'seife'").get();
+  assert.deepEqual({ ...row }, { category: 'Drogerie', quantity: '1', use_count: 2 });
+});
+
 test('Vorbedingung: mit Einkaufsrecht legt eine Materialanfrage Artikel und notfalls die Liste an', async () => {
   asMember({ housekeeping: 'write', shopping: 'write' });
   const vorher = itemCount();
   const res = await call('POST', '/housekeeping/supply-requests', { name: 'Spuelmittel', quantity: '2' });
   assert.equal(res.status, 201);
+  // A new name is remembered with the category its item was filed under (#2806).
+  assert.equal(db.prepare("SELECT category FROM shopping_known_names WHERE name_key = 'spuelmittel'").get().category,
+    db.prepare("SELECT category FROM shopping_items WHERE name = 'Spuelmittel'").get().category);
   assert.equal(itemCount(), vorher + 1, 'der Artikel steht auf der vorhandenen Liste');
 
   // OHNE DIESEN FALL SAGT DIE LISTENZAEHLUNG UNTEN NICHTS: er zeigt, dass die

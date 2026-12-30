@@ -429,7 +429,7 @@ test('Absenden nach der Wahl: die abgehakte Zeile kommt zurueck, es entsteht KEI
   const liste = await aufrufe(() => f.absenden(), { 'PATCH /shopping/items/2': { data: null } });
 
   assert.deepEqual(wege(liste), ['PATCH /shopping/items/2']);
-  assert.deepEqual(liste[0].body, { is_checked: 0 });
+  assert.deepEqual(liste[0].body, { is_checked: 0, readded: true });
   assert.equal(shopping.state.items.length, 1, 'eine Zeile dieses Namens, nicht zwei');
   assert.equal(shopping.checkedOf(shopping.state.items[0]), 0);
   assert.equal(shopping.state.lists[0].item_checked, 0, 'der Zaehler im Reiter folgt');
@@ -446,7 +446,7 @@ test('Ein von Hand getippter Name wird ebenso abgeglichen - ohne Gross-/Kleinsch
 
   const liste = await aufrufe(() => f.absenden(), { 'PATCH /shopping/items/2': { data: null } });
   assert.deepEqual(wege(liste), ['PATCH /shopping/items/2'], 'kein POST: es bleibt bei einer Zeile');
-  assert.deepEqual(liste[0].body, { is_checked: 0 }, 'leere Felder lassen die Werte der Zeile stehen');
+  assert.deepEqual(liste[0].body, { is_checked: 0, readded: true }, 'leere Felder lassen die Werte der Zeile stehen');
   assert.equal(shopping.state.items[0].quantity, '1 kg');
 });
 
@@ -472,7 +472,7 @@ test('Getippte Menge ueberschreibt, eine NICHT gewaehlte Kategorie schreibt nich
   const liste = await aufrufe(() => f.absenden(), {
     'PATCH /shopping/items/2': { data: item(2, 'Karotten', 'Milch', { is_checked: 0, quantity: '2 kg' }) },
   });
-  assert.deepEqual(liste.map((a) => a.body), [{ quantity: '2 kg', is_checked: 0 }],
+  assert.deepEqual(liste.map((a) => a.body), [{ quantity: '2 kg', is_checked: 0, readded: true }],
     'EINE Anfrage traegt Haken und Menge; die Kategorie "Sonstiges" hat niemand gewaehlt - die Zeile bleibt unter Milch');
   assert.equal(shopping.state.items[0].category, 'Milch');
   assert.equal(shopping.state.items[0].quantity, '2 kg');
@@ -487,7 +487,7 @@ test('Eine Zeile mit einer Kategorie, die es in der Auswahl nicht gibt, wird nic
   assert.equal(f.catSelect.value, 'Sonstiges');
 
   const liste = await aufrufe(() => f.absenden(), { 'PATCH /shopping/items/2': { data: null } });
-  assert.deepEqual(liste.map((a) => a.body), [{ is_checked: 0 }]);
+  assert.deepEqual(liste.map((a) => a.body), [{ is_checked: 0, readded: true }]);
   assert.equal(shopping.state.items[0].category, 'Altbestand');
 });
 
@@ -513,7 +513,7 @@ test('Eine von Hand GEWAEHLTE Kategorie wird geschrieben, und die Liste baut neu
     // des Schreibvorgangs, nicht das Feld in seiner Antwort.
     'PATCH /shopping/items/2': { data: item(2, 'Karotten', 'Milch', { is_checked: 1 }) },
   });
-  assert.deepEqual(liste.map((a) => a.body), [{ category: 'Milch', is_checked: 0 }]);
+  assert.deepEqual(liste.map((a) => a.body), [{ category: 'Milch', is_checked: 0, readded: true }]);
   assert.equal(shopping.state.items[0].category, 'Milch');
   assert.equal(shopping.state.items[0].is_checked, 0, 'die Felder der Antwort drehen den bestaetigten Haken nicht zurueck');
   assert.equal(neubau, 1, 'ein Kategoriewechsel gruppiert neu (updateItemsList), genau einmal');
@@ -530,7 +530,7 @@ test('Die Wahl der Kategorie gilt fuer EIN Absenden: danach ist das Feld wieder 
   f.name.value = 'Lauch';
   f.catSelect.value = 'Milch'; // steht noch da, gewaehlt hat es fuer den Lauch niemand
   const liste = await aufrufe(() => f.absenden(), { 'PATCH /shopping/items/3': { data: null } });
-  assert.deepEqual(liste.map((a) => a.body), [{ is_checked: 0 }]);
+  assert.deepEqual(liste.map((a) => a.body), [{ is_checked: 0, readded: true }]);
 });
 
 test('Ein Name, der nicht auf der Liste steht, wird wie bisher angelegt', async () => {
