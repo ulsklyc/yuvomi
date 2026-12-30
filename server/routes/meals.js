@@ -731,7 +731,7 @@ router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /*
     });
   });
 
-  if (outcome === SKIPPED_FOR_RESTORE) return res.status(503).json({ error: 'A restore is running.', code: 503, reason: outcome.skipped });
+  if (outcome === SKIPPED_FOR_RESTORE) return res.status(503).json({ error: 'A restore is running.', code: 503, reason: 'restore_in_progress' });
   if ('failure' in outcome) {
     return res.status(502).json({ error: 'Mealie refused the request or could not be reached.', code: 502, ...outcome.failure });
   }
