@@ -401,34 +401,43 @@
                     <div class="popover-menu__label" id="budget-ledger-account-label">
                       Konto
                     </div>
-                    <button aria-checked="false" class="popover-menu__item" data-ledger-account role="menuitemradio" type="button">
+                    <button aria-checked="false" class="popover-menu__item" id="budget-ledger-group-account-type" role="menuitemcheckbox" type="button">
                       <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
                       </i>
                       <span>
-                        Alle Konten
+                        Nach Typ gruppieren
                       </span>
                     </button>
-                    <button aria-checked="true" class="popover-menu__item" data-ledger-account="1" role="menuitemradio" type="button">
-                      <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
-                      </i>
-                      <span>
-                        golden.account.giro
-                      </span>
-                    </button>
-                    <button aria-checked="false" class="popover-menu__item" data-ledger-account="2" role="menuitemradio" type="button">
-                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
-                      </i>
-                      <span>
-                        golden.account.card
-                      </span>
-                    </button>
-                    <button aria-checked="false" class="popover-menu__item" data-ledger-account="3" role="menuitemradio" type="button">
-                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
-                      </i>
-                      <span>
-                        golden.account.depot
-                      </span>
-                    </button>
+                    <div class="budget-ledger-accounts">
+                      <button aria-checked="false" class="popover-menu__item" data-ledger-account role="menuitemradio" type="button">
+                        <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                        </i>
+                        <span>
+                          Alle Konten
+                        </span>
+                      </button>
+                      <button aria-checked="true" class="popover-menu__item" data-ledger-account="1" role="menuitemradio" type="button">
+                        <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                        </i>
+                        <span>
+                          golden.account.giro
+                        </span>
+                      </button>
+                      <button aria-checked="false" class="popover-menu__item" data-ledger-account="2" role="menuitemradio" type="button">
+                        <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                        </i>
+                        <span>
+                          golden.account.card
+                        </span>
+                      </button>
+                      <button aria-checked="false" class="popover-menu__item" data-ledger-account="3" role="menuitemradio" type="button">
+                        <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                        </i>
+                        <span>
+                          golden.account.depot
+                        </span>
+                      </button>
+                    </div>
                   </div>
                   <div class="popover-menu__separator" role="separator">
                   </div>

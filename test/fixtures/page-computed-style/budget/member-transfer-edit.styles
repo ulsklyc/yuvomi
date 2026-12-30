@@ -1900,6 +1900,7 @@ main#component-root
                   box-sizing: border-box
                   z-index: 50
                   min-width: 200px
+                  max-height: 884px
                   padding-top: 4px
                   padding-right: 4px
                   padding-bottom: 4px
