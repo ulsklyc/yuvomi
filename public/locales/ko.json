@@ -2130,6 +2130,7 @@
         "clearResponsibleFilter": "담당 필터 해제",
         "groupByDay": "날짜별",
         "groupByResponsible": "담당별",
+        "accountViewGroupByType": "유형별 그룹화",
         "responsibleNobody": "담당 없음",
         "handoverToSplit": "공동 지출로 옮기기",
         "loanRemainingInstallmentsForecast": "{{forecast}} (계획: {{plan}})",

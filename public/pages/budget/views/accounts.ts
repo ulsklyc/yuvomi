@@ -12,7 +12,8 @@ import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
-import { ACCOUNT_TYPE_ICONS, accountCurrency, accountAccent, accountTypeLabel } from '../accounts.ts';
+import { ACCOUNT_TYPE_ICONS, accountCurrency, accountAccent, accountTypeLabel, groupAccountsByType } from '../accounts.ts';
+import { GROUP_ACCOUNT_TYPE_KEY } from '../constants.ts';
 import { amountByRole, formatAmount } from '../format.ts';
 import { openAccountModal, openAccountReadView } from '../dialogs/account.ts';
 import type { BudgetAccount } from '../types.ts';
@@ -59,6 +60,12 @@ export function renderAccountsPage(): Markup {
     ? t('budget.netWorthPerCurrencyNote')
     : (approx && state.netWorthInfo.ratesAt ? t('budget.netWorthApproxNote', { date: dateText(state.netWorthInfo.ratesAt, { year: true }) }) : '');
 
+  const groupToggle = all.length ? html`
+      <button class="budget-accounts__toggle" id="budget-group-account-type" type="button" aria-pressed="${state.groupAccountsByType}">
+        <i data-lucide="layers" class="icon-sm" aria-hidden="true"></i>
+        ${t('budget.accountViewGroupByType')}
+      </button>` : nothing;
+
   const archiveToggle = hasArchived ? html`
       <button class="budget-accounts__toggle" id="budget-toggle-archived" type="button" aria-pressed="${state.accountsShowArchived}">
         <i data-lucide="${state.accountsShowArchived ? 'eye-off' : 'archive'}" class="icon-sm" aria-hidden="true"></i>
@@ -74,13 +81,14 @@ export function renderAccountsPage(): Markup {
   // Angelegt wird ueber den Kopfknopf (TAB_CAPS.accounts.add) - ein zweiter,
   // dauerhafter „Konto hinzufuegen"-Knopf hier war ein zweiter Weg fuer dieselbe
   // Handlung. Nur der Leerzustand traegt ihn noch, als Aufforderung (CTA).
-  // Ohne Archiv-Umschalter bleibt keine sichtbare Aktion - die Kopfleiste
-  // faellt dann weg, sonst stuende ihr Abstand als 16px-Luecke ueber der Kennzahl.
+  // Ohne Umschalter bleibt keine sichtbare Aktion - die Kopfleiste faellt dann
+  // weg, sonst stuende ihr Abstand als 16px-Luecke ueber der Kennzahl. Der
+  // Gruppierungs-Umschalter steht bei vorhandenen Konten immer im Kopf.
   const title = html`<h2 class="panel-head__title sr-only">${t('budget.accountsTab')}</h2>`;
   const header = html`
-    ${archiveToggle !== nothing ? html`<div class="panel-head">
+    ${(groupToggle !== nothing || archiveToggle !== nothing) ? html`<div class="panel-head">
       ${title}
-      <div class="panel-head__actions">${archiveToggle}</div>
+      <div class="panel-head__actions">${groupToggle}${archiveToggle}</div>
     </div>` : title}
     `;
   // DAS NETTOVERMOEGEN IST EINE KARTE OBEN, IN JEDER BREITE (R24, E2; Critique
@@ -167,18 +175,34 @@ export function renderAccountsPage(): Markup {
       </div>`;
   });
 
+  // Grouped by type (#3320) the same cards stand under their type heading;
+  // ungrouped they stay one list in server order, as before.
+  const cardById = new Map(visible.map((account, index) => [account.id, cards[index]]));
+  const sections = state.groupAccountsByType
+    ? groupAccountsByType(visible).map((group) => html`
+        <section class="budget-accounts__group">
+          <h3 class="u-section-title u-compact budget-accounts__group-title">${accountTypeLabel(group.type)}</h3>
+          <div class="budget-accounts__list">${group.accounts.map((account) => cardById.get(account.id))}</div>
+        </section>`)
+    : html`<div class="budget-accounts__list">${cards}</div>`;
+
   return html`
     <div class="budget-tab-panel page-scrollport budget-tab-panel--accounts" data-scroll-port="budget">
       ${header}
       <div class="budget-accounts">
         ${foreign(glance)}
-        <div class="budget-accounts__list">${cards}</div>
+        ${sections}
       </div>
     </div>`;
 }
 
 export function wireAccountsPage() {
   budgetMod._container!.querySelector('#budget-add-account-empty')?.addEventListener('click', () => openAccountModal());
+  budgetMod._container!.querySelector('#budget-group-account-type')?.addEventListener('click', () => {
+    state.groupAccountsByType = !state.groupAccountsByType;
+    try { localStorage.setItem(GROUP_ACCOUNT_TYPE_KEY, state.groupAccountsByType ? '1' : '0'); } catch { /* Private-Mode: nur diese Sitzung */ }
+    budgetHooks.renderBody!();
+  });
   budgetMod._container!.querySelector('#budget-toggle-archived')?.addEventListener('click', () => {
     state.accountsShowArchived = !state.accountsShowArchived;
     budgetHooks.renderBody!();

@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Tøm ansvarlig-filter",
         "groupByDay": "Etter dag",
         "groupByResponsible": "Etter ansvarlig",
+        "accountViewGroupByType": "Grupper etter type",
         "responsibleNobody": "Ingen ansvarlig",
         "handoverToSplit": "Flytt til Split Expenses",
         "loanRemainingInstallmentsForecast": "{{forecast}} (plan: {{plan}})",

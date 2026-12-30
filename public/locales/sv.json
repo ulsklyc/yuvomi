@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Rensa ansvarsfiltret",
         "groupByDay": "Per dag",
         "groupByResponsible": "Efter ansvarig",
+        "accountViewGroupByType": "Gruppera efter typ",
         "responsibleNobody": "Ingen",
         "handoverToSplit": "Flytta till delade utgifter",
         "loanRemainingInstallmentsForecast": "{{forecast}} (enligt plan: {{plan}})",

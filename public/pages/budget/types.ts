@@ -125,6 +125,7 @@ export interface BudgetPageState {
   accountFilterId: number | null;
   accountFilterFrom: string | null;
   accountsShowArchived: boolean;
+  groupAccountsByType: boolean;
   categoryFilter: string | null;
   subcategoryFilter: { category: string; key: string } | null;
   activeTab: string;

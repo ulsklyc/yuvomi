@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Sorumlu filtresini kaldır",
         "groupByDay": "Güne göre",
         "groupByResponsible": "Sorumluya göre",
+        "accountViewGroupByType": "Türe göre grupla",
         "responsibleNobody": "Kimse",
         "handoverToSplit": "Paylaşılan giderlere aktar",
         "loanRemainingInstallmentsForecast": "{{forecast}} (plana göre: {{plan}})",

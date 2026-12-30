@@ -5,7 +5,7 @@
 import { t } from '/i18n.js';
 import { formatSignedAmount } from '/utils/money.ts';
 import { state } from './state.ts';
-import type { BudgetEntry } from './types.ts';
+import type { BudgetAccount, BudgetEntry } from './types.ts';
 
 // --------------------------------------------------------
 // Konten (#495)
@@ -39,6 +39,23 @@ export const ACCOUNT_COLORS = [
 
 export function accountTypeLabel(type: string) {
   return t(`budget.accountType_${ACCOUNT_TYPES.includes(type) ? type : 'other'}`);
+}
+
+/**
+ * Accounts grouped by type (#3320): groups in ACCOUNT_TYPES order, empty
+ * groups left out, unknown types under "other". The order inside a group is
+ * the order the accounts arrive in (the server's sort_order); the input is
+ * not changed.
+ */
+export function groupAccountsByType(accounts: BudgetAccount[]): Array<{ type: string; accounts: BudgetAccount[] }> {
+  const groups = new Map<string, BudgetAccount[]>(ACCOUNT_TYPES.map((type) => [type, []]));
+  for (const account of accounts) {
+    const type = ACCOUNT_TYPES.includes(account.type) ? account.type : 'other';
+    groups.get(type)!.push(account);
+  }
+  return ACCOUNT_TYPES
+    .map((type) => ({ type, accounts: groups.get(type)! }))
+    .filter((group) => group.accounts.length > 0);
 }
 
 // Akzentfarbe eines Kontos für die Kachel; Fallback auf den Modul-Akzent.

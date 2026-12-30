@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Clear responsible filter",
         "groupByDay": "By day",
         "groupByResponsible": "By responsible",
+        "accountViewGroupByType": "Group by type",
         "responsibleNobody": "Nobody responsible",
         "handoverToSplit": "Move to Split Expenses",
         "loanRemainingInstallmentsForecast": "{{forecast}} (plan: {{plan}})",

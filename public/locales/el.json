@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Καθαρισμός φίλτρου υπευθύνου",
         "groupByDay": "Ανά ημέρα",
         "groupByResponsible": "Ανά υπεύθυνο",
+        "accountViewGroupByType": "Ομαδοποίηση κατά τύπο",
         "responsibleNobody": "Κανείς",
         "handoverToSplit": "Μεταφορά στα κοινά έξοδα",
         "loanRemainingInstallmentsForecast": "{{forecast}} (σχέδιο: {{plan}})",

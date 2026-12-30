@@ -27,6 +27,7 @@ export const state: BudgetPageState = {
   accountFilterId: null,      // aktiver Konto-Filter für die Transaktionsliste (Drilldown)
   accountFilterFrom: null,    // 'accounts': der Auszug kam aus dem Leseblatt eines Kontos (S10-F3)
   accountsShowArchived: false,
+  groupAccountsByType: false, // Konten nach Typ gruppieren (#3320), Geraeteschalter
   categoryFilter: null,       // active category filter
   subcategoryFilter: null,    // { category, key } or null
   activeTab:   'budget',

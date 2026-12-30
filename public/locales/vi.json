@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Xóa bộ lọc người phụ trách",
         "groupByDay": "Theo ngày",
         "groupByResponsible": "Theo người phụ trách",
+        "accountViewGroupByType": "Nhóm theo loại",
         "responsibleNobody": "Không ai",
         "handoverToSplit": "Chuyển sang chi tiêu chung",
         "loanRemainingInstallmentsForecast": "{{forecast}} (kế hoạch: {{plan}})",

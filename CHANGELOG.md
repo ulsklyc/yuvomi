@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Budget accounts can be grouped by type** (#3320). A "Group by type" switch on the
+  Accounts tab and in the ledger's account filter - one setting, off by default, remembered
+  in the browser - shows checking, savings, cash, credit card, investment and other accounts
+  under their own headings; empty groups are left out. The account list in the tools menu
+  now scrolls on its own, so the entries below it stay within reach however many accounts
+  there are.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

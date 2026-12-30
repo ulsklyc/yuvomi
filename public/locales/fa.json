@@ -2130,6 +2130,7 @@
         "clearResponsibleFilter": "پاک کردن صافی مسئول",
         "groupByDay": "بر اساس روز",
         "groupByResponsible": "بر پایه مسئول",
+        "accountViewGroupByType": "گروه‌بندی بر اساس نوع",
         "responsibleNobody": "هیچ‌کس",
         "handoverToSplit": "انتقال به هزینه‌های مشترک",
         "loanRemainingInstallmentsForecast": "{{forecast}} (طرح: {{plan}})",

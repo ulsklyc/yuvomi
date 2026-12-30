@@ -13,7 +13,7 @@ import { renderSkeletonList } from '/utils/skeleton.ts';
 import { setFallbackCurrency } from '/utils/money.ts';
 import { normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from './constants.ts';
+import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY, GROUP_ACCOUNT_TYPE_KEY } from './constants.ts';
 import { state, budgetMod, budgetHooks } from './state.ts';
 import { tabFromQuery, writeTabToUrl } from './tabs.ts';
 import { readOnlyLatch } from './read-only.ts';
@@ -68,6 +68,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
   state.expensesOnly = localStorage.getItem(EXPENSES_ONLY_KEY) === '1';
   state.groupByResponsible = localStorage.getItem(GROUP_RESPONSIBLE_KEY) === '1';
   state.groupByDay = !state.groupByResponsible && localStorage.getItem(GROUP_DAY_KEY) === '1';
+  state.groupAccountsByType = localStorage.getItem(GROUP_ACCOUNT_TYPE_KEY) === '1';
 
   setHtml(container, html`
     <div class="budget-page app-page app-page--reading page-measure--narrow" data-composition="reading">

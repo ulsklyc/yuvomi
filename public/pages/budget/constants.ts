@@ -21,3 +21,6 @@ export const GROUP_DAY_KEY = 'yuvomi:budget:group-day';
 // Darlehen stehen, ist eine Frage des Lesens, kein Datum des Haushalts (#1706).
 export const LOAN_SORT_KEY = 'yuvomi:budget:loan-sort';
 export const LEDGER_SORT_KEY = 'yuvomi:budget:ledger-sort';
+// Accounts grouped by type (#3320), one switch for the Accounts tab and the
+// ledger account filter, off by default, remembered per browser.
+export const GROUP_ACCOUNT_TYPE_KEY = 'yuvomi:budget:group-account-type';

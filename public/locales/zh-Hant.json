@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "清除負責人篩選",
         "groupByDay": "按日期",
         "groupByResponsible": "按負責人",
+        "accountViewGroupByType": "按類型分組",
         "responsibleNobody": "無負責人",
         "handoverToSplit": "轉入共享支出",
         "loanRemainingInstallmentsForecast": "{{forecast}}（計劃：{{plan}}）",

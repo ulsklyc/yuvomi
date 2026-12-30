@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "Felelős szűrő törlése",
         "groupByDay": "Nap szerint",
         "groupByResponsible": "Felelős szerint",
+        "accountViewGroupByType": "Csoportosítás típus szerint",
         "responsibleNobody": "Senki",
         "handoverToSplit": "Áthelyezés a közös kiadásokba",
         "loanRemainingInstallmentsForecast": "{{forecast}} (terv: {{plan}})",

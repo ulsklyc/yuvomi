@@ -6,7 +6,7 @@ import { state, budgetMod } from './state.ts';
 import { tabCaps, tabFromQuery, tabSearch, writeTabToUrl } from './tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS, WRITE_HOOKS, readOnlyLatch } from './read-only.ts';
 import { subcategoryChoice } from './categories.ts';
-import { viewCurrency, sumText } from './accounts.ts';
+import { viewCurrency, sumText, groupAccountsByType } from './accounts.ts';
 import { transferSummary, summaryWith, currentMonth } from './format.ts';
 import { LOAN_REFUSALS, loanSaveError, BUDGET_REFUSALS, budgetError, showBudgetError } from './refusals.ts';
 import { responsiblePicker, responsibleFilterName, toggleResponsibleFilter, responsibleFilterLabel } from './responsible.ts';
@@ -115,6 +115,8 @@ const testDoor = {
   // R17/E4: die Liste der Uebersicht als "Geplant" und "Gebucht".
   splitLedger, ledgerSections, togglePlanned, PLANNED_PREVIEW_ROWS,
   renderAccountsPage,
+  // #3320: Konten nach Typ gruppieren, als reine Rechnung.
+  groupAccountsByType,
   renderLoansPage,
   renderLoanCard,
   // #1631: Faelligkeitstag - das Datum der Karte und das, was "Als bezahlt

@@ -2130,6 +2130,7 @@
         "clearResponsibleFilter": "Hapus filter penanggung jawab",
         "groupByDay": "Per hari",
         "groupByResponsible": "Menurut penanggung jawab",
+        "accountViewGroupByType": "Kelompokkan berdasarkan jenis",
         "responsibleNobody": "Tidak ada",
         "handoverToSplit": "Pindahkan ke pengeluaran bersama",
         "loanRemainingInstallmentsForecast": "{{forecast}} (rencana: {{plan}})",

@@ -2130,6 +2130,7 @@
         "clearResponsibleFilter": "Zuständigen-Filter aufheben",
         "groupByDay": "Nach Tagen",
         "groupByResponsible": "Nach Zuständigen",
+        "accountViewGroupByType": "Nach Typ gruppieren",
         "responsibleNobody": "Niemand zuständig",
         "handoverToSplit": "In geteilte Ausgaben übernehmen",
         "loanRemainingInstallmentsForecast": "{{forecast}} (Plan: {{plan}})",

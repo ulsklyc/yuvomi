@@ -276,13 +276,15 @@ test('Konten mit `budget: read`: Anlegen und Bearbeiten weg, Saldo und Kontoausz
   });
 });
 
-test('Konten ohne Archiv: keine leere Kopfleiste ueber der Kennzahl', () => {
+test('Konten ohne Archiv: Kopfleiste traegt nur den Gruppierungs-Umschalter', () => {
   // Ohne Anlegeknopf und ohne Archiv-Umschalter hatte .panel-head keinen
-  // sichtbaren Inhalt mehr und stand nur als 16px-Abstand da. Die Ueberschrift
-  // bleibt fuer Screenreader, die Leiste kommt erst mit dem Umschalter.
+  // sichtbaren Inhalt mehr und stand nur als 16px-Abstand da. Seit #3320
+  // steht dort der Gruppierungs-Umschalter, sobald es Konten gibt; die
+  // Ueberschrift bleibt fuer Screenreader.
   mitKonten([konto()], () => withAccess({ budget: 'write' }, () => {
     const html = budget.renderAccountsPage();
-    assert.doesNotMatch(html, /class="panel-head"/);
+    assert.match(html, /class="panel-head"[\s\S]*id="budget-group-account-type"/);
+    assert.doesNotMatch(html, /id="budget-toggle-archived"/);
     assert.match(html, /<h2 class="panel-head__title sr-only">/);
   }));
   mitKonten([konto(), konto({ id: 5, archived: 1 })], () => withAccess({ budget: 'write' }, () => {
