@@ -110,6 +110,25 @@
   flex-shrink: 0;
 }
 
+/* The account list in the tools menu scrolls on its own (#3320), so the
+ * entries below it ("Manage categories") stay within reach however many
+ * accounts the household has. The cap is sized for the whole menu, not the
+ * list alone: sort, the grouping switch and the tools below share the
+ * screen, and at 50vh the menu outgrew a phone and pushed "Manage
+ * categories" off the bottom. The menu itself is capped and scrolls as a
+ * last resort on short screens. */
+.budget-list-tools-menu {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.budget-ledger-accounts {
+  max-height: min(240px, 30dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .budget-recur-mark {
   display: inline-flex;
   align-items: center;

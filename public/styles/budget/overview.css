@@ -204,6 +204,19 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
+/* Accounts grouped by type (#3320): one section per type, its heading above
+ * the same list carrier the ungrouped view uses. */
+.budget-accounts__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.budget-accounts__group-title {
+  margin: 0;
+  padding-inline: var(--space-1);
+}
+
 /* Zeile mit primärem Drilldown-Button + separatem Bearbeiten-Icon.
  * --account-accent kommt inline je Konto (Fallback: Modul-Akzent) und faerbt
  * Kachel und Fokusring; die Zeile selbst ist flaechenlos. */

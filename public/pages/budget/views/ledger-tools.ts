@@ -9,6 +9,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort } from '/utils/ledger-order.ts';
 import { LEDGER_SORT_KEY } from '../constants.ts';
 import { state } from '../state.ts';
+import { accountTypeLabel, groupAccountsByType } from '../accounts.ts';
 import { readOnly } from '../read-only.ts';
 import { isForecastMonth, isUpcomingEntry } from '../format.ts';
 import { namedAttr } from '../attrs.ts';
@@ -96,11 +97,26 @@ function ledgerViewMenu(): Markup[] {
       </div>`];
   const accounts = (state.accounts ?? []).filter((a) => !a.archived || a.id === state.accountFilterId);
   if (accounts.length) {
+    // The same grouping switch as on the Accounts tab (#3320), one stored key
+    // for both. The account list scrolls on its own, so the tools below it
+    // ("Manage categories") stay within reach however many accounts there are.
+    const accountOption = (a: (typeof accounts)[number]) =>
+      menuRadio({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name });
+    const accountList = state.groupAccountsByType
+      ? groupAccountsByType(accounts).map((group) => html`
+          <div class="popover-menu__group" role="group" aria-label="${accountTypeLabel(group.type)}">
+            <div class="popover-menu__label">${accountTypeLabel(group.type)}</div>
+            ${group.accounts.map(accountOption)}
+          </div>`)
+      : accounts.map(accountOption);
     groups.push(html`
       <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-account-label">
         <div class="popover-menu__label" id="budget-ledger-account-label">${t('budget.accountLabel')}</div>
-        ${menuRadio({ on: state.accountFilterId == null, attr: 'data-ledger-account', value: '', label: t('budget.ledgerAccountsAll') })}
-        ${accounts.map((a) => menuRadio({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name }))}
+        ${menuToggle('budget-ledger-group-account-type', state.groupAccountsByType, t('budget.accountViewGroupByType'))}
+        <div class="budget-ledger-accounts">
+          ${menuRadio({ on: state.accountFilterId == null, attr: 'data-ledger-account', value: '', label: t('budget.ledgerAccountsAll') })}
+          ${accountList}
+        </div>
       </div>`);
   }
   return groups;

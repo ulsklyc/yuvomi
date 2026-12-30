@@ -22,7 +22,7 @@ import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts
 import { findPageFab, setPageFabAction } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY } from '../constants.ts';
+import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY, GROUP_DAY_KEY, GROUP_ACCOUNT_TYPE_KEY } from '../constants.ts';
 import { state, budgetMod } from '../state.ts';
 import { writeTabToUrl, tabCaps, searchingLedger, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
@@ -501,6 +501,15 @@ function wireOverview(body: Element) {
     budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
   };
   budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', toggleGrouping('groupByResponsible'));
+  // Accounts grouped by type (#3320): the same switch as on the Accounts tab,
+  // saved under the same key; it only changes how the filter list is drawn.
+  budgetMod._container!.querySelector('#budget-ledger-group-account-type')?.addEventListener('click', () => {
+    state.groupAccountsByType = !state.groupAccountsByType;
+    try { localStorage.setItem(GROUP_ACCOUNT_TYPE_KEY, state.groupAccountsByType ? '1' : '0'); } catch { /* Private-Mode: nur diese Sitzung */ }
+    vibrate(10);
+    renderBody();
+    budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
+  });
   budgetMod._container!.querySelector('#budget-group-day')?.addEventListener('click', toggleGrouping('groupByDay'));
   // Traeger ist `#budget-body`: `#budget-list` baut jeder renderBody() neu.
   stagger(budgetMod._container!.querySelector('#budget-list')?.querySelectorAll('.budget-entry') ?? [], { host: budgetMod._container!.querySelector('#budget-body') });
