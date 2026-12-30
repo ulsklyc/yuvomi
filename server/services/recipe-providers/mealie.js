@@ -260,6 +260,33 @@ export class MealieAdapter {
     };
   }
 
+  // The household's meal plan of a date range, both ends included (#1411). An
+  // entry has a recipe, or a title and text of its own; `entryType` stays
+  // Mealie's word (breakfast, lunch, dinner, side, snack, drink, dessert).
+  async listMealPlan(from, to) {
+    const entries = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const query = new URLSearchParams({ start_date: from, end_date: to, page: String(page), perPage: String(PAGE_SIZE) });
+      const res = await this.#request(`/api/households/mealplans?${query}`);
+      const body = await readJson(res);
+      for (const item of body.items || []) {
+        entries.push({
+          date: item.date,
+          entryType: item.entryType,
+          title: item.title || '',
+          text: item.text || '',
+          recipeId: item.recipeId || null,
+          recipeName: item.recipe?.name || '',
+        });
+      }
+      totalPages = body.total_pages || 1;
+      page += 1;
+    } while (page <= totalPages);
+    return entries;
+  }
+
   recipeUrl(linkContext, { slug }) {
     if (!linkContext?.groupSlug) return null;
     return `${this.linkBase}/g/${encodeURIComponent(linkContext.groupSlug)}/r/${encodeURIComponent(slug)}`;

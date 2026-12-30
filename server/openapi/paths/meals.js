@@ -318,6 +318,54 @@ export function mealsPaths() {
         },
       }),
     },
+    '/api/v1/meals/import-plan': {
+      post: op({
+        summary: 'Import the meal plan of a date range from Mealie',
+        tag: 'Meals',
+        description: 'Body: { from, to }, both days included, at most 31 days. Refreshes the recipes mirrored from Mealie, reads the household plan of the range over the Mealie connection and creates a meal for every entry whose date and meal type pair is empty in Yuvomi; an occurrence of a weekly series counts as a meal. An entry whose recipe is mirrored is linked to it and takes its ingredients, any other arrives with its title only. Nothing is written to Mealie, and a later change there does not alter an imported meal. Open to everyone who may write meals.',
+        stateChanging: true,
+        requestBody: body({
+          required: ['from', 'to'],
+          properties: {
+            from: { type: 'string', format: 'date', description: 'First day, `YYYY-MM-DD`.' },
+            to: { type: 'string', format: 'date', description: 'Last day, `YYYY-MM-DD`.' },
+          },
+        }),
+        responses: {
+          201: {
+            description: 'The import ran. `data` lists the meals it created; the status is 201 even if there were none.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['data', 'skipped', 'unlinked', 'refreshed'],
+                  properties: {
+                    data: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                    skipped: {
+                      type: 'object',
+                      required: ['occupied', 'unsupported', 'empty'],
+                      properties: {
+                        occupied: { type: 'integer', minimum: 0, description: 'Entries whose slot already had a meal.' },
+                        unsupported: { type: 'integer', minimum: 0, description: 'Entries of a type Yuvomi has no slot for (side, dessert, drink).' },
+                        empty: { type: 'integer', minimum: 0, description: 'Entries without a recipe, title or text.' },
+                      },
+                    },
+                    unlinked: { type: 'integer', minimum: 0, description: 'Created meals whose Mealie recipe is not mirrored; they carry its name only.' },
+                    refreshed: { type: 'boolean', description: 'Whether the recipes could be refreshed before the import.' },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'A day that is missing or does not exist, or a range that is reversed or longer than 31 days.' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          409: { description: 'No Mealie connection is active (`meals_import_no_connection`).' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+          502: { description: 'Mealie refused the request or could not be reached; `reason` names the case where it is known (`recipe_providers_sync_*`). Nothing is written.' },
+          503: { description: 'A restore is running.' },
+        },
+      }),
+    },
   });
 }
 
@@ -329,6 +377,7 @@ const CASE_REASONS = {
   '/api/v1/meals': { post: SELECTED_RECIPE_GONE },
   '/api/v1/meals/{id}': { put: `${SELECTED_RECIPE_GONE}, \`meals_series_day_taken\` (409, a meal of a weekly series cannot move to a day on which its series has a meal, also one not listed yet)` },
   '/api/v1/meals/apply-plan': { post: SELECTED_RECIPE_GONE },
+  '/api/v1/meals/import-plan': { post: '`meals_import_no_connection` (409, no Mealie connection is active)' },
   '/api/v1/meals/{id}/to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
   '/api/v1/meals/week-to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
 };

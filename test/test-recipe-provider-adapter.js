@@ -686,3 +686,30 @@ test('getAdapter: an inherited name is an unknown provider, never an adapter', (
     assert.ok(getAdapter({ provider, base_url: 'https://x.example', api_token: 't' }), `${provider} still has its adapter`);
   }
 });
+
+// --------------------------------------------------------------------------
+// listMealPlan (#1411)
+// --------------------------------------------------------------------------
+
+test('listMealPlan: asks for the range and returns normalized entries over all pages', async () => {
+  mockHandler((req, res) => {
+    const page = Number(new URL(req.url, base).searchParams.get('page'));
+    sendJson(res, page === 1
+      ? { total_pages: 2, items: [{ date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipe: { name: 'Miso ramen' } }] }
+      : { total_pages: 2, items: [{ date: '2026-12-30', entryType: 'side', title: 'Eating out', text: null, recipeId: null, recipe: null }] });
+  });
+  const entries = await new MealieAdapter(account).listMealPlan('2026-12-28', '2027-01-03');
+  const asked = calls.map((c) => new URL(c.url));
+  assert.deepEqual(asked.map((u) => u.pathname), ['/api/households/mealplans', '/api/households/mealplans']);
+  assert.deepEqual(asked.map((u) => [u.searchParams.get('start_date'), u.searchParams.get('end_date'), u.searchParams.get('page')]),
+    [['2026-12-28', '2027-01-03', '1'], ['2026-12-28', '2027-01-03', '2']]);
+  assert.deepEqual(entries, [
+    { date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipeName: 'Miso ramen' },
+    { date: '2026-12-30', entryType: 'side', title: 'Eating out', text: '', recipeId: null, recipeName: '' },
+  ]);
+});
+
+test('listMealPlan: a token that may not read plans throws with its status', async () => {
+  mockHandler((_req, res) => sendJson(res, { detail: 'no' }, 403));
+  await assert.rejects(new MealieAdapter(account).listMealPlan('2026-12-28', '2027-01-03'), { status: 403 });
+});

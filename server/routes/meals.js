@@ -27,6 +27,15 @@ import {
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { runDbJob } from '../utils/db-job.ts';
+import { SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
+import { createLogger } from '../logger.js';
+import { getAdapter } from '../services/recipe-providers/index.js';
+import { classifyProviderFailure } from '../services/recipe-providers/failure.js';
+import { syncOne } from '../services/recipe-provider-sync.js';
+import { MAX_IMPORT_DAYS, planAccounts, planAssignments } from '../services/meal-plan-import.ts';
+
+const log = createLogger('Meals');
 
 // Ein unerwarteter Fehler geht an den zentralen Fehlerhandler
 // (server/middleware/error-handler.js, 500 `Internal server error.`). Die
@@ -644,6 +653,88 @@ router.post('/apply-plan', validateRequest(), (req, res) => {
 
   // `skipped` nur im neuen Modus: ohne die Option bleibt die Antwort, wie sie war.
   res.status(201).json(skipOccupied ? { data: created, skipped } : { data: created });
+});
+
+/**
+ * Refreshes the recipe mirror of the accounts before a plan is read, so that a
+ * recipe added since the hourly run arrives with its link. Runs for whoever
+ * imports; a run already under way is waited for (syncOne()). A failure does
+ * not stop the import, it only leaves entries without a link.
+ * @param {{ id: number }[]} accounts
+ * @returns {Promise<boolean>} whether every mirror is fresh
+ */
+async function refreshMirrors(accounts) {
+  let fresh = true;
+  for (const account of accounts) {
+    try {
+      const result = await syncOne(account.id);
+      if (result === SKIPPED_FOR_RESTORE || result.failed) fresh = false;
+    } catch (err) {
+      log.warn(`Recipe refresh before the plan import failed for account ${account.id}:`, err?.message);
+      fresh = false;
+    }
+  }
+  return fresh;
+}
+
+/**
+ * POST /api/v1/meals/import-plan
+ * Body: { from, to } - both ends included, at most MAX_IMPORT_DAYS days
+ * Reads the Mealie plan of the range and fills the slots that are empty (#1411).
+ * Response: 201 { data: Meal[], skipped: { occupied, unsupported, empty }, unlinked, refreshed }
+ */
+router.post('/import-plan', validateRequest(), async (req, res) => {
+  const vFrom = date(req.body.from, 'from', true);
+  const vTo = date(req.body.to, 'to', true);
+  const errors = collectErrors([vFrom, vTo]);
+  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+  const range = { from: vFrom.value, to: vTo.value };
+  if (range.to < range.from || range.to > addDays(range.from, MAX_IMPORT_DAYS - 1)) {
+    return res.status(400).json({ error: `The range must be 1 to ${MAX_IMPORT_DAYS} days.`, code: 400 });
+  }
+  const accounts = planAccounts(db.get());
+  if (!accounts.length) {
+    return res.status(409).json({ error: 'No Mealie connection is active.', code: 409, reason: 'meals_import_no_connection' });
+  }
+  const actorId = req.authUserId || req.session.userId;
+  const refreshed = await refreshMirrors(accounts);
+
+  // As a job: a restore waits for it instead of being written into. Every plan is
+  // read before the first meal is written, so a refusal leaves nothing behind.
+  const outcome = await runDbJob(async (database) => {
+    const plans = [];
+    try {
+      for (const account of accounts) {
+        plans.push({ account, entries: await getAdapter(account).listMealPlan(range.from, range.to) });
+      }
+    } catch (err) {
+      log.warn('Reading the meal plan from Mealie failed:', err?.message);
+      return { failure: classifyProviderFailure(err) ?? {} };
+    }
+    return withTx(database, () => {
+      const skipped = { occupied: 0, unsupported: 0, empty: 0 };
+      const planned = [];
+      for (const { account, entries } of plans) {
+        const plan = planAssignments(database, account.id, entries, range);
+        skipped.unsupported += plan.skipped.unsupported;
+        skipped.empty += plan.skipped.empty;
+        planned.push(...plan.assignments);
+      }
+      // Against the state before the import, like apply-plan: two entries for a
+      // slot that was empty both arrive.
+      const isOccupied = slotOccupancyChecker();
+      const free = planned.filter((assignment) => !isOccupied(assignment.date, assignment.meal_type));
+      skipped.occupied = planned.length - free.length;
+      const data = free.map((assignment) => createMealRecord(assignment, actorId));
+      return { data, skipped, unlinked: free.filter((assignment) => assignment.unlinked).length, refreshed };
+    });
+  });
+
+  if (outcome === SKIPPED_FOR_RESTORE) return res.status(503).json({ error: 'A restore is running.', code: 503, reason: outcome.skipped });
+  if ('failure' in outcome) {
+    return res.status(502).json({ error: 'Mealie refused the request or could not be reached.', code: 502, ...outcome.failure });
+  }
+  res.status(201).json(outcome);
 });
 
 /**
