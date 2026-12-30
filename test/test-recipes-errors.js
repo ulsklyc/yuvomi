@@ -201,6 +201,7 @@ const SERVER_REASONS = ['recipes_recipe_not_found', 'recipes_ingredient_not_foun
 const SERVER_CHANGED = [
   'recipes_ingredients_changed',
   'meals_series_day_taken',
+  'meals_import_no_connection',
   'recipes_import_blocked',
   'recipes_import_http_status',
   'recipes_import_no_recipe',

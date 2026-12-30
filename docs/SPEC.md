@@ -1191,6 +1191,17 @@ any authenticated user. `GET /recipes/:id/provider-thumbnail` proxies the provid
 endpoint requires the same Bearer token as every other endpoint, and that token must never reach the
 browser.
 
+**Meal plan import (#1411).** `POST /meals/import-plan` (`{ from, to }`, at most 31 days, `meals: write`)
+reads the household plan of the enabled Mealie accounts through the adapter's optional
+`listMealPlan(from, to)` and creates meals from it (`server/services/meal-plan-import.ts`). It is an
+import, not a sync: nothing is written to Mealie, and an imported meal belongs to the household from
+then on. It first refreshes the recipe mirror, for whoever imports, and goes on if that fails. Only
+slots that were empty before the import are filled, by the same rule as `apply-plan` with
+`skip_occupied`. An entry whose recipe is mirrored is linked and takes its ingredients; any other
+arrives with its title. Mealie's `side`, `dessert` and `drink` have no slot here and are counted, not
+guessed. Mealie's recipe scale of an entry is not taken over. The page offers it in the tools menu of
+the week plan when a Mealie account is enabled. Tandoor has no `listMealPlan` yet.
+
 **Thumbnails are versioned, and images have their own rate limit (#2048, v2.79.0).** The proxy used
 to fetch the bytes from the provider on every call and answer `no-store`; a list of 500 mirrored
 recipes cost 500 provider requests and used up the general limit of 300 requests per minute, after
