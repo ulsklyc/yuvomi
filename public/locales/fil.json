@@ -2130,6 +2130,7 @@
         "clearResponsibleFilter": "Alisin ang filter ng responsable",
         "groupByDay": "Ayon sa araw",
         "groupByResponsible": "Ayon sa responsable",
+        "accountViewGroupByType": "I-grupo ayon sa uri",
         "responsibleNobody": "Walang responsable",
         "handoverToSplit": "Ilipat sa shared expenses",
         "loanRemainingInstallmentsForecast": "{{forecast}} (plano: {{plan}})",

@@ -2111,6 +2111,7 @@
         "clearResponsibleFilter": "जिम्मेदार फ़िल्टर हटाएं",
         "groupByDay": "दिन के अनुसार",
         "groupByResponsible": "जिम्मेदार के अनुसार",
+        "accountViewGroupByType": "प्रकार के अनुसार समूह बनाएं",
         "responsibleNobody": "कोई नहीं",
         "handoverToSplit": "साझा खर्च में ले जाएं",
         "loanRemainingInstallmentsForecast": "{{forecast}} (योजना: {{plan}})",
