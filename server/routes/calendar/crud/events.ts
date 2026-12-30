@@ -19,6 +19,7 @@ import {
 } from '../../../api/formats.ts';
 import { hasAnyOccurrence, endsBeforeStart } from '../../../services/recurrence.js';
 import { comparableEventTime, eventEndsBeforeStart } from '../../../services/event-interval.ts';
+import { ruleForSeenDays, seriesDayStep } from '../../../services/series-day-step.ts';
 import { startOrRuleChanged } from '../../../services/outbound-dtstart.js';
 import { resolveProjectedEventRows } from '../../../services/calendar-event-reader.js';
 import {
@@ -151,6 +152,8 @@ function sendEndBeforeStart(res: any) {
  * Die beiden Absagen der Seriengrenzen im PUT (#960, #1607), aus einer Stelle,
  * damit die Absage nach dem Upload (#2940) dieselbe ist wie die davor.
  */
+const SERIES_DAYS_WOULD_MOVE = 'start_datetime: this series is stored in UTC, and its recurrence rule cannot be kept on the days you see with a new time.';
+
 function sendSeriesRefusal(res: any, refusal: string) {
   if (refusal === 'no_occurrence') return sendSeriesWithoutOccurrence(res);
   return res.status(400).json({ error: SERIES_ENDS_BEFORE_START, code: 400, reason: 'calendar_series_ends_before_start' });
@@ -779,12 +782,14 @@ function icloudRemovalCheck(req: any, database: any, row: any) {
 
 /** Die ganze Pruefung gegen eine Zeile: die Werte fuer das Schreiben oder eine Absage. */
 function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
-  const { req, database, recurrence_rule, all_day, replacementRequested, removalRequested } = input;
+  const { req, database, all_day, replacementRequested, removalRequested } = input;
+  let { recurrence_rule } = input;
   const refusal = eventEditRefusal(database, req, row);
   if (refusal) return refusal;
   const fields: any = eventUpdateFields(req, row, input.vAttachment);
   if ('refuse' in fields) return fields;
-  const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
+  const { zoneOpts, vIcon } = fields;
+  let { start_datetime, end_datetime } = fields;
   const effectiveStart = start_datetime !== undefined ? start_datetime : row.start_datetime;
   const effectiveEnd = end_datetime !== undefined ? (end_datetime || null) : row.end_datetime;
   // Compared by value, not by what was sent: a client that sends the whole event back must still
@@ -795,6 +800,23 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
     || moment(effectiveEnd, zoneOpts.allDay) !== moment(row.end_datetime, zoneOpts.allDay);
   if (rangeChanged && eventEndsBeforeStart(effectiveStart, effectiveEnd, zoneOpts.allDay, zoneOpts.zone)) {
     return refuse(sendEndBeforeStart);
+  }
+  // The new start counts the rule on the household's days. A rule the caller did not change means the
+  // days it has now, so it takes the step along; one the caller did change is meant as it was sent.
+  const dayStep = start_datetime === undefined ? 0 : seriesDayStep(row, {
+    start_datetime, all_day: zoneOpts.allDay, tzid: row.tzid,
+  }, zoneOpts.zone);
+  if (dayStep !== 0 && (recurrence_rule === undefined || recurrence_rule === row.recurrence_rule)) {
+    // Sent back as they are, the times stay as they are stored, whatever the rule.
+    if (!rangeChanged) {
+      start_datetime = undefined;
+      end_datetime = undefined;
+    } else {
+      recurrence_rule = ruleForSeenDays(row, { all_day: zoneOpts.allDay }, dayStep, zoneOpts.zone);
+      if (!recurrence_rule) {
+        return refuse((r) => r.status(400).json({ error: SERIES_DAYS_WOULD_MOVE, code: 400, reason: 'calendar_series_days_would_move' }));
+      }
+    }
   }
   const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
     row, recurrence_rule, start_datetime, zoneOpts.zone,
@@ -837,7 +859,7 @@ function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
   }
 
   return {
-    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach, rangeChanged,
+    row, vIcon, start_datetime, end_datetime, recurrence_rule, regelDanach, startDanach, rangeChanged,
     seriesAuthoredHere, targets,
     caldavProvided: fields.caldavProvided,
     googleProvided: fields.googleProvided,
@@ -981,7 +1003,7 @@ function applyEventUpdate(
   stagedUpload: any,
   onStored: (stored: any) => void,
 ) {
-  const { req, id, rights, title, description, all_day, colorVal, recurrence_rule, replacementRequested } = input;
+  const { req, id, rights, title, description, all_day, colorVal, replacementRequested } = input;
   const { colorTouched, assignedTouched, userIds, firstUidOf, colorChangedFrom } = plan;
   // Dieselbe Pruefung wie vor dem Upload, gegen die Zeile von jetzt.
   const fresh = evaluateEventUpdate(input, loadVisibleEvent(id, req));
@@ -1003,7 +1025,7 @@ function applyEventUpdate(
     afterAppleEdit(db.get(), stored, { remove: req.body.remove_from_icloud, mayWidenAttachment: rights.mayWidenAttachment });
     return stored;
   }
-  const { targets, locationNow } = fresh;
+  const { targets, locationNow, recurrence_rule } = fresh;
   const {
     documentId, attachmentName, attachmentMime, attachmentSize, attachmentData,
   } = attachmentColumnsAfterEdit(input, attachment, stagedUpload, stored);
@@ -1136,8 +1158,8 @@ function usesSeriesPath(req: any, id: number, current: any) {
  * nach dem letzten await und vor der Transaktion, ohne await dazwischen.
  */
 function seriesChangesFor(input: EventUpdateInput, colorTouched: boolean, v: any) {
-  const { req, title, description, all_day, colorVal, recurrence_rule } = input;
-  const { targets, locationNow, row, start_datetime, end_datetime, vIcon } = v;
+  const { req, title, description, all_day, colorVal } = input;
+  const { targets, locationNow, row, start_datetime, end_datetime, recurrence_rule, vIcon } = v;
   const { caldavProvided, googleProvided, outlookProvided, localCalendarProvided } = v;
   const seriesChanges: Record<string, any> = {};
   if (title !== undefined) seriesChanges.title = title?.trim() || null;

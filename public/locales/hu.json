@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "A kiválasztott naptár már nem létezik.",
         "errorMoveTargetSame": "Válasszon másik naptárat, ahova áthelyezi az eseményeket.",
         "errorSeriesNoOccurrence": "Ezzel az ismétléssel a kezdő dátumtól egyetlen esemény sem lenne.",
+        "errorSeriesDaysWouldMove": "A teljes sorozat időpontja nem módosítható, mert az eseményei másik napra kerülnének. Módosíts helyette egyetlen eseményt.",
         "localCalendarUploadsHint": "Az ebben a naptárban lévő események az Apple Calendaron keresztül feltöltődnek az iCloudba.",
         "visibilityStaysLocalHint": "A Yuvomiban marad, nem töltődik fel az iCloudba.",
         "icloudRemoveToggle": "Eltávolítás az iCloudból",

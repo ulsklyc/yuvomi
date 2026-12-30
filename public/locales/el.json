@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Το επιλεγμένο ημερολόγιο δεν υπάρχει πια.",
         "errorMoveTargetSame": "Επιλέξτε ένα διαφορετικό ημερολόγιο για να μετακινήσετε τα συμβάντα.",
         "errorSeriesNoOccurrence": "Με αυτή την επανάληψη δεν θα υπήρχε κανένα συμβάν από την ημερομηνία έναρξης.",
+        "errorSeriesDaysWouldMove": "Η ώρα ολόκληρης αυτής της σειράς δεν μπορεί να αλλάξει, γιατί τα συμβάντα της θα μεταφέρονταν σε άλλη ημέρα. Αλλάξτε ένα μεμονωμένο συμβάν.",
         "localCalendarUploadsHint": "Τα συμβάντα αυτού του ημερολογίου ανεβαίνουν στο iCloud μέσω του Apple Calendar.",
         "visibilityStaysLocalHint": "Παραμένει στο Yuvomi, δεν ανεβαίνει στο iCloud.",
         "icloudRemoveToggle": "Αφαίρεση από το iCloud",

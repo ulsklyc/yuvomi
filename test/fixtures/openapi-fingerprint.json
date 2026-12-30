@@ -257,7 +257,7 @@
 ["paths /api/v1/calendar/{seriesId}/occurrences/{recurrenceId}/following","1e33c39abb5c94429c555643fe02b28a7549bed5a08aa43fdf4e976555c7ad21"],
 ["paths /api/v1/calendar/{id}/comments","a628b7d0d6d3e5983f14a091f171e8a260820dd6c1ef2bbbd7f682052ee36acb"],
 ["paths /api/v1/calendar/{id}/comments/{commentId}","29ced4885080c53e817e41b8bbe35d87a5438a01bb7ca3fc08c7b17d6ceae6cf"],
-["paths /api/v1/calendar/{id}","012540216fe9376e16b3e0b993ecc7aab110e64af5ef2a186b06532353a42973"],
+["paths /api/v1/calendar/{id}","99da61d486eef4288c7d0e38bbee701951417fef1d3e0f8d17b03d2210453fa2"],
 ["paths /api/v1/calendar/{id}/reset","0bfdbc2454a21d5420d7ae1e26fb75d0fe2158f5d265ce0f12185e1e83179022"],
 ["paths /api/v1/calendar/{id}/exceptions","65840d7b0d665cfec02eabed544edbbb0c1beca821437773089b212e9e9504e9"],
 ["paths /api/v1/calendar/external-calendars","0d02457acc4b33f9f040f634c3360d035f4495e72141e0d4f57e04ba0802b0b4"],

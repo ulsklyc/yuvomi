@@ -50,6 +50,8 @@ const {
   calendarOccurrenceDeleteTarget,
   calendarOccurrenceMutationTarget,
 } = await import('../public/utils/recurrence-scope.ts');
+const { expandRecurringEvents, loadEventExceptions } = await import('../server/services/calendar-events.js');
+const { comparableEventTime } = await import('../server/services/event-interval.ts');
 const db = dbmod.get();
 
 // Die Standard-Personen eines Kalenders stehen seit #1897 in der Join-Tabelle
@@ -6804,6 +6806,109 @@ test('PUT /:id - ein Instant ohne eigene Zone: der Tag des Formulars ist keine S
     db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
     if (previousZone === undefined) db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
     else db.prepare("UPDATE sync_config SET value = ? WHERE key = 'household_timezone'").run(previousZone);
+  }
+});
+
+test('PUT /:id - a series stored in UTC keeps the days the household sees (#4186)', async () => {
+  const previousZone = /** @type {any} */ (db.prepare("SELECT value FROM sync_config WHERE key = 'household_timezone'").get())?.value;
+  const setZone = (/** @type {string} */ zone) => db.prepare(`INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(zone);
+  const stored = (/** @type {number} */ id) => /** @type {any} */ (db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id));
+  const dates = (/** @type {number} */ id) => db.prepare('SELECT exception_date FROM calendar_event_exceptions WHERE event_id = ? ORDER BY 1')
+    .all(id).map((/** @type {any} */ row) => row.exception_date);
+  // What the household reads: day and time of every occurrence that is neither deleted nor changed.
+  const seen = (/** @type {number} */ id, /** @type {string} */ zone) => expandRecurringEvents([stored(id)], '2026-01-01', '2027-06-30', /** @type {any} */ (loadEventExceptions(db, [id])),
+    { householdZone: zone }).map((/** @type {any} */ row) => comparableEventTime(row.start_datetime, Boolean(row.all_day), zone));
+  /** @type {any[]} */
+  const ids = [];
+  const series = (/** @type {object} */ fields) => { ids.push(insertEvent({ title: 'UTC-SERIE', ...fields })); return ids.at(-1); };
+  const send = /** @type {any} */ (call);
+  const NY = 'America/New_York';
+  try {
+    setZone(NY);
+    // [stored start, rule, rule afterwards: null where the change is refused]. January 2 2026, 00:30Z is Thursday 19:30 in New York.
+    /** @type {[string, string, string | null][]} */
+    const cases = [
+      ['2026-01-02T00:30:00Z', 'FREQ=WEEKLY;BYDAY=FR;COUNT=3', 'FREQ=WEEKLY;BYDAY=TH;COUNT=3'],
+      ['2026-01-02T00:30:00Z', 'RRULE:FREQ=WEEKLY;BYDAY=SU,FR;UNTIL=20260131', 'RRULE:FREQ=WEEKLY;BYDAY=SA,TH;UNTIL=20260130'],
+      // Ends before the occurrence of that day, and after it.
+      ['2026-01-02T00:30:00Z', 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20260116T002959Z', 'FREQ=WEEKLY;BYDAY=TH;UNTIL=20260114'],
+      ['2026-01-02T00:30:00Z', 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20260116T003000Z', 'FREQ=WEEKLY;BYDAY=TH;UNTIL=20260115'],
+      ['2026-01-02T00:30:00Z', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4'],
+      ['2026-01-02T00:30:00Z', 'FREQ=DAILY;UNTIL=20260105', 'FREQ=DAILY;UNTIL=20260104'],
+      ['2026-01-30T00:30:00Z', 'FREQ=MONTHLY;COUNT=4', null],
+      ['2026-01-16T00:30:00Z', 'FREQ=MONTHLY;COUNT=4', 'FREQ=MONTHLY;COUNT=4'],
+      ['2026-01-02T00:30:00Z', 'FREQ=MONTHLY;BYDAY=1FR', null],
+      ['2026-02-01T00:30:00Z', 'FREQ=MONTHLY;BYMONTHDAY=-1', null],
+    ];
+    for (const [start, rule, after] of cases) {
+      const id = series({ start_datetime: start, end_datetime: start.replace('00:30', '01:00'), recurrence_rule: rule });
+      const before = /** @type {string[]} */ (seen(id, NY));
+      const day = String(comparableEventTime(start, false, NY)).slice(0, 10);
+      const body = { title: 'Neu', start_datetime: `${day}T19:30`, end_datetime: `${day}T21:00`, recurrence_rule: rule };
+      const res = await send('PUT', `/${id}`, { body });
+      if (after) {
+        assert.equal(res.status, 200, `${rule}: ${JSON.stringify(res.body)}`);
+        assert.equal(stored(id).recurrence_rule, after);
+        assert.deepEqual(seen(id, NY), before.map((/** @type {string} */ at) => `${at.slice(0, 10)}T19:30`), rule);
+        continue;
+      }
+      assert.equal(res.status, 400, rule);
+      assert.equal(res.body.reason, 'calendar_series_days_would_move');
+      assert.deepEqual([stored(id).title, stored(id).recurrence_rule], ['UTC-SERIE', rule], 'nothing is written');
+      // The form sends the times with every save: with the same ones, the title alone still changes.
+      const title = await send('PUT', `/${id}`, { body: { ...body, end_datetime: `${day}T20:00` } });
+      assert.equal(title.status, 200, `${rule}: ${JSON.stringify(title.body)}`);
+      assert.deepEqual([stored(id).title, stored(id).start_datetime], ['Neu', start]);
+      assert.deepEqual(seen(id, NY), before);
+    }
+
+    // A deleted and a changed occurrence move along, on both ways of saving.
+    const kept = series({ start_datetime: '2026-01-02T00:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=4' });
+    db.prepare('INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)').run(kept, '2026-01-09T00:30:00Z');
+    assert.equal((await send('PUT', `/${kept}`, { body: { start_datetime: '2026-01-01T18:00' } })).status, 200);
+    assert.deepEqual(dates(kept), ['2026-01-08T18:00:00']);
+    assert.deepEqual(seen(kept, NY), ['2026-01-01T18:00', '2026-01-15T18:00', '2026-01-22T18:00']);
+
+    const changed = series({ start_datetime: '2026-01-02T00:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=3' });
+    ids.push(insertEvent({
+      title: 'Anders', start_datetime: '2026-01-09T00:30:00Z', recurrence_parent_id: changed,
+      recurrence_id: '2026-01-09T00:30:00Z', overridden_fields: '["title"]',
+    }));
+    const child = ids.at(-1);
+    db.prepare('INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)').run(changed, '2026-01-09T00:30:00Z');
+    const both = await send('PUT', `/${changed}`, { body: { start_datetime: '2026-01-01T18:00' } });
+    assert.equal(both.status, 200, JSON.stringify(both.body));
+    assert.deepEqual([stored(child).recurrence_id, stored(child).start_datetime, stored(child).title],
+      ['2026-01-08T18:00:00', '2026-01-08T18:00', 'Anders']);
+    assert.deepEqual(seen(changed, NY), ['2026-01-01T18:00', '2026-01-15T18:00']);
+
+    // As an all-day series the same days, and a rule the caller changed stays as it was sent.
+    const allDay = series({ start_datetime: '2026-01-02T00:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=2' });
+    assert.equal((await send('PUT', `/${allDay}`, { body: { all_day: true, start_datetime: '2026-01-01' } })).status, 200);
+    assert.deepEqual(seen(allDay, NY), ['2026-01-01', '2026-01-08']);
+    const chosen = series({ start_datetime: '2026-01-02T00:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=2' });
+    assert.equal((await send('PUT', `/${chosen}`, {
+      body: { start_datetime: '2026-01-01T19:30', recurrence_rule: 'FREQ=WEEKLY;BYDAY=TH;COUNT=3' },
+    })).status, 200);
+    assert.deepEqual(seen(chosen, NY), ['2026-01-01T19:30', '2026-01-08T19:30', '2026-01-15T19:30']);
+
+    // East of UTC the day is a later one: Thursday 23:30Z is Friday 08:30 in Tokyo.
+    setZone('Asia/Tokyo');
+    const east = series({ start_datetime: '2026-01-01T23:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=TH,SA;COUNT=3' });
+    assert.equal((await send('PUT', `/${east}`, { body: { start_datetime: '2026-01-02T09:00' } })).status, 200);
+    assert.equal(stored(east).recurrence_rule, 'FREQ=WEEKLY;BYDAY=FR,SU;COUNT=3');
+    assert.deepEqual(seen(east, 'Asia/Tokyo'), ['2026-01-02T09:00', '2026-01-04T09:00', '2026-01-09T09:00']);
+
+    // A series with a zone of its own is still counted in that zone.
+    const zoned = series({ start_datetime: '2026-01-02T00:30:00Z', recurrence_rule: 'FREQ=WEEKLY;BYDAY=TH;COUNT=2' });
+    db.prepare('UPDATE calendar_events SET tzid = ? WHERE id = ?').run(NY, zoned);
+    assert.equal((await send('PUT', `/${zoned}`, { body: { start_datetime: '2026-01-02T10:00' } })).status, 200);
+    assert.equal(stored(zoned).recurrence_rule, 'FREQ=WEEKLY;BYDAY=TH;COUNT=2');
+  } finally {
+    for (const id of ids.reverse()) db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
+    if (previousZone === undefined) db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+    else setZone(previousZone);
   }
 });
 

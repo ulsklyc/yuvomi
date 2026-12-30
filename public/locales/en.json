@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "The chosen calendar no longer exists.",
         "errorMoveTargetSame": "Choose a different calendar to move the events to.",
         "errorSeriesNoOccurrence": "With this repeat there would be no event at all from the start date.",
+        "errorSeriesDaysWouldMove": "The time of this whole series cannot be changed, its events would move to another day. Change a single event instead.",
         "localCalendarUploadsHint": "Events in this calendar are uploaded to iCloud through Apple Calendar.",
         "visibilityStaysLocalHint": "Stays in Yuvomi, is not uploaded to iCloud.",
         "icloudRemoveToggle": "Remove from iCloud",

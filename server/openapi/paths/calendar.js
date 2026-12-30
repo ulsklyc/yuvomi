@@ -663,7 +663,7 @@ function calendarEventPaths() {
         tag: 'Calendar',
         params: [idParam()],
         stateChanging: true,
-        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end.' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
+        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end. A series stored in UTC whose UTC day is not the household\'s stays on the days the household sees when it gets a new time: an unchanged `recurrence_rule` takes the step along, and where no rule says the same the request is rejected with 400 (`reason: calendar_series_days_would_move`).' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarEventUpdateInput'),
         responses: {
           200: {
@@ -743,6 +743,7 @@ const SELECTED_CALENDAR_GONE = '`calendar_selected_calendar_not_found` (400, the
 const EVENT_END_CASE = '`calendar_end_before_start` (400, `end_datetime` lies before `start_datetime`)';
 const SERIES_CASES = '`calendar_series_no_occurrence` (400, the `recurrence_rule` has no occurrence on or after the start date), '
   + '`calendar_series_ends_before_start` (400, its `UNTIL` lies before the start day)';
+const SERIES_DAYS_CASE = '`calendar_series_days_would_move` (400, the series is stored in UTC and its rule cannot be kept on the days the household sees)';
 // Die Verwaltung der eigenen Kalender und die Liste der Sync-Ziele brauchen
 // Schreibzugriff auf den Kalender (#2267) - ein Leser bekommt sie nicht.
 const CALENDAR_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the calendar module - for API tokens a `calendar:write` scope)';
@@ -846,7 +847,7 @@ const CASE_REASONS = {
   },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}, ${SERIES_DAYS_CASE}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
     delete: `${NOT_OWNER}, ${EVENT_GONE}, \`calendar_foreign_series_occurrence\` (409, a changed occurrence of a series in a synced calendar)`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {

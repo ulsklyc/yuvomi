@@ -1684,6 +1684,7 @@
         "errorSelectedCalendarGone": "التقويم المختار لم يعد موجودًا.",
         "errorMoveTargetSame": "اختر تقويمًا مختلفًا لنقل الأحداث إليه.",
         "errorSeriesNoOccurrence": "مع هذا التكرار لن يكون هناك أي موعد ابتداءً من تاريخ البداية.",
+        "errorSeriesDaysWouldMove": "لا يمكن تغيير وقت هذه السلسلة بأكملها، لأن مواعيدها ستنتقل إلى يوم آخر. غيّر موعدًا واحدًا بدلاً من ذلك.",
         "localCalendarUploadsHint": "تُرفع أحداث هذا التقويم إلى iCloud عبر Apple Calendar.",
         "visibilityStaysLocalHint": "يبقى في Yuvomi ولا يُرفع إلى iCloud.",
         "icloudRemoveToggle": "إزالة من iCloud",

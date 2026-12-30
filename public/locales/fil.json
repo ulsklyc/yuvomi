@@ -1441,6 +1441,7 @@
         "errorSelectedCalendarGone": "Wala na ang napiling kalendaryo.",
         "errorMoveTargetSame": "Pumili ng ibang calendar na ililipat ang mga event.",
         "errorSeriesNoOccurrence": "Sa pag-uulit na ito, walang kahit isang pangyayari mula sa petsa ng simula.",
+        "errorSeriesDaysWouldMove": "Hindi mababago ang oras ng buong seryeng ito dahil lilipat sa ibang araw ang mga kaganapan nito. Baguhin na lang ang isang kaganapan.",
         "localCalendarUploadsHint": "Ina-upload sa iCloud sa pamamagitan ng Apple Calendar ang mga event sa kalendaryong ito.",
         "visibilityStaysLocalHint": "Mananatili sa Yuvomi, hindi ia-upload sa iCloud.",
         "icloudRemoveToggle": "Alisin sa iCloud",

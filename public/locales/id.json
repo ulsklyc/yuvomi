@@ -1441,6 +1441,7 @@
         "errorSelectedCalendarGone": "Kalender yang dipilih sudah tidak ada.",
         "errorMoveTargetSame": "Pilih kalender lain untuk memindahkan acara.",
         "errorSeriesNoOccurrence": "Dengan pengulangan ini tidak akan ada satu acara pun sejak tanggal mulai.",
+        "errorSeriesDaysWouldMove": "Waktu seluruh rangkaian ini tidak dapat diubah karena acaranya akan pindah ke hari lain. Ubah satu acara saja.",
         "localCalendarUploadsHint": "Acara di kalender ini diunggah ke iCloud melalui Apple Calendar.",
         "visibilityStaysLocalHint": "Tetap di Yuvomi, tidak diunggah ke iCloud.",
         "icloudRemoveToggle": "Hapus dari iCloud",

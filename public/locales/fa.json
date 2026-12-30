@@ -1441,6 +1441,7 @@
         "errorSelectedCalendarGone": "تقویم انتخاب‌شده دیگر وجود ندارد.",
         "errorMoveTargetSame": "تقویم دیگری برای انتقال رویدادها انتخاب کنید.",
         "errorSeriesNoOccurrence": "با این تکرار از تاریخ شروع به بعد هیچ رویدادی وجود نخواهد داشت.",
+        "errorSeriesDaysWouldMove": "زمان کل این مجموعه را نمی‌توان تغییر داد، چون رویدادهای آن به روز دیگری منتقل می‌شوند. به جای آن یک رویداد را تغییر دهید.",
         "localCalendarUploadsHint": "رویدادهای این تقویم از طریق Apple Calendar در iCloud بارگذاری می‌شوند.",
         "visibilityStaysLocalHint": "در Yuvomi می‌ماند و در iCloud بارگذاری نمی‌شود.",
         "icloudRemoveToggle": "حذف از iCloud",

@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Seçilen takvim artık yok.",
         "errorMoveTargetSame": "Etkinlikleri taşımak için başka bir takvim seçin.",
         "errorSeriesNoOccurrence": "Bu tekrarla başlangıç tarihinden itibaren hiç etkinlik olmazdı.",
+        "errorSeriesDaysWouldMove": "Bu serinin tamamının saati değiştirilemez, etkinlikleri başka bir güne kayardı. Bunun yerine tek bir etkinliği değiştirin.",
         "localCalendarUploadsHint": "Bu takvimdeki etkinlikler Apple Calendar üzerinden iCloud’a yüklenir.",
         "visibilityStaysLocalHint": "Yuvomi’de kalır, iCloud’a yüklenmez.",
         "icloudRemoveToggle": "iCloud’dan kaldır",

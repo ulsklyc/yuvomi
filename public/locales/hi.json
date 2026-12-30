@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "चुना गया कैलेंडर अब मौजूद नहीं है।",
         "errorMoveTargetSame": "इवेंट ले जाने के लिए कोई दूसरा कैलेंडर चुनें।",
         "errorSeriesNoOccurrence": "इस दोहराव से शुरुआती तारीख से एक भी घटना नहीं बनेगी।",
+        "errorSeriesDaysWouldMove": "इस पूरी शृंखला का समय नहीं बदला जा सकता, क्योंकि इसके इवेंट किसी दूसरे दिन चले जाएँगे। इसके बजाय कोई एक इवेंट बदलें।",
         "localCalendarUploadsHint": "इस कैलेंडर के इवेंट Apple Calendar के ज़रिए iCloud पर अपलोड होते हैं।",
         "visibilityStaysLocalHint": "Yuvomi में रहता है, iCloud पर अपलोड नहीं होता।",
         "icloudRemoveToggle": "iCloud से हटाएँ",

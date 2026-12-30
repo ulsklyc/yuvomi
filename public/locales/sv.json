@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Den valda kalendern finns inte längre.",
         "errorMoveTargetSame": "Välj en annan kalender att flytta händelserna till.",
         "errorSeriesNoOccurrence": "Med den här upprepningen skulle det inte finnas en enda händelse från startdatumet.",
+        "errorSeriesDaysWouldMove": "Tiden för hela den här serien kan inte ändras, händelserna skulle flyttas till en annan dag. Ändra en enskild händelse i stället.",
         "localCalendarUploadsHint": "Händelser i den här kalendern laddas upp till iCloud via Apple Calendar.",
         "visibilityStaysLocalHint": "Stannar i Yuvomi och laddas inte upp till iCloud.",
         "icloudRemoveToggle": "Ta bort från iCloud",
