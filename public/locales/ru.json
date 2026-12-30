@@ -2297,6 +2297,7 @@
         "clearResponsibleFilter": "Сбросить фильтр по ответственному",
         "groupByDay": "По дням",
         "groupByResponsible": "По ответственному",
+        "accountViewGroupByType": "Группировать по типу",
         "responsibleNobody": "Никто",
         "handoverToSplit": "Перенести в общие расходы",
         "loanRemainingInstallmentsForecast": "{{forecast}} (план: {{plan}})",

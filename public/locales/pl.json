@@ -2316,6 +2316,7 @@
         "clearResponsibleFilter": "Wyczyść filtr odpowiedzialnego",
         "groupByDay": "Według dni",
         "groupByResponsible": "Wg odpowiedzialnego",
+        "accountViewGroupByType": "Grupuj według typu",
         "responsibleNobody": "Nikt",
         "handoverToSplit": "Przenieś do wydatków wspólnych",
         "loanRemainingInstallmentsForecast": "{{forecast}} (wg planu: {{plan}})",
