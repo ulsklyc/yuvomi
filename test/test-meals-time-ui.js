@@ -63,7 +63,9 @@ test('changing the meal type never overwrites a time the person set', async () =
   let shown = [];
   const body = await saved(null, (dialog) => {
     dialog.field('#modal-start-time').value = '14:00';
+    dialog.field('#modal-start-time').dispatchEvent(new Event('input', { bubbles: true }));
     dialog.field('#modal-duration').value = '45';
+    dialog.field('#modal-duration').dispatchEvent(new Event('input', { bubbles: true }));
     dialog.type('dinner');
     dialog.type('breakfast');
     shown = fields(dialog);
@@ -105,7 +107,11 @@ test('"whole series" shows and compares the time of the series, not the one of t
   assert.ok(!('start_time' in untouched) && !('duration_minutes' in untouched), JSON.stringify(untouched));
   const set = await saved(week, (dialog) => { wholeSeries(dialog.field); dialog.field('#modal-start-time').value = '14:00'; });
   assert.equal(set.start_time, '14:00', 'the time of this week, chosen for the series');
-  const before = await saved(week, (dialog) => { dialog.field('#modal-start-time').value = '15:00'; wholeSeries(dialog.field); });
+  const before = await saved(week, (dialog) => {
+    dialog.field('#modal-start-time').value = '15:00';
+    dialog.field('#modal-start-time').dispatchEvent(new Event('input', { bubbles: true }));
+    wholeSeries(dialog.field);
+  });
   assert.equal(before.start_time, '15:00', 'an entered time survives the change of scope');
 
   // The series has a time, this week was cleared.
@@ -118,6 +124,33 @@ test('"whole series" shows and compares the time of the series, not the one of t
   assert.deepEqual(shown, ['19:00', '60']);
   assert.equal(reset.start_time, null);
   assert.ok(!('duration_minutes' in reset));
+});
+
+test('an entered time survives the scope switched back and forth, even once it matches the other scope (#4064)', async () => {
+  // The meal has its own 14:00/45, its series 19:00/60.
+  const meal = mealRow({
+    id: 2, date: MONDAY, start_time: '14:00', duration_minutes: 45,
+    recurrence_template_id: 4, recurrence_start_time: '19:00', recurrence_duration_minutes: 60,
+  });
+  /** @type {string[]} */
+  let afterBack = [];
+  const body = await saved(meal, (dialog) => {
+    // With "this meal" selected, enter the series' own values.
+    dialog.field('#modal-start-time').value = '19:00';
+    dialog.field('#modal-start-time').dispatchEvent(new Event('input', { bubbles: true }));
+    dialog.field('#modal-duration').value = '60';
+    dialog.field('#modal-duration').dispatchEvent(new Event('input', { bubbles: true }));
+    // Switch to "whole series": the fields already show the series' own values,
+    // so nothing changes - but the entered values stay marked as edited.
+    wholeSeries(dialog.field);
+    // Switch back to "this meal": the entered 19:00/60 must stay, not reset to
+    // the meal's own 14:00/45.
+    dialog.field('#modal-edit-scope').value = 'single';
+    dialog.field('#modal-edit-scope').dispatchEvent(new Event('change', { bubbles: true }));
+    afterBack = fields(dialog);
+  });
+  assert.deepEqual(afterBack, ['19:00', '60']);
+  assert.deepEqual([body.start_time, body.duration_minutes], ['19:00', 60]);
 });
 
 test('a series edit carries the time only when it was changed', async () => {
