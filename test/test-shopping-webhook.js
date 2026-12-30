@@ -210,28 +210,30 @@ test('ein auf shopping:write beschraenktes Token der Adminperson erreicht die Ad
   // `shopping:write` ist typischerweise fuer eine Integration ausgestellt, die
   // Artikel abhakt - nicht fuer die Verwaltung des Haushalts. Es soll die
   // Home-Assistant- oder n8n-Adresse weder lesen noch umbiegen koennen, auch
-  // wenn das Token auf die Adminperson lautet. Dieselbe Luecke wie bei den
-  // Abo-Quell-URLs (integrationDetailsVisible() in server/scopes.js) - nur
-  // dass es hier kein Feld gibt, das man stattdessen zeigen koennte, darum
-  // die volle Absage statt einer gekuerzten Antwort.
+  // wenn das Token auf die Adminperson lautet. Anders als beim Mitglied oben
+  // greift hier nicht die Rollenschranke (`admin_required`), sondern die
+  // 'administer'-Regel selbst (server/authorize/modules.ts): ein gescoptes
+  // Token eines Admin-Accounts bekommt `scope` - requireAdmin blockt es also
+  // schon vor dem Handler, mit der Absage des allgemeinen Scope-Gates.
   const credential = mintToken('shopping-admin-token', { subject: ADMIN, scopes: ['shopping:write'] });
   const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
   assert.equal(putR.status, 403);
-  assert.equal(putR.body.reason, 'admin_required');
+  assert.equal(putR.body.error, 'Token scope does not permit this operation.');
 
   const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
   assert.equal(getR.status, 403);
-  assert.equal(getR.body.reason, 'admin_required');
+  assert.equal(getR.body.error, 'Token scope does not permit this operation.');
 });
 
 test('ein auf shopping:read beschraenktes Token der Adminperson liest die Adresse trotzdem nicht', async () => {
   // Dieselbe Absage wie bei shopping:write oben, jetzt am LESENDEN Scope: ein
   // `shopping:read`-Token deckt GET /shopping/webhook am Scope-Gate formal ab,
-  // bleibt aber ein Integrations-Token, kein Verwaltungszugang.
+  // bleibt aber ein Integrations-Token, kein Verwaltungszugang - requireAdmin
+  // blockt es mit derselben allgemeinen Scope-Absage.
   const credential = mintToken('shopping-read-admin-token', { subject: ADMIN, scopes: ['shopping:read'] });
   const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
   assert.equal(getR.status, 403);
-  assert.equal(getR.body.reason, 'admin_required');
+  assert.equal(getR.body.error, 'Token scope does not permit this operation.');
 });
 
 test('ein auf health:write beschraenktes Token der Adminperson erreicht die Adresse gar nicht erst', async () => {

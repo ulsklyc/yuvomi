@@ -2867,13 +2867,6 @@ main#component-root
                         color: rgb(99, 97, 91)
                         font-size: 13px
                         line-height: 19.11px
-                      max-width: 280px
-                      min-height: auto
-                      margin-top: 0px
-                      margin-bottom: 0px
-                      color: rgb(99, 97, 91)
-                      font-size: 13px
-                      line-height: 19.11px
               section#shopping-webhook-section.settings-section
                 box-sizing: border-box
                 margin-bottom: 24px
