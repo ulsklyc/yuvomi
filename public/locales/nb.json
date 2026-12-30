@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Den valgte kalenderen finnes ikke lenger.",
         "errorMoveTargetSame": "Velg en annen kalender å flytte hendelsene til.",
         "errorSeriesNoOccurrence": "Med denne gjentakelsen ville det ikke vært en eneste avtale fra startdatoen.",
+        "errorSeriesDaysWouldMove": "Tidspunktet for hele denne serien kan ikke endres, hendelsene ville flyttet seg til en annen dag. Endre en enkelt hendelse i stedet.",
         "localCalendarUploadsHint": "Avtaler i denne kalenderen lastes opp til iCloud via Apple Calendar.",
         "visibilityStaysLocalHint": "Blir i Yuvomi og lastes ikke opp til iCloud.",
         "icloudRemoveToggle": "Fjern fra iCloud",

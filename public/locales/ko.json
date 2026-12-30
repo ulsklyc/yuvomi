@@ -1441,6 +1441,7 @@
         "errorSelectedCalendarGone": "선택한 캘린더가 더 이상 없습니다.",
         "errorMoveTargetSame": "일정을 이동할 다른 캘린더를 선택하세요.",
         "errorSeriesNoOccurrence": "이 반복 설정으로는 시작일부터 일정이 하나도 생기지 않습니다.",
+        "errorSeriesDaysWouldMove": "이 반복 일정 전체의 시간은 변경할 수 없습니다. 일정이 다른 날로 옮겨지기 때문입니다. 대신 일정을 하나씩 변경하세요.",
         "localCalendarUploadsHint": "이 캘린더의 일정은 Apple Calendar를 통해 iCloud에 업로드됩니다.",
         "visibilityStaysLocalHint": "Yuvomi에만 남고 iCloud에 업로드되지 않습니다.",
         "icloudRemoveToggle": "iCloud에서 제거",

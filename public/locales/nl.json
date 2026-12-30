@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "De gekozen agenda bestaat niet meer.",
         "errorMoveTargetSame": "Kies een andere agenda om de afspraken naartoe te verplaatsen.",
         "errorSeriesNoOccurrence": "Met deze herhaling zou er vanaf de begindatum geen enkele afspraak zijn.",
+        "errorSeriesDaysWouldMove": "De tijd van deze hele reeks kan niet worden gewijzigd, de afspraken zouden naar een andere dag verschuiven. Wijzig in plaats daarvan één afspraak.",
         "localCalendarUploadsHint": "Afspraken in deze agenda worden via Apple Calendar naar iCloud geüpload.",
         "visibilityStaysLocalHint": "Blijft in Yuvomi, wordt niet naar iCloud geüpload.",
         "icloudRemoveToggle": "Uit iCloud verwijderen",

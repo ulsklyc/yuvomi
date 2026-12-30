@@ -1596,6 +1596,7 @@
         "errorSelectedCalendarGone": "Выбранного календаря больше нет.",
         "errorMoveTargetSame": "Выберите другой календарь для переноса событий.",
         "errorSeriesNoOccurrence": "При таком повторе с даты начала не было бы ни одного события.",
+        "errorSeriesDaysWouldMove": "Время всей этой серии изменить нельзя: её события сместились бы на другой день. Измените вместо этого отдельное событие.",
         "localCalendarUploadsHint": "События этого календаря загружаются в iCloud через Apple Calendar.",
         "visibilityStaysLocalHint": "Остаётся в Yuvomi и не загружается в iCloud.",
         "icloudRemoveToggle": "Удалить из iCloud",

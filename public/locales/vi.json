@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Lịch đã chọn không còn tồn tại.",
         "errorMoveTargetSame": "Chọn một lịch khác để chuyển các sự kiện đến.",
         "errorSeriesNoOccurrence": "Với kiểu lặp lại này sẽ không có sự kiện nào từ ngày bắt đầu.",
+        "errorSeriesDaysWouldMove": "Không thể thay đổi giờ của cả chuỗi này vì các sự kiện sẽ chuyển sang ngày khác. Hãy thay đổi từng sự kiện.",
         "localCalendarUploadsHint": "Sự kiện trong lịch này được tải lên iCloud qua Apple Calendar.",
         "visibilityStaysLocalHint": "Ở lại Yuvomi, không được tải lên iCloud.",
         "icloudRemoveToggle": "Xóa khỏi iCloud",

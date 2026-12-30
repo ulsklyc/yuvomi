@@ -7,7 +7,8 @@
 import { isOccurrenceKey, occurrenceClock, occurrenceSlotOf } from '../calendar-events.js';
 import { rowVisible } from '../../authorize/index.ts';
 import { fanOutEventReminders } from '../event-reminder-fanout.js';
-import { hasExplicitZone, householdTimeZone } from '../../utils/timezone.js';
+import { hasExplicitZone, householdTimeZone, shiftDateKey } from '../../utils/timezone.js';
+import { seriesDayStep } from '../series-day-step.ts';
 import {
   CalendarOccurrenceError, CalendarAttachmentCloneRequiredError, parseOverrideFields,
   occurrencesForKey, baseOccurrenceFor, resolveOccurrence, SCALAR_OVERRIDE_FIELDS, runTransaction,
@@ -156,8 +157,9 @@ function seriesReadsHouseholdZone(row) {
 /**
  * Bildet einen Schluessel der alten Fassung auf den der neuen ab, ueber den
  * Schleifentag. `null` heisst: bleibt, wie er ist.
+ * `dayStep`: um so viele Tage zaehlt die neue Fassung ihre Vorkommen anders (`seriesDayStep`, #4186).
  */
-export function slotRekeyer(fromSeries, toSeries, fromZone, toZone = fromZone) {
+export function slotRekeyer(fromSeries, toSeries, fromZone, toZone = fromZone, dayStep = 0) {
   const from = occurrenceClock(fromSeries, fromZone);
   const to = occurrenceClock(toSeries, toZone);
   return (key) => {
@@ -168,7 +170,7 @@ export function slotRekeyer(fromSeries, toSeries, fromZone, toZone = fromZone) {
       days = occurrencesForKey(fromSeries, key, fromZone).map((row) => occurrenceSlotOf(row).day);
     }
     if (days.length !== 1) return null;
-    const next = to.keyFor(days[0]);
+    const next = to.keyFor(dayStep ? shiftDateKey(days[0], dayStep) : days[0]);
     return next === key ? null : next;
   };
 }
@@ -236,7 +238,9 @@ export function rekeyForHouseholdZoneChange(database, fromZone, toZone) {
  */
 export function rekeySeriesAfterUpdate(database, before, after, householdZone) {
   if (!seriesClockChanged(before, after, householdZone)) return 0;
-  return rekeySeriesExceptions(database, before.id, slotRekeyer(before, after, householdZone));
+  return rekeySeriesExceptions(database, before.id, slotRekeyer(
+    before, after, householdZone, householdZone, seriesDayStep(before, after, householdZone),
+  ));
 }
 
 function applySeriesChanges(database, seriesId, changes) {
@@ -362,7 +366,7 @@ export function updateSeriesWithOverrides(database, {
     // umgeschluesselten Schleifentag kein Vorkommen mehr hat.
     const seriesZone = householdTimeZone(database);
     const proposedRekey = seriesClockChanged(current, proposed, seriesZone)
-      ? slotRekeyer(current, proposed, seriesZone)
+      ? slotRekeyer(current, proposed, seriesZone, seriesZone, seriesDayStep(current, proposed, seriesZone))
       : () => null;
     const orphans = classifyOrphans(
       children, proposed, detachAll, seriesZone,
@@ -458,7 +462,7 @@ export function updateSeriesWithOverrides(database, {
     // Vorschlag: PUT schreibt den Start in Speicherform (Wanduhr), und die
     // Schluessel muessen zu dem passen, was die Expansion ab jetzt liest.
     const rekey = seriesClockChanged(current, updated, seriesZone)
-      ? slotRekeyer(current, updated, seriesZone)
+      ? slotRekeyer(current, updated, seriesZone, seriesZone, seriesDayStep(current, updated, seriesZone))
       : null;
     const keyed = new Map(children.map((child) => [
       Number(child.id),

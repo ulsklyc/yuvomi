@@ -1441,6 +1441,7 @@
         "errorSelectedCalendarGone": "Den gewählten Kalender gibt es nicht mehr.",
         "errorMoveTargetSame": "Wähle einen anderen Kalender, in den die Termine verschoben werden sollen.",
         "errorSeriesNoOccurrence": "Mit dieser Wiederholung gäbe es ab dem Startdatum keinen einzigen Termin.",
+        "errorSeriesDaysWouldMove": "Die Zeit dieser ganzen Serie lässt sich nicht ändern, ihre Termine würden auf einen anderen Tag rutschen. Ändere stattdessen einen einzelnen Termin.",
         "localCalendarUploadsHint": "Termine in diesem Kalender werden über Apple Calendar zu iCloud hochgeladen.",
         "visibilityStaysLocalHint": "Bleibt in Yuvomi, wird nicht zu iCloud hochgeladen.",
         "icloudRemoveToggle": "Aus iCloud entfernen",

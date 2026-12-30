@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A new time for a whole series no longer moves it to another weekday** (#4186). An older or
+  synced series can be stored in UTC, where its day may differ from the one you see: Friday 00:30
+  UTC is Thursday evening in New York. Such a series now stays on the days you see, together with
+  its changed and deleted occurrences. Where no rule says the same, as for "the 31st of each month",
+  the change is refused and the app says why. Saving only the title or another field leaves the
+  times as they are stored.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

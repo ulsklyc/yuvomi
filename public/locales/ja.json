@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "選んだカレンダーはもう存在しません。",
         "errorMoveTargetSame": "予定の移動先として別のカレンダーを選んでください。",
         "errorSeriesNoOccurrence": "この繰り返しでは、開始日以降に予定が1件もありません。",
+        "errorSeriesDaysWouldMove": "この繰り返し全体の時刻は変更できません。予定が別の日に移動してしまいます。代わりに予定を1件ずつ変更してください。",
         "localCalendarUploadsHint": "このカレンダーの予定は Apple Calendar を通じて iCloud にアップロードされます。",
         "visibilityStaysLocalHint": "Yuvomi に残り、iCloud にはアップロードされません。",
         "icloudRemoveToggle": "iCloud から削除",

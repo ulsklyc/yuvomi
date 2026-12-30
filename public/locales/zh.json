@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "所选的日历已不存在。",
         "errorMoveTargetSame": "请选择另一个日历来移动这些事件。",
         "errorSeriesNoOccurrence": "按此重复设置，从开始日期起不会有任何日程。",
+        "errorSeriesDaysWouldMove": "无法更改整个系列的时间，否则其日程会移到另一天。请改为更改单个日程。",
         "localCalendarUploadsHint": "此日历中的日程会通过 Apple Calendar 上传到 iCloud。",
         "visibilityStaysLocalHint": "保留在 Yuvomi，不会上传到 iCloud。",
         "icloudRemoveToggle": "从 iCloud 移除",

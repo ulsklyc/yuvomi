@@ -1512,6 +1512,7 @@
         "errorSelectedCalendarGone": "Vybraný kalendář už neexistuje.",
         "errorMoveTargetSame": "Vyberte jiný kalendář, do kterého se události přesunou.",
         "errorSeriesNoOccurrence": "S tímto opakováním by od data zahájení nebyl žádný termín.",
+        "errorSeriesDaysWouldMove": "Čas celé této série nelze změnit, její události by se přesunuly na jiný den. Změňte místo toho jednotlivou událost.",
         "localCalendarUploadsHint": "Události v tomto kalendáři se nahrávají do iCloudu přes Apple Calendar.",
         "visibilityStaysLocalHint": "Zůstane v Yuvomi, do iCloudu se nenahraje.",
         "icloudRemoveToggle": "Odebrat z iCloudu",

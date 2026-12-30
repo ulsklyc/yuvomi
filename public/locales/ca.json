@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "El calendari que has triat ja no existeix.",
         "errorMoveTargetSame": "Tria un calendari diferent per moure-hi els esdeveniments.",
         "errorSeriesNoOccurrence": "Amb aquesta repetició no hi hauria cap esdeveniment a partir de la data d'inici.",
+        "errorSeriesDaysWouldMove": "No es pot canviar l'hora de tota aquesta sèrie: els seus esdeveniments passarien a un altre dia. Canvia'n un de sol.",
         "localCalendarUploadsHint": "Els esdeveniments d'aquest calendari es pugen a l'iCloud mitjançant el Calendari d'Apple.",
         "visibilityStaysLocalHint": "Es queda al Yuvomi, no es puja a l'iCloud.",
         "icloudRemoveToggle": "Suprimeix de l'iCloud",

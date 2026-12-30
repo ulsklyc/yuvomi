@@ -1422,6 +1422,7 @@
         "errorSelectedCalendarGone": "Le calendrier choisi n’existe plus.",
         "errorMoveTargetSame": "Choisissez un autre calendrier vers lequel déplacer les événements.",
         "errorSeriesNoOccurrence": "Avec cette répétition, il n’y aurait aucun événement à partir de la date de début.",
+        "errorSeriesDaysWouldMove": "L'heure de toute cette série ne peut pas être modifiée : ses événements passeraient à un autre jour. Modifiez plutôt un seul événement.",
         "localCalendarUploadsHint": "Les événements de cet agenda sont envoyés vers iCloud via Apple Calendar.",
         "visibilityStaysLocalHint": "Reste dans Yuvomi, n’est pas envoyé vers iCloud.",
         "icloudRemoveToggle": "Retirer d’iCloud",
