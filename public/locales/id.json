@@ -1093,7 +1093,15 @@
         "durationLabel": "Durasi (menit)",
         "durationReadLabel": "Durasi",
         "startTimeInvalid": "Masukkan waktu yang valid.",
-        "durationInvalid": "Masukkan durasi 1 hingga 1440 menit."
+        "durationInvalid": "Masukkan durasi 1 hingga 1440 menit.",
+        "logWhoAte": "Siapa yang makan ini?",
+        "logAlreadyLogged": "Sudah dicatat",
+        "logAlreadyLoggedCount": "Dicatat {{count}} kali",
+        "logAlreadyLoggedCount_one": "Dicatat {{count}} kali",
+        "logLoggedByLabel": "Sudah dicatat oleh",
+        "logSelectPerson": "Pilih setidaknya satu orang.",
+        "logNoRecipe": "Menu ini tidak memiliki resep tertaut.",
+        "errorMealGone": "Menu ini sudah tidak ada."
     },
     "calendar": {
         "searchOpen": "Cari acara",

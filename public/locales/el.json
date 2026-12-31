@@ -1074,7 +1074,15 @@
         "durationLabel": "Διάρκεια (λεπτά)",
         "durationReadLabel": "Διάρκεια",
         "startTimeInvalid": "Εισαγάγετε έγκυρη ώρα.",
-        "durationInvalid": "Εισαγάγετε διάρκεια από 1 έως 1440 λεπτά."
+        "durationInvalid": "Εισαγάγετε διάρκεια από 1 έως 1440 λεπτά.",
+        "logWhoAte": "Ποιος το έφαγε;",
+        "logAlreadyLogged": "Ήδη καταχωρισμένο",
+        "logAlreadyLoggedCount": "Καταχωρίστηκε {{count}} φορές",
+        "logAlreadyLoggedCount_one": "Καταχωρίστηκε {{count}} φορά",
+        "logLoggedByLabel": "Ήδη καταχωρίστηκε από",
+        "logSelectPerson": "Επιλέξτε τουλάχιστον ένα άτομο.",
+        "logNoRecipe": "Αυτό το γεύμα δεν έχει συνδεδεμένη συνταγή.",
+        "errorMealGone": "Αυτό το γεύμα δεν υπάρχει πλέον."
     },
     "calendar": {
         "searchOpen": "Αναζήτηση εκδηλώσεων",

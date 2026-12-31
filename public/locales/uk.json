@@ -1234,7 +1234,17 @@
         "durationLabel": "Тривалість (хвилини)",
         "durationReadLabel": "Тривалість",
         "startTimeInvalid": "Введіть правильний час.",
-        "durationInvalid": "Введіть тривалість від 1 до 1440 хвилин."
+        "durationInvalid": "Введіть тривалість від 1 до 1440 хвилин.",
+        "logWhoAte": "Хто це їв?",
+        "logAlreadyLogged": "Вже записано",
+        "logAlreadyLoggedCount": "Записано {{count}} разів",
+        "logAlreadyLoggedCount_one": "Записано {{count}} раз",
+        "logLoggedByLabel": "Вже записав",
+        "logSelectPerson": "Виберіть принаймні одну особу.",
+        "logNoRecipe": "До цього прийому їжі не прив'язано рецепт.",
+        "errorMealGone": "Цього прийому їжі більше не існує.",
+        "logAlreadyLoggedCount_few": "Записано {{count}} рази",
+        "logAlreadyLoggedCount_many": "Записано {{count}} разів"
     },
     "calendar": {
         "searchOpen": "Пошук подій",

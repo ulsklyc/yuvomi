@@ -30,6 +30,8 @@ export const state: MealsPageState = {
 export const mealsState: MealsPageVars = {
   // Container-Referenz für Hilfsfunktionen (wird in render() gesetzt)
   _container: null,
+  _userId: null,
+  _userName: null,
 
   /**
    * Steht die Rezept-Spalte schon (ein- oder ausgeklappt)? Erst dann darf das

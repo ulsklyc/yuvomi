@@ -13,13 +13,14 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
-import { state, mealsHooks } from '../state.ts';
+import { state, mealsHooks, mealsState } from '../state.ts';
 import { MEAL_TYPES } from '../common.ts';
-import { mealCanTransfer, readOnly, reminderAccess } from '../access.ts';
+import { hasStatedNutrition, mealCanTransfer, mayLogMeal, mayReadHealth, readOnly, reminderAccess } from '../access.ts';
 import { mealCook } from '../cook.ts';
 import { transferMeal } from '../meal-actions.ts';
 import { recipeIngredientsOf } from './meal-form.ts';
 import { formatMealReminderText } from './meal-reminder.ts';
+import { openMealLogEatenModal } from './meal-log-eaten.ts';
 import { readRowTemplate } from './read-rows.ts';
 import type { Meal, MealReminder } from '../types.ts';
 
@@ -45,7 +46,22 @@ import type { Meal, MealReminder } from '../types.ts';
  * Serie kennt nur diesen einen Rhythmus (`repeat_weekly` in
  * server/routes/meals.js); kommt ein zweiter dazu, braucht er sein eigenes Wort.
  */
-export function mealRead(meal: Meal, reminder: MealReminder | null = null): Markup {
+function formatLoggedBy(entries: { user_id: number }[]): string {
+  const counts = new Map<number, number>();
+  for (const entry of entries) {
+    counts.set(entry.user_id, (counts.get(entry.user_id) ?? 0) + 1);
+  }
+  const parts: string[] = [];
+  for (const [userId, count] of counts) {
+    const member = state.members.find((m) => m.id === userId);
+    const name = member?.display_name || (userId === mealsState._userId ? (mealsState._userName || t('recipes.logPersonSelf')) : null);
+    if (!name) continue;
+    parts.push(count > 1 ? `${name} (${count}×)` : name);
+  }
+  return parts.join(', ');
+}
+
+export function mealRead(meal: Meal, reminder: MealReminder | null = null, loggedByText: string = ''): Markup {
   const typeLabel = MEAL_TYPES().find((mt) => mt.key === meal.meal_type)?.label ?? '';
   // Ohne eigene Zutaten gelten die des Rezepts (recipeIngredientsOf, R23 D13).
   const ownOrRecipe = meal.ingredients?.length ? meal.ingredients : recipeIngredientsOf(meal);
@@ -82,6 +98,7 @@ export function mealRead(meal: Meal, reminder: MealReminder | null = null): Mark
         ${readRowTemplate({ icon: 'repeat-2', label: t('meals.recurrenceBadge'), value: meal.recurrence_template_id ? t('meals.recurrenceWeekly') : '' })}
         ${readRowTemplate({ icon: 'calendar-range', label: t('meals.recurrenceUntilLabel'), value: meal.recurrence_template_id && meal.recurrence_end_date ? dateText(meal.recurrence_end_date) : '' })}
         ${reminder ? readRowTemplate({ icon: 'bell', label: t('reminders.sectionTitle'), value: formatMealReminderText(reminder) }) : nothing}
+        ${loggedByText ? readRowTemplate({ icon: 'check-circle-2', label: t('meals.logLoggedByLabel'), value: loggedByText }) : nothing}
       </div>
     </div>`;
 }
@@ -99,13 +116,28 @@ export function mealRead(meal: Meal, reminder: MealReminder | null = null): Mark
  */
 export function openMealReadModal(meal: Meal, anchor: HTMLElement | null = null) {
   const body = document.createElement('div');
+  let reminder: MealReminder | null = null;
+  let loggedByText = '';
+  const redraw = () => {
+    if (!body.isConnected) return;
+    draw(body, mealRead(meal, reminder, loggedByText));
+  };
   draw(body, mealRead(meal));
   if (meal.has_reminder && reminderAccess() !== 'none') {
     api.get(`/reminders?entity_type=meal&entity_id=${meal.id}`)
       .then((res) => {
-        const reminder: MealReminder | null = res?.data ?? null;
-        if (!reminder || !body.isConnected) return;
-        draw(body, mealRead(meal, reminder));
+        reminder = res?.data ?? null;
+        if (reminder) redraw();
+      })
+      .catch(() => {});
+  }
+  const recipe = meal.recipe_id ? state.recipes.find((r) => r.id === meal.recipe_id) ?? null : null;
+  if (meal.recipe_id && hasStatedNutrition(recipe) && mayReadHealth()) {
+    api.get(`/health/nutrition/entries?from=${encodeURIComponent(meal.date)}&to=${encodeURIComponent(meal.date)}&source_recipe_id=${encodeURIComponent(String(meal.recipe_id))}`)
+      .then((res) => {
+        const rows = Array.isArray(res?.data) ? res.data as { user_id: number }[] : [];
+        loggedByText = formatLoggedBy(rows);
+        if (loggedByText) redraw();
       })
       .catch(() => {});
   }
@@ -114,15 +146,23 @@ export function openMealReadModal(meal: Meal, anchor: HTMLElement | null = null)
     await (close ?? closeDetailView)({ force: true });
     next();
   };
-  const actions = ro ? [] : withPrimaryEdit([
-    mealCanTransfer(meal) && {
+  const secondaryActions = [
+    mayLogMeal(meal, recipe) && {
+      id: 'meal-read-log-eaten',
+      label: t('recipes.logEaten'),
+      icon: 'utensils',
+      variant: 'secondary',
+      onClick: leave(() => openMealLogEatenModal(meal, recipe!)),
+    },
+    !ro && mealCanTransfer(meal) && {
       id: 'meal-read-transfer',
       label: t('common.toShoppingList'),
       icon: 'shopping-cart',
       variant: 'secondary',
       onClick: leave(() => transferMeal(meal.id, null)),
     },
-  ], {
+  ].filter(Boolean);
+  const actions = ro ? secondaryActions : withPrimaryEdit(secondaryActions, {
     id: 'meal-read-edit',
     label: t('common.edit'),
     onClick: leave(() => mealsHooks.openMealModal!({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type })),

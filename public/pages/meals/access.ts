@@ -4,9 +4,11 @@
  */
 
 import { navModuleAccess } from '/permissions.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
+import { NUTRIENT_KEYS } from '/utils/health-nutrition.ts';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mayWritePath } from '/utils/module-access.ts';
-import type { Meal } from './types.ts';
+import type { Meal, Recipe } from './types.ts';
 
 /**
  * Darf dieses Konto in den Essensplan schreiben? Regel 1 in
@@ -56,4 +58,33 @@ export function mealCanTransfer(meal: Meal) {
  */
 export function reminderAccess() {
   return navModuleAccess('calendar');
+}
+
+/** Whether the recipe states at least one of the eight nutrients (0 counts). */
+export function hasStatedNutrition(recipe: Recipe | null | undefined): boolean {
+  if (!recipe) return false;
+  return NUTRIENT_KEYS.some((key) => {
+    const val = recipe[`nutrition_${key}`];
+    return val !== null && val !== undefined;
+  });
+}
+
+/** Whether this account may read nutrition entries to show who already logged a meal. */
+export function mayReadHealth(): boolean {
+  return !isModuleDisabled('health') && navModuleAccess('health') !== 'none';
+}
+
+/**
+ * Whether a planned meal offers "Log as eaten" (#1328): it must carry a linked
+ * recipe that states at least one nutrient, and this account must be allowed to
+ * write to the health intake log (independent of `meals` write access).
+ */
+export function mayLogMeal(meal: Meal, recipe: Recipe | null | undefined): boolean {
+  return Boolean(
+    meal.recipe_id
+    && recipe
+    && hasStatedNutrition(recipe)
+    && !isModuleDisabled('health')
+    && mayWritePath('/health/nutrition/entries/from-meal'),
+  );
 }

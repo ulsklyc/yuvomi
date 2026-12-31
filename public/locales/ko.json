@@ -1093,7 +1093,15 @@
         "durationLabel": "소요 시간(분)",
         "durationReadLabel": "소요 시간",
         "startTimeInvalid": "올바른 시간을 입력하세요.",
-        "durationInvalid": "1~1440분 사이의 시간을 입력하세요."
+        "durationInvalid": "1~1440분 사이의 시간을 입력하세요.",
+        "logWhoAte": "누가 먹었나요?",
+        "logAlreadyLogged": "이미 기록됨",
+        "logAlreadyLoggedCount": "{{count}}회 기록됨",
+        "logAlreadyLoggedCount_one": "{{count}}회 기록됨",
+        "logLoggedByLabel": "이미 기록한 사람",
+        "logSelectPerson": "최소 한 명을 선택하세요.",
+        "logNoRecipe": "이 식사에는 연결된 레시피가 없습니다.",
+        "errorMealGone": "이 식사는 더 이상 존재하지 않습니다."
     },
     "calendar": {
         "searchOpen": "일정 검색",

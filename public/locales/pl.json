@@ -1253,7 +1253,17 @@
         "durationLabel": "Czas trwania (minuty)",
         "durationReadLabel": "Czas trwania",
         "startTimeInvalid": "Podaj prawidłową godzinę.",
-        "durationInvalid": "Podaj czas trwania od 1 do 1440 minut."
+        "durationInvalid": "Podaj czas trwania od 1 do 1440 minut.",
+        "logWhoAte": "Kto to zjadł?",
+        "logAlreadyLogged": "Już zapisano",
+        "logAlreadyLoggedCount": "Zapisano {{count}} razy",
+        "logAlreadyLoggedCount_one": "Zapisano {{count}} raz",
+        "logLoggedByLabel": "Już zapisane przez",
+        "logSelectPerson": "Wybierz co najmniej jedną osobę.",
+        "logNoRecipe": "Ten posiłek nie ma powiązanego przepisu.",
+        "errorMealGone": "Ten posiłek już nie istnieje.",
+        "logAlreadyLoggedCount_few": "Zapisano {{count}} razy",
+        "logAlreadyLoggedCount_many": "Zapisano {{count}} razy"
     },
     "calendar": {
         "searchOpen": "Szukaj wydarzeń",

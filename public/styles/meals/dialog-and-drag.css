@@ -307,4 +307,113 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+.meal-log-date {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.meal-log-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.meal-log-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-2);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.meal-log-person.is-selected {
+  border-color: var(--active-module-accent, var(--module-accent, var(--color-accent)));
+  background: var(--color-surface);
+  background: color-mix(in srgb, var(--active-module-accent, var(--module-accent, var(--color-accent))) var(--tint-state), var(--color-surface));
+}
+
+.meal-log-person__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--target-md);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: 1;
+}
+
+.meal-log-person__box {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border-control);
+  background: var(--color-field-bg);
+  color: transparent;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.meal-log-person.is-selected .meal-log-person__box {
+  border-color: var(--active-module-accent, var(--module-accent, var(--color-accent)));
+  background: var(--active-module-accent, var(--module-accent, var(--color-accent)));
+  color: var(--color-ink-on-vivid);
+}
+
+.meal-log-person__check:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.meal-log-person__check:has(.user-ms__checkbox:checked) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.meal-log-person:not(.is-selected) .meal-log-person__portions {
+  opacity: 0.55;
+}
+
+.meal-log-person__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.meal-log-person__name {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.meal-log-person__status {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.meal-log-person__portions {
+  width: 5rem;
+  flex-shrink: 0;
+}
+
+.meal-log-person__portions .form-input {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 }

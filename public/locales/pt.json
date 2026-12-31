@@ -1074,7 +1074,15 @@
         "durationLabel": "Duração (minutos)",
         "durationReadLabel": "Duração",
         "startTimeInvalid": "Introduza uma hora válida.",
-        "durationInvalid": "Introduza uma duração de 1 a 1440 minutos."
+        "durationInvalid": "Introduza uma duração de 1 a 1440 minutos.",
+        "logWhoAte": "Quem comeu isto?",
+        "logAlreadyLogged": "Já registado",
+        "logAlreadyLoggedCount": "Registado {{count}} vezes",
+        "logAlreadyLoggedCount_one": "Registado {{count}} vez",
+        "logLoggedByLabel": "Já registado por",
+        "logSelectPerson": "Selecione pelo menos uma pessoa.",
+        "logNoRecipe": "Esta refeição não tem uma receita associada.",
+        "errorMealGone": "Esta refeição já não existe."
     },
     "calendar": {
         "searchOpen": "Pesquisar eventos",

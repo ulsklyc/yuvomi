@@ -1314,7 +1314,18 @@
         "durationLabel": "المدة (بالدقائق)",
         "durationReadLabel": "المدة",
         "startTimeInvalid": "أدخل وقتًا صالحًا.",
-        "durationInvalid": "أدخل مدة من 1 إلى 1440 دقيقة."
+        "durationInvalid": "أدخل مدة من 1 إلى 1440 دقيقة.",
+        "logWhoAte": "من تناول هذه الوجبة؟",
+        "logAlreadyLogged": "مسجلة بالفعل",
+        "logAlreadyLoggedCount": "تم التسجيل {{count}} مرات",
+        "logAlreadyLoggedCount_one": "تم التسجيل مرة واحدة",
+        "logLoggedByLabel": "مسجلة بالفعل بواسطة",
+        "logSelectPerson": "اختر شخصا واحدا على الأقل.",
+        "logNoRecipe": "لا ترتبط هذه الوجبة بوصفة.",
+        "errorMealGone": "هذه الوجبة لم تعد موجودة.",
+        "logAlreadyLoggedCount_two": "تم التسجيل مرتين",
+        "logAlreadyLoggedCount_few": "تم التسجيل {{count}} مرات",
+        "logAlreadyLoggedCount_many": "تم التسجيل {{count}} مرة"
     },
     "calendar": {
         "searchOpen": "البحث عن المواعيد",

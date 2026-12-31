@@ -18,6 +18,7 @@ import { cookPicker, showCookForScope } from './dialogs/meal-cook.ts';
 import { mealFormMarkup } from './dialogs/meal-form.ts';
 import { saveModal } from './dialogs/meal-save.ts';
 import { mealRead } from './dialogs/meal-read.ts';
+import { openMealLogEatenModal } from './dialogs/meal-log-eaten.ts';
 import { openMealModal } from './dialogs/meal.ts';
 import { openRandomizeModal, runRandomize } from './dialogs/randomize.ts';
 import { renderSlot } from './views/meal-slot.ts';
@@ -87,6 +88,7 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   mealsLayoutMarkup,
   emptyWeekOptions,
   mealRead,
+  openMealLogEatenModal,
   wireGrid,
   onGridClick,
   planRecipeFromRail,

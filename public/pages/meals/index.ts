@@ -29,8 +29,10 @@ mealsHooks.openMealModal = openMealModal;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container: HTMLElement, { user: _user }: { user?: { role?: string } | null }) {
+export async function render(container: HTMLElement, { user }: { user?: { id?: number; display_name?: string; username?: string; role?: string } | null }) {
   mealsState._container = container;
+  mealsState._userId = user?.id ?? null;
+  mealsState._userName = user?.display_name ?? user?.username ?? null;
   mealsState._railSettled = false;
   draw(container, html`
     <div class="meals-page">

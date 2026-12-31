@@ -1074,7 +1074,15 @@
         "durationLabel": "Varighet (minutter)",
         "durationReadLabel": "Varighet",
         "startTimeInvalid": "Skriv inn et gyldig klokkeslett.",
-        "durationInvalid": "Skriv inn en varighet fra 1 til 1440 minutter."
+        "durationInvalid": "Skriv inn en varighet fra 1 til 1440 minutter.",
+        "logWhoAte": "Hvem spiste dette?",
+        "logAlreadyLogged": "Allerede registrert",
+        "logAlreadyLoggedCount": "Registrert {{count}} ganger",
+        "logAlreadyLoggedCount_one": "Registrert {{count}} gang",
+        "logLoggedByLabel": "Allerede registrert av",
+        "logSelectPerson": "Velg minst en person.",
+        "logNoRecipe": "Dette måltidet har ingen koblet oppskrift.",
+        "errorMealGone": "Dette måltidet finnes ikke lenger."
     },
     "calendar": {
         "searchOpen": "Søk etter hendelser",

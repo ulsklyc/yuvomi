@@ -189,6 +189,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['health_prevention_record_not_found', 'health.errorPreventionRecordGone'],
   ['health_nutrition_entry_not_found', 'health.errorNutritionEntryGone'],
   ['health_nutrition_recipe_no_servings', 'recipes.logNeedsServings'],
+  ['health_nutrition_meal_no_recipe', 'meals.logNoRecipe'],
+  ['health_nutrition_meal_not_found', 'meals.errorMealGone'],
   ['health_cycle_period_not_found', 'health.errorPeriodGone'],
   ['health_cycle_log_not_found', 'health.errorCycleDayGone'],
   // Import der Perioden-Historie: was eine eingefuegte oder gewaehlte Datei
@@ -725,6 +727,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'health_prevention_selected_type_not_found',
   'health_prevention_record_not_found',
   'health_nutrition_entry_not_found',
+  'health_nutrition_meal_not_found',
   'health_cycle_period_not_found',
   'health_cycle_log_not_found',
   'documents_folder_not_found',

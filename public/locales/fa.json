@@ -1093,7 +1093,15 @@
         "durationLabel": "مدت (دقیقه)",
         "durationReadLabel": "مدت",
         "startTimeInvalid": "زمان معتبری وارد کنید.",
-        "durationInvalid": "مدتی از 1 تا 1440 دقیقه وارد کنید."
+        "durationInvalid": "مدتی از 1 تا 1440 دقیقه وارد کنید.",
+        "logWhoAte": "چه کسی این را خورد؟",
+        "logAlreadyLogged": "قبلا ثبت شده",
+        "logAlreadyLoggedCount": "{{count}} بار ثبت شده",
+        "logAlreadyLoggedCount_one": "{{count}} بار ثبت شده",
+        "logLoggedByLabel": "قبلا ثبت شده توسط",
+        "logSelectPerson": "حداقل یک نفر را انتخاب کنید.",
+        "logNoRecipe": "این وعده دستور پخت متصلی ندارد.",
+        "errorMealGone": "این وعده دیگر وجود ندارد."
     },
     "calendar": {
         "searchOpen": "جستجوی رویدادها",

@@ -160,6 +160,7 @@ const EXPECTED = [
   'GET /nutrition/entries',
   'POST /nutrition/entries',
   'POST /nutrition/entries/from-recipe',
+  'POST /nutrition/entries/from-meal',
   'PATCH /nutrition/entries/:id',
   'DELETE /nutrition/entries/:id',
   'GET /nutrition/summary',
