@@ -5162,12 +5162,17 @@ test('the phone face row writes the self-set state next to the dot (#1591)', asy
 
 test('Wand-Modus shows a status read-only, also for a member with nothing to do, without the note (#1591)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { setHouseholdSize, getHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
   await withWallWindow(() => {
+    // The cases run side by side: another one may have left the size of a one-person household.
+    const size = getHouseholdSize();
+    setHouseholdSize(2);
     const out = markupOf(__test.renderWallSurface(/** @type {any} */ ({
       urgentTasks: [], upcomingEvents: [],
       users: [{ id: 1, display_name: 'Anna' }, { id: 2, display_name: 'Ben' }],
       familyStatuses: [{ user_id: 2, state: 'do_not_disturb', note: 'Secret note', expires_at: '2099-01-01T00:00:00Z' }],
     }), null, {}));
+    if (size === null) clearHouseholdSize(); else setHouseholdSize(size);
     nodeAssert.match(out, /class="wall-who__status"[^>]*data-avail="do_not_disturb"[^>]*>[^<]*availState_do_not_disturb/);
     nodeAssert.ok(!out.includes('Secret note'), 'a note is free text and the wall stands in a shared room');
     nodeAssert.ok(!/<button[^>]*wall-who/.test(out), 'nothing to operate');
