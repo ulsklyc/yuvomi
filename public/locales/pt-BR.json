@@ -5060,6 +5060,7 @@
         "rateType": "Tipo de cobrança",
         "rateDaily": "Tarifa diária",
         "rateHourly": "Tarifa por hora",
+        "rateNone": "Sem registro",
         "hourlyRate": "Tarifa por hora",
         "minutesWorked": "Minutos trabalhados",
         "hoursWorked": "Horas trabalhadas",

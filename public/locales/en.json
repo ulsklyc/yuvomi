@@ -5060,6 +5060,7 @@
         "rateType": "Billing type",
         "rateDaily": "Daily rate",
         "rateHourly": "Hourly rate",
+        "rateNone": "Not tracked",
         "hourlyRate": "Hourly rate",
         "minutesWorked": "Minutes worked",
         "hoursWorked": "Hours worked",

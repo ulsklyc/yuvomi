@@ -5338,6 +5338,7 @@
         "rateType": "Typ rozliczenia",
         "rateDaily": "Stawka dzienna",
         "rateHourly": "Stawka godzinowa",
+        "rateNone": "Nieewidencjonowane",
         "hourlyRate": "Stawka godzinowa",
         "minutesWorked": "Przepracowane minuty",
         "hoursWorked": "Przepracowane godziny",

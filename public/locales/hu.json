@@ -5060,6 +5060,7 @@
         "rateType": "Számlázás típusa",
         "rateDaily": "Napi díj",
         "rateHourly": "Óradíj",
+        "rateNone": "Nincs nyilvántartva",
         "hourlyRate": "Óradíj",
         "minutesWorked": "Ledolgozott percek",
         "hoursWorked": "Ledolgozott órák",

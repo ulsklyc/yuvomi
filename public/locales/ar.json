@@ -5472,6 +5472,7 @@
         "rateType": "نوع الفوترة",
         "rateDaily": "الأجر اليومي",
         "rateHourly": "الأجر بالساعة",
+        "rateNone": "غير متتبَّع",
         "hourlyRate": "الأجر بالساعة",
         "minutesWorked": "دقائق العمل",
         "hoursWorked": "ساعات العمل",

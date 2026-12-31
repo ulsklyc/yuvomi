@@ -5060,6 +5060,7 @@
         "rateType": "计费类型",
         "rateDaily": "日薪",
         "rateHourly": "时薪",
+        "rateNone": "不记录",
         "hourlyRate": "时薪",
         "minutesWorked": "工作分钟数",
         "hoursWorked": "工作小时数",

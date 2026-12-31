@@ -5060,6 +5060,7 @@
         "rateType": "Τύπος χρέωσης",
         "rateDaily": "Ημερήσιο ποσό",
         "rateHourly": "Ωριαία χρέωση",
+        "rateNone": "Δεν καταγράφεται",
         "hourlyRate": "Ωριαία χρέωση",
         "minutesWorked": "Λεπτά εργασίας",
         "hoursWorked": "Ώρες εργασίας",

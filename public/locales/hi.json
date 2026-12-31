@@ -5060,6 +5060,7 @@
         "rateType": "बिलिंग प्रकार",
         "rateDaily": "दैनिक दर",
         "rateHourly": "प्रति घंटा दर",
+        "rateNone": "दर्ज नहीं किया जाता",
         "hourlyRate": "प्रति घंटा दर",
         "minutesWorked": "काम के मिनट",
         "hoursWorked": "काम के घंटे",

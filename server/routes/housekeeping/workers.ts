@@ -48,6 +48,7 @@ import {
   reconcilePaymentTasks,
   loadWorkerById,
   monthlySummary,
+  isUnbilled,
   mayWriteHousekeeping,
   receiptAccess,
   MASKED_RECEIPTS,
@@ -113,9 +114,9 @@ function publicWorker(row: any, context: any = localDayContext(), receipts: Reco
     // Nur Tag und Monat bekannt (#2095): birth_date traegt dann 2000.
     birth_year_unknown: row.birth_year_unknown === 1,
     // Der Lohn ist eine Betragsangabe wie die am Besuch (R20, `amounts`).
-    daily_rate: receipts.amounts === true ? Number(row.daily_rate || 0) : null,
+    daily_rate: receipts.amounts === true && !isUnbilled(row) ? Number(row.daily_rate || 0) : null,
     rate_type: row.rate_type || 'daily',
-    hourly_rate: receipts.amounts === true ? Number(row.hourly_rate || 0) : null,
+    hourly_rate: receipts.amounts === true && !isUnbilled(row) ? Number(row.hourly_rate || 0) : null,
     payment_schedule: row.payment_schedule,
     calendar_color: row.calendar_color || DEFAULT_CALENDAR_COLOR,
     // Zwei verschiedene Fragen, die vorher dieselbe Zeile beantworteten:
@@ -185,7 +186,6 @@ function housekeepingDashboard(receipts: Record<string, any> = MASKED_RECEIPTS, 
   const workers = loadWorkers().map((row: any) => publicWorker(row, context, receipts));
   const worker = workers[0] ?? null;
   const summary = monthlySummary(monthValue, receipts);
-  const amounts = receipts.amounts === true;
   const lastVisit = latestVisit(db.get(), tz);
   const payment = db.get().prepare(`
     SELECT check_in, daily_rate, extras, paid_at
@@ -225,6 +225,11 @@ function housekeepingDashboard(receipts: Record<string, any> = MASKED_RECEIPTS, 
     const key = addMonthsClamped(`${chartFirstMonth}-01`, i).slice(0, 7);
     return chartByMonth.get(key) ?? { month: key, total: 0, pending: 0 };
   });
+  // A household where nobody is billed, and nothing is left to show from before,
+  // has no payments: `null`, which the page reads as "no payment section" (#1704).
+  const billing = !workers.length || workers.some((item: any) => !isUnbilled(item))
+    || chart.some((bucket: any) => bucket.total > 0);
+  const amounts = receipts.amounts === true && billing;
 
   return {
     worker,
@@ -316,10 +321,12 @@ export function registerWorkerRoutes(router: any) {
       // Type, presence and list of `daily_rate`, `hourly_rate`, `payment_schedule`
       // and `rate_type` hold the schema (#2810): a number resp. a value of
       // PAYMENT_SCHEDULES / RATE_TYPES, `null` or `""` for the default.
-      const dailyRate = req.body.daily_rate;
-      const hourlyRate = req.body.hourly_rate ?? null;
-      const schedule = req.body.payment_schedule || 'monthly';
       const rateType = req.body.rate_type || 'daily';
+      // Without billing no rate is stored, whatever an older form still sends (#1704).
+      const unbilled = rateType === 'none';
+      const dailyRate = unbilled ? 0 : req.body.daily_rate;
+      const hourlyRate = unbilled ? 0 : (req.body.hourly_rate ?? null);
+      const schedule = req.body.payment_schedule || 'monthly';
       const vCalendarColor = color(req.body.calendar_color || existing?.calendar_color || NEW_WORKER_COLOR, 'calendar_color');
       const vNotes = str(req.body.notes, 'notes', { max: MAX_TEXT, required: false });
       const errors = collectErrors([vDisplayName, vUsername, vPhone, vEmail, vYearUnknown, vBirthDate, vCalendarColor, vNotes]);

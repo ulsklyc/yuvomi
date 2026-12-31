@@ -13,8 +13,8 @@
 /** Wann die Kraft bezahlt wird; ohne Angabe `monthly` (CHECK der Tabelle housekeeping_workers). */
 export const PAYMENT_SCHEDULES = ['daily', 'twice_monthly', 'monthly'];
 
-/** Lohnart einer Kraft; ohne Angabe `daily`. */
-export const RATE_TYPES = ['daily', 'hourly'];
+/** Lohnart einer Kraft; ohne Angabe `daily`. `none`: ohne Abrechnung (#1704). */
+export const RATE_TYPES = ['daily', 'hourly', 'none'];
 
 /** Laenge des Anzeigenamens einer Kraft (nach trim gezaehlt). */
 export const MAX_WORKER_NAME = 128;

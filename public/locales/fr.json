@@ -5060,6 +5060,7 @@
         "rateType": "Type de facturation",
         "rateDaily": "Tarif journalier",
         "rateHourly": "Tarif horaire",
+        "rateNone": "Non suivi",
         "hourlyRate": "Tarif horaire",
         "minutesWorked": "Minutes travaillées",
         "hoursWorked": "Heures travaillées",

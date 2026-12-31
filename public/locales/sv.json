@@ -5060,6 +5060,7 @@
         "rateType": "Faktureringstyp",
         "rateDaily": "Dagsarvode",
         "rateHourly": "Timtaxa",
+        "rateNone": "Registreras inte",
         "hourlyRate": "Timtaxa",
         "minutesWorked": "Arbetade minuter",
         "hoursWorked": "Arbetade timmar",

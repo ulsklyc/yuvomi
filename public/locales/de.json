@@ -5064,6 +5064,7 @@
         "rateType": "Abrechnungsart",
         "rateDaily": "Tagessatz",
         "rateHourly": "Stundensatz",
+        "rateNone": "Nicht erfasst",
         "hourlyRate": "Stundensatz",
         "minutesWorked": "Arbeitszeit (Min.)",
         "hoursWorked": "Arbeitszeit",

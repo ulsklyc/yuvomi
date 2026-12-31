@@ -29,11 +29,17 @@ const HOUSEHOLD_DAY_NOTE = ' The household day decides `today_session` and the d
   + 'the client displays in decides, then the time zone of the server. Clients that send no `timezone` may still send `local_date` with '
   + '`timezone_offset_minutes`; up to v2.69.1 these decided even with a household time zone set.';
 
+// Without billing (#1704).
+const UNBILLED_NOTE = ' A housekeeper with `rate_type` `none` is not billed: their rate fields are `null`, and a visit recorded '
+  + 'that way (`rate_type` `none` on the visit) has `null` amounts, no payment task and cannot be paid, whatever the request sends. '
+  + 'Visits keep their own `rate_type`, so switching the housekeeper changes no recorded visit. Where nobody asked for is billed, '
+  + '`totals` is `null`; so are `pending_payments`, `paid_this_month` and `monthly_payments` once no amount of the last six months is left to show. ';
+
 // Betraege nur mit `housekeeping_view_amounts` (R20).
 const AMOUNTS_NOTE = ' Wages, payments and amounts need the `housekeeping_view_amounts` capability (the default for every account; new '
   + 'child accounts start without it). Without it every amount field is `null` - `daily_rate`, `hourly_rate`, `extras`, `total_amount`, '
   + '`totals`, `paid_at`, `payment_task_id`, `payment_task_status`, `payment_task_title`, `default_daily_rate`, the summary totals, '
-  + '`pending_payments`, `paid_this_month` and `monthly_payments` - while visits, times and people stay. ';
+  + '`pending_payments`, `paid_this_month` and `monthly_payments` - while visits, times and people stay. ' + UNBILLED_NOTE;
 
 const PAYMENT_TASK_NOTE = ' The payment task names the wage: it is created with visibility `assignees`, assigned to the caller when they hold '
   + '`housekeeping_view_amounts` and to every active admin; for a caller without it the first admin is its creator. '
@@ -164,7 +170,7 @@ const WORKER_BODY = body({
     email: text(MAX_TITLE, true),
     birth_date: { type: ['string', 'null'], pattern: OPTIONAL_DATE_PATTERN, description: 'The birth date `YYYY-MM-DD`; a day that does not exist is refused. `null` or `""` means none.' },
     birth_year_unknown: { type: 'boolean', description: 'Only day and month of `birth_date` are known (#2095).' },
-    daily_rate: amount('The daily rate.', false),
+    daily_rate: amount('The daily rate. With `rate_type` `none` send 0: any rate is ignored and none is stored.', false),
     hourly_rate: amount('The hourly rate; `null` or left out is 0.', true),
     rate_type: listed(RATE_TYPES, 'daily'),
     payment_schedule: listed(PAYMENT_SCHEDULES, 'monthly'),

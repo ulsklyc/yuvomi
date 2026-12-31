@@ -40,11 +40,11 @@ import {
   localDayContext,
   publicSession,
   loadOpenSession,
-  loadWorker,
   loadWorkers,
   reconcilePaymentTasks,
   loadWorkerById,
   monthlySummary,
+  isUnbilled,
   mayWriteHousekeeping,
   receiptAccess,
   MASKED_RECEIPTS,
@@ -60,8 +60,11 @@ function housekeepingPaymentTasksEnabled(database: ReturnType<typeof db.get> = d
 }
 
 function defaultDailyRate() {
-  const worker = loadWorker();
+  const workers = loadWorkers();
+  const worker = workers.find((row: any) => !isUnbilled(row));
   if (worker) return Number(worker.daily_rate || 0);
+  // A household that bills nobody has no default, whatever an old visit says (#1704).
+  if (workers.length) return 0;
   const row = latestVisit(db.get(), householdTimeZone(db.get()));
   return Number(row?.daily_rate || 0);
 }
@@ -259,7 +262,7 @@ function visitCapabilities(row: any, req: any, viewer: Record<string, any> = MAS
   const writable = mayWriteHousekeeping(req);
   const touchable = writable && mayTouchSettled(row, req);
   // Bezahlen ist eine Geldhandlung: wer keine Betraege sieht, bezahlt nicht.
-  const payable = writable && viewer.amounts === true;
+  const payable = writable && viewer.amounts === true && !isUnbilled(row);
   return {
     can_edit: touchable,
     can_delete: touchable,
@@ -346,11 +349,16 @@ function registerVisitListRoutes(router: any) {
       payment_task_status: row.payment_task_status ?? null,
       payment_task_title: row.payment_task_title ?? null,
       receipt_document_name: receipts.view(row).receipt_document_name,
-      total_amount: receipts.amounts ? Number(row.daily_rate || 0) + Number(row.extras || 0) : null,
+      total_amount: receipts.amounts && !isUnbilled(row) ? Number(row.daily_rate || 0) + Number(row.extras || 0) : null,
       ...(receipts.amounts ? {} : { payment_task_status: null, payment_task_title: null }),
       ...visitCapabilities(row, req, receipts),
     }));
-    const totals = receipts.amounts ? visits.reduce((acc: any, visit: any) => {
+    // No sums where nothing is billed: only visits without billing, or an empty
+    // month in which nobody asked for is billed (#1704).
+    const askedFor = rows.length ? rows : loadWorkers().filter((worker: any) => !vWorkerId.value || worker.id === vWorkerId.value);
+    const billed = !askedFor.length || askedFor.some((row: any) => !isUnbilled(row));
+    const totals = receipts.amounts && billed ? visits.reduce((acc: any, visit: any) => {
+      if (visit.total_amount === null) return acc;
       acc.total += visit.total_amount;
       if (visit.paid_at) acc.paid += visit.total_amount;
       else acc.pending += visit.total_amount;
@@ -378,9 +386,11 @@ function registerVisitListRoutes(router: any) {
     // Ohne Betragsrecht (R20) kommt der Satz aus dem Profil und nicht aus dem
     // Body - der Knopf, der ihn schickte, kannte ihn nicht.
     const viewer = receiptAccess(req);
-    const body = viewer.amounts ? req.body : {
+    // A worker without billing takes nothing from the body either (#1704).
+    const unbilled = isUnbilled(worker);
+    const body = viewer.amounts && !unbilled ? req.body : {
       ...req.body,
-      daily_rate: workerRateType === 'hourly' ? 0 : Number(worker.daily_rate || 0),
+      daily_rate: workerRateType === 'daily' ? Number(worker.daily_rate || 0) : 0,
       extras: 0,
       payment_title: undefined,
       payment_description: undefined,
@@ -404,7 +414,7 @@ function registerVisitListRoutes(router: any) {
     const result = withTx(db.get(), () => {
       const eventId = createVisitCalendarEvent(db.get(), worker, checkIn, actorId, vEventTitle.value, context.localDate);
       const totalAmount = Number(vDailyRate.value || 0) + Number(vExtras.value || 0);
-      const taskId = housekeepingPaymentTasksEnabled(db.get())
+      const taskId = !unbilled && housekeepingPaymentTasksEnabled(db.get())
         ? createPaymentTask(db.get(), worker, checkIn, totalAmount, { id: actorId, amounts: viewer.amounts }, vPaymentTitle.value, vPaymentDescription.value, context.localDate)
         : null;
       return db.get().prepare(`
@@ -446,7 +456,7 @@ function registerVisitDetailRoutes(router: any) {
       payment_task_status: receipts.amounts ? (row.payment_task_status ?? null) : null,
       payment_task_title: receipts.amounts ? (row.payment_task_title ?? null) : null,
       receipt_document_name: receipts.view(row).receipt_document_name,
-      total_amount: receipts.amounts ? Number(row.daily_rate || 0) + Number(row.extras || 0) : null,
+      total_amount: receipts.amounts && !isUnbilled(row) ? Number(row.daily_rate || 0) + Number(row.extras || 0) : null,
       ...visitCapabilities(row, req, receipts),
     };
     res.json({ data: visit });
@@ -463,7 +473,8 @@ function registerVisitDetailRoutes(router: any) {
       // Ohne Betragsrecht (R20) bleiben Satz, Extras und Minuten, wie sie sind;
       // aendern laesst sich dann nur, was der Dialog auch zeigt (Tag, Beleg).
       const viewer = receiptAccess(req);
-      const body = viewer.amounts ? req.body : {
+      // The same for a visit without billing: it stays at nothing (#1704).
+      const body = viewer.amounts && !isUnbilled(existing) ? req.body : {
         ...req.body,
         daily_rate: existing.daily_rate,
         extras: existing.extras,
@@ -596,7 +607,8 @@ function registerVisitLifecycleRoutes(router: any) {
     const viewer = receiptAccess(req);
     if (!viewer.amounts) return payment403(res);
     const paidAt = nowIso();
-    withTx(db.get(), () => {
+    // Nothing to pay on a visit without billing: it answers unchanged (#1704).
+    if (!isUnbilled(existing)) withTx(db.get(), () => {
       db.get().prepare('UPDATE housekeeping_work_sessions SET paid_at = ? WHERE id = ?').run(paidAt, existing.id);
       if (existing.payment_task_id) {
         const prev = db.get().prepare('SELECT status FROM tasks WHERE id = ?').get(existing.payment_task_id);
@@ -661,7 +673,7 @@ function registerVisitLifecycleRoutes(router: any) {
     // Ohne Betragsrecht (R20) bleiben die Extras der Sitzung stehen.
     const viewer = receiptAccess(req);
     // A number or null (schema).
-    const extras = viewer.amounts ? (req.body.extras ?? null) : null;
+    const extras = viewer.amounts && !isUnbilled(session) ? (req.body.extras ?? null) : null;
     if ((extras ?? session.extras) < 0) {
       return res.status(400).json({ error: 'Extras must be greater than or equal to zero.', code: 400 });
     }
@@ -672,11 +684,14 @@ function registerVisitLifecycleRoutes(router: any) {
     let minutesWorked = session.minutes_worked ?? null;
     let sessionRateType = session.rate_type || 'daily';
     let sessionHourlyRate = session.hourly_rate ?? 0;
-    if (worker?.rate_type === 'hourly') {
+    // A worker switched to "no billing" while checked in on an hourly rate: the
+    // visit keeps the rate it was begun with. One begun without billing stays without (#1704).
+    const keepsRate = sessionRateType === 'hourly' && isUnbilled(worker);
+    if (keepsRate || (worker?.rate_type === 'hourly' && !isUnbilled(session))) {
       sessionRateType = 'hourly';
-      sessionHourlyRate = worker.hourly_rate;
+      if (!keepsRate) sessionHourlyRate = worker.hourly_rate;
       minutesWorked = minutesBetween(session.check_in, checkOut);
-      updateRate = computeHourlyAmount(minutesWorked ?? 0, worker.hourly_rate);
+      updateRate = computeHourlyAmount(minutesWorked ?? 0, sessionHourlyRate);
     }
     withTx(db.get(), () => {
       db.get().prepare(`

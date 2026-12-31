@@ -5060,6 +5060,7 @@
         "rateType": "Loại thanh toán",
         "rateDaily": "Giá theo ngày",
         "rateHourly": "Giá theo giờ",
+        "rateNone": "Không theo dõi",
         "hourlyRate": "Giá theo giờ",
         "minutesWorked": "Số phút làm việc",
         "hoursWorked": "Số giờ làm việc",
