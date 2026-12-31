@@ -1736,6 +1736,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
     /\bstartLiveRefresh\(/,                  // laedt von selbst neu (#2994): eine Kopie waere kein neuer Stand
+    /\bpeekResource</,                       // zeichnet den letzten Stand und fragt neu (#1806)
   ];
 
   const sw = read('../public/sw.js');
