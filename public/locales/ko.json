@@ -1026,6 +1026,8 @@
         "notesLabel": "메모",
         "notesPlaceholder": "선택 사항…",
         "ingredientsLabel": "재료",
+        "ingredientOnList": "목록에 있음",
+        "ingredientBought": "구매함",
         "addIngredient": "재료 추가",
         "ingredientNamePlaceholder": "재료",
         "ingredientQtyPlaceholder": "수량",

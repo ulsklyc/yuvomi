@@ -1007,6 +1007,8 @@
         "notesLabel": "Notities",
         "notesPlaceholder": "Optioneel…",
         "ingredientsLabel": "Ingrediënten",
+        "ingredientOnList": "Op de lijst",
+        "ingredientBought": "Gekocht",
         "addIngredient": "Ingrediënt toevoegen",
         "ingredientNamePlaceholder": "Ingrediënt",
         "ingredientQtyPlaceholder": "Hoeveelheid",

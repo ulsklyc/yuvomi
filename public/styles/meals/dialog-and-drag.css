@@ -79,6 +79,10 @@
   font-size: var(--text-sm);
 }
 
+.meal-recipe-ingredients__state {
+  color: var(--color-text-secondary);
+}
+
 .meal-recipe-ingredients__qty {
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;

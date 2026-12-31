@@ -1007,6 +1007,8 @@
         "notesLabel": "備註",
         "notesPlaceholder": "可選…",
         "ingredientsLabel": "食材",
+        "ingredientOnList": "在清單上",
+        "ingredientBought": "已購買",
         "addIngredient": "新增食材",
         "ingredientNamePlaceholder": "食材",
         "ingredientQtyPlaceholder": "數量",

@@ -1237,6 +1237,8 @@
         "notesLabel": "ملاحظات",
         "notesPlaceholder": "اختياري…",
         "ingredientsLabel": "المكونات",
+        "ingredientOnList": "في القائمة",
+        "ingredientBought": "تم الشراء",
         "addIngredient": "إضافة مكون",
         "ingredientNamePlaceholder": "المكون",
         "ingredientQtyPlaceholder": "الكمية",

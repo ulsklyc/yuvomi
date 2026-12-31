@@ -1007,6 +1007,8 @@
         "notesLabel": "メモ",
         "notesPlaceholder": "任意…",
         "ingredientsLabel": "材料",
+        "ingredientOnList": "リストにあります",
+        "ingredientBought": "購入済み",
         "addIngredient": "材料を追加",
         "ingredientNamePlaceholder": "材料",
         "ingredientQtyPlaceholder": "量",

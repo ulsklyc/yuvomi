@@ -145,6 +145,29 @@ function openItems(database, listId) {
 }
 
 /**
+ * What the shopping lists say about meal ingredients (#3968), by name like every
+ * handover: 'open' while an unchecked item of that name is on any list; 'bought'
+ * when the ingredient was sent to a list and only checked ones are left. An
+ * ingredient the lists say nothing about gets no `shopping_state`.
+ *
+ * The caller decides who may see this (read access to `shopping`).
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {Array<{name: string, on_shopping_list?: number, shopping_state?: 'open'|'bought'}>} ingredients
+ */
+export function addShoppingStates(database, ingredients) {
+  const open = new Set();
+  const checked = new Set();
+  for (const item of database.prepare('SELECT name, is_checked FROM shopping_items').all()) {
+    (item.is_checked ? checked : open).add(shoppingNameKey(item.name));
+  }
+  for (const ingredient of ingredients) {
+    const key = shoppingNameKey(ingredient.name);
+    if (open.has(key)) ingredient.shopping_state = 'open';
+    else if (ingredient.on_shopping_list && checked.has(key)) ingredient.shopping_state = 'bought';
+  }
+}
+
+/**
  * The checked items of a list by key; of several with one name the newest one.
  * @param {ReturnType<typeof import('../db.js').get>} database
  * @param {number} listId

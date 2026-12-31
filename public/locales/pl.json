@@ -1181,6 +1181,8 @@
         "notesLabel": "Notatki",
         "notesPlaceholder": "Opcjonalnie…",
         "ingredientsLabel": "Składniki",
+        "ingredientOnList": "Na liście",
+        "ingredientBought": "Kupione",
         "addIngredient": "Dodaj składnik",
         "ingredientNamePlaceholder": "Składnik",
         "ingredientQtyPlaceholder": "Ilość",

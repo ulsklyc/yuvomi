@@ -1007,6 +1007,8 @@
         "notesLabel": "Notater",
         "notesPlaceholder": "Valgfritt…",
         "ingredientsLabel": "Ingredienser",
+        "ingredientOnList": "På listen",
+        "ingredientBought": "Kjøpt",
         "addIngredient": "Legg til ingrediens",
         "ingredientNamePlaceholder": "Ingrediens",
         "ingredientQtyPlaceholder": "Antall",

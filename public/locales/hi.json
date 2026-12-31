@@ -1007,6 +1007,8 @@
         "notesLabel": "नोट्स",
         "notesPlaceholder": "वैकल्पिक…",
         "ingredientsLabel": "सामग्री",
+        "ingredientOnList": "सूची में",
+        "ingredientBought": "खरीदा गया",
         "addIngredient": "सामग्री जोड़ें",
         "ingredientNamePlaceholder": "सामग्री",
         "ingredientQtyPlaceholder": "मात्रा",

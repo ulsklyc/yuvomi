@@ -1007,6 +1007,8 @@
         "notesLabel": "Ghi chú",
         "notesPlaceholder": "Tùy chọn…",
         "ingredientsLabel": "Nguyên liệu",
+        "ingredientOnList": "Có trong danh sách",
+        "ingredientBought": "Đã mua",
         "addIngredient": "Thêm nguyên liệu",
         "ingredientNamePlaceholder": "Nguyên liệu",
         "ingredientQtyPlaceholder": "Số lượng",

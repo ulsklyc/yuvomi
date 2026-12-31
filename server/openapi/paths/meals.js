@@ -144,7 +144,7 @@ export function mealsPaths() {
       get: withValidationRefusal(op({
         summary: 'List meal plan entries',
         tag: 'Meals',
-        description: `Returns the meals of one week (\`?week=YYYY-MM-DD\`, any date of that week; default: the current week) with their ingredients. Each meal also includes \`has_reminder\` for the caller (always \`false\` with \`audience=household\` or without \`calendar:read\`). ${COOK_READ_NOTE}`,
+        description: `Returns the meals of one week (\`?week=YYYY-MM-DD\`, any date of that week; default: the current week) with their ingredients. With read access to the \`shopping\` module an ingredient also carries \`shopping_state\`: \`open\` while an unchecked item of its name is on any shopping list, \`bought\` when it was sent to a list and only checked items of its name are left, and no field when the lists hold neither. Each meal also includes \`has_reminder\` for the caller (always \`false\` with \`audience=household\` or without \`calendar:read\`). ${COOK_READ_NOTE}`,
         params: [{
           name: 'week', in: 'query', required: false, schema: { type: 'string', format: 'date' },
           description: `Any day of the wanted week, \`YYYY-MM-DD\`; left out: the current week of the household. A day that does not exist (\`2026-02-30\`, \`2026-13-45\`), another form or an empty value is 400; until #2810 another form fell back silently to the current week, a month or day out of range answered 500, and \`2026-02-30\` rolled over into March. ${QUERY_NOTE}`,

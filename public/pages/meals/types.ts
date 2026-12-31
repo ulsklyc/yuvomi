@@ -18,6 +18,8 @@ export interface MealIngredient {
   quantity?: string | null;
   category?: string | null;
   on_shopping_list?: number | boolean;
+  /** What the shopping lists say (GET /meals, only with access to them). */
+  shopping_state?: 'open' | 'bought';
 }
 
 /** A meal of the week (GET /meals), with the columns of its recipe and its cook. */

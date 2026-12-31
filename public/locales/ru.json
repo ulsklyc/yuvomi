@@ -1162,6 +1162,8 @@
         "notesLabel": "Заметки",
         "notesPlaceholder": "Необязательно…",
         "ingredientsLabel": "Ингредиенты",
+        "ingredientOnList": "В списке",
+        "ingredientBought": "Куплено",
         "addIngredient": "Добавить ингредиент",
         "ingredientNamePlaceholder": "Ингредиент",
         "ingredientQtyPlaceholder": "Количество",

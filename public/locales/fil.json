@@ -1026,6 +1026,8 @@
         "notesLabel": "Mga tala",
         "notesPlaceholder": "Opsyonal…",
         "ingredientsLabel": "Mga sangkap",
+        "ingredientOnList": "Nasa listahan",
+        "ingredientBought": "Nabili na",
         "addIngredient": "Magdagdag ng sangkap",
         "ingredientNamePlaceholder": "Sangkap",
         "ingredientQtyPlaceholder": "Dami",

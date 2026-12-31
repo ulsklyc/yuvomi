@@ -1090,6 +1090,8 @@
         "notesLabel": "Poznámky",
         "notesPlaceholder": "Volitelné…",
         "ingredientsLabel": "Ingredience",
+        "ingredientOnList": "Na seznamu",
+        "ingredientBought": "Koupeno",
         "addIngredient": "Přidat ingredienci",
         "ingredientNamePlaceholder": "Ingredience",
         "ingredientQtyPlaceholder": "Množství",

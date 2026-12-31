@@ -158,7 +158,7 @@
 ["paths /api/v1/shopping/{listId}/items/checked","7c428fbd2a08fcf88a849272b07b4ea58a8c851407ec39608d857d9351db0bac"],
 ["paths /api/v1/shopping/{listId}/items/reorder","ea56c447947cb9e7b7eb65bfb0f442eeb134e3fe071a4640982858347fc7fef4"],
 ["paths /api/v1/shopping/{listId}/import-meal-plan","f0362d9ace402ba8c24e3a28426de11d6687f31ba3ca8054e4a95372c450f21f"],
-["paths /api/v1/meals","6e731555545cfeffd1fb0849b31d7776c9b5fb9b18f5e59014401edc1c69df73"],
+["paths /api/v1/meals","14af4f4fcf990c037f8b269d8dc1b1b0cac815d45f6c8734468475d6cf5f304f"],
 ["paths /api/v1/meals/feed","9a80cf9e8156768e5c0047306e7fbaf6429e6108cf4cdde8411eac5391688394"],
 ["paths /api/v1/meals/feed/regenerate","bd4bcd14a92b59f0322a6f409e008b65162d48beeceb880a61772bc84885ccec"],
 ["paths /api/v1/meals/suggestions","69b882feb5757545ef64e5b7e40a7bc13e266adbf9f0af331b49e5e8f0ea917e"],

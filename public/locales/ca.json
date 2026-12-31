@@ -1007,6 +1007,8 @@
         "notesLabel": "Notes",
         "notesPlaceholder": "Opcional…",
         "ingredientsLabel": "Ingredients",
+        "ingredientOnList": "A la llista",
+        "ingredientBought": "Comprat",
         "addIngredient": "Afegeix un ingredient",
         "ingredientNamePlaceholder": "Ingredient",
         "ingredientQtyPlaceholder": "Quantitat",

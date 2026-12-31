@@ -11,7 +11,7 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveMealReminders } from '../services/meal-reminders.js';
-import { asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
+import { asksHouseholdAudience, deniedModules, mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { tokenAllows } from '../scopes.js';
 import {
   handOverToShoppingList,
@@ -23,6 +23,7 @@ import {
   namesLeftOut,
   shoppingNameKey,
   usualIngredientKeys,
+  addShoppingStates,
 } from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
@@ -389,6 +390,9 @@ router.get('/', validateRequest(), (req, res) => {
       WHERE meal_id IN (${mealList.sql})
       ORDER BY position, id
     `).all(mealList.param);
+
+    // The path guard measured `meals`; this reads the shopping lists (#3968).
+    if (ingredients.length && mayReadModule(req, 'shopping')) addShoppingStates(db.get(), ingredients);
 
     for (const ing of ingredients) {
       if (!ingredientMap[ing.meal_id]) ingredientMap[ing.meal_id] = [];

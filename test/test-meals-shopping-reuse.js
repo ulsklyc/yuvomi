@@ -1,7 +1,8 @@
 /**
  * Test: a meal and the shopping list (#3968)
  * Zweck: A meal transfer reopens a ticked-off item instead of writing a second
- *        one, its undo ticks that item off again and never deletes it.
+ *        one, its undo ticks that item off again and never deletes it, and the
+ *        meal says which ingredients are listed or bought.
  *        Own file: test-meals-routes.js is at the line limit of one file.
  * Run: node --test test/test-meals-shopping-reuse.js
  */
@@ -19,13 +20,16 @@ const db = dbmod.get();
 
 const U = db.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('u','U','x','member')`).run().lastInsertRowid;
 
-const actor = { id: U };
+/** @type {{ id: any, moduleAccess?: Record<string, string>, scopes?: string[] }} */
+let actor = { id: U };
 const app = await createContactsMealsApp({
   mount: ['meals'],
   auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
     req.authUserId = actor.id;
     req.authRole = 'member';
     req.session = { userId: actor.id, role: 'member' };
+    req.sessionModuleAccess = actor.moduleAccess;
+    req.authScopes = actor.scopes;
     next();
   },
   after: [['/api/v1/shopping', shoppingRouter]],
@@ -161,4 +165,43 @@ test('#3968 reopening and undoing a mirrored item is queued for the CalDAV serve
   assert.equal(dirty(), 1);
   // The accounts would otherwise be pushed to for the rest of the file.
   db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+});
+
+test('#3968 the week says which ingredients are on a list and which of the sent ones are bought', async () => {
+  // Names of their own: a state is read across every list of the household.
+  const [list, other] = [d2List('3968-state'), d2List('3968-state-other')];
+  const meal = (await createMeal({
+    date: '2031-05-05', title: 'State', ingredients: [{ name: 'Quitte' }, { name: ' dill ' }, { name: 'Safran' }, { name: 'Kurkuma' }],
+  })).body.data;
+  const states = async () => (await call('GET', '/?week=2031-05-05')).body.data[0].ingredients.map((/** @type {any} */ i) => i.shopping_state ?? null);
+  putItem(other, 'DILL', null, 0);
+  putItem(other, 'Safran', null, 1);
+  assert.deepEqual(await states(), [null, 'open', null, null], 'open on any list; a tick from before says nothing about a meal not sent yet');
+
+  await call('POST', `/${meal.id}/to-shopping-list`, { listId: list });
+  assert.deepEqual(await states(), ['open', 'open', 'open', 'open']);
+  db.prepare("UPDATE shopping_items SET is_checked = 1 WHERE list_id = ? AND name IN ('Quitte', 'dill')").run(list);
+  db.prepare("DELETE FROM shopping_items WHERE list_id = ? AND name = 'Kurkuma'").run(list);
+  assert.deepEqual(await states(), ['bought', 'open', 'open', null], 'another open one wins over the ticked one; a deleted one says nothing');
+});
+
+test('#3968 without access to the shopping list a meal says nothing about it', async () => {
+  const list = d2List('3968-hidden');
+  putItem(list, 'Estragon', null, 0);
+  await createMeal({ date: '2031-05-12', title: 'Hidden', ingredients: [{ name: 'Estragon' }] });
+  const ingredient = async () => (await call('GET', '/?week=2031-05-12')).body.data[0].ingredients[0];
+  const plain = actor;
+  try {
+    const denied = [['member', { moduleAccess: { shopping: 'none' } }], ['token', { scopes: ['meals:read'] }]];
+    for (const [label, access] of /** @type {[string, Partial<typeof actor>][]} */ (denied)) {
+      actor = { ...plain, ...access };
+      assert.ok(!('shopping_state' in await ingredient()), label);
+    }
+    for (const access of [{ moduleAccess: { shopping: 'read' } }, { scopes: ['meals:read', 'shopping:read'] }]) {
+      actor = { ...plain, ...access };
+      assert.equal((await ingredient()).shopping_state, 'open');
+    }
+  } finally {
+    actor = plain;
+  }
 });

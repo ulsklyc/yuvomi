@@ -18,7 +18,7 @@ import { MEAL_TYPES } from '../common.ts';
 import { mealCanTransfer, readOnly, reminderAccess } from '../access.ts';
 import { mealCook } from '../cook.ts';
 import { transferMeal } from '../meal-actions.ts';
-import { recipeIngredientsOf } from './meal-form.ts';
+import { ingredientStateLabel, recipeIngredientsOf } from './meal-form.ts';
 import { formatMealReminderText } from './meal-reminder.ts';
 import { readRowTemplate } from './read-rows.ts';
 import type { Meal, MealReminder } from '../types.ts';
@@ -51,7 +51,9 @@ export function mealRead(meal: Meal, reminder: MealReminder | null = null): Mark
   const ownOrRecipe = meal.ingredients?.length ? meal.ingredients : recipeIngredientsOf(meal);
   const ingredients = ownOrRecipe.map((ing) => {
     const line = ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name;
-    return ing.category ? `${line} (${categoryLabel(ing.category)})` : line;
+    const full = ing.category ? `${line} (${categoryLabel(ing.category)})` : line;
+    const state = ingredientStateLabel(ing);
+    return state ? `${full} · ${state}` : full;
   }).join('\n');
   const recipe = meal.recipe_id ? state.recipes.find((r) => r.id === meal.recipe_id) : null;
   const url = String(meal.recipe_url ?? '').trim();
