@@ -1322,12 +1322,12 @@ test('#3698: deleting a saved dose time offers undo and waits to delete on the s
 // #4230: a dose without an amount takes nothing off the stock, and nothing on the
 // page said so.
 test('#4230: the card says so when a dose of a stocked medication has no amount', () => {
-  const card = (med, schedules = []) => {
+  const card = (/** @type {any} */ med, /** @type {any[]} */ schedules = []) => {
     healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1, schedulesByMed: { [med.id]: schedules } });
     return markupOf(healthHelpers.medCardMarkup(med));
   };
   const med = { id: 3, name: 'Ibuprofen', active: 1, prn: 0, stock_qty: 30 };
-  const slot = (patch) => ({ id: 1, medication_id: 3, time_of_day: '08:00', days_mask: null, active: 1, dose_qty: null, ...patch });
+  const slot = (/** @type {Record<string, unknown>} */ patch) => ({ id: 1, medication_id: 3, time_of_day: '08:00', days_mask: null, active: 1, dose_qty: null, ...patch });
   try {
     assert.match(card(med, [slot({})]), /health\.meds\.stock\.noDose/, 'a time slot without a dose');
     assert.match(card(med, [slot({ dose_qty: 1 }), slot({ id: 2, dose_qty: 0 })]), /stock\.noDose/, 'one of two slots');
@@ -1348,19 +1348,24 @@ test('#4230: the card says so when a dose of a stocked medication has no amount'
 });
 
 test('#4230: saving an edited medication sends the stock only when the field was changed', async () => {
-  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window };
+  const g = /** @type {any} */ (globalThis);
+  const keep = { open: g.__openModal, api: g.__apiStub, win: g.window };
+  /** @type {any[]} */
   const opened = [];
-  globalThis.__openModal = (opts) => { opened.push(opts); };
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); };
+  /** @type {any[]} */
   const patches = [];
-  globalThis.__apiStub = { patch: async (_path, body) => { patches.push(body); return { data: {} }; }, get: async () => ({ data: [] }) };
-  globalThis.window = globalThis.window ?? {};
-  const save = async (med, stockInput) => {
+  g.__apiStub = { patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body); return { data: {} }; }, get: async () => ({ data: [] }) };
+  g.window = g.window ?? {};
+  const save = async (/** @type {any} */ med, /** @type {string} */ stockInput) => {
+    /** @type {any} */
     let submit;
     const field = (value = '') => ({ value, checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} });
-    const fields = { '#med-name': field(med.name), '#med-stock': field(stockInput), '#med-form': { addEventListener(_t, fn) { submit = fn; } } };
+    /** @type {Record<string, any>} */
+    const fields = { '#med-name': field(med.name), '#med-stock': field(stockInput), '#med-form': { addEventListener(/** @type {string} */ _t, /** @type {any} */ fn) { submit = fn; } } };
     healthHelpers.openMedModal(med);
     opened.at(-1).onSave({
-      querySelector: (sel) => (sel === '#med-sched-editor' ? null : sel === '[type="submit"]' ? { disabled: false } : fields[sel] ?? field()),
+      querySelector: (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? null : sel === '[type="submit"]' ? { disabled: false } : fields[sel] ?? field()),
       querySelectorAll: () => [],
     });
     await submit({ preventDefault() {} });
@@ -1375,7 +1380,7 @@ test('#4230: saving an edited medication sends the stock only when the field was
     assert.equal((await save({ ...med, stock_qty: null }, '12')).stock_qty, 12, 'first entry');
   } finally {
     for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
-      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+      if (v === undefined) delete g[k]; else g[k] = v;
     }
   }
 });
