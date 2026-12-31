@@ -122,6 +122,7 @@ const CONTACT_PROPERTIES = {
   notes: text('Free note.'),
   birthday: BIRTHDAY,
   birthday_year_unknown: YEAR_UNKNOWN,
+  name_order: { type: ['string', 'null'], enum: ['given_first', 'family_first', null], description: 'The order of the name for this contact alone (#3791); `null` leaves it to `contact_name_order` in the preferences.' },
   phones: multi('contacts_phone_entry_invalid', valueEntry('phone number'), 'Phone numbers. On update the list replaces all stored ones.'),
   emails: multi('contacts_email_entry_invalid', valueEntry('email address'), 'Email addresses. On update the list replaces all stored ones.'),
   addresses: multi('contacts_address_entry_invalid', ADDRESS_ENTRY, 'Postal addresses. On update the list replaces all stored ones.'),

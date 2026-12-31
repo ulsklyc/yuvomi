@@ -10,10 +10,17 @@ import { birthDateText, birthDateFieldHtml } from '/utils/birth-date.ts';
 import { CONTACT_PHONE_MAX_LENGTH } from '/shared/contact-limits.ts';
 import { html, nothing } from 'lit-html';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
-import { catLabel } from '../common.ts';
+import { catLabel, isMemberContact } from '../common.ts';
 import { mayOpenBirthdays } from '../birthday-link.ts';
 
 export type MvKind = 'phone' | 'email';
+
+/** The order of one contact (#3791); without a value the household's choice counts. */
+const NAME_ORDER_OPTIONS = [
+  ['', 'contacts.nameOrderHousehold'],
+  ['given_first', 'contacts.nameOrderGivenFirst'],
+  ['family_first', 'contacts.nameOrderFamilyFirst'],
+];
 
 /** One row of a multi-value group as the form holds it: label and value. */
 export interface MvRow {
@@ -80,7 +87,7 @@ export function categoryOptionsMarkup(categories: ContactCategory[], orphanCat: 
 }
 
 /**
- * Was hinter „Weitere Angaben" steht: Adresse, Geburtstag, Notiz.
+ * Was hinter „Weitere Angaben" steht: Adresse, Geburtstag, Namensreihenfolge, Notiz.
  *
  * DAS DATUM KOMMT AUS GEBURTSTAGE (#2773). Hat der Kontakt kein eigenes
  * Datum, aber einen verknuepften Eintrag (etwa aus der Einrichtung), zeigt
@@ -112,6 +119,12 @@ export function advancedFieldsMarkup(contact: Contact | null, linkedBirthday: Co
       yearUnknown: isEdit ? contact!.birthday_year_unknown as number | boolean | undefined : false,
       hint: t('contacts.birthdayHint'),
     }))}
+    ${contact && isMemberContact(contact) ? nothing : html`<div class="form-group">
+      <label class="form-label" for="cm-name-order">${t('contacts.nameOrderLabel')}</label>
+      <select class="form-input" id="cm-name-order">
+        ${NAME_ORDER_OPTIONS.map(([value, key]) => html`<option value=${value} ?selected=${value === (contact?.name_order ?? '')}>${t(key)}</option>`)}
+      </select>
+    </div>`}
     <div class="form-group">
       <label class="form-label" for="cm-notes">${t('contacts.notesLabel')}</label>
       <textarea class="form-input" id="cm-notes" rows="2" placeholder="${t('contacts.notesPlaceholder')}" .defaultValue=${contact?.notes || ''}></textarea>

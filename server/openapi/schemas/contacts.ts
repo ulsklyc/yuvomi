@@ -45,7 +45,8 @@ const CONTACT_ADDRESS_ENTRY = {
 const CONTACT_PROPERTIES = {
   id: { type: 'integer' },
   name: { type: 'string', description: 'The stored name; an export and a CardDAV sync carry this one.' },
-  display_name: { type: 'string', description: 'The name as the household wants contacts shown (`contact_name_order` in the preferences, #3791): `name`, or the family name first when it was built from its parts. Read-only.' },
+  display_name: { type: 'string', description: 'The name as the household wants contacts shown (`contact_name_order` in the preferences, #3791): `name`, or the family name first when it was built from its parts; `name_order` of the contact comes before the preference. Read-only.' },
+  name_order: { type: ['string', 'null'], enum: ['given_first', 'family_first', null], description: 'The order for this contact alone, null while `contact_name_order` in the preferences decides.' },
   first_name: { type: ['string', 'null'] },
   last_name: { type: ['string', 'null'] },
   middle_name: { type: ['string', 'null'] },

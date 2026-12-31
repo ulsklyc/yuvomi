@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A single contact can have a name order of its own** (#3791). The edit dialog has "Name order"
+  under "More details": the same as the household, first name first, or last name first. It comes
+  before the household's choice wherever a contact is shown. The stored name, the vCard export and
+  CardDAV stay as they are, and a household member has no such field. `POST` and
+  `PUT /api/v1/contacts` accept `name_order` (`given_first`, `family_first` or `null`).
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

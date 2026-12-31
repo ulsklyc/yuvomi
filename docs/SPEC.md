@@ -2606,6 +2606,7 @@ Primary key: `(note_id, category_id)`.
 | middle_name | TEXT | nullable (migration v94) — vCard `N` additional names |
 | name_prefix | TEXT | nullable (migration v94) — vCard `N` prefix (title), stored but not displayed |
 | name_suffix | TEXT | nullable (migration v94) — vCard `N` suffix, stored but not displayed |
+| name_order | TEXT | `given_first` \| `family_first`, nullable (migration v336, #3791) — the order for this contact alone; NULL leaves it to `contact_name_order` |
 | category | TEXT | FK → Contact Categories (by key), NOT NULL default `misc` |
 | phone | TEXT | legacy single-value field |
 | email | TEXT | legacy single-value field |
@@ -2646,7 +2647,10 @@ global search, the linked contact and the import list of the birthdays, and the 
 split group. `name`, the form, the vCard export, CardDAV and the matching by name keep the stored name.
 Only a name built from its parts is turned around; a contact without parts, a name of its own and a
 household member stay as they are, and so does the name a birthday took over from a contact. The list
-sorts by last name in either order; the pickers sort by the shown name when the family name comes first.
+sorts by last name in either order; the pickers sort by the shown name when any name is turned around.
+
+A contact can have an order of its own (`name_order`, in the edit dialog under "More details"), which comes
+before the household's. No sync and no export reads or writes it, and a household member has no such field.
 
 Existing contacts are not guessed at: the columns stay `NULL` until a source fills them. A CardDAV
 contact gets them on the next sync; one that was created purely from a vCard (`carddav_origin =

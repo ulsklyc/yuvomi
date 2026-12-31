@@ -10,7 +10,7 @@ import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
 import { uniqueKey } from '../utils/category-slug.js';
 import { contactNamer } from '../services/contact-names.ts';
-import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
+import { CONTACT_NAME_ORDERS, composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
 import {
   CONTACT_PHONE_MAX_LENGTH, CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_FIELD_MAX_LENGTH,
   CONTACT_LIST_MAX_ENTRIES, CONTACT_LABEL_MAX_LENGTH,
@@ -660,7 +660,7 @@ router.get('/', validateRequest(), (req, res) => {
 /**
  * Die geprueften Werte eines neuen Kontakts (prepareContact -> insertContact).
  * @typedef {{ name: any, category: any, phone: any, email: any, address: any, notes: any,
- *   birthday: any, birthdayYearUnknown: number, photo: any, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
+ *   birthday: any, birthdayYearUnknown: number, nameOrder: any, photo: any, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
  */
 
 /**
@@ -686,7 +686,8 @@ function prepareContact(body) {
   const vYearUnknown = validateYearUnknown(body.birthday_year_unknown, 'birthday_year_unknown');
   const vBirthday = birthdayCheck(date(birthDateInput(body.birthday, vYearUnknown.value === true), 'birthday', false));
   const vPhoto    = validateContactPhoto(body.photo);
-  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday, vPhoto,
+  const vOrder    = oneOf(body.name_order, CONTACT_NAME_ORDERS, 'name_order');
+  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday, vPhoto, vOrder,
                     ...namePartChecks(nameParts.parts)];
   const errors   = collectErrors(checks);
   if (errors.length) return { refusal: { error: errors.join(' '), ...fieldCase(vCat, checks, errors) } };
@@ -708,6 +709,7 @@ function prepareContact(body) {
       name: vName.value, category: vCat.value || FALLBACK_CATEGORY, phone: vPhone.value, email: vEmail.value,
       address: vAddress.value, notes: vNotes.value, birthday: vBirthday.value,
       birthdayYearUnknown: vBirthday.value && vYearUnknown.value ? 1 : 0,
+      nameOrder: vOrder.value,
       photo: vPhoto.value,
       parts: nameParts.parts,
       phones: Array.isArray(body.phones) ? body.phones : [],
@@ -726,10 +728,10 @@ function prepareContact(body) {
 function insertContact(v) {
   const result = db.get().prepare(`
     INSERT INTO contacts (name, category, phone, email, address, notes, birthday, birthday_year_unknown,
-                          photo, first_name, last_name, middle_name, name_prefix, name_suffix)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          name_order, photo, first_name, last_name, middle_name, name_prefix, name_suffix)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(v.name, v.category, v.phone, v.email, v.address, v.notes, v.birthday, v.birthdayYearUnknown,
-         v.photo ?? null, v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
+         v.nameOrder, v.photo ?? null, v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
 
   const contactId = Number(result.lastInsertRowid);
 
@@ -869,6 +871,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   CONTACT_FIELD_MAX_LENGTH, { reason: 'contacts_email_too_long' }));
   if (req.body.address  !== undefined) checks.push(limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' }));
   if (req.body.notes    !== undefined) checks.push(limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' }));
+  if (req.body.name_order !== undefined) checks.push(oneOf(req.body.name_order, CONTACT_NAME_ORDERS, 'name_order'));
   const vPhoto = validateContactPhoto(req.body.photo);
   checks.push(vPhoto);
   // Fehlt `birthday_year_unknown`, bleibt die gespeicherte Marke (#2095); wer
@@ -992,6 +995,7 @@ router.put('/:id', validateRequest(), (req, res) => {
           notes       = ?,
           birthday    = ?,
           birthday_year_unknown = ?,
+          name_order  = ?,
           first_name  = ?,
           last_name   = ?,
           middle_name = ?,
@@ -1007,6 +1011,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       req.body.notes   !== undefined ? (req.body.notes?.trim()   || null) : contact.notes,
       birthday || null,
       birthday && yearUnknown ? 1 : 0,
+      req.body.name_order !== undefined ? (req.body.name_order || null) : contact.name_order,
       nameParts.provided ? nameParts.parts.firstName  : contact.first_name,
       nameParts.provided ? nameParts.parts.lastName   : contact.last_name,
       nameParts.provided ? nameParts.parts.middleName : contact.middle_name,

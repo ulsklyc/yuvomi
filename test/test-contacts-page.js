@@ -316,7 +316,7 @@ test('Kontakt-Dialog: Abbrechen ist der Rueckweg der Leseansicht, Weitere Angabe
     await contacts.openContactModal({ mode: 'edit', contact: contactRow() });
     const { panel } = await openDialog();
     assert.equal(at(panel, '#cm-cancel').getAttribute('data-action'), 'close-modal', 'daran erkennt die Detailansicht das Abbrechen');
-    assert.match(panel.textContent, /contacts\.addressLabel, contacts\.birthdayLabel, contacts\.notesLabel/);
+    assert.match(panel.textContent, /contacts\.addressLabel, contacts\.birthdayLabel, contacts\.nameOrderLabel, contacts\.notesLabel/);
   });
 });
 

@@ -318,13 +318,13 @@ function registerGroupMemberRoutes(router: any) {
            NULL AS username, '#2563EB' AS avatar_color, 'other' AS family_role,
            c.phone, c.email, c.birthday AS birth_date, c.birthday_year_unknown AS birth_year_unknown,
            0 AS in_group, NULL AS group_role,
-           c.first_name, c.middle_name, c.last_name
+           c.first_name, c.middle_name, c.last_name, c.name_order
     FROM contacts c
     WHERE c.family_user_id IS NULL
     ORDER BY c.name COLLATE NOCASE ASC
-  `).all().map(({ first_name, middle_name, last_name, ...row }: any) => ({
+  `).all().map(({ first_name, middle_name, last_name, name_order, ...row }: any) => ({
       ...row,
-      display_name: names.shown({ name: row.display_name, first_name, middle_name, last_name }),
+      display_name: names.shown({ name: row.display_name, first_name, middle_name, last_name, name_order }),
       birth_year_unknown: row.birth_year_unknown === 1,
     })) : [];
     res.json({ data: [...visiblePeople, ...names.sorted(contacts, 'display_name')] });

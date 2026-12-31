@@ -287,6 +287,9 @@ try {
     eq(shownContactName({ ...row, name: 'Uncle Taro' }, 'family_first'), 'Uncle Taro', 'a name of its own');
     eq(shownContactName({ name: 'Yamada', last_name: 'Yamada' }, 'family_first'), 'Yamada', 'one part');
     eq(shownContactName({ ...row, family_user_id: 3 }, 'family_first'), 'Taro Ken Yamada', 'a household member');
+    eq(shownContactName({ ...row, name_order: 'family_first' }, 'given_first'), 'Yamada Taro Ken', 'an order of its own');
+    eq(shownContactName({ ...row, name_order: 'given_first' }, 'family_first'), 'Taro Ken Yamada', 'an order of its own');
+    eq(shownContactName({ ...row, name_order: null }, 'family_first'), 'Yamada Taro Ken', 'the order of the household');
   });
 
   await asyncTest('Family name first: every answer that shows a contact follows it, nothing stored changes (#3791)', async () => {
@@ -333,6 +336,34 @@ try {
     eq(stored(), before, 'showing writes nothing');
     setOrder('given_first');
     same(await shown(), given);
+  });
+
+  await asyncTest('One contact can have an order of its own, everywhere and until it is taken back (#3791)', async () => {
+    const own = (await jsend(base, 'POST', { firstName: 'Zuri', lastName: 'Quill', category: 'misc', name_order: 'family_first' })).body.data;
+    const other = (await jsend(base, 'POST', { firstName: 'Rafe', lastName: 'Quill', category: 'misc' })).body.data;
+    eq(own.name, 'Zuri Quill', 'the stored name');
+    eq(own.name_order, 'family_first');
+    eq(other.name_order, null);
+    const shown = async () => {
+      const list = (await jget(base)).body.data;
+      const candidates = (await jget(`${api}/birthdays/import/candidates`)).body.data.withoutBirthday
+        .filter((/** @type {any} */ c) => [own.id, other.id].includes(c.id)).map((/** @type {any} */ c) => c.name);
+      const search = runSearch(database, 'Quill', 1).contacts.map((/** @type {any} */ c) => c.title).sort();
+      return [own.id, other.id].map((id) => list.find((/** @type {any} */ c) => c.id === id).display_name)
+        .concat('|', candidates, '|', search).join();
+    };
+    // The pickers sort by what they show: Quill Zuri before Rafe Quill.
+    eq(await shown(), 'Quill Zuri,Rafe Quill,|,Quill Zuri,Rafe Quill,|,Quill Zuri,Rafe Quill');
+    setOrder('family_first');
+    eq(await shown(), 'Quill Zuri,Quill Rafe,|,Quill Rafe,Quill Zuri,|,Quill Rafe,Quill Zuri');
+    eq((await jsend(`${base}/${own.id}`, 'PUT', { name_order: 'given_first' })).body.data.display_name, 'Zuri Quill');
+    eq((await jsend(`${base}/${own.id}`, 'PUT', { phone: '1' })).body.data.name_order, 'given_first', 'left out, it stays');
+    eq((await jsend(`${base}/${own.id}`, 'PUT', { name_order: null })).body.data.display_name, 'Quill Zuri');
+    setOrder('given_first');
+    eq((await jsend(`${base}/${own.id}`, 'PUT', { name_order: 'reversed' })).status, 400);
+    eq((await jsend(base, 'POST', { firstName: 'A', category: 'misc', name_order: 'reversed' })).status, 400);
+    const card = await (await fetch(`${base}/${own.id}/vcard`)).text();
+    assert(/^FN:Zuri Quill\r?$/m.test(card), 'the vCard keeps the stored name');
   });
 
   await asyncTest('Family name first: a free birthday still finds the contact of the same name (#3791)', async () => {

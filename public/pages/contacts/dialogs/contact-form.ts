@@ -117,7 +117,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     ? contact!.category
     : null;
 
-  const advancedOpen = isEdit && (!!contact!.address || !!contact!.notes);
+  const advancedOpen = isEdit && (!!contact!.address || !!contact!.notes || !!contact!.name_order);
 
   // Vor-/Nachname (#535). Kontakte ohne gespeicherte Struktur (Altbestand,
   // lokal angelegt vor diesem Feld) werden heuristisch aus dem Anzeigenamen
@@ -163,7 +163,10 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     ${advancedSectionMarkup(advancedFieldsMarkup(isEdit ? contact : null, linkedBirthday), {
       open: advancedOpen,
       // Was dahinter liegt, nennt die Zeile (R24 D4, Inventar-Muster).
-      hint: [t('contacts.addressLabel'), t('contacts.birthdayLabel'), t('contacts.notesLabel')].join(', '),
+      hint: [
+        t('contacts.addressLabel'), t('contacts.birthdayLabel'),
+        ...(isEdit && isMemberContact(contact!) ? [] : [t('contacts.nameOrderLabel')]), t('contacts.notesLabel'),
+      ].join(', '),
     })}
 
     <div class="modal-panel__footer contact-modal__footer">
@@ -259,7 +262,8 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
       }
 
       let nameTouched = false;
-      panel.querySelectorAll('#cm-first-name, #cm-last-name').forEach((input) => {
+      // Choosing an order confirms the two parts as well: without them there is nothing to turn around (#3791).
+      panel.querySelectorAll('#cm-first-name, #cm-last-name, #cm-name-order').forEach((input) => {
         input.addEventListener('input', () => { nameTouched = true; });
       });
 
@@ -342,6 +346,8 @@ async function saveContact(panel: HTMLElement, ctx: FormContext) {
   try {
     // firstName/lastName sind führend; der Server leitet `name` daraus ab (#535).
     const body: Record<string, unknown> = { name, category, phone, email, address, notes };
+    const nameOrder = panel.querySelector<HTMLSelectElement>('#cm-name-order');
+    if (nameOrder) body.name_order = nameOrder.value || null;
     if (birthdayField) Object.assign(body, { birthday, birthday_year_unknown: !!birthday && birth.yearUnknown });
     // Replace-Set: das Formular hält alle Werte, Label-Pflicht des Servers
     // deckt 'other' als neutrales Default ab.

@@ -322,6 +322,8 @@ test(`Migration ${FIX_VERSION} räumt vorhandene Dubletten weg`, () => {
 
     // Der Index muss danach noch suchbar sein - eine Migration, die Zeilen aus
     // einer FTS5-Tabelle entfernt, darf ihn nicht beschädigen.
+    // Die Suche ist die heutige und liest eine Spalte, die erst v336 anlegt (#3791).
+    db.exec('ALTER TABLE contacts ADD COLUMN name_order TEXT');
     const hits = runSearch(db, 'Buchweizen', userId).items;
     assert.equal(hits.length, 1);
     assert.equal(hits[0].title, 'Buchweizen');
