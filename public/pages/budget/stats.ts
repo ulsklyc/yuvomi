@@ -392,7 +392,7 @@ function renderCatBars(): void {
       // ROT ERST AM UEBERSCHRITTENEN PLAN (Critique R21, D8): das "von 80 €"
       // traegt die Warnung, nicht das Delta daneben. Der Text sagt es mit
       // (95 € von 80 €, im Screenreader samt Prozent) - nie die Farbe allein.
-      const over = target != null && target > 0 && Math.abs(r.amount) > target;
+      const over = target != null && Math.abs(r.amount) > target;
       const targetText = target != null
         ? html`<span class="budget-bar-row__of${over ? ' budget-bar-row__of--over' : ''}"><span aria-hidden="true">${t('budget.planTargetOf', { amount: view.ctx!.formatAmount(target) })}</span><span class="sr-only">${t('budget.planTargetSr', {
           amount: view.ctx!.formatAmount(target),

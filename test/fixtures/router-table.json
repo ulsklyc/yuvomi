@@ -481,6 +481,8 @@
  "GET /api/v1/budget/plans [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/budget/plans/:category [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/budget/plans/:category [validateRequestMiddleware, <anonymous>]",
+ "PUT /api/v1/budget/plans/:category/months/:month [validateRequestMiddleware, <anonymous>]",
+ "DELETE /api/v1/budget/plans/:category/months/:month [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/budget router",
  "GET /api/v1/budget/stats [validateRequestMiddleware, statsHandler]",
  "ROUTER /api/v1/budget router",

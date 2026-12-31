@@ -94,6 +94,7 @@ const HISTORY_RANGE = { from: DAY, to: DAY, amount: { type: 'number', minimum: 0
 const categoryKey = (/** @type {string} */ name = 'key') => stringPathParam(name, 'Category key');
 const subKey = () => stringPathParam('subKey', 'Subcategory key');
 const planKey = () => stringPathParam('category', 'Expense category key or __savings__');
+const planMonth = () => stringPathParam('month', 'The budget month `YYYY-MM`.', MONTH_PATTERN);
 
 const ENTRY_NOT_FOUND = apiError('The entry does not exist or is not visible to the caller.');
 const NO_RIGHT = apiError('The caller may not change this record (personal budget mode, no admin bypass).');
@@ -247,6 +248,23 @@ const NAME_BODY = body({ name: TEXT });
 const ORDER_KEYS = { type: 'array', minItems: 1, maxItems: MAX_ORDER_ROWS, items: KEY, description: 'The keys in their new order. An unknown key changes nothing.' };
 const META_ORDER_IDS = { type: 'array', maxItems: MAX_ORDER_ROWS, items: ROW_ID, description: 'Row ids in their new order.' };
 
+/** The budget plan (#468) and the amount of one month (#1001). */
+function planPaths() {
+  return {
+    '/api/v1/budget/plans': {
+      get: op({ summary: 'Get planned budget vs. actual for a month (category caps + savings goal)', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the actual figures cover. In personal budget mode they count what you can see, like the summary: `scope` (`mine`|`household`, default `mine`) picks the view, private entries of others do not count, and the amount of an entry of someone else whose details are hidden (`shared_amount`) counts only toward income and balance of the savings goal, never toward a category. Shared mode counts every entry. The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`. `planned` is the amount of this month: its own (`own: true`), else the steady one; a past month reads the steady amount it had then. `steady` is today\'s steady amount (`null` without one) and is sent where it differs from `planned` or the month has its own. `recorded: true` marks a month other than the current one whose amounts belong to it; past months from before the history began are measured against today\'s amounts and lack it. `over`/`met` are `null` where there is no verdict: future months and past months whose amount is not known.', params: [MONTH_QUERY('the current month'), SCOPE], responses: answers(OK) }),
+    },
+    '/api/v1/budget/plans/{category}': {
+      put: op({ summary: 'Set the steady monthly amount for a category or the savings goal (__savings__)', tag: 'Budget', params: [planKey()], stateChanging: true, requestBody: body({ amount: AMOUNT }), description: 'Body: { amount }, greater than zero. Holds from the current month on; earlier months keep the amount they had, and months with an amount of their own keep that. An unknown expense category is refused with 400.', responses: answers(OK) }),
+      delete: op({ summary: 'Remove a category budget or the savings goal', tag: 'Budget', params: [planKey()], stateChanging: true, description: 'Removes the steady amount from the current month on. Earlier months and amounts set for single months stay.', responses: answers(OK) }),
+    },
+    '/api/v1/budget/plans/{category}/months/{month}': {
+      put: op({ summary: 'Set the planned amount of one month', tag: 'Budget', params: [planKey(), planMonth()], stateChanging: true, requestBody: body({ amount: AMOUNT }), description: 'Body: { amount }, zero or more. Applies to this month only, past or future, and leaves the steady amount alone. An unknown expense category is refused with 400.', responses: answers(OK) }),
+      delete: op({ summary: 'Remove the amount of one month', tag: 'Budget', params: [planKey(), planMonth()], stateChanging: true, description: 'The month is measured against the steady amount again.', responses: answers(OK) }),
+    },
+  };
+}
+
 /** Bank file import (#1000). */
 function importPaths() {
   return {
@@ -294,13 +312,7 @@ export function budgetPaths() {
       query('account_id', ROW_ID, 'Only entries booked to this account, the same filter as `GET /api/v1/budget`: income, expenses, balance, `byCategory` and `pending` all count that account alone, and no projected subscription payment is included because it is not booked to any account. A positive whole number; anything else is refused with 400.'),
       SCOPE,
     ], responses: answers(OK) }) },
-    '/api/v1/budget/plans': {
-      get: op({ summary: 'Get planned budget vs. actual for a month (category caps + savings goal)', tag: 'Budget', description: '`period` (`from`, `to`, both `YYYY-MM-DD`) names the days the actual figures cover. In personal budget mode they count what you can see, like the summary: `scope` (`mine`|`household`, default `mine`) picks the view, private entries of others do not count, and the amount of an entry of someone else whose details are hidden (`shared_amount`) counts only toward income and balance of the savings goal, never toward a category. Shared mode counts every entry. The figures are in the household currency; `conversion` as in `GET /api/v1/budget/summary`.', params: [MONTH_QUERY('the current month'), SCOPE], responses: answers(OK) }),
-    },
-    '/api/v1/budget/plans/{category}': {
-      put: op({ summary: 'Set planned monthly amount for a category or the savings goal (__savings__)', tag: 'Budget', params: [planKey()], stateChanging: true, requestBody: body({ amount: AMOUNT }), description: 'Body: { amount }, greater than zero. An unknown expense category is refused with 400.', responses: answers(OK) }),
-      delete: op({ summary: 'Remove a category budget or the savings goal', tag: 'Budget', params: [planKey()], stateChanging: true, responses: answers(OK) }),
-    },
+    ...planPaths(),
     ...importPaths(),
     '/api/v1/budget/export': { get: op({ summary: 'Export budget entries as CSV', tag: 'Budget', description: 'Expected bookings and projected subscription payments are included with `Expected` in the `Status` column. Subscription payments are projected for at most 366 days from the later of `from` and the first day of the household\'s current budget month; a wider range sets the response header `X-Budget-Expected-Until` (`YYYY-MM-DD`, last projected day). `X-Budget-Expected-Omitted: true` is set when the projection hit its limit of 5000 lines and the file contains none. The last column, `Currency`, names the currency of the amount: the one of its account.', params: [
       MONTH_QUERY('the current one; ignored when both `from` and `to` are given'),

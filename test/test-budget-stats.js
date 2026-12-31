@@ -80,6 +80,8 @@ function freshDb() {
       category TEXT NOT NULL PRIMARY KEY, amount REAL NOT NULL,
       created_by TEXT, updated_at TEXT
     );
+    CREATE TABLE budget_plan_months (category TEXT, month TEXT, amount REAL);
+    CREATE TABLE budget_plan_history (category TEXT, changed_on TEXT, amount REAL);
   `);
   return db;
 }

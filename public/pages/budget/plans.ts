@@ -13,7 +13,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate, isImeComposing } from '/utils/tactile.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
-import { parseAmountInput } from '/utils/money.ts';
+import { amountToInput, parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -24,6 +24,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { optionalAttr } from './attrs.ts';
 import { conversionText } from '/utils/budget-conversion.ts';
+import { formatMonthLabel } from './format.ts';
 
 interface BudgetCategoryOption {
   key: string;
@@ -38,6 +39,10 @@ interface PlanRow {
   remaining: number;
   ratio: number;
   over: boolean | null;
+  /** The month has an amount of its own (#1001). */
+  own?: boolean;
+  /** The steady amount, sent where it differs from `planned` or `own` is set. */
+  steady?: number | null;
   [key: string]: any;
 }
 
@@ -48,11 +53,18 @@ interface PlanSavings {
   ratio: number;
   met: boolean | null;
   income?: number;
+  own?: boolean;
+  steady?: number | null;
   [key: string]: any;
 }
 
+/** What a save or delete acts on: the viewed month alone, or the steady amount. */
+type PlanScope = 'month' | 'steady';
+
 interface PlansData {
   isCurrentMonth: boolean;
+  /** Another month than the current one, measured against its own amounts. */
+  recorded?: boolean;
   plans: PlanRow[];
   savings: PlanSavings | null;
   [key: string]: any;
@@ -164,7 +176,7 @@ function renderBody(body: HTMLElement): void {
 
   const d = view.data!;
   draw(body, html`
-    ${d.isCurrentMonth ? nothing : html`
+    ${d.isCurrentMonth || d.recorded ? nothing : html`
       <p class="budget-plan__historic-note">
         <i data-lucide="info" class="icon-md" aria-hidden="true"></i>${t('budget.planHistoricNote')}
       </p>`}
@@ -245,6 +257,7 @@ function renderSavingsCard(savings: PlanSavings | null): Markup {
           <span>/ ${fmt(savings.planned)}</span>
         </div>
         ${status ? html`<div class="budget-plan-savings__status budget-plan-savings__status--${tone}">${status}</div>` : nothing}
+        ${savings.own ? html`<div class="budget-plan-savings__status">${t('budget.planOwnMonth')}</div>` : nothing}
       </div>
       ${ro ? nothing : html`<i data-lucide="pencil" class="budget-plan-savings__edit" aria-hidden="true"></i>
       <span class="sr-only">${t('budget.planEditAction')}</span>`}`;
@@ -295,6 +308,7 @@ function renderRows(plans: PlanRow[]): Markup | Markup[] {
           <div class="budget-plan-row__fill" style="--plan-scale:${pct / 100}"></div>
         </div>
         ${foot ? html`<div class="budget-plan-row__foot">${stateIcon ? html`<i data-lucide="${stateIcon}" class="icon-sm" aria-hidden="true"></i>` : nothing}<span>${foot}</span></div>` : nothing}
+        ${p.own ? html`<div class="budget-plan-row__foot"><span>${t('budget.planOwnMonth')}</span></div>` : nothing}
         ${ro ? nothing : html`<span class="sr-only">${t('budget.planEditAction')}</span>`}`;
     const paint = [optionalAttr('style', fill ? `--plan-fill:${fill}` : ''), optionalAttr('data-texture', texture ?? '')];
     return ro
@@ -331,11 +345,13 @@ export function openAddPlan(): void {
   }
   const optionItems = options.map((c) =>
     html`<option value="${c.key}">${view.ctx!.categoryLabel(c)}</option>`);
+  const month = view.month;
   const content = html`
       <div class="form-group">
         <label class="form-label" for="plan-category">${t('budget.categoryLabel')}</label>
         <select class="form-input" id="plan-category">${optionItems}</select>
       </div>
+      ${planScopeField(month, view.data.isCurrentMonth ? 'steady' : 'month')}
       ${planAmountField('')}
       <div class="modal-panel__footer modal-panel__footer--plain">
         <div></div>
@@ -350,9 +366,9 @@ export function openAddPlan(): void {
     mount: (body: HTMLElement) => draw(body, content),
     onSave: (panel: HTMLElement) => {
       panel.querySelector<HTMLInputElement>('#plan-amount')?.focus();
-      panel.querySelector('#plan-save')!.addEventListener('click', () =>
-        savePlan(panel, panel.querySelector<HTMLSelectElement>('#plan-category')!.value));
-      bindEnter(panel, () => savePlan(panel, panel.querySelector<HTMLSelectElement>('#plan-category')!.value));
+      const save = () => savePlan(panel, panel.querySelector<HTMLSelectElement>('#plan-category')!.value, month);
+      panel.querySelector('#plan-save')!.addEventListener('click', save);
+      bindEnter(panel, save);
     },
   });
 }
@@ -360,16 +376,24 @@ export function openAddPlan(): void {
 // Bestehenden Plan bzw. Sparziel bearbeiten (mit Löschen).
 function openPlanEditor({ category, savings = false }: { category: string; savings?: boolean }): void {
   if (readOnly()) return;
-  const current = savings
-    ? view.data?.savings?.planned
-    : view.data?.plans?.find((p) => p.category === category)?.planned;
+  const month = view.month;
+  const row = savings ? view.data?.savings : view.data?.plans?.find((p) => p.category === category);
   const title = savings ? t('budget.planSavingsGoal') : view.ctx!.categoryLabel(category);
-  const hasCurrent = current != null;
+  // What each scope holds: the month is measured against `planned`, the steady
+  // amount differs from it where the answer says so.
+  const amounts: Record<PlanScope, number | null> = {
+    month: row?.planned ?? null,
+    steady: row?.steady !== undefined ? row.steady : row?.planned ?? null,
+  };
+  const initial: PlanScope = row?.own || !view.data!.isCurrentMonth ? 'month' : 'steady';
+  // Only what exists in the chosen scope can be removed from it.
+  const removable = (scope: PlanScope) => (scope === 'month' ? !!row?.own : amounts.steady != null);
   const content = html`
       ${savings ? html`<p class="form-hint" style="margin-bottom:var(--space-3)">${t('budget.planSavingsHint')}</p>` : nothing}
-      ${planAmountField(hasCurrent ? current : '')}
+      ${planScopeField(month, initial)}
+      ${planAmountField(amounts[initial] ?? '')}
       <div class="modal-panel__footer modal-panel__footer--plain">
-        ${hasCurrent ? html`<button type="button" class="btn btn--danger-outline" id="plan-delete">
+        ${removable('month') || removable('steady') ? html`<button type="button" class="btn btn--danger-outline" id="plan-delete" ?hidden=${!removable(initial)}>
           <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
         </button>` : html`<div></div>`}
         <div class="modal-panel__footer-group">
@@ -381,19 +405,52 @@ function openPlanEditor({ category, savings = false }: { category: string; savin
     title,
     mount: (body: HTMLElement) => draw(body, content),
     onSave: (panel: HTMLElement) => {
-      const input = panel.querySelector<HTMLInputElement>('#plan-amount');
-      input?.focus();
-      input?.select();
-      panel.querySelector('#plan-save')!.addEventListener('click', () => savePlan(panel, category, hasCurrent ? current : null));
+      const input = panel.querySelector<HTMLInputElement>('#plan-amount')!;
+      input.focus();
+      input.select();
+      const scopeSelect = panel.querySelector<HTMLSelectElement>('#plan-scope')!;
+      let shown = initial;
+      scopeSelect.addEventListener('change', () => {
+        const scope = scopeOf(panel);
+        const text = (value: number | null) => amountToInput(value ?? '', view.ctx!.currency);
+        // A typed amount stays; an untouched one follows the choice.
+        if (input.value === text(amounts[shown])) input.value = text(amounts[scope]);
+        shown = scope;
+        const remove = panel.querySelector<HTMLElement>('#plan-delete');
+        if (remove) remove.hidden = !removable(scope);
+      });
       panel.querySelector('#plan-delete')?.addEventListener('click', (e) => {
         const btn = e.currentTarget as HTMLButtonElement;
         if (btn.disabled) return;        // Doppel-Klick-Schutz gegen doppeltes DELETE
         btn.disabled = true;
-        deletePlan(category).finally(() => { btn.disabled = false; });
+        const scope = scopeOf(panel);
+        deletePlan(category, scope, month, amounts[scope]).finally(() => { btn.disabled = false; });
       });
-      bindEnter(panel, () => savePlan(panel, category, hasCurrent ? current : null));
+      const save = () => savePlan(panel, category, month, amounts);
+      panel.querySelector('#plan-save')!.addEventListener('click', save);
+      bindEnter(panel, save);
     },
   });
+}
+
+function scopeOf(panel: HTMLElement): PlanScope {
+  return panel.querySelector<HTMLSelectElement>('#plan-scope')?.value === 'month' ? 'month' : 'steady';
+}
+
+function planScopeField(month: string, selected: PlanScope): Markup {
+  return html`
+    <div class="form-group">
+      <label class="form-label" for="plan-scope">${t('budget.planScopeLabel')}</label>
+      <select class="form-input" id="plan-scope">
+        <option value="steady" ?selected=${selected === 'steady'}>${t('budget.planScopeSteady')}</option>
+        <option value="month" ?selected=${selected === 'month'}>${t('budget.planScopeMonth', { month: formatMonthLabel(month) })}</option>
+      </select>
+    </div>`;
+}
+
+function planPath(category: string, scope: PlanScope, month: string): string {
+  const base = `/budget/plans/${encodeURIComponent(category)}`;
+  return scope === 'month' ? `${base}/months/${month}` : base;
 }
 
 function planAmountField(value: number | string): Markup {
@@ -410,13 +467,20 @@ function bindEnter(panel: HTMLElement, fn: () => void): void {
   });
 }
 
-async function savePlan(panel: HTMLElement, category: string, original: number | string | null = null): Promise<void> {
+async function savePlan(panel: HTMLElement, category: string, month: string,
+  originals: Record<PlanScope, number | null> | null = null): Promise<void> {
   if (readOnly()) return;
+  const scope = scopeOf(panel);
   // Fehler am Feld statt als ortloser Toast (geteiltes Muster, Critique P1),
   // mit dem benannten Grund (D1): gruppiert, keine Zahl, nicht positiv oder
   // mehr Stellen, als die Waehrung kennt. Ein unangetasteter Bestandswert,
   // der schon vorher neben dem Raster lag, bleibt speicherbar.
-  const problem = amountFieldError(panel.querySelector<HTMLInputElement>('#plan-amount'), view.ctx!.currency, { required: true, original });
+  const problem = amountFieldError(panel.querySelector<HTMLInputElement>('#plan-amount'), view.ctx!.currency, {
+    required: true,
+    // 0 is an amount for one month ("nothing this time"), not a steady one.
+    sign: scope === 'month' ? 'nonNegative' : 'positive',
+    original: originals?.[scope] ?? null,
+  });
   if (problem) {
     reportFieldError(...problem);
     return;
@@ -428,7 +492,7 @@ async function savePlan(panel: HTMLElement, category: string, original: number |
   const modalContext = captureModalContext();
   btn.disabled = true;
   try {
-    await api.put(`/budget/plans/${encodeURIComponent(category)}`, { amount });
+    await api.put(planPath(category, scope, month), { amount });
     vibrate(10);
     closeModal({ force: true, context: modalContext });
     await reloadAfterSave(() => load());
@@ -445,14 +509,11 @@ async function savePlan(panel: HTMLElement, category: string, original: number |
 // mit Verlauf — er ist in zwei Klicks wieder gesetzt und reißt nichts mit sich.
 // Damit folgt der Plan-Tab demselben Modell wie Einträge, Darlehen und Raten;
 // eine Vorab-Bestätigung bleibt nur, wo Löschen kaskadiert (Konten).
-async function deletePlan(category: string): Promise<void> {
+async function deletePlan(category: string, scope: PlanScope, month: string, previous: number | null): Promise<void> {
   if (readOnly()) return;
-  const previous = category === '__savings__'
-    ? view.data?.savings?.planned
-    : view.data?.plans?.find((p) => p.category === category)?.planned;
   const modalContext = captureModalContext();
   try {
-    await api.delete(`/budget/plans/${encodeURIComponent(category)}`);
+    await api.delete(planPath(category, scope, month));
     vibrate(10);
     closeModal({ force: true, context: modalContext });
     await load();
@@ -460,7 +521,7 @@ async function deletePlan(category: string): Promise<void> {
     showToast(t('budget.planRemovedToast'), 'default', 5000, async () => {
       if (previous == null) return;
       try {
-        await api.put(`/budget/plans/${encodeURIComponent(category)}`, { amount: previous });
+        await api.put(planPath(category, scope, month), { amount: previous });
         await reloadAfterSave(() => load());
         refocusAfterRender();
       } catch (err) {

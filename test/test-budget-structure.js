@@ -113,6 +113,8 @@ const EXPECTED = [
   'GET /plans',
   'PUT /plans/:category',
   'DELETE /plans/:category',
+  'PUT /plans/:category/months/:month',
+  'DELETE /plans/:category/months/:month',
   // stats
   'GET /stats',
   // import
@@ -120,10 +122,10 @@ const EXPECTED = [
   'POST /import',
 ];
 
-test('Orchestrator ergibt exakt die erwartete Routentabelle (41 Routen)', () => {
+test('Orchestrator ergibt exakt die erwartete Routentabelle (43 Routen)', () => {
   const actual = collectRoutes(budgetRouter).sort();
   assert.deepEqual(actual, [...EXPECTED].sort());
-  assert.equal(actual.length, 41);
+  assert.equal(actual.length, 43);
 });
 
 test('die Cluster-Router zusammen ergeben genau die Orchestrator-Routen (keine verlorene/doppelte Route)', () => {

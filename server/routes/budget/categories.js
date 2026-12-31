@@ -9,6 +9,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, MAX_SHORT } from '../../api/formats.ts';
 import { CATEGORY_TYPES } from '../../services/budget-fields.js';
+import { forgetCategoryPlan } from '../../services/budget-plan-amounts.ts';
 import {
   loadBudgetMeta, requestLang, localizedCategory, localizedSubcategory,
   uniqueKey, categoryInUseCount, subcategoryInUseCount,
@@ -125,7 +126,10 @@ router.delete('/categories/:key', validateRequest(), (req, res) => {
   if (categoryCountByType(db.get(), cat.type) <= 1) {
     return res.status(409).json({ error: 'Cannot delete the last category.', code: 409, reason: 'category_last' });
   }
-  db.get().prepare('DELETE FROM budget_categories WHERE key = ?').run(cat.key);
+  withTx(db.get(), () => {
+    db.get().prepare('DELETE FROM budget_categories WHERE key = ?').run(cat.key);
+    forgetCategoryPlan(db.get(), cat.key);
+  });
   res.status(204).end();
 });
 
