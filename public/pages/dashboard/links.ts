@@ -183,7 +183,8 @@ export function wireLinks(container: HTMLElement, refresh: DashboardRefresh | nu
 
   // Eigene Familien-Kachel-Zeile: Klick oeffnet den Status-Dialog (#1591).
   // Nur die Zeile der eingeloggten Person - die anderen sind nur lesbar.
-  if (!editing && user) {
+  // Display-Konten bleiben streng lesend.
+  if (!editing && user && user.access_scope !== 'display') {
     // A user id is a number: it needs no CSS escaping inside the attribute selector.
     const ownId = Number(/** @type {{ id: number }} */ (user).id);
     const selfRow = container.querySelector<HTMLElement>(`[data-avail-set="${ownId}"]`);
@@ -193,6 +194,7 @@ export function wireLinks(container: HTMLElement, refresh: DashboardRefresh | nu
         state: String(availAvatar.dataset.avail),
         note: availAvatar.dataset.availNote || null,
         expires_at: availAvatar.dataset.availExpires || undefined,
+        source: availAvatar.dataset.availSource || undefined,
       } : null;
       selfRow.classList.add('family-member--own');
       selfRow.setAttribute('role', 'button');

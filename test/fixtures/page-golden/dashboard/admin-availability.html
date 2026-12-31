@@ -1491,6 +1491,9 @@
                   <span aria-hidden="true" class="family-member__short">
                     member
                   </span>
+                  <span aria-hidden="true" class="family-member__state">
+                    Beschäftigt
+                  </span>
                   <span class="family-member__body list-row__main">
                     <span class="family-member__name list-row__name">
                       member
@@ -1711,7 +1714,7 @@
       </div>
     </div>
     <div class="modal-panel__body">
-      <form class="widget-options" id="avail-form">
+      <form class="widget-options" id="avail-form" novalidate>
         <fieldset class="widget-options__group">
           <legend class="widget-options__label">
             Verfügbarkeit
@@ -1755,6 +1758,9 @@
             <option :selected value="avail1h">
               1 Stunde
             </option>
+            <option value="availUntilTime">
+              Bis zu einer Uhrzeit
+            </option>
             <option value="avail4h">
               4 Stunden
             </option>
@@ -1768,6 +1774,12 @@
               1 Woche
             </option>
           </select>
+        </label>
+        <label class="widget-options__field" data-avail-time-field hidden>
+          <span class="form-label">
+            Bis
+          </span>
+          <input :value="11:00" class="form-input" name="avail-time" step="60" type="time">
         </label>
       </form>
     </div>

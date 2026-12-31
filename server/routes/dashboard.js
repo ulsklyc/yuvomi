@@ -445,7 +445,9 @@ router.get('/', validateRequest(), (req, res) => {
 
   // Verfuegbarkeitsstatus je Mitglied fuer die Familien-Kachel (#1591). Kein
   // Modul-Gate: der Status gehoert der Person, nicht dem Family-Modul.
-  const statusSlice = familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice);
+  const statusSlice = familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {
+    includeScheduleAbsences: allows('schedule'),
+  }, runSlice);
   // Die Notiz eines ANDEREN Mitglieds sieht nur, wer das Modul `family` lesen
   // darf (#3071): dieselbe Frage wie auf GET /api/v1/availability, jetzt auch
   // hier - vorher sah ein gescoptes Token ohne `family:read` die Notiz ueber

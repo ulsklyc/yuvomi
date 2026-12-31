@@ -14,7 +14,8 @@ export function availabilityPaths() {
         summary: 'List household availability statuses',
         tag: 'Family',
         description: 'Returns the active (non-expired) availability statuses for all household members. '
-          + 'Rows whose `expires_at` is in the past are omitted. Ordered by `updated_at` descending.',
+          + 'Rows whose `expires_at` is in the past are omitted. Ordered by `updated_at` descending. '
+          + 'When the caller can read the Schedule module and it is enabled, household members without an active self-set status who have a full-day absence (vacation or sick) today are included as `away` with `source: "schedule"` and `note: null`.',
         responses: {
           200: {
             description: 'Active availability statuses',

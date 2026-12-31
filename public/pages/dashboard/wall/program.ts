@@ -64,6 +64,8 @@ export interface WallTaskEntry extends WhoEntry {
 /** The dashboard payload as the wall reads it: the shared today fields plus `wallTasks`. */
 export interface WallData extends OverviewData {
   wallTasks?: WallTaskEntry[];
+  /** The active availability status per member (#1591). The wall never shows the note. */
+  familyStatuses?: { user_id: number; state: string }[];
 }
 
 /** One step of the who-ladder: how many lines a person gets and how many of them may be done ticks. */
@@ -309,9 +311,12 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
   const taskTotals = new Map<number, WhoPlan>(users.map((u) => [u.id, planWallWhoLines(tasksOf.get(u.id), WALL_WHO_LADDER[0])]));
 
   const ahead = (u: WallUser) => totals.get(u.id)!.openTotal;
+  const stateOf = new Map<number, string>(
+    (Array.isArray(data?.familyStatuses) ? data.familyStatuses : []).map((row) => [row.user_id, row.state]),
+  );
 
   const onDuty = users
-    .filter((u) => inProgram.has(u.id) || totals.get(u.id)!.openTotal > 0 || totals.get(u.id)!.doneTotal > 0)
+    .filter((u) => stateOf.has(u.id) || inProgram.has(u.id) || totals.get(u.id)!.openTotal > 0 || totals.get(u.id)!.doneTotal > 0)
     // Wer am meisten vor sich hat, zuerst; bei Gleichstand die Haushaltsreihenfolge (#1644).
     .sort((a, b) => (ahead(b) - ahead(a)) || compareMembers(a, b));
 
@@ -361,6 +366,7 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
             </li>`),
           ...(more ? [html`<li class="wall-who__task wall-who__task--more">${more}</li>`] : []),
         ];
+        const state = stateOf.get(u.id);
         // Das Bild ist eine data:-Adresse: als Knoten gebaut (lazyImage), nicht ueber safeUrl().
         return html`
           <li class="wall-who__member">
@@ -371,6 +377,7 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
               ${mark}
             </span>
             <span class="wall-who__name">${firstName(u.display_name)}</span>${tally}
+            ${state ? html`<span class="wall-who__status" data-avail=${state}>${t(`dashboard.availState_${state}`)}</span>` : nothing}
             ${lines.length ? html`<ul class="wall-who__tasks">${lines}</ul>` : nothing}
           </li>`;
       })}</ul>${onDuty.length > shown.length

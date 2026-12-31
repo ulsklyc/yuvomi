@@ -115,6 +115,8 @@ export const HOUSEHOLD_AUDIENCE_SHOWS = Object.freeze({
   wastePickups: true,
   pantryExpiring: Object.freeze(['todayItems', 'todayCount']),
   housekeeping: Object.freeze(['present', 'presentSince', 'workerName']),
+  // Der Status unter dem Gesicht (#1591), ohne Notiz (wallFamilyStatuses).
+  familyStatuses: true,
 });
 
 /** Traegt die Haushaltsfassung diesen Schluessel der Antwort (ganz oder in Feldern)? */
@@ -246,19 +248,15 @@ type FamilyStatusRow = Record<string, unknown>;
  * Notiz ist Freitext und die Wand steht in einem gemeinsamen Raum.
  *
  * ANDERS ALS wallMeals/wallPantryExpiring: nicht `displayWall(audience)`
- * (beide Achsen), sondern `audience.display` allein. Ein gekoppeltes Display
- * sieht die Familienkarte auch in seiner PERSOeNLICHEN Abfrage (ohne
- * `?audience=household`) - die Notiz bleibt trotzdem zurueck, denn das
- * Geraet haengt im gemeinsamen Raum, nicht bei einer Person. Auf der
- * Haushaltsfassung selbst erscheint `familyStatuses` ohnehin nie (keine
- * Zeile in HOUSEHOLD_AUDIENCE_SHOWS): die Wand zeichnet die Familienkarte
- * nicht.
+ * (beide Achsen), sondern JEDE der beiden. Die Haushaltsfassung ist die
+ * geteilte Flaeche, wer immer angemeldet ist; und ein gekoppeltes Display sieht
+ * die Familienkarte auch in seiner persoenlichen Abfrage.
  *
  * Anything that is not a list (a module left out, a failed read) passes unchanged, as
- * does every answer that is not a display account.
+ * does the personal answer of a person.
  */
 export function wallFamilyStatuses(rows: unknown, audience: WallAudience): unknown {
-  if (!audience.display || !Array.isArray(rows)) return rows;
+  if (!(audience.display || audience.household) || !Array.isArray(rows)) return rows;
   return rows.map(({ note: _note, ...rest }: FamilyStatusRow) => rest);
 }
 

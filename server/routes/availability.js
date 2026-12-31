@@ -18,6 +18,9 @@
 import express from '../utils/http-router.ts';
 import * as db from '../db.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { mayReadModule } from '../authorize/index.ts';
+import { householdDisabledModules } from '../services/household-modules.js';
+import { householdTimeZone, todayKey } from '../utils/timezone.js';
 import { redactOthersAvailabilityNotes } from '../services/family-statuses-visibility.ts';
 import { familyStatusesOverviewSlice } from '../services/family-statuses-slices.ts';
 
@@ -25,15 +28,21 @@ const router = express.Router();
 
 /** Alle aktuellen (noch nicht abgelaufenen) Verfuegbarkeitsstati im Haushalt:
  *  dieselbe Abfrage wie die Familienkarte der Uebersicht (#3071) - eine SQL,
- *  nicht zwei, die auseinanderlaufen koennten. `_actor`/`_ctx` bleiben leer:
- *  die Liste ist haushaltsweit und ohne Modul-Gate (siehe Datei-Kommentar). */
-function getAllStatuses() {
+ *  nicht zwei, die auseinanderlaufen koennten. Abgeleitete Abwesenheiten aus
+ *  dem Schichtplan (Urlaub/Krank) kommen nur hinzu, wenn der Aufrufer das
+ *  Modul lesen darf und es nicht abgeschaltet ist. */
+/** @param {any} req */
+function getAllStatuses(req) {
+  const d = db.get();
   const now = new Date();
+  const zone = householdTimeZone(d);
+  const today = todayKey(d, now);
+  const includeScheduleAbsences = mayReadModule(req, 'schedule') && !householdDisabledModules(d).has('schedule');
   return familyStatusesOverviewSlice(
-    db.get(),
+    d,
     { userId: null, wall: false },
-    { today: '', zone: 'UTC', now },
-    {},
+    { today, zone, now },
+    { includeScheduleAbsences },
   ).familyStatuses;
 }
 
@@ -45,7 +54,7 @@ function getAllStatuses() {
  *  Die eigene Notiz bleibt immer sichtbar.
  */
 router.get('/', validateRequest(), (req, res) => {
-  res.json({ data: redactOthersAvailabilityNotes(getAllStatuses(), req) });
+  res.json({ data: redactOthersAvailabilityNotes(getAllStatuses(req), req) });
 });
 
 /** PUT /api/v1/availability — eigenen Status setzen oder aktualisieren.

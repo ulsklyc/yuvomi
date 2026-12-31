@@ -198,7 +198,7 @@ export function syncSidebarAccount(root: ParentNode | null = document.querySelec
   trigger.setAttribute('aria-label', withUpdateHint(label, pendingUpdateVersion()));
   trigger.setAttribute('title', label);
   for (const btn of root.querySelectorAll<HTMLElement>('.popover-menu__item')) {
-    const labelKeys: Record<string, string | undefined> = { help: 'nav.help', changelog: 'nav.changelog', logout: 'settings.logout' };
+    const labelKeys: Record<string, string | undefined> = { availability: 'nav.setStatus', help: 'nav.help', changelog: 'nav.changelog', logout: 'settings.logout' };
     const key = labelKeys[btn.dataset.action!];
     const span = btn.querySelector('span');
     if (key && span) span.textContent = t(key);

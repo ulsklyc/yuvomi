@@ -95,6 +95,8 @@ test('display account: PUT /availability is refused (unmapped module, same gate 
     method: 'PUT', headers: { Cookie: `${DISPLAY_COOKIE}=${token}`, ...json }, body: JSON.stringify({ state: 'busy', expires_at: future() }),
   });
   assert.equal(res.status, 403);
+  const cleared = await fetch(`${API}/availability`, { method: 'DELETE', headers: { Cookie: `${DISPLAY_COOKIE}=${token}` } });
+  assert.equal(cleared.status, 403, 'clearing is writing too');
 });
 
 test('scoped API token: PUT /availability is refused (least privilege - availability names no module)', async () => {
@@ -149,4 +151,83 @@ test('PUT: the hand-rolled 400s now carry a machine-readable reason', async () =
   assert.equal((await call(member, 'PUT', '/availability', { state: 'busy', expires_at: '2099-99-99T00:00:00Z' })).body.reason, 'availability_expiry_invalid');
   assert.equal((await call(member, 'PUT', '/availability', { state: 'busy', expires_at: past })).body.reason, 'availability_expiry_past');
   assert.equal((await call(member, 'PUT', '/availability', { state: 'busy', expires_at: tooFar })).body.reason, 'availability_expiry_too_far');
+});
+
+test('admin cannot set another member\'s status via body user_id', async () => {
+  await call(other, 'DELETE', '/availability');
+  const res = await call(admin, 'PUT', '/availability', { state: 'do_not_disturb', expires_at: future(), user_id: otherId });
+  assert.equal(res.status, 200);
+  assert.notEqual(res.body.data.user_id, otherId, 'admin PUT writes own row, never target user_id');
+  const list = await call(other, 'GET', '/availability');
+  assert.equal(list.body.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId), undefined);
+  await call(admin, 'DELETE', '/availability');
+});
+
+test('schedule vacation absence derives away on /availability and /dashboard when schedule is enabled and readable', async () => {
+  const { todayKey } = await import('../server/utils/timezone.js');
+  const today = todayKey(db, new Date());
+
+  // Ensure schedule module is enabled for this test.
+  db.prepare(`
+    INSERT INTO sync_config (key, value) VALUES ('disabled_modules', '[]')
+    ON CONFLICT(key) DO UPDATE SET value = '[]'
+  `).run();
+  await call(other, 'DELETE', '/availability');
+
+  const vacationTypeId = db.prepare(`
+    INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon, created_by)
+    VALUES ('Vacation', 'V', NULL, NULL, '#78808C', 'tree-palm', 1)
+  `).run().lastInsertRowid;
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(otherId, today, vacationTypeId);
+
+  // Enabled + readable -> derived away appears on both endpoints.
+  const avail = await call(member, 'GET', '/availability');
+  assert.equal(avail.status, 200);
+  const derivedAvail = avail.body.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId);
+  assert.ok(derivedAvail, 'vacation absence appears on GET /availability');
+  assert.equal(derivedAvail.state, 'away');
+  assert.equal(derivedAvail.note, null);
+  assert.equal(derivedAvail.source, 'schedule');
+
+  const dash = await call(member, 'GET', '/dashboard');
+  assert.equal(dash.status, 200);
+  const derivedDash = dash.body.familyStatuses.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId);
+  assert.ok(derivedDash, 'vacation absence appears on GET /dashboard');
+  assert.equal(derivedDash.state, 'away');
+  assert.equal(derivedDash.note, null);
+  assert.equal(derivedDash.source, 'schedule');
+
+  // Member denied schedule module does not receive schedule-derived away, but can still set own status.
+  const deny = await call(admin, 'PUT', `/permissions/user/${memberId}`, { modules: { schedule: 'none' } });
+  assert.equal(deny.status, 200);
+  const availDenied = await call(member, 'GET', '/availability');
+  assert.equal(availDenied.body.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId), undefined);
+  const dashDenied = await call(member, 'GET', '/dashboard');
+  assert.equal(dashDenied.body.familyStatuses.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId), undefined);
+  assert.equal((await call(member, 'PUT', '/availability', { state: 'available', expires_at: future() })).status, 200);
+  await call(member, 'DELETE', '/availability');
+  await call(admin, 'PUT', `/permissions/user/${memberId}`, { modules: { schedule: 'write' } });
+
+  // Disabled schedule module hides derived away on both endpoints.
+  db.prepare(`
+    INSERT INTO sync_config (key, value) VALUES ('disabled_modules', '["schedule"]')
+    ON CONFLICT(key) DO UPDATE SET value = '["schedule"]'
+  `).run();
+  const availDisabled = await call(member, 'GET', '/availability');
+  assert.equal(availDisabled.body.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId), undefined);
+  const dashDisabled = await call(member, 'GET', '/dashboard');
+  assert.equal(dashDisabled.body.familyStatuses.find((/** @type {{ user_id: number }} */ r) => r.user_id === otherId), undefined);
+
+  // Cleanup.
+  db.prepare('DELETE FROM schedule_overrides').run();
+  db.prepare('DELETE FROM schedule_shift_types').run();
+});
+
+test('wall answer (?audience=household): self-set statuses without any note, nothing read from Schedule (#1591)', async () => {
+  await call(member, 'PUT', '/availability', { state: 'busy', note: 'private wording', expires_at: future() });
+  const wall = await call(member, 'GET', '/dashboard?audience=household');
+  assert.equal(wall.status, 200);
+  assert.deepEqual(wall.body.familyStatuses.map((/** @type {{ user_id: number, state: string }} */ r) => [r.user_id, r.state]), [[memberId, 'busy']]);
+  assert.ok(!('note' in wall.body.familyStatuses[0]), 'no note on a shared surface, not even the own one');
+  await call(member, 'DELETE', '/availability');
 });

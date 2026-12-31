@@ -703,6 +703,30 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     white-space: nowrap
+                  span.wall-who__status
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    align-items: center
+                    grid-column-start: 4
+                    grid-row-start: 1
+                    color: rgb(99, 97, 91)
+                    font-size: 19.8px
+                    line-height: 23.958px
+                    hyphens: auto
+                    ::before content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      margin-right: 4px
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(168, 93, 0)
                   ul.wall-who__tasks
                     display: flex
                     box-sizing: border-box

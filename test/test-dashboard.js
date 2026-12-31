@@ -5087,6 +5087,94 @@ test('das Familienmitglieder-Widget kennt die eigene Schicht statt "Heute frei" 
   nodeAssert.match(stillFree, /todayFree/, 'ein wirklich freier Tag darf weiterhin "Heute frei" sagen');
 });
 
+test('family widget marks schedule-derived away with data-avail-source and keeps self-set markup unchanged (#1591)', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [
+    { id: 1, display_name: 'Anna', avatar_color: '#6C3AED' },
+    { id: 2, display_name: 'Ben', avatar_color: '#059669' },
+  ];
+  const out = markupOf(__test.renderFamilyWidget(users, /** @type {any} */ ({
+    familyStatuses: [
+      { user_id: 1, state: 'busy', note: 'Call', expires_at: '2099-01-01T00:00:00Z' },
+      { user_id: 2, state: 'away', note: null, expires_at: '2099-01-01T23:59:59Z', source: 'schedule' },
+    ],
+  })));
+  nodeAssert.match(out, /data-avail="away"[^>]*data-avail-source="schedule"/, 'derived absence carries data-avail-source');
+  nodeAssert.ok(!/data-avail="busy"[^>]*data-avail-source/.test(out), 'self-set status does not emit data-avail-source');
+  nodeAssert.match(out, /class="sr-only">[^<]*availState_away/, 'derived dot carries accessible label');
+  nodeAssert.match(out, /family-member__status[^"]*">[^<]*availState_away/, 'derived state is written out in text');
+});
+
+test('family widget stays read-only for display accounts in wireLinks (#1591)', async () => {
+  const { wireLinks } = await import('../public/pages/dashboard/links.ts');
+  const row = element();
+  row.dataset.availSet = '1';
+  const container = element();
+  container.querySelectorAll = (/** @type {string} */ sel) => (sel === '[data-avail-set="1"]' ? [row] : []);
+  container.querySelector = (/** @type {string} */ sel) => (sel === '[data-avail-set="1"]' ? row : null);
+  wireLinks(/** @type {any} */ (container), null, {
+    editing: false,
+    user: { id: 1, display_name: 'Kitchen Display', access_scope: 'display' },
+  });
+  nodeAssert.equal(row.getAttribute('role'), null, 'display account must not make row interactive');
+  nodeAssert.equal(row.classList.contains('family-member--own'), false, 'display account must not mark row as own');
+});
+
+test('resolveAvailabilityExpiry covers for 1 hour, until <time>, and until end of day in household zone (#1591)', async () => {
+  const { resolveAvailabilityExpiry } = await import('../public/components/availability-modal.ts');
+  const { setDisplayTimeZone, displayTimeZone } = await import('../public/shared/timezone.ts');
+  const previous = displayTimeZone();
+  try {
+    setDisplayTimeZone('America/New_York');
+    // 2026-01-15T15:00:00Z = 10:00 EST in America/New_York.
+    const now = new Date('2026-01-15T15:00:00Z');
+    nodeAssert.equal(resolveAvailabilityExpiry('avail1h', '', now)?.toISOString(), '2026-01-15T16:00:00.000Z');
+    // Same-day future wall time: 14:30 EST = 19:30Z.
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '14:30', now)?.toISOString(), '2026-01-15T19:30:00.000Z');
+    // Past wall time today rolls to tomorrow in household zone: 09:00 EST on Jan 16 = 14:00Z.
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '09:00', now)?.toISOString(), '2026-01-16T14:00:00.000Z');
+    // Exact current wall time also rolls to tomorrow (strictly future).
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '10:00', now)?.toISOString(), '2026-01-16T15:00:00.000Z');
+    // End of day in America/New_York: 23:59:59 EST = 2026-01-16T04:59:59Z.
+    nodeAssert.equal(resolveAvailabilityExpiry('availEndOfDay', '', now)?.toISOString(), '2026-01-16T04:59:59.000Z');
+    // Invalid time returns null instead of silently sending now.
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '', now), null);
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '25:99', now), null);
+    // The day the clocks jump (8 March 2026, 02:00 -> 03:00): midnight is already EDT (UTC-4),
+    // and a time inside the gap lands after it, never in the past.
+    const spring = new Date('2026-03-08T06:00:00Z'); // 01:00 EST
+    nodeAssert.equal(resolveAvailabilityExpiry('availEndOfDay', '', spring)?.toISOString(), '2026-03-09T03:59:59.000Z');
+    nodeAssert.equal(resolveAvailabilityExpiry('availUntilTime', '02:30', spring)?.toISOString(), '2026-03-08T07:30:00.000Z');
+  } finally {
+    setDisplayTimeZone(previous);
+  }
+});
+
+test('the phone face row writes the self-set state next to the dot (#1591)', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [{ id: 1, display_name: 'Anna', avatar_color: '#6C3AED' }, { id: 2, display_name: 'Ben', avatar_color: '#059669' }];
+  const out = markupOf(__test.renderFamilyWidget(users, /** @type {any} */ ({
+    familyStatuses: [{ user_id: 1, state: 'busy', note: null, expires_at: '2099-01-01T00:00:00Z' }],
+  })));
+  nodeAssert.equal((out.match(/class="family-member__state"/g) ?? []).length, 1, 'only the member with a status gets the line');
+  nodeAssert.match(out, /class="family-member__state"[^>]*>[^<]*availState_busy/);
+});
+
+test('Wand-Modus shows a status read-only, also for a member with nothing to do, without the note (#1591)', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  await withWallWindow(() => {
+    const out = markupOf(__test.renderWallSurface(/** @type {any} */ ({
+      urgentTasks: [], upcomingEvents: [],
+      users: [{ id: 1, display_name: 'Anna' }, { id: 2, display_name: 'Ben' }],
+      familyStatuses: [{ user_id: 2, state: 'do_not_disturb', note: 'Secret note', expires_at: '2099-01-01T00:00:00Z' }],
+    }), null, {}));
+    nodeAssert.match(out, /class="wall-who__status"[^>]*data-avail="do_not_disturb"[^>]*>[^<]*availState_do_not_disturb/);
+    nodeAssert.ok(!out.includes('Secret note'), 'a note is free text and the wall stands in a shared room');
+    nodeAssert.ok(!/<button[^>]*wall-who/.test(out), 'nothing to operate');
+    nodeAssert.equal((out.match(/class="wall-who__member"/g) ?? []).length, 1, 'Ben only');
+  });
+});
+
 test('Wand-Modus: Screensaver-Knopf erscheint mit screensaverEnabled, nicht ohne (#1766)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {

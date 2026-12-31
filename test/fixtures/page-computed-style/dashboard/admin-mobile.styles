@@ -4954,6 +4954,18 @@ main#component-root
                     font-size: 13px
                     line-height: 19.11px
                     white-space: nowrap
+                  span.family-member__state
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    text-align: center
+                    overflow-wrap: anywhere
+                    hyphens: auto
                   span.family-member__body.list-row__main
                     display: grid
                     position: absolute

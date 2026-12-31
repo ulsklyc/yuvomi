@@ -349,7 +349,8 @@
 }
 
 .family-member__count,
-.family-member__short {
+.family-member__short,
+.family-member__state {
   display: none;
 }
 
@@ -458,6 +459,19 @@
     font-size: var(--type-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .family-member__state {
+    display: block;
+    max-inline-size: 100%;
+    color: var(--color-text-secondary);
+    font-size: var(--type-caption);
+    text-align: center;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 8 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
 
   /* Mit dem Zeichen davor ist die Marke breiter als eine Ziffer: sie haengt
