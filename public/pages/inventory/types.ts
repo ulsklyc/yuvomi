@@ -114,12 +114,15 @@ export interface BudgetEntry {
   amount: number;
   recurrence_parent_id?: number | null;
   is_pending?: number | boolean | null;
+  account_id?: number | null;
 }
 
 /** What the booking picker resolves with. */
 export interface PickedBooking {
   entry: BudgetEntry;
   role: string;
+  /** Of the booking's account; undefined where it cannot be told. */
+  currency?: string;
 }
 
 /** A group of rows under one title (a category or a top-level location). */

@@ -404,3 +404,18 @@ test('#3785: a total in one currency keeps the third decimal', async () => {
   const { data } = (await call('GET', `/items/${item.id}`)).body;
   assert.equal(data.linked_entries_total.toFixed(3), '-3.235');
 });
+
+test('#3785: a new item takes its price only from a booking in its currency', async () => {
+  const yen = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Osaka', 'checking', 'JPY', ?)").run(A).lastInsertRowid;
+  const euro = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Bonn', 'checking', 'EUR', ?)").run(A).lastInsertRowid;
+  const on = (/** @type {unknown} */ account) => {
+    const entry = insertEntry({ amount: -500 });
+    db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(account, entry);
+    return entry;
+  };
+  const foreign = await createItem({ name: 'Yen', entry_id: on(yen) });
+  assert.equal(foreign.purchase_price, null, '500 yen are not 500 euros');
+  assert.equal(foreign.linked_entries.length, 1, 'the booking is still linked');
+  assert.equal((await createItem({ name: 'Euro', entry_id: on(euro) })).purchase_price, 500);
+  assert.equal((await createItem({ name: 'Own yen', entry_id: on(yen), currency: 'JPY' })).purchase_price, 500);
+});

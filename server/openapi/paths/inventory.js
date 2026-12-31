@@ -173,7 +173,7 @@ function itemProperties({ create }) {
         : 'Replaces the document links; `[]` removes them all. Left out: untouched. Not `null`.',
     },
     ...(create ? {
-      entry_id: { type: ['integer', 'null'], description: 'A budget booking to link as the purchase; prefills `purchase_price` when it is left out and the booking has no other link. `null` or left out: none.' },
+      entry_id: { type: ['integer', 'null'], description: 'A budget booking to link as the purchase; prefills `purchase_price` when it is left out, the booking has no other link and it is in the currency of the item (that of its account, else the household currency). `null` or left out: none.' },
     } : {}),
   };
 }
@@ -350,7 +350,7 @@ function itemPaths() {
         ],
       })),
       post: op({
-        summary: 'Create an inventory item (optional `attachment_document_ids`: documents from the documents module; optional `entry_id`: prefills purchase_price from that booking if it has no existing links; optional `tracked_dates`: array of custom {label, date, reminder_offset_days, interval_months, interval_distance} entries, where `interval_months` recurs the date on completion and `interval_distance` is a distance hint only, never a reminder; optional `odometer`/`odometer_unit`/`odometer_on` for a manual reading, silently cleared unless `category` has `tracks_odometer` set)',
+        summary: 'Create an inventory item (optional `attachment_document_ids`: documents from the documents module; optional `entry_id`: prefills purchase_price from that booking if it has no existing links and is in the currency of the item; optional `tracked_dates`: array of custom {label, date, reminder_offset_days, interval_months, interval_distance} entries, where `interval_months` recurs the date on completion and `interval_distance` is a distance hint only, never a reminder; optional `odometer`/`odometer_unit`/`odometer_on` for a manual reading, silently cleared unless `category` has `tracks_odometer` set)',
         tag: 'Inventory',
         description: `${DOCUMENT_LINKS_READ_NOTE} ${BUDGET_LINKS_READ_NOTE} This includes \`entry_id\`. ${ITEM_BODY_NOTE}`,
         stateChanging: true,

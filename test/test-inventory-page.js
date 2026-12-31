@@ -402,3 +402,48 @@ test('Kaufpreis in der Zeile: semibold und in Textfarbe wie jeder Betrag', async
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// #3785: a booking of an account in another currency in the booking picker
+// ---------------------------------------------------------------------------
+
+test('#3785: the booking picker writes each amount in its currency and takes only a household one as the price', async () => {
+  const bookings = [
+    { id: 1, title: 'Lens', amount: -100, date: '2026-10-03', account_id: 5 },
+    { id: 2, title: 'Bag', amount: -40, date: '2026-10-02', account_id: null },
+    { id: 3, title: 'Gone', amount: -7, date: '2026-10-01', account_id: 99 },
+  ];
+  const answers = {
+    '/budget': { data: bookings },
+    '/budget/accounts': { data: { accounts: [{ id: 5, currency: 'USD' }] } },
+  };
+  await withInventory({ answers }, async (page) => {
+    page.inventory.openItemModal('create');
+    const { mount, onSave } = page.opened[0];
+    const panel = page.doc.createElement('div');
+    page.doc.body.appendChild(panel);
+    mount(panel);
+    onSave(panel);
+    const price = /** @type {any} */ (panel.querySelector('#inv-purchase-price'));
+    const pick = async (/** @type {number} */ id) => {
+      /** @type {any} */ (panel.querySelector('[data-action="link-booking"]')).click();
+      await settle(20);
+      const amounts = panel.querySelectorAll('.inventory-booking-picker__item')
+        .map((/** @type {any} */ row) => row.querySelector('.inventory-booking-picker__item-amount')?.textContent ?? '');
+      /** @type {any} */ (panel.querySelector(`[data-picker-item="${id}"]`)).click();
+      await settle(20);
+      return amounts;
+    };
+
+    const [usd, household, unknown] = await pick(1);
+    assert.match(usd, /100/);
+    assert.match(usd, /\$/, 'a dollar booking is not written as euros');
+    assert.match(household, /40.*€|€.*40/);
+    assert.equal(unknown, '', 'no amount where the currency cannot be told');
+    assert.equal(price.value, '', 'a dollar amount is not a price in euros');
+    await pick(3);
+    assert.equal(price.value, '');
+    await pick(2);
+    assert.match(price.value, /^40/);
+  });
+});

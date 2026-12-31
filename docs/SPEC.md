@@ -4796,7 +4796,8 @@ link needs read access to the Budget module (member right and token scope, `budg
 answer 404 as for an unknown booking. Creating an item with
 `entry_id` prefills `purchase_price` from that booking's amount — but only for the **first** item
 linked to it, so a collective receipt split across several items does not silently copy its total
-onto each one.
+onto each one, and only when the booking is in the currency of the item: nothing is converted
+(#3785). The booking picker writes each amount in the currency of the booking's account.
 
 ### Inventory Item Dates (migration v140, recurrence/service log/odometer in v224)
 Custom, per-item tracked dates beyond the built-in warranty deadline — TÜV, service, insurance

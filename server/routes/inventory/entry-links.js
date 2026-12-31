@@ -87,6 +87,12 @@ export function linkabilityError(entry) {
   return null;
 }
 
+/** The currency a booking is in: that of its account, else the household's (#3785). */
+export function entryCurrency(entry) {
+  const account = db.get().prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(entry.account_id);
+  return account?.currency || householdCurrency(db.get());
+}
+
 /** Fuer die Kaufpreis-Vorbelegung (Design-Doc §5.6): hat diese Buchung bereits irgendeine Verknuepfung? */
 export function entryHasLinks(entryId) {
   return db.get().prepare('SELECT 1 FROM inventory_item_entries WHERE entry_id = ?').get(entryId) != null;

@@ -158,7 +158,8 @@ function wireItemForm(panel: HTMLElement, context: ItemFormContext) {
       });
       if (window.lucide) window.lucide.createIcons({ el: chip });
       const priceInput = panel.querySelector<HTMLInputElement>('#inv-purchase-price');
-      if (priceInput && !priceInput.value.trim()) priceInput.value = amountToInput(Math.abs(picked.entry.amount), itemCurrency(item));
+      // Nothing is converted, so only a booking in the price's currency is its price.
+      if (priceInput && !priceInput.value.trim() && picked.currency === itemCurrency(item)) priceInput.value = amountToInput(Math.abs(picked.entry.amount), itemCurrency(item));
     });
   }
 
