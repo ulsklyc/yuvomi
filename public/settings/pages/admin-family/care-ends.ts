@@ -16,7 +16,7 @@ type CareEnd = { ends_at: string; ended: boolean };
 export type Care = { ids: number[]; ends: Map<number, CareEnd> };
 /** One field as it stands: `typed` when anything is in it, `value` its YYYY-MM-DDTHH:MM. */
 type EndField = { id: number; typed: boolean; value: string };
-export type CareBody = { caregiver_ids: number[]; ends_at: Record<number, string | null> };
+export type CareBody = { caregiver_ids: number[]; ends_at?: Record<number, string | null> };
 
 /** The picker's value for a stored instant. */
 const fieldValue = (instant: string) => nowDateTimeValue(new Date(instant));
@@ -32,28 +32,23 @@ export function careEndInstant(wall: string, zone: string | null = displayTimeZo
 }
 
 /**
- * What to save: `body` null when the dialog's care is as loaded (nothing is sent then, so a change
- * made meanwhile elsewhere stays), `incomplete` the caregiver whose field holds no date and time.
- * An end left alone goes back exactly as stored; no field, no entry.
+ * What to save: the body, or `incomplete`, the caregiver whose field holds no date and time.
+ * An end left alone goes back exactly as stored. Without any end the body names the caregivers only.
  */
-export function careChange(loaded: Care, ids: number[], fields: EndField[]): { body: CareBody | null } | { incomplete: number } {
-  const ends: CareBody['ends_at'] = {};
-  let changed = ids.length !== loaded.ids.length || ids.some((id) => !loaded.ids.includes(id));
+export function careChange(loaded: Care, ids: number[], fields: EndField[]): { body: CareBody } | { incomplete: number } {
+  const ends: NonNullable<CareBody['ends_at']> = {};
   for (const { id, typed, value } of fields) {
     if (!ids.includes(id)) continue;
     const stored = loaded.ends.get(id)?.ends_at;
     if (!typed) {
-      if (stored) { ends[id] = null; changed = true; }
+      if (stored) ends[id] = null;
     } else if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
       return { incomplete: id };
-    } else if (stored && value === fieldValue(stored)) {
-      ends[id] = stored;
     } else {
-      ends[id] = careEndInstant(value);
-      changed = true;
+      ends[id] = stored && value === fieldValue(stored) ? stored : careEndInstant(value);
     }
   }
-  return { body: changed ? { caregiver_ids: ids, ends_at: ends } : null };
+  return { body: { caregiver_ids: ids, ...(Object.keys(ends).length > 0 && { ends_at: ends }) } };
 }
 
 /** One field per possible caregiver, shown for the chosen ones. */

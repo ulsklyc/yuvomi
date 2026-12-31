@@ -468,7 +468,7 @@ test('dialog: the household clock to an instant, over both clock changes', async
   assert.equal(careEndInstant('2027-03-28T02:30', 'Europe/Berlin'), '2027-03-28T01:30:00Z');
 });
 
-test('dialog: an untouched end goes back as stored, an unchanged dialog sends nothing', async () => {
+test('dialog: an untouched end goes back as stored, without an end only the caregivers are sent', async () => {
   const { careChange, careEndInstant } = await import('../public/settings/pages/admin-family/care-ends.ts');
   const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
   setDisplayTimeZone('Europe/Berlin');
@@ -477,7 +477,8 @@ test('dialog: an untouched end goes back as stored, an unchanged dialog sends no
   const loaded = { ids: [2, 3], ends: new Map([[2, { ends_at: stored, ended: false }]]) };
   const field = (/** @type {number} */ id, /** @type {string} */ value, typed = value !== '') => ({ id, value, typed });
   const same = [field(2, '2027-10-31T02:30'), field(3, ''), field(4, '2099-01-01T10:00')];
-  assert.deepEqual(careChange(loaded, [2, 3], same), { body: null });
+  assert.deepEqual(careChange(loaded, [2, 3], same), { body: { caregiver_ids: [2, 3], ends_at: { 2: stored } } });
+  assert.deepEqual(careChange(loaded, [3], same), { body: { caregiver_ids: [3] } }, 'no end among the chosen: as before');
   assert.deepEqual(careChange(loaded, [2], same), { body: { caregiver_ids: [2], ends_at: { 2: stored } } });
   assert.deepEqual(careChange(loaded, [2, 3], [field(2, ''), field(3, '')]),
     { body: { caregiver_ids: [2, 3], ends_at: { 2: null } } }, 'emptied: the end is taken away');
