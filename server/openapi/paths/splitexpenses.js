@@ -901,6 +901,9 @@ export function splitexpensesPaths() {
 
 // #2267: der Grund, den die Route neben `error` sendet.
 const CASE_REASONS = {
+  '/api/v1/split-expenses/groups/{id}': {
+    delete: '`split_group_has_history` (409, the group has expenses or settlements and must be archived instead of deleted)',
+  },
   '/api/v1/split-expenses/groups/{id}/members': {
     post: '`cross_module_access` (403, adding a person without an account creates a contact and needs write access to contacts - for API tokens a `contacts:write` scope)',
   },

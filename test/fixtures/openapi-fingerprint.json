@@ -391,7 +391,7 @@
 ["paths /api/v1/split-expenses/meta","d8fb9193e9e18f86a8a015c3ea955a52c4dd61990c559e73283a4cdc66c4c74b"],
 ["paths /api/v1/split-expenses/dashboard","9c82597a23ca8e802b39b91d9387e8246d4ff9db8b03fadea55824f42380ddc5"],
 ["paths /api/v1/split-expenses/groups","ee8c022a087cfdfbcd6afb7e15ea09b465c4ea81a7b1fb1d536fa04aff283911"],
-["paths /api/v1/split-expenses/groups/{id}","465a5a4cd6965a9082844bbb0376c31b0dedafe40828dd00f21a24133216ebe8"],
+["paths /api/v1/split-expenses/groups/{id}","fbdbc95aa1825d0edb897969fee9c1d9bd48fcf1c764817a6c6c39e34f9cc01c"],
 ["paths /api/v1/split-expenses/groups/{id}/archive","cb6f43c06c29f014e2f582da87a68c9485f811068d6e80f50c40fc42e194a1e4"],
 ["paths /api/v1/split-expenses/groups/{id}/unarchive","c31f9e7163e80dd9d32e519b2d8e630b503f1e56ec2be87fd1ebe642bcd652d3"],
 ["paths /api/v1/split-expenses/groups/{id}/members","dda9b4bd08abe5ef9c25281fd2f68d0c27594ea288904b3defd71db86f6ab558"],
