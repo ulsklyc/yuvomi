@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Association enregistrée.",
         "ingredientMatchCleared": "Association supprimée.",
         "ingredientMatchLoadError": "La réserve n’a pas pu être chargée.",
+        "usuallyAtHomeMark": "Marquer {{name}} comme souvent à la maison",
+        "usuallyAtHomeRemove": "Retirer la marque « souvent à la maison » de {{name}}",
         "servingsLabel": "Portions",
         "servingsMultipleLabel": "Quantité",
         "servingsFewer": "Moins de portions",

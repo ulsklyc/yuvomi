@@ -4682,6 +4682,8 @@
         "ingredientMatchSaved": "Przypisanie zapisane.",
         "ingredientMatchCleared": "Przypisanie usunięte.",
         "ingredientMatchLoadError": "Nie udało się wczytać spiżarni.",
+        "usuallyAtHomeMark": "Oznacz {{name}} jako zwykle w domu",
+        "usuallyAtHomeRemove": "Usuń oznaczenie zwykle w domu dla {{name}}",
         "servingsLabel": "Porcje",
         "servingsMultipleLabel": "Ilość",
         "servingsFewer": "Mniej porcji",

@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "Hozzárendelés mentve.",
         "ingredientMatchCleared": "Hozzárendelés megszüntetve.",
         "ingredientMatchLoadError": "A készletet nem sikerült betölteni.",
+        "usuallyAtHomeMark": "{{name}} megjelölése általában otthon lévőként",
+        "usuallyAtHomeRemove": "{{name}} általában otthon jelölésének eltávolítása",
         "servingsLabel": "Adag",
         "servingsMultipleLabel": "Mennyiség",
         "servingsFewer": "Kevesebb adag",

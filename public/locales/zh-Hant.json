@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "已儲存關聯。",
         "ingredientMatchCleared": "已取消關聯。",
         "ingredientMatchLoadError": "無法載入庫存。",
+        "usuallyAtHomeMark": "將 {{name}} 標記為家中常備",
+        "usuallyAtHomeRemove": "取消將 {{name}} 標記為家中常備",
         "servingsLabel": "份數",
         "servingsMultipleLabel": "份量",
         "servingsFewer": "減少份數",

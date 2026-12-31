@@ -12,6 +12,7 @@ import { transferRecipe } from './transfer.ts';
 import { planRecipe } from './dialogs/plan.ts';
 import { logRecipe } from './dialogs/log-eaten.ts';
 import { takeRecipeFromPantry } from './take.ts';
+import { toggleUsualIngredient } from './usual-ingredient-actions.ts';
 import type { Recipe } from './types.ts';
 
 export async function onSplitClick(e: MouseEvent, list: HTMLElement) {
@@ -61,4 +62,5 @@ export const SPLIT_ACTIONS = {
   'add-to-meals': (recipe: Recipe, btn: HTMLButtonElement) => planRecipe(recipe, btn),
   'log-eaten': (recipe: Recipe, btn: HTMLButtonElement) => logRecipe(recipe, btn),
   'take-from-pantry': (recipe: Recipe, btn: HTMLButtonElement) => takeRecipeFromPantry(recipe, btn),
+  'toggle-usual-ingredient': (recipe: Recipe, btn: HTMLButtonElement) => toggleUsualIngredient(recipe, btn),
 };

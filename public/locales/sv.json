@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Kopplingen sparades.",
         "ingredientMatchCleared": "Kopplingen togs bort.",
         "ingredientMatchLoadError": "Skafferiet kunde inte läsas in.",
+        "usuallyAtHomeMark": "Markera {{name}} som vanligtvis hemma",
+        "usuallyAtHomeRemove": "Ta bort markeringen vanligtvis hemma för {{name}}",
         "servingsLabel": "Portioner",
         "servingsMultipleLabel": "Mängd",
         "servingsFewer": "Färre portioner",

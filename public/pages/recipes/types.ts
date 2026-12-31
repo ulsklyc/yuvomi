@@ -75,6 +75,8 @@ export interface RecipesPageState {
   cookableOnly: boolean;
   plannedRecipeIds: Set<number>;
   servingsChoice: Map<number, number>;
+  /** Household-wide names marked as usually at home (#3792), keyed by ingredientMatchKey. */
+  usualIngredients: Map<string, { id: number; name: string }>;
 }
 
 /** The handle of list + detail (utils/master-detail.ts). */

@@ -19,6 +19,7 @@ import { statedNutrients, nutritionListMarkup } from './nutrition.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
+import { usuallyAtHomeEl } from './usual-ingredient.ts';
 import { recipeDetailStockSummaryEl } from './cookable-filter.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 
@@ -177,9 +178,20 @@ function ingredientsSectionEl(recipe: Recipe) {
   // hier, wo der Tipp landet (Regel 9) - als Text, nicht als Auswahl.
   // IM Namen statt als drittes Kind: die Zeile verteilt ihre Kinder auf die
   // beiden Raender (Zutat links, Zuordnung rechts, recipes.css).
+  // Vorrats-Zuordnung und "meist zu Hause" (#3792) teilen sich die dritte Spalte:
+  // beide koennen fehlen, eine kann, oder beide stehen zusammen - dann als EIN
+  // Kind der Zeile, sonst wuerde ein viertes Kind das Subgrid aus drei Spalten
+  // sprengen (siehe @supports weiter unten).
+  const extras = (ing: RecipeIngredient) => {
+    const pantry = pantryMatchEl(recipe, ing);
+    const usual = usuallyAtHomeEl(recipe, ing);
+    if (pantry === nothing) return usual;
+    if (usual === nothing) return pantry;
+    return html`<span class="recipe-detail__ingredient-extras">${pantry}${usual}</span>`;
+  };
   const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
     ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
-    : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
+    : nothing}</span>${extras(ing)}</li>`;
   // Die Gruppe steht an ihrer ersten Zutat (#2822). Jede Gruppe ist eine eigene
   // Liste mit Ueberschrift davor statt ein <li>, damit Screenreader nur Zutaten
   // zaehlen (#4004); die Mengenspalte teilt der Rahmen per subgrid.

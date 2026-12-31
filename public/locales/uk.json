@@ -4544,6 +4544,8 @@
         "ingredientMatchSaved": "Зіставлення збережено.",
         "ingredientMatchCleared": "Зіставлення знято.",
         "ingredientMatchLoadError": "Не вдалося завантажити запаси.",
+        "usuallyAtHomeMark": "Позначити «{{name}}» як зазвичай вдома",
+        "usuallyAtHomeRemove": "Зняти позначку «зазвичай вдома» з «{{name}}»",
         "servingsLabel": "Порції",
         "servingsMultipleLabel": "Кількість",
         "servingsFewer": "Менше порцій",

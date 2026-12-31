@@ -4426,6 +4426,8 @@
         "ingredientMatchSaved": "Na-save ang pagtutugma.",
         "ingredientMatchCleared": "Inalis ang pagtutugma.",
         "ingredientMatchLoadError": "Hindi ma-load ang paminggalan.",
+        "usuallyAtHomeMark": "Markahan ang {{name}} bilang karaniwang nasa bahay",
+        "usuallyAtHomeRemove": "Alisin ang marka ng karaniwang nasa bahay sa {{name}}",
         "servingsLabel": "Mga serving",
         "servingsMultipleLabel": "Dami",
         "servingsFewer": "Mas kaunting serving",

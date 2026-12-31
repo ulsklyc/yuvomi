@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "已保存关联。",
         "ingredientMatchCleared": "已取消关联。",
         "ingredientMatchLoadError": "无法加载库存。",
+        "usuallyAtHomeMark": "将 {{name}} 标记为家中常备",
+        "usuallyAtHomeRemove": "取消将 {{name}} 标记为家中常备",
         "servingsLabel": "份数",
         "servingsMultipleLabel": "份量",
         "servingsFewer": "减少份数",

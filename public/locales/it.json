@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Associazione salvata.",
         "ingredientMatchCleared": "Associazione rimossa.",
         "ingredientMatchLoadError": "Non è stato possibile caricare la dispensa.",
+        "usuallyAtHomeMark": "Segna {{name}} come di solito in casa",
+        "usuallyAtHomeRemove": "Rimuovi il segno di solito in casa da {{name}}",
         "servingsLabel": "Porzioni",
         "servingsMultipleLabel": "Quantità",
         "servingsFewer": "Meno porzioni",

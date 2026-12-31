@@ -54,7 +54,19 @@ export function mayLogRecipe() {
  * Einkauf und traegt seinen eigenen Riegel (`transferRecipe`), `log-eaten` in
  * die Gesundheit (`logRecipe`).
  */
-export const READ_SAFE_ACTIONS = new Set(['open-detail', 'to-shopping', 'log-eaten']);
+export const READ_SAFE_ACTIONS = new Set(['open-detail', 'to-shopping', 'log-eaten', 'toggle-usual-ingredient']);
+
+/**
+ * Darf dieses Konto eine Zutat als "meist zu Hause" markieren oder die Markierung
+ * loesen? Die Markierung gehoert dem Haushalt (shopping_usual_ingredients), nicht
+ * dem Rezept - derselbe Schreibweg wie im Einkauf
+ * (public/pages/shopping/dialogs/usual-ingredients.ts): `shopping: write`, nicht
+ * das Rezeptrecht. `toggle-usual-ingredient` steht deshalb in READ_SAFE_ACTIONS,
+ * und dieser Helfer ist die zweite Linie im Handler (#3792).
+ */
+export function mayManageUsualIngredients() {
+  return !isModuleDisabled('shopping') && mayWritePath('/shopping/usual-ingredients');
+}
 
 /* DIE BESTAETIGTE ZUORDNUNG ZU EINEM PRODUKT DES HAUSHALTS (#1314, #1448 Teil 4).
  *

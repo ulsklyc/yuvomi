@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "संबंध सहेजा गया।",
         "ingredientMatchCleared": "संबंध हटाया गया।",
         "ingredientMatchLoadError": "भंडार लोड नहीं हो सका।",
+        "usuallyAtHomeMark": "{{name}} को आमतौर पर घर पर के रूप में चिह्नित करें",
+        "usuallyAtHomeRemove": "{{name}} से आमतौर पर घर पर का चिह्न हटाएं",
         "servingsLabel": "सर्विंग",
         "servingsMultipleLabel": "मात्रा",
         "servingsFewer": "कम सर्विंग",

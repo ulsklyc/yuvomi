@@ -4426,6 +4426,8 @@
         "ingredientMatchSaved": "Pencocokan disimpan.",
         "ingredientMatchCleared": "Pencocokan dihapus.",
         "ingredientMatchLoadError": "Persediaan tidak dapat dimuat.",
+        "usuallyAtHomeMark": "Tandai {{name}} sebagai biasanya ada di rumah",
+        "usuallyAtHomeRemove": "Hapus tanda biasanya ada di rumah dari {{name}}",
         "servingsLabel": "Porsi",
         "servingsMultipleLabel": "Jumlah",
         "servingsFewer": "Lebih sedikit porsi",
