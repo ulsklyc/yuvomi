@@ -4689,6 +4689,7 @@
         "archiveGroupConfirm": "Archivovat tuto skupinu?",
         "deleteGroupConfirm": "Smazat tuto prázdnou skupinu? Skupiny s výdaji musí být archivovány.",
         "deleteGroupConfirmDetail": "Seznam členů, výchozí rozdělení, opakované výdaje i protokol aktivit jsou nenávratně pryč. Za prázdnou se skupina považuje už bez výdajů a vyrovnání.",
+        "deleteGroupHasHistory": "Tato skupina obsahuje výdaje nebo platby, včetně smazaných, proto ji nelze smazat. Místo toho ji archivujte: zůstane čitelná.",
         "splitCurrentTotal": "Aktuální součet: {{total}}",
         "exactSharesConverted": "Přesné podíly v {{currency}}, přepočteno z {{amount}}.",
         "statusLabel": "Stav",

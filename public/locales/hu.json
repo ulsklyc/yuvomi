@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Archiválja ezt a csoportot?",
         "deleteGroupConfirm": "Törli ezt az üres csoportot? A költségekkel rendelkező csoportokat archiválni kell.",
         "deleteGroupConfirmDetail": "A tagok listája, az alapértelmezett felosztás, az ismétlődő kiadások és a tevékenységnapló véglegesen elvesznek. Üresnek már a kiadások és elszámolások nélküli csoport számít.",
+        "deleteGroupHasHistory": "Ebben a csoportban vannak költségek vagy fizetések, a törölteket is beleértve, ezért nem törölhető. Archiválja inkább: továbbra is olvasható marad.",
         "splitCurrentTotal": "Jelenlegi összeg: {{total}}",
         "exactSharesConverted": "Pontos részek {{currency}} pénznemben, átváltva ebből: {{amount}}.",
         "statusLabel": "Állapot",

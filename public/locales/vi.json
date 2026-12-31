@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Lưu trữ nhóm này?",
         "deleteGroupConfirm": "Xóa nhóm trống này? Các nhóm có chi phí phải được lưu trữ.",
         "deleteGroupConfirmDetail": "Danh sách thành viên, cách chia mặc định, các khoản chi định kỳ và nhật ký hoạt động sẽ mất vĩnh viễn. Nhóm được coi là trống khi không có khoản chi và quyết toán.",
+        "deleteGroupHasHistory": "Nhóm này có chi phí hoặc khoản thanh toán, kể cả đã xóa, nên không thể xóa. Hãy lưu trữ nhóm: bạn vẫn xem được.",
         "splitCurrentTotal": "Tổng hiện tại: {{total}}",
         "exactSharesConverted": "Phần chính xác tính bằng {{currency}}, quy đổi từ {{amount}}.",
         "statusLabel": "Trạng thái",

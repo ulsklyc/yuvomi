@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "I-archive ang grupong ito?",
         "deleteGroupConfirm": "Tanggalin ang walang lamang grupong ito? Dapat i-archive ang mga grupong may gastos.",
         "deleteGroupConfirmDetail": "Tuluyan nang mawawala ang listahan ng miyembro, ang default na paghahati, ang mga paulit-ulit na gastos at ang talaan ng aktibidad. Itinuturing na walang laman ang isang grupo kapag wala itong gastos at pag-aayos.",
+        "deleteGroupHasHistory": "May mga gastos o bayad ang grupong ito, kasama ang mga tinanggal, kaya hindi ito matatanggal. I-archive na lang ito: mababasa pa rin ito.",
         "splitCurrentTotal": "Kasalukuyang kabuuan: {{total}}",
         "exactSharesConverted": "Eksaktong bahagi sa {{currency}}, na-convert mula sa {{amount}}.",
         "statusLabel": "Katayuan",

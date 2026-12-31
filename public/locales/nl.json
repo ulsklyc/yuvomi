@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Deze groep archiveren?",
         "deleteGroupConfirm": "Deze lege groep verwijderen? Groepen met uitgaven moeten worden gearchiveerd.",
         "deleteGroupConfirmDetail": "De ledenlijst, de standaardverdeling, terugkerende uitgaven en het activiteitenlogboek zijn definitief weg. Een groep telt al als leeg zonder uitgaven en afrekeningen.",
+        "deleteGroupHasHistory": "Deze groep heeft uitgaven of betalingen, ook verwijderde, en kan daarom niet worden verwijderd. Archiveer de groep in plaats daarvan: ze blijft leesbaar.",
         "splitCurrentTotal": "Huidig totaal: {{total}}",
         "exactSharesConverted": "Exacte aandelen in {{currency}}, omgerekend uit {{amount}}.",
         "statusLabel": "Status",

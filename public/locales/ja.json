@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "このグループをアーカイブしますか？",
         "deleteGroupConfirm": "この空のグループを削除しますか？費用があるグループはアーカイブしてください。",
         "deleteGroupConfirmDetail": "メンバー一覧、既定の分担方法、定期支出、そして操作履歴は完全に失われます。支出と精算がなければグループは空とみなされます。",
+        "deleteGroupHasHistory": "このグループには削除済みのものを含む費用や支払いがあるため、削除できません。代わりにアーカイブしてください。閲覧は引き続き可能です。",
         "splitCurrentTotal": "現在の合計: {{total}}",
         "exactSharesConverted": "正確な負担額は{{currency}}建て（{{amount}}から換算）。",
         "statusLabel": "ステータス",

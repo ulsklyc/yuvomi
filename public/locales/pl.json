@@ -5524,6 +5524,7 @@
         "archiveGroupConfirm": "Zarchiwizować tę grupę?",
         "deleteGroupConfirm": "Usunąć tę pustą grupę? Grupy z wydatkami muszą być zarchiwizowane.",
         "deleteGroupConfirmDetail": "Lista uczestników, domyślny podział, wydatki cykliczne i dziennik aktywności przepadają bezpowrotnie. Grupa liczy się jako pusta już bez wydatków i rozliczeń.",
+        "deleteGroupHasHistory": "Ta grupa ma wydatki lub płatności, także usunięte, więc nie można jej usunąć. Zamiast tego zarchiwizuj ją: nadal będzie można ją przeglądać.",
         "splitCurrentTotal": "Aktualna suma: {{total}}",
         "exactSharesConverted": "Dokładne udziały w {{currency}}, przeliczone z {{amount}}.",
         "statusLabel": "Status",
