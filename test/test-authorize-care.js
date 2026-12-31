@@ -85,7 +85,8 @@ function medIds(clause) {
     .all(...clause.params).map((/** @type {any} */ r) => r.id);
 }
 
-const SUBQUERY = 'SELECT subject_id FROM health_care_grants WHERE caregiver_id = ?';
+const SUBQUERY = 'SELECT subject_id FROM health_care_grants WHERE caregiver_id = ? '
+  + "AND (ends_at IS NULL OR ends_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))";
 
 // ── 1. The single questions ────────────────────────────────────────────────────
 
@@ -377,11 +378,11 @@ test('allCareGrants and caregiversOf: sorted by promise, not by the planner', ()
   try {
     const rows = allCareGrants(db).filter((/** @type {any} */ r) => [a, b].includes(r.subject_id));
     assert.deepEqual(rows, [
-      { subject_id: a, caregiver_id: c },
-      { subject_id: b, caregiver_id: a },
-      { subject_id: b, caregiver_id: c },
+      { subject_id: a, caregiver_id: c, ends_at: null, ended: 0 },
+      { subject_id: b, caregiver_id: a, ends_at: null, ended: 0 },
+      { subject_id: b, caregiver_id: c, ends_at: null, ended: 0 },
     ]);
-    assert.deepEqual(allCareGrants(db)[0], { subject_id: owner, caregiver_id: caregiver }, 'the whole table, from the first subject');
+    assert.deepEqual(allCareGrants(db)[0], { subject_id: owner, caregiver_id: caregiver, ends_at: null, ended: 0 }, 'the whole table, from the first subject');
     assert.deepEqual(caregiversOf(db, b), [a, c]);
   } finally {
     db.pragma('reverse_unordered_selects = OFF');

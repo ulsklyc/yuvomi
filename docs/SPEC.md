@@ -5326,6 +5326,7 @@ Account ids are never given out twice (`users.id` is AUTOINCREMENT), so no later
 | subject_id | INTEGER | FK → Users (CASCADE delete), NOT NULL — the person being cared for |
 | caregiver_id | INTEGER | FK → Users (CASCADE delete), NOT NULL — the person allowed to record |
 | created_at | TEXT | ISO 8601, default now |
+| ends_at | TEXT | nullable, UTC instant `YYYY-MM-DDTHH:MM:SSZ` (migration 336, #1762) — NULL is a grant without an end |
 | | | PRIMARY KEY (subject_id, caregiver_id); CHECK (subject_id <> caregiver_id) |
 
 A grant covers reading **and** writing the subject's vitals, medications, lab reports, activities,
@@ -5333,6 +5334,16 @@ preventive care, nutrition and (with the fasting capability on both sides) fasts
 including their `private` rows: a caregiver who could write but not read would lose sight of the
 reading they just entered. The cycle tab is deliberately excluded from grants. Admins manage grants
 under Settings → Family; every member can ask `GET /health/caregivers/me` who they may record for.
+
+**A grant can end on its own (#1762).** From `ends_at` on, that moment included, it opens nothing:
+no read, no write, no reminder, without a job having to run. All questions on the table stand in
+`server/authorize/care.ts` under one rule, and `test/test-care-grant-end.js` fails on a query that
+leaves it out. The member dialog takes date and time on the household's clock and stores the instant.
+`PUT /health/caregivers/:subjectId` replaces the list; `ends_at` there sets or (with `null`) removes
+an end, and a caregiver it does not name keeps the stored one. `GET /health/caregivers` lists ended
+grants too and marks them in `ends`. What a caregiver wrote stays with the person it is about. An
+offline copy of the Overview a device already holds is replaced at its next successful load, as
+after removing a grant.
 
 **`health_visibility_defaults`** — what a person's NEW entries start as (migration v172, #958).
 Sparse like `access_permissions`: only deviations from the shipped `private` are stored, so an

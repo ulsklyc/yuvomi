@@ -766,7 +766,7 @@ function healthCaregiverPaths() {
       get: op({ summary: 'List who the caller may record health data for', tag: 'Health', description: 'Open to every member: it is the answer about their own rights, not about anyone else\'s data.' }),
     },
     '/api/v1/health/caregivers': {
-      get: op({ summary: 'List all caregiver relationships', tag: 'Health', admin: true, description: 'Returns `{ subject_id: [caregiver_id, ...] }` for the admin rights matrix.' }),
+      get: op({ summary: 'List all caregiver relationships', tag: 'Health', admin: true, description: 'Returns `{ subject_id: [caregiver_id, ...] }` for the admin rights matrix, ended grants included. When a grant carries an end, `ends` lists those grants as `{ subject_id, caregiver_id, ends_at, ended }`: `ends_at` is a UTC instant, and from that moment on (`ended: true`) the grant opens nothing.' }),
     },
     '/api/v1/health/caregivers/{subjectId}': {
       put: checked({
@@ -784,9 +784,15 @@ function healthCaregiverPaths() {
               items: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'string', pattern: '^0*[1-9][0-9]*$' }], description: `A user id. ${LEGACY_NOTE}` },
               description: 'The caregivers, exactly this list. Doubles and the person themselves fall away. Until #2810 an entry that was not a whole number fell away silently - `["abc"]` withdrew all care; now it is 400.',
             },
+            ends_at: {
+              type: 'object',
+              propertyNames: { pattern: '^[1-9][0-9]*$' },
+              additionalProperties: { type: ['string', 'null'] },
+              description: 'Optional. Caregiver id to the moment the grant ends, an ISO 8601 date and time with `Z` or an offset, or `null` for no end. A caregiver it does not name keeps the stored end, so a list sent without it changes no end. A moment in the past is stored: the grant has ended. An id outside `caregiver_ids` is ignored.',
+            },
           },
         }),
-        description: 'Sets the caregivers to exactly the list given. An empty array withdraws care, so removing is the same path as changing and needs no route of its own. A deactivated account cannot become a new caregiver: 400 with `reason: "account_deactivated"`. A member gets 403 before the request is checked.',
+        description: 'Sets the caregivers to exactly the list given. An empty array withdraws care, so removing is the same path as changing and needs no route of its own. A deactivated account cannot become a new caregiver, and a grant on a deactivated account\'s data gets no later end: 400 with `reason: "account_deactivated"`. A member gets 403 before the request is checked.',
       }),
     },
     '/api/v1/health/cycle/visibility': {
