@@ -4784,6 +4784,7 @@
         "rateType": "Jenis tarif",
         "rateDaily": "Tarif harian",
         "rateHourly": "Tarif per jam",
+        "rateNone": "Tidak dicatat",
         "hourlyRate": "Tarif per jam",
         "minutesWorked": "Waktu kerja (mnt)",
         "hoursWorked": "Waktu kerja",

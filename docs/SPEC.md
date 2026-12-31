@@ -4096,13 +4096,13 @@ budget months without a due day, in calendar months with one, #2063) but does no
 since a payment-free start or a deferral makes the computed number wrong.
 
 ### Housekeeping Workers
-Staff profiles for the Housekeeping module (migrations v34, v48).
+Staff profiles for the Housekeeping module (migrations v34, v48, v307).
 
 | Column | Type | Constraint |
 |--------|------|-----------|
 | user_id | INTEGER | FK → Users (CASCADE delete), NOT NULL UNIQUE |
 | daily_rate | REAL | NOT NULL DEFAULT 0 CHECK(>= 0) |
-| rate_type | TEXT | 'daily' (default) or 'hourly' CHECK(rate_type IN ('daily','hourly')) |
+| rate_type | TEXT | 'daily' (default), 'hourly' or 'none' CHECK(rate_type IN ('daily','hourly','none')). 'none' is a worker without billing (#1704): both rates are stored as 0 and answered as `null` |
 | hourly_rate | REAL | NOT NULL DEFAULT 0 CHECK(>= 0) |
 | payment_schedule | TEXT | 'daily', 'twice_monthly', 'monthly' (default) |
 | calendar_color | TEXT | HEX, default '#7C3AED' |
@@ -4119,7 +4119,7 @@ Individual check-in/check-out sessions (migrations v33, v34, v35, v36, v37, v48)
 | check_out | TEXT | DATETIME, nullable (open session when NULL) |
 | daily_rate | REAL | NOT NULL DEFAULT 0 |
 | extras | REAL | NOT NULL DEFAULT 0 |
-| rate_type | TEXT | 'daily' (default) or 'hourly'; snapshotted from worker at check-in |
+| rate_type | TEXT | 'daily' (default), 'hourly' or 'none'; snapshotted from worker at check-in. A 'none' visit has `null` amounts, no payment task and cannot be paid, also after the worker is billed again. An open hourly visit becomes 'none' at check-out when the worker was switched meanwhile and nothing was recorded on it (no extras, not paid) |
 | hourly_rate | REAL | NOT NULL DEFAULT 0; snapshotted from worker at check-in |
 | minutes_worked | INTEGER | nullable; computed from check_in/check_out diff on check-out |
 | worker_id | INTEGER | FK → Housekeeping Workers (SET NULL on delete), nullable |

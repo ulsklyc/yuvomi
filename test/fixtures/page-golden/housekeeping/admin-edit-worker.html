@@ -130,6 +130,9 @@
               <option value="hourly">
                 Stundensatz
               </option>
+              <option value="none">
+                Nicht erfasst
+              </option>
             </select>
           </label>
           <label class="housekeeping-field" id="housekeeping-field-daily-rate">
@@ -144,7 +147,7 @@
             </span>
             <input :value="0,00" autocomplete="off" disabled inputmode="decimal" name="hourly_rate" placeholder="0,00" spellcheck="false" type="text">
           </label>
-          <label class="housekeeping-field">
+          <label class="housekeeping-field" id="housekeeping-field-payment-schedule">
             <span>
               Zahlungsrhythmus
             </span>

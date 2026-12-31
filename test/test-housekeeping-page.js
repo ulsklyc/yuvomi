@@ -469,3 +469,36 @@ test('Tarif-Typ: das Feld des anderen Typs ist gesperrt, nicht nur versteckt - b
     });
   }
 });
+
+// #1704: ohne Abrechnung verlangt der Dialog keinen Satz - auch ein liegengebliebener haelt das Speichern nicht auf.
+test('Haushaltshilfe ohne Abrechnung: Saetze und Zahlungsweise sind weg, gespeichert wird `none` mit 0', async () => {
+  /** @type {any[]} */
+  const sent = [];
+  await withHousekeeping({ tab: 'staff', write: (_method, path, body) => { if (path === '/housekeeping/worker') sent.push(body); return { data: {} }; } }, async (page) => {
+    page.opened.push = (/** @type {any[]} */ ...configs) => { const n = Array.prototype.push.apply(page.opened, configs); page.openDialog(); return n; };
+    await page.tap('[data-edit-worker]');
+    const panel = one(page.doc.body, '.modal-panel');
+    const type = /** @type {any} */ (panel.querySelector('[name="rate_type"]'));
+    assert.ok(type.querySelector('option[value="none"]'), 'die dritte Wahl steht da');
+    type.value = 'none';
+    type.dispatchEvent(/** @type {any} */ ({ type: 'change', target: type }));
+    for (const id of ['daily-rate', 'hourly-rate', 'payment-schedule']) {
+      assert.equal(/** @type {any} */ (one(panel, `#housekeeping-field-${id}`)).hidden, true, `${id} ist versteckt`);
+    }
+    for (const name of ['daily_rate', 'hourly_rate']) {
+      assert.equal(Boolean(/** @type {any} */ (one(panel, `[name="${name}"]`)).disabled), true, `${name} ist gesperrt`);
+    }
+    await page.submit('#housekeeping-worker-form', { rate_type: 'none', daily_rate: 'abc', display_name: 'Maria Silva' });
+    assert.deepEqual([sent[0]?.rate_type, sent[0]?.daily_rate, sent[0]?.hourly_rate], ['none', 0, 0]);
+  });
+});
+
+test('Haushaltshilfe ohne Abrechnung: die Leseansicht nennt den Tarif, aber weder Satz noch Zahlungsweise', async () => {
+  await withHousekeeping({ access: 'read', tab: 'staff', workers: [workerRow({ rate_type: 'none', daily_rate: null })] }, async (page) => {
+    await page.tap('[data-open-worker]');
+    const { panel } = page.openDialog();
+    const text = one(panel, '.housekeeping-report-details').textContent;
+    assert.match(text, /housekeeping\.rateNone/);
+    assert.doesNotMatch(text, /dailyRate|hourlyRate|paymentSchedule/);
+  });
+});

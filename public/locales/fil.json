@@ -4784,6 +4784,7 @@
         "rateType": "Uri ng pagsingil",
         "rateDaily": "Arawang bayad",
         "rateHourly": "Orasang bayad",
+        "rateNone": "Hindi sinusubaybayan",
         "hourlyRate": "Orasang bayad",
         "minutesWorked": "Minutong napagtrabahuhan",
         "hoursWorked": "Oras na napagtrabahuhan",

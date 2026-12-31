@@ -4780,6 +4780,7 @@
         "rateType": "Faturalama türü",
         "rateDaily": "Günlük ücret",
         "rateHourly": "Saatlik ücret",
+        "rateNone": "Takip edilmiyor",
         "hourlyRate": "Saatlik ücret",
         "minutesWorked": "Çalışılan dakika",
         "hoursWorked": "Çalışılan saat",

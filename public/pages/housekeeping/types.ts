@@ -9,7 +9,7 @@
 
 type Flag = boolean | 0 | 1;
 
-type RateType = 'daily' | 'hourly';
+type RateType = 'daily' | 'hourly' | 'none';
 type PaymentSchedule = 'per_visit' | 'monthly' | string;
 export type HousekeepingTab = 'dashboard' | 'tasks' | 'reports' | 'staff';
 

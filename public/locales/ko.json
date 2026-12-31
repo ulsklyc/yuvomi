@@ -4784,6 +4784,7 @@
         "rateType": "요금 방식",
         "rateDaily": "일당",
         "rateHourly": "시급",
+        "rateNone": "기록 안 함",
         "hourlyRate": "시급",
         "minutesWorked": "근무 시간 (분)",
         "hoursWorked": "근무 시간",

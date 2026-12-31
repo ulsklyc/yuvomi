@@ -75,17 +75,18 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
             <select name="rate_type">
               <option value="daily" ?selected=${!item.rate_type || item.rate_type === 'daily'}>${t('housekeeping.rateDaily')}</option>
               <option value="hourly" ?selected=${item.rate_type === 'hourly'}>${t('housekeeping.rateHourly')}</option>
+              <option value="none" ?selected=${item.rate_type === 'none'}>${t('housekeeping.rateNone')}</option>
             </select>
           </label>
-          <label class="housekeeping-field" id="housekeeping-field-daily-rate">
+          <label class="housekeeping-field" id="housekeeping-field-daily-rate" ?hidden=${item.rate_type === 'none'}>
             <span>${t('housekeeping.dailyRate')}</span>
             <input name="daily_rate" ${amountAttrs(state.currency, item.daily_rate ?? 0)}>
           </label>
-          <label class="housekeeping-field" id="housekeeping-field-hourly-rate" ?hidden=${!item.rate_type || item.rate_type === 'daily'}>
+          <label class="housekeeping-field" id="housekeeping-field-hourly-rate" ?hidden=${item.rate_type !== 'hourly'}>
             <span>${t('housekeeping.hourlyRate')}</span>
             <input name="hourly_rate" ${amountAttrs(state.currency, item.hourly_rate ?? 0)}>
           </label>
-          <label class="housekeeping-field">
+          <label class="housekeeping-field" id="housekeeping-field-payment-schedule" ?hidden=${item.rate_type === 'none'}>
             <span>${t('housekeeping.paymentSchedule')}</span>
             <select name="payment_schedule">
               <option value="daily" ?selected=${item.payment_schedule === 'daily'}>${t('housekeeping.scheduleDaily')}</option>
@@ -161,7 +162,9 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
         const inactiveField = isHourly ? fields.daily_rate : fields.hourly_rate;
         const inactiveOriginal = isHourly ? item.daily_rate : item.hourly_rate;
         if (inactiveField) inactiveField.value = amountToInput(inactiveOriginal ?? 0, state.currency);
-        if (reportFieldErrors([
+        // Ohne Abrechnung (#1704) zaehlt kein Satz: geprueft wird keiner, gesendet 0.
+        const unbilled = fields.rate_type.value === 'none';
+        if (!unbilled && reportFieldErrors([
           amountFieldError(rateField, state.currency, { sign: 'nonNegative', original: rateOriginal ?? null }),
         ])) return;
         const workerBirth = workerBirthField?.read() ?? { date: null, yearUnknown: false, complete: true };
@@ -180,9 +183,9 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
             email: fields.email.value.trim() || null,
             birth_date: workerBirth.date || null,
             birth_year_unknown: workerBirth.yearUnknown,
-            daily_rate: parseAmountInput(fields.daily_rate.value) ?? 0,
+            daily_rate: unbilled ? 0 : parseAmountInput(fields.daily_rate.value) ?? 0,
             rate_type: fields.rate_type.value,
-            hourly_rate: parseAmountInput(fields.hourly_rate?.value) ?? 0,
+            hourly_rate: unbilled ? 0 : parseAmountInput(fields.hourly_rate?.value) ?? 0,
             payment_schedule: fields.payment_schedule.value,
             calendar_color: fields.calendar_color.value,
             avatar_color: fields.avatar_color.value,
@@ -206,12 +209,15 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
   const panel = document.querySelector<HTMLElement>('.modal-panel');
 
   // Wire rate_type toggle to show/hide daily/hourly rate fields
+  const scheduleField = panel?.querySelector<HTMLElement>('#housekeeping-field-payment-schedule');
   const rateTypeSelect = panel?.querySelector<HTMLSelectElement>('[name="rate_type"]');
   const dailyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-daily-rate');
   const hourlyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-hourly-rate');
   function updateRateFields() {
     const isHourly = rateTypeSelect?.value === 'hourly';
-    if (dailyRateField) dailyRateField.hidden = isHourly;
+    const unbilled = rateTypeSelect?.value === 'none';
+    if (scheduleField) scheduleField.hidden = unbilled;
+    if (dailyRateField) dailyRateField.hidden = isHourly || unbilled;
     if (hourlyRateField) hourlyRateField.hidden = !isHourly;
     // Das Label zu verstecken genügt nicht: ein verstecktes Feld nimmt weiter an
     // der Formularprüfung des Browsers teil. Ein liegengebliebener Tagessatz von
@@ -221,7 +227,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
     // der Speicherpfad liest ihn direkt über form.elements, nicht über FormData.
     const dailyInput = dailyRateField?.querySelector<HTMLInputElement>('input');
     const hourlyInput = hourlyRateField?.querySelector<HTMLInputElement>('input');
-    if (dailyInput) dailyInput.disabled = isHourly;
+    if (dailyInput) dailyInput.disabled = isHourly || unbilled;
     if (hourlyInput) hourlyInput.disabled = !isHourly;
   }
   rateTypeSelect?.addEventListener('change', updateRateFields);

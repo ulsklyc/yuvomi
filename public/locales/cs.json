@@ -4282,6 +4282,7 @@
         "rateType": "Typ fakturace",
         "rateDaily": "Denní sazba",
         "rateHourly": "Hodinová sazba",
+        "rateNone": "Neeviduje se",
         "hourlyRate": "Hodinová sazba",
         "minutesWorked": "Pracovní minuty",
         "hoursWorked": "Pracovní hodiny",

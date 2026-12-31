@@ -113,6 +113,16 @@ export function localDayContext(source: Record<string, any> = {}, now: Date = ne
   return { localDate: configured || clientZone ? today : (clientDate ?? today), timeZone };
 }
 
+/**
+ * A worker or a visit without billing (#1704). The one question every payable
+ * surface asks: such a row has no rate, no amount and no payment - `null`, never 0.
+ * The visit keeps its own `rate_type`, so a later switch of the worker changes
+ * nothing that is already recorded.
+ */
+export function isUnbilled(row: any) {
+  return row?.rate_type === 'none';
+}
+
 // `receipts` ist das Urteil aus `receiptAccess(req)`; ohne es bleibt der Beleg
 // maskiert (#1358). Der Name steht nur in Liste und Bericht, die ID ueberall.
 //
@@ -122,7 +132,7 @@ export function localDayContext(source: Record<string, any> = {}, now: Date = ne
 export function publicSession(row: any, receipts: Record<string, any> = MASKED_RECEIPTS) {
   if (!row) return null;
   const { receipt_document_id: receiptDocumentId, has_receipt: hasReceipt } = receipts.view(row);
-  const amounts = receipts.amounts === true;
+  const amounts = receipts.amounts === true && !isUnbilled(row);
   return {
     id: row.id,
     worker_id: row.worker_id ?? null,

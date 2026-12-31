@@ -4780,6 +4780,7 @@
         "rateType": "Faktureringstype",
         "rateDaily": "Daglig rate",
         "rateHourly": "Timepris",
+        "rateNone": "Registreres ikke",
         "hourlyRate": "Timepris",
         "minutesWorked": "Minutter jobbet",
         "hoursWorked": "Timer jobbet",

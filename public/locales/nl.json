@@ -4780,6 +4780,7 @@
         "rateType": "Facturatietype",
         "rateDaily": "Dagtarief",
         "rateHourly": "Uurtarief",
+        "rateNone": "Niet bijgehouden",
         "hourlyRate": "Uurtarief",
         "minutesWorked": "Gewerkte minuten",
         "hoursWorked": "Gewerkte uren",

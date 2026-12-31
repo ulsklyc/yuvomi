@@ -4780,6 +4780,7 @@
         "rateType": "Tipo de cobrança",
         "rateDaily": "Tarifa diária",
         "rateHourly": "Tarifa por hora",
+        "rateNone": "Não registrado",
         "hourlyRate": "Tarifa por hora",
         "minutesWorked": "Minutos trabalhados",
         "hoursWorked": "Horas trabalhadas",

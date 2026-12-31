@@ -4784,6 +4784,7 @@
         "rateType": "نوع محاسبه",
         "rateDaily": "دستمزد روزانه",
         "rateHourly": "دستمزد ساعتی",
+        "rateNone": "ثبت نمی‌شود",
         "hourlyRate": "دستمزد ساعتی",
         "minutesWorked": "زمان کار (دقیقه)",
         "hoursWorked": "زمان کار",

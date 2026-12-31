@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A housekeeper can be set to "Not tracked"** (#1704), for somebody on a monthly salary or any
+  other arrangement Yuvomi should not calculate. Schedule, check-in and check-out, chores and
+  supplies stay; new visits carry no amount and create no payment task. Visits recorded earlier keep
+  their amount and paid state, and switching back charges nothing for the time in between.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

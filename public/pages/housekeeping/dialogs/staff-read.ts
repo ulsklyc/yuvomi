@@ -50,7 +50,7 @@ export function openStaffReadModal(worker: HousekeepingWorker) {
           ${worker.phone ? row('housekeeping.workerPhone', worker.phone) : nothing}
           ${worker.email ? row('housekeeping.workerEmail', worker.email) : nothing}
           ${worker.birth_date ? row('housekeeping.workerBirthDate', birthDateText(worker.birth_date, worker.birth_year_unknown as boolean | number)) : nothing}
-          ${amountsHidden(worker.daily_rate) ? nothing : html`${row('housekeeping.rateType', t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily'))}
+          ${worker.rate_type === 'none' ? row('housekeeping.rateType', t('housekeeping.rateNone')) : amountsHidden(worker.daily_rate) ? nothing : html`${row('housekeeping.rateType', t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily'))}
           ${hourly
     ? row('housekeeping.hourlyRate', money(worker.hourly_rate))
     : row('housekeeping.dailyRate', money(worker.daily_rate))}

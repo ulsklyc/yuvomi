@@ -4780,6 +4780,7 @@
         "rateType": "計費類型",
         "rateDaily": "日薪",
         "rateHourly": "時薪",
+        "rateNone": "不記錄",
         "hourlyRate": "時薪",
         "minutesWorked": "工作分鐘數",
         "hoursWorked": "工作小時數",

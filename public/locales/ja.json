@@ -4780,6 +4780,7 @@
         "rateType": "請求タイプ",
         "rateDaily": "日額",
         "rateHourly": "時給",
+        "rateNone": "記録しない",
         "hourlyRate": "時給",
         "minutesWorked": "作業時間（分）",
         "hoursWorked": "作業時間",
