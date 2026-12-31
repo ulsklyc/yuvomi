@@ -47,9 +47,10 @@ export function shiftRemindAt(stored: string, days: number, zone: string): strin
 }
 
 /**
- * Whether the task can be a routine: the one field a routine fills by itself
- * (`due_date`, today without one), or the body of the refusal. The other fields
- * stay as stored, so that the way back to an ordinary task loses nothing.
+ * Whether the task can be a routine: fills missing `due_date` with today only
+ * when the routine repeats (an interval-less routine has no due date unless
+ * given a one-off one), or returns the refusal. The other fields stay as
+ * stored, so that the way back to an ordinary task loses nothing.
  */
 export function routineFields(task: {
   parent_task_id?: unknown; is_recurring?: unknown; recurrence_rule?: string | null;
@@ -58,13 +59,11 @@ export function routineFields(task: {
   if (task.parent_task_id) {
     return { ok: false as const, refusal: { error: 'A subtask cannot be a routine.', code: 400 as const, reason: 'tasks_routine_subtask' } };
   }
-  if (!task.is_recurring || !task.recurrence_rule) {
-    return { ok: false as const, refusal: { error: 'A routine needs an interval.', code: 400 as const, reason: 'tasks_routine_needs_interval' } };
-  }
   if (task.external_source === 'caldav') {
     return { ok: false as const, refusal: { error: 'A task kept in a CalDAV list cannot be a routine.', code: 400 as const, reason: 'tasks_routine_synced' } };
   }
-  return { ok: true as const, due_date: task.due_date || today };
+  const repeats = Boolean(task.is_recurring && task.recurrence_rule);
+  return { ok: true as const, due_date: task.due_date || (repeats ? today : null) };
 }
 
 /**
@@ -111,7 +110,8 @@ function waitsToRing(d: Database, taskId: number, now: Date): boolean {
  * A dialog left open overnight sends yesterday's turn; stored as sent, the row
  * would move on once more and take everybody's reminders along a second time.
  */
-export function savedTurn(due: string, start: string | null, rule: string | null, today: string): { due_date: string; start_date: string | null } {
+export function savedTurn(due: string | null, start: string | null, rule: string | null, today: string): { due_date: string | null; start_date: string | null } {
+  if (!due || !rule) return { due_date: due, start_date: start };
   const next = currentTurn(due, rule, today);
   const days = daysBetweenDateKeys(due, next);
   return { due_date: next, start_date: start && days ? shiftDateKey(start, days) : start };

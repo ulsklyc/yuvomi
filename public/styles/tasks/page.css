@@ -390,6 +390,21 @@
   flex: 1 1 0;
 }
 
+.tasks-routine-sort {
+  display: inline-flex;
+  margin-block-end: var(--space-4);
+}
+
+@media (max-width: 639px) {
+  .tasks-routine-sort {
+    display: flex;
+  }
+
+  .tasks-routine-sort .segmented__item {
+    flex: 1 1 0;
+  }
+}
+
 /* --------------------------------------------------------
  * Gruppen-Überschriften
  * -------------------------------------------------------- */

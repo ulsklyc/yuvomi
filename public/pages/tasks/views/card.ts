@@ -103,7 +103,7 @@ function renderRoutineFacts(task: Task): Markup {
       : t('tasks.routineLastDoneOn', { date });
   }
   return html`<div class="task-card__routine">
-    <span>${describeRRule(task.recurrence_rule)}</span>
+    <span>${task.recurrence_rule ? describeRRule(task.recurrence_rule) : t('tasks.routineAsNeeded')}</span>
     <span>${done}</span>
   </div>`;
 }
@@ -347,36 +347,27 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
           <button type="button" class="task-card__title u-row-title" data-action="open-task" data-id="${task.id}" data-md-focus>
             ${task.title}
           </button>
-          <div class="task-card__meta">
-            ${archived ? html`<span class="due-date task-card__archived"><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i>${t('tasks.statusArchived')}</span>` : nothing}
-            ${renderPriorityBadge(task.priority)}
-            ${task.due_date ? nothing : renderStartDateBadge(task.start_date)}
-            ${task.is_routine && !isDone && !archived ? renderRoutineDue(task) : renderDueDate(task.due_date, task.due_time, isDone || archived)}
-            ${hasSubtasks ? subtaskToggleHtml(task, expandedSubtasks) : nothing}
-            ${/* `role="img"`, sonst wertet keine Hilfstechnik das `aria-label` aus:
-                an einem generischen <span> ohne Rolle ist es wirkungslos. Solange
-                die Ziffer noch danebenstand, las der Screenreader wenigstens sie -
-                seit der Dichte-Runde traegt das Label die Anzahl allein. Dieselbe
-                Marke im Budget (budget.js, `.budget-recur-mark`) macht es richtig;
-                hier standen zwei Kopien ohne Rolle (PR-Review #754). */ nothing}
-            ${task.is_recurring ? html`<span class="due-date" role="img" aria-label="${t('tasks.recurring')}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : nothing}
-            ${task.is_recurring ? nothing : renderForeignSeriesBadge(task)}
-            ${renderReminderBadge(task)}
-            ${task.document_count! > 0 ? html`<span class="due-date task-card__docs" role="img" aria-label="${t('tasks.documentsCount', { count: task.document_count })}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : nothing}
-            ${renderLockedBadge(task)}
-            ${renderVisibilityBadge(task.visibility)}
-            ${showCategory && task.category !== FALLBACK_CATEGORY ? html`<span class="due-date task-card__category">${catLabel(task.category!)}</span>` : nothing}
-            ${/* DER NAME BRAUCHT SEINE ROLLE (Review zu #2451): nackt gelesen
-                  stand hier ein Personenname in einer Zeile, in der sonst die
-                  Zustaende der Aufgabe stehen - er las sich als die
-                  ZUGEWIESENE Person. Das Zeichen und das Etikett sind dieselben,
-                  die die Detailansicht fuer `created_by` fuehrt
-                  (components/task-detail/rows.ts: `user-pen` + tasks.createdByLabel),
-                  also kostet die Rolle hier ein Symbol statt ~70px Text in der
-                  engen Metazeile - die Vorlesehilfe hoert das Etikett ganz. */ nothing}
-            ${state.showCreator && task.created_by_name && !isSoloHousehold() ? html`<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('tasks.createdByLabel')} </span>${task.created_by_name}</span>` : nothing}
-            ${renderTagBadges(task.tags, ROW_TAG_BADGES_VISIBLE, task.priority)}
-          </div>
+          ${(() => {
+            const showRoutine = Boolean(task.is_routine && !isDone && !archived);
+            const meta = [
+              archived ? html`<span class="due-date task-card__archived"><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i>${t('tasks.statusArchived')}</span>` : nothing,
+              renderPriorityBadge(task.priority),
+              task.due_date ? nothing : renderStartDateBadge(task.start_date),
+              showRoutine ? renderRoutineDue(task) : renderDueDate(task.due_date, task.due_time, isDone || archived),
+              hasSubtasks ? subtaskToggleHtml(task, expandedSubtasks) : nothing,
+              /* `role="img"`, sonst wertet keine Hilfstechnik das `aria-label` aus. */
+              task.is_recurring ? html`<span class="due-date" role="img" aria-label="${t('tasks.recurring')}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : nothing,
+              task.is_recurring ? nothing : renderForeignSeriesBadge(task),
+              renderReminderBadge(task),
+              task.document_count! > 0 ? html`<span class="due-date task-card__docs" role="img" aria-label="${t('tasks.documentsCount', { count: task.document_count })}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : nothing,
+              renderLockedBadge(task),
+              renderVisibilityBadge(task.visibility),
+              showCategory && task.category !== FALLBACK_CATEGORY ? html`<span class="due-date task-card__category">${catLabel(task.category!)}</span>` : nothing,
+              state.showCreator && task.created_by_name && !isSoloHousehold() ? html`<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('tasks.createdByLabel')} </span>${task.created_by_name}</span>` : nothing,
+              renderTagBadges(task.tags, ROW_TAG_BADGES_VISIBLE, task.priority),
+            ].filter((item) => item !== nothing);
+            return showRoutine && !meta.length ? nothing : html`<div class="task-card__meta">${meta}</div>`;
+          })()}
           ${task.is_routine && !isDone && !archived ? renderRoutineFacts(task) : nothing}
         </div>
 

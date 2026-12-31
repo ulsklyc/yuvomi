@@ -24,7 +24,7 @@ import { openTaskDetail } from '/components/task-detail/index.ts';
 import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
-import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
+import { applyDueTodayFromAddress, restoreGroupMode, restoreRoutineSort, restoreAssignedToMe } from './filters-store.ts';
 import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, orderSaved, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
@@ -302,6 +302,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
   restoreAssignedToMe();
   restoreGroupMode();
+  restoreRoutineSort();
 
   // View-Mode: URL-Parameter > localStorage > Default 'list'
   const urlView = new URLSearchParams(window.location.search).get('view');

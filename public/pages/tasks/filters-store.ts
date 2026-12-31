@@ -4,7 +4,7 @@
 
 import { todayKey } from '/shared/date.ts';
 import { accountKey } from '/utils/account-storage.ts';
-import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
+import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES, ROUTINE_SORT_KEY, ROUTINE_SORTS } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import type { Task, TaskFilters } from './types.ts';
 
@@ -106,6 +106,18 @@ export function restoreGroupMode() {
 export function setGroupMode(container: HTMLElement, mode: string) {
   state.groupMode = mode;
   try { localStorage.setItem(GROUP_MODE_KEY, mode); } catch {}
+  taskHooks.renderTaskList!(container);
+}
+
+export function restoreRoutineSort() {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(ROUTINE_SORT_KEY); } catch {}
+  state.routineSort = ROUTINE_SORTS.includes(saved as string) ? saved! : 'due';
+}
+
+export function setRoutineSort(container: HTMLElement, mode: string) {
+  state.routineSort = ROUTINE_SORTS.includes(mode) ? mode : 'due';
+  try { localStorage.setItem(ROUTINE_SORT_KEY, state.routineSort); } catch {}
   taskHooks.renderTaskList!(container);
 }
 

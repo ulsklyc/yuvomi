@@ -731,7 +731,7 @@ export function registerTaskCreateRoute(router: any) {
  * moves along. The stored day itself moves on after the write, with its
  * reminders and checklist; a done or archived turn is history and keeps its day.
  */
-function resavedTurn(task: any, due: string, start: string | null, rule: string | null, startSent: boolean) {
+function resavedTurn(task: any, due: string | null, start: string | null, rule: string | null, startSent: boolean) {
   if (due === task.due_date || task.status === 'done' || task.archived_at) return { due_date: due, start_date: start };
   const turn = savedTurn(due, start, rule, todayInHouseholdZone());
   return startSent ? turn : { ...turn, start_date: start };
@@ -783,11 +783,11 @@ export function registerTaskUpdateRoute(router: any) {
       ? normalizeVisibility(req.body.visibility, task.visibility)
       : task.visibility;
 
-    // A routine (#1713): the choice stays as stored when it is not sent, and
-    // ends by itself when the repetition is taken away without naming it.
+    // A routine (#1713, #4156): the choice stays as stored when it is not sent,
+    // including when removing the repetition leaves an interval-less routine.
     const isRoutine = req.body.is_routine !== undefined
       ? !!req.body.is_routine
-      : !!(task.is_routine && is_recurring && recurrence_rule);
+      : !!task.is_routine;
     if (isRoutine) {
       const routine = routineFields({
         parent_task_id: task.parent_task_id, is_recurring, recurrence_rule, due_date,

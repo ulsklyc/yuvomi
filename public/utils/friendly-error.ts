@@ -395,7 +395,6 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
   // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
   ['tasks_routine_subtask', 'tasks.errorRoutine'],
-  ['tasks_routine_needs_interval', 'tasks.errorRoutine'],
   ['tasks_routine_synced', 'tasks.errorRoutine'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).

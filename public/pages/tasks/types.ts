@@ -175,6 +175,7 @@ export interface TaskPageState {
   displayPeople: TaskUser[];
   filters: TaskFilters;
   groupMode: string;
+  routineSort: string;
   viewMode: string;
   history: TaskHistoryState;
   showFuture: boolean;

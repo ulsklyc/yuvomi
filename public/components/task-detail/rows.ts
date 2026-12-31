@@ -208,7 +208,7 @@ export function renderTaskDetail(task: DetailTask, reminders: TaskReminders = []
     // Eine einmalige Aufgabe beantwortet die Frage schon mit ihrem Status: sie
     // ist erledigt oder nicht, und ein Verlauf mit genau einer Zeile darin
     // wiederholte nur, was zwei Zeilen weiter oben steht.
-    task.is_recurring
+    task.is_recurring || task.is_routine
       ? { icon: 'history', label: t('tasks.historySeriesTitle'), node: seriesHistoryNode(task), multiline: true }
       : null,
     creatorDetailRow(task, ctx),

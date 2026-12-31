@@ -18,7 +18,7 @@ import { filteredTasks } from '../data.ts';
 import { renderSwipeRow, renderTaskCard, taskResetButton, wireTaskSearchReset } from './card.ts';
 import { mdRowIds, syncPaneAfterRender } from '../pane-sync.ts';
 import { renderKanban } from './kanban.ts';
-import { renderRoutineGroups } from './routines.ts';
+import { renderRoutineGroups, wireRoutineSort } from './routines.ts';
 import { loadHistory } from './history.ts';
 import { wireTaskReorder, refreshTaskHandleLabels } from '../reorder.ts';
 import { updateBulkActionsBar } from '../bulk.ts';
@@ -209,6 +209,7 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false, quie
     carriers.forEach(refreshTaskHandleLabels);
   } });
   drawTaskIcons(listEl);
+  if (state.viewMode === 'routines') wireRoutineSort(listEl, container);
   syncPaneAfterRender(listEl, orderBefore, { quiet: paneQuiet });
   stagger(listEl.querySelectorAll('.swipe-row, .kanban-card'), { host: listEl });
   updateBulkActionsBar(container);

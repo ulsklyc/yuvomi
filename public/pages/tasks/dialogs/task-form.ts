@@ -159,10 +159,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Rotation und Wiederholung sind ein Paar: derselbe Platz, dasselbe Ein- und
   // Ausklappen (renderRotationSection erklaert die Regel).
   const rotationSection = renderRotationSection(users, task);
-  const recurrenceTucked = !rule;
+  const recurrenceTucked = !rule && !task?.is_routine && !newRoutine;
   // A subtask and a task kept in a CalDAV list cannot be routines.
   const routineField = task?.parent_task_id || task?.external_source === 'caldav' ? nothing : html`
-      <div class="form-group" id="task-routine-row" ?hidden=${!rule}>
+      <div class="form-group" id="task-routine-row">
         ${foreign(formSwitchRowHtml({
           label: t('tasks.routineToggle'), checked: newRoutine || Boolean(task?.is_routine),
           hint: t('tasks.routineHint'), hintId: 'task-routine-hint', attrs: { id: 'task-routine', name: 'routine' },

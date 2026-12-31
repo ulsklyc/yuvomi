@@ -104,7 +104,7 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   // das Fehlen als "auf lokal zurücksetzen" (#695).
   // Without the switch (subtask, CalDAV task) the stored choice is left alone.
   const routineToggle = form.querySelector('#task-routine');
-  if (routineToggle) body.is_routine = routineToggle.checked && rrule.is_recurring ? 1 : 0;
+  if (routineToggle) body.is_routine = routineToggle.checked ? 1 : 0;
   const syncTargetField = form.querySelector('#task-sync-target');
   if (syncTargetField) body.sync_target = syncTargetField.value;
   const dueTimeRaw = form.due_time?.value || '';
