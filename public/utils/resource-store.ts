@@ -124,6 +124,7 @@ export function readResource<T>(
   const reqEpoch = epoch;
   const reqVersion = resourceVersion(key);
   const reqAccount = activeAccount;
+  const askedForAnother = accountChangedElsewhere();
 
   const existing = inFlight.get(key);
   if (existing && existing.epoch === reqEpoch && existing.version === reqVersion && existing.accountId === reqAccount) {
@@ -151,6 +152,10 @@ export function readResource<T>(
       if (reqVersion !== resourceVersion(key)) {
         return { data: result.data, fromCache: result.fromCache };
       }
+
+      // The tabs share one session cookie: with another account signed in elsewhere,
+      // this answer is theirs and must not be kept under the account of this tab.
+      if (askedForAnother || accountChangedElsewhere()) return result;
 
       // Never replace a remembered answer with the offline copy.
       if (!result.fromCache || !entries.has(key)) {

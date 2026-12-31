@@ -264,6 +264,17 @@ test('a sign-out or another account in a second tab hides what this tab remember
     assert.equal(peekResource('/contacts'), undefined);
     shared.set('yuvomi:account', '2'); // and someone else signed in there
     assert.equal(peekResource('/contacts'), undefined);
+
+    // The session cookie is shared: what this tab reads now belongs to account 2.
+    await seed('/contacts', ['two']);
+    /** @type {(value: any) => void} */
+    let answer = () => {};
+    const late = readResource('/preferences', () => new Promise((resolve) => { answer = resolve; }));
+    shared.set('yuvomi:account', '1'); // account 1 signs in again over there
+    answer({ data: 'of two', fromCache: false });
+    await late;
+    assert.deepEqual(peekResource('/contacts'), ['one'], 'not the list of account 2');
+    assert.equal(peekResource('/preferences'), undefined, 'nor an answer asked for while account 2 was signed in');
   } finally {
     clearResourceStore();
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: before });
