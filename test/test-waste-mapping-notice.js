@@ -122,7 +122,7 @@ test('scheduled: re-armed after the source is reviewed and transitions into need
     // (commitImport, then recordUrlSourceAttempt + handleMappingTransition) are
     // reproduced here directly, without going through Express.
     const beforeReview = store.getSource(db, placeholder.id);
-    const preview = store.previewImport(db, { sourceId: placeholder.id, icsText: ICS_ONE_EVENT('UnknownLabel', '2026-07-01') });
+    const preview = store.previewImport(db, /** @type {any} */ ({ sourceId: placeholder.id, icsText: ICS_ONE_EVENT('UnknownLabel', '2026-07-01') }));
     const type = store.createType(db, { name: `Type-${randomUUID()}` }, ALICE);
     store.commitImport(db, /** @type {any} */ ({
       sourceId: placeholder.id,
