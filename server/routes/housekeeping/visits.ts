@@ -60,8 +60,11 @@ function housekeepingPaymentTasksEnabled(database: ReturnType<typeof db.get> = d
 }
 
 function defaultDailyRate() {
-  const worker = loadWorkers().find((row: any) => !isUnbilled(row));
+  const workers = loadWorkers();
+  const worker = workers.find((row: any) => !isUnbilled(row));
   if (worker) return Number(worker.daily_rate || 0);
+  // A household that bills nobody has no default, whatever an old visit says (#1704).
+  if (workers.length) return 0;
   const row = latestVisit(db.get(), householdTimeZone(db.get()));
   return Number(row?.daily_rate || 0);
 }
@@ -351,10 +354,9 @@ function registerVisitListRoutes(router: any) {
       ...visitCapabilities(row, req, receipts),
     }));
     // No sums where nothing is billed: only visits without billing, or an empty
-    // month of a household that bills nobody (#1704).
-    const billed = rows.length
-      ? rows.some((row: any) => !isUnbilled(row))
-      : !loadWorkers().length || loadWorkers().some((row: any) => !isUnbilled(row));
+    // month in which nobody asked for is billed (#1704).
+    const askedFor = rows.length ? rows : loadWorkers().filter((worker: any) => !vWorkerId.value || worker.id === vWorkerId.value);
+    const billed = !askedFor.length || askedFor.some((row: any) => !isUnbilled(row));
     const totals = receipts.amounts && billed ? visits.reduce((acc: any, visit: any) => {
       if (visit.total_amount === null) return acc;
       acc.total += visit.total_amount;

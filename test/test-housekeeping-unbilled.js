@@ -178,6 +178,7 @@ test('only workers without billing: the module offers no payments and no amounts
   assert.equal(dash.paid_this_month, null);
   assert.equal(dash.monthly_payments, null);
   assert.equal(dash.visits_this_month, 1);
+  assert.equal((await call('GET', '/summary')).body.data.default_daily_rate, 0);
 });
 
 test('a mix of workers: totals count the billed ones, daily and hourly answer as before', async () => {
@@ -205,6 +206,10 @@ test('a mix of workers: totals count the billed ones, daily and hourly answer as
   assert.equal(dash.pending_payments, 70);
   assert.equal(dash.paid_this_month, 0);
   assert.equal(dash.monthly_payments.length, 6);
+  // One person's month without a visit: no sums for who is not billed.
+  const [nadia] = (await call('GET', '/workers')).body.data.filter((/** @type {any} */ w) => w.rate_type === 'none');
+  assert.equal((await call('GET', `/visits?month=2001-01&worker_id=${nadia.id}`)).body.data.totals, null);
+  assert.deepEqual((await call('GET', `/visits?month=2001-01&worker_id=${daily.id}`)).body.data.totals, { total: 0, paid: 0, pending: 0 });
   const month = new Date().toISOString().slice(0, 7);
   assert.equal(finishedVisitsInMonth(db, month, 'UTC').unpaid, 70);
 });
@@ -213,6 +218,15 @@ test('the default rate of the summary skips a worker without billing', async () 
   // Alphabetically "Ada" comes before "Dana".
   await save({ display_name: 'Ada', rate_type: 'none' });
   assert.equal((await call('GET', '/summary')).body.data.default_daily_rate, 45);
+});
+
+test('nobody billed: an earlier rate is no default', async () => {
+  const workers = (await call('GET', '/workers')).body.data;
+  // Dana's day rate is the latest one recorded.
+  assert.equal((await call('GET', '/visits')).body.data.visits.some((/** @type {any} */ v) => v.daily_rate === 45), true);
+  for (const w of workers) await save({ id: w.id, display_name: w.display_name, rate_type: 'none' });
+  assert.equal((await call('GET', '/summary')).body.data.default_daily_rate, 0);
+  for (const w of workers) await save({ ...w, daily_rate: w.daily_rate ?? 0 });
 });
 
 test('switching to none keeps recorded visits, switching back charges nothing afterwards', async () => {
