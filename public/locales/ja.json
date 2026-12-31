@@ -973,7 +973,6 @@
         "emptyTitle": "今週の予定はまだありません",
         "emptyDescription": "朝食・昼食・夕食・軽食を、日ごと・食事ごとに計画できます。",
         "emptyAction": "食事を計画する",
-        "emptyHintRecipes": "保存したレシピはそのまま計画に入れられます。",
         "noMealPlanned": "食事の計画なし",
         "addMeal": "{{type}} を追加",
         "addMealOnDay": "{{day}}に食事を追加",

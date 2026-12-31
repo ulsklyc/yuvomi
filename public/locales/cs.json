@@ -1056,7 +1056,6 @@
         "emptyTitle": "Na tento týden ještě nic není naplánováno",
         "emptyDescription": "Naplánuj snídani, oběd, večeři a svačiny - na každý den a jídlo.",
         "emptyAction": "Naplánovat jídlo",
-        "emptyHintRecipes": "Uložené recepty lze naplánovat přímo.",
         "noMealPlanned": "Žádné plánované jídlo",
         "addMeal": "Přidat {{type}}",
         "addMealOnDay": "Přidat jídlo ({{day}})",

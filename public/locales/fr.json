@@ -973,7 +973,6 @@
         "emptyTitle": "Rien de prévu pour cette semaine",
         "emptyDescription": "Planifiez petit-déjeuner, déjeuner, dîner et collations - par jour et par repas.",
         "emptyAction": "Planifier un repas",
-        "emptyHintRecipes": "Les recettes enregistrées se planifient directement.",
         "noMealPlanned": "Aucun repas prévu",
         "addMeal": "Ajouter {{type}}",
         "addMealOnDay": "Ajouter un repas ({{day}})",

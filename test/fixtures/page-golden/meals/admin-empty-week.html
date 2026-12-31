@@ -104,23 +104,466 @@
     </div>
     <div class="meals-layout">
       <div class="page-scrollport u-scroll-fade week-grid" data-drag-wired="true" data-events-wired="true" data-fade-wired="true" data-scroll-port="meals" id="week-grid">
-        <div class="empty-state">
-          <i aria-hidden="true" class="empty-state__icon" data-lucide="utensils">
-          </i>
-          <h2 class="empty-state__title">
-            Für diese Woche ist noch nichts geplant
-          </h2>
-          <p class="empty-state__description">
-            Plane Frühstück, Mittagessen, Abendessen und Snacks - pro Tag und Mahlzeit.
-          </p>
-          <p class="empty-state__hint">
-            Gespeicherte Rezepte lassen sich direkt einplanen.
-          </p>
-          <button class="btn btn--primary empty-state__cta" type="button">
-            <i aria-hidden="true" class="icon-md" data-lucide="plus">
-            </i>
-            Mahlzeit einplanen
-          </button>
+        <div aria-hidden="true" class="week-gutter-label" data-type="breakfast" style="--type-row: 2;">
+          <span class="week-gutter-label__text">
+            Frühstück
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="lunch" style="--type-row: 3;">
+          <span class="week-gutter-label__text">
+            Mittagessen
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="dinner" style="--type-row: 4;">
+          <span class="week-gutter-label__text">
+            Abendessen
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="snack" style="--type-row: 5;">
+          <span class="week-gutter-label__text">
+            Snack
+          </span>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 2;">
+            <span class="day-header__name">
+              Mo
+            </span>
+            <span class="day-header__date">
+              02.03.
+            </span>
+            <button aria-label="Mahlzeit am Montag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-02" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-02" data-type="breakfast" style="--day-col: 2; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Montag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-02" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-02" data-type="lunch" style="--day-col: 2; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Montag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-02" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-02" data-type="dinner" style="--day-col: 2; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Montag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-02" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-02" data-type="snack" style="--day-col: 2; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Montag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-02" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 3;">
+            <span class="day-header__name">
+              Di
+            </span>
+            <span class="day-header__date">
+              03.03.
+            </span>
+            <button aria-label="Mahlzeit am Dienstag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-03" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-03" data-type="breakfast" style="--day-col: 3; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Dienstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-03" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-03" data-type="lunch" style="--day-col: 3; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Dienstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-03" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-03" data-type="dinner" style="--day-col: 3; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Dienstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-03" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-03" data-type="snack" style="--day-col: 3; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Dienstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-03" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 4;">
+            <span class="day-header__name">
+              Mi
+            </span>
+            <span class="day-header__date">
+              04.03.
+            </span>
+            <button aria-label="Mahlzeit am Mittwoch hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-04" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-04" data-type="breakfast" style="--day-col: 4; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Mittwoch hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-04" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-04" data-type="lunch" style="--day-col: 4; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Mittwoch hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-04" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-04" data-type="dinner" style="--day-col: 4; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Mittwoch hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-04" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-04" data-type="snack" style="--day-col: 4; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Mittwoch hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-04" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 5;">
+            <span class="day-header__name">
+              Do
+            </span>
+            <span class="day-header__date">
+              05.03.
+            </span>
+            <button aria-label="Mahlzeit am Donnerstag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-05" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-05" data-type="breakfast" style="--day-col: 5; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Donnerstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-05" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-05" data-type="lunch" style="--day-col: 5; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Donnerstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-05" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-05" data-type="dinner" style="--day-col: 5; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Donnerstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-05" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-05" data-type="snack" style="--day-col: 5; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Donnerstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-05" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 6;">
+            <span class="day-header__name">
+              Fr
+            </span>
+            <span class="day-header__date">
+              06.03.
+            </span>
+            <button aria-label="Mahlzeit am Freitag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-06" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-06" data-type="breakfast" style="--day-col: 6; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Freitag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-06" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-06" data-type="lunch" style="--day-col: 6; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Freitag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-06" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-06" data-type="dinner" style="--day-col: 6; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Freitag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-06" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-06" data-type="snack" style="--day-col: 6; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Freitag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-06" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 7;">
+            <span class="day-header__name">
+              Sa
+            </span>
+            <span class="day-header__date">
+              07.03.
+            </span>
+            <button aria-label="Mahlzeit am Samstag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-07" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-07" data-type="breakfast" style="--day-col: 7; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Samstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-07" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-07" data-type="lunch" style="--day-col: 7; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Samstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-07" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-07" data-type="dinner" style="--day-col: 7; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Samstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-07" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-07" data-type="snack" style="--day-col: 7; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Samstag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-07" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 8;">
+            <span class="day-header__name">
+              So
+            </span>
+            <span class="day-header__date">
+              08.03.
+            </span>
+            <button aria-label="Mahlzeit am Sonntag hinzufügen" class="day-add" data-action="add-meal" data-date="2026-03-08" data-type="breakfast">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+              <span class="day-add__label">
+                Mahlzeit hinzufügen
+              </span>
+            </button>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-08" data-type="breakfast" style="--day-col: 8; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <button aria-label="Frühstück am Sonntag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-08" data-type="breakfast">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-08" data-type="lunch" style="--day-col: 8; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <button aria-label="Mittagessen am Sonntag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-08" data-type="lunch">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-08" data-type="dinner" style="--day-col: 8; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <button aria-label="Abendessen am Sonntag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-08" data-type="dinner">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+            <div class="meal-slot meal-slot--empty" data-date="2026-03-08" data-type="snack" style="--day-col: 8; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <button aria-label="Snack am Sonntag hinzufügen" class="meal-slot__add-btn" data-action="add-meal" data-date="2026-03-08" data-type="snack">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <aside class="recipe-sidebar" data-events-wired="true" id="recipe-sidebar">

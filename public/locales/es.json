@@ -973,7 +973,6 @@
         "emptyTitle": "Aún no hay nada planificado para esta semana",
         "emptyDescription": "Planifica desayuno, comida, cena y tentempiés - por día y por comida.",
         "emptyAction": "Planificar comida",
-        "emptyHintRecipes": "Las recetas guardadas se planifican directamente.",
         "noMealPlanned": "Sin comida planificada",
         "addMeal": "Añadir {{type}}",
         "addMealOnDay": "Añadir comida ({{day}})",

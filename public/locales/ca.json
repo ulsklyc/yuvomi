@@ -973,7 +973,6 @@
         "emptyTitle": "Encara no hi ha res planificat per a aquesta setmana",
         "emptyDescription": "Planifica l'esmorzar, el dinar, el sopar i el berenar, per dia i per àpat.",
         "emptyAction": "Planifica un àpat",
-        "emptyHintRecipes": "Les receptes desades es poden planificar directament.",
         "noMealPlanned": "Cap àpat planificat",
         "addMeal": "Afegeix {{type}}",
         "addMealOnDay": "Afegeix un àpat el {{day}}",

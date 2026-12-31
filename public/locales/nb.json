@@ -973,7 +973,6 @@
         "emptyTitle": "Ingenting planlagt for denne uken ennå",
         "emptyDescription": "Planlegg frokost, lunsj, middag og snacks - per dag og per måltid.",
         "emptyAction": "Planlegg et måltid",
-        "emptyHintRecipes": "Lagrede oppskrifter kan planlegges direkte.",
         "noMealPlanned": "Intet måltid planlagt",
         "addMeal": "Legg til {{type}}",
         "addMealOnDay": "Legg til måltid på {{day}}",

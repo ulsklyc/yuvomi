@@ -992,7 +992,6 @@
         "emptyTitle": "Für diese Woche ist noch nichts geplant",
         "emptyDescription": "Plane Frühstück, Mittagessen, Abendessen und Snacks - pro Tag und Mahlzeit.",
         "emptyAction": "Mahlzeit einplanen",
-        "emptyHintRecipes": "Gespeicherte Rezepte lassen sich direkt einplanen.",
         "noMealPlanned": "Kein Essen geplant",
         "addMeal": "{{type}} hinzufügen",
         "addMealOnDay": "Mahlzeit am {{day}} hinzufügen",

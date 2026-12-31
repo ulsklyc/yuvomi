@@ -973,7 +973,6 @@
         "emptyTitle": "Inget planerat för den här veckan än",
         "emptyDescription": "Planera frukost, lunch, middag och mellanmål - per dag och per måltid.",
         "emptyAction": "Planera måltid",
-        "emptyHintRecipes": "Sparade recept kan planeras in direkt.",
         "noMealPlanned": "Ingen måltid planerad",
         "addMeal": "Lägg till {{type}}",
         "addMealOnDay": "Lägg till måltid ({{day}})",

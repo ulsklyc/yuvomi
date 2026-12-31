@@ -992,7 +992,6 @@
         "emptyTitle": "Belum ada rencana untuk minggu ini",
         "emptyDescription": "Rencanakan sarapan, makan siang, makan malam, dan camilan - per hari dan per waktu makan.",
         "emptyAction": "Rencanakan menu",
-        "emptyHintRecipes": "Resep yang disimpan bisa langsung direncanakan.",
         "noMealPlanned": "Tidak ada makanan direncanakan",
         "addMeal": "Tambah {{type}}",
         "addMealOnDay": "Tambah makanan pada {{day}}",

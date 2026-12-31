@@ -973,7 +973,6 @@
         "emptyTitle": "Ainda não há nada planeado para esta semana",
         "emptyDescription": "Planeia pequeno-almoço, almoço, jantar e snacks - por dia e por refeição.",
         "emptyAction": "Planear refeição",
-        "emptyHintRecipes": "As receitas guardadas planeiam-se diretamente.",
         "noMealPlanned": "Nenhuma refeição planejada",
         "addMeal": "Adicionar {{type}}",
         "addMealOnDay": "Adicionar refeição ({{day}})",

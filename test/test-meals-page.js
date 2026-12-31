@@ -582,3 +582,83 @@ test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen sch
     } finally { delete g.__confirmModal; }
   });
 });
+
+// ---------------------------------------------------------------------------
+// The empty week (#2767)
+// ---------------------------------------------------------------------------
+
+const CURRY = [{ id: 9, title: 'Curry', source: 'native', ingredients: [], meal_types: [], tags: [] }];
+
+test('#2767: an empty week of a household with recipes shows its slots, and a dragged recipe lands on one', async () => {
+  await withMeals({ recipes: CURRY }, async ({ container, state }) => {
+    assert.ok(!container.querySelector('.week-grid .empty-state'), 'no empty state');
+    assert.equal(container.querySelectorAll('.week-grid .meal-slot--empty [data-action="add-meal"]').length, 28);
+    const stub = /** @type {any} */ (globalThis).__apiStub;
+    /** @type {{ path: string, body: any }[]} */
+    const writes = [];
+    stub.post = async (/** @type {string} */ path, /** @type {any} */ body) => {
+      writes.push({ path, body });
+      return { data: mealRow({ id: 51, title: 'Curry', recipe_id: 9, date: MONDAY, meal_type: 'dinner' }) };
+    };
+    const dataTransfer = { setData() {}, effectAllowed: '' };
+    one(container, '[data-recipe-id="9"]').dispatchEvent({ type: 'dragstart', bubbles: true, dataTransfer });
+    one(container, `.meal-slot[data-date="${MONDAY}"][data-type="dinner"]`).dispatchEvent({ type: 'drop', bubbles: true, dataTransfer });
+    await settle(20);
+    assert.deepEqual(writes.map(({ path, body }) => [path, body.date, body.meal_type, body.recipe_id]), [['/meals', MONDAY, 'dinner', 9]]);
+    assert.equal(state.meals.length, 1);
+  });
+});
+
+test('#2767: the empty state stays without recipes, when they cannot be loaded, and for a reader', async () => {
+  const failing = { '/recipes': () => { throw new Error('forbidden'); } };
+  for (const [name, options] of /** @type {const} */ ([
+    ['no recipes', {}],
+    ['recipes not readable', { answers: failing }],
+    ['read only', { recipes: CURRY, access: /** @type {const} */ ('read') }],
+  ])) {
+    await withMeals(options, ({ container }) => {
+      assert.ok(container.querySelector('.week-grid .empty-state'), name);
+      assert.ok(!container.querySelector('.meal-slot'), name);
+    });
+  }
+});
+
+test('#2767: the empty grid follows the hidden meal types and the start of the week', async () => {
+  const answers = { '/preferences': { data: { week_start: 'sunday', visible_meal_types: ['lunch', 'dinner'] } } };
+  await withMeals({ recipes: CURRY, answers }, ({ container }) => {
+    const slots = [...container.querySelectorAll('.week-grid .meal-slot')];
+    assert.equal(slots.length, 14);
+    assert.deepEqual([...new Set(slots.map((s) => s.dataset.type))], ['lunch', 'dinner']);
+    assert.equal(slots[0].dataset.date, '2026-10-04');
+  });
+});
+
+// Two taps on "next" before the first answer: the older answer must not decide what the grid holds.
+test('#2767: an answer for a week that was already left does not replace the shown week', async () => {
+  /** @type {Map<string, (meals: unknown[]) => void>} */
+  const waiting = new Map();
+  const answers = {
+    '/meals': (/** @type {string} */ path) => {
+      const week = String(path.split('week=')[1]);
+      if (week === MONDAY) return { data: [] };
+      return new Promise((resolve) => { waiting.set(week, (meals) => resolve({ data: meals })); });
+    },
+  };
+  const later = mealRow({ id: 7, date: '2026-10-19', title: 'Later week' });
+  for (const order of [['2026-10-12', '2026-10-19'], ['2026-10-19', '2026-10-12']]) {
+    waiting.clear();
+    await withMeals({ recipes: CURRY, answers }, async (page) => {
+      await page.tap('#week-next');
+      await page.tap('#week-next');
+      for (const week of order) {
+        waiting.get(week)?.(week === '2026-10-19' ? [later] : []);
+        await settle(20);
+        if (week === '2026-10-12' && order[0] === week) {
+          assert.ok(!page.container.querySelector('.meal-slot[data-date="2026-10-19"]'), 'not drawn before its own answer');
+        }
+      }
+      assert.deepEqual(page.state.meals.map((/** @type {any} */ m) => m.title), ['Later week'], order.join(' then '));
+      assert.ok(page.container.querySelector('.meal-card[data-meal-id="7"]'), order.join(' then '));
+    });
+  }
+});
