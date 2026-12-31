@@ -80,6 +80,8 @@ export function setSteadyAmount(database: Database, category: string, amount: nu
         ON CONFLICT(category) DO UPDATE SET amount = excluded.amount, updated_at = excluded.updated_at
       `).run(category, amount, userId);
     }
+    // The upgrade wrote the server's date, which can be a day ahead of the household's.
+    database.prepare('DELETE FROM budget_plan_history WHERE category = ? AND changed_on > ?').run(category, today);
     database.prepare(`
       INSERT INTO budget_plan_history (category, changed_on, amount) VALUES (?, ?, ?)
       ON CONFLICT(category, changed_on) DO UPDATE SET amount = excluded.amount

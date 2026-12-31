@@ -446,6 +446,19 @@ try {
     }
   });
 
+  await test('an edit outranks a history row dated a day ahead of the household', async () => {
+    fresh();
+    const { monthPlan, setSteadyAmount } = await import('../server/services/budget-plan-amounts.ts');
+    const planned = () => monthPlan(database, '2026-03', { startDay: 1, currentMonth: '2026-04' }).amounts.get(catA)?.planned;
+    // Upgraded in the evening west of the server: the server's date is already tomorrow.
+    database.prepare('INSERT INTO budget_plans (category, amount) VALUES (?, 300)').run(catA);
+    database.prepare("INSERT INTO budget_plan_history (category, changed_on, amount) VALUES (?, '2026-03-11', 300)").run(catA);
+    setSteadyAmount(database, catA, 500, { today: '2026-03-10' });
+    assert.equal(planned(), 500, 'changed the same evening');
+    setSteadyAmount(database, catA, null, { today: '2026-03-10' });
+    assert.equal(planned(), undefined, 'and removed');
+  });
+
   await test('the upgrade keeps every number of the current month and starts the history with today', async () => {
     // @ts-expect-error the driver ships no type declarations (TS7016)
     const { default: Database } = await import('better-sqlite3-multiple-ciphers');
