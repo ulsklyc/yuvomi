@@ -233,6 +233,7 @@ test('a backup from before migration 335 restores as before', async () => {
   await backupToFile(backup);
   const file = new Database(backup);
   file.exec('DROP TABLE oauth_records; DROP TABLE oauth_connections; DROP TABLE oauth_clients; DROP TABLE oauth_signing_key;');
+  file.exec('ALTER TABLE contacts DROP COLUMN name_order;'); // of migration 336, which runs again as well
   file.exec('DELETE FROM schema_migrations WHERE version >= 335');
   file.close();
   await restoreFromFile(backup);

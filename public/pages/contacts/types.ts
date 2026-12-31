@@ -45,6 +45,8 @@ export interface Contact {
   middle_name?: string | null;
   name_prefix?: string | null;
   name_suffix?: string | null;
+  /** The order of this contact alone (#3791), null while the household's counts. */
+  name_order?: string | null;
   family_user_id?: number | null;
   /** 0 when the account behind `family_user_id` is deactivated. */
   family_active?: boolean | number | null;

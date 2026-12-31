@@ -49,6 +49,8 @@ export const DEFAULT_CONTACT_NAME_ORDER = 'given_first';
 export type ShownContactRow = ContactNameRow & {
   first_name?: string | null;
   middle_name?: string | null;
+  /** The order of this contact alone; without one the household's counts. */
+  name_order?: string | null;
   family_user_id?: unknown;
 };
 
@@ -121,11 +123,12 @@ export function contactSortKey(contact: ContactNameRow = {}): string {
  *
  * Turned around is only a name that was built from its parts. A name of its own
  * and a contact without parts have no order to turn, and a household member
- * carries the name of the account.
+ * carries the name of the account. `order` is the household's; the contact's own
+ * comes before it.
  */
 export function shownContactName(contact: ShownContactRow, order: unknown): string {
   const name = contact.name ?? '';
-  if (order !== 'family_first' || contact.family_user_id) return name;
+  if ((contact.name_order ?? order) !== 'family_first' || contact.family_user_id) return name;
   const first = clean(contact.first_name);
   const middle = clean(contact.middle_name);
   const last = clean(contact.last_name);

@@ -2696,6 +2696,7 @@ describe('Contacts API - Multi-Value Fields', () => {
     // Marke. Nur die Kontaktspalte - Migration 254 fasst auch birthdays an,
     // die dieses Fixture nicht hat.
     contactsApiDb.exec('ALTER TABLE contacts ADD COLUMN birthday_year_unknown INTEGER NOT NULL DEFAULT 0');
+    contactsApiDb.exec('ALTER TABLE contacts ADD COLUMN name_order TEXT');
     // Der Weg zum Geburtstag (Critique R21, D7): CONTACT_SELECT holt
     // `birthday_id` per Unterabfrage aus `birthdays` (Spalte contact_id seit
     // Migration 90). Produktiv gibt es die Tabelle immer; dieses Fixture baut

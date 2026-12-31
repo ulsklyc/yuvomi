@@ -483,6 +483,10 @@ const CRITICAL_COLUMNS: { table: string; column: string; type: string; backfill?
   // naechste Abruf fuellt sie.
   { table: 'calendar_events', column: 'provider_status',
     type: "TEXT CHECK(provider_status IS NULL OR provider_status IN ('TENTATIVE', 'CONFIRMED', 'CANCELLED'))" },
+  // #3791: v336 adds the name order of one contact; without the column every
+  // answer that shows a contact fails (services/contact-names.ts reads it). No
+  // backfill: NULL is where the migration starts.
+  { table: 'contacts', column: 'name_order', type: "TEXT CHECK(name_order IN ('given_first', 'family_first'))" },
 ];
 
 /**
