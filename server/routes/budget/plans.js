@@ -10,6 +10,7 @@ import { num, collectErrors } from '../../api/formats.ts';
 import { budgetPeriod, budgetPeriodDays, budgetMonthOf } from '../../../public/shared/budget-period.ts';
 import { householdAmounts } from '../../services/budget-household-amount.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
+import { monthPlan, setSteadyAmount, setMonthAmount } from '../../services/budget-plan-amounts.ts';
 import {
   bookedOnly, cents, budgetToday, validExpenseCategoryKeys, budgetFilter, budgetCategoryExpr,
 } from './helpers.js';
@@ -41,17 +42,15 @@ function planContext(context) {
 
 /**
  * Berechnet Plan-vs-Ist für einen Monat.
- * Plan = stetiger Monatsbetrag je Ausgabenkategorie; Ist = tatsächliche Ausgaben
+ * Plan = der Betrag dieses Monats je Ausgabenkategorie; Ist = tatsächliche Ausgaben
  * des Monats (positiv dargestellt). Das Sparziel vergleicht den geplanten Betrag
  * mit dem Netto-Saldo (Einnahmen − Ausgaben) des Monats.
  *
- * **Kein Urteil über die Vergangenheit (#1005).** `budget_plans` haelt EINEN Betrag je
- * Kategorie ohne Zeitachse - kein `created_at`, und `updated_at` wird bei jeder Aenderung
- * ueberschrieben. Die DB weiss also nicht, was der Plan in einem frueheren Monat sagte.
- * Wer heute seinen Plan senkt, drehte damit das „ueber Budget" auf laengst abgeschlossenen
- * Monaten um. Fuer jeden Monat ausser dem laufenden bleiben `over`/`met` deshalb `null`:
- * geplant und ist sind Tatsachen und werden weiter geliefert, das Urteil nicht. Faellt
- * spaeter eine echte Plan-Historie an (#1001), kann `isCurrentMonth` ersatzlos weg.
+ * **Welcher Betrag gilt (#1001):** services/budget-plan-amounts.ts.
+ *
+ * **Ein Urteil (`over`/`met`) nur, wo der Betrag zum Monat gehoert (#1005):** im
+ * laufenden Monat und in einem vergangenen, dessen Betrag bekannt ist (eigener
+ * Monatsbetrag oder Verlauf). Sonst bleiben sie `null`.
  *
  * **Ist ist das, was der Betrachter sieht (#659).** Im personal-Modus gilt dieselbe
  * Regel wie in Summary und Statistik: `filter` aus budgetFilter() (Sichtbarkeit +
@@ -79,10 +78,16 @@ export function computePlanProgress(database, month, context) {
   const { f, c } = planContext(context);
   const startDay = budgetMonthStart(database);
   const { from, to } = budgetPeriod(month, startDay);
-  const isCurrentMonth = month === budgetMonthOf(budgetToday(database, startDay), startDay);
-
-  const planRows = database.prepare('SELECT category, amount FROM budget_plans').all();
-  const planMap  = new Map(planRows.map((r) => [r.category, cents(r.amount)]));
+  const currentMonth = budgetMonthOf(budgetToday(database, startDay), startDay);
+  const isCurrentMonth = month === currentMonth;
+  const { amounts, recorded } = monthPlan(database, month, { startDay, currentMonth });
+  const past = month < currentMonth;
+  const judged = (/** @type {boolean} */ own) => isCurrentMonth || (past && (own || recorded));
+  // `own` and `steady` only where they say something `planned` does not.
+  const origin = (/** @type {import('../../services/budget-plan-amounts.ts').PlanAmount} */ { planned, steady, own }) => ({
+    ...(own ? { own: true } : {}),
+    ...(own || steady !== planned ? { steady } : {}),
+  });
 
   // Ist-Ausgaben je Kategorie (als positive Beträge) für den Monat.
   // GROUP BY 1, nicht GROUP BY category: bei gleichnamigem Output-Alias gewinnt
@@ -98,16 +103,19 @@ export function computePlanProgress(database, month, context) {
   const spentMap = new Map(spentRows.map((r) => [r.category, cents(r.spent || 0)]));
 
   const plans = [];
-  for (const [category, planned] of planMap) {
+  for (const [category, plan] of amounts) {
     if (category === BUDGET_SAVINGS_KEY) continue;
+    const { planned, own } = plan;
     const actual = spentMap.get(category) || 0;
     plans.push({
       category,
       planned,
       actual,
       remaining: cents(planned - actual),
-      ratio: planned > 0 ? actual / planned : 0,
-      over: isCurrentMonth ? actual > planned + 0.005 : null,
+      // A month planned with 0 is used up by the first expense.
+      ratio: planned > 0 ? actual / planned : Number(actual > 0),
+      over: judged(own) ? actual > planned + 0.005 : null,
+      ...origin(plan),
     });
   }
   // Höchste Auslastung zuerst → die Familie sieht gefährdete Budgets oben.
@@ -124,20 +132,22 @@ export function computePlanProgress(database, month, context) {
   const income  = cents(totals.income || 0);
   const balance = cents(totals.balance || 0); // Netto-Ersparnis des Monats
 
-  const savingsPlanned = planMap.get(BUDGET_SAVINGS_KEY);
-  const savings = savingsPlanned != null ? {
-    planned: savingsPlanned,
+  const goal = amounts.get(BUDGET_SAVINGS_KEY);
+  const savings = goal ? {
+    planned: goal.planned,
     actual: balance,
-    remaining: cents(savingsPlanned - balance),
-    ratio: savingsPlanned > 0 ? balance / savingsPlanned : 0,
-    met: isCurrentMonth ? balance >= savingsPlanned - 0.005 : null,
+    remaining: cents(goal.planned - balance),
+    ratio: goal.planned > 0 ? balance / goal.planned : Number(balance >= 0),
+    met: judged(goal.own) ? balance >= goal.planned - 0.005 : null,
     income,
+    ...origin(goal),
   } : null;
 
   const conversion = household.conversion(
     `date BETWEEN ? AND ?${f.clause}${bookedOnly()} AND transfer_entry_id IS NULL`, [from, to, ...f.params]);
   return {
     month, period: budgetPeriodDays(month, startDay), isCurrentMonth, plans, savings, totalPlanned, totalActual,
+    ...(recorded ? { recorded: true } : {}),
     ...(conversion ? { conversion } : {}),
   };
 }
@@ -161,40 +171,67 @@ router.get('/plans', validateRequest(), (req, res) => {
   });
 });
 
-/**
- * PUT /api/v1/budget/plans/:category
- * Legt den geplanten Monatsbetrag einer Ausgabenkategorie (oder das Sparziel via
- * BUDGET_SAVINGS_KEY) fest. Body: { amount } — positiv, sonst 400.
- */
-router.put('/plans/:category', validateRequest(), (req, res) => {
-  const category  = req.params.category;
-  const isSavings = category === BUDGET_SAVINGS_KEY;
-  if (!isSavings && !validExpenseCategoryKeys().includes(category))
-    return res.status(400).json({ error: 'Invalid category.', code: 400 });
+const knownPlanKey = (/** @type {string} */ category) => category === BUDGET_SAVINGS_KEY || validExpenseCategoryKeys().includes(category);
 
+/**
+ * The amount of the body in cents, or the refusal already sent (null).
+ * @param {any} req
+ * @param {any} res
+ * @param {{ zero: boolean }} options whether 0 is an amount here
+ */
+function planAmountOf(req, res, { zero }) {
   const vAmount = num(req.body.amount, 'Amount', { required: true });
   const errors  = collectErrors([vAmount]);
-  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-  if (!(vAmount.value > 0))
-    return res.status(400).json({ error: 'Amount must be greater than zero.', code: 400 });
+  if (errors.length) {
+    res.status(400).json({ error: errors.join(' '), code: 400 });
+  } else if (zero ? Number(vAmount.value) < 0 : !(Number(vAmount.value) > 0)) {
+    res.status(400).json({ error: zero ? 'Amount must not be negative.' : 'Amount must be greater than zero.', code: 400 });
+  } else {
+    return cents(vAmount.value);
+  }
+  return null;
+}
 
-  const amount = cents(vAmount.value);
-  db.get().prepare(`
-    INSERT INTO budget_plans (category, amount, created_by, updated_at)
-    VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-    ON CONFLICT(category) DO UPDATE SET
-      amount = excluded.amount, updated_at = excluded.updated_at
-  `).run(category, amount, req.authUserId || req.session.userId);
+const today = () => budgetToday(db.get(), budgetMonthStart(db.get()));
 
+/**
+ * PUT /api/v1/budget/plans/:category
+ * Legt den stetigen Monatsbetrag einer Ausgabenkategorie (oder das Sparziel via
+ * BUDGET_SAVINGS_KEY) ab dem laufenden Monat fest. Body: { amount } — positiv, sonst 400.
+ */
+router.put('/plans/:category', validateRequest(), (req, res) => {
+  const category = req.params.category;
+  if (!knownPlanKey(category)) return res.status(400).json({ error: 'Invalid category.', code: 400 });
+  const amount = planAmountOf(req, res, { zero: false });
+  if (amount === null) return;
+
+  setSteadyAmount(db.get(), category, amount, { today: today(), userId: req.authUserId || req.session.userId });
   res.json({ data: { category, amount } });
 });
 
 /**
  * DELETE /api/v1/budget/plans/:category
- * Entfernt den Budgetplan einer Kategorie bzw. das Sparziel.
+ * Entfernt den stetigen Betrag ab dem laufenden Monat.
  */
 router.delete('/plans/:category', validateRequest(), (req, res) => {
-  db.get().prepare('DELETE FROM budget_plans WHERE category = ?').run(req.params.category);
+  setSteadyAmount(db.get(), req.params.category, null, { today: today() });
+  res.json({ data: { deleted: true } });
+});
+
+/** PUT /api/v1/budget/plans/:category/months/:month - an amount for one month; 0 is one. */
+router.put('/plans/:category/months/:month', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const { category, month } = req.params;
+  if (!knownPlanKey(category)) return res.status(400).json({ error: 'Invalid category.', code: 400 });
+  const amount = planAmountOf(req, res, { zero: true });
+  if (amount === null) return;
+
+  setMonthAmount(db.get(), category, month, amount);
+  res.json({ data: { category, month, amount } });
+});
+
+/** DELETE /api/v1/budget/plans/:category/months/:month - back to the steady amount. */
+router.delete('/plans/:category/months/:month', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  setMonthAmount(db.get(), req.params.category, req.params.month, null);
   res.json({ data: { deleted: true } });
 });
 

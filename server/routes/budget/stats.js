@@ -6,10 +6,11 @@
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as db from '../../db.js';
-import { bookedOnly, cents, budgetFilter, budgetCategoryExpr, budgetToday, STATS_RANGES, DATE_RE } from './helpers.js';
+import { bookedOnly, budgetFilter, budgetCategoryExpr, budgetToday, STATS_RANGES, DATE_RE } from './helpers.js';
 import { BUDGET_SAVINGS_KEY } from './plans.js';
+import { monthPlan } from '../../services/budget-plan-amounts.ts';
 import { computeStatsRange } from './ranges.js';
-import { budgetPeriod } from '../../../public/shared/budget-period.ts';
+import { budgetPeriod, budgetMonthOf } from '../../../public/shared/budget-period.ts';
 import { householdAmounts, roundRow } from '../../services/budget-household-amount.ts';
 import { budgetMonthStart } from '../../services/budget-month-start.js';
 
@@ -81,13 +82,14 @@ export function computeStats(database, { range, anchor }, filter = { clause: '',
 
   // Geplante Monatsbeträge je Ausgabenkategorie (Budgetplan). Der Reports-Tab
   // blendet daraus nur bei range='month' einen Ziel-Marker ein — dort deckt sich
-  // der Zeitraum exakt mit dem stetigen Monatsplan; Wochen/Jahre würden ein
+  // der Zeitraum exakt mit dem Budgetmonat; Wochen/Jahre würden ein
   // Hochskalieren erfordern, das leicht in die Irre führt (daher client-seitig
-  // bewusst nur im Monat genutzt).
+  // bewusst nur im Monat genutzt). Woche und Jahr tragen den laufenden Stand.
+  const currentMonth = budgetMonthOf(budgetToday(database, startDay), startDay);
+  const planMonth = r.range === 'month' ? budgetMonthOf(r.from, startDay) : currentMonth;
   const plans = {};
-  for (const row of database.prepare('SELECT category, amount FROM budget_plans').all()) {
-    if (row.category === BUDGET_SAVINGS_KEY) continue;
-    plans[row.category] = cents(row.amount);
+  for (const [category, { planned }] of monthPlan(database, planMonth, { startDay, currentMonth }).amounts) {
+    if (category !== BUDGET_SAVINGS_KEY) plans[category] = planned;
   }
 
   const noteOf = (/** @type {string} */ from, /** @type {string} */ to) => household.conversion(

@@ -208,7 +208,7 @@ const WIPE = [
   // aber nicht, weil der Wipe mit foreign_keys = OFF laeuft.
   'budget_series_responsibles', 'budget_series', 'budget_series_ended',
   'budget_loan_payments', 'budget_loans', 'budget_recurrence_skipped', 'budget_entries',
-  'budget_plans', 'budget_accounts',
+  'budget_plans', 'budget_plan_months', 'budget_plan_history', 'budget_accounts',
   'contact_phones', 'contact_emails', 'contact_addresses', 'contacts',
   'notes',
   'meal_recurrence_ingredients', 'meal_recurrence_exceptions', 'meal_recurrence_templates',

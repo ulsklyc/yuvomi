@@ -243,13 +243,13 @@ try {
   });
 
   // ---- One month's own amount, and a history that stays (#1001) -------------
-  const send = async (method, url, body) => {
+  const send = async (/** @type {any} */ method, /** @type {any} */ url, /** @type {any} */ body = undefined) => {
     const res = await fetch(`${base}${url}`, {
       method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
     });
     return { status: res.status, body: await res.json() };
   };
-  const onDay = async (day, fn) => {
+  const onDay = async (/** @type {any} */ day, /** @type {any} */ fn) => {
     mock.timers.enable({ apis: ['Date'], now: Date.parse(`${day}T12:00:00Z`) });
     try { return await fn(); } finally { mock.timers.reset(); }
   };
@@ -260,9 +260,9 @@ try {
     database.prepare("UPDATE sync_config SET value = '2026-01-10' WHERE key = 'budget_plan_history_since'").run();
     database.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_month_start', ?)").run(String(startDay));
   };
-  const month = async (m) => (await send('GET', `/plans?month=${m}`)).body.data;
-  const row = async (m, cat) => (await month(m)).plans.find((p) => p.category === cat);
-  const pick = (p) => p && { planned: p.planned, over: p.over };
+  const month = async (/** @type {any} */ m) => (await send('GET', `/plans?month=${m}`)).body.data;
+  const row = async (/** @type {any} */ m, /** @type {any} */ cat) => (await month(m)).plans.find((/** @type {any} */ p) => p.category === cat);
+  const pick = (/** @type {any} */ p) => p && { planned: p.planned, over: p.over };
 
   await test('the migration records since when the history is known', () => {
     const since = database.prepare("SELECT value FROM sync_config WHERE key = 'budget_plan_history_since'").get();
@@ -403,10 +403,10 @@ try {
       await send('PUT', `/plans/${catB}`, { amount: 400 });
       await send('PUT', `/plans/${catB}/months/2026-07`, { amount: 700 });
       await send('PUT', `/plans/${BUDGET_SAVINGS_KEY}/months/2026-07`, { amount: 250 });
-      assert.equal(budget.computeStats(database, { range: 'month', anchor: '2026-07-15' }).plans[catB], 700);
-      assert.equal(budget.computeStats(database, { range: 'month', anchor: '2026-08-15' }).plans[catB], 400);
+      assert.equal((/** @type {any} */ (budget.computeStats(database, { range: 'month', anchor: '2026-07-15' }).plans))[catB], 700);
+      assert.equal((/** @type {any} */ (budget.computeStats(database, { range: 'month', anchor: '2026-08-15' }).plans))[catB], 400);
       const { budgetOverviewSlice } = await import('../server/services/budget-slices.ts');
-      assert.equal(budgetOverviewSlice(database, { userId: 1, now: new Date() }).budget.savingsGoal, 250);
+      assert.equal(budgetOverviewSlice(database, { userId: 1, wall: false }, /** @type {any} */ ({}), { month: '2026-07' }).budget.savingsGoal, 250);
     });
   });
 
@@ -432,6 +432,37 @@ try {
     assert.equal((await send('PUT', '/plans/nope/months/2026-12', { amount: 5 })).status, 400);
     assert.equal((await send('PUT', `/plans/${catB}/months/2026-12`, { amount: -1 })).status, 400);
     assert.equal((await send('PUT', `/plans/${catB}/months/2026-12`, {})).status, 400);
+  });
+
+  await test('a deleted category takes its plan with it', async () => {
+    fresh();
+    const made = await send('POST', '/categories', { name: 'Holiday', type: 'expense' });
+    const key = made.body.data.key;
+    await send('PUT', `/plans/${key}`, { amount: 100 });
+    await send('PUT', `/plans/${key}/months/2026-12`, { amount: 900 });
+    assert.equal((await fetch(`${base}/categories/${key}`, { method: 'DELETE' })).status, 204);
+    for (const table of ['budget_plans', 'budget_plan_months', 'budget_plan_history']) {
+      assert.equal(database.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE category = ?`).get(key).n, 0, table);
+    }
+  });
+
+  await test('the upgrade keeps every number of the current month and starts the history with today', async () => {
+    // @ts-expect-error the driver ships no type declarations (TS7016)
+    const { default: Database } = await import('better-sqlite3-multiple-ciphers');
+    const added = /** @type {any} */ (db.MIGRATIONS.find((m) => m.description.startsWith('Budget plans: an amount for one month')));
+    const old = new Database(':memory:');
+    db.migrate(old, db.MIGRATIONS.filter((m) => m.version < added.version));
+    old.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('o', 'O', 'x', 'admin')").run();
+    old.prepare("INSERT INTO budget_plans (category, amount) VALUES (?, 300), ('__savings__', 100)").run(catA);
+    old.prepare("INSERT INTO budget_entries (title, amount, category, date, created_by) VALUES ('A', -120, ?, ?, 1)").run(catA, `${MONTH}-05`);
+    db.migrate(old, [added]);
+    const now = /** @type {any} */ (computePlanProgress(old, MONTH, /** @type {any} */ (HOUSEHOLD)));
+    assert.deepEqual(now.plans, [{ category: catA, planned: 300, actual: 120, remaining: 180, ratio: 0.4, over: false }]);
+    assert.deepEqual(now.savings, { planned: 100, actual: -120, remaining: 220, ratio: -1.2, met: false, income: 0 });
+    assert.equal(old.prepare('SELECT COUNT(*) AS n FROM budget_plan_history').get().n, 2);
+    // The upgrade month is recorded, the one before it is not.
+    assert.equal((/** @type {any} */ (computePlanProgress(old, '2026-01', /** @type {any} */ (HOUSEHOLD)))).recorded, undefined);
+    old.close();
   });
 
   console.log(`\n${passed} passed`);

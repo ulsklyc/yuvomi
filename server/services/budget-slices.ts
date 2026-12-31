@@ -23,7 +23,7 @@
  * route; `guard` (the route's runSlice()) carries that under the old name `budget`
  * and with the old failure value (budgetBlockFailed(month): the empty form WITHOUT
  * `savingsGoal`, exactly what the old catch wrote). The savings goal keeps its own
- * inner guard: a missing budget_plans table means no goal, not a failed block.
+ * inner guard: a missing budget plan table means no goal, not a failed block.
  * Without a guard a failure throws.
  *
  * MONEY IS WORD FOR WORD: the SQL (SUM(CASE ...), ABS(SUM(...)), the month bounds
@@ -45,6 +45,7 @@ import { budgetPeriod } from '../../public/shared/budget-period.ts';
 import { budgetMonthStart } from './budget-month-start.js';
 import { householdAmounts } from './budget-household-amount.ts';
 import type { HouseholdConversion } from './budget-household-amount.ts';
+import { monthPlan } from './budget-plan-amounts.ts';
 
 // The JS reader infers its option types from its defaults; this is the shape the
 // overview calls it with. Same function, same call.
@@ -198,11 +199,11 @@ export function budgetOverviewSlice(
     const figure = (value: number | null | undefined) => (conversion ? Math.round((value || 0) * 100) / 100 : value || 0);
 
     // Monthly savings goal (budget plan #468): its own guard, so older or minimal
-    // databases without a budget_plans table do not fail the budget aggregation.
+    // databases without the budget plan tables do not fail the budget aggregation.
     let savingsGoal: number | null = null;
     try {
-      const goalRow = db.prepare("SELECT amount FROM budget_plans WHERE category = '__savings__'").get() as { amount: number } | undefined;
-      if (goalRow) savingsGoal = Math.round(goalRow.amount * 100) / 100;
+      const goal = monthPlan(db, currentMonth, { startDay, currentMonth }).amounts.get('__savings__');
+      if (goal) savingsGoal = goal.planned;
     } catch { /* table missing (legacy/test) -> no savings goal */ }
 
     return {

@@ -71,6 +71,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   budget_import_mappings: 'budget',
   budget_loan_payments: 'budget',
   budget_loans: 'budget',
+  budget_plan_history: 'budget',
+  budget_plan_months: 'budget',
   budget_plans: 'budget',
   budget_recurrence_skipped: 'budget',
   budget_series: 'budget',
