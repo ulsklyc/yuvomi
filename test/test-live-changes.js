@@ -581,6 +581,7 @@ test('every watched table tells the readers of its reading query, before and aft
     const steps = [
       ['reward_catalog', offered, 'offered', add(1), accounts],
       ['reward_catalog', offered, 'dearer', change('cost = 6'), accounts],
+      ['reward_catalog', offered, 'given a picture', () => run('UPDATE reward_catalog SET picture_id = ? WHERE id = ?', insert("INSERT INTO reward_pictures (data) VALUES ('p')"), item), accounts],
       ['reward_catalog', offered, 'taken off', change('is_active = 0'), accounts],
       ['reward_catalog', offered, 'renamed while off', change("name = 'Theatre'"), [1]],
       ['reward_catalog', offered, 'offered again', change('is_active = 1'), accounts],
@@ -621,6 +622,7 @@ test('every watched table tells the readers of its reading query, before and aft
     const go = (/** @type {string} */ what, /** @type {() => unknown} */ write) => step('reward_redemptions', 'rewards', listed, `${kind} of ${user} ${what}`, write);
     go('asked for', () => { entry = insert(`INSERT INTO reward_redemptions (user_id, reward_name, cost, kind, currency) VALUES (${user}, 'r', 5, '${kind}', ${kind === 'reward' ? 'NULL' : "'EUR'"})`); });
     go('decided', () => run("UPDATE reward_redemptions SET status = 'fulfilled' WHERE id = ?", entry));
+    go('given a picture', () => run('UPDATE reward_redemptions SET picture_id = ? WHERE id = ?', insert("INSERT INTO reward_pictures (data) VALUES ('p')"), entry));
     go('handed on', () => run('UPDATE reward_redemptions SET user_id = ? WHERE id = ?', other, entry));
     go('removed', () => run('DELETE FROM reward_redemptions WHERE id = ?', entry));
   }
@@ -918,5 +920,9 @@ test('a second run of migration 311 leaves the same triggers', async () => {
   const before = triggers();
   assert.ok(before.some((/** @type {{ name: string }} */ row) => row.name === 'trg_live_users_au'));
   migration.up(db);
-  assert.deepEqual(triggers(), before);
+  // Migration 336 added this one comparison to two of them, which 311 cannot know.
+  const picture = ' OR NEW.picture_id IS NOT OLD.picture_id';
+  const later = before.filter((/** @type {{ sql: string }} */ row) => row.sql.includes(picture)).map((/** @type {{ name: string }} */ row) => row.name);
+  assert.deepEqual(later, ['trg_live_reward_catalog_au', 'trg_live_reward_redemptions_au']);
+  assert.deepEqual(triggers(), before.map((/** @type {{ name: string, sql: string }} */ row) => ({ ...row, sql: row.sql.replace(picture, '') })));
 });

@@ -6,7 +6,11 @@ export default {
     // The triggers drop a picture when its last pointer goes - also when the
     // redemption goes with a removed account. AUTOINCREMENT: an id is the
     // address of the picture and is never handed out twice.
-    up: `
+    //
+    // The update triggers of migration 311 list the columns they compare: without
+    // this one more, a picture changed alone would not reach the other devices.
+    up(db: import('../authorize/index.ts').Database) {
+      db.exec(`
       CREATE TABLE reward_pictures (
         id   INTEGER PRIMARY KEY AUTOINCREMENT,
         data TEXT    NOT NULL
@@ -34,5 +38,14 @@ export default {
           AND NOT EXISTS (SELECT 1 FROM reward_catalog WHERE picture_id = OLD.picture_id)
           AND NOT EXISTS (SELECT 1 FROM reward_redemptions WHERE picture_id = OLD.picture_id);
       END;
-    `,
+      `);
+      for (const [table, column] of [['reward_catalog', 'quantity'], ['reward_redemptions', 'currency']]) {
+        const name = `trg_live_${table}_au`;
+        const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(name) as { sql: string };
+        const last = `NEW.${column} IS NOT OLD.${column}`;
+        if (sql.split(last).length !== 2) throw new Error(`${name} does not compare the columns of migration 311.`);
+        db.exec(`DROP TRIGGER ${name}`);
+        db.exec(sql.replace(last, `${last} OR NEW.picture_id IS NOT OLD.picture_id`));
+      }
+    },
   };
