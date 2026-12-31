@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "照片太大。",
         "errorPhotoNotAnImage": "照片必须是图片。",
         "errorPhotoTypeMismatch": "照片与其声明的图片类型不符。",
-        "errorPhotoUnreadable": "无法读取这张照片。"
+        "errorPhotoUnreadable": "无法读取这张照片。",
+        "refreshFailed": "无法刷新。此列表来自您上次访问时。"
     },
     "budget": {
         "title": "预算",

@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "Bildet er for stort.",
         "errorPhotoNotAnImage": "Bildet må være et bilde.",
         "errorPhotoTypeMismatch": "Bildet stemmer ikke med bildetypen det oppgir.",
-        "errorPhotoUnreadable": "Dette bildet kan ikke leses."
+        "errorPhotoUnreadable": "Dette bildet kan ikke leses.",
+        "refreshFailed": "Kunne ikke oppdatere. Listen er fra forrige besøk."
     },
     "budget": {
         "title": "Budsjett",

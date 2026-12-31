@@ -20,6 +20,7 @@ export async function deleteContact(id: number) {
   if (readOnly()) return;
   const contact = state.contacts.find((c) => c.id === id);
   state.contacts = state.contacts.filter((c) => c.id !== id);
+  state.pendingDeletes.add(id);
   // Die Zeile klappt aus (mit der letzten ihrer Gruppe die Gruppe), die
   // Nachbarn ruecken nach - erst dann steht die Liste ohne sie neu. Der Zustand
   // ist schon geaendert: ein Neuzeichnen, das dazwischenkommt, zeigt dasselbe
@@ -32,8 +33,10 @@ export async function deleteContact(id: number) {
 
   scheduleUndoableDelete({
     message: t('contacts.deletedToast'),
-    commit: ({ keepalive }: { keepalive?: boolean }) => deleteOnServer(id, { keepalive }),
+    commit: ({ keepalive }: { keepalive?: boolean }) => deleteOnServer(id, { keepalive })
+      .finally(() => state.pendingDeletes.delete(id)),
     restore: (err: unknown) => {
+      state.pendingDeletes.delete(id);
       if (contact) {
         state.contacts = [...state.contacts, contact].sort(byName);
         if (state._container === owner) renderList({ motion: true });

@@ -919,4 +919,10 @@
 .contacts-page.is-selecting .contacts-toolbar .page-tools-btn {
   display: none;
 }
+/* The refresh of a list drawn from the last visit failed: above list and detail. */
+.contacts-notice {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: var(--space-2) var(--page-inline-pad) 0;
+}
 } /* @layer pages */

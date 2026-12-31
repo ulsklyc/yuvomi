@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "照片太大。",
         "errorPhotoNotAnImage": "照片必須是圖片。",
         "errorPhotoTypeMismatch": "照片與其宣告的圖片類型不符。",
-        "errorPhotoUnreadable": "無法讀取這張照片。"
+        "errorPhotoUnreadable": "無法讀取這張照片。",
+        "refreshFailed": "無法重新整理。這份清單是您上次造訪時的內容。"
     },
     "budget": {
         "title": "預算",

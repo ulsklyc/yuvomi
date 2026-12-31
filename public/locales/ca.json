@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "La foto és massa gran.",
         "errorPhotoNotAnImage": "La foto ha de ser una imatge.",
         "errorPhotoTypeMismatch": "La foto no es correspon amb el tipus d'imatge que indica.",
-        "errorPhotoUnreadable": "Aquesta foto no es pot llegir."
+        "errorPhotoUnreadable": "Aquesta foto no es pot llegir.",
+        "refreshFailed": "No s'ha pogut actualitzar. Aquesta llista és de la teva última visita."
     },
     "budget": {
         "title": "Pressupost",

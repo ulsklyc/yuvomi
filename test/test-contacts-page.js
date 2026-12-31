@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withContacts, contactRow, CATEGORIES, settle } from './contacts-harness.js';
+import { clearResourceStore, invalidateResourcesForWrite } from '../public/utils/resource-store.ts';
 import { stylesheet, elementOf, token, px, DESKTOP } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 import { markupOf } from './lit-markup.js';
@@ -471,6 +472,85 @@ test('vCard-Import: ohne Wahl ist der Knopf bedienbar und sagt am Dialog, was fe
   });
 });
 
+// ── Shared resource store (#1806 Stage 1) ──────────────────────────────────
+
+test('Wiederbesuch: Kategorien, Meta und Region kommen sofort aus dem Cache und frischen still nach', async () => {
+  clearResourceStore();
+  try {
+    // Erster Besuch fuellt den gemeinsamen Speicher.
+    await withContacts({
+      keepResourceStore: true,
+      categories: [
+        { key: 'doctor', icon: 'stethoscope', name: 'Arzt' },
+        { key: 'family', icon: 'heart', name: 'Familie' },
+      ],
+      answers: {
+        '/contacts/meta': { data: { categoryColors: ['teal'] } },
+        '/preferences': { data: { region: 'DE' } },
+      },
+    }, ({ state }) => {
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'family']);
+      assert.deepEqual(state.categoryColors, ['teal']);
+      assert.equal(state.defaultCountry, 'DE');
+    });
+
+    // Zweiter Besuch: Hintergrund-Antworten warten noch, der Stand steht sofort.
+    /** @type {() => void} */
+    let releaseCats = () => {};
+    /** @type {() => void} */
+    let releasePrefs = () => {};
+    const catsGate = new Promise((resolve) => { releaseCats = () => resolve(undefined); });
+    const prefsGate = new Promise((resolve) => { releasePrefs = () => resolve(undefined); });
+
+    await withContacts({
+      keepResourceStore: true,
+      preset: { activeCategory: 'family' },
+      answers: {
+        '/contacts/categories': async () => {
+          await catsGate;
+          return { data: [{ key: 'doctor', icon: 'stethoscope', name: 'Arzt' }, { key: 'school', icon: 'book', name: 'Schule' }] };
+        },
+        '/contacts/meta': { data: { categoryColors: ['rose'] } },
+        '/preferences': async () => {
+          await prefsGate;
+          return { data: { region: 'AT' } };
+        },
+      },
+    }, async ({ state, asked }) => {
+      // Sofort aus dem Cache (noch bevor catsGate/prefsGate aufloesen):
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'family']);
+      assert.equal(state.activeCategory, 'family');
+      assert.equal(state.defaultCountry, 'DE');
+      assert.ok(asked.includes('/contacts/categories'), 'Hintergrund-Refresh fuer Kategorien gestartet');
+      assert.ok(asked.includes('/preferences'), 'Hintergrund-Refresh fuer Praeferenzen gestartet');
+
+      // Hintergrund-Antworten treffen ein: Kategorien, aktiver Filter und Region ziehen still nach.
+      releaseCats();
+      releasePrefs();
+      await settle(40);
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['doctor', 'school']);
+      assert.equal(state.activeCategory, null, 'entfernte aktive Kategorie wird geraeumt');
+      assert.deepEqual(state.categoryColors, ['rose']);
+      assert.equal(state.defaultCountry, 'AT');
+    });
+
+    // Nach Abmelden/Kontowechsel startet der naechste Besuch wieder kalt.
+    clearResourceStore();
+    await withContacts({
+      categories: [{ key: 'other', icon: 'tag', name: 'Sonstiges' }],
+      answers: {
+        '/contacts/meta': { data: { categoryColors: [] } },
+        '/preferences': { data: { region: 'CH' } },
+      },
+    }, ({ state }) => {
+      assert.deepEqual(state.categories.map((/** @type {any} */ c) => c.key), ['other']);
+      assert.deepEqual(state.categoryColors, []);
+      assert.equal(state.defaultCountry, 'CH');
+    });
+  } finally {
+    clearResourceStore();
+  }
+});
 test('a new category icon is drawn on the chips without a reload (#1991)', async () => {
   const categories = CATEGORIES.map((c) => ({ ...c }));
   await withContacts({ categories }, async ({ container }) => {
@@ -630,5 +710,133 @@ test('Leseansicht: ihre Aktionen schliessen ohne Verwerfen-Frage, "Neuer Kontakt
     at(container, '#contacts-add-btn, .page-fab, [data-action="add-contact"]').click();
     await settle(20);
     assert.deepEqual([opened.at(-1)?.title, sheets.length], ['contacts.newContact', before]);
+  });
+});
+
+// ── Die Liste aus dem letzten Besuch (#1806) ───────────────────────────────
+
+const refused = (/** @type {number} */ status) => () => { throw Object.assign(new Error(`HTTP ${status}`), { status }); };
+const gate = () => {
+  /** @type {(value?: unknown) => void} */
+  let open = () => {};
+  const promise = new Promise((resolve) => { open = resolve; });
+  return { promise, open };
+};
+
+/**
+ * Ein erster Besuch fuellt den Speicher, `second` misst den zweiten.
+ * @param {Parameters<typeof withContacts>[0]} options
+ * @param {Parameters<typeof withContacts>[1]} second
+ */
+async function onSecondVisit(options, second) {
+  clearResourceStore();
+  try {
+    await withContacts({ split: false, keepResourceStore: true }, () => {});
+    await withContacts({ split: false, keepResourceStore: true, ...options }, second);
+  } finally {
+    clearResourceStore();
+  }
+}
+
+const notice = (/** @type {any} */ container) => container.querySelector('.contacts-notice');
+
+test('Wiederbesuch: die Zeilen stehen, bevor GET /contacts antwortet, und eine gleiche Antwort zeichnet nichts neu', async () => {
+  await onSecondVisit({ hold: true }, async ({ container, asked, load }) => {
+    assert.deepEqual(rowIds(container), ['42', '7', '9']);
+    assert.ok(asked.includes('/contacts'));
+    const row = at(container, '.contact-item[data-id="42"]');
+    await load();
+    assert.equal(at(container, '.contact-item[data-id="42"]'), row, 'dieselbe Zeile, nicht neu gezeichnet');
+    assert.equal(notice(container), null);
+  });
+});
+
+test('Wiederbesuch: ein anderswo geloeschter Kontakt verschwindet, ein neuer kommt dazu', async () => {
+  const answer = gate();
+  await onSecondVisit({ answers: { '/contacts': () => answer.promise } }, async ({ container }) => {
+    assert.deepEqual(rowIds(container), ['42', '7', '9']);
+    answer.open({ data: [contactRow({ id: 7, category: 'family' }), contactRow({ id: 11, name: 'Neu', category: 'family' })] });
+    await settle(40);
+    assert.deepEqual(rowIds(container).sort(), ['11', '7']);
+  });
+});
+
+test('Wiederbesuch: scheitert das Nachfragen, sagt die Seite es und fragt auf Wunsch erneut', async () => {
+  let fail = true;
+  const answers = { '/contacts': () => (fail ? refused(500)() : { data: [contactRow({ id: 11 })] }) };
+  await onSecondVisit({ answers }, async ({ container }) => {
+    await settle(20);
+    assert.deepEqual(rowIds(container), ['42', '7', '9'], 'der alte Stand bleibt');
+    assert.match(notice(container).textContent, /contacts\.refreshFailed/);
+    fail = false;
+    at(container, '.contacts-notice button').click();
+    await settle(40);
+    assert.equal(notice(container), null);
+    assert.deepEqual(rowIds(container), ['11']);
+  });
+});
+
+test('Wiederbesuch: ohne Berechtigung verschwinden die Kontakte, auch beim naechsten Besuch', async () => {
+  await onSecondVisit({ answers: { '/contacts': refused(403) } }, async ({ container }) => {
+    await settle(20);
+    assert.deepEqual(rowIds(container), []);
+    assert.ok(notice(container));
+    const { lastContacts } = await import('../public/pages/contacts/data.ts');
+    assert.equal(lastContacts(), null);
+  });
+});
+
+test('Wiederbesuch: was hier geloescht wird, bringt die spaetere Antwort nicht zurueck', async () => {
+  const answer = gate();
+  await onSecondVisit({ answers: { '/contacts': () => answer.promise } }, async ({ container }) => {
+    const { deleteContact } = await import('../public/pages/contacts/delete.ts');
+    await deleteContact(9);
+    answer.open({ data: [contactRow(), contactRow({ id: 9, category: 'family' }), contactRow({ id: 11 })] });
+    await settle(40);
+    assert.deepEqual(rowIds(container).sort(), ['11', '42']);
+  });
+});
+
+test('Wiederbesuch: nach einem eigenen Speichern zaehlt eine vorher gestellte Anfrage nicht', async () => {
+  const older = gate();
+  let calls = 0;
+  const answers = { '/contacts': () => ((calls += 1) === 1 ? older.promise : { data: [contactRow({ name: 'Nachher' })] }) };
+  await onSecondVisit({ answers }, async ({ container }) => {
+    invalidateResourcesForWrite('/contacts/42');
+    older.open({ data: [contactRow({ name: 'Vorher' })] });
+    await settle(40);
+    assert.equal(calls, 2);
+    assert.match(at(container, '.contact-item[data-id="42"]').textContent, /Nachher/);
+  });
+});
+
+test('Wiederbesuch: ein offenes Zeilenmenue bleibt stehen, gezeichnet wird nach dem Schliessen', async () => {
+  const answer = gate();
+  await onSecondVisit({ answers: { '/contacts': () => answer.promise } }, async ({ container }) => {
+    const trigger = at(container, '.contact-item[data-id="42"] [popovertarget]');
+    trigger.setAttribute('aria-expanded', 'true');
+    answer.open({ data: [contactRow(), contactRow({ id: 11 })] });
+    await settle(40);
+    assert.deepEqual(rowIds(container), ['42', '7', '9']);
+    trigger.setAttribute('aria-expanded', 'false');
+    at(container, `#${trigger.getAttribute('popovertarget')}`).dispatchEvent(new PlainEvent('toggle'));
+    await settle(40);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(rowIds(container).sort(), ['11', '42']);
+  });
+});
+
+test('ohne Netz und nach dem Abmelden wartet die Seite wie beim ersten Besuch', async () => {
+  await onSecondVisit({ hold: true, globals: { navigator: { onLine: false, language: 'de' } } }, async ({ container, load }) => {
+    assert.deepEqual(rowIds(container), []);
+    await load();
+    assert.deepEqual(rowIds(container), ['42', '7', '9']);
+  });
+  await onSecondVisit({}, () => {});
+  await withContacts({ split: false, keepResourceStore: true }, () => {});
+  clearResourceStore();
+  await withContacts({ split: false, hold: true }, async ({ container, load }) => {
+    assert.deepEqual(rowIds(container), []);
+    await load();
   });
 });

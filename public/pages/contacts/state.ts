@@ -16,6 +16,7 @@ export const state: ContactsState = {
   searchQuery:    '',
   selectMode:     false,
   selected:       new Set(),
+  pendingDeletes: new Set(),
   // Default-Land (ISO-3166-Alpha-2) für die Telefon-Anzeige/-Hilfe. Aus der
   // haushaltweiten Region abgeleitet; null → libphonenumber-js nutzt nur
   // explizite Ländervorwahlen (führendes +). Rein Anzeige, nie Speicher-Logik.

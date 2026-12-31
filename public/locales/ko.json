@@ -1683,7 +1683,8 @@
         "errorPhotoTooLarge": "사진이 너무 큽니다.",
         "errorPhotoNotAnImage": "사진은 이미지여야 합니다.",
         "errorPhotoTypeMismatch": "사진이 명시된 이미지 형식과 일치하지 않습니다.",
-        "errorPhotoUnreadable": "이 사진을 읽을 수 없습니다."
+        "errorPhotoUnreadable": "이 사진을 읽을 수 없습니다.",
+        "refreshFailed": "새로 고치지 못했습니다. 이 목록은 지난번 방문 때의 것입니다."
     },
     "budget": {
         "title": "예산",

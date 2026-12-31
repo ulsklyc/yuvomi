@@ -1683,7 +1683,8 @@
         "errorPhotoTooLarge": "عکس بیش از حد بزرگ است.",
         "errorPhotoNotAnImage": "عکس باید یک تصویر باشد.",
         "errorPhotoTypeMismatch": "عکس با نوع تصویری که اعلام کرده مطابقت ندارد.",
-        "errorPhotoUnreadable": "این عکس خوانده نمی‌شود."
+        "errorPhotoUnreadable": "این عکس خوانده نمی‌شود.",
+        "refreshFailed": "به‌روزرسانی ممکن نشد. این فهرست مربوط به بازدید قبلی شماست."
     },
     "budget": {
         "title": "بودجه",

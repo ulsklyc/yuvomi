@@ -1683,7 +1683,8 @@
         "errorPhotoTooLarge": "Masyadong malaki ang larawan.",
         "errorPhotoNotAnImage": "Kailangang imahe ang larawan.",
         "errorPhotoTypeMismatch": "Hindi tugma ang larawan sa uri ng imahe na sinasabi nito.",
-        "errorPhotoUnreadable": "Hindi mabasa ang larawang ito."
+        "errorPhotoUnreadable": "Hindi mabasa ang larawang ito.",
+        "refreshFailed": "Hindi ma-refresh. Ang listahang ito ay mula sa huli mong pagbisita."
     },
     "budget": {
         "title": "Badyet",
