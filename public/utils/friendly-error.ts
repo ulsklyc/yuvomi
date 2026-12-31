@@ -190,6 +190,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['health_nutrition_entry_not_found', 'health.errorNutritionEntryGone'],
   ['health_nutrition_recipe_no_servings', 'recipes.logNeedsServings'],
   ['health_nutrition_meal_no_recipe', 'meals.logNoRecipe'],
+  ['health_nutrition_meal_not_found', 'meals.errorMealGone'],
   ['health_cycle_period_not_found', 'health.errorPeriodGone'],
   ['health_cycle_log_not_found', 'health.errorCycleDayGone'],
   // Import der Perioden-Historie: was eine eingefuegte oder gewaehlte Datei
@@ -249,7 +250,6 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['recipes_import_unreachable', 'recipes.importErrorUnreachable'],
   // Eine Mahlzeit aus einem Rezept, das es nicht mehr gibt (server/routes/meals.js).
   ['meals_selected_recipe_not_found', 'recipes.errorRecipeGone'],
-  ['meals_meal_not_found', 'meals.errorMealGone'],
   ['meals_series_day_taken', 'meals.errorSeriesDayTaken'],
   // Abos (#1909). Die "gibt es nicht mehr" stehen auch in GONE_REASONS. Die
   // 404 eines Abos heisst nur "geloescht": die Schreibrouten lesen es ohne
@@ -727,6 +727,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'health_prevention_selected_type_not_found',
   'health_prevention_record_not_found',
   'health_nutrition_entry_not_found',
+  'health_nutrition_meal_not_found',
   'health_cycle_period_not_found',
   'health_cycle_log_not_found',
   'documents_folder_not_found',
@@ -739,7 +740,6 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipes_selected_pantry_item_not_found',
   'pantry_target_not_found',
   'meals_selected_recipe_not_found',
-  'meals_meal_not_found',
   'subscriptions_subscription_not_found',
   'subscriptions_category_not_found',
   'subscriptions_payment_method_not_found',

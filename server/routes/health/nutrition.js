@@ -325,7 +325,7 @@ router.post('/nutrition/entries/from-meal', requireMealsRead, validateRequest(),
   const meal = /** @type {any} */ (database.prepare(
     'SELECT id, date, meal_type, start_time, recipe_id FROM meals WHERE id = ?',
   ).get(b.meal_id));
-  if (!meal) return res.status(404).json({ error: 'Meal not found.', code: 404, reason: 'meals_meal_not_found' });
+  if (!meal) return res.status(404).json({ error: 'Meal not found.', code: 404, reason: 'health_nutrition_meal_not_found' });
   if (meal.recipe_id === null) {
     return res.status(400).json({
       error: 'This planned meal has no recipe.',

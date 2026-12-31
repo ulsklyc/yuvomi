@@ -450,7 +450,7 @@ test('#1328: meal without a recipe, missing meal, and recipe without servings ar
 
   const r2 = await logMeal({ meal_id: 999999, entries: [{ portions: 1 }] });
   assert.equal(r2.status, 404);
-  assert.equal(r2.body.reason, 'meals_meal_not_found');
+  assert.equal(r2.body.reason, 'health_nutrition_meal_not_found');
 
   const r3 = await logMeal({ meal_id: noServingsMeal, entries: [{ portions: 1 }] });
   assert.equal(r3.status, 400);

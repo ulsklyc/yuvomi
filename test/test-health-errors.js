@@ -160,7 +160,7 @@ test('Server: ein unmoeglicher Vitalwert nennt seinen Fall, Status 400', async (
 test('Server: jeder Gesundheits-Grund hat einen Satz, und jeder "gibt es nicht mehr" laedt nach', () => {
   const reasons = new Set([...SERVER_GONE.map((c) => c[3]), 'health_prevention_selected_type_not_found',
     'health_cycle_import_too_large', 'health_cycle_import_no_rows', 'health_cycle_import_too_many_rows',
-    'health_vital_bp_order', 'health_vital_out_of_range', 'health_vital_unit_invalid', 'health_nutrition_recipe_no_servings', 'health_nutrition_meal_no_recipe']);
+    'health_vital_bp_order', 'health_vital_out_of_range', 'health_vital_unit_invalid', 'health_nutrition_recipe_no_servings', 'health_nutrition_meal_no_recipe', 'health_nutrition_meal_not_found']);
   for (const reason of reasons) {
     assert.ok(CASE_MESSAGES.has(reason), `${reason}: kein Satz`);
     assert.equal(GONE_REASONS.has(reason), reason.endsWith('_not_found'), reason);
