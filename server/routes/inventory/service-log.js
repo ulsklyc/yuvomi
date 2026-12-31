@@ -446,6 +446,7 @@ function loadHistory(itemId, budget, viewer) {
     label: link.title,
     role: link.role,
     amount: link.amount,
+    ...(link.currency ? { currency: link.currency } : {}),
   }));
 
   const householdTz = householdTimeZone(db.get());
@@ -466,7 +467,8 @@ function loadHistory(itemId, budget, viewer) {
   const timeline = [...logRows, ...bookingRows, ...documentRows]
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-  return { timeline, total: computeTotal(bookingLinks) };
+  const { total, conversion } = computeTotal(bookingLinks);
+  return { timeline, total, ...(conversion ? { conversion } : {}) };
 }
 
 export {

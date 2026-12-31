@@ -2970,6 +2970,14 @@ cannot distort a balance. In a one-person household the picker does not appear.
 
 ### Budget Accounts
 
+An account's currency is chosen in its dialog (#3785); without one it follows the household
+currency, also when that changes. A change converts no stored amount, so the dialog asks first;
+the server accepts it, also with linked transfers on the account. Totals over accounts are in the household currency at the cached
+rate of today (#3818); no read fetches. `refreshAccountRates()` fills the cache for account
+currencies on a save and with the hourly run, only with `FIXER_API_KEY`. Once the service has
+answered for a currency it is not asked again for half a day; a failed request is tried again
+with the next save or run.
+
 An account with linked transfers cannot be deleted (`409 account_has_transfers`); archive it
 instead to retain both legs and their account references. Ordinary entries still survive deletion
 of an account without linked transfers, with `account_id` cleared.
@@ -4788,7 +4796,8 @@ link needs read access to the Budget module (member right and token scope, `budg
 answer 404 as for an unknown booking. Creating an item with
 `entry_id` prefills `purchase_price` from that booking's amount — but only for the **first** item
 linked to it, so a collective receipt split across several items does not silently copy its total
-onto each one.
+onto each one, and only when the booking is in the currency of the item: nothing is converted
+(#3785). The booking picker writes each amount in the currency of the booking's account.
 
 ### Inventory Item Dates (migration v140, recurrence/service log/odometer in v224)
 Custom, per-item tracked dates beyond the built-in warranty deadline — TÜV, service, insurance

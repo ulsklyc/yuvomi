@@ -364,3 +364,58 @@ test('Budgetrecht: read reicht', async () => {
   const token = await call('GET', `/items/${item.id}`, { as: { id: A, scopes: ['inventory:read', 'budget:read'] } });
   assert.equal(token.body.data.linked_entries.length, 1);
 });
+
+test('#3785: a total over bookings of two currencies is in the household currency', async () => {
+  const account = (/** @type {string} */ name, /** @type {string} */ currency) => db.prepare(
+    "INSERT INTO budget_accounts (name, type, currency, created_by) VALUES (?, 'checking', ?, ?)").run(name, currency, A).lastInsertRowid;
+  const yen = account('Tokyo', 'JPY');
+  const item = (await call('POST', '/items', /** @type {any} */ ({ body: { name: 'Camera' } }))).body.data;
+  const bought = insertEntry({ amount: -100 });
+  const repaired = insertEntry({ amount: -20000 });
+  db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(yen, repaired);
+  for (const [entry, role] of [[bought, 'purchase'], [repaired, 'maintenance']]) {
+    const r = await call('POST', `/items/${item.id}/entries`, /** @type {any} */ ({ body: { entry_id: entry, role } }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+  }
+
+  const without = (await call('GET', `/items/${item.id}`)).body.data;
+  assert.equal(without.linked_entries_total, -100, 'no rate: the yen are not added as euros');
+  assert.deepEqual(without.linked_entries_conversion.unconverted.map((/** @type {any} */ sum) => [sum.currency, sum.expenses]), [['JPY', -20000]]);
+  assert.deepEqual(without.linked_entries.map((/** @type {any} */ link) => link.currency).sort(), ['JPY', undefined]);
+
+  db.prepare("INSERT INTO subscription_exchange_rates (base_currency, quote_currency, rate, fetched_at) VALUES ('EUR', 'JPY', 0.006, '2026-10-01T06:00:00Z')").run();
+  const withRate = (await call('GET', `/items/${item.id}`)).body.data;
+  assert.equal(withRate.linked_entries_total, -220);
+  assert.equal(withRate.linked_entries_conversion.approx, true);
+  const listed = (await call('GET', '/items')).body.data.find((/** @type {any} */ row) => row.id === item.id);
+  assert.equal(listed.linked_entries_total, -220);
+  const history = (await call('GET', `/items/${item.id}/history`)).body.data;
+  assert.equal(history.total, -120, 'the timeline leaves the purchase out');
+  assert.equal(history.conversion.approx, true);
+  assert.equal(history.timeline.find((/** @type {any} */ row) => row.id === repaired).currency, 'JPY');
+});
+
+test('#3785: a total in one currency keeps the third decimal', async () => {
+  const item = await createItem({ name: 'Lamp' });
+  for (const [amount, role] of [[-1.234, 'purchase'], [-2.001, 'maintenance']]) {
+    const r = await call('POST', `/items/${item.id}/entries`, /** @type {any} */ ({ body: { entry_id: insertEntry({ amount }), role } }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+  }
+  const { data } = (await call('GET', `/items/${item.id}`)).body;
+  assert.equal(data.linked_entries_total.toFixed(3), '-3.235');
+});
+
+test('#3785: a new item takes its price only from a booking in its currency', async () => {
+  const yen = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Osaka', 'checking', 'JPY', ?)").run(A).lastInsertRowid;
+  const euro = db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES ('Bonn', 'checking', 'EUR', ?)").run(A).lastInsertRowid;
+  const on = (/** @type {unknown} */ account) => {
+    const entry = insertEntry({ amount: -500 });
+    db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(account, entry);
+    return entry;
+  };
+  const foreign = await createItem({ name: 'Yen', entry_id: on(yen) });
+  assert.equal(foreign.purchase_price, null, '500 yen are not 500 euros');
+  assert.equal(foreign.linked_entries.length, 1, 'the booking is still linked');
+  assert.equal((await createItem({ name: 'Euro', entry_id: on(euro) })).purchase_price, 500);
+  assert.equal((await createItem({ name: 'Own yen', entry_id: on(yen), currency: 'JPY' })).purchase_price, 500);
+});

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
+import { conversionText } from '/utils/budget-conversion.ts';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -43,6 +44,16 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
     let month = initialMonth || budgetMonthOf(todayKey(), startDay);
     let entries: BudgetEntry[] = [];
     let picked: BudgetEntry | null = null;
+
+    // A booking is in the currency of its account (#3785). Undefined where that cannot be told:
+    // then no amount is written, rather than a wrong one.
+    const household = inventoryState._householdCurrency;
+    let accountCurrencies = new Map<number, string>();
+    const accountsRead = api.get('/budget/accounts?include_archived=1')
+      .then((res: { data?: { accounts?: { id: number; currency?: string | null }[] } }) => {
+        accountCurrencies = new Map((res.data?.accounts ?? []).map((a) => [a.id, a.currency || household]));
+      }).catch(() => {});
+    const currencyOf = (entry: BudgetEntry) => (entry.account_id == null ? household : accountCurrencies.get(entry.account_id));
 
     const overlay = document.createElement('div');
     overlay.className = 'inventory-booking-picker';
@@ -116,13 +127,13 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
           <button class="inventory-booking-picker__item" type="button" data-picker-item=${entry.id}>
             <span class="inventory-booking-picker__item-title">${entry.title}</span>
             <span class="inventory-booking-picker__item-meta">${dateText(entry.date)}</span>
-            <span class="inventory-booking-picker__item-amount">${formatMoney(entry.amount, inventoryState._householdCurrency)}</span>
+            <span class="inventory-booking-picker__item-amount">${currencyOf(entry) ? formatMoney(entry.amount, currencyOf(entry)) : nothing}</span>
           </button>`)}`);
     };
 
     const loadMonth = () => {
       draw(listEl, pickerStatus(t('common.loading')));
-      api.get(`/budget?month=${month}`).then((res: { data?: BudgetEntry[] }) => {
+      Promise.all([api.get(`/budget?month=${month}`), accountsRead]).then(([res]: [{ data?: BudgetEntry[] }, void]) => {
         entries = (res.data || []).filter((e) => !e.recurrence_parent_id && !e.is_pending);
         renderList();
       }).catch(() => {
@@ -135,7 +146,7 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
       if (!button) return;
       picked = entries.find((e) => e.id === Number(button.dataset.pickerItem)) ?? null;
       if (!picked) return;
-      if (!includeRole) { close({ entry: picked, role: 'purchase' }); return; }
+      if (!includeRole) { close({ entry: picked, role: 'purchase', currency: currencyOf(picked) }); return; }
       roleEl.hidden = false;
       listEl.hidden = true;
       navEl.hidden = true;
@@ -152,7 +163,7 @@ export function openBookingPicker(panel: HTMLElement, { initialMonth, includeRol
     });
     overlay.querySelector('[data-picker-role-confirm]')!.addEventListener('click', () => {
       const role = overlay.querySelector<HTMLSelectElement>('#inv-picker-role-select')!.value;
-      close({ entry: picked!, role });
+      close({ entry: picked!, role, currency: currencyOf(picked!) });
     });
     overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) close(null); });
     overlay.addEventListener('keydown', (event) => {
@@ -181,12 +192,13 @@ export function renderLinkedEntries(panel: ParentNode, item: InventoryItem) {
     return;
   }
 
+  const conversion = conversionText(item.linked_entries_conversion);
   draw(container, html`${repeat(links, (link) => link.entry_id, (link) => html`
     <div class="inventory-linked-entry-row" data-entry-id=${link.entry_id}>
       <span class="inventory-linked-entry-row__title">${link.title}</span>
       <span class="inventory-linked-entry-row__role">${roleLabel(link.role)}</span>
       <span class="inventory-linked-entry-row__date">${dateText(link.date)}</span>
-      <span class="inventory-linked-entry-row__amount">${formatMoney(link.amount, inventoryState._householdCurrency)}</span>
+      <span class="inventory-linked-entry-row__amount">${formatMoney(link.amount, link.currency || inventoryState._householdCurrency)}</span>
       <button class="btn btn--icon btn--sm" type="button" data-remove-entry=${link.entry_id}
               aria-label=${t('inventory.removeBookingAction', { title: link.title })}>
         <i data-lucide="x" aria-hidden="true"></i>
@@ -195,6 +207,7 @@ export function renderLinkedEntries(panel: ParentNode, item: InventoryItem) {
     <div class="inventory-linked-entry-total">
       <span>${t('inventory.totalLinkedLabel')}</span>
       <span>${formatMoney(item.linked_entries_total, inventoryState._householdCurrency)}</span>
-    </div>`);
+    </div>
+    ${conversion ? html`<p class="inventory-conversion-note">${conversion}</p>` : nothing}`);
 
 }

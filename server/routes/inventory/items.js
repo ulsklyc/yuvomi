@@ -23,7 +23,7 @@ import {
 } from '../../services/document-links.js';
 import { sendDocumentDeletionConflict } from '../../services/document-deletion-lock.js';
 import {
-  visibleEntry, linkabilityError, entryHasLinks, linkEntry, unlinkEntry, budgetViewer,
+  visibleEntry, linkabilityError, entryHasLinks, entryCurrency, linkEntry, unlinkEntry, budgetViewer,
   loadLinkedEntriesForItems, loadLinkedEntries, computeTotal,
 } from './entry-links.js';
 import { warrantyEndDate, reminderDateForWarranty } from '../../services/inventory-deadlines.js';
@@ -160,6 +160,12 @@ function refuseForeignItem(req, res, item) {
   return true;
 }
 
+/** @param {Parameters<typeof computeTotal>[0]} links */
+function linkedTotals(links) {
+  const { total, conversion } = computeTotal(links);
+  return { linked_entries_total: total, ...(conversion ? { linked_entries_conversion: conversion } : {}) };
+}
+
 // `viewer` ist `documentViewer(req)`: Belege folgen dem Dokumentenrecht (#1358).
 // `budget` ist `budgetViewer(req)`: verknuepfte Buchungen folgen dem Budgetrecht.
 function loadItem(id, budget, viewer) {
@@ -175,7 +181,7 @@ function loadItem(id, budget, viewer) {
     location_path: locationPath(item.location_id),
     attachments: documentLinksFor(db.get(), { ...DOCS, ownerId: item.id, viewer }),
     linked_entries: linkedEntries,
-    linked_entries_total: computeTotal(linkedEntries),
+    ...linkedTotals(linkedEntries),
     tracked_dates: loadTrackedDates(item.id),
   };
 }
@@ -214,7 +220,7 @@ function loadItems({ category, locationId, status, q } = {}, budget, viewer) {
       location_path: locationPath(row.location_id, findLoaded),
       attachments: documentLinksOf(byItem, row.id, viewer),
       linked_entries: linkedEntries,
-      linked_entries_total: computeTotal(linkedEntries),
+      ...linkedTotals(linkedEntries),
       tracked_dates: datesByItem.get(row.id) || [],
     };
   });
@@ -413,7 +419,8 @@ router.post('/', validateRequest(), (req, res) => {
     // Kaufpreis-Vorbelegung (Design-Doc §5.6): entry_id wird VOR dem Insert
     // geprueft, damit eine ungueltige Buchung nie einen verwaisten Gegenstand
     // anlegt. Vorbelegt wird nur, wenn purchase_price fehlt UND die Buchung
-    // noch keine andere Verknuepfung hat (Sammelrechnung, zweiter Gegenstand).
+    // noch keine andere Verknuepfung hat (Sammelrechnung, zweiter Gegenstand)
+    // UND in der Waehrung des Gegenstands steht: umgerechnet wird nichts.
     let effectiveBody = req.body;
     let entry = null;
     const rawEntryId = req.body.entry_id;
@@ -425,7 +432,8 @@ router.post('/', validateRequest(), (req, res) => {
       const linkError = linkabilityError(entry);
       if (linkError) return res.status(linkError.code).json({ error: linkError.error, code: linkError.code });
 
-      if (req.body.purchase_price == null && !entryHasLinks(entry.id)) {
+      const priceCurrency = String(req.body.currency || householdCurrency()).toUpperCase();
+      if (req.body.purchase_price == null && !entryHasLinks(entry.id) && entryCurrency(entry) === priceCurrency) {
         effectiveBody = { ...req.body, purchase_price: Math.abs(entry.amount) };
       }
     }

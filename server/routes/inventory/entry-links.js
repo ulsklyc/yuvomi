@@ -32,6 +32,7 @@
 import * as db from '../../db.js';
 import { mayReadModule, resolveBudgetMode, budgetDetailsVisibleWhere } from '../../authorize/index.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
+import { householdAmounts, householdCurrency } from '../../services/budget-household-amount.ts';
 
 // Die Liste steht in fields.js, einer Quelle mit dem OpenAPI-Dokument (#2810).
 export { ROLES } from './fields.js';
@@ -84,6 +85,12 @@ export function linkabilityError(entry) {
     return { error: 'Cannot link an expected booking that has not been booked yet.', code: 400 };
   }
   return null;
+}
+
+/** The currency a booking is in: that of its account, else the household's (#3785). */
+export function entryCurrency(entry) {
+  const account = db.get().prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(entry.account_id);
+  return account?.currency || householdCurrency(db.get());
 }
 
 /** Fuer die Kaufpreis-Vorbelegung (Design-Doc §5.6): hat diese Buchung bereits irgendeine Verknuepfung? */
@@ -144,14 +151,18 @@ export function loadLinkedEntriesForItems(itemIds, viewer) {
 
   const rows = db.get().prepare(`
     SELECT iie.item_id AS itemId, iie.id, iie.entry_id, iie.role, iie.amount_share, iie.created_at,
-           be.title, be.amount, be.date
+           be.title, be.amount, be.date, be.account_id, a.currency AS account_currency
     FROM inventory_item_entries iie
     JOIN budget_entries be ON be.id = iie.entry_id
+    LEFT JOIN budget_accounts a ON a.id = be.account_id
     WHERE iie.item_id IN (${idList.sql}) AND be.is_pending = 0 AND ${visClause}
     ORDER BY be.date DESC, iie.id DESC
   `).all(...params);
 
-  for (const { itemId, ...link } of rows) {
+  const household = householdCurrency(db.get());
+  for (const { itemId, account_id: accountId, account_currency: currency, ...link } of rows) {
+    // Only a booking on an account in another currency names it (#3785).
+    if (currency && currency !== household) Object.assign(link, { account_id: accountId, currency });
     if (!byItem.has(itemId)) byItem.set(itemId, []);
     byItem.get(itemId).push(link);
   }
@@ -163,7 +174,17 @@ export function loadLinkedEntries(itemId, viewer) {
   return loadLinkedEntriesForItems([itemId], viewer).get(itemId) || [];
 }
 
-/** Vorzeichenbehaftete Summe ueber die (bereits gebucht/sichtbar gefilterten) Verknuepfungen. */
+/**
+ * Vorzeichenbehaftete Summe ueber die (bereits gebucht/sichtbar gefilterten) Verknuepfungen,
+ * in the household currency; `conversion` as in the budget totals, or null.
+ * @param {any[]} links
+ */
 export function computeTotal(links) {
-  return links.reduce((sum, link) => sum + link.amount, 0);
+  // The list asks this per item: accounts and rates are read only where a booking needs them.
+  if (!links.some((link) => link.currency)) {
+    return { total: links.reduce((sum, link) => sum + link.amount, 0), conversion: null };
+  }
+  const { expenses: total, conversion } = householdAmounts(db.get()).convertRows(
+    links.map((link) => ({ account_id: link.account_id ?? null, amount: link.amount })));
+  return { total, conversion };
 }

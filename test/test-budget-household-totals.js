@@ -23,6 +23,7 @@ delete process.env.FIXER_API_KEY;
 
 const dbmod = await import('../server/db.js');
 const { budgetOverviewSlice } = await import('../server/services/budget-slices.ts');
+const { refreshAccountRates } = await import('../server/services/budget-household-amount.ts');
 
 const db = dbmod.get();
 const ADA = db.prepare(
@@ -195,4 +196,70 @@ test('an account in another currency names its rate, and the export names the cu
   const column = header.split(',').indexOf('Currency');
   assert.ok(column > 0, header);
   assert.deepEqual(rows.map((row) => row.split(',')[column]).sort(), ['EUR', 'JPY']);
+});
+
+test('an account without a currency follows the household, also when that changes later', async () => {
+  const setHousehold = db.prepare("UPDATE sync_config SET value = ? WHERE key = 'currency'");
+  test.after(() => setHousehold.run('EUR'));
+  const cash = await account('Cash', '');
+  await book(-500, cash);
+  await book(-20000, tokyo);
+  setHousehold.run('USD');
+  db.prepare("INSERT INTO subscription_exchange_rates (base_currency, quote_currency, rate, fetched_at) VALUES ('USD', 'JPY', 0.007, '2026-10-01T06:00:00Z')").run();
+  const summary = await get('/summary?month=2026-10');
+  assert.equal(summary.expenses, -640);
+  setHousehold.run('JPY');
+  assert.equal((await get('/summary?month=2026-10')).expenses, -20500, 'the yen account is now the household currency, and needs no rate');
+  setHousehold.run('EUR');
+});
+
+test('picking a currency fetches its rate where a rate service is set up, and only then', async () => {
+  const realFetch = globalThis.fetch;
+  /** @type {string[]} */
+  const asked = [];
+  process.env.FIXER_API_KEY = 'test-key';
+  globalThis.fetch = /** @type {typeof fetch} */ (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname !== 'data.fixer.io') return realFetch(input, init);
+    asked.push(String(url.searchParams.get('symbols')).split(',').sort().join(','));
+    return new Response(JSON.stringify({ success: true, base: 'EUR', rates: { EUR: 1, CHF: 0.8 } }));
+  });
+  try {
+    const swiss = await account('Zurich', 'CHF');
+    assert.deepEqual(asked, ['CHF,EUR,JPY']);
+    await book(-80, swiss);
+    assert.equal((await get('/summary?month=2026-10')).expenses, -100);
+    // Still fresh: another save asks nothing, nor does a read.
+    assert.equal((await call('PUT', `/accounts/${swiss}`, { name: 'Basel' })).status, 200);
+    await refreshAccountRates(db);
+    assert.equal(asked.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.FIXER_API_KEY;
+  }
+});
+
+test('a stored code no rate service knows does not hold back the rates of the others', async () => {
+  const realFetch = globalThis.fetch;
+  /** @type {string[]} */
+  const asked = [];
+  process.env.FIXER_API_KEY = 'test-key';
+  // Free text from before #2302. Fixer answers an unknown symbol with an error for the whole request.
+  const old = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('Old', 'XYZ1', ?)").run(ADA).lastInsertRowid;
+  test.after(() => db.prepare('DELETE FROM budget_accounts WHERE id = ?').run(old));
+  globalThis.fetch = /** @type {typeof fetch} */ (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname !== 'data.fixer.io') return realFetch(input, init);
+    const symbols = String(url.searchParams.get('symbols')).split(',');
+    asked.push(symbols.sort().join(','));
+    if (symbols.includes('XYZ1')) return new Response(JSON.stringify({ success: false, error: { code: 202, info: 'Invalid currency codes.' } }));
+    return new Response(JSON.stringify({ success: true, base: 'EUR', rates: { EUR: 1, SEK: 11 } }));
+  });
+  try {
+    await account('Stockholm', 'SEK');
+    assert.ok(db.prepare("SELECT 1 FROM subscription_exchange_rates WHERE base_currency = 'EUR' AND quote_currency = 'SEK'").get(), asked.join(' | '));
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.FIXER_API_KEY;
+  }
 });

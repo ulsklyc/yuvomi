@@ -5,6 +5,7 @@
  */
 
 import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { BudgetConversion } from '/utils/budget-conversion.ts';
 
 /** A location of the first level with its sublocations (GET /inventory/locations). */
 export interface InventoryLocation {
@@ -39,6 +40,8 @@ interface LinkedEntry {
   amount: number;
   date: string;
   role: string;
+  /** Only on a booking of an account in another currency than the household's (#3785). */
+  currency?: string;
 }
 
 /** A document attached to an item; null without the right to read documents (#1358). */
@@ -79,6 +82,7 @@ export interface InventoryItem {
   attachments?: ItemAttachment[] | null;
   linked_entries?: LinkedEntry[];
   linked_entries_total?: number;
+  linked_entries_conversion?: BudgetConversion;
 }
 
 /** One line of the history timeline (server/routes/inventory/service-log.js#loadHistory). */
@@ -91,12 +95,15 @@ export interface HistoryEntry {
   note?: string | null;
   role?: string;
   amount?: number;
+  currency?: string;
 }
 
 /** GET /inventory/items/:id/history. */
 export interface ItemHistory {
   timeline: HistoryEntry[];
   total?: number | null;
+  /** What the total converted or left out, as in the budget (#3785). */
+  conversion?: BudgetConversion;
 }
 
 /** A budget entry the booking picker offers (GET /budget?month=). */
@@ -107,12 +114,15 @@ export interface BudgetEntry {
   amount: number;
   recurrence_parent_id?: number | null;
   is_pending?: number | boolean | null;
+  account_id?: number | null;
 }
 
 /** What the booking picker resolves with. */
 export interface PickedBooking {
   entry: BudgetEntry;
   role: string;
+  /** Of the booking's account; undefined where it cannot be told. */
+  currency?: string;
 }
 
 /** A group of rows under one title (a category or a top-level location). */

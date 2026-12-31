@@ -40,7 +40,9 @@ const DOCUMENT_LINKS_READ_NOTE = 'Linked documents follow the Documents module: 
 
 const BUDGET_LINKS_READ_NOTE = 'Linked budget entries follow the Budget module: without access to it (for API tokens a '
   + '`budget:read` scope) `linked_entries` is empty and `linked_entries_total` is 0, and any request that looks up a budget entry '
-  + 'answers 404 as for an unknown one.';
+  + 'answers 404 as for an unknown one. A linked entry on an account in another currency carries `currency`; the totals '
+  + 'are then in the household currency, and `linked_entries_conversion` (`conversion` in the history) says what was converted '
+  + 'or left out, as `conversion` of `GET /api/v1/budget/summary`.';
 
 const DOCUMENT_LINK_REFUSAL = 'Linking a document needs access to the Documents module (for API tokens a `documents:read` scope). '
   + 'Without it, any document id - a stored one, a visible one or one that does not exist - is refused with this same 403, before any '

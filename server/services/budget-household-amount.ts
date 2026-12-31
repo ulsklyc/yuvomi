@@ -11,11 +11,16 @@
  * A household whose accounts all use the household currency gets the plain column and no
  * note, so its queries and answers are the ones from before.
  *
+ * The reads stay off the network: `refreshAccountRates()` fills the cache for them, on a
+ * save of an account and with the hourly run of server/index.js.
+ *
  * Dependencies: server/services/subscription-rates.js (rate cache). Erasable TS syntax only.
  */
 
 import type { Database } from '../authorize/index.ts';
-import { cachedRateInfo } from './subscription-rates.js';
+import { cachedRateInfo, getRates } from './subscription-rates.js';
+import type { TxDatabase } from '../db/tx.ts';
+import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
 
 type UnconvertedAmount = { currency: string; income: number; expenses: number; transfers: number };
 
@@ -44,7 +49,7 @@ export type HouseholdAmounts = {
   convertRows: (rows: readonly { account_id: number | null; amount: number }[]) => { expenses: number; conversion: HouseholdConversion | null };
 };
 
-function householdCurrency(db: Database): string {
+export function householdCurrency(db: Database): string {
   const row = db.prepare("SELECT value FROM sync_config WHERE key = 'currency'").get() as { value: string } | undefined;
   return row?.value || 'EUR';
 }
@@ -116,6 +121,29 @@ export function householdAmounts(db: Database): HouseholdAmounts {
       return { expenses: cents(expenses), conversion: noteFor(accounts, [...sums.values()]) };
     },
   };
+}
+
+const RATE_TTL_MS = 12 * 60 * 60 * 1000;
+/** When the service last answered for a currency, so one it does not know is not asked hourly. */
+const askedAt = new Map<string, number>();
+
+/**
+ * Asks the rate service for the account currencies whose cached rate is missing or older
+ * than half a day. Without a key nothing is sent. No rate otherwise ever arrives for a
+ * currency that no subscription uses. A stored code from before #2302 that is no currency
+ * stays out of the request, which the service would refuse as a whole.
+ */
+export async function refreshAccountRates(db: Database & TxDatabase): Promise<void> {
+  const base = householdCurrency(db);
+  const now = Date.now();
+  const due = [...new Set(foreignAccounts(db)
+    .filter(({ currency, fetchedAt }) => CURRENCY_CODES.includes(currency) && (!fetchedAt || now - Date.parse(fetchedAt) >= RATE_TTL_MS))
+    .map(({ currency }) => currency))];
+  // One request carries all that are due; none is sent while each was answered lately.
+  if (due.every((currency) => now - (askedAt.get(`${base}:${currency}`) ?? 0) < RATE_TTL_MS)) return;
+  const answer = await getRates(db, base, due, { refresh: true });
+  if (answer.source !== 'fixer') return;
+  for (const currency of due) askedAt.set(`${base}:${currency}`, now);
 }
 
 /** One note out of two: what is booked and what a projection adds. */
