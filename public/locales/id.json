@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Arsipkan grup ini?",
         "deleteGroupConfirm": "Hapus grup kosong ini? Grup dengan pengeluaran harus diarsipkan.",
         "deleteGroupConfirmDetail": "Daftar anggota, pembagian bawaan, pengeluaran berulang, dan log aktivitas hilang untuk selamanya. Grup sudah dianggap kosong tanpa pengeluaran dan penyelesaian.",
+        "deleteGroupHasHistory": "Grup ini memiliki pengeluaran atau pembayaran, termasuk yang sudah dihapus, sehingga tidak bisa dihapus. Arsipkan saja: grup tetap bisa dibaca.",
         "splitCurrentTotal": "Total saat ini: {{total}}",
         "exactSharesConverted": "Bagian pasti dalam {{currency}}, dikonversi dari {{amount}}.",
         "statusLabel": "Status",

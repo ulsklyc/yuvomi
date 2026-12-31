@@ -16,7 +16,7 @@ import { withBudget, META, renderBudget, entryRow, accountRow, deferred, settle,
 import { budgetPeriodDays } from '../public/shared/budget-period.ts';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at, hasState } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
-import { event, set, writes } from './budget-dialog-fixtures.js';
+import { event, set, writes, mitAufteilung, gruppeTat } from './budget-dialog-fixtures.js';
 import { readFileSync } from './read-source.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -1047,5 +1047,20 @@ test('#1505: the search field stays where it is when the figures above it go and
     assert.equal(input.getBoundingClientRect().top, before);
     await typeSearch(input, '');
     assert.equal(input.getBoundingClientRect().top, before);
+  });
+});
+
+test('#4233: a group with history says why it cannot be deleted and what to do instead', async () => {
+  const refuse = () => { throw Object.assign(new Error('kept'), { status: 409, data: { reason: 'split_group_has_history' } }); };
+  await withBudget({ entries: [], ...mitAufteilung(), write: refuse }, async (page) => {
+    await page.quiet();
+    const before = page.asked.length;
+    await (await gruppeTat()).deleteGroup(1);
+    await settle(20);
+    // Someone else's expense is why the group stays: the page reads it again.
+    assert.ok(page.asked.slice(before).some((a) => /^\/split-expenses\/groups(\?|$)/.test(a)), 'the groups are read again');
+    const [sentence, type, duration] = /** @type {[string, string, number]} */ (page.toasts.at(-1));
+    assert.deepEqual([page.toasts.length, sentence, type], [1, 'splitExpenses.deleteGroupHasHistory', 'warning']);
+    assert.ok(duration >= 8000, 'two sentences need longer than the usual three seconds');
   });
 });

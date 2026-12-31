@@ -307,6 +307,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // Vorrat (#1448): ein Produkt, das wieder Chargen hat, bleibt; die echte
     // Antwort misst test:pantry-routes.
     '../server/routes/pantry.js',
+    // A split group with history stays (#4233); the real answer measures
+    // test:split-expenses-routes.
+    '../server/routes/split-expenses/groups.ts',
     // Kalender-Verwaltung (#1909); die echte Antwort misst
     // test:calendar-local-calendars.
     '../server/routes/calendar/local-calendars.js', '../server/services/local-calendars.js',

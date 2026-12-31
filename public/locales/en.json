@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Archive this group?",
         "deleteGroupConfirm": "Delete this empty group? Groups with expenses must be archived.",
         "deleteGroupConfirmDetail": "The member list, the default split, recurring expenses and the activity log are gone for good. A group counts as empty without expenses and settlements.",
+        "deleteGroupHasHistory": "This group has expenses or payments, deleted ones included, so it cannot be deleted. Archive it instead: it stays readable.",
         "splitCurrentTotal": "Current total: {{total}}",
         "exactSharesConverted": "Exact shares in {{currency}}, converted from {{amount}}.",
         "statusLabel": "Status",

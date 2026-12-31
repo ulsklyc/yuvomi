@@ -1059,7 +1059,7 @@ const EXPECTED = {
   'g unarchive': {"status":200,"body":{"data":{"ok":true}}},
   'g unarchive again': {"status":200,"body":{"data":{"ok":true}}},
   'g unarchive missing': {"status":404,"body":{"error":"Group not found.","code":404}},
-  'g delete history': {"status":409,"body":{"error":"Groups with financial history must be archived instead of deleted.","code":409}},
+  'g delete history': {"status":409,"body":{"error":"Groups with financial history must be archived instead of deleted.","code":409,"reason":"split_group_has_history"}},
   'g delete by member': {"status":403,"body":{"error":"Not authorized.","code":403}},
   'g delete': {"status":200,"body":{"data":{"ok":true}}},
   'g delete again': {"status":404,"body":{"error":"Group not found.","code":404}},

@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Arkivera den här gruppen?",
         "deleteGroupConfirm": "Ta bort den här tomma gruppen? Grupper med utgifter måste arkiveras.",
         "deleteGroupConfirmDetail": "Medlemslistan, standardfördelningen, återkommande utgifter och aktivitetsloggen är borta för gott. En grupp räknas som tom redan utan utgifter och regleringar.",
+        "deleteGroupHasHistory": "Den här gruppen har utgifter eller betalningar, även borttagna, och kan därför inte tas bort. Arkivera den i stället: den går fortfarande att läsa.",
         "splitCurrentTotal": "Aktuell summa: {{total}}",
         "exactSharesConverted": "Exakta andelar i {{currency}}, omräknat från {{amount}}.",
         "statusLabel": "Status",

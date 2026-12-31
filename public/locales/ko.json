@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "이 그룹을 보관할까요?",
         "deleteGroupConfirm": "이 빈 그룹을 삭제할까요? 지출이 있는 그룹은 보관해야 합니다.",
         "deleteGroupConfirmDetail": "구성원 목록, 기본 분담 방식, 반복 지출, 활동 기록이 영구히 사라집니다. 지출과 정산이 없으면 그룹은 비어 있는 것으로 봅니다.",
+        "deleteGroupHasHistory": "이 그룹에는 삭제한 항목을 포함해 지출이나 결제 기록이 있어 삭제할 수 없습니다. 대신 보관하세요. 계속 읽을 수 있습니다.",
         "splitCurrentTotal": "현재 합계: {{total}}",
         "exactSharesConverted": "정확한 분담액은 {{currency}} 기준({{amount}}에서 환산).",
         "statusLabel": "상태",

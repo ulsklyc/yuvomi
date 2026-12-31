@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Vols arxivar aquest grup?",
         "deleteGroupConfirm": "Vols suprimir aquest grup buit? Els grups amb despeses s'han d'arxivar.",
         "deleteGroupConfirmDetail": "La llista de membres, el repartiment per defecte, les despeses periòdiques i el registre d'activitat es perden definitivament. Un grup es considera buit quan no té despeses ni liquidacions.",
+        "deleteGroupHasHistory": "Aquest grup té despeses o pagaments, incloses les suprimides, i per això no es pot suprimir. Arxiva'l: continuarà sent llegible.",
         "splitCurrentTotal": "Total actual: {{total}}",
         "exactSharesConverted": "Parts exactes en {{currency}}, convertides de {{amount}}.",
         "statusLabel": "Estat",

@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Arkiver denne gruppen?",
         "deleteGroupConfirm": "Slett denne tomme gruppen? Grupper med utgifter må arkiveres.",
         "deleteGroupConfirmDetail": "Medlemslisten, standardfordelingen, faste utgifter og aktivitetsloggen vil bli slettet permanent. En gruppe regnes som tom uten utgifter og oppgjør.",
+        "deleteGroupHasHistory": "Denne gruppen har utgifter eller betalinger, også slettede, og kan derfor ikke slettes. Arkiver den i stedet: den kan fortsatt leses.",
         "splitCurrentTotal": "Nåværende totalt: {{total}}",
         "exactSharesConverted": "Eksakte andeler i {{currency}}, omregnet fra {{amount}}.",
         "statusLabel": "Status",

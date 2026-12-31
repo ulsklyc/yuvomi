@@ -281,6 +281,7 @@ test('Delete der Ausgabe hebt ihre Buchung per Gegenbuchung auf (Rest = nur Sett
 test('Gruppe mit Finanzhistorie kann nicht gelöscht werden -> 409 (archivieren)', async () => {
   const r = await call('DELETE', `/groups/${GROUP}`, { actor: { id: OWNER, role: 'member' } });
   assert.equal(r.status, 409);
+  assert.equal(r.body.reason, 'split_group_has_history');
 });
 
 // --------------------------------------------------------------------------

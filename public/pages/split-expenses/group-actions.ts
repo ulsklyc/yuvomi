@@ -9,6 +9,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { dateText } from '/utils/date-format.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
@@ -170,7 +171,13 @@ export async function deleteGroup(groupId: number) {
     detail: t('splitExpenses.deleteGroupConfirmDetail'),
   });
   if (!confirmed) return;
-  await api.delete(`/split-expenses/groups/${groupId}`);
+  try {
+    await api.delete(`/split-expenses/groups/${groupId}`);
+  } catch (err) {
+    if ((err as { data?: { reason?: string } }).data?.reason !== 'split_group_has_history') throw err;
+    // Long enough to read why and what to do instead.
+    showToast(errorSentence(err), 'warning', 8000);
+  }
   await refreshDashboard();
   await loadGroups();
   await loadGroupData();

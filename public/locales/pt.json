@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Arquivar este grupo?",
         "deleteGroupConfirm": "Excluir este grupo vazio? Grupos com despesas devem ser arquivados.",
         "deleteGroupConfirmDetail": "A lista de membros, a divisão predefinida, as despesas recorrentes e o registo de atividade perdem-se definitivamente. Um grupo conta como vazio sem despesas nem acertos.",
+        "deleteGroupHasHistory": "Este grupo tem despesas ou pagamentos, incluindo os excluídos, por isso não pode ser excluído. Arquive-o em alternativa: continua legível.",
         "splitCurrentTotal": "Total atual: {{total}}",
         "exactSharesConverted": "Partes exatas em {{currency}}, convertidas de {{amount}}.",
         "statusLabel": "Estado",

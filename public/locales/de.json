@@ -5246,6 +5246,7 @@
         "archiveGroupConfirm": "Diese Gruppe archivieren?",
         "deleteGroupConfirm": "Diese leere Gruppe löschen? Gruppen mit Ausgaben müssen archiviert werden.",
         "deleteGroupConfirmDetail": "Mitgliederliste, Standard-Aufteilung, Serienausgaben und das Aktivitätsprotokoll sind danach endgültig weg. Als leer gilt eine Gruppe schon ohne Ausgaben und Ausgleiche.",
+        "deleteGroupHasHistory": "Diese Gruppe hat Ausgaben oder Zahlungen, auch gelöschte zählen, und kann deshalb nicht gelöscht werden. Archiviere sie stattdessen: Sie bleibt lesbar.",
         "splitCurrentTotal": "Aktuelle Summe: {{total}}",
         "exactSharesConverted": "Exakte Anteile in {{currency}}, umgerechnet aus {{amount}}.",
         "statusLabel": "Status",

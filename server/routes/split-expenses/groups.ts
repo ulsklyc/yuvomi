@@ -217,7 +217,7 @@ function registerGroupCrudRoutes(router: any) {
       (SELECT COUNT(*) FROM settlements WHERE group_id = ?) AS settlements
   `).get(id, id);
     if ((usage.expenses || 0) > 0 || (usage.settlements || 0) > 0) {
-      return res.status(409).json({ error: 'Groups with financial history must be archived instead of deleted.', code: 409 });
+      return res.status(409).json({ error: 'Groups with financial history must be archived instead of deleted.', code: 409, reason: 'split_group_has_history' });
     }
     db.get().prepare('DELETE FROM expense_groups WHERE id = ?').run(id);
     res.json({ data: { ok: true } });
