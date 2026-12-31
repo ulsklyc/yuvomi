@@ -34,6 +34,7 @@ import { syncWallMode } from '/utils/wall-mode.ts';
 import { applyModuleAccentForRoute, updateThemeColorForRoute, darkSchemeQuery, refreshThemeColorForTheme, applyChosenTheme, setThemeColor } from '/shell/router/page-style.ts';
 import { focusMainContentAfterNavigation } from '/shell/router/focus.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { rememberTapLink, takeTapLink } from '/utils/tap-link.ts';
 import { t, initI18n } from '/i18n.js';
 import { forgetZonePrefs } from '/utils/household-zone-hint.ts';
 import { clearApiCache } from '/sw-register.ts';
@@ -68,6 +69,7 @@ const navigate = createNavigate(routerState, {
   hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
   auth: startHandoff.auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush: initPushAndReport,
   armScreensaver, forgetSessionState,
+  rememberTapLink, takeTapLink,
   claimDocument: accountDocument.claim, documentLeft: accountDocument.isLeft,
   holdOfflineSession: () => offlineSession.start(),
   // Nur ein 401 fuehrt zur Anmeldung; jeder andere Fehler der Sitzungspruefung

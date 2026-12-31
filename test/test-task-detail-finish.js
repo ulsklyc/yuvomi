@@ -269,7 +269,7 @@ test('die Leseansicht fuehrt, was die Karte sagt: Zeilen in ihrer Reihenfolge, F
   });
   const labels = opts.sections.filter((/** @type {any} */ s) => s && (s.node || s.value)).map((/** @type {any} */ s) => s.label);
   assert.deepEqual(labels, ['tasks.statusLabel', 'tasks.priorityLabel', 'tasks.startDateLabel', 'tasks.categoryLabel', 'tasks.pointsLabel', 'tasks.tagsLabel',
-    'tasks.subtasksLabel', 'tasks.documentsLabel', 'tasks.descriptionLabel', 'tasks.historySeriesTitle', 'tasks.commentsLabel']);
+    'tasks.subtasksLabel', 'tasks.documentsLabel', 'tasks.descriptionLabel', 'tasks.historySeriesTitle', 'tasks.tapLinkLabel', 'tasks.commentsLabel']);
   assert.ok(opts.head.subtitle, 'die Faelligkeit in den Worten der Liste');
   assert.equal(opts.head.subtitleLabel, 'tasks.dueDateLabel');
   assert.deepEqual(opts.head.people.map((/** @type {any} */ p) => p.display_name), ['Bea']);

@@ -3,7 +3,7 @@
  * Purpose: which row stands for which field, in which order, and the small ones drawn here:
  *          priority, tags, documents, reminder, rotation, creator, and the head.
  * Dependencies: ./subtasks.ts, ./comments.ts, ./note.ts, ./history.ts, /utils/task-fields.ts,
- *               /components/detail-view/index.ts (visibilityRow)
+ *               ./tap-link.ts, /components/detail-view/index.ts (visibilityRow)
  */
 import { html, nothing } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
@@ -25,6 +25,7 @@ import { commentsNode } from './comments.ts';
 import { seriesHistoryNode } from './history.ts';
 import { descriptionNode } from './note.ts';
 import { subtaskListNode } from './subtasks.ts';
+import { tapLinkNode } from './tap-link.ts';
 import type { DetailHead, DetailRow, DetailSection } from '/components/detail-view/index.ts';
 import type { DetailTask, LinkedDocument, TaskDetailContext, TaskDocument, TaskReminders } from './types.ts';
 
@@ -212,6 +213,8 @@ export function renderTaskDetail(task: DetailTask, reminders: TaskReminders = []
       ? { icon: 'history', label: t('tasks.historySeriesTitle'), node: seriesHistoryNode(task), multiline: true }
       : null,
     creatorDetailRow(task, ctx),
+    // The stable link for an NFC tag or QR code (#1712), on top-level tasks only.
+    task.parent_task_id ? null : { icon: 'link', label: t('tasks.tapLinkLabel'), node: tapLinkNode(task), multiline: true },
     // Ganz unten und immer sichtbar: die Unterhaltung ist der einzige Abschnitt,
     // der auch dann etwas anbietet, wenn er leer ist - nämlich das Eingabefeld.
     { icon: 'message-square', label: t('tasks.commentsLabel'), node: commentsNode(task, ctx), multiline: true },

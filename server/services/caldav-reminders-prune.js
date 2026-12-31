@@ -3,10 +3,12 @@
  * Zweck: Lokale Aufgaben/Einkaufsartikel, die der Server nicht mehr liefert,
  *        entfernen oder (nie gesehen) zurueck auf lokal stellen. Eigene Datei,
  *        parallel zu calendar-prune.js fuer Termine.
- * Abhaengigkeiten: server/services/calendar-prune.js, server/utils/caldav-client.js
+ * Abhaengigkeiten: server/services/calendar-prune.js, server/services/rewards.js,
+ *                  server/utils/caldav-client.js
  */
 import { createLogger } from '../logger.js';
 import { createdHere } from './calendar-prune.js';
+import { keepSeriesOfSuccessors } from './rewards.js';
 import { collectionUrlOf, sameDavPath } from '../utils/caldav-client.js';
 
 const log = createLogger('CalDAV-Reminders');
@@ -120,6 +122,7 @@ export function pruneRemoved(database, table, accountId, seenUids, keepUids = []
     if (seen.has(row.external_uid)) continue;
     if (!inReadList(row.external_object_url)) continue;
     if (row.seen_on_server) {
+      if (table === 'tasks') keepSeriesOfSuccessors(database, row.id);
       removed += Number(del.run(row.id).changes);
     } else if (createdHere(database, row.external_uid, kind, row.id)) {
       restored += todoBackToLocal(database, table, row, accountId);

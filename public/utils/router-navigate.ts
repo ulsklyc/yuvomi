@@ -78,6 +78,8 @@ type NavigateDeps = {
   historyStepPending: () => boolean;
   consumeOverlayMarker: () => boolean;
   leaveModalRoute: () => unknown;
+  rememberTapLink: (location: NavigateLocation) => void;
+  takeTapLink: () => string | null;
   auth: { me: () => Promise<unknown> };
   syncPreferencesOnce: () => unknown;
   startSessionPolling: () => unknown;
@@ -141,6 +143,8 @@ export const NAVIGATE_DEPS = Object.freeze([
   'location', 'history', 'window', 'document',
   // Verlassen-Schutz und Overlay-History
   'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'historyStepPending', 'consumeOverlayMarker', 'leaveModalRoute',
+  // Rueckweg eines Tipp-Links durch die Anmeldung (#1712)
+  'rememberTapLink', 'takeTapLink',
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
@@ -311,7 +315,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
     armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession, claimDocument, documentLeft,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
     syncWallMode, applyModuleAccentForRoute, updateThemeColorForRoute, updateBranding,
-    focusMainContentAfterNavigation, showToast, t,
+    focusMainContentAfterNavigation, showToast, t, rememberTapLink, takeTapLink,
   } = deps;
 
   /**
@@ -476,6 +480,8 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
           initReminders();
           initPush();
         }
+        // Nach der Anmeldung zurueck auf den Tipp-Link, der zu ihr fuehrte (#1712).
+        if (path === '/') path = takeTapLink() ?? path;
       } else {
         pushState = userOrPushState;
       }
@@ -537,10 +543,10 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
       // der App schreibt weiter unten das berichtigte Ziel.
       const continueOn = (target: string): void => {
         path = target;
-        basePath = target;
-        state.currentPath = target;
-        scrollTarget = scrollPositionFor(target, { restore: !pushState });
-        route = allRoutes().find((r) => r.path === target) ?? route;
+        basePath = target.split('?')[0];
+        state.currentPath = basePath;
+        scrollTarget = scrollPositionFor(basePath, { restore: !pushState });
+        route = allRoutes().find((r) => r.path === basePath) ?? route;
         detourAddress = target;
         commitDetourAddress(pushState);
       };
@@ -623,12 +629,16 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
             showSessionUnreachable(err, () => navigate(retryPath, retryPush));
             return;
           }
+          rememberTapLink(location);
           // Doch niemand angemeldet: die Anmeldung tritt wieder an die Stelle des
           // Eintrags, den die Anfrage oben uebernommen hat.
           if (fromSignIn && !pushState) replaceNextEntry = true;
           navigate(state._setupRequired ? '/setup' : signInPathFrom(path));
           return;
         }
+        // Single Sign-On kommt mit einem vollen Laden auf '/' zurueck (#1712).
+        const tapReturn = basePath === '/' ? takeTapLink() : null;
+        if (tapReturn) continueOn(tapReturn);
       }
 
       route = allRoutes().find((r) => r.path === basePath) ?? route;
@@ -908,6 +918,7 @@ export function createNavigate(state: NavigateState, deps: NavigateDeps): (path:
   function toSignIn(): void {
     const standing = allRoutes().find((r) => r.path === state.currentPath);
     if (standing && !standing.requiresAuth && !document.querySelector('.nav-bottom')) return;
+    rememberTapLink(location);
     navigate(signInPathFrom(`${location.pathname ?? ''}${location.search}`));
   }
 

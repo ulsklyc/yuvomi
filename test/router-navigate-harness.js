@@ -19,6 +19,7 @@
 import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.ts';
 import { createNavigate, unlessAborted } from '../public/utils/router-navigate.ts';
 import { createAccountDocument } from '../public/utils/account-document.ts';
+import { rememberTapLink, takeTapLink } from '../public/utils/tap-link.ts';
 
 /** Routen wie in der Tabelle des Routers: Pfad, Anmeldepflicht, Modul. */
 export const HARNESS_ROUTES = Object.freeze([
@@ -125,6 +126,9 @@ export function createNavigateHarness({
     historyStepPending: () => false,
     consumeOverlayMarker: () => false,
     leaveModalRoute: () => {},
+    // ── Rueckweg eines Tipp-Links: der echte, Speicher aus globalThis ──
+    rememberTapLink: (/** @type {{ pathname?: string, search?: string }} */ loc) => rememberTapLink(loc),
+    takeTapLink: () => takeTapLink(),
     // ── Sitzung ──
     auth: {
       me: async () => {

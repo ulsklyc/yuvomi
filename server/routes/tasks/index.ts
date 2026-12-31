@@ -17,6 +17,7 @@ import { registerTaskReadRoutes, registerTaskCreateRoute, registerTaskUpdateRout
 import { registerDocumentRoutes } from './documents.ts';
 import { registerCommentRoutes } from './comments.ts';
 import { registerTemplateRoutes } from './templates.ts';
+import { registerTapLinkRoutes } from './tap.ts';
 
 const router = express.Router();
 
@@ -32,6 +33,7 @@ registerCategoryEditRoutes(router);
 // Static /templates paths, so ahead of GET /:id.
 registerTemplateRoutes(router);
 registerTaskReadRoutes(router);
+registerTapLinkRoutes(router);
 registerTaskCreateRoute(router);
 registerTaskUpdateRoute(router);
 registerStatusRoute(router);

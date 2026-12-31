@@ -59,7 +59,9 @@ describe('pruneRemoved (#508)', () => {
         title               TEXT NOT NULL,
         external_uid        TEXT,
         external_source     TEXT,
-        external_account_id INTEGER
+        external_account_id INTEGER,
+        recurrence_origin_id INTEGER,
+        recurrence_series_id INTEGER
       );
       CREATE TABLE shopping_items (
         -- Zeilen dieser Tests gelten als von einem Abruf gesehen (#1839).
