@@ -68,6 +68,7 @@ export const state: TaskPageState = {
   // Achse wirken sie ODER, zwischen den Achsen UND. Tags bleiben UND-verknüpft.
   filters:         defaultFilters(),
   groupMode:       'category',   // 'category' | 'due'
+  routineSort:     'due',        // 'due' | 'last_done'
   viewMode:        'list',       // 'list' | 'kanban' | 'history' | 'routines' (resolved at render time)
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
@@ -136,6 +137,8 @@ export const SHOW_FUTURE_KEY = 'yuvomi:taskShowFuture';
 export const ASSIGNED_TO_ME_KEY = 'yuvomi:taskAssignedToMe';
 export const GROUP_MODE_KEY = 'yuvomi-tasks-group';
 export const GROUP_MODES = ['category', 'due'];
+export const ROUTINE_SORT_KEY = 'yuvomi-tasks-routine-sort';
+export const ROUTINE_SORTS = ['due', 'last_done'];
 
 /** The module state that more than one part reads or writes (the lets of tasks.js). */
 export const taskState: TaskModuleState = {

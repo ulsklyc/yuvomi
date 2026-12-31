@@ -736,6 +736,10 @@
     border-radius: var(--radius-md);
   }
 
+  .task-card__main:has(.task-card__routine) > .row-action--more {
+    grid-row: 1 / -1;
+  }
+
   .swipe-row:not(:only-child) .task-card__main:has(> .row-action--more):has(> .list-row__drag) {
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   }

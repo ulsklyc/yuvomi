@@ -179,8 +179,10 @@ function isFollowupSubtasksTouched(followup: any) {
     }
 
     const subAnchorDate = originDueDate || origin.due_date;
-    const expectedStart = shiftedStartDate(origin.start_date, subAnchorDate, followup.due_date) ?? origin.start_date;
-    const expectedDue = origin.due_date
+    const expectedStart = followup.due_date
+      ? (shiftedStartDate(origin.start_date, subAnchorDate, followup.due_date) ?? origin.start_date)
+      : null;
+    const expectedDue = followup.due_date && origin.due_date
       ? (shiftedStartDate(origin.due_date, subAnchorDate, followup.due_date) ?? followup.due_date)
       : null;
 
@@ -214,8 +216,12 @@ const sameSet = (a: any[], b: any[]) => JSON.stringify([...a].sort()) === JSON.s
 /**
  * The days the follow-up was created with; the day of completion is the day it was created.
  * A routine whose turn has passed since has moved on by itself (#1713), which is nobody's edit.
+ * An interval-less routine clears any one-off due date, start date and time (#4156).
  */
 function hasOwnDates(followup: any, source: any) {
+  if (source.is_routine && (!source.is_recurring || !source.recurrence_rule)) {
+    return followup.due_date !== null || followup.start_date !== null || followup.due_time !== null;
+  }
   const first = nextDueAfterCompletion({
     anchorDate: source.due_date,
     rule: source.recurrence_rule,
@@ -231,7 +237,11 @@ function hasOwnDates(followup: any, source: any) {
  * here: a rotation hands an untouched one to somebody else as well.
  */
 function isFollowupEdited(followup: any, source: any) {
-  const differs = (field: string) => (followup[field] || null) !== (source[field] || null);
+  const manualRoutine = Boolean(source.is_routine && (!source.is_recurring || !source.recurrence_rule));
+  const differs = (field: string) => {
+    if (manualRoutine && field === 'due_time') return false;
+    return (followup[field] || null) !== (source[field] || null);
+  };
   if (HOUSEHOLD_FIELDS.some(differs) || !sameSet(assignedTo(followup.id), source.people)) return true;
   if (['task_comments', 'task_documents'].some((table) =>
     db.get().prepare(`SELECT 1 FROM ${table} WHERE task_id = ? LIMIT 1`).get(followup.id))) return true;
@@ -404,21 +414,26 @@ function carryTaskReminders(fromId: number | bigint, toId: number | bigint, from
  * auch dann zusammen, wenn später jemand von außerhalb einer Transaktion ruft.
  */
 export function spawnRecurrenceFollowup(task: any) {
-  if (!task?.is_recurring || !task.recurrence_rule || task.parent_task_id) return false;
+  const repeats = Boolean(task?.is_recurring && task.recurrence_rule);
+  const manualRoutine = Boolean(task?.is_routine && !repeats);
+  if ((!repeats && !manualRoutine) || task.parent_task_id) return false;
   // Höchstens eine Folgeinstanz je Erledigung - sonst legt doppeltes Abhaken nach.
   if (recurrenceFollowupOf(task.id)) return false;
 
   // Zwei Verankerungen, die Aufgabe entscheidet (#658): ab Fälligkeit
   // (Vorgabe, holt übersprungene Vorkommen auf, damit die nächste Instanz
   // nicht selbst überfällig entsteht) oder ab dem Tag des Abhakens.
+  // An interval-less routine (#4156) keeps no next due date.
   const completedOn = todayInHouseholdZone();
-  const nextDate = nextDueAfterCompletion({
-    anchorDate: task.due_date,
-    rule: task.recurrence_rule,
-    completedOn,
-    fromCompletion: countsFromCompletion(task),
-  });
-  if (!nextDate) return false;
+  const nextDate = repeats
+    ? nextDueAfterCompletion({
+      anchorDate: task.due_date,
+      rule: task.recurrence_rule,
+      completedOn,
+      fromCompletion: countsFromCompletion(task),
+    })
+    : null;
+  if (repeats && !nextDate) return false;
 
   const existingAssignments = db.get()
     .prepare('SELECT user_id FROM task_assignments WHERE task_id = ?')
@@ -452,12 +467,12 @@ export function spawnRecurrenceFollowup(task: any) {
         start_date, due_date, due_time, assigned_to, created_by, is_recurring, recurrence_rule,
         points, visibility, recurrence_from_completion, countdown, locked, recurrence_origin_id,
         target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order, is_routine)
-      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       task.title, task.description, task.category, task.priority,
-      shiftedStartDate(task.start_date, task.due_date, nextDate),
-      nextDate, task.due_time, rotation ? rotation.userId : task.assigned_to, task.created_by,
-      task.recurrence_rule, task.points, task.visibility,
+      repeats ? shiftedStartDate(task.start_date, task.due_date, nextDate) : null,
+      nextDate, repeats ? task.due_time : null, rotation ? rotation.userId : task.assigned_to, task.created_by,
+      repeats ? 1 : 0, repeats ? task.recurrence_rule : null, task.points, task.visibility,
       // Ohne das Mitnehmen fiele die Serie ab der zweiten Instanz auf die
       // Fälligkeitsrechnung zurück - lautlos, weil die Folgeinstanz sonst
       // vollständig aussieht (wie bei den Tags oben).
@@ -503,7 +518,7 @@ export function spawnRecurrenceFollowup(task: any) {
         .run(rotation.userId, rotation.position, newTask.lastInsertRowid);
     }
     setTags(db.get(), newTask.lastInsertRowid, existingTags);
-    if (task.due_date) carryTaskReminders(task.id, newTask.lastInsertRowid, task.due_date, nextDate);
+    if (repeats && task.due_date && nextDate) carryTaskReminders(task.id, newTask.lastInsertRowid, task.due_date, nextDate);
     // Eine fremde Serie (#2506): die Folgeinstanz uebernimmt den Master, die
     // erledigte Zeile geht als eigene Kopie hinauf.
     handedOver = handOverForeignSeries(task, Number(newTask.lastInsertRowid));
@@ -532,8 +547,8 @@ export function spawnRecurrenceFollowup(task: any) {
         VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)
       `).run(
         sub.title, sub.description, sub.category, sub.priority,
-        shiftedStartDate(sub.start_date, subAnchorDate, nextDate) ?? sub.start_date,
-        sub.due_date ? (shiftedStartDate(sub.due_date, subAnchorDate, nextDate) ?? nextDate) : null,
+        repeats ? (shiftedStartDate(sub.start_date, subAnchorDate, nextDate) ?? sub.start_date) : null,
+        repeats && sub.due_date ? (shiftedStartDate(sub.due_date, subAnchorDate, nextDate) ?? nextDate) : null,
         sub.due_time, sub.assigned_to, sub.created_by, newTask.lastInsertRowid,
         // Eine Unteraufgabe kann eine eigene Sperre tragen (POST nimmt `locked`
         // auch dort an) - die geerbte der Elternaufgabe kommt ueber

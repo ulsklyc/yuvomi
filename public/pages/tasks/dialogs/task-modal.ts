@@ -86,8 +86,9 @@ function taskDocumentVisibility(panel: HTMLElement) {
 }
 
 /**
- * The routine switch (#1713) belongs to a repetition: it shows only with one,
- * and while it is on, "count from completion" is the server's call.
+ * The routine switch (#1713, #4156) works with or without a repetition; while
+ * both are on, "count from completion" is the server's call and reminder leads
+ * follow the interval.
  */
 function wireRoutineSwitch(panel: HTMLElement) {
   const row = panel.querySelector<HTMLElement>('#task-routine-row');
@@ -95,10 +96,9 @@ function wireRoutineSwitch(panel: HTMLElement) {
   const freq = panel.querySelector<HTMLSelectElement>('#task-rrule-freq');
   if (!row || !toggle || !freq) return;
   const sync = () => {
-    row.hidden = !freq.value;
     const anchor = panel.querySelector<HTMLElement>('#task-rrule-fields .rrule-anchor');
-    if (anchor) anchor.hidden = !row.hidden && toggle.checked;
-    limitReminderLeads(panel, !row.hidden && toggle.checked ? getRRuleValues(document as any, 'task').recurrence_rule : null);
+    if (anchor) anchor.hidden = toggle.checked && Boolean(freq.value);
+    limitReminderLeads(panel, toggle.checked && freq.value ? getRRuleValues(document as any, 'task').recurrence_rule : null);
   };
   freq.addEventListener('change', sync);
   // Interval and weekdays decide which leads can still ring.

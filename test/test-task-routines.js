@@ -114,10 +114,10 @@ test('a rule that comes round at least weekly moves on, a longer one does not', 
   assert.equal(routinePeriodDays('FREQ=MONTHLY;INTERVAL=6'), 180);
 });
 
-test('a routine needs an interval, is no subtask, and the choice can be undone', async () => {
+test('a routine needs no interval, is no subtask, and the choice can be undone', async () => {
   const bare = await call('POST', '/tasks', { title: 'No interval', is_routine: 1 });
-  assert.equal(bare.status, 400);
-  assert.equal(bare.body.reason, 'tasks_routine_needs_interval');
+  assert.equal(bare.status, 201, JSON.stringify(bare.body));
+  assert.deepEqual([bare.data.is_routine, bare.data.is_recurring, bare.data.recurrence_rule, bare.data.due_date], [1, 0, null, null]);
 
   const parent = await call('POST', '/tasks', { title: 'Parent' });
   const sub = await call('POST', '/tasks', {
@@ -138,7 +138,12 @@ test('a routine needs an interval, is no subtask, and the choice can be undone',
   await call('PUT', `/tasks/${plain.data.id}`, { is_routine: 1 });
   const noRepeat = await call('PUT', `/tasks/${plain.data.id}`, { is_recurring: 0, recurrence_rule: null });
   assert.equal(noRepeat.status, 200);
-  assert.equal(noRepeat.data.is_routine, 0, 'taking the repetition away ends the routine');
+  assert.equal(noRepeat.data.is_routine, 1, 'taking the repetition away turns it into an interval-less routine');
+  const titleEdit = await call('PUT', `/tasks/${noRepeat.data.id}`, { title: 'Still a routine' });
+  assert.equal(titleEdit.status, 200);
+  assert.equal(titleEdit.data.is_routine, 1, 'editing without naming is_routine keeps an interval-less routine');
+  const turnOff = await call('PUT', `/tasks/${noRepeat.data.id}`, { is_routine: 0 });
+  assert.equal(turnOff.data.is_routine, 0);
 });
 
 test('a task kept in a CalDAV list cannot become a routine, and a routine takes no target', async () => {
@@ -676,4 +681,130 @@ test('the gate reads through the routine index, in the order of the ids', () => 
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${behind}`).all(day(), null, null).map((/** @type {any} */ step) => step.detail);
   assert.match(plan[0], /USING INDEX idx_tasks_routine_due \(due_date<\?\)/);
   assert.match(String(behind), /ORDER BY/);
+});
+
+describe('interval-less routines (#4156)', () => {
+  test('converting an ordinary task without repetition keeps or omits its one-off due date', async () => {
+    const noDate = await call('POST', '/tasks', { title: 'Clean oven' });
+    const made1 = await call('PUT', `/tasks/${noDate.data.id}`, { is_routine: 1 });
+    assert.equal(made1.status, 200);
+    assert.deepEqual([made1.data.is_routine, made1.data.is_recurring, made1.data.due_date], [1, 0, null]);
+
+    const withDate = await call('POST', '/tasks', { title: 'Descale kettle', due_date: day(-3), start_date: day(-4), due_time: '09:30' });
+    const made2 = await call('PUT', `/tasks/${withDate.data.id}`, { is_routine: 1 });
+    assert.equal(made2.status, 200);
+    assert.deepEqual([made2.data.is_routine, made2.data.is_recurring, made2.data.due_date, made2.data.due_time], [1, 0, day(-3), '09:30']);
+    assert.equal(moveRoutinesOn(db, day()), 0, 'a one-off due date in the past never moves on');
+  });
+
+  test('ticking off records completion, clears any one-off due date, keeps the routine active, and undoes cleanly', async () => {
+    const made = await call('POST', '/tasks', {
+      title: 'Descale coffee machine',
+      is_routine: 1,
+      due_date: day(2),
+      start_date: day(1),
+      due_time: '14:00',
+      assigned_to: [ALICE, BEN],
+      points: 3,
+      locked: 1,
+    });
+    assert.equal(made.status, 201);
+    const id = made.data.id;
+    const sub = await call('POST', '/tasks', { title: 'Run rinse cycle', parent_task_id: id, due_date: day(2), start_date: day(1) });
+    db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(sub.data.id);
+    db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)").run(id, `${day(2)}T13:00:00`, ALICE);
+
+    const done1 = await call('PATCH', `/tasks/${id}/status`, { status: 'done', done_by_user_id: BEN });
+    assert.equal(done1.status, 200);
+    assert.equal(done1.data.next_due_date, null, 'no next due date generated');
+
+    const follow1 = db.prepare('SELECT * FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(id);
+    assert.ok(follow1, 'active routine follow-up created');
+    assert.deepEqual(
+      [follow1.is_routine, follow1.is_recurring, follow1.recurrence_rule, follow1.due_date, follow1.start_date, follow1.due_time, follow1.locked, follow1.points],
+      [1, 0, null, null, null, null, 1, 3],
+    );
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM reminders WHERE entity_type = 'task' AND entity_id = ?").get(follow1.id).n, 0, 'one-off reminder is not carried');
+    const sub1 = db.prepare('SELECT status, due_date, start_date FROM tasks WHERE parent_task_id = ?').get(follow1.id);
+    assert.deepEqual([sub1.status, sub1.due_date, sub1.start_date], ['open', null, null]);
+
+    const seen1 = await call('GET', `/tasks/${follow1.id}`);
+    assert.equal(seen1.data.last_completion.person_name, 'Ben');
+    const listed1 = (await call('GET', '/tasks')).data.find((/** @type {any} */ task) => task.id === follow1.id);
+    assert.equal(listed1.last_completion.person_name, 'Ben');
+
+    // Undo restores the original row with its one-off due date and time.
+    const undo = await call('PATCH', `/tasks/${id}/status`, { status: 'open' });
+    assert.equal(undo.status, 200);
+    assert.equal(row(follow1.id), undefined, 'untouched follow-up discarded');
+    assert.equal(row(id).due_date, day(2));
+    assert.equal(row(id).due_time, '14:00');
+
+    // Tick off twice in a row -> both completions recorded, second becomes last_completion.
+    await call('PATCH', `/tasks/${id}/status`, { status: 'done', done_by_user_id: BEN });
+    const next1 = db.prepare('SELECT * FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(id);
+    assert.equal(next1.due_date, null);
+    const done2 = await call('PATCH', `/tasks/${next1.id}/status`, { status: 'done', done_by_user_id: ALICE });
+    assert.equal(done2.data.next_due_date, null);
+    const next2 = db.prepare('SELECT * FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(next1.id);
+    assert.ok(next2);
+    const seen2 = await call('GET', `/tasks/${next2.id}`);
+    assert.equal(seen2.data.last_completion.person_name, 'Alice');
+    const history = (await call('GET', `/tasks/${next2.id}/completions`)).data;
+    assert.equal(history.length, 2, 'both completions appear in series history');
+
+    // A non-owner cannot turn off a locked interval-less routine.
+    const toggled = await call('PUT', `/tasks/${next2.id}`, { is_routine: 0 }, BEN);
+    assert.equal(toggled.status, 403);
+  });
+
+  test('private interval-less routine stays private and hides private completion', async () => {
+    const made = await call('POST', '/tasks', { title: 'Personal deep clean', is_routine: 1, visibility: 'private' });
+    await call('PATCH', `/tasks/${made.data.id}/status`, { status: 'done' });
+    const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(made.data.id);
+    assert.equal((await call('GET', `/tasks/${next.id}`, undefined, BEN)).status, 404);
+    assert.equal((await call('PUT', `/tasks/${next.id}`, { visibility: 'all' })).status, 200);
+    assert.equal((await call('GET', `/tasks/${next.id}`, undefined, BEN)).data.last_completion, null);
+    assert.equal((await call('GET', `/tasks/${next.id}`)).data.last_completion.person_name, 'Alice');
+  });
+
+  test('undo keeps an interval-less follow-up if someone added a new due date to it', async () => {
+    const made = await call('POST', '/tasks', { title: 'Wash windows', is_routine: 1 });
+    await call('PATCH', `/tasks/${made.data.id}/status`, { status: 'done' });
+    const next = db.prepare('SELECT id FROM tasks WHERE recurrence_origin_id = ? AND parent_task_id IS NULL').get(made.data.id);
+    await call('PUT', `/tasks/${next.id}`, { due_date: day(5) });
+    await call('PATCH', `/tasks/${made.data.id}/status`, { status: 'open' });
+    assert.ok(row(next.id), 'edited follow-up is preserved');
+  });
+
+  test('routines view places interval-less routines in As needed unless they have a due date, and sorts by last done', async () => {
+    const { state } = await import('../public/pages/tasks/state.ts');
+    const { routineGroups } = await import('../public/pages/tasks/views/routines.ts');
+    /** @type {any[]} */
+    const sample = [
+      { id: 1, title: 'Daily due', status: 'open', is_routine: 1, due_date: day(), recurrence_rule: 'FREQ=DAILY', last_completion: { completed_at: '2026-12-20T10:00:00Z', person_name: 'Alice' } },
+      { id: 2, title: 'Future due', status: 'open', is_routine: 1, due_date: day(3), recurrence_rule: 'FREQ=WEEKLY', last_completion: { completed_at: '2026-12-25T10:00:00Z', person_name: 'Ben' } },
+      { id: 3, title: 'One-off waiting', status: 'open', is_routine: 1, due_date: day(-1), recurrence_rule: null, last_completion: { completed_at: '2026-11-01T10:00:00Z', person_name: 'Alice' } },
+      { id: 4, title: 'One-off later', status: 'open', is_routine: 1, due_date: day(2), recurrence_rule: null, last_completion: null },
+      { id: 5, title: 'Manual older', status: 'open', is_routine: 1, due_date: null, recurrence_rule: null, last_completion: { completed_at: '2026-10-01T10:00:00Z', person_name: 'Ben' } },
+      { id: 6, title: 'Manual never', status: 'open', is_routine: 1, due_date: null, recurrence_rule: null, last_completion: null },
+    ];
+    state.routineSort = 'due';
+    const byDue = routineGroups(sample);
+    assert.deepEqual(
+      byDue.map((g) => [g.id, g.tasks.map((t) => t.id)]),
+      [
+        ['routines-now', [3, 1]],
+        ['routines-later', [4, 2]],
+        ['routines-manual', [6, 5]],
+      ],
+    );
+    state.routineSort = 'last_done';
+    const byLastDone = routineGroups(sample);
+    assert.deepEqual(
+      byLastDone.map((g) => [g.id, g.tasks.map((t) => t.id)]),
+      [['routines-last-done', [6, 4, 5, 3, 1, 2]]],
+    );
+    state.routineSort = 'due';
+  });
 });
