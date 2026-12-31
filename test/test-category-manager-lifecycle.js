@@ -4,8 +4,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSourceFiles } from './page-files.js';
-import { markupOf } from './lit-markup.js';
+import { pageSource, pageSourceFiles } from './page-files.js';
+import { litDocument, markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -29,6 +29,7 @@ await import('../public/components/category-manager/index.ts');
 const { deleteCategory, renameCategory } = await import('../public/components/category-manager/mutations.ts');
 const { groupSection, rowActionsHtml, rowMark, unifiedAddForm } = await import('../public/components/category-manager/markup.ts');
 const { persistOrder, persistSubOrder, warnDragUnavailable } = await import('../public/components/category-manager/reorder.ts');
+const { chooseAddIcon, chooseIcon } = await import('../public/components/category-manager/icons.ts');
 
 function managerWithCategory(options = {}) {
   const manager = new CategoryManager();
@@ -846,4 +847,262 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
     }
   }
   assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry/dialogs/locations.ts: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
+});
+
+// ── Icons of one's own categories (#1991) ───────────────────────────────────
+
+/**
+ * A manager with icon picking on, and a picker that answers with `choice`.
+ * @param {string | null} [choice]
+ * @param {Record<string, unknown>} [options]
+ * @returns {any}
+ */
+function iconManager(choice, options = {}) {
+  const manager = /** @type {any} */ (managerWithCategory({ basePath: '/pantry/locations', iconFallback: 'package', ...options }));
+  manager._cats = [{ id: 7, name: 'Old', icon: 'leaf' }];
+  manager.asked = [];
+  manager._pickIcon = async (/** @type {string} */ current) => { manager.asked.push(current); return choice; };
+  manager.changes = 0;
+  manager.addEventListener('category-manager-changed', () => { manager.changes++; });
+  return manager;
+}
+
+/**
+ * @param {(path: string, body: any) => unknown} put
+ * @param {(calls: any[]) => Promise<void>} run
+ */
+async function withPut(put, run) {
+  const previous = api.put;
+  /** @type {any[]} */
+  const calls = [];
+  api.put = async (/** @type {string} */ path, /** @type {any} */ body) => { calls.push({ path, body }); return put(path, body); };
+  try { await run(calls); } finally { api.put = previous; }
+}
+
+const saved = (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: { id: 7, name: 'Old', ...body } });
+
+test('choosing a row icon sends the icon alone and tells the page', async () => {
+  await withPut(saved, async (calls) => {
+    const manager = iconManager('bike');
+    await chooseIcon(manager, '7');
+    assert.deepEqual(manager.asked, ['leaf']);
+    assert.deepEqual(calls, [{ path: '/pantry/locations/7', body: { icon: 'bike' } }]);
+    assert.equal(manager._cats[0].icon, 'bike');
+    assert.equal(manager.changes, 1);
+  });
+});
+
+test('closing the picker or choosing the same icon sends nothing', async () => {
+  await withPut(saved, async (calls) => {
+    await chooseIcon(iconManager(undefined), '7');
+    await chooseIcon(iconManager('leaf'), '7');
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('"no icon" stores the module default', async () => {
+  await withPut(saved, async (calls) => {
+    await chooseIcon(iconManager(null), '7');
+    assert.deepEqual(calls[0].body, { icon: 'package' });
+  });
+});
+
+test('a failed icon save keeps the old icon and can be tried again', async () => {
+  let fail = true;
+  await withPut((path, body) => {
+    if (fail) throw Object.assign(new Error('offline'), { status: 0 });
+    return saved(path, body);
+  }, async (calls) => {
+    const manager = iconManager('bike');
+    await chooseIcon(manager, '7');
+    assert.equal(manager._cats[0].icon, 'leaf');
+    assert.equal(manager.changes, 0);
+    fail = false;
+    await chooseIcon(manager, '7');
+    assert.equal(calls.length, 2);
+    assert.equal(manager._cats[0].icon, 'bike');
+  });
+});
+
+test('a second tap during a slow save asks nothing and sends nothing', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  await withPut((path, body) => new Promise((resolve) => { release = () => resolve(saved(path, body)); }), async (calls) => {
+    const manager = iconManager('bike');
+    const first = chooseIcon(manager, '7');
+    await new Promise((resolve) => setImmediate(() => resolve(undefined)));
+    await chooseIcon(manager, '7');
+    release();
+    await first;
+    assert.equal(manager.asked.length, 1);
+    assert.equal(calls.length, 1);
+  });
+});
+
+/** A drawn icon button: its slot, its attributes, and how often it got the focus. */
+function drawnButton() {
+  const slot = litDocument.createElement('span');
+  /** @type {Map<string, string>} */
+  const attributes = new Map();
+  const button = {
+    slot, attributes, focused: 0,
+    focus() { button.focused++; },
+    closest: () => null,
+    setAttribute: (/** @type {string} */ name, /** @type {string} */ value) => { attributes.set(name, value); },
+    removeAttribute: (/** @type {string} */ name) => { attributes.delete(name); },
+    querySelector: () => slot,
+    glyph: () => /data-lucide="([^"]+)"/.exec(slot.innerHTML)?.[1],
+  };
+  return button;
+}
+
+test('the row button gets the focus back, says busy while the save runs, and draws the new icon', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  await withPut((path, body) => new Promise((resolve) => { release = () => resolve(saved(path, body)); }), async () => {
+    const button = drawnButton();
+    const row = {
+      querySelector: (/** @type {string} */ s) => (s === '[data-action="icon"]' ? button : null),
+      querySelectorAll: (/** @type {string} */ s) => (s === '[data-icon-slot]' ? [button.slot] : [button]),
+    };
+    const manager = iconManager('bike');
+    manager.querySelector = (/** @type {string} */ s) => (s === '.cat-row[data-key="7"]' ? row : null);
+    const choosing = chooseIcon(manager, '7');
+    await new Promise((resolve) => setImmediate(() => resolve(undefined)));
+    assert.equal(button.focused, 1);
+    assert.deepEqual([...button.attributes], [['aria-busy', 'true'], ['aria-disabled', 'true']]);
+    assert.equal(button.glyph(), undefined, 'nothing new before the server said yes');
+    release();
+    await choosing;
+    assert.deepEqual([...button.attributes], []);
+    assert.equal(button.glyph(), 'bike');
+
+    manager._pickIcon = async () => undefined;
+    await chooseIcon(manager, '7');
+    assert.equal(button.focused, 2, 'also after closing the picker without a choice');
+  });
+});
+
+test('the icon button of the add form gets the focus back and draws the choice', async () => {
+  const button = drawnButton();
+  const manager = iconManager('bike');
+  manager.querySelector = (/** @type {string} */ s) => (s === '.cat-add-form[data-group=""] [data-action="add-icon"]' ? button : null);
+  await chooseAddIcon(manager, '');
+  assert.deepEqual([button.focused, button.glyph()], [1, 'bike']);
+});
+
+test('a manager closed while the picker was open saves nothing', async () => {
+  await withPut(saved, async (calls) => {
+    const manager = iconManager('bike');
+    Object.defineProperty(manager, 'isConnected', { value: false });
+    await chooseIcon(manager, '7');
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('a rename by somebody else while the picker was open survives and is drawn', async () => {
+  await withPut((_path, body) => ({ data: { id: 7, name: 'Renamed elsewhere', ...body } }), async () => {
+    const manager = iconManager('bike');
+    /** @type {string[]} */
+    const drawn = [];
+    manager._renderGroup = (/** @type {string} */ key) => drawn.push(key);
+    await chooseIcon(manager, '7');
+    assert.equal(manager._cats[0].name, 'Renamed elsewhere');
+    assert.equal(drawn.length, 1);
+  });
+});
+
+test('the add form sends the chosen icon once, and none without a choice', async () => {
+  const previous = api.post;
+  /** @type {any[]} */
+  const bodies = [];
+  api.post = async (/** @type {string} */ _path, /** @type {any} */ body) => { bodies.push(body); return { data: { id: 8 + bodies.length, ...body } }; };
+  try {
+    const manager = iconManager('bike');
+    const input = { value: 'Garage' };
+    const form = { dataset: { group: '' }, querySelector: (/** @type {string} */ selector) => (selector === 'input' ? input : null) };
+    const submit = () => manager._onSubmit({ preventDefault() {}, target: { closest: (/** @type {string} */ s) => (s === '.cat-add-form' ? form : null) } });
+    await chooseAddIcon(manager, '');
+    assert.match(markupOf(groupSection(manager, manager._groups[0])), /data-lucide="bike"/);
+    await submit();
+    await submit();
+    assert.deepEqual(bodies, [{ name: 'Garage', icon: 'bike' }, { name: 'Garage' }]);
+  } finally {
+    api.post = previous;
+  }
+});
+
+test('the row icon is a named button; an unknown stored name draws the default', () => {
+  const previous = globalThis.window.lucide;
+  globalThis.window.lucide = { icons: { Leaf: [], Package: [] } };
+  try {
+    const manager = iconManager();
+    const markup = markupOf(rowMark(manager, { id: 7, name: 'Old', icon: 'leaf' }));
+    assert.match(markup, /<button[^>]*data-action="icon"/);
+    assert.match(markup, /aria-label="category\.iconNamed[^"]*Old/);
+    assert.match(markup, /data-lucide="leaf"/);
+    for (const icon of ['no-such-icon', '"><img onerror=1>', null]) {
+      const unknown = markupOf(rowMark(manager, { id: 7, name: 'Old', icon }));
+      assert.match(unknown, /data-lucide="package"/);
+      assert.doesNotMatch(unknown, /no-such|onerror/);
+    }
+  } finally {
+    globalThis.window.lucide = previous;
+  }
+});
+
+test('a manager with a palette keeps the mark for colour and offers the icon in its strip', () => {
+  const manager = iconManager(undefined, { iconFallback: 'tag', colors: ['var(--color-success)'] });
+  const markup = markupOf(groupSection(manager, manager._groups[0]));
+  assert.match(markup, /data-action="color"[^>]*aria-label="category\.iconAndColorNamed/);
+  assert.match(markup, /cat-row__colors[\s\S]*data-action="icon"/);
+});
+
+test('a manager without iconFallback draws no icon button', () => {
+  const manager = managerWithCategory();
+  const markup = markupOf(groupSection(manager, manager._groups[0]));
+  assert.doesNotMatch(markup, /data-action="(add-)?icon"/);
+});
+
+test('exactly the four managers with an icon column turn the choice on', () => {
+  const calls = (/** @type {string} */ page) => pageSource(page).match(/iconFallback: '[a-z-]+'/g) ?? [];
+  assert.deepEqual(calls('shopping'), ["iconFallback: 'tag'"]);
+  assert.deepEqual(calls('contacts'), ["iconFallback: 'tag'"]);
+  assert.deepEqual(calls('inventory'), ["iconFallback: 'package'"]);
+  assert.deepEqual(calls('pantry'), ["iconFallback: 'package'"]);
+  for (const page of ['budget', 'notes', 'tasks']) assert.deepEqual(calls(page), [], page);
+});
+
+test('read-only views draw the chosen icon and survive an unknown one', async () => {
+  const { categoryIcon } = await import('../public/pages/contacts/common.ts');
+  const { state: contacts } = await import('../public/pages/contacts/state.ts');
+  const { placeChips } = await import('../public/pages/pantry/views/filters.ts');
+  const { itemReadMarkup } = await import('../public/pages/pantry/dialogs/item.ts');
+  const { state: pantry } = await import('../public/pages/pantry/state.ts');
+  const { filterChipHtml } = await import('../public/utils/filter-sheet.ts');
+  const previous = globalThis.window.lucide;
+  globalThis.window.lucide = { icons: { Bike: [], Tag: [], MapPin: [] } };
+  try {
+    contacts.categories = [{ key: 'a', name: 'A', icon: 'bike' }, { key: 'b', name: 'B', icon: 'gone-icon' }];
+    assert.match(markupOf(categoryIcon('a')), /data-lucide="bike"/);
+    assert.match(markupOf(categoryIcon('b')), /data-lucide="tag"/);
+
+    pantry.locations = [{ id: 1, name: 'Shed', icon: 'bike' }, { id: 2, name: 'Attic', icon: 'gone-icon' }];
+    assert.deepEqual(placeChips(/** @type {any} */ ([{ location_id: 1 }, { location_id: 2 }])).map((chip) => chip.icon), ['bike', 'map-pin']);
+
+    const read = markupOf(itemReadMarkup(/** @type {any} */ ({ id: 1, name: 'x', quantity: 1, unit: 'pcs', location_id: 1, location_name: 'Shed', location_icon: 'bike' })));
+    assert.match(read, /data-lucide="bike"/);
+    assert.doesNotMatch(read, /data-lucide="map-pin"/);
+
+    const { renderItemDetail } = await import('../public/pages/inventory/views/detail-rows.ts');
+    const categoryRowIcon = (/** @type {string} */ icon) => /** @type {any[]} */ (renderItemDetail(/** @type {any} */ ({ id: 1, name: 'x', category: 'other', category_name: 'Other', condition: 'good', status: 'owned', category_icon: icon }), null, null, false))
+      .find((row) => row.label === 'inventory.categoryLabel').icon;
+    assert.equal(categoryRowIcon('bike'), 'bike');
+    assert.equal(categoryRowIcon('gone-icon'), 'package');
+
+    assert.match(filterChipHtml({ filter: 'c', value: 'a', label: 'A', active: false, icon: 'bike' }), /data-lucide="bike"/);
+    assert.doesNotMatch(filterChipHtml({ filter: 'c', value: '', label: 'All', active: false }), /data-lucide/);
+  } finally {
+    globalThis.window.lucide = previous;
+  }
 });

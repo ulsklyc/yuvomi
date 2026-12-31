@@ -691,3 +691,29 @@ test('recipes.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die
     assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .recipes-page nicht mehr');
   }
 });
+
+test('der Neu-Knopf heisst angedockt, was er zeigt, und schwebend sein ganzer Satz (R20, WCAG 2.5.3)', async () => {
+  const doc = await renderFresh([recipe(1, 'native')]);
+  const fab = newRecipeButton(doc);
+  const shown = fab.querySelector('.toolbar-new-btn__label').textContent;
+  assert.ok(shown, 'Vorbedingung: angedockt und beschriftet');
+  assert.equal(fab.hasAttribute('aria-label'), false, 'ein aria-label ueberschriebe das sichtbare Wort');
+  const sentence = fab.getAttribute('data-action-label');
+  assert.ok(sentence && sentence !== shown, 'der Satz bleibt am Knopf');
+  assert.equal(fab.getAttribute('title'), `${sentence} (n)`);
+  // Das Fenster wird schmal: derselbe Knopf schwebt wieder.
+  const { wireFabDockingBoundary } = await import('../public/shell/router/fab-dock.ts');
+  /** @type {(() => void)[]} */
+  const crossings = [];
+  let wide = true;
+  /** @type {any} */ (globalThis.window).matchMedia = () => ({ get matches() { return wide; }, addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ fn) => { crossings.push(fn); }, removeEventListener() {} });
+  wireFabDockingBoundary();
+  assert.equal(crossings.length, 1, 'Reichweite: die Grenze ist verdrahtet');
+  wide = false;
+  crossings[0]();
+  assert.equal(fab.classList.contains('page-fab--docked'), false);
+  assert.equal(fab.getAttribute('aria-label'), sentence);
+  wide = true;
+  crossings[0]();
+  assert.equal(fab.hasAttribute('aria-label'), false, 'und zurueck');
+});

@@ -61,10 +61,11 @@
  * zurückgenommene Fläche kam auf /tasks nie an (Codex an #1230). Gleich
  * spezifisch gewinnt jetzt die Ladereihenfolge, dieselbe Abmachung, die der
  * Kommentar in glass.css nennt („glass.css < page CSS"). Die Fläche bleibt auch
- * unter dem Zeiger: `.tasks-page .task-card:hover` (glass.css, 0-3-0) tönte die
- * Karte sonst wie eine offene, deshalb steht die Hover-Fassung in derselben
- * Regel. Guard: test-frontend-audit.js, „keine spezifischere Regel
- * ueberschreibt eine zurueckgenommene Zustandsregel". */
+ * unter dem Zeiger: gegen `.task-card:hover` (oben, ebenso spezifisch) gewinnt
+ * schon die Ladereihenfolge, die Hover-Fassung sichert das gegen eine
+ * spezifischere Hover-Regel ab. Guard:
+ * test-frontend-audit.js, „keine spezifischere Regel ueberschreibt eine
+ * zurueckgenommene Zustandsregel". */
 .tasks-page .task-card--done,
 .tasks-page .task-card--archived,
 .tasks-page .task-card--done:hover,
@@ -338,7 +339,7 @@
  * none }` je Stelle geflickt), in R18 an jeder erledigten Zeile gemessen. Seit
  * die Klasse keine Animation mehr traegt, braucht es die Gegenregeln nicht:
  * ein `span`, den niemand antippen kann, hat keinen Handler. Guard: test:motion
- * ("keine Animation an einer Zustandsklasse"). */
+ * ("Animation an einer Zustandsklasse"). */
 
 .task-status-btn--done::after {
   border-color: var(--color-success);

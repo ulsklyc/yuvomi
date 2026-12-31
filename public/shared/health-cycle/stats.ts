@@ -64,12 +64,14 @@ export function dayKey(value: unknown): string {
   return String(value ?? '').slice(0, 10);
 }
 
+/** Fortlaufende Tagesnummer eines YYYY-MM-DD, NaN ohne lesbares Datum. */
+export function dayNumber(key: unknown): number {
+  return Math.round(Date.parse(`${dayKey(key)}T00:00:00Z`) / 86400000);
+}
+
 /** Ganzzahlige Tagesdifferenz b − a (beide YYYY-MM-DD). */
 export function daysBetween(aKey: unknown, bKey: unknown): number {
-  const a = Date.parse(`${dayKey(aKey)}T00:00:00Z`);
-  const b = Date.parse(`${dayKey(bKey)}T00:00:00Z`);
-  if (Number.isNaN(a) || Number.isNaN(b)) return NaN;
-  return Math.round((b - a) / 86400000);
+  return dayNumber(bKey) - dayNumber(aKey);
 }
 
 function clampInt(n: number | null, lo: number, hi: number): number | null {

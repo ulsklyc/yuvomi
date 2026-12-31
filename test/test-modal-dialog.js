@@ -1,6 +1,6 @@
 /**
  * Tests: das geteilte Modal laeuft auf einem nativen <dialog> (D7, Critique 2026-10-16)
- * Modul: /public/components/modal.js, /public/utils/overlay-host.ts
+ * Modul: /public/components/modal/, /public/utils/overlay-host.ts
  * Ausfuehren: npm run test:modal-dialog
  *
  * Bis hierher war das Overlay ein `div` ausserhalb der Top-Layer: `#app` blieb
@@ -30,6 +30,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DESKTOP, PHONE, elementOf, parseHtml } from './css-cascade.js';
+import { motionCss, runOf } from './css-motion.js';
+import { live } from './drawn-app.js';
 import { pageSource } from './page-files.js';
 import { readFileSync } from './read-source.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
@@ -97,7 +100,7 @@ function makeEvent(type, props = {}) {
   };
 }
 
-const overlays = [];
+const overlays = /** @type {any[]} */ ([]);
 let reduce = true;
 let stack;
 let stackHome;
@@ -175,7 +178,7 @@ function installDocument() {
 }
 
 installDocument();
-const { openModal, closeModal } = await import('../public/components/modal.js');
+const { openModal, closeModal } = await import('../public/components/modal/index.ts');
 const { dockNextModal } = await import('../public/components/modal/dock.ts');
 const { overlayHost } = await import('../public/utils/overlay-host.ts');
 
@@ -198,6 +201,35 @@ test('openModal legt den Dialog per showModal() in die Top-Layer', async () => {
   await closeModal({ force: true });
 });
 
+test('die Statusleiste dunkelt mit dem Dialog ab und kommt mit seinem Ende zurueck; ohne Router geht er genauso auf und zu', async () => {
+  const { registerTheme } = await import('../public/shell/theme.ts');
+  const { OVERLAY_THEME_COLOR } = await import('../public/components/modal/top-layer.ts');
+  /** @type {unknown[][]} */
+  const calls = [];
+  await fresh();
+  try {
+    registerTheme({
+      applyTheme: () => {},
+      setThemeColor: (...args) => { calls.push(['set', ...args]); },
+      restoreThemeColor: () => { calls.push(['restore']); },
+    });
+    open();
+    assert.deepEqual(calls, [['set', OVERLAY_THEME_COLOR, OVERLAY_THEME_COLOR]]);
+    await closeModal({ force: true });
+    assert.deepEqual(calls.slice(1), [['restore']]);
+
+    registerTheme(/** @type {any} */ (null));
+    installDocument();
+    const overlay = open();
+    assert.equal(overlay.open, true, 'ohne Router oeffnet der Dialog');
+    await closeModal({ force: true });
+    assert.equal(overlay.open, false, 'und schliesst');
+    assert.equal(calls.length, 2, 'niemand rief die abgemeldete Shell');
+  } finally {
+    registerTheme(/** @type {any} */ (null));
+  }
+});
+
 test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des Browsers', async () => {
   await fresh();
   const overlay = open({ onClose: () => { overlay.closedVia = 'onClose'; } });
@@ -208,6 +240,80 @@ test('Esc: der eigene Handler schliesst und unterdrueckt den Close-Request des B
     'ohne preventDefault feuert der Browser zusaetzlich cancel - beim zweiten Esc ohne Klick nicht abbrechbar, '
     + 'und der Dialog ginge an der Verwerfen-Rueckfrage vorbei zu');
   assert.equal(overlay.closedVia, 'onClose', 'Esc hat das Modal nicht geschlossen');
+});
+
+test('#738: ein "Abbrechen", das erst nach dem Oeffnen entsteht, schliesst den Dialog wie das Kreuz', async () => {
+  // Das Bearbeiten-Formular einer Leseansicht baut sich beim Klick auf "Bearbeiten": der Dialog hoert am Overlay.
+  await fresh();
+  let closed = 0;
+  const overlay = open({ onClose: () => { closed += 1; } });
+  const button = (/** @type {string} */ action) => Object.assign(Object.create(globalThis.Element.prototype), {
+    closest: (/** @type {string} */ sel) => (sel === `[data-action="${action}"]` ? {} : null),
+  });
+  overlay._fire('click', makeEvent('click', { target: button('save') }));
+  assert.equal(closed, 0, 'ein anderer Knopf nicht');
+  overlay._fire('click', makeEvent('click', { target: button('close-modal') }));
+  assert.equal(closed, 1);
+});
+
+test('ohne Angabe geht der Erstfokus ins erste Feld; "none" plant keinen', async () => {
+  for (const [opts, wanted] of /** @type {[object, number][]} */ ([[{}, 1], [{ initialFocus: 'none' }, 0]])) {
+    await fresh();
+    const field = Object.assign(makeNode('input', { tag: 'INPUT' }), { type: 'text', form: null });
+    const insert = document.body.insertAdjacentHTML;
+    document.body.insertAdjacentHTML = (where, html) => {
+      insert(where, html);
+      const panel = overlays.at(-1)._panel;
+      const plain = panel.querySelector;
+      panel.querySelector = (/** @type {string} */ selector) => (/^input/.test(selector) ? field : plain(selector));
+      panel.querySelectorAll = (/** @type {string} */ selector) => (/^input|, input/.test(selector) ? [field] : []);
+    };
+    let focused = 0;
+    field.focus = () => { focused += 1; };
+    open(opts);
+    await new Promise((resolve) => { setTimeout(resolve, 80); });
+    assert.equal(focused, wanted, JSON.stringify(opts));
+    await closeModal({ force: true });
+  }
+});
+
+test('nach dem Wechsel ins Formular: am Finger der Titel (keine Tastatur), am Zeiger das erste Feld', async () => {
+  const { focusFirstField } = await import('../public/components/dialog-focus.ts');
+  const before = globalThis.matchMedia;
+  try {
+    for (const [coarse, wanted] of /** @type {[boolean, string][]} */ ([[true, 'H2'], [false, 'INPUT']])) {
+      globalThis.matchMedia = /** @type {any} */ ((/** @type {string} */ query) => ({ matches: query === '(pointer: coarse)' && coarse }));
+      const panel = /** @type {any} */ (parseHtml('<div class="modal-panel"><h2 class="modal-panel__title">T</h2><form><input type="text"></form></div>').children[0]);
+      assert.equal(focusFirstField(panel)?.tagName, wanted, coarse ? 'Finger' : 'Zeiger');
+      assert.equal(panel.querySelector('h2').getAttribute('tabindex'), coarse ? '-1' : null);
+    }
+  } finally {
+    globalThis.matchMedia = before;
+  }
+});
+
+// Dass die Knoepfe ihr Formular behalten (Attribut `form`, #543): test:modal-utils.
+test('mountFooter: der Fuss des Formulars loest den der Leseansicht ab', async () => {
+  const { mountFooter } = await import('../public/components/modal/footer.ts');
+  const panel = /** @type {any} */ (parseHtml(`<div class="modal-panel"><div class="modal-panel__body"><form id="f"><p>x</p><div class="modal-panel__footer" id="new"></div></form></div>
+    <div class="modal-panel__footer" id="old"></div></div>`).children[0]);
+  assert.equal(mountFooter(panel)?.id, 'new');
+  assert.deepEqual(panel.children.map((/** @type {any} */ el) => el.id || el.className), ['modal-panel__body', 'new'], 'ein Fuss, am Panel');
+});
+
+test('Esc waehrend einer IME-Umwandlung bricht die Umwandlung ab, nicht das Formular', async () => {
+  await fresh();
+  let closed = false;
+  const overlay = open({ onClose: () => { closed = true; } });
+  const target = makeNode('input');
+  target.closest = () => overlay;
+  for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+    const esc = /** @type {any} */ (document)._fire('keydown', makeEvent('keydown', { key: 'Escape', target, ...composing }));
+    assert.equal(closed, false);
+    assert.equal(esc.defaultPrevented, true, 'sonst schliesst der Close-Request des Dialogs trotzdem');
+  }
+  /** @type {any} */ (document)._fire('keydown', makeEvent('keydown', { key: 'Escape', target }));
+  assert.equal(closed, true, 'ein gewoehnliches Esc danach schliesst');
 });
 
 test('Esc in einem Popover oder eigenen Dialog darueber gehoert dem, nicht dem Modal', async () => {
@@ -402,17 +508,19 @@ test('dockNextModal: keine Spalte (unter der Schwelle), keine Anmeldung oder ein
   await closeModal({ force: true });
 });
 
-test('der gedockte Dialog zeigt mit einem Hauch, dass die Liste daneben gerade nicht bedienbar ist', async () => {
+test('der gedockte Dialog zeigt mit einem Hauch, dass die Liste daneben gerade nicht bedienbar ist', () => {
   // R19-Nachlese (modern-web-guidance „light-dismiss-a-dialog"): ein ganz
   // durchsichtiger Grund liess die inerte Liste bedienbar aussehen.
-  const { readFileSync } = await import('./read-source.js');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.modal-overlay--docked > .modal-overlay__scrim');
-  assert.ok(rule, 'der Grund des gedockten Dialogs hat eine eigene Regel');
-  assert.doesNotMatch(rule.body, /background-color:\s*transparent/, 'kein unsichtbarer Grund');
-  assert.match(rule.body, /background-color:\s*color-mix\(in srgb, var\(--color-overlay-light\)/, 'der Hauch kommt aus dem Overlay-Token');
-  assert.match(rule.body, /backdrop-filter:\s*none/, 'ohne Blur - die Spalte bleibt der Ort der Bearbeitung');
+  const css = motionCss();
+  const scrim = (/** @type {string} */ classes) => elementOf(`<dialog class="modal-overlay ${classes}"><div class="modal-overlay__scrim"></div></dialog>`, '.modal-overlay__scrim');
+  const value = (/** @type {any} */ el, /** @type {string} */ prop) => String(css.value(el, prop, { env: DESKTOP, state: live() }));
+  const [docked, plain] = [scrim('modal-overlay--docked'), scrim('')];
+  const overlay = css.resolve('var(--color-overlay-light)', docked, { env: DESKTOP });
+  const share = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value(docked, 'background-color'));
+  assert.equal(share?.[1], overlay, `der Hauch kommt aus dem Overlay-Token: ${value(docked, 'background-color')}`);
+  assert.ok(Number(share?.[2]) > 0 && Number(share?.[2]) < 100, 'ein Hauch, kein unsichtbarer und kein voller Grund');
+  assert.equal(value(docked, 'backdrop-filter'), 'none', 'ohne Blur - die Spalte bleibt der Ort der Bearbeitung');
+  assert.notEqual(value(plain, 'background-color'), value(docked, 'background-color'), 'der Grund des Dialogs in der Mitte ist ein anderer');
 });
 
 
@@ -512,19 +620,21 @@ test('openModal liest die Breite vor dem Einfuegen - danach erzwaenge sie Stil u
   await closeModal({ force: true });
 });
 
-test('die wartende Tafel ist unsichtbar und faehrt erst ein, wenn das Formular steht', async () => {
-  const { readFileSync } = await import('./read-source.js');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const hidden = rules.find((r) => r.selector.trim() === '.modal-panel.modal-panel--pending');
-  assert.match(hidden?.body ?? '', /visibility:\s*hidden/, 'die leere Tafel waere im ersten Bild zu sehen und wuechse danach');
-  const still = rules.find((r) => r.selector.trim() === '.modal-panel.modal-panel--pending:not(.modal-panel--closing)');
-  assert.match(still?.body ?? '', /animation:\s*none/,
-    'die Einfahrt liefe schon unsichtbar ab - die Feder waere halb durch, wenn die Tafel erscheint');
-  // Die Einfahrt (glass.css, 0,2,0) verliert gegen die Wartende (0,3,0);
-  // der Ausgang (`--closing`) bleibt unberuehrt, damit animationend kommt.
-  assert.doesNotMatch(hidden.body, /animation/, 'der Ausgang einer nie gezeigten Tafel braucht sein animationend');
+test('die wartende Tafel ist unsichtbar und faehrt erst ein, wenn das Formular steht', () => {
+  const css = motionCss();
+  for (const env of [PHONE, DESKTOP]) {
+    const panel = (/** @type {string} */ classes) => elementOf(`<dialog class="modal-overlay dialog-surface"><div class="modal-panel dialog-surface__panel ${classes}"></div></dialog>`, '.modal-panel');
+    const state = live();
+    const shown = (/** @type {string} */ classes) => css.value(panel(classes), 'visibility', { env, state }) ?? 'visible';
+    const run = (/** @type {string} */ classes) => runOf(css, panel(classes), { env, state })?.name ?? null;
+    assert.equal(shown('modal-panel--pending'), 'hidden', 'die leere Tafel waere im ersten Bild zu sehen und wuechse danach');
+    assert.equal(shown(''), 'visible');
+    assert.ok(run(''), 'die fertige Tafel faehrt ein');
+    assert.equal(run('modal-panel--pending'), null, 'die Einfahrt liefe schon unsichtbar ab - die Feder waere halb durch, wenn die Tafel erscheint');
+    // Der Ausgang einer nie gezeigten Tafel braucht sein animationend.
+    assert.ok(run('modal-panel--closing'), 'der Ausgang laeuft');
+    assert.equal(run('modal-panel--pending modal-panel--closing'), run('modal-panel--closing'));
+  }
 });
 
 test('die FAB-Blaetter der Module oeffnen gestuft', async () => {

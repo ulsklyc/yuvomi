@@ -79,7 +79,9 @@ import {
   parseDefaultReminders,
   parseDisabledModules,
   parseHiddenModules,
+  parseHolidayExtraRegions,
   parseMealTypeNames,
+  validateHolidayExtraRegions,
   parseMobileNavOrder,
   parseModuleColors,
   parseModuleOrder,
@@ -783,6 +785,8 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Larger text for this member only (#2886), applied by the client at the root.
+  personalFlag('large_text', 'large_text', 'large_text must be a boolean'),
   {
     field: 'mobile_nav_order',
     storage: ['mobile_nav_order' + USER],
@@ -1255,6 +1259,27 @@ const ENTRIES: readonly Entry[] = [
       return null;
     },
   },
+  // Additional holiday regions beside the primary one (#3786). Same admin gate
+  // as the primary holiday settings; null or [] clears them.
+  {
+    field: 'holiday_extra_regions',
+    storage: ['holiday_extra_regions'],
+    scope: 'household',
+    write: 'admin',
+    gate: 'holidays',
+    read: (ctx) => parseHolidayExtraRegions(ctx.get('holiday_extra_regions')),
+    apply(input, ctx) {
+      if (input === null) {
+        ctx.delete('holiday_extra_regions');
+        return null;
+      }
+      const checked = validateHolidayExtraRegions(input);
+      if ('error' in checked) return invalid(checked.error);
+      if (checked.regions.length === 0) ctx.delete('holiday_extra_regions');
+      else ctx.set('holiday_extra_regions', JSON.stringify(checked.regions));
+      return null;
+    },
+  },
   {
     // Written by services/holidays.js after a sync, read here only.
     field: 'holiday_last_sync',
@@ -1263,6 +1288,9 @@ const ENTRIES: readonly Entry[] = [
     write: 'none',
     read: (ctx) => ctx.get('holiday_last_sync') ?? null,
   },
+  // May this household connect AI apps at all (#4167)? Off until an administrator
+  // turns it on; mayUseAiConnection() (server/authorize/ai-access.ts) reads the row.
+  householdFlag('ai_connect_enabled', 'admin', 'ai_connect_enabled must be a boolean', (v) => v === '1'),
 ];
 
 /** The order of the fields in the answer of GET and PUT (unchanged since before C3). */
@@ -1272,7 +1300,7 @@ const ANSWER_ORDER = [
   'language', 'language_effective', 'language_auto', 'app_name',
   'dashboard_widgets', 'dashboard_today_glance', 'dashboard_widgets_default', 'dashboard_today_glance_default',
   'dashboard_follows_default', 'dashboard_widgets_phone', 'dashboard_follows_phone_default',
-  'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'mobile_nav_order',
+  'disabled_modules', 'hidden_modules', 'module_order', 'module_colors', 'large_text', 'mobile_nav_order',
   'housekeeping_payment_tasks', 'budget_mode', 'budget_month_start', 'calendar_default_duration',
   'calendar_default_reminders', 'calendar_default_assign_me', 'calendar_default_target',
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_cycle_effective',
@@ -1282,8 +1310,9 @@ const ANSWER_ORDER = [
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
-  'holiday_public_color', 'holiday_school_color', 'holiday_last_sync',
+  'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
   'contact_name_order',
+  'ai_connect_enabled',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));

@@ -7,7 +7,8 @@
  *        aus der Fassade.
  * Abhängigkeiten: openid-client, server/services/oidc.js,
  *        server/services/homeassistant-auth.js, server/auth/oidc-accounts.ts,
- *        server/auth/users-shared.ts, server/auth/require-auth.ts
+ *        server/auth/users-shared.ts, server/auth/connect-return.ts,
+ *        server/auth/require-auth.ts
  */
 
 import * as oidcClient from 'openid-client';
@@ -28,18 +29,25 @@ import {
   completeHomeAssistantLogin,
   HOMEASSISTANT_PROVIDER_KEY,
 } from '../../services/homeassistant-auth.js';
-import { sendNotAuthenticated } from '../../middleware/require-admin.js';
+import { requireAppointForAdmin, sendNotAuthenticated } from '../../middleware/require-admin.js';
 import { gateRefusalNow, RefusedNowError } from '../../middleware/gate-now.js';
 import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { canSignIn, hasSplitExpenseGuests, isPasswordLoginEnabled } from '../users-shared.ts';
 import { findOrCreateOidcUser, linkOidcAccount, unlinkOidcAccount } from '../oidc-accounts.ts';
+import { pathAfterSignIn, readConnectId, signInPath } from '../connect-return.ts';
 import { beginPendingTwoFactor, requireBrowserSession, setupAuthSession } from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
 type TargetRouter = any;
+/**
+ * Was ein Lauf ueber seine Schutzwerte hinaus mitnimmt: das Konto, an das er
+ * bindet (Verknuepfen), oder die Verbindungsanfrage, zu der die Anmeldung
+ * zurueckfuehrt (#4166).
+ */
+type FlowExtra = { linkUserId?: number, connect?: string };
 
 /**
  * Legt den Lauf in der Sitzung ab und speichert sie - der EINE Weg dorthin fuer
@@ -77,9 +85,9 @@ async function saveFlowState(req: any, flow: { linkUserId?: number } & Record<st
  * Geteilt von der Anmeldung und dem Verknüpfen (#832) - zwei Fassungen wären
  * zwei Gelegenheiten, einen der Schutzwerte zu vergessen.
  *
- * @param extra  zusätzliche Session-Felder, z. B. { linkUserId }
+ * @param extra  zusätzliche Session-Felder, { linkUserId } oder { connect }
  */
-async function beginOidcFlow(req: any, config: any, extra: { linkUserId?: number } = {}): Promise<string> {
+async function beginOidcFlow(req: any, config: any, extra: FlowExtra = {}): Promise<string> {
   if (config.homeassistant) return beginHomeAssistantFlow(req, config, extra);
 
   const state         = oidcClient.randomState();
@@ -109,9 +117,9 @@ async function beginOidcFlow(req: any, config: any, extra: { linkUserId?: number
  * (state gegen Login-CSRF, PKCE gegen Code-Injection) in derselben Session-
  * Ablage. Eine nonce gibt es nicht - Home Assistant stellt kein ID-Token aus.
  *
- * @param extra  zusaetzliche Session-Felder, z. B. { linkUserId }
+ * @param extra  zusaetzliche Session-Felder, { linkUserId } oder { connect }
  */
-async function beginHomeAssistantFlow(req: any, config: import('../../services/homeassistant-auth.js').HomeAssistantConfig, extra: { linkUserId?: number } = {}): Promise<string> {
+async function beginHomeAssistantFlow(req: any, config: import('../../services/homeassistant-auth.js').HomeAssistantConfig, extra: FlowExtra = {}): Promise<string> {
   const state         = oidcClient.randomState();
   const codeVerifier  = oidcClient.randomPKCECodeVerifier();
   const codeChallenge = await oidcClient.calculatePKCECodeChallenge(codeVerifier);
@@ -160,6 +168,9 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * Leitet den Browser zum OIDC-Provider weiter.
    * state + nonce + PKCE-code_verifier werden in der Session abgelegt (CSRF-,
    * Replay- und Code-Injection-Schutz) und im Callback einmalig verbraucht.
+   * `?connect=<id>` nimmt eine Verbindungsanfrage mit (#4166); was keine Id ist,
+   * faellt still weg - der Browser steht hier auf der Adresse selbst, eine 400
+   * waere eine Seite voll JSON.
    */
   targetRouter.get('/oidc/start', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
     try {
@@ -167,7 +178,8 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       if (!config) {
         return res.status(404).json({ error: 'OIDC is not configured.', code: 404 });
       }
-      res.redirect(await beginOidcFlow(req, config));
+      const connect = readConnectId(req.query.connect);
+      res.redirect(await beginOidcFlow(req, config, connect ? { connect } : {}));
     } catch (err) {
       // Nur die Diagnose bleibt hier: describeOidcError() nennt, was der
       // zentrale Handler nicht kennt (Code des TLS- oder Netzfehlers unter der
@@ -237,7 +249,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * Löst die Verknüpfung des eigenen Kontos (#832).
    * Response: { ok: true }
    */
-  targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+  targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, requireAppointForAdmin, validateRequest(), (req: any, res: any) => {
     const result = unlinkOidcAccount(db.get(), req.authUserId, {
       userAgent: req.get('User-Agent'), fingerprint: req.get('X-Push-Subscription-Fingerprint'),
       exceptSid: req.sessionID,
@@ -268,9 +280,14 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * validierten sub und richtet die Session ein.
    */
   targetRouter.get('/oidc/callback', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
+    // Die Verbindungsanfrage des Laufs (#4166): JEDES Ziel dieser Route traegt sie,
+    // auch das im catch. Gelesen vor der Konfiguration, denn die kann fehlen oder
+    // werfen; verbraucht wird der Lauf erst danach.
+    const connect = readConnectId(req.session.oidc?.connect);
+    const backToSignIn = (error: string) => res.redirect(signInPath({ error }, connect));
     try {
       const config = await getOidcConfig();
-      if (!config) return res.redirect('/login?error=oidc_not_configured');
+      if (!config) return backToSignIn('oidc_not_configured');
 
       // Einmalig konsumieren — verhindert Wiederverwendung von state/nonce/verifier
       const stored = req.session.oidc;
@@ -278,7 +295,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
 
       if (!stored?.state) {
         log.warn('OIDC callback: kein Session-State (abgelaufen oder nicht initiiert)');
-        return res.redirect('/login?error=oidc_state_mismatch');
+        return backToSignIn('oidc_state_mismatch');
       }
 
       // Ein Lauf ohne festgehaltene Redirect-URI (vor dem Update begonnen) wird
@@ -287,7 +304,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // den Fehler aus #1768 zu wiederholen. Ein zweiter Klick startet neu.
       if (typeof stored.redirectUri !== 'string' || !stored.redirectUri) {
         log.warn('OIDC callback: Session-State ohne redirect_uri (vor dem Update begonnen)');
-        return res.redirect('/login?error=oidc_state_mismatch');
+        return backToSignIn('oidc_state_mismatch');
       }
 
       const queryStart = req.originalUrl.indexOf('?');
@@ -297,7 +314,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // (Konfiguration zwischen Start und Rueckweg geaendert).
       if ((stored.provider === 'homeassistant') !== ('homeassistant' in config)) {
         log.warn('OIDC callback: Lauf mit einer anderen SSO-Quelle begonnen');
-        return res.redirect('/login?error=oidc_state_mismatch');
+        return backToSignIn('oidc_state_mismatch');
       }
 
       let claims: any;
@@ -310,7 +327,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
         } catch (err) {
           if ((err as { code?: unknown })?.code === 'state_mismatch') {
             log.warn('Home Assistant callback: state mismatch');
-            return res.redirect('/login?error=oidc_state_mismatch');
+            return backToSignIn('oidc_state_mismatch');
           }
           throw err;
         }
@@ -377,7 +394,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // seinem Passwort statt bei seinem Admin.
       if (!user) {
         log.warn(`OIDC signup blocked (OIDC_ALLOW_SIGNUP=false): sub=${claims.sub}`);
-        return res.redirect('/login?error=oidc_signup_disabled');
+        return backToSignIn('oidc_signup_disabled');
       }
 
       // Die Adresse benennt kein Konto eindeutig und sicher (GHSA-6pmj-w42g-g6qv).
@@ -397,7 +414,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
           log.warn(`OIDC sign-in refused: the verified email address belongs to user ${ids}, which has a password and is not linked to SSO. `
             + `The person links SSO under Settings > Account, or an admin switches the account to SSO-only sign-in. sub=${claims.sub}`);
         }
-        return res.redirect(`/login?error=${user.refused}`);
+        return backToSignIn(user.refused);
       }
 
       // Ein Konto der Haushaltshilfe meldet sich auch ueber SSO nicht an (#243).
@@ -405,7 +422,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // erst einen Wartezustand an, und der Code oeffnete dann die Sitzung.
       if (!('id' in user) || !canSignIn(db.get(), user.id)) {
         log.warn(`OIDC sign-in blocked: account cannot sign in, userId=${user.id}`);
-        return res.redirect('/login?error=oidc_sign_in_blocked');
+        return backToSignIn('oidc_sign_in_blocked');
       }
 
       // Der zweite Faktor gilt AUCH auf diesem Weg (#672).
@@ -422,15 +439,15 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
       // der Browser auf der Anmeldeseite und wird dort nach dem Code gefragt.
       if (twoFactor.isEnabled(db.get(), user.id)) {
         await beginPendingTwoFactor(req, user as { id: number, password_hash: string });
-        return res.redirect('/login?two_factor=1');
+        return res.redirect(signInPath({ two_factor: '1' }, connect));
       }
 
       await setupAuthSession(req, res, user);
 
-      res.redirect('/');
+      res.redirect(pathAfterSignIn(connect));
     } catch (err) {
       log.error('OIDC callback error:', describeOidcError(err));
-      res.redirect('/login?error=oidc_failed');
+      backToSignIn('oidc_failed');
     }
   });
 }

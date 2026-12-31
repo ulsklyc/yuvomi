@@ -15,7 +15,7 @@ import { register } from 'node:module';
 
 /** Der Dialog samt Fokus und Feldfehlern und der Service Worker: sie brauchen mehr Browser, als die Buehne hat. */
 const STUBBED = [
-  '/components/modal/index.ts', '/components/modal.js', '/components/dialog-focus.ts', '/components/form-feedback.ts',
+  '/components/modal/index.ts', '/components/dialog-focus.ts', '/components/form-feedback.ts',
   '/sw-register.js', '/sw-register.ts',
 ];
 

@@ -497,6 +497,7 @@ test('saving an event says the app sentence, never the server text (#1909)', () 
     [apiError(400, { error: 'recurrence_rule: the rule has no occurrence on or after the start date.', code: 400, reason: 'calendar_series_no_occurrence' }), 'calendar.errorSeriesNoOccurrence'],
     [apiError(400, { error: 'Die Folgeserie enthält ab ihrem Startdatum keinen Termin.', code: 400, reason: 'empty_successor_series' }), 'calendar.errorSeriesNoOccurrence'],
     [apiError(400, { error: 'recurrence_rule: the series ends before the start date.', code: 400, reason: 'calendar_series_ends_before_start' }), 'calendar.recurrenceEndBeforeStart'],
+    [apiError(400, { error: 'end_datetime: the end cannot be before the start.', code: 400, reason: 'calendar_end_before_start' }), 'calendar.endBeforeStart'],
     // Ohne eigenen Satz: der allgemeine der Stelle.
     [apiError(400, { error: 'Titel: Gib einen gültigen Text ein.', code: 400 }), 'calendar.saveError'],
     [apiError(400, { error: 'Die Einzelausnahme konnte nicht geändert werden.', code: 400, reason: 'invalid_override_fields' }), 'calendar.saveError'],
@@ -867,4 +868,100 @@ test('the calendar sheet leaves presets alone that it cannot show (#3793)', asyn
   }, { users: [{ id: 1, display_name: 'Ann' }] });
   assert.deepEqual(alone.puts, [['/calendar/calendars/2', { name: 'School 2' }]]);
   assert.doesNotMatch(alone.html, /user-ms|localCalendarNewEventsHint/, 'a household of one has nobody to choose');
+});
+
+/** Runs `fn` with `document` and the state of the page put back afterwards. */
+async function withCalendarPage(/** @type {Record<string, unknown>} */ state, /** @type {unknown} */ apiStub, /** @type {(doc: any) => Promise<void>} */ fn) {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const g = /** @type {any} */ (globalThis);
+  const before = { document: g.document, CSS: g.CSS, __apiStub: g.__apiStub, window: g.window };
+  const saved = { ...calendar.localCalendarState };
+  const doc = new FakeDocument();
+  g.document = doc;
+  g.CSS = { escape: (/** @type {string} */ v) => v };
+  g.window ??= {};
+  g.__apiStub = apiStub;
+  Object.assign(calendar.localCalendarState, state);
+  try { await fn(doc); } finally {
+    Object.assign(calendar.localCalendarState, saved);
+    for (const [name, value] of Object.entries(before)) if (value === undefined) delete g[name]; else g[name] = value;
+  }
+}
+
+test('the live refresh brings the list of own calendars too, and a failure keeps the one on screen (#3941)', async () => {
+  const { reloadRangeQuietly } = await import('../public/pages/calendar/data.ts');
+  const event = { id: 1, title: 'Math', start_datetime: '2035-05-02T09:00', local_calendar_id: 2, local_calendar_name: 'Sports' };
+  const old = [{ id: 1, name: 'Yuvomi', is_default: true }, { id: 2, name: 'School' }];
+  const fresh = [{ id: 1, name: 'Yuvomi', is_default: true }, { id: 2, name: 'Sports' }, { id: 3, name: 'Work' }];
+  /** @type {() => any} */
+  let answer = () => ({ data: { data: fresh }, fromCache: false });
+  const getWithSource = async (/** @type {string} */ path) => {
+    if (path === '/calendar/calendars') return answer();
+    return { data: { data: path.startsWith('/calendar?') ? [event] : [] }, fromCache: false };
+  };
+  const reload = () => reloadRangeQuietly('2035-05-01', '2035-05-31', () => false);
+  const names = () => calendar.localCalendarState.localCalendars.map((row) => row.name);
+  await withCalendarPage({ view: 'month', cursor: '2035-05-02', localCalendars: old, events: [] }, { getWithSource, get: async () => ({ data: [] }) }, async () => {
+    answer = () => { throw Object.assign(new Error('500'), { status: 500 }); };
+    await assert.rejects(reload(), 'asked again later');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => ({ data: { data: fresh }, fromCache: true });
+    await assert.rejects(reload(), /offline copy/, 'an old copy of the list is no new state');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => { throw Object.assign(new Error('403'), { status: 403 }); };
+    assert.equal(await reload(), true, 'without access to the list the events still come');
+    assert.deepEqual(names(), ['Yuvomi', 'School']);
+    answer = () => ({ data: { data: fresh }, fromCache: false });
+    assert.equal(await reload(), true);
+    assert.deepEqual(names(), ['Yuvomi', 'Sports', 'Work']);
+    assert.equal(calendar.eventLocalCalendarDisplayName(/** @type {any} */ (event)), 'Sports');
+  });
+});
+
+test('the focused day of the month keeps the focus when an entry is added to it (#3937)', async () => {
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  const day = '2035-05-02';
+  await withCalendarPage({ view: 'month', cursor: day, today: day, events: [], tasks: [], holidays: [] }, { get: async () => ({ data: [] }) }, async (doc) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div class="page"></div>');
+    const root = doc.querySelector('.page');
+    const draw = () => {
+      root.replaceChildren();
+      root.insertAdjacentHTML('beforeend', [day, '2035-05-03'].map((date) => calendar.renderMonthDay(date, true, { focusable: true })).join(''));
+    };
+    draw();
+    const cell = () => root.querySelector(`.month-day[data-date="${day}"]`);
+    assert.equal(cell().dataset.total, '0');
+    cell().focus();
+    calendar.localCalendarState.events = /** @type {any} */ ([{ id: 1, title: 'Math', start_datetime: `${day}T09:00`, end_datetime: `${day}T10:00` }]);
+    await keepPlace(root, draw);
+    assert.equal(cell().dataset.total, '1', 'reach: the new entry is counted');
+    assert.equal(doc.activeElement, cell());
+  });
+});
+
+test('the agenda column names its occurrence: the focus does not move on to "Delete" of another one (#3937)', async () => {
+  const { keepPlace } = await import('../public/utils/keep-place.ts');
+  const { showAgendaDetail } = await import('../public/pages/calendar/views/agenda.ts');
+  const on = (/** @type {string} */ start) => ({ id: 9, title: 'Swim', start_datetime: start, recurrence_rule: 'FREQ=WEEKLY' });
+  const [first, second] = /** @type {any[]} */ ([on('2035-05-02T09:00'), on('2035-05-09T09:00')]);
+  await withCalendarPage({ view: 'agenda', cursor: '2035-05-02', events: [first, second] }, { get: async () => ({ data: [] }) }, async (doc) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div class="page"></div>');
+    const root = doc.querySelector('.page');
+    const draw = () => {
+      root.replaceChildren();
+      root.insertAdjacentHTML('beforeend', '<div class="split-view__body"></div>');
+      const body = root.querySelector('.split-view__body');
+      showAgendaDetail('9.2035-05-09', body);
+      body.replaceChildren();
+      body.insertAdjacentHTML('beforeend', '<button data-action="delete"></button>');
+    };
+    for (const [events, kept] of /** @type {Array<[any[], boolean]>} */ ([[[first, second], true], [[first], false]])) {
+      calendar.localCalendarState.events = [first, second];
+      draw();
+      root.querySelector('button').focus();
+      calendar.localCalendarState.events = events;
+      await keepPlace(root, draw);
+      assert.equal(doc.activeElement === root.querySelector('button'), kept, kept ? 'the same occurrence' : 'now another occurrence');
+    }
+  });
 });

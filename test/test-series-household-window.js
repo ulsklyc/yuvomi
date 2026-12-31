@@ -38,7 +38,7 @@ import assert from 'node:assert/strict';
 
 const db = (await import('../server/db.js')).get();
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
-const { expandAndResolveEventRows } = await import('../server/services/calendar-event-reader.js');
+const { expandAndResolveEventRows, getUpcomingEvents } = await import('../server/services/calendar-event-reader.js');
 const { resolveEventSearchRows } = await import('../server/services/search.js');
 
 const HOUSEHOLD = 'Europe/Berlin';
@@ -52,6 +52,7 @@ function dayIn(iso, zone) {
   }).format(new Date(iso));
 }
 
+/** @param {{ title: string, start: string, end?: string | null, tzid?: string | null, allDay?: number, rule?: string }} series */
 function insertSeries({ title, start, end = null, tzid = null, allDay = 0, rule = 'FREQ=WEEKLY' }) {
   const id = db.prepare(`
     INSERT INTO calendar_events
@@ -127,4 +128,36 @@ test('Gegenfaelle wie auf main: ohne tzid, ganztaegig, ohne windowZone', () => {
   assert.deepEqual(raw.map((row) => [row.start_datetime, row.recurrence_identity]),
     // Seit #2034 Schritt 4 ist die Identitaet der Originalstart (Format A).
     [['2035-06-12T06:30:00Z', '2035-06-12T06:30:00Z']]);
+});
+
+// #4185: the loop runs two days past `to`. From 9999-12-30 on that is a day in
+// the year 10000, and as text ("+010000-01-01") it sorts before every date.
+const NOW = new Date('2035-06-12T10:00:00Z');
+
+test('#4185 an open window lists a series with a zone like one without', () => {
+  const berlin = insertSeries({
+    title: 'Berlin evening', start: '2035-06-06T16:00:00Z', end: '2035-06-06T17:00:00Z',
+    tzid: 'Europe/Berlin', rule: 'FREQ=WEEKLY;COUNT=3',
+  });
+  const local = insertSeries({
+    title: 'Local evening', start: '2035-06-06T18:00', end: '2035-06-06T19:00', rule: 'FREQ=WEEKLY;COUNT=3',
+  });
+  // `windowDays: null` and `fromToday` as list_upcoming_events (MCP) asks.
+  const starts = (/** @type {number | null} */ windowDays, /** @type {any} */ row) => getUpcomingEvents(db, {
+    userId: 1, limit: 100, windowDays, fromToday: true, now: NOW,
+  }).filter((event) => event.id === row.id).map((event) => event.start_datetime);
+
+  assert.deepEqual(starts(null, local), ['2035-06-13T18:00', '2035-06-20T18:00']);
+  assert.deepEqual(starts(90, berlin), ['2035-06-13T16:00:00Z', '2035-06-20T16:00:00Z']);
+  assert.deepEqual(starts(null, berlin), starts(90, berlin));
+});
+
+test('#4185 every window end up to the last day of the calendar finds the series', () => {
+  const event = { ...la, recurrence_rule: 'FREQ=WEEKLY;COUNT=3' };
+  for (const to of ['9999-12-28', '9999-12-29', '9999-12-30', '9999-12-31']) {
+    assert.deepEqual(
+      expandAndResolveEventRows(db, [event], TODAY, to).map((row) => row.start_datetime),
+      ['2035-06-12T06:30:00Z', '2035-06-19T06:30:00Z'], to,
+    );
+  }
 });

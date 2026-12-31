@@ -128,13 +128,39 @@ test('4a: accent and status bar colour follow the module and a theme switch with
   assert.ok(notes.accent && tasks.accent, 'both modules set an accent');
   assert.notEqual(tasks.accent, notes.accent, 'another module, another accent');
 
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.applyTheme('dark'));
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/theme.js'))).applyTheme('dark'));
   await tab.until('document.documentElement.getAttribute("data-theme") === "dark"', 'the dark theme');
   const dark = await read();
   assert.notEqual(dark.canvas, tasks.canvas, 'the theme did switch');
   assert.notEqual(dark.accent, tasks.accent, 'the accent of the same module in the other theme');
   assert.equal(new Set(dark.bars).size, 1, 'a chosen theme sets one status bar colour for both system themes');
   assert.ok(new Set(tasks.bars).size > 1, 'without a choice the two system themes differ');
+});
+
+// The sheet of an extension module comes after the chosen colours and may use a selector as
+// strong as theirs; the household's choice still holds (#3072).
+test('4a: a chosen module colour beats the sheet of an extension, in both themes and in print', async () => {
+  const tab = await app();
+  const sheet = '/api/v1/modules/assets/probe/probe.css';
+  tab.stubStyle(sheet, ':root { --probe-loaded: yes; --module-tasks: #00ff00 } :root[data-theme="dark"] { --module-tasks: #00ff00 }');
+  await tab.load('/notes');
+  await tab.page.evaluate(async (href) => {
+    const [colours, pageStyle] = ['/utils/module-color-overrides.js', '/shell/router/page-style.js'];
+    const { applyModuleColorOverrides } = await import(colours);
+    const { loadPageStyle } = await import(pageStyle);
+    applyModuleColorOverrides({ tasks: { light: '#112233', dark: '#445566' } });
+    await loadPageStyle(null, href, { extension: true }).ready;
+  }, sheet);
+  const read = () => tab.page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return [root.getPropertyValue('--probe-loaded').trim(), root.getPropertyValue('--module-tasks').trim()];
+  });
+  for (const [theme, colour] of [['light', '#112233'], ['dark', '#445566']]) {
+    await tab.page.evaluate((name) => document.documentElement.setAttribute('data-theme', name), theme);
+    assert.deepEqual(await read(), ['yes', colour], theme);
+  }
+  await tab.page.emulateMediaType('print');
+  assert.deepEqual(await read(), ['yes', '#112233'], 'print');
 });
 
 // In part: unknown-route "renderPage: ein ueberholtes Ziel ..." (the sheet left behind).
@@ -271,21 +297,21 @@ test('4b: switching a module off and reordering redraw the navigation at once, o
   await desktop.load('/notes');
   const before = routes(await desktop.read(SIDEBAR));
   assert.ok(before.includes('/waste') && before.indexOf('/calendar') < before.indexOf('/tasks'), 'the starting order');
-  await desktop.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
-    yuvomi.setModuleOrder(['tasks', 'calendar']);
-    yuvomi.setDisabledModules(['waste']);
+  await desktop.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
+    shell.setModuleOrder(['tasks', 'calendar']);
+    shell.setDisabledModules(['waste']);
   });
   await desktop.until('![...document.querySelectorAll(".nav-sidebar [data-route=\\"/waste\\"]")].length', 'waste to leave the sidebar');
   const after = routes(await desktop.read(SIDEBAR));
   assert.deepEqual([...after].sort(), before.filter((r) => r !== '/waste').sort(), 'only waste is gone');
   assert.ok(after.indexOf('/tasks') < after.indexOf('/calendar'), 'the new order');
-  assert.equal(await desktop.page.evaluate(() => /** @type {any} */ (window).yuvomi.isModuleDisabled('waste')), true);
+  assert.equal(await desktop.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).isModuleDisabled('waste')), true);
 
   const phone = await app({ device: 'mobile' });
   await phone.load('/');
   const bar = routes(await phone.read(TABBAR));
-  await phone.page.evaluate(() => /** @type {any} */ (window).yuvomi.setMobileNavOrder(['notes', 'tasks', 'health']));
+  await phone.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).setMobileNavOrder(['notes', 'tasks', 'health']));
   await phone.until('document.querySelector(".nav-bottom [data-route=\\"/notes\\"]")', 'notes in the tab bar');
   const own = routes(await phone.read(TABBAR));
   assert.notDeepEqual(own, bar);
@@ -357,14 +383,36 @@ test('4b: a count changed by a module is asked again and shown, and survives a r
   for (const holder of [dashboard, dashboard.data ?? {}]) for (const key of Object.keys(holder)) if (/overdue/i.test(key) && typeof holder[key] === 'number') holder[key] = overdue;
   tab.stub('GET', '/api/v1/dashboard', dashboard);
   tab.takeRequests();
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.invalidateModuleCounts());
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).invalidateModuleCounts());
   await tab.until(`[...document.querySelectorAll('.nav-sidebar [data-route="/tasks"] [class*="badge"]')].some((b) => b.textContent.trim() === '${overdue}')`, 'the new count');
   assert.deepEqual(tab.takeRequests().filter((r) => r.startsWith('GET /api/v1/dashboard')).length, 1, 'asked once');
   assert.match((await badge()).label ?? '', /7/, 'the name says the number');
 
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.setModuleOrder(['tasks', 'calendar']));
+  await tab.page.evaluate(async () => (await import(/** @type {string} */ ('/shell/modules.js'))).setModuleOrder(['tasks', 'calendar']));
   await tab.until('document.querySelectorAll(".nav-sidebar [data-route]").length && [...document.querySelectorAll(".nav-sidebar [data-route]")].findIndex((e) => e.dataset.route === "/tasks") < [...document.querySelectorAll(".nav-sidebar [data-route]")].findIndex((e) => e.dataset.route === "/calendar")', 'the redraw');
   assert.equal((await badge()).text, String(overdue), 'the redraw keeps the count');
+});
+
+// Replaces: frontend-audit "das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)".
+test('4b: the more sheet shows the counts already known the moment it opens, without asking', async () => {
+  const tab = await app({ device: 'mobile' });
+  await tab.load('/notes');
+  const dashboard = await tab.page.evaluate(async () => (await fetch('/api/v1/dashboard')).json());
+  Object.assign(dashboard, { overdueTaskCount: 7, health: { ...dashboard.health, dosesTotal: 3, dosesTaken: 0, dosesSkipped: 0 } });
+  tab.stub('GET', '/api/v1/dashboard', dashboard);
+  await tab.load('/notes');
+  // The same answer fills the bar and the memory of the sheet.
+  await tab.until(`[...document.querySelectorAll('.nav-bottom [data-route="/tasks"] [class*="badge"]')].some((b) => b.textContent.trim() === '7')`, 'the counts of the start');
+  tab.takeRequests();
+  const shown = await tab.page.evaluate(() => {
+    const badge = () => document.querySelector('#more-sheet .more-item[data-nav-id="health"] .more-item__badge')?.textContent?.trim();
+    document.querySelectorAll('#more-sheet .more-item__badge').forEach((el) => el.remove());
+    const before = badge() ?? null;
+    /** @type {HTMLElement} */ (document.querySelector('#more-btn')).click();
+    return [before, badge()];
+  });
+  assert.deepEqual(shown, [null, '3'], 'in the same step, before any answer could arrive');
+  assert.deepEqual(tab.takeRequests().filter((r) => r.startsWith('GET /api/v1/dashboard')), []);
 });
 
 // Replaces: frontend-audit "runtime locale changes ...".
@@ -782,11 +830,11 @@ test('4b: a redrawn navigation works like the first one, and the rows of the pag
   const tab = await app();
   await tab.page.setViewport({ width: 1280, height: 600 });
   await tab.load('/housekeeping');
-  const redraw = () => tab.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
+  const redraw = () => tab.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
     const old = document.querySelector('.nav-sidebar__items [data-route="/housekeeping"]');
-    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
-    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+    shell.setModuleOrder(['housekeeping', 'tasks']);
+    shell.setModuleOrder(['tasks', 'housekeeping']);
     return old?.isConnected;
   });
   assert.equal(await redraw(), false, 'the entries were replaced');
@@ -794,10 +842,10 @@ test('4b: a redrawn navigation works like the first one, and the rows of the pag
 
   const overview = await app();
   await overview.load('/');
-  await overview.page.evaluate(() => {
-    const { yuvomi } = /** @type {any} */ (window);
-    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
-    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+  await overview.page.evaluate(async () => {
+    const shell = await import(/** @type {string} */ ('/shell/modules.js'));
+    shell.setModuleOrder(['housekeeping', 'tasks']);
+    shell.setModuleOrder(['tasks', 'housekeeping']);
   });
   await overview.page.$eval('main [data-route][data-object-kind="task"]', (row) => /** @type {HTMLElement} */ (row).click());
   await overview.until(`document.querySelector('${DIALOG}')`, 'the task over the overview');
@@ -844,10 +892,10 @@ test('4c: Back closes an open search first, the page behind it only with the nex
   const tab = await app({ device: 'mobile' });
   await tab.load('/tasks');
   await tab.go('/notes');
-  await tab.page.evaluate(() => {
+  await tab.page.evaluate(async () => {
     const w = /** @type {any} */ (window);
     w.__page = document.querySelector('main#main-content')?.firstElementChild;
-    w.yuvomi.openSearch();
+    (await import(/** @type {string} */ ('/shell/navigation.js'))).openSearch();
   });
   await tab.until(`document.querySelector('${PALETTE}')`, 'the search');
   await tab.page.evaluate('history.back()');
@@ -864,30 +912,71 @@ test('4c: Back closes an open search first, the page behind it only with the nex
 // 4d: the entry and its contract
 // ---------------------------------------------------------------------------
 
-test('4d: window.yuvomi and its old name window.oikos are one contract over the shell modules', async () => {
+/** The two functions third-party modules may count on (MODULES.md, "Talking to the app"). */
+const PROMISED = ['navigate', 'showToast'];
+
+test('4d: window.yuvomi and its old name window.oikos are one frozen object: two promised functions, the others warn', async () => {
   const tab = await app();
+  /** @type {string[]} */
+  const warnings = [];
+  tab.page.on('console', (msg) => { if (msg.text().includes('window.yuvomi.')) warnings.push(msg.text()); });
   await tab.load('/notes');
-  const contract = await tab.page.evaluate(`(async () => {
-    const [nav, mods, theme] = await Promise.all(['/shell/navigation.js', '/shell/modules.js', '/shell/theme.js'].map((p) => import(p)));
-    const shell = { ...nav, ...mods, ...theme };
+  await tab.go('/tasks');
+  await tab.go('/notes');
+  const contract = await tab.page.evaluate(() => {
+    const own = /** @type {any} */ (window).yuvomi;
     return {
-      alias: window.oikos === window.yuvomi,
-      names: Object.keys(window.yuvomi).sort(),
-      functions: Object.values(window.yuvomi).every((v) => typeof v === 'function'),
-      foreign: Object.keys(window.yuvomi).filter((k) => window.yuvomi[k] !== shell[k]).sort(),
-      registrars: Object.keys(window.yuvomi).filter((k) => /^register/.test(k)),
+      alias: /** @type {any} */ (window).oikos === own, frozen: Object.isFrozen(own), names: Object.keys(own).sort(),
+      functions: Object.values(own).every((v) => typeof v === 'function'),
     };
-  })()`);
+  });
+  // The names beside the promised two leave with RETIRED_GLOBALS_END (public/shell/module-app.ts).
   assert.deepEqual(contract, {
-    alias: true,
-    // Third-party modules call these by name; the list only grows (docs/SPEC.md).
+    alias: true, frozen: true, functions: true,
     names: ['applyTheme', 'clearSession', 'feedbackScope', 'invalidateModuleCounts', 'isModuleDisabled', 'moduleOrder', 'navigate',
       'openSearch', 'primeModuleCountsFrom', 'refreshThirdPartyModules', 'replacePageFab', 'restoreThemeColor', 'setDisabledModules',
       'setHiddenModules', 'setMobileNavOrder', 'setModuleOrder', 'setThemeColor', 'showToast', 'takeStartPreferences'],
-    functions: true,
-    foreign: ['feedbackScope', 'showToast'],
-    registrars: [],
   });
+  assert.deepEqual(warnings, [], 'the app itself uses none of the retired ones');
+  assert.equal(await tab.page.evaluate(() => /** @type {any} */ (window).oikos.isModuleDisabled('tasks')), false, 'a retired one still answers');
+  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.isModuleDisabled('tasks'));
+  assert.equal(warnings.length, 1, 'and says so once');
+});
+
+test('4d: the page of a third-party module gets context.app: it moves without a load, and its late success stays out of the next page', async () => {
+  const tab = await app();
+  const ENTRY = '/api/v1/modules/assets/app-probe/index.js';
+  tab.stub('GET', '/api/v1/modules', { data: [{
+    id: 'app-probe', name: 'Probe', version: '1.0.0', enabled: true, status: 'enabled', icon: 'box', accent: '#6366F1',
+    page: { composition: 'reading', width: 'reading', navigation: 'standard', responsive: 'standard' },
+    route: { path: '/m/app-probe', entry: ENTRY, style: null }, menu: { show: true, label: 'Probe', icon: 'box', order: 100 },
+  }] });
+  tab.stubScript(ENTRY, `export function render(container, context) {
+    window.__probe = context;
+    const title = document.createElement('h1');
+    title.textContent = 'Probe';
+    container.replaceChildren(title);
+  }`);
+  await tab.load('/m/app-probe');
+  const got = await tab.page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__sameDocument = true;
+    return { keys: Object.keys(w.__probe).sort(), app: Object.keys(w.__probe.app).sort(), frozen: Object.isFrozen(w.__probe.app) };
+  });
+  assert.deepEqual(got, { keys: ['app', 'page', 'signal', 'user'], app: PROMISED, frozen: true });
+
+  const toasts = () => tab.page.$$eval('.toast-container .toast', (all) => all.map((el) => el.textContent?.trim()));
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('In the module', 'success'));
+  assert.deepEqual(await toasts(), ['In the module']);
+
+  await tab.page.evaluate(() => { void /** @type {any} */ (window).__probe.app.navigate('/notes'); });
+  await tab.until('location.pathname === "/notes" && !document.querySelector(".extension-page")', 'the notes instead of the module');
+  assert.equal(await tab.page.evaluate(() => /** @type {any} */ (window).__sameDocument), true, 'the app was not loaded again');
+  // One after the other: a new toast takes the place of the one before it and would hide it here.
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('Late success', 'success'));
+  assert.deepEqual(await toasts(), []);
+  await tab.page.evaluate(() => /** @type {any} */ (window).__probe.app.showToast('Late error', 'danger'));
+  assert.deepEqual(await toasts(), ['Late error']);
 });
 
 /**
@@ -1055,9 +1144,10 @@ const pageText = (tab) => tab.page.$eval('main#main-content', (main) => main.tex
 /** The two pages that write a late answer into what is on screen: what they ask, and one value per account. */
 const LATE_PAGES = [
   {
-    path: '/health', asks: '/health/vitals', texts: ['95,5', '72,5'],
+    // Entering Health reads all areas from one request (#2360).
+    path: '/health', asks: '/health/summary', texts: ['95,5', '72,5'],
     /** @param {any} real @param {number} which */
-    body: (real, which) => ({ ...real, data: [{ ...real.data.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] }),
+    body: (real, which) => ({ ...real, data: { ...real.data, vitals: [{ ...real.data.vitals.find((/** @type {any} */ v) => v.type === 'weight'), id: 9000 + which, measured_at: new Date().toISOString(), value: [95.5, 72.5][which], value_num: [95.5, 72.5][which] }] } }),
   },
   {
     path: '/contacts', asks: '/contacts', texts: ['Adawert', 'Beawert'],

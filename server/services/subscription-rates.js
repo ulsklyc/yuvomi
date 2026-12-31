@@ -76,7 +76,9 @@ async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) 
   } catch (err) {
     log.warn(`Fixer refresh failed: ${err.message}`);
   }
-  return { ...cached, source: cached.fetchedAt ? 'stale-cache' : 'unavailable' };
+  // Another request may have stored the rate while this one failed.
+  const stored = cachedRates(db, baseCurrency, unique);
+  return { ...stored, source: stored.fetchedAt ? 'stale-cache' : 'unavailable' };
 }
 
 /**

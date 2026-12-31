@@ -347,8 +347,9 @@ test('a navigation to an app route gets the cached shell after the deadline, als
 });
 
 test('what is not an app route never gets the shell before the network has actually failed', async () => {
-  // `/docs` ist die API-Dokumentation des Servers, keine Route der App (Codex zu #1794).
-  for (const path of ['/feed/calendar/abc.ics', '/openapi.json', '/manifest.webmanifest', '/mcp', '/modules/x/page.html', '/docs', '/docs/']) {
+  // `/docs` ist die API-Dokumentation des Servers, keine Route der App (Codex zu #1794);
+  // die Hinweisseite fuer zu alte Browser ist eine Datei (test-browser-floor-page.js).
+  for (const path of ['/feed/calendar/abc.ics', '/openapi.json', '/manifest.webmanifest', '/mcp', '/modules/x/page.html', '/docs', '/docs/', '/browser-too-old.html']) {
     const net = heldFetch();
     const env = loadSw(net.impl);
     await seed(env, SHELL, '/index.html', 'shell');
@@ -366,6 +367,25 @@ test('what is not an app route never gets the shell before the network has actua
     net.calls[0].reject(new TypeError('Failed to fetch'));
     assert.equal((await within(result)).body, 'shell', path);
   }
+});
+
+test('server addresses for sign-in and discovery never pass through the worker (#4165)', async () => {
+  // Kein respondWith: weder die Shell noch ein Cache-Eintrag, dessen Schluessel die
+  // Parameter einer Anmeldung truege.
+  for (const mode of ['navigate', 'cors']) {
+    for (const path of ['/oauth/authorize?client_id=x&state=y', '/oauth', '/.well-known/oauth-protected-resource', '/.well-known/a.json', '/.well-known']) {
+      const net = heldFetch();
+      const env = loadSw(net.impl);
+      await seed(env, SHELL, '/index.html', 'shell');
+      const { result } = env.fetchEvent(path, { mode });
+      await settle();
+      assert.equal(result, undefined, `${path} (${mode}): der Worker hat geantwortet`);
+      assert.equal(net.calls.length, 0, path);
+    }
+  }
+  // Nur diese Wurzeln: `/oauthx` ist eine Adresse der App.
+  const env = loadSw(heldFetch().impl);
+  assert.ok(env.fetchEvent('/oauthx', { mode: 'navigate' }).result);
 });
 
 test('a failing network still falls back at once, without waiting for the deadline', async () => {

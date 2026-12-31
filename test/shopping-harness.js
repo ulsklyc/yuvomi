@@ -67,7 +67,7 @@ export const CATEGORIES = [
  *   lists?: Record<string, unknown>[],
  *   items?: Record<string, unknown>[],
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
- *   write?: (method: string, path: string, body?: unknown) => unknown,
+ *   write?: (method: string, path: string, body?: unknown, opts?: unknown) => unknown,
  *   confirm?: boolean,
  *   user?: Record<string, unknown>,
  *   search?: string,
@@ -140,16 +140,16 @@ export async function renderShopping({
     try { return await fn(); } finally { inflight -= 1; lastAsk = performance.now(); }
   };
   /** @param {string} method */
-  const writer = (method) => (/** @type {string} */ path, /** @type {unknown} */ body) => track(() => {
+  const writer = (method) => (/** @type {string} */ path, /** @type {unknown} */ body, /** @type {unknown} */ opts) => track(() => {
     asked.push(`${method} ${path}`);
     bodies.push([method, String(path), body]);
-    return write(method, String(path), body);
+    return write(method, String(path), body, opts);
   });
   const apiStub = {
     get: (/** @type {string} */ path) => track(() => { asked.push(String(path)); return answer(String(path)); }),
-    getWithSource: (/** @type {string} */ path) => track(() => {
+    getWithSource: (/** @type {string} */ path) => track(async () => {
       asked.push(String(path));
-      return { data: answer(String(path)), fromCache: false };
+      return { data: await answer(String(path)), fromCache: false };
     }),
     post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE'),
   };

@@ -385,6 +385,66 @@ test('ein Zonenwechsel gilt sofort: die Anzeige folgt, die Seite zeichnet neu, d
   });
 });
 
+test('the closed zone select stands with its value at once, the 420 zones follow or come with the first reach for it (#2359)', async () => {
+  const { render } = await import('../public/settings/pages/personal-appearance.ts');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+  /** The sheet with its frames held back; `paint()` lets them come. */
+  const withSheet = (/** @type {string | null} */ timezone, /** @type {(sheet: any) => Promise<void>} */ fn) => {
+    const preferences = { timezone, timezone_effective: timezone ?? 'Europe/Berlin' };
+    return withPreferences(preferences, async ({ doc }) => {
+      /** @type {(() => void)[]} */
+      const frames = [];
+      const real = globalThis.requestAnimationFrame;
+      globalThis.requestAnimationFrame = (/** @type {any} */ cb) => { frames.push(cb); return 0; };
+      try {
+        resetPreferencesCache();
+        const container = doc.createElement('div');
+        doc.body.append(container);
+        await render(container, /** @type {any} */ ({ user: { id: 1, role: 'admin' } }));
+        const select = container.querySelector('#timezone-select');
+        await fn({
+          select, preferences,
+          values: () => select.querySelectorAll('option').map((/** @type {any} */ o) => o.getAttribute('value')),
+          chosen: () => [select.value, select.querySelector('option[selected]')?.textContent.trim()],
+          paint: async () => { for (const cb of frames.splice(0)) cb(); await new Promise((r) => { setTimeout(r, 5); }); await settle(); },
+        });
+      } finally { globalThis.requestAnimationFrame = real; }
+    });
+  };
+  await withSheet('America/New_York', async ({ values, chosen, paint }) => {
+    assert.deepEqual([values(), chosen()], [['', 'UTC', 'America/New_York'], ['America/New_York', 'New York']], 'the first picture');
+    await paint();
+    assert.ok(values().length > 300 && values().includes('Asia/Tokyo'), `then every zone: ${values().length}`);
+    assert.deepEqual(chosen(), ['America/New_York', 'New York']);
+  });
+  for (const type of ['focus', 'pointerdown']) {
+    await withSheet('America/New_York', async ({ select, values, chosen }) => {
+      select.dispatchEvent({ type });
+      assert.ok(values().length > 300, `${type}: list, letters and arrows know every zone, before the frame`);
+      assert.deepEqual(chosen(), ['America/New_York', 'New York']);
+    });
+  }
+  // A value chosen before the zones came is not taken back by them: not while it is
+  // being saved, and not after the save.
+  await withSheet('America/New_York', async ({ select, preferences, values, chosen, paint }) => {
+    select.value = 'UTC';
+    const { fetch } = globalThis;
+    /** @type {(value?: unknown) => void} */
+    let answer = () => {};
+    globalThis.fetch = /** @type {any} */ (async (/** @type {any[]} */ ...args) => { await new Promise((r) => { answer = r; }); return /** @type {any} */ (fetch)(...args); });
+    select.dispatchEvent({ type: 'change', bubbles: true });
+    await paint();
+    assert.equal(preferences.timezone, 'America/New_York', 'reach: the save is still on its way');
+    assert.ok(values().length > 300);
+    assert.deepEqual(chosen(), ['UTC', 'UTC']);
+    globalThis.fetch = fetch;
+    answer();
+    await paint();
+    assert.equal(preferences.timezone, 'UTC');
+    assert.deepEqual(chosen(), ['UTC', 'UTC']);
+  });
+});
+
 test('auf timezone-changed laedt der Router die gezeigte Seite neu', async () => {
   await withPreferences({}, async ({ window }) => {
     /** @type {unknown[][]} */

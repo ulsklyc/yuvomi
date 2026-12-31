@@ -315,7 +315,7 @@ export function scheduleCalendarDeleteWithUndo({
   render,
   // The late re-renders (commit after the Undo window, Undo itself) run outside
   // any handler, after the user may have moved focus into the rebuilt view. The
-  // page passes `renderKeepingFocus` from components/modal.js here (#1083). The
+  // page passes `renderKeepingFocus` from components/dialog-focus.ts here (#1083). The
   // first render belongs to the delete gesture, which restores its own focus.
   keepFocus = (renderNow) => renderNow(),
   // Undo from the keyboard: the toast removes its focused button BEFORE it calls

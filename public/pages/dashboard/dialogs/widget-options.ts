@@ -1,7 +1,7 @@
 import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 import { normalizeShoppingListSelection, normalizeCalendarSelection } from '/utils/dashboard-widgets.ts';
 import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.ts';
 import { getExtensionWidgetMeta } from '/utils/extension-widgets.ts';
@@ -210,6 +210,18 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
           <span>${list.name}</span>
         </label>`) : html`<p class="widget-options__hint">${t('dashboard.noShoppingLists')}</p>`}
       </fieldset>`
+    : id === 'health' ? html`
+      <fieldset class="form-group widget-options__group">
+        <legend class="form-label">${t('dashboard.optionHealthScope')}</legend>
+        <label class="widget-options__choice">
+          <input type="radio" name="health-scope" value="all" ?checked=${options.scope !== 'mine'}>
+          <span>${t('dashboard.optionHealthAll')}</span>
+        </label>
+        <label class="widget-options__choice">
+          <input type="radio" name="health-scope" value="mine" ?checked=${options.scope === 'mine'}>
+          <span>${t('dashboard.optionHealthMine')}</span>
+        </label>
+      </fieldset>`
     : id === 'tasks' ? html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionTaskCategories')}</legend>
@@ -282,6 +294,9 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
               [...panel.querySelectorAll('input[name="shopping-list"]:checked')].map((el) => el.value),
             );
             if (picked.length) next.lists = picked;
+          } else if (id === 'health') {
+            const scope = panel.querySelector('input[name="health-scope"]:checked')?.value;
+            if (scope === 'mine') next.scope = 'mine';
           } else if (id === 'tasks') {
             const picked = [...panel.querySelectorAll('input[name="task-category"]:checked')].map((el) => el.value);
             // Keine Auswahl heisst „alle" - eine leere Liste als Filter waere

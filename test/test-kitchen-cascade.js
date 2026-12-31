@@ -14,12 +14,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appCss, live, masters, nameOf, one, snapshot, within, withShell } from './drawn-app.js';
+import { readFileSync } from './read-source.js';
 import { DESKTOP, PHONE, at, parseHtml, px, token } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
 import { withMeals } from './meals-harness.js';
 import { stage } from './overview-harness/stage.js';
 import { mountKitchenSearchTrailing, renderKitchenTabsBar } from '../public/utils/kitchen-tabs.ts';
+import { ingredientRowHTML } from '../public/utils/ingredient-row.ts';
 import { swapPage } from '../public/utils/view-transition.ts';
+import { todayKey } from '../public/shared/date.ts';
 
 const KITCHEN = ['meals', 'pantry', 'recipes', 'shopping'];
 const ALL = await masters(() => true);
@@ -56,8 +59,21 @@ test('Kueche mobil D11: Kapsel 36-40px hoch, 12px Luft ums Wort, der Zaehler mit
         assert.ok(px(read(m, tab, 'gap', env)) >= 4, `${where}: der Zaehler klebt am Wort`);
         const badge = one(tab, '.sub-tab__badge');
         for (const side of ['padding-inline-start', 'padding-inline-end']) assert.ok(px(read(m, badge, side, env)) >= 4, `${where}: der Zaehler hat keine Luft in seiner Marke`);
+        // In der zurueckgenommenen Tinte des Reiters stand die Zahl bei 4.02:1.
+        assert.equal(read(m, badge, 'color', env), token('--color-text-primary'), `${where}: die Zahl traegt volle Tinte`);
       }
     }
+  }
+});
+
+test('Kueche: eine Seite heisst in ihrer Ueberschrift wie ihr Reiter, und der Weg in den Einkauf heisst ueberall gleich', () => {
+  const words = (/** @type {any} */ el) => String(el.textContent).trim();
+  for (const m of MOBILE) assert.equal(words(one(/** @type {any} */ (m.root), 'h1')), words(one(m.bar, '[aria-current="page"], [aria-selected="true"]')).replace(/\d+$/, ''), m.page);
+  const { toShoppingList, toShoppingListNamed } = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8')).common;
+  const named = new RegExp(`^${toShoppingListNamed.replace(/\{\{\w+\}\}/g, '.+')}$`);
+  for (const page of ['meals', 'recipes']) {
+    const said = BARS.filter((m) => m.page === page).flatMap((m) => [...m.root.querySelectorAll('button')]).map((el) => el.getAttribute('aria-label') ?? words(el));
+    assert.ok(said.some((s) => s === toShoppingList || named.test(s)), page);
   }
 });
 
@@ -237,7 +253,7 @@ const LANE = { '/meals': [16, 80], '/recipes': [96, 60], '/shopping': [156, 90],
 /**
  * Die Kuechen-Leiste auf einer Buehne mit Lage und Beobachtern, die der Fall selbst ausloest.
  * @param {{ width?: number }} options
- * @param {(k: { doc: any, port: any, tapped: string[], observers: any[], sizes: any[], show: (route: string, from?: string | null) => Promise<any>, pillAt: () => string }) => unknown} fn
+ * @param {(k: { doc: any, port: any, tapped: string[], asked: string[], observers: any[], sizes: any[], show: (route: string, from?: string | null) => Promise<any>, pillAt: () => string }) => unknown} fn
  */
 async function withKitchen({ width = 390 }, fn) {
   /** @type {any[]} */
@@ -254,16 +270,18 @@ async function withKitchen({ width = 390 }, fn) {
   };
   /** @type {string[]} */
   const tapped = [];
+  /** @type {string[]} */
+  const asked = [];
   const s = stage({ width, media: { pointer: 'coarse', hover: 'none' },
     rect: (el) => (LANE[el.dataset?.tabId] ? { left: LANE[el.dataset.tabId][0], top: 0, width: LANE[el.dataset.tabId][1], height: 48 } : null),
     // Eine angenommene Navigation, deren Seite noch laedt.
     yuvomi: { navigate: (/** @type {string} */ route) => { tapped.push(route); return new Promise(() => {}); } },
-    globals: { MutationObserver: observer(observers), ResizeObserver: observer(sizes), __apiStub: { get: async () => ({ data: { shopping: { open: 4 } } }) } } });
+    globals: { MutationObserver: observer(observers), ResizeObserver: observer(sizes), __apiStub: { get: async (/** @type {string} */ path) => { asked.push(path); return { data: { shopping: { open: 4 }, pantry: { attention: 2 } } }; } } } });
   for (const [name, side] of /** @type {const} */ ([['offsetLeft', 'left'], ['offsetTop', 'top']])) Object.defineProperty(FakeElement.prototype, name, { configurable: true, get() { return this.getBoundingClientRect()[side]; } });
   try {
     s.doc.body.insertAdjacentHTML('beforeend', '<main id="main-content"></main>');
     const port = /** @type {any} */ (s.doc.querySelector('#main-content'));
-    await fn({ doc: s.doc, port, tapped, observers, sizes,
+    await fn({ doc: s.doc, port, tapped, asked, observers, sizes,
       async show(route, from = null) {
         let bar;
         await swapPage(() => {
@@ -302,6 +320,22 @@ test('Kueche D1: Auswahl, Zahlen und Kapsel wechseln erst mit dem Inhalt - nicht
     for (const o of observers) o.fire(bar);
     assert.deepEqual(doc.animations, [], 'im Tausch gleitet die Kapsel noch - sie stuende erst nach dem Inhalt am Ziel');
     assert.equal(port.querySelectorAll('.seg-indicator').length, 1, 'eine Kapsel, nie mehr');
+  });
+});
+
+test('Kueche: die Zahl ersetzt nie den Namen des Reiters, zaehlt nur Offenes und fragt mit dem Tag des Haushalts', async () => {
+  await withKitchen({}, async ({ asked, show }) => {
+    const bar = await show('/meals');
+    const tab = (/** @type {string} */ route) => one(bar, `[data-tab-id="${route}"]`);
+    const badge = (/** @type {string} */ route) => one(tab(route), '.sub-tab__badge');
+    for (let i = 0; i < 100 && !badge('/pantry').textContent; i += 1) await new Promise((r) => { setTimeout(r, 10); });
+    assert.equal(asked[0], `/kitchen/summary?today=${todayKey()}`, 'der Server rechnet sonst in UTC');
+    for (const [route, name, state] of [['/shopping', 'nav.shopping', 'nav.shoppingOpen{"count":4}'], ['/pantry', 'nav.pantry', 'nav.pantryAttention{"count":2}']]) {
+      assert.equal(tab(route).getAttribute('aria-label'), `${name}: ${state}`);
+      assert.equal(badge(route).getAttribute('aria-hidden'), 'true', 'der Name nennt sie schon');
+    }
+    // Rezepte und Mahlzeiten waeren Bestand oder Abwesenheit, nichts, das wartet.
+    for (const route of ['/meals', '/recipes']) assert.equal(badge(route).textContent, '', route);
   });
 });
 
@@ -409,6 +443,31 @@ test('Kueche mobil: die Suche bleibt ein Feld und fuellt ihre Zeile, wo andere K
 });
 
 // Re-Critique 2026-09-28 (A4 P2-7): drei Felder in EINER Flex-Reihe - im 520px-Dialog las sich die Kategorie als "Fleisch &...".
+/** The lines of an ingredient row, each as its columns; the labels stand on lines of their own. @param {unknown} value */
+const gridLines = (value) => [...String(value).matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/));
+/** @param {unknown} value */
+const fieldLines = (value) => gridLines(value).filter((line) => !line.some((name) => name.endsWith('-label')));
+
+test('#1507: the labels of the ingredient fields stand once, right above the fields of the first row', () => {
+  const edit = ALL.find((m) => m.page === 'recipes' && m.state === 'admin-edit');
+  assert.ok(edit, 'Reichweite: das Rezeptformular');
+  const css = appCss(edit.sheet);
+  const list = one(parseHtml(`<div class="recipe-ingredient-list">${ingredientRowHTML({ name: 'Mehl' })}${ingredientRowHTML()}</div>`), '.recipe-ingredient-list');
+  const [first, second] = list.querySelectorAll('.ingredient-row');
+  for (const width of [300, 543, 544, 642]) {
+    const get = (/** @type {any} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: within(css, DESKTOP, { 'ingredient-rows': width }), state: STILL });
+    const shown = (/** @type {any} */ row) => [...row.querySelectorAll('.ingredient-row__label')].map((el) => get(el, 'display') !== 'none');
+    assert.deepEqual([shown(first), shown(second)], [[true, true, true], [false, false, false]], `${width}px`);
+    const lines = gridLines(get(first, 'grid-template-areas'));
+    const cell = (/** @type {string} */ sel) => { const area = String(get(one(first, sel), 'grid-area')); const line = lines.findIndex((l) => l.includes(area)); return [line, lines[line]?.indexOf(area)]; };
+    for (const part of ['name', 'qty', 'cat']) {
+      const [line, column] = cell(`.ingredient-row__${part}`);
+      assert.ok(line > 0, `${width}px: ${part}`);
+      assert.deepEqual(cell(`.ingredient-row__label--${part}`), [line - 1, column], `${width}px: ${part}`);
+    }
+  }
+});
+
 test('Zutatenzeile: in der schmalen Liste steht der Name allein in Zeile eins, Menge und Kategorie teilen Zeile zwei', () => {
   const edit = ALL.find((m) => m.page === 'recipes' && m.state === 'admin-edit');
   assert.ok(edit, 'Reichweite: das Rezeptformular');
@@ -419,7 +478,7 @@ test('Zutatenzeile: in der schmalen Liste steht der Name allein in Zeile eins, M
     const get = (/** @type {any} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: within(css, base, { 'ingredient-rows': width }), state: STILL });
     for (const row of rows) {
       assert.equal(get(row, 'display'), 'grid', `${width}px`);
-      const areas = [...String(get(row, 'grid-template-areas')).matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/));
+      const areas = fieldLines(get(row, 'grid-template-areas'));
       assert.equal(areas.length, lines, `${width}px`);
       /** Die Zeile, in der ein Feld steht. */
       const lineOf = (/** @type {string} */ sel) => areas.findIndex((line) => line.includes(String(get(one(row, sel), 'grid-area'))));
@@ -447,4 +506,27 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
     });
     assert.equal(new Set(dots).size, 4, 'vier verschiedene Toene');
   }
+});
+
+test('Zeilenname der Kueche: er bricht in Woertern um, mit Trennstrich, nie gekuerzt und nie auf ein Zeichen schmal', () => {
+  const names = ALL.filter((m) => KITCHEN.includes(m.page)).flatMap((m) => [...m.root.querySelectorAll('.list-row__name')].map((el) => ({ css: appCss(m.sheet), el, page: m.page })));
+  assert.deepEqual(['pantry', 'recipes', 'shopping'].filter((page) => !names.some((n) => n.page === page)), [], 'Reichweite');
+  // Bei 320px blieben von "Broccoli" vier Zeichen, und als Flex-Kind, das nicht waechst, stand der Name 8px breit.
+  const wrong = names.map((n) => [n, ...['overflow-wrap', 'hyphens', 'flex-grow', 'text-overflow', 'white-space'].map((prop) => read(n, n.el, prop, at(PHONE, { width: 320 })))])
+    .filter(([, wrap, hyphens, grow, overflow, space]) => wrap !== 'anywhere' || hyphens !== 'auto' || grow !== '1' || overflow === 'ellipsis' || space === 'nowrap')
+    .map(([n, ...got]) => { const { page, el } = /** @type {(typeof names)[number]} */ (n); return `${page}: ${nameOf(el)} ${got}`; });
+  assert.deepEqual([...new Set(wrong)], []);
+});
+
+test('Rezeptzeile: der Mehr-Knopf steht auf jeder Breite, und schmal rueckt die Zutatenzahl unter den Namen', () => {
+  const m = ALL.find((x) => x.page === 'recipes' && x.root.querySelector('.recipe-row__more') && x.root.querySelector('.recipe-row__sub'));
+  assert.ok(m, 'Reichweite');
+  const css = appCss(m.sheet);
+  /** @param {string} sel @param {string} prop @param {number} rows */
+  const got = (sel, prop, rows) => css.value(one(m.root, sel), prop, { env: within(css, PHONE, { 'list-rows': rows }), state: STILL });
+  for (const rows of [288, 480, 481, 720]) assert.equal(got('.recipe-row__more', 'display', rows), 'flex', `${rows}px`);
+  for (const [rows, basis] of [[288, '100%'], [480, '100%']]) {
+    assert.deepEqual([got('.recipe-row__sub', 'display', Number(rows)), got('.recipe-row__sub', 'flex-basis', Number(rows))], ['block', basis], `${rows}px`);
+  }
+  assert.notEqual(got('.recipe-row__sub', 'flex-basis', 481), '100%', 'breit steht sie neben dem Namen');
 });

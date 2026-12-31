@@ -6,11 +6,11 @@
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { parseLocalDateKey } from '/shared/date.ts';
+import { parseLocalDateKey, todayKey } from '/shared/date.ts';
 import { FLOW_LEVELS, flowLevel, symptomType, PHASE, normalizeSymptomEntries } from '/shared/health-cycle/vocabulary.ts';
 import { buildCycleCalendar } from '/shared/health-cycle/calendar.ts';
 import { predictSymptomLikelihood } from '/shared/health-cycle/symptoms.ts';
-import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleSettings } from './cycle-model.ts';
+import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, currentCycleReader, cycleSettings } from './cycle-model.ts';
 import type { CycleCalendarCell, CyclePmsWindow } from './cycle-model.ts';
 import { symptomLikelihoodMarkup } from './cycle-trends.ts';
 
@@ -21,7 +21,7 @@ import { symptomLikelihoodMarkup } from './cycle-trends.ts';
 function cycleMonthLabel(anchorKey: string) {
   const d = parseLocalDateKey(`${anchorKey.slice(0, 7)}-01`);
   try {
-    return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(d);
+    return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long', year: 'numeric' }).format(d);
   } catch {
     return anchorKey.slice(0, 7);
   }
@@ -84,7 +84,7 @@ export function cycleDayLabel(c: CycleCalendarCell, { symptom = null, pms = fals
  *                          er nicht mehr (#1265). Dieselbe Form, die eine
  *                          fremde Ansicht schon immer bekommt.
  */
-export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, canEdit = own) {
+export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, canEdit = own, reader = currentCycleReader()) {
   const cal = buildCycleCalendar(cycle.anchor, {
     periods: cycle.periods, logs: cycle.logs, settings: cycleSettings(), weekStartsOn: 1,
   });
@@ -103,7 +103,7 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
         .filter((l) => normalizeSymptomEntries(l.symptoms as Array<{ key: string; intensity?: number }>).some((e) => e.key === cycle.likelihoodSymptom))
         .map((l) => String(l.log_date).slice(0, 10)),
     );
-    predictedDates = new Set(predictSymptomLikelihood(cycle.logs, cycle.periods, settings, cycle.likelihoodSymptom).likelyDates);
+    predictedDates = new Set(predictSymptomLikelihood(cycle.logs, cycle.periods, settings, cycle.likelihoodSymptom, todayKey(), reader).likelyDates);
   }
 
   // Intimitäts-Marker NUR in der eigenen Ansicht - das Feld kommt bei
@@ -238,7 +238,7 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
         </div>
         <div class="cycle-cal__rail">
           ${cycleLegendMarkup({ hasConfirmedOvulation, showPms: pmsVisibleInMonth, own, seen })}
-          ${symptomLikelihoodMarkup()}
+          ${symptomLikelihoodMarkup(reader)}
         </div>
       </div>
     </section>`;

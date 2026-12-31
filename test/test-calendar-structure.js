@@ -119,6 +119,11 @@ const EXPECTED = [
   'DELETE /:id',
   'DELETE /:seriesId/occurrences/:recurrenceId',
   'DELETE /:seriesId/occurrences/:recurrenceId/following',
+  // event comments (#3799)
+  'GET /:id/comments',
+  'POST /:id/comments',
+  'PATCH /:id/comments/:commentId',
+  'DELETE /:id/comments/:commentId',
   // caldav (events + reminders)
   'POST /caldav/accounts',
   'GET /caldav/accounts',

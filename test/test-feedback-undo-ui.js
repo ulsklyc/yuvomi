@@ -7,14 +7,12 @@
  *        Buchungen, Ausgabengruppe). Die Server-Gegenwege halten die Route-Suiten
  *        (rewards-routes, housekeeping-routes, health-api,
  *        subscription-renew-permission); hier steht, dass die Seiten sie nutzen.
- * Ausfuehren: node --test test/test-feedback-undo-ui.js
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-feedback-undo-ui.js
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { offerUndo } from '../public/utils/undo-delete.ts';
 import { healthSource, pageSource } from './page-files.js';
-
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 /** Der Rumpf einer Funktion (bis zur naechsten Funktion auf oberster Ebene). */
 function body(src, signature) {
@@ -25,12 +23,45 @@ function body(src, signature) {
   return rest.slice(0, end < 0 ? undefined : end);
 }
 
-test('undo-delete: offerUndo ist der eine Baustein der Quittung mit Rueckweg', () => {
-  const ux = read('public/utils/undo-delete.ts');
-  const fn = body(ux, 'export function offerUndo(');
-  assert.match(fn, /showToast\(message, 'default', duration, action, \{ scope, handle \}\)/, 'eine Form: default, Frist, Aktion (seit R24 mit Modul-Marke und Nachtrag)');
+test('undo-delete: offerUndo ist der eine Baustein der Quittung mit Rueckweg', async (t) => {
+  /** @type {any[][]} */
+  const shown = [];
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { yuvomi: { showToast: (/** @type {any[]} */ ...args) => { shown.push(args); return true; } } } });
+  t.after(() => { if (own) Object.defineProperty(globalThis, 'window', own); else Reflect.deleteProperty(globalThis, 'window'); });
+  let undone = 0;
+  const undo = async () => { undone += 1; };
+
+  const receipt = offerUndo({ message: 'Ibuprofen eingenommen.', undo, scope: 7 });
+  const [message, tone, duration, action, { scope, handle }] = shown[0];
+  assert.deepEqual([message, tone, duration, scope], ['Ibuprofen eingenommen.', 'default', 5000, 7], 'eine Form: default, Frist, Modul-Marke');
+  assert.equal(receipt.shown, true);
+  /** @type {string[]} */
+  const later = [];
+  handle.setMessage = (/** @type {string} */ text) => later.push(text);
+  receipt.update('Naechste morgen.');
+  assert.deepEqual(later, ['Naechste morgen.'], 'der Nachtrag geht an denselben Toast');
+  await action();
+  await action();
+  assert.equal(undone, 1, 'zweimal getippt nimmt einmal zurueck');
+
   // QUITTUNG IM TIPP (R24): Rueckgaengig wartet auf die laufende Anfrage und tut nichts, wenn sie scheiterte.
-  assert.match(fn, /if \(pending\) \{\s*try \{ await pending; \} catch \{ return; \}\s*\}\s*try \{\s*await undo\(\);/);
+  let answer = () => {};
+  offerUndo({ message: 'Erledigt.', undo, pending: new Promise((resolve) => { answer = () => resolve(null); }) });
+  const waiting = shown[1][3]();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(undone, 1, 'die Anfrage laeuft noch');
+  answer();
+  await waiting;
+  assert.equal(undone, 2);
+  /** @type {Error[]} */
+  const errors = [];
+  offerUndo({ message: 'Erledigt.', undo, onError: (err) => errors.push(err), pending: Promise.reject(new Error('offline')) });
+  await shown[2][3]();
+  assert.deepEqual([undone, errors.length], [2, 0], 'nichts zurueckzunehmen, und den Fehler meldet der Aufrufer');
+  offerUndo({ message: 'Erledigt.', undo: async () => { throw new Error('409'); }, onError: (err) => errors.push(err) });
+  await shown[3][3]();
+  assert.deepEqual(errors.map((err) => err.message), ['409'], 'ein gescheiterter Rueckweg kommt beim Aufrufer an');
 });
 
 // Aufgaben (Haken und Wisch: Quittung im Tipp mit Titel von vor dem Wechsel,

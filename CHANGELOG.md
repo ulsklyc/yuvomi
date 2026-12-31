@@ -7,13 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.104.0] - 2026-12-29
+
 ### Added
+- **Entering Health takes 11 requests instead of 20** (#2360). The new `GET /api/v1/health/summary`
+  answers in one request what the page asked area by area, under each area's own visibility and
+  permission rules, so a household behind one address reaches the request limit later and the area
+  list no longer waits for the slowest of several answers. Like `/health/vitals` it takes the
+  readings of a period and the newest per type (`vitals_from`, `vitals_to`, `vitals_latest`) instead
+  of the whole history. `areas` limits it to the areas you name, and an area that cannot be read is
+  listed in `failed` while the others still answer.
+- **Members can choose larger text for their own account** (#2886). Under Settings → Appearance,
+  turn on "Larger text" to enlarge the text of the app to 125%, with line spacing following (the
+  large page titles and the tab bar keep their size), on every device where you are signed in,
+  without changing anything for other household members. The device remembers the choice so the
+  first paint already has the chosen size, also offline, and clears it on sign-out; the pages before
+  signing in always open at the default size. A device that is already open picks up a change made
+  elsewhere when the app is next loaded. `GET` and `PUT /api/v1/preferences` accept `large_text`
+  (boolean, default `false`).
+- **More than one holiday region, each with its own color** (#3786). Settings > Calendar lets you
+  add up to nine additional countries, subdivisions or school-holiday groups beside the existing
+  primary region, each with its own color. Each entry carries its region's short code; the same holiday
+  on the same days is one entry that names all its regions. Households with one region see no change.
+- **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
+  multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
+  with one equal-width segment per person in that member's colour (primary assignee first). The
+  edge sits inside the chip's existing box so cell height and "+N" overflow stay unchanged, and
+  it works in both desktop month chips and phone month title rows. Unassigned events show no
+  mark, and assignee names stay in the chip's `title` attribute.
+- **A recipe can carry nutrition per portion, and you can log it as eaten** (#1327). Type the eight
+  values of one portion into the recipe; an empty field means unknown, 0 means none. "Log as eaten"
+  on the recipe asks how many portions, for whom, which day and meal, and writes the multiplied
+  numbers into the nutrition log. The entry keeps them when the recipe changes. Nothing is computed
+  from ingredients. `POST` and `PUT /api/v1/recipes` accept `nutrition_*`; new:
+  `POST /api/v1/health/nutrition/entries/from-recipe`.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the
   last time it was done. Routines have their own view in Tasks with what needs attention now, and
   are left out of the list, the board, the calendar, the overdue count and CalDAV to-do lists. A
   task already kept in a CalDAV list cannot become one.
+- **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
+  Recording a settlement never creates a budget entry automatically. Whoever records a payment is
+  offered an optional confirmation step right after it; the receiver, the payer and whoever may
+  change the payment also find "Add as income" on it in the activity feed. Both need write access
+  to the budget and are not there for guests. Amount, date, title, category and account
+  (defaulting to the receiver's last visible manual income entry account, or their first active
+  budget account) are prefilled and editable. The income belongs to the receiver; only when that
+  is a guest it is your own. In personal budgets it starts private to them, and booking it for
+  them gives you no right to it. When you reverse the payment, their income stays. Over the API
+  you can take back one you booked yourself while it is unchanged (`remove_budget_income`);
+  otherwise the answer says `budget_income_kept`.
+  The amount is in the currency of the chosen account; the dialog says so when it differs from the
+  settlement.
+  Reversing a settlement never silently changes the budget: it offers the option to remove the
+  linked income, and if that income was edited after creation it warns and requires explicit
+  confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`
+  and rolling back the reversal atomically). New endpoints:
+  `GET /api/v1/split-expenses/groups/{id}/settlement-income-defaults` and
+  `POST /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income`.
 - **A new expense can be split while you add it** (#2592). The dialog of a new budget expense has a
   "Split this expense" switch with group, payer and shares; the entry and the split expense are saved
   together, or neither is. The group used last is preselected, also when you move a saved entry to
@@ -65,8 +117,238 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three counts; their finished turns are in the days.
 - **The search finds the schedule under "timetable"**, in every language, and its settings say that
   school timetables belong there (#3795).
+- **A Mealie label with the name of a shopping category is used** (#3790). Upper and lower case
+  do not matter, and a built-in category also matches under its name in the household language. No
+  category is created. The next sync reads your mirrored recipes again, and so does the first one
+  after you change your categories; ingredients already on a shopping list stay as they are. A label
+  you change in Mealie counts once Mealie reports the recipe as changed.
+- **Import a bank export file into the budget** (#1000). "Import CSV" in the menu of the transaction
+  list reads the file your bank exports, shows it before anything is saved, and lets you say which
+  column is the date, the amount (or debit and credit) and the description. Account lines above the
+  table and subtotals between the bookings are recognised, and where the file does not show the
+  usual sign of a debit or credit column, the dialog asks. The mapping is remembered for the next
+  file with the same header row and can be saved to a file and handed on. Rows you imported before
+  are skipped, also after a change of the household currency, a broken row does not stop the others,
+  and the result names both. An account is optional, categories stay empty unless a column holds
+  them, and the CSV that Yuvomi exports is read back without any choice, as plain entries (not a
+  restore). An amount in another currency than the account is reported, not converted.
+- **For module authors: every entry of a module now gets `app`** with `navigate(path)` and
+  `showToast(message, type, duration, action)`: the page as `context.app`, a dashboard widget and a
+  settings sheet in their second argument. Until now a module could open another page or show a
+  message only through the undocumented global `window.yuvomi`. A success message that arrives
+  after the person moved on no longer appears in the next module. For a module that also runs on
+  older versions: `const app = context.app ?? window.yuvomi;`. See "Talking To The App" in
+  MODULES.md.
+- **The calendar has a view with a column per person** (#1062), on a screen at least 640px wide.
+  "People" shows the week with a column for the whole family and one for each household member, and
+  the "+" in a column adds an event for that person. The person filter picks the columns, also
+  together with "Assigned to me", and `p` opens the view.
+- **The calendar has a view with one block per day of the week** (#1757). "Blocks" stands between
+  Week and People in the view switcher (key `b`) and shows all seven days on one screen without an
+  hour axis, on a phone too. A day with more entries than fit shows how many more there are and
+  opens that day. Each block has its own button for a new event.
+- **The month view shows the calendar week of every row** (#2878), on a screen at least 640px wide.
+  If the week starts on Sunday or Saturday, the row and the title of the week view name the week
+  that most of its days belong to.
+- **A calendar event can be duplicated** (#1632). "Duplicate" in the event view opens the form for a
+  new event with everything filled in; nothing is created before you save. The repeat rule, the
+  countdown and the attachment are not copied, and one occurrence of a series becomes a single
+  event. The copy starts in the calendar of the original if you can write to it, otherwise with
+  "Store locally only", and a copy from a subscription that is not shared starts as "Only me". In
+  the API, `GET /api/v1/calendar/sync-targets` now returns `calendarRefId` for Google and CalDAV,
+  and events carry `subscription_shared`.
+- **A calendar event can repeat monthly on a weekday, such as the third Sunday** (#2876). Choose
+  "Monthly" in the event dialog, turn on "On a weekday of the month" and pick first to fourth or
+  last; the start date suggests the choice. Series from other calendars written as
+  `BYDAY=SU;BYSETPOS=3` now repeat on that Sunday, a file import keeps such rules, and Outlook
+  receives them as a weekday pattern.
+- **A longer period can stand in the calendar as a thin marker** (#2501), for example a holiday or
+  the car at the garage. "Show as marker" under More settings draws the event as a narrow band in
+  the month and leaves it out of "+N"; week and day show a thinner row. The switch stays in Yuvomi:
+  it is not sent to a calendar provider, and a sync keeps it. In the API it is `is_marker`.
+- **Calendar events have comments** (#3799). Open an event to write, mention members with `@Name`,
+  edit your comment or remove it with undo, as on tasks. Who may see the event may read its
+  comments, and a recurring event has one thread for the series. Comments are not written to a
+  synced calendar and go when the event is deleted.
+- **A calendar can bring its own people and visibility for new events** (#3793), for example
+  "Parents" with both parents and "Assignees only". You set them when you edit the calendar, and
+  both can still be changed in the event. Existing events stay as they are.
+- **A CalDAV account's sign-in can be changed in Settings > Modules > Calendar sync** (#3531). A new
+  password meant removing the account and adding it again, which lost the choice of calendars and
+  the default people. An empty password field keeps the saved one; another server or username needs
+  the password again.
+- **The admins hear when Google or Outlook refuses the saved sign-in** (#3663). Calendar sync used
+  to pause without a word. Each admin with push notifications on now gets one notice per connection,
+  also for one that was already broken before this update, and Settings > Modules > Calendar sync
+  says at the top that you need to reconnect.
+- **An address opens in the device's maps app, and can be copied** (#2535). "Open in Maps" on an
+  event location and on a contact address uses the maps app of the device on Android, Apple Maps on
+  iPhone and iPad, and OpenStreetMap elsewhere. "Copy address" is new on both. Nothing is sent
+  anywhere before you tap, and a location with a link in it, such as a meeting room, can only be
+  copied.
+- **The overview, the wall display, tasks and the calendar show changes from other devices**
+  (#2994). A task ticked off on a phone, or an event added through CalDAV or the API, appears within
+  about ten seconds without a reload, and so does a member's new name, colour or picture. While a
+  dialog is open, a field is being typed in or something is being dragged, the page waits and
+  catches up afterwards. New route: `GET /api/v1/dashboard/versions`.
+- **A personal daily summary at a time you choose** (#3798). Under Settings > Account >
+  Notifications each member can switch on one message a day that names today's events and the tasks
+  due today that are theirs or nobody's. Nothing from Health is in it, a day with nothing in it
+  stays silent, and it never goes to a channel the household shares. It is off by default; when it
+  is on, the text can show on the lock screen.
+- **A task and its sub-steps can be saved as a template** (#1278). Choose "Save as template" in the
+  menu of a task, and "New from template" in the new-task dialog makes a new task with the same
+  title and sub-steps, all open, with no due date or assignee. A template saved from a task that not
+  everyone can see is yours alone, and so is every task made from it. A new task goes to your
+  default reminder list, like one from the form.
+- **A task shows which reminder list it comes from, and the task list can be filtered by it**
+  (#3800). For tasks synced from CalDAV, the read view names the list, and the filter sheet offers
+  the lists as a group. Only lists with a task you can see are named. New route
+  `GET /api/v1/tasks/synced-lists`, new field and filter `synced_list` on `GET /api/v1/tasks`.
+- **The meal plan can be subscribed to as a calendar** (#1759). Settings > Modules > Kitchen > Meal
+  plan feed gives each member an address of their own for Apple Calendar, Google Calendar,
+  Thunderbird or any app that reads ICS. A meal with a start time of its own stands at that time,
+  all others are all-day entries, with the cook, notes, ingredients, preparation and recipe link in
+  the description. The feed is read-only and follows the plan, including the coming weeks of weekly
+  meals; anyone with the address can read it.
+- **Planned meals can carry their own start time and duration** (#2676). The meal dialog fills in
+  the usual time of the meal, for example 12:30 for lunch, and 30 minutes; leaving them stores
+  nothing. A time of your own shows in the meal details and on the overview, and orders the day. In
+  the API, `POST /api/v1/meals`, `PUT /api/v1/meals/{id}` and `POST /api/v1/meals/apply-plan` accept
+  `start_time` (`HH:MM`) and `duration_minutes` (1-1440).
+- **"Add from the meal plan" lists the ingredients first** (#3792), and you can leave out what is
+  still at home before they go onto the shopping list. The choice counts for this one time.
+- **Ingredients that are usually at home can be marked for the whole household** (#3792), such as
+  salt or oil, under "Usually at home" in the menu of the shopping list. They are unchecked when you
+  add from the meal plan, and adding from a recipe or a single meal leaves them out and says so.
+  Marking needs write access to Shopping.
+- **Shopping to pantry: choose the stock row, one item at a time** (#1630). The take-over dialog has
+  a second mode, "Choose rows one by one": it lists the stock rows that match the item's words, has
+  a search for everything else, and books right away into the row you pick or into a new one. One
+  purchase can be split across several rows, and units are not converted. The dialog for all items
+  at once stays the default. `POST /api/v1/pantry/import-shopping` accepts `target_item_id` and
+  `create_new` per item.
+- **A pantry item can carry a purchase date, and the list says how long ago it was bought** (#2883).
+  Items booked in from a shopping list get the day they were ticked off. Adding to stock that is
+  still there keeps the older date, and stock without a date stays without one, so old food never
+  looks fresh. Existing items have no date. The API field is `purchased_on`.
+- **A storage location or category can be created while adding stock** (#3014, #3923). The pantry
+  item form has a button under each of the two fields; the new entry is selected and everything
+  already typed stays. A name that exists already is selected instead. Categories are the ones
+  Shopping uses, so that button needs write access to Shopping.
+- **You can choose the icon of a category** (#1991). In the managers for shopping, contact and
+  inventory categories and for pantry storage locations, the icon of a row is now a button that
+  opens the icon search, also when you add a new one. Built-in entries can be changed too and keep
+  their translated name. The API takes `icon` on these routes and refuses a name that is not
+  lowercase letters, digits and hyphens (at most 48 characters).
+- **Recipes mirrored from Mealie bring their nutrition and their ingredient groups** (#1329, #2822).
+  The values per portion can be logged as eaten, with salt computed from the sodium Mealie sends,
+  and headings such as "For the dough" stand above their ingredients. The first sync after the
+  update fetches every mirrored Mealie recipe once more. A duplicate of such a recipe does not keep
+  the headings.
+- **A subscription can renew automatically** (#1233). With "Renews automatically" each payment is
+  booked in the budget on its due day and the date moves on, as with "Mark as renewed". Days missed
+  while the server was off are added, and for a date in the past the app asks first and names how
+  many unpaid payments it would book. Without an exchange rate to the currency of its account it
+  waits for one. Existing subscriptions stay as they are.
+- **A subscription can stay active without being booked as an expense** (#3788). "Include in budget"
+  is now two switches: "Active" (monthly cost, breakdowns, forecast and reminder) and "Book as
+  expense". With booking off the budget holds no entry for it, and renewing only moves the date and
+  counts the payment. Existing subscriptions keep both switches on.
+- **The payments from before a subscription was entered can be added** (#1056). "Add earlier
+  payments" in the subscription dialog asks, after saving, for a period and the price of that time
+  and shows one row per due date: paid, not paid yet or left out. Dates that are already recorded
+  are not added again, and each added payment counts towards "ends after N payments". On an account
+  the paid ones lower its balance.
+- **A recurring entry can be ended from any of its months** (#1742). The question that appears when
+  you delete an entry of a series now also offers "End this series on..."; an empty field removes
+  the end. Entries that stay keep their own amount and title. `PUT /api/v1/budget/{id}/series` with
+  only `end_date` does the same.
+- **A group of the shared expenses can be downloaded as CSV or JSON** (#2591, #3884), with two
+  buttons under the group. In the CSV the columns per person add up to the shares and balances the
+  group shows, and the last column names the budget subcategory. Everyone who can read the group can
+  export it, guests only their own. The note of a payment is only in the file of those who may
+  reverse that payment.
+- **Requests in Rewards now send a notification** (#1749). A pocket-money withdrawal or deposit
+  request, and a reward redemption that needs approval, notifies the administrators; approving or
+  rejecting it notifies the child, and so does a decision that is changed later. The text names the
+  child and the kind of request, not the amount. It uses Web Push and each person's own notification
+  channels, never one the household shares.
+- **Deactivated accounts can be reactivated** (#3782). In Settings > Household > Members, an
+  administrator can bring a former member back from the "More" menu. The account returns as a normal
+  member, even if it was an admin before, and its password, passkeys, authenticator app and SSO link
+  work again right away. Everything that ended with the deactivation stays ended, such as sessions,
+  API tokens, feed addresses, push subscriptions and care grants.
+- **Birthdays also holds anniversaries, memorial days and other yearly days** (#3789). Pick the kind
+  when you add or edit an entry, with or without a contact. When the year is known, the app and the
+  reminder count the years; the calendar event that other calendars get carries no count. Existing
+  birthdays and the name of the page stay unchanged.
+- **Birthdays can name the people they matter to** (#2233). Every birthday stays visible to the
+  whole household, but the calendar's person filter, "Assigned to me" and a new "Only mine" chip on
+  the Birthdays page narrow the list to them. Entries without named people stay everyone's. Named
+  people take the place of an assignment made by hand on the birthday's calendar event. The API has
+  `people` and `person_ids`.
+- **Contacts can show the last name first** (#3791), for the whole household, in the list, the
+  search, birthdays and split expenses. The switch is in Settings > Modules > Contacts, and every
+  member may change it. Stored names, the export and CardDAV stay as they are.
+- **Documents take OpenDocument files** (#3797, #4069). ODT, ODS and ODP from LibreOffice and others
+  can be uploaded, filed, shared and downloaded unchanged, also as a calendar attachment. There is
+  no preview. Templates and flat XML files are not accepted.
+- **Documents stored in Google Drive show a thumbnail in the grid** (#2061). For images and PDFs the
+  server asks Google for the picture Drive itself keeps, so no file is downloaded to draw the cards.
+  A file without one keeps its icon, and documents on WebDAV look as before.
+  `GET /api/v1/documents/{id}/thumbnail` now answers for Drive documents.
+- **Lists in notes can be nested, and code has a block of its own** (#3794). Indent a bulleted,
+  numbered or checklist item by two spaces, four spaces or a tab and it stands under the item above,
+  up to four levels. Text between two lines of three backticks is shown letter for letter. Task
+  notes and the overview show the same, and your notes stay as you typed them.
+- **Administrators get a notification when the nightly backup was made but could not be copied to
+  WebDAV** (#2519). Until now only the backup page showed it. The reason stays there.
+- **The Health API can say what changed** (#1002). `GET /api/v1/health/vitals` and `/activities`
+  accept `updated_since` and `cursor`: they answer with the rows written since, the ids that were
+  deleted or are no longer shared with you, and a cursor to resume from. A position older than 90
+  days, a restored backup or a changed care grant answers 410, which means: load the whole list
+  again.
+- **Catalan as the 28th language** (#3367). The app, the web installer and the command-line
+  installer speak Catalan, and a Catalan browser or `LANG=ca_ES.UTF-8` gets it automatically. The
+  new region "Spain (CA)" under Settings > Appearance sets euros, DD/MM/YYYY and the 24-hour clock
+  in one step; the existing region for Spain is now called "Spain (ES)".
+- **An example of a small wall page for tablets that are too old for Yuvomi** is in the
+  documentation (#3796), in `docs/wall-page-example.md`.
+- **The Health tile on the overview also shows the open doses of the people you care for** (#1951).
+  Below your own medications there is one row per person who still has a dose open today, with the
+  number, the next time and the medication; one tap opens that person's medications. The Today sheet
+  and the Health figure show them too. Your own numbers stay your own, wall tablets never show these
+  rows, and "Only mine" in the options of the tile hides them.
+- **Import a recipe from a web page** (#1890). Paste the address of a page into the new recipe
+  dialog and press "Import": the name, the ingredients, the preparation, the picture and the link
+  are filled in from the recipe data the page publishes (schema.org). Nothing is saved until you
+  save. Yuvomi asks before it replaces something you have already typed, names a recipe that has the
+  same link, and says when the page held more than a recipe can take. Pages that publish no such
+  data, pages behind a login and addresses in your own network are not imported.
+- **A planned shop per shopping item** (#2825). Set in the item dialog where you intend to buy
+  something; the row shows it. A list that uses planned shops gets a filter (one shop, or items
+  without one) and can group by shop instead of by aisle. The plan is only a suggestion: it never
+  changes the shop you record a purchase with, the price history or estimated prices. Items added
+  while a shop is filtered are planned for that shop.
+- **A reminder on a planned meal** (#1702). Set it in the meal dialog, with a date, a time (the
+  meal's own start time or 09:00 is filled in, never a moment already gone) and a short note such as
+  "Thaw the beef". It is yours alone: a household notification channel names the meal, not your note.
+  It moves with the meal when you move it to another day, and goes away when the meal is deleted. For
+  a weekly meal it applies to that one day, not to the series.
 
 ### Changed
+- **Breaking for integrations: some administration needs a browser sign-in, an API token is not
+  enough.** This holds for creating, inviting or appointing an administrator, changing an
+  administrator's password, email address, SSO or Home Assistant sign-in, changing the mail server
+  or the WebDAV backup target, restoring a backup, showing the database key, and setting up
+  two-factor sign-in. A token gets 403 with reason `browser_session_required`, over MCP as well.
+  Ordinary accounts, taking the admin role away and downloading a backup still work with an
+  administrator's token. To restore from a script, use `scripts/restore-backup.js`.
+- **Settings pages open faster on phones** (#2359). Touching a row already starts loading its page,
+  and the first section shows while the ones below it are still being built. Under Appearance the
+  color pickers of a module are built when you open it, and the list of time zones is filled after
+  the first picture.
 - **The budget export names the currency of every amount** in a new last column, `Currency` (#3785).
 - **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
   day list under the phone month and in the list beside the day view, a task with a due time stands
@@ -88,8 +370,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is the tooltip of "Download", and on a phone it stands behind the category button.
 - **An event from a subscribed calendar says so** (#2424): its source is read-only, changes made here
   stay in Yuvomi, and whether it was changed here. Both stand in the event view and in its dialog.
-- **The pantry search forgives missing letters.** When nothing in the pantry matches what you typed,
-  it lists products whose name has those letters in order: "mlch" finds "Milch".
+- **The pantry search forgives missing letters** (#3842). When nothing in the pantry matches what
+  you typed, it says so and lists products with a really similar name: "mlch" finds "Milch".
 - **A start no longer asks the server for files that did not change.** Stylesheets, start scripts
   and language files now have an address that changes with their content, so the browser keeps them
   until a release changes them. A page you open for the first time also waits less: what it needs
@@ -116,13 +398,80 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Changing pages takes less work**, most of all when leaving a long list such as documents or
   inventory. A style rule that changed nothing on screen made the browser restyle the whole page
   twice on every change.
+- **A new loan starts as borrowed instead of lent** (#1689). Whoever records money lent out now has
+  to switch the direction. Stored loans and the API are unchanged.
+- **A filter that is already on is easier to see in Tasks** (#1503). "Due by today" stands above the
+  list or board while it filters and can be taken off there, and on the phone the number of active
+  filters stays visible when the head folds.
+- **The search in Budget speaks for all months** (#1505). While it shows hits, the balance and the
+  month switcher of a single month step aside, and the next visit starts without the old search. A
+  plan row now shows that it can be edited.
+- **Ingredient, quantity and category have visible labels in recipes and meals** (#1507), and the
+  quantity shows an example. The note of a task starts smaller and grows with its text.
+- **Each day of a shift cycle has one small plus** next to its name instead of a full "Add" button
+  (#1773).
+- **Documents and Health use the same menus and empty lists as the rest of the app** (#1506). The
+  menu of a document or folder closes on a second tap and no longer stays open over the next page.
+- **A member with read access to a module can end their own calendar address for it** (#4101). Until
+  now the settings showed the address but did not let them switch it off. A new address still needs
+  write access.
+- **A countdown on an event of a subscribed calendar no longer cuts it off from its feed** (#4098).
+  The event keeps following its source, so it also disappears when it leaves the feed. Until now it
+  stayed as it was when you set the countdown.
+- **The photo screensaver moves on to new photos** (#3865). It loaded 30 random photos when it
+  started and repeated them until somebody touched the screen. Now it loads new ones once all of
+  them have been shown, every ten minutes at most. If that fails, it goes on with the photos it has.
+- **On a wall tablet, a message steps beside the clock instead of dropping onto the programme**
+  (#1955). Where it would cover the time or date and there is room next to them, it now moves
+  sideways and stays at the top. Phones and messages outside the wall behave as before.
+- **Search, the overview and the calendar stay fast as years of entries pile up.** They now skip
+  entries that cannot match instead of reading everything ever stored. Answers are unchanged. The
+  update builds three small database indexes; with many large documents, the first start afterwards
+  takes longer once.
+- **Every request waits less on a long task history, and Health opens faster with many readings.**
+  The check for passed routines that runs before each API request reads only the routines, and a new
+  index answers the count of readings per unit. Answers are unchanged.
+- **Browsing writes far less to the disk.** Every request of a signed-in browser wrote its session
+  to the database again. The expiry is now written at most once a minute per session, which spares
+  SD cards; a session can end up to one minute earlier after its 90 idle days.
+- **The calendar changes into the agenda faster** (#2358), and the view tabs no longer move from
+  under the pointer when the view changes, as far as the head has room for its longest title.
+- **The cycle tab opens and turns its months faster** (#2361), most of all with years of daily
+  entries.
+
+### Deprecated
+- **For module authors: `window.yuvomi` keeps `navigate` and `showToast`; its other 17 functions are
+  deprecated and will be removed in the first minor release on or after 2027-03-30**, at least 90
+  days after this release. They are switches of the app itself, such as `setModuleOrder` or
+  `clearSession`, and were never documented. Until then each works as before and logs one warning
+  per page load that says what to use instead. For the two that stay, `context.app` is the new way.
+  `window.oikos` is the same object, and it can no longer be written to: a module that replaces a
+  function on it gets an error.
+
+### Removed
+- **An old table of recipe matches is gone from the database** (#1448). It was left standing for the
+  previous version when the matches moved to the household's products in 2.101.0, and no version
+  since has read it. Your matches stay as they are.
 
 ### Fixed
+- **Health no longer shows entries of one person under the name of another** (#4145). When you change
+  the person quickly, a slow answer for the person before is dropped. Back and forward and the
+  switcher of the fasting area follow the person in the address too.
+- **The contact of a member stays when its card disappears from a CardDAV address book.** It becomes
+  a local contact, as a contact that was in Yuvomi first always did. Contacts that only came from
+  the address book and belong to nobody in the household are still removed.
+- **Persian dates match the calendar grid** (#4129). Month names, years and day labels now
+  follow the Gregorian dates in the input fields, with Persian names and digits.
+- **Calendar: the keyboard focus no longer jumps to another date of a series.** After saving only one
+  date of a repeating event while one other date was in view, the focus landed on that other date.
 - **Moving a budget entry to Split Expenses offers the group's members** (#2592). The dialog could
   open before the members were loaded and then tick the whole household. A double tap or a retry in
   it now creates one split expense, and a failed save says so.
 - **A Split Expenses dialog saves to the group it was opened in** (#3740). New expenses, settlements, recurring expenses and member changes stay
   with the group whose dialog you opened, even if a delayed search selects another group.
+- **A double tap on "Register payment" registers one payment.** In Split Expenses the second tap
+  registered the same payment again and shifted the balance. Sending the unchanged form again after a
+  lost answer no longer registers it twice either.
 - **A budget category can be deleted once its split expenses are deleted.** They still counted as in
   use, although nothing was left to see, so the category could never be removed.
 - **School holidays no longer mix all regions of a country** (#3575). Without a chosen region, the
@@ -146,6 +495,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrow keys keep your choice in a task comment's @mention list** (#3713). Pressing Arrow Down or
   Arrow Up moved the highlighted name, but releasing the key snapped it back to the first match, so
   Enter always inserted that one instead of the one you had chosen.
+- **Uploading a new event to a CalDAV calendar keeps the calendar's stored colour** (#3942). Previously the upload cleared the stored colour until the next sync run.
 - **The overview keeps the arrangement and head band that were just saved** (#3701). After saving,
   resetting, undoing or publishing the household default, leaving the overview and coming back within
   a minute drew the arrangement from before that save, and the next save wrote it over the new one.
@@ -173,9 +523,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for every row of a recipe or meal; now each field names its row. "Remove image" in the recipe form
   is only there when there is an image.
 - **The empty budget month no longer shows a dollar sign** (#1689), whatever the currency.
+- **Saving a whole series from the night of a clock change keeps its end** (#3918). The end of the
+  series could move by an hour although nobody had touched the times.
 - **The overview no longer keeps rows of an older filter** (#3717). When a tile's filter was changed
   while the overview was refreshing, the older rows could come back until the next refresh. After
   publishing the household default, the waste tile kept the pickups of the types chosen before.
+- **A pantry step that went out as you left the page gets its own message** (#3706). If the next load
+  cannot tell whether it landed, it now says that this is unclear and asks you to check the stock,
+  apart from a step that was never written. Both kinds at once stand in one message.
 - **Pantry changes that were not confirmed are settled more reliably** (#3729). They are forgotten
   whenever a session ends. If two tabs send the same change, the second one no longer reports it as
   not sent. A confirmed look at the stock settles an open change before a recipe, a transfer to
@@ -186,17 +541,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A date picked in the calendar of a settings form is no longer lost without a question** (#3454).
   If you chose your birth date in the profile with the calendar only and left the page before saving,
   the date was gone. Yuvomi now asks first, as it does for a typed date.
+- **A task moved by hand keeps its new place** (#3930). A list that was still loading, was drawn
+  again, or was opened again while the move is being saved no longer brings the old order back, and
+  a task just added or ticked off shows as well. A second move after a redraw is saved too.
 - **Whoever may only read tasks no longer sees a failed list in the task settings** (#3434). The sheet
   offered a reminder list for new tasks, could not load it and offered a retry that could not help.
   The field is now left out for them.
 - **The "..." button of a split expenses group opens its menu on a phone held upright.** On a
   narrow screen a tap on it showed nothing, so adding a member and editing, archiving or deleting the
   group could not be reached there. The menu now opens at the button, as on a wide screen.
-- **Tapping a reminder in the app opens the page it is about.** For most reminders, among them events,
-  tasks and subscriptions, a tap on the text opened nothing and dismissed the reminder for good. It now
-  leads to the same page as the push notification. A subscription reminder opens the subscriptions,
-  from the push notification too, instead of the budget tab used last.
-  If a form with unsaved input is open, Yuvomi asks first; keeping the form keeps the reminder.
+- **Tapping a reminder in the app opens the page it is about.** For most reminders, among them
+  events, tasks and subscriptions, a tap on the text opened nothing and dismissed the reminder for
+  good. It now leads to the same page as the push notification. A subscription reminder opens the
+  subscriptions, from the push notification too, instead of the budget tab used last. If a form with
+  unsaved input is open, Yuvomi asks first; keeping the form keeps the reminder, and so does going
+  to another page before the one of the reminder has opened.
 - **In Italian, groceries, shared expenses and home help now have names of their own.** "Spesa"
   means both the groceries and an expense, so the plus menu of the overview now offers "Articolo da
   comprare", and a shared expense is called "Spesa condivisa". The module for the home help was called
@@ -221,7 +580,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The pin of a note names its note for screen readers** (#1506).
 - **More refusals show a translated sentence instead of the server's English one** (#1669): changing
   someone else's event series, deleting a household member's contact, taking back someone else's
-  reward decision, and fasting without the right to it.
+  reward decision, fasting without the right to it, and an action that needs a right in a second
+  module.
 - **The goal marker on a budget category is visible in full** and sits on the correct side in
   right-to-left languages (#1689).
 - **The suggestions in the meal dialog are opaque**, so the fields behind them no longer show through (#1507).
@@ -248,8 +608,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it began, the message pushed the date and time fields together until they could not be read or
   corrected. When the shares of a split expense did not add up, one person's share moved under the
   message of another. The message now has a line of its own, and the fields stay where they are.
-- **A tap on a push notification no longer throws away a form you are filling in** (#3817). The open
-  app now asks first when there is unsaved input, as it does for a tap on a reminder inside the app.
+- **A tap on a push notification no longer throws away a form you are filling in** (#3817, #3834).
+  The open app now asks first when there is unsaved input, as it does for a tap on a reminder inside
+  the app. A window that does not answer, such as a tab the phone has frozen, is not loaded over: it
+  comes to the front and opens the page itself once it wakes up. If the window was closed in the
+  meantime, a new one opens.
 - **Switching an event to or from all-day keeps the date you see** (#3829).
 - **Quick-add keeps what you chose**: a picked shopping suggestion such as "7 Up" is not split, a
   date set by hand is not replaced, and "Team Monday at 4" is read with its day (#3829).
@@ -265,6 +628,146 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reading was back in the list and the chart of the person now shown, until the page was opened anew.
 - **The pantry list is fully up to date after a step that had to check the stock first** (#3339).
 - **The account list loads faster in households with a long history on archived accounts** (#3831).
+- **Repeating events from an ICS subscription are on the right day again** (#3145, #4076). A series
+  in a time zone behind UTC that starts late in the day, such as a Monday 19:00 practice in Chicago,
+  was shown the day before; a series ahead of UTC that starts shortly after midnight came a day
+  late. The first sync after the update reads every subscription again, waste calendars by URL
+  included, and existing entries keep their people and reminders. An entry on a day the series never
+  meant is removed, and the missing day is added without the people and reminders of the old one.
+- **Imported events next to a clock change stand at the right time** (#4086). An event with a time
+  zone that starts or ends within hours of a clock change was stored one hour off, from
+  subscriptions, CalDAV, iCloud and file imports, and so was a CalDAV task due then. Events from a
+  one-time file import and subscription events edited in Yuvomi keep their stored time.
+- **A recurring event through the night of a clock change ends at the same time every week**
+  (#3970). For events entered in Yuvomi the end could be an hour off, depending on the time zone the
+  server runs in. Series synced in with a time zone of their own are unchanged.
+- **An old deleted occurrence next to a clock change stays deleted in subscribed calendars too**
+  (#4103). Its line in the feed was an hour off, so other calendars showed the entry again.
+- **A correct end of an occurrence is no longer refused** (#4051). "Whole series" is saved again
+  when the series begins in the hour a clock change repeats, a single occurrence accepts an end
+  without a time, and an occurrence that was stored with its end before its start can be renamed.
+- **The calendar API refuses an event that ends before it starts** (#4021). `POST` and
+  `PUT /api/v1/calendar` and the MCP tool `create_event` answer 400 with
+  `calendar_end_before_start`, as the form already does. Changes that leave the times alone are
+  still accepted on entries stored that way.
+- **An imported series with more than 9999 repeats can be cut** (#3921). "This and following" was
+  refused for it. The count is now stored as 9999.
+- **A birthday changed in Google, CalDAV or iCloud for one year stays a birthday** (#4030). The
+  changed day was treated as an ordinary event. It is now hidden together with the other birthdays,
+  its reminder stays silent then, and it follows the people the birthday names. The API adds
+  `birthday_person_ids` to calendar events.
+- **Moving a CalDAV series to another calendar takes its changed days along at once** (#4059). Until
+  the next sync they kept the old calendar, so deleting the series left them on screen.
+- **A CalDAV account whose sync fails no longer looks connected** (#3530, #4083). Its card says that
+  the last run failed and why, separately for calendars and reminder lists, and also when only one
+  calendar could not be read. "Sync now" reports a failure too, also when the address or sign-in of
+  the account was changed while it was running. If the reminders page cannot find out how the last
+  run ended, it says "Unknown" instead of "Connected".
+- **The calendar shows the events of every day right after opening** (#3870), also when the week
+  starts on Sunday or Saturday.
+- **Searching the calendar puts the sidebar away while the results are shown** (#4038). It stayed
+  beside them on wide screens. Changing a filter now ends the search instead of leaving the word in
+  the field without its results.
+- **All-day entries in the week and the day view are easier to hit** (#4087), also with several on
+  one day.
+- **A holiday sync ends in time when the holiday service does not answer** (#3994). It stops asking
+  after 40 seconds, and the next run goes on with what is missing.
+- **An open shopping list follows changes again after an older backup was restored** (#3945).
+- **Estimated prices follow the purchase history** (#3280). Recording, correcting or taking back a
+  purchase now updates the estimate and the totals on every open shopping list that has an item of
+  the same name without a price.
+- **A shopping list that fails to load shows its "Try again" button on devices with a mouse**
+  (#3847). On touch screens it was already visible.
+- **Undo of a shopping transfer works after the series was saved in a new order** (#3856). The
+  ingredients of a meal stayed marked as "on the list" although the items were gone.
+- **A meal of a series can no longer be moved onto a day that already has one of the same series**
+  (#4102). The move ended in a server error, and a planned meal could disappear. Now the app says
+  why it is refused.
+- **A pantry row stays where it is while you change its quantity** (#3845), also under "Running low"
+  after the stock had to be read again.
+- **A deleted pantry entry stays gone while "Undo" is offered** (#3853), also when you search or
+  filter in the meantime.
+- **The search button in the Kitchen tabs no longer covers or touches the last tab** on a phone
+  (#3848, #3861).
+- **Arranging the overview on a phone no longer cuts you off from the household default** (#3854).
+  An account that lost it this way gets it back with "Reset" when customizing the overview on a
+  computer; that also removes an arrangement of their own.
+- **Editing a budget entry keeps its third decimal** (#4006). On an account in a currency with three
+  decimals, such as KWD, changing only the title rounded the amount to two.
+- **Saving a booked loan installment no longer changes the remaining debt** when only the currency
+  of its account was switched (#4045). An unchanged amount keeps the rate it was booked with.
+- **A subscription's expected entry no longer changes currency without its amount** (#3867). Without
+  an exchange rate, 10 EUR could turn into 10 USD. A change to an account in another currency is now
+  refused without a rate, and so is "Mark as renewed" there. Entries already stored with a wrong
+  amount are not rewritten without a rate. A subscription that has no rate yet appears in the
+  forecast as soon as the rate is there.
+- **"Mark as renewed" no longer counts a payment without its budget entry** (#1233). If the expected
+  entry was deleted, it is written again and booked.
+- **A split that is refused says why** (#3855): the group is archived, or somebody is not in it. A
+  payment or an expense that cannot be saved names a server error, and stays silent when the sign-in
+  has expired (#4097).
+- **A deactivated member gets no new shares in split expenses** (#3783). A recurring expense with a
+  former member pauses; what was booked before stays. When you deactivate somebody, the message says
+  how many open tasks they still have.
+- **Lab values are kept as typed on a slow connection** (#3808, #3864, #4085). What you type while a
+  save is still running stays in the form, a second tap on "Add" does not add the value twice, and
+  two quick changes end with the value the server holds. A value saved after its form was closed
+  shows up in the report.
+- **Documents from Paperless show their preview in Chrome** (#4089, #4091), on the cards and in the
+  dialog for linking a document. Chrome and the browsers built on it never asked for the picture. It
+  also stays on its card when the list is filtered or searched.
+- **A PDF the browser cannot show no longer leaves an empty dialog** (#1511). The dialog says so and
+  names the other ways to open it.
+- **A shared Immich album in the screensaver shows everyone's photos** (#2968). Immich's random
+  search only returns photos owned by the user of the API key, so an album several people add to
+  showed that person's share alone. Yuvomi now reads the album itself. The API key needs no further
+  permission, but **an album needs Immich 1.135 or newer**.
+- **The photo screensaver names the day a photo was taken** (#4117), also when the household is in
+  another time zone than UTC.
+- **The SMTP test no longer says a server cannot be reached when it answered** (#4050). When the
+  connection opens and the server then stops replying, the test says so and names the step, and the
+  server log carries the same step for test and real mail.
+- **Family members without admin rights can arrange custom modules too** (#3781). Settings > Modules
+  > Navigation lists the custom modules that are switched on and offers them for the three places in
+  the bottom bar on the phone. A custom module you have no access to is no longer listed there or in
+  the navigation (#3860).
+- **Choosing one place of the phone bar keeps the other two** (#3860, #4032). A custom module that
+  was off or faulty at that moment lost its place when you chose another one, and hiding a module
+  that could not be saved undid a place chosen meanwhile.
+- **Turning a module on or off leaves the settings page where it is** (#3967). Under Settings >
+  Modules > Active modules, each switch loaded the page again, so it flickered, jumped to the top
+  and lost what was unfolded.
+- **A page of a module you have no right to says so without "Try again"** (#3347), and without a
+  technical error code, because trying again cannot help.
+- **A contact whose first email address is longer than 200 characters can be saved again** (#3804).
+  Every save was refused, even if only the notes had changed.
+- **After a dialog opened from a row's "More" menu closes, the keyboard focus is back on that
+  button** (#3736). When saving had drawn the list anew, the focus jumped to the top of the page.
+- **Waste and Housekeeping forms say at the field what is missing.** In Waste, a second tap on
+  "Save" no longer creates a second entry, and a failed reload no longer looks like an empty
+  schedule. In Housekeeping, saving a visit again after an error no longer uploads the receipt
+  twice, and long dates no longer run under the calendar button (#4110).
+- **On a phone the schedule shows its whole period** (#4073, #4013). Beside several people, longer
+  words or dates around New Year it was cut off; it now moves to a line of its own.
+- **Smaller display fixes** (#4072): fields in the fasting, nutrition and subscription forms are
+  evenly spaced, headings go down one level at a time for screen readers, and a budget transfer
+  without a date is reported at the field.
+- **Chosen weekdays and light avatars stay readable.** A selected weekday in a repeat rule keeps its text
+  colour under the pointer, and initials on a light avatar in the permission settings are dark again.
+  The inset focus ring keeps its distance when the system asks for more contrast.
+- **On a phone the month folds to the week only on a deliberate drag** (#3576), and at most once per
+  drag. Scrolling back to the first event of the day no longer opens it.
+
+### Security
+- **An administrator's API token can no longer appoint an administrator, change the password or
+  email address of one, restore a backup or read the database key.** These need a browser sign-in
+  now, and so does changing the mail server or the WebDAV backup target; what this means for scripts
+  is under Changed. If a token got into the wrong hands, revoke it and look through accounts,
+  connections and storage targets. Before making an account an administrator, set a new password and
+  check its email address and its SSO and Home Assistant links; if in doubt, create it anew.
+- **The mail library is updated to nodemailer 10.6.11.** It fixes published advisories in the way
+  addresses are read. Only malformed addresses are treated differently: they no longer name a
+  recipient.
 
 ## [2.103.0] - 2026-12-27
 

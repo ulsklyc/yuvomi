@@ -13,6 +13,7 @@ import {
 import { formatWall } from '../utils/vtimezone.js';
 import { anchorZone } from '../utils/ics-datetime.js';
 import { baseOccurrenceFor } from './calendar-occurrence-overrides.js';
+import { occurrenceClock } from './calendar-events.js';
 
 /**
  * What of a series row the notation depends on.
@@ -125,22 +126,33 @@ export function exceptionSlotProp(/** @type {SeriesRow} */ master, /** @type {st
   if (usesTzid(master)) {
     // Zonenlose Ziffern zuerst in der Haushaltszone zum Zeitpunkt (#1993):
     // dieselbe Lesart wie die Expansion, deren UTC-Tag die Ausnahme traegt.
-    const masterStart = storedToInstantIso(master.start_datetime, householdReadingZone(feedZone))
+    const zone = householdReadingZone(feedZone);
+    const masterStart = storedToInstantIso(master.start_datetime, zone)
       ?? master.start_datetime;
     const wall = utcToWall(masterStart, master.tzid);
     let instant = dateKey + masterStart.slice(10);
-    if (wall?.date === masterStart.slice(0, 10)) {
-      instant = localToUTC(`${dateKey}T${wall.time}`, master.tzid);
-    } else if (wall) {
-      for (const offset of [0, -1, 1]) {
-        const candidate = localToUTC(`${shiftDateKey(dateKey, offset)}T${wall.time}`, master.tzid);
-        if (candidate.slice(0, 10) === dateKey) {
-          instant = candidate;
-          break;
+    if (wall) {
+      // A day stored before the exact key names the occurrence the calendar
+      // hides, read with the frozen clock of that time (#4103). localToUTC()
+      // reads today's clock and is an hour off next to a clock change, whether
+      // the stored day and the local day agree or not.
+      const clock = occurrenceClock(master, zone);
+      const days = clock.dayCandidatesOfKey(dateKey);
+      if (days.length > 0) {
+        instant = clock.instantFor(days[0]);
+      } else if (wall.date === masterStart.slice(0, 10)) {
+        instant = localToUTC(`${dateKey}T${wall.time}`, master.tzid);
+      } else {
+        for (const offset of [0, -1, 1]) {
+          const candidate = localToUTC(`${shiftDateKey(dateKey, offset)}T${wall.time}`, master.tzid);
+          if (candidate.slice(0, 10) === dateKey) {
+            instant = candidate;
+            break;
+          }
         }
+        // If a historical timezone jump leaves no candidate, preserve a harmless
+        // legacy EXDATE rather than making the whole feed unavailable.
       }
-      // If a historical timezone jump leaves no candidate, preserve a harmless
-      // legacy EXDATE rather than making the whole feed unavailable.
     }
     return `EXDATE;TZID=${master.tzid}:${formatWall(instant, master.tzid)}`;
   }

@@ -4,7 +4,7 @@
  */
 
 import { accountKey } from '/utils/account-storage.ts';
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { t } from '/i18n.js';
 import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filter-sheet.ts';
 // See the note on this import in ./reminders.ts.
@@ -334,7 +334,7 @@ export function openCalendarFilters() {
   const afterChange = () => {
     calHooks.renderToolbar!();
     if (asPopover) calState._container?.querySelector('#cal-filters')?.setAttribute('aria-expanded', 'true');
-    calHooks.renderView!();
+    calHooks.renderView!({ endSearch: true });
   };
 
   const onChange = (input: EventTarget | null, panel: HTMLElement) => {
@@ -370,7 +370,7 @@ export function openCalendarFilters() {
     } catch {}
     if (!rail) persistPeopleFilter();
     calHooks.renderToolbar!();
-    calHooks.renderView!();
+    calHooks.renderView!({ endSearch: true });
   };
 
   // `dirtyGuard: false` setzt der Baustein: ein ANSICHTSBLATT, jeder Schalter

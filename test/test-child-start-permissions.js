@@ -27,7 +27,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
-const { router: authRouter, requireAuth } = await import('../server/auth.js');
+const { router: authRouter, requireAuth, sessionMiddleware } = await import('../server/auth.js');
 const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { createTasksApp } = await import('./tasks-app.js');
@@ -37,6 +37,7 @@ const {
   resolvePermissions, buildSessionModuleAccess, moduleAccessVerdict,
   applyChildStartPermissions, permissionCatalog, MODULE_ACCESS_READ_ONLY, MODULE_ACCESS_DENIED,
 } = await import('../server/authorize/index.ts');
+const { cookieHeader } = await import('./server-ready.js');
 const db = dbmod.get();
 
 function addUser(username, role, familyRole) {
@@ -77,7 +78,7 @@ function moduleGate(moduleKey) {
 // (test/tasks-app.js).
 const app = await createTasksApp({
   before: [
-    ['/api/v1/auth', authRouter],
+    ['/api/v1/auth', sessionMiddleware, authRouter],
     ['/api/v1/housekeeping', requireAuth, moduleGate('housekeeping'), housekeepingRouter],
     ['/api/v1/dashboard', requireAuth, dashboardRouter],
     ['/api/v1/tasks', requireAuth],
@@ -124,6 +125,8 @@ async function createMember(body) {
 test('Admin legt ein Kind an: Budget aus, Haushaltshilfe nur lesen ohne Betraege, Fasten aus', async () => {
   const id = await createMember({ username: 'kim', family_role: 'child' });
   assert.deepEqual(userRows(id), [
+    // Always written, although the default already is `none` (#4167).
+    { resource_type: 'capability', resource_key: 'ai_connect', access: 'none' },
     // R23 (D5, D15): Fremdes nur lesen, keine Kaufpreise, keine Handordnung.
     { resource_type: 'capability', resource_key: 'calendar_edit_others', access: 'none' },
     { resource_type: 'capability', resource_key: 'health_use_fasting', access: 'none' },
@@ -179,7 +182,20 @@ test('andere Rollen und ein Kind mit Admin-Recht bekommen keine Zeile', async ()
     const id = await createMember({ username: `erw-${role}`, family_role: role });
     assert.deepEqual(userRows(id), [], `${role}: keine Startzeilen`);
   }
-  const adminChild = await createMember({ username: 'admin-kind', family_role: 'child', system_admin: true });
+  // Ein Konto mit Admin-Recht entsteht nur in einer Browser-Sitzung, nicht per Token.
+  const { hashPassword } = await import('../server/utils/password.js');
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword('mama-pass-123'), ADMIN);
+  const post = (/** @type {string} */ route, /** @type {object} */ body, /** @type {Record<string, string>} */ headers = {}) => fetch(`${baseUrl}/api/v1/auth${route}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const signedIn = await post('/login', { username: 'mama', password: 'mama-pass-123' });
+  assert.equal(signedIn.status, 200);
+  const { csrfToken } = /** @type {any} */ (await signedIn.json());
+  const created = await post('/users', {
+    username: 'admin-kind', display_name: 'admin-kind', password: 'kinderleicht-123', family_role: 'child', system_admin: true,
+  }, { cookie: cookieHeader(signedIn.headers.get('set-cookie')), 'x-csrf-token': csrfToken });
+  assert.equal(created.status, 201);
+  const adminChild = /** @type {any} */ (await created.json()).user.id;
   assert.deepEqual(userRows(adminChild), [], 'ein Admin umgeht die Rechte ohnehin');
 });
 
@@ -205,6 +221,22 @@ test('ein strengeres Rollenprofil bleibt strenger: kein `read` ueber einem `none
   }
 });
 
+test('ai_connect is written for every new child, so a role profile that allows it later does not take the child along (#4167)', async () => {
+  const id = await createMember({ username: 'ki-kind', family_role: 'child' });
+  const allow = db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+    VALUES ('role', 'child', 'capability', 'ai_connect', 'allow')`);
+  allow.run();
+  try {
+    assert.equal(resolvePermissions(db, { id, role: 'member', family_role: 'child' }).capabilities.ai_connect, 'none', 'created before the profile');
+    const late = await createMember({ username: 'ki-kind-2', family_role: 'child' });
+    assert.equal(resolvePermissions(db, { id: late, role: 'member', family_role: 'child' }).capabilities.ai_connect, 'none', 'created after the profile');
+    // A child from before has no row: only the default holds it, and the profile opens it.
+    assert.equal(resolvePermissions(db, { id: EXISTING_CHILD, role: 'member', family_role: 'child' }).capabilities.ai_connect, 'allow');
+  } finally {
+    db.prepare("DELETE FROM access_permissions WHERE subject_type = 'role'").run();
+  }
+});
+
 test('ein spaeterer Rollenwechsel aendert die Rechte nicht', async () => {
   const id = await createMember({ username: 'wechsel', family_role: 'child' });
   const before = userRows(id);
@@ -224,6 +256,7 @@ test('der Katalog nennt die Kinder-Startrechte fuer das Formular', () => {
     inventory_edit_others: 'none',
     inventory_view_prices: 'none',
     tasks_reorder_family: 'none',
+    ai_connect: 'none',
   });
 });
 

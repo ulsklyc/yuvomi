@@ -24,6 +24,7 @@ export const OVERRIDE_FIELDS = Object.freeze([
   'assignments',
   'visibility',
   'countdown',
+  'is_marker',
   'attachment',
   'reminders',
 ]);
@@ -299,6 +300,7 @@ const OVERRIDE_PROPERTIES = Object.freeze({
   ],
   visibility: ['visibility'],
   countdown: ['countdown'],
+  is_marker: ['is_marker'],
   attachment: [
     'attachment_name', 'attachment_mime', 'attachment_size', 'attachment_data',
     'attachment_document_id', 'attachment_preview_url', 'attachment_download_url',
@@ -404,7 +406,7 @@ export function hasColumn(database, table, column) {
 
 export const SCALAR_OVERRIDE_FIELDS = Object.freeze([
   'title', 'description', 'start_datetime', 'end_datetime', 'all_day', 'location',
-  'color', 'icon', 'visibility', 'countdown',
+  'color', 'icon', 'visibility', 'countdown', 'is_marker',
 ]);
 
 /**
@@ -420,7 +422,7 @@ export function runTransaction(database, work) {
 }
 
 export function normalizeScalar(field, value) {
-  if (field === 'all_day' || field === 'countdown') return value ? 1 : 0;
+  if (field === 'all_day' || field === 'countdown' || field === 'is_marker') return value ? 1 : 0;
   if (['description', 'end_datetime', 'location', 'color'].includes(field)) return value || null;
   if (field === 'local_calendar_id') return value == null ? null : Number(value);
   return value;

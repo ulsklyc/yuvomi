@@ -60,12 +60,15 @@ type Owner = (typeof OWNERS)[number];
 export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   access_permissions: 'auth', // the per-member module rights server/authorize/catalog.ts resolves
   api_tokens: 'auth',
+  birthday_people: 'calendar',
   birthdays: 'calendar',
   budget_accounts: 'budget',
   budget_categories: 'budget',
   budget_entries: 'budget',
   budget_entry_attachments: 'budget',
   budget_entry_responsibles: 'budget',
+  budget_import_fingerprints: 'budget',
+  budget_import_mappings: 'budget',
   budget_loan_payments: 'budget',
   budget_loans: 'budget',
   budget_plans: 'budget',
@@ -86,6 +89,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   calendar_pending_deletions: 'calendar',
   carddav_accounts: 'contacts',
   carddav_addressbook_selection: 'contacts',
+  comments: 'core',
   contact_addresses: 'contacts',
   contact_categories: 'contacts',
   contact_emails: 'contacts',
@@ -120,8 +124,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   google_calendar_selection: 'calendar',
   health_activities: 'health',
   health_care_grants: 'health',
+  health_changes: 'health',
   health_fasting_settings: 'health',
   health_fasts: 'health',
+  health_feed_state: 'health',
   health_lab_reports: 'health',
   health_lab_results: 'health',
   health_nutrition_entries: 'health',
@@ -147,6 +153,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   inventory_items: 'inventory',
   inventory_locations: 'inventory',
   invites: 'auth', // an invitation creates an account
+  live_change_counters: 'core', // read by /dashboard/versions, filtered per module there
+  live_change_touched: 'core', // rows the counters still have to count, see services/live-versions.ts
   local_calendar_assignees: 'calendar',
   local_calendars: 'calendar',
   meal_ingredients: 'meals',
@@ -162,6 +170,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   notes: 'notes',
   notification_channels: 'delivery',
   notification_deliveries: 'delivery',
+  oauth_clients: 'auth', // the AI apps an administrator registered by hand (#4175)
+  oauth_connections: 'auth', // the consent of a person to an AI app
+  oauth_records: 'auth', // codes, tokens and running requests, keys hashed
+  oauth_signing_key: 'auth',
   outlook_accounts: 'calendar',
   outlook_calendar_selection: 'calendar',
   outlook_event_links: 'calendar',
@@ -177,7 +189,6 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   password_resets: 'auth',
   push_subscriptions: 'delivery',
   quick_links: 'dashboard', // server/scopes.js gates its route under the dashboard key
-  recipe_ingredient_pantry_matches: 'meals',
   recipe_ingredients: 'meals',
   recipe_provider_accounts: 'meals',
   recipes: 'meals',
@@ -216,6 +227,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   shopping_move_notices: 'shopping',
   shopping_purchases: 'shopping',
   shopping_stores: 'shopping',
+  shopping_usual_ingredients: 'shopping',
   sign_in_changes: 'auth',
   split_expense_guest_users: 'auth', // an account kind, not budget data
   subscription_categories: 'budget',
@@ -223,6 +235,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   subscription_payment_methods: 'budget',
   subscription_payments: 'budget',
   subscription_settings: 'budget',
+  subscription_unbooked_payments: 'budget',
   sync_config: 'core',
   task_assignments: 'tasks',
   task_categories: 'tasks',

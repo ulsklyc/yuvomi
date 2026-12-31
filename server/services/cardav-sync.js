@@ -890,8 +890,9 @@ async function runCarddavSync(options = {}) {
  * Kontakte (Treffer über E-Mail/Telefon) und hängt ihnen eine `carddav_uid` an.
  * Solche Kontakte (`carddav_origin = 'merged'`) tragen lokal gepflegte Daten, die
  * remote nie existiert haben, und werden deshalb nur **entkoppelt** statt gelöscht —
- * sie bleiben als rein lokale Kontakte bestehen. Nur rein aus CardDAV entstandene
- * Kontakte (`'remote'`) werden wirklich gelöscht.
+ * sie bleiben als rein lokale Kontakte bestehen. Dasselbe gilt für den Kontakt eines
+ * Kontos (`family_user_id`), gleich welcher Herkunft. Nur rein aus CardDAV entstandene
+ * Kontakte (`'remote'`) ohne Konto werden wirklich gelöscht.
  *
  * Bestandskontakte aus der Zeit vor Migration v89 tragen 'merged' und werden damit
  * bewusst konservativ behandelt: ihre Herkunft ist nicht mehr rekonstruierbar.
@@ -908,7 +909,7 @@ async function runCarddavSync(options = {}) {
  */
 export function pruneRemovedContacts(database, accountId, addressbookUrl, seenUids) {
   const local = database.prepare(`
-    SELECT id, carddav_uid, carddav_origin FROM contacts
+    SELECT id, carddav_uid, carddav_origin, family_user_id FROM contacts
     WHERE carddav_account_id = ? AND carddav_addressbook_url = ? AND carddav_uid IS NOT NULL
   `).all(accountId, addressbookUrl);
 
@@ -937,7 +938,8 @@ export function pruneRemovedContacts(database, accountId, addressbookUrl, seenUi
   for (const contact of stale) {
     // Alles außer einem nachweislich rein remote entstandenen Kontakt wird nur
     // entkoppelt — im Zweifel lieber eine Karteileiche als verlorene Nutzerdaten.
-    if (contact.carddav_origin === 'remote') {
+    // Der Kontakt eines Kontos (`family_user_id`) bleibt immer bestehen.
+    if (contact.carddav_origin === 'remote' && !contact.family_user_id) {
       del.run(contact.id);
       deleted++;
     } else {

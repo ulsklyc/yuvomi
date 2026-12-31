@@ -11,7 +11,8 @@ import type { ConfirmOptions } from './types.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 
-export function promptModal(label: string, defaultValue = ''): Promise<string | null> {
+/** `maxLength`: the most the server takes, so that nothing typed is refused after the dialog is gone. */
+export function promptModal(label: string, defaultValue = '', { maxLength }: { maxLength?: number } = {}): Promise<string | null> {
   return new Promise((resolve) => {
     let resolved = false;
 
@@ -31,7 +32,8 @@ export function promptModal(label: string, defaultValue = ''): Promise<string | 
           <div class="form-field">
             <label class="sr-only" for="prompt-modal-input">${esc(label)}</label>
             <input class="form-input" id="prompt-modal-input" type="text"
-                   value="${esc(defaultValue)}" autocomplete="off">
+                   value="${esc(maxLength ? defaultValue.slice(0, maxLength) : defaultValue)}" autocomplete="off"
+                   ${maxLength ? `maxlength="${esc(maxLength)}"` : ''}>
           </div>
           <div class="modal-panel__footer">
             <button type="button" class="btn btn--secondary" id="prompt-modal-cancel">${t('common.cancel')}</button>

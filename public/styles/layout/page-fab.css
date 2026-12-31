@@ -332,7 +332,7 @@ html.fab-steady .page-fab {
  * --fab-safe-zone trägt den Freiraum, und ein Zustand, den erst ein weiteres
  * Scroll-Ereignis wieder abnimmt, machte die Primäraktion des Moduls
  * unerreichbar (iOS-Adressleiste, Scroll-Anchoring beim Nachladen).
- * test-frontend-audit.js hält das fest. */
+ * test-control-cascade-pages.js und test-mobile-scroll-layout.js halten das fest. */
 
 /* Desktop: FAB Position anpassen (keine Bottom-Nav) und etwas kleiner */
 @media (min-width: 1024px) {

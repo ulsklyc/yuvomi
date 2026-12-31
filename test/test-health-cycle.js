@@ -17,8 +17,11 @@ const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregn
 const { predictCycle, projectFutureCycles } = await import('../public/shared/health-cycle/prediction.ts');
 const { buildCycleCalendar, cycleRing, pmsWindow } = await import('../public/shared/health-cycle/calendar.ts');
 const { detectTemperatureShift, bbtSeries } = await import('../public/shared/health-cycle/temperature.ts');
-const { symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries, symptomIntensityTrend, symptomCyclePattern, predictSymptomLikelihood } = await import('../public/shared/health-cycle/symptoms.ts');
+const { symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries, symptomIntensityTrend, symptomCyclePattern, cycleReader, predictSymptomLikelihood } = await import('../public/shared/health-cycle/symptoms.ts');
 const { periodFlowSummary, periodFlowLoad, periodFlowStats, heavyBleedingSignal, PAIN_SYMPTOM_VALUES, painSummary, peakPainDay } = await import('../public/shared/health-cycle/bleeding-pain.ts');
+
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
+const { referenceSymptomPattern, referenceSymptomFrequency, referenceFeelingFrequency, referencePainSummary, referencePeakPainDay } = await import('./helpers/cycle-history-reference.ts');
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);
@@ -859,6 +862,166 @@ test('symptomCyclePattern/symptomFrequencyByPhase: reconstructCycles()-Refactor 
   assert.deepEqual(symptomFrequencyByPhase(logs, hist, {}), [
     { key: 'cramps', menstruation: 1, luteal: 0, other: 0, total: 1, avgIntensity: 2 },
   ]);
+});
+
+// --------------------------------------------------------
+// cycleReader: eine Rechnung fuer alle Auswertungen eines Zeichnens (#2361)
+// --------------------------------------------------------
+
+/** @typedef {(n: number) => number} Wuerfel */
+/** @typedef {{ id: number, start_date: string, end_date: string | null }} Periode */
+/** @typedef {{ log_date: string, symptoms: any, feelings?: string[], mood?: string }} SymptomLog */
+
+/**
+ * Wiederholbarer Zufall: jeder Lauf prueft denselben Bestand.
+ * @param {number} seed
+ * @returns {Wuerfel}
+ */
+function zufall(seed) {
+  let x = seed;
+  return (n) => { x = (x * 48271) % 2147483647; return x % n; };
+}
+
+/**
+ * Perioden ab `start` mit den genannten Abstaenden; die letzte laeuft noch.
+ * @param {string} start
+ * @param {number[]} abstaende
+ * @returns {Periode[]}
+ */
+function periodenMit(start, abstaende) {
+  const starts = [start];
+  for (const n of abstaende) starts.push(addLocalDays(starts[starts.length - 1], n));
+  return starts.map((s, i) => ({ id: i + 1, start_date: s, end_date: i === starts.length - 1 ? null : addLocalDays(s, 3 + (i % 4)) }));
+}
+
+/**
+ * Tages-Logs ueber `tage` Tage, `jeder` n-te, mit bis zu vier Symptomen.
+ * @param {string} start
+ * @param {number} tage
+ * @param {number} jeder
+ * @param {Wuerfel} wuerfel
+ * @returns {SymptomLog[]}
+ */
+function symptomLogs(start, tage, jeder, wuerfel) {
+  const out = [];
+  for (let i = 0; i < tage; i += jeder) {
+    const symptoms = Array.from({ length: wuerfel(5) }, () => ({ key: SYMPTOM_VALUES[wuerfel(SYMPTOM_VALUES.length)], intensity: wuerfel(4) }));
+    const feelings = Array.from({ length: wuerfel(3) }, () => MOOD_VALUES[wuerfel(MOOD_VALUES.length)]);
+    out.push({ log_date: addLocalDays(start, i), symptoms, feelings });
+  }
+  return out;
+}
+
+/**
+ * Date.parse liest den 30. Februar als 2. Maerz: der Zyklus davor reicht dann
+ * ueber den Start des naechsten hinaus, der 1. Maerz liegt in zweien. Welcher
+ * gewinnt, sieht die Schmerzkachel nur am laufenden Zyklus, der staerkste
+ * Schmerztag nur an einem abgeschlossenen - deshalb zwei Bestaende.
+ * @param {Wuerfel} w
+ * @param {string[]} danach
+ * @returns {[Periode[], SymptomLog[]]}
+ */
+const ueberschneidend = (w, danach) => [
+  ['2026-01-05', '2026-02-02', '2026-02-30', '2026-03-01', ...danach].map((start_date, i) => ({ id: i, start_date, end_date: null })),
+  [...symptomLogs('2026-01-05', 110, 1, w), { log_date: '2026-03-01', symptoms: SYMPTOM_VALUES.map((key) => ({ key, intensity: 3 })), feelings: ['sad'] }],
+];
+
+/** @type {Record<string, (w: Wuerfel) => [Periode[], SymptomLog[]]>} */
+const BESTAENDE = {
+  leer: () => [[], []],
+  'nur Logs, keine Periode': (w) => [[], symptomLogs('2026-01-01', 60, 1, w)],
+  'ein Zyklus': (w) => [periodenMit('2026-05-01', []), symptomLogs('2026-05-01', 40, 1, w)],
+  'unregelmaessige Zyklen': (w) => [periodenMit('2025-06-03', [21, 47, 28, 35, 24, 61, 30]), symptomLogs('2025-06-03', 280, 2, w)],
+  'Logs vor dem ersten Zyklus': (w) => [periodenMit('2026-03-10', [28, 29, 27]), symptomLogs('2026-01-01', 160, 1, w)],
+  'mehrere Symptome und zwei Logs am selben Tag': () => [periodenMit('2026-01-05', [28, 28, 28]), [
+    ...[0, 28, 56].flatMap((n) => [25, 1].map((tag) => ({ log_date: addLocalDays('2026-01-05', n + tag), symptoms: SYMPTOM_VALUES.map((key) => ({ key })) }))),
+    { log_date: '2026-01-30', symptoms: 'cramps,headache,cramps' },
+  ]],
+  'zwei Perioden mit demselben Start': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 9, start_date: '2026-02-02', end_date: '2026-02-05' }], symptomLogs('2026-01-05', 80, 1, w)],
+  'ungueltige Daten': (w) => [[...periodenMit('2026-01-05', [28, 28]), { id: 8, start_date: 'kaputt', end_date: null }, { id: 9, start_date: '2026-04-10', end_date: '2026-04-01' }],
+    [...symptomLogs('2026-01-05', 80, 1, w), { log_date: /** @type {any} */ (null), symptoms: [{ key: 'cramps' }] }, { log_date: '2026-02-30', symptoms: [{ key: 'cramps' }] }, { log_date: '2026-01-07', symptoms: 7 }, /** @type {any} */ (null)]],
+  'ueberschneidende Zyklen, der juengere laeuft noch': (w) => ueberschneidend(w, []),
+  'ueberschneidende Zyklen': (w) => ueberschneidend(w, ['2026-03-29']),
+  'drei Jahre taeglich': (w) => [periodenMit('2023-05-02', Array.from({ length: 38 }, () => 25 + w(8))), symptomLogs('2023-05-02', 1096, 1, w)],
+};
+
+for (const [name, bestand] of Object.entries(BESTAENDE)) {
+  test(`cycleReader: gleiche Antwort wie die Einzelrechnung je Symptom - ${name}`, () => {
+    const [hist, logs] = bestand(zufall(20261229));
+    let treffer = 0;
+    for (const settings of [{}, { luteal_length: 11, cycle_length_avg: 33, period_length_avg: 6 }]) {
+      for (const maxCycles of [2, 6]) {
+        const { pattern: lies } = cycleReader(logs, hist, settings, maxCycles);
+        for (const key of [...SYMPTOM_VALUES, 'unbekannt']) {
+          const soll = referenceSymptomPattern(logs, hist, settings, key, maxCycles);
+          assert.deepEqual(lies(key), soll, key);
+          assert.deepEqual(symptomCyclePattern(logs, hist, settings, key, maxCycles), soll, `${key} einzeln`);
+          treffer += soll.occurredCount;
+        }
+      }
+    }
+    if (hist.length) assert.ok(treffer > 0, 'Reichweite: der Bestand hat Vorkommen');
+  });
+}
+
+/** Die vier Auswertungen, die fuer jeden Log seinen Zyklus suchen: [Name, heutige Antwort, Referenz]. */
+const AUSWERTUNGEN = /** @type {[string, (l: any, p: any, s: any, h: string, r?: any) => unknown, (l: any, p: any, s: any, h: string) => unknown][]} */ ([
+  ['Symptome je Phase', (l, p, s, _h, r) => symptomFrequencyByPhase(l, p, s, r), referenceSymptomFrequency],
+  ['Gefuehle je Phase', (l, p, s, _h, r) => feelingFrequencyByPhase(l, p, s, r), referenceFeelingFrequency],
+  ['staerkster Schmerztag', (l, p, s, _h, r) => peakPainDay(l, p, s, r), referencePeakPainDay],
+  ['Schmerzkachel', (l, p, s, h, r) => painSummary(l, p, s, h, r), referencePainSummary],
+]);
+
+for (const [name, bestand] of Object.entries(BESTAENDE)) {
+  test(`cycleReader: Haeufigkeiten und Schmerzwerte wie bisher - ${name}`, () => {
+    const [hist, logs] = bestand(zufall(20261229));
+    const heute = '2026-04-20';
+    for (const settings of [{}, { luteal_length: 11, cycle_length_avg: 33, period_length_avg: 6 }]) {
+      const leser = cycleReader(logs, hist, settings);
+      // Die Muster zuerst: sie sehen nur sechs Zyklen, die anderen weiter alle.
+      leser.pattern('cramps');
+      for (const [was, frage, referenz] of AUSWERTUNGEN) {
+        const soll = referenz(logs, hist, settings, heute);
+        assert.deepEqual(frage(logs, hist, settings, heute), soll, `${was} einzeln`);
+        assert.deepEqual(frage(logs, hist, settings, heute, leser), soll, `${was} mit Leser`);
+      }
+    }
+  });
+}
+
+test('cycleReader: Reichweite der Vergleiche - jede Auswertung antwortet, auch ueber sechs Zyklen hinaus und bei zwei Treffern', () => {
+  const [hist, logs] = BESTAENDE['drei Jahre taeglich'](zufall(20261229));
+  const juengste = hist.slice(-6);
+  for (const [was, , referenz] of AUSWERTUNGEN) {
+    const soll = referenz(logs, hist, {}, '2026-04-20');
+    assert.ok(Array.isArray(soll) ? soll.length : soll, was);
+    assert.notDeepEqual(soll, referenz(logs, juengste, {}, '2026-04-20'), `${was}: mehr als sechs Zyklen aendern die Antwort`);
+  }
+  const [doppelt, eintraege] = BESTAENDE['ueberschneidende Zyklen'](zufall(20261229));
+  const zeile = cycleReader(eintraege, doppelt, {}).history().rows.find((r) => r.dateKey === '2026-03-01');
+  assert.ok(zeile?.oldest && zeile.newest && zeile.oldest.index < zeile.newest.index, 'der 1. Maerz liegt in zwei Zyklen');
+});
+
+test('cycleReader: Vorhersage und PMS-Fenster antworten mit Leser wie ohne', () => {
+  const [hist, logs] = BESTAENDE['drei Jahre taeglich'](zufall(7));
+  const heute = addLocalDays(hist[hist.length - 1].start_date, 9);
+  const leser = cycleReader(logs, hist, {});
+  for (const key of SYMPTOM_VALUES) assert.deepEqual(predictSymptomLikelihood(logs, hist, {}, key, heute, leser), predictSymptomLikelihood(logs, hist, {}, key, heute), key);
+  const fenster = pmsWindow(logs, hist, {}, heute);
+  assert.ok(fenster, 'Reichweite: der Bestand hat ein Fenster');
+  assert.deepEqual(pmsWindow(logs, hist, {}, heute, leser), fenster);
+});
+
+test('cycleReader: die gemeinsame Rechnung laeuft einmal, egal wie viel gefragt wird', () => {
+  let gelesen = 0;
+  const logs = [{ log_date: '2026-01-06', get symptoms() { gelesen += 1; return [{ key: 'cramps' }]; } }];
+  const hist = periods(['2026-01-05', '2026-02-02', '2026-03-02']);
+  const leser = cycleReader(logs, hist, {});
+  assert.equal(gelesen, 0, 'ohne Frage keine Rechnung');
+  for (const key of [...SYMPTOM_VALUES, ...SYMPTOM_VALUES]) leser.pattern(key);
+  for (const [, frage] of AUSWERTUNGEN) frage(logs, hist, {}, '2026-03-10', leser);
+  assert.equal(leser.pattern('cramps').occurredCount, 1);
+  assert.equal(gelesen, 1);
 });
 
 // --------------------------------------------------------
@@ -2137,7 +2300,6 @@ test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', a
 const { withHealth } = await import('./health-harness.js');
 const { parseHtml } = await import('./fake-dom.js');
 const { sheet, token, px, PHONE, DESKTOP, at } = await import('./css-cascade.js');
-const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 const healthCss = sheet('health.css');
 
 /**
@@ -2489,11 +2651,11 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', asy
 // Der Aufklapper der Trends als Template (Phase 4, Schritt 2c)
 // --------------------------------------------------------
 // cycle-trends.ts zeichnet seine Details mit advancedSectionTemplate()
-// (ui-parts.ts), dem Zwilling von advancedSection() aus components/modal.js.
+// (ui-parts.ts), dem Zwilling von advancedSection() aus components/modal/.
 // Der Golden Master sieht die Trends-Details nicht (kein Zustand mit genug
 // Zyklen); diese Probe haelt die beiden Schreibweisen gleich - jede Variante
 // gegen das echte Original, nicht gegen den Stub des Testladers.
-test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
+test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal/advanced-section.ts)', async () => {
   const { advancedSection } = await import('../public/components/modal/advanced-section.ts');
   const { advancedSectionTemplate } = await import('../public/pages/health/ui-parts.ts');
   const { parseHtml } = await import('./fake-dom.js');

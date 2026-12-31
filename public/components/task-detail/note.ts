@@ -28,8 +28,10 @@ import type { DetailTask } from './types.ts';
  * das Template - dieselbe Zusicherung, auf der Notizen und Uebersicht stehen.
  */
 export function descriptionNode(task: DetailTask) {
-  const text = (task.description ?? '').trim();
-  if (!text) return null;
+  // The text as it is stored, not trimmed: a blank first line counts for the
+  // line number on the box, and the first indent for the level of its item.
+  const text = task.description ?? '';
+  if (!text.trim()) return null;
   // Interaktiv, weil diese Ansicht beides kann, was der Renderer dafür
   // verlangt: sie zeigt den VOLLSTÄNDIGEN Text (die Zeilennummern am Kästchen
   // sind also die der Aufgabe) und sie kennt die Aufgaben-Id. Das Dashboard und

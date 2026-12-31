@@ -6,7 +6,7 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import type { captureModalContext } from '/components/modal.js';
+import type { captureModalContext } from '/components/modal/index.ts';
 
 /** The dialog a request belongs to (captureModalContext() before the request). */
 export type ModalContext = ReturnType<typeof captureModalContext>;
@@ -40,6 +40,20 @@ export interface Meal {
   cook_user_id?: number | null;
   cook_name?: string | null;
   cook_color?: string | null;
+  has_reminder?: boolean;
+  /** Own start time `HH:MM` and duration (#2676); `null`: the default of the meal type. */
+  start_time?: string | null;
+  duration_minutes?: number | null;
+  /** The two of the series; `null` without one, or when it has none. */
+  recurrence_start_time?: string | null;
+  recurrence_duration_minutes?: number | null;
+}
+
+/** A caller's reminder attached to a planned meal (`GET /reminders?entity_type=meal&entity_id=<id>`). */
+export interface MealReminder {
+  id?: number;
+  remind_at: string;
+  note?: string | null;
 }
 
 /** A recipe of the rail (GET /recipes). */
@@ -83,8 +97,12 @@ export type MealModalOptions =
   | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number; fromSlot?: boolean }
   | { mode: 'edit'; date?: string; mealType?: string; meal: Meal; recipeId?: undefined; fromSlot?: undefined };
 
-/** The open meal dialog: its options and whether the cook was picked in it. */
-type MealModalState = MealModalOptions & { cookTouched: boolean };
+/** The open meal dialog: its options, and what the save compares with. */
+type MealModalState = MealModalOptions & {
+  cookTouched: boolean;
+  /** `undefined`: there is one, and it is not loaded (yet). */
+  initialReminder: MealReminder | null | undefined;
+};
 
 export interface MealsPageState {
   currentWeek: string | null;

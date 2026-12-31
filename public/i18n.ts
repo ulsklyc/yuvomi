@@ -19,7 +19,7 @@ type DateInput = Date | string | number | null | undefined;
 type TimeParts = { hour: number; minute: number };
 type ExtensionBundle = { defaultLocale: string; trees: Record<string, Tree> };
 
-const SUPPORTED_LOCALES = ['de', 'en', 'es', 'fr', 'it', 'sv', 'el', 'ru', 'tr', 'zh', 'zh-Hant', 'ja', 'ar', 'hi', 'pt-BR', 'pt', 'uk', 'pl', 'nl', 'cs', 'vi', 'hu', 'ko', 'id', 'fa', 'fil', 'nb'];
+const SUPPORTED_LOCALES = ['de', 'en', 'es', 'fr', 'it', 'sv', 'el', 'ru', 'tr', 'zh', 'zh-Hant', 'ja', 'ar', 'hi', 'pt-BR', 'pt', 'uk', 'pl', 'nl', 'cs', 'vi', 'hu', 'ko', 'id', 'fa', 'fil', 'nb', 'ca'];
 const RTL_LOCALES = new Set(['ar', 'fa']);
 // Form eines Regions-Tags: Sprache, optional Schrift, dann die Region -
 // `de-DE`, `fil-PH`, `zh-Hant-TW`. Eigene Konstante und kein Import aus

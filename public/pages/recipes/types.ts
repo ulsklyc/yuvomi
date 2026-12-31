@@ -17,6 +17,8 @@ export interface RecipeIngredient {
   name: string;
   quantity?: string | null;
   category?: string | null;
+  /** Heading of the group that starts with this ingredient (#2822); null elsewhere. */
+  group_title?: string | null;
   pantry_product_id?: number | null;
   pantry_product_name?: string | null;
   pantry_item_id?: number | null;
@@ -34,6 +36,15 @@ export interface Recipe {
   preparation?: string | null;
   recipe_url?: string | null;
   servings?: number | null;
+  /** Per portion, typed by the household (#1327); null means not stated. */
+  nutrition_energy_kcal?: number | null;
+  nutrition_fat_g?: number | null;
+  nutrition_saturated_fat_g?: number | null;
+  nutrition_carbs_g?: number | null;
+  nutrition_sugar_g?: number | null;
+  nutrition_protein_g?: number | null;
+  nutrition_salt_g?: number | null;
+  nutrition_fiber_g?: number | null;
   meal_types?: unknown;
   /** 'native', or the provider of a mirrored recipe ('mealie', 'tandoor', ...). */
   source: string;
@@ -75,6 +86,8 @@ type RecipesSearch = ReturnType<typeof wirePageSearch>;
 /** The module lets of recipes.js, now fields of `recipesMod`. */
 export interface RecipesModuleState {
   _container: HTMLElement | null;
+  _userId: number | null;
+  _userName: string | null;
   _stepperSeq: number;
   _search: RecipesSearch;
   _md: RecipesMasterDetail | null;

@@ -80,7 +80,7 @@ export function miniMonthHtml() {
   const d = new Date(`${monthStart}T00:00:00`);
   const title = formatMonthYear(d.getFullYear(), d.getMonth() + 1);
   const narrow = new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow', timeZone: 'UTC' });
-  const longDay = new Intl.DateTimeFormat(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const longDay = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const heads = weekdayOrder(state.weekStart).map((dow) => (
     `<span class="cal-mini__dow" aria-hidden="true">${esc(narrow.format(new Date(Date.UTC(2024, 0, 7 + dow))))}</span>`
   )).join('');
@@ -158,7 +158,7 @@ export function upNextHtml() {
   if (!rows.length) {
     return `<section class="cal-sidebar__group cal-upnext">${title}<p class="cal-upnext__empty">${esc(t('calendar.upNextEmpty'))}</p></section>`;
   }
-  const dayFmt = new Intl.DateTimeFormat(getLocale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dayFmt = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   return `
     <section class="cal-sidebar__group cal-upnext">
       ${title}
@@ -220,8 +220,12 @@ export function renderSidebar() {
   const aside = calState._container?.querySelector<HTMLElement>('#cal-sidebar');
   if (!page || !aside) return;
   const wanted = sidebarWanted();
+  // The filter button counts what the sidebar does not show. The page keeps its
+  // width when the sidebar steps aside, so the observer below does not see it (#4038).
+  const moved = aside.hidden === wanted;
   page.classList.toggle('has-cal-sidebar', wanted);
   aside.hidden = !wanted;
+  if (moved) calHooks.syncFilterCount!();
   if (!sidebarShown(aside)) { aside.replaceChildren(); return; }
   if (upNextWanted() && upNextNeedsLoad()) loadUpNext();
 
@@ -290,7 +294,11 @@ export function wireSidebar(signal?: AbortSignal) {
       if (now) renderSidebar();
       // Der Zaehler am Filterknopf haengt daran, ob die Leiste steht
       // (activeFilterCount) - beim Wechsel der Breite neu, nicht beim Aufbau.
-      if (!first) calHooks.renderToolbar!();
+      if (first) return;
+      // During a search one may be typing: building the head anew would replace
+      // the field, its cursor and an open composition (#4038).
+      if (calState.searchActive) calHooks.syncFilterCount!();
+      else calHooks.renderToolbar!();
     });
     calState._sidebarObserver.observe(page);
     signal?.addEventListener('abort', () => calState._sidebarObserver?.disconnect(), { once: true });

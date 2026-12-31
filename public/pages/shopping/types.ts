@@ -37,6 +37,7 @@ export interface ShoppingItem {
   price_cents?: number | string | null;
   estimated_price_cents?: number | string | null;
   store_id?: number | null;
+  planned_store_id?: number | null;
   sort_order?: number;
   tags?: string[] | null;
   [key: string]: any;
@@ -65,6 +66,12 @@ interface ShoppingStore {
   [key: string]: any;
 }
 
+/** Shop filter for the shopping list (#2825): all items, items without a planned shop, or one store id. */
+export type ShopFilter = 'all' | 'none' | number;
+
+/** Grouping mode for the shopping list (#2825): by aisle/category (default) or by planned shop. */
+export type GroupMode = 'aisle' | 'shop';
+
 /** The page state (state.ts `state`). */
 export interface ShoppingPageState {
   lists: ShoppingList[];
@@ -78,6 +85,9 @@ export interface ShoppingPageState {
   itemsError: any;
   currentUserId: number | null;
   collapsedCategories: Set<string>;
+  collapsedShops: Set<string>;
+  shopFilter: ShopFilter;
+  groupMode: GroupMode;
   tickedOpen: boolean;
 }
 

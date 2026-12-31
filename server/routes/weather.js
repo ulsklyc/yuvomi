@@ -91,6 +91,7 @@ export const OWM_LANGUAGES = new Set([
 // Englisch (bzw. OPENWEATHER_LANG).
 export const OWM_LANG_BY_LOCALE = Object.freeze({
   ar: 'ar',
+  ca: 'ca',
   cs: 'cz',
   de: 'de',
   el: 'el',

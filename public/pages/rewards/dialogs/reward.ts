@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';

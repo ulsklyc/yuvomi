@@ -3,7 +3,7 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
-import { closeModal } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';

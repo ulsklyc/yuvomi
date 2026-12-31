@@ -28,6 +28,8 @@ import { parseScopes } from '../scopes.js';
 import { clientPermissions, resolveRequestModuleAccess } from '../authorize/index.ts';
 import { sendNotAuthenticated } from '../middleware/require-admin.js';
 import { isSplitGuestAccount, splitGuestMayReach } from '../split-guest-scope.js';
+import { accessOfToken, actAsConnection } from '../oauth/access.ts';
+import { carriesInternalPass, scopesForPass, takeInternalPass } from '../oauth/internal-pass.ts';
 import { SESSION_COOKIE, sessionCookieOptions } from './session.ts';
 import type { BetterSQLiteStore } from './session.ts';
 import { TWO_FACTOR_WINDOW_MS } from './limits.ts';
@@ -73,6 +75,12 @@ type LoginUser = {
 // (Legacy-)Tokens und Session-Auth bleiben unberuehrt. Muss VOR allen Routen
 // dieses Routers registriert sein.
 export function deviceRouteGate(req: any, res: any, next: Next) {
+  // The pass of an internal call (#4197) opens no account route, not even a
+  // public one, and is used up by the attempt.
+  if (carriesInternalPass(req)) {
+    takeInternalPass(req);
+    return sendNotAuthenticated(res);
+  }
   const scopes = requestTokenScopes(req);
   if (scopes != null) {
     return res.status(403).json({ error: 'Token scope does not permit this operation.', code: 403 });
@@ -152,6 +160,18 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
    * Schützt alle API-Routen außer /auth/login.
    */
   function requireAuth(req: any, res: any, next: Next) {
+    // THE PASS OF AN INTERNAL CALL COMES FIRST AND ALONE (#4197): a tool of a
+    // connected AI app calling /api/v1. Not good for exactly this request means
+    // 401, never a look at a token or cookie next to it. Who it is and what they
+    // may do is read now, not taken from the moment the pass was issued.
+    if (carriesInternalPass(req)) {
+      const pass = takeInternalPass(req);
+      const access = pass && accessOfToken(db.get(), pass.tokenHash);
+      if (!access || access.connectionId !== pass.connectionId) return sendNotAuthenticated(res);
+      actAsConnection(db.get(), req, access, scopesForPass(pass, access.scopes));
+      return next();
+    }
+
     const apiToken = authenticateApiToken(req);
     if (apiToken) {
       req.authMethod = 'api_token';
@@ -162,6 +182,9 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
       // Ein verlorenes Telefon erreicht so keine Haushaltsverwaltung. Spaetere
       // Admin-Funktionen in der App oeffnen das mit erneuter Anmeldung, nicht hier.
       req.authDeviceId = apiToken.kind === 'device' ? apiToken.id : null;
+      // The marker every later role question of this request reads (#4174); the
+      // role alone is not enough, requestAsOfNow() re-reads it from `users`.
+      req.authActsAsMember = apiToken.kind === 'device';
       req.authRole = apiToken.kind === 'device' ? 'member' : apiToken.role;
       // null = kein Scoping (voller rollenbasierter Zugriff, Legacy-Token).
       req.authScopes = parseScopes(apiToken.scopes);
@@ -484,7 +507,9 @@ const BROWSER_SESSION_REFUSALS = {
   logoutOthers: { error: 'Only a signed-in browser session can sign out other sessions.', code: 403, reason: 'browser_session_required' },
   createApiToken: { error: 'Only a signed-in browser session can create API tokens.', code: 403, reason: 'browser_session_required' },
   linkSso: { error: 'Only a signed-in browser session can link an SSO account.', code: 403, reason: 'browser_session_required' },
+  twoFactorSetup: { error: 'Only a signed-in browser session can set up two-factor authentication.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
+  aiConnections: { error: 'Only a signed-in browser session can manage AI app connections.', code: 403, reason: 'browser_session_required' },
 };
 
 /**

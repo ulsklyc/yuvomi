@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, beginModalOpen } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -126,6 +126,7 @@ export async function openCategoryManager() {
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/inventory/categories',
+        iconFallback: 'package',
         groups: [{ key: '', labelKey: '', addLabelKey: 'inventory.addCategory' }],
         labelResolver: categoryLabel,
         titleKey: 'inventory.manageCategories',

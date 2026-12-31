@@ -23,7 +23,7 @@ import { loadBudgetMeta, loadMonth, loadAccounts, reportMetaError } from './data
 import { openEntryReadView } from './dialogs/entry-read.ts';
 import { onBudgetBodyClick } from './views/filters.ts';
 import { resetSessionFilters, monthNav, syncCurrentButton, wireNav } from './shell/nav.ts';
-import { renderBody } from './views/body.ts';
+import { renderBody, syncPeriod } from './views/body.ts';
 
 export async function render(container: HTMLElement, { user }: { user?: { access_scope?: string; [key: string]: any } | null }) {
   budgetMod._container = container;
@@ -156,6 +156,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
 // The calls from a lower part up into a higher one (state.ts, budgetHooks).
 budgetHooks.renderBody = renderBody;
 budgetHooks.openEntryReadView = openEntryReadView;
+budgetHooks.syncPeriod = syncPeriod;
 
 export { entryFormErrors } from './dialogs/entry-form.ts';
 export { __test } from './test-hooks.ts';

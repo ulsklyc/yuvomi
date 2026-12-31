@@ -46,7 +46,7 @@ afterEach(async () => {
   await components.page.evaluate(`(async () => {
     document.querySelectorAll('.event-icon-dialog, .subscriptions-logo-picker-modal, .doc-attach-picker, .budget-inline-modal').forEach((node) => node.remove());
     if (document.querySelector('dialog.modal-overlay')) {
-      const { closeModal } = await import('/components/modal.js');
+      const { closeModal } = await import('/components/modal/index.js');
       await closeModal({ force: true });
     }
   })()`);
@@ -169,7 +169,7 @@ test('the budget name dialog closes only when the press starts and ends on the b
       // A second open replaces the form. Close the one still open first, so the
       // name dialog is not removed with the panel it was drawn into.
       if (document.querySelector('dialog.modal-overlay')) {
-        const { closeModal } = await import('/components/modal.js');
+        const { closeModal } = await import('/components/modal/index.js');
         await closeModal({ force: true });
         // closeModal resolves when the exit starts. The node leaves later, and
         // that close must not take the next name dialog with it.

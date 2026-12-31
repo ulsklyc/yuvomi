@@ -158,6 +158,26 @@ test('it carries what is mine or nobody\'s, and nothing I may not see', async ()
   assert.equal(out.pushed[0].payload.body, '09:00 Meins\n10:00 Von allen\nAufgaben: Meine Aufgabe');
 });
 
+test('an imported occurrence of a birthday goes to the people the birthday names, or to all (#4030)', async () => {
+  clear();
+  const [me, other] = [freshUser(), freshUser()];
+  switchOn(me);
+  const day = TODAY.replaceAll('-', '');
+  for (const [name, people] of /** @type {[string, number[]][]} */ ([['Meine Feier', [me]], ['Fremde Feier', [other]], ['Feier', []]])) {
+    const series = event(name, `2000-01-01T00:00`, { people });
+    const occurrence = event(name, `${TODAY}T10:00`);
+    const link = db.prepare("UPDATE calendar_events SET external_source = 'google', external_calendar_id = ? WHERE id = ?");
+    link.run(`g${series}`, series);
+    link.run(`g${series}_${day}`, occurrence);
+    const birthday = db.prepare("INSERT INTO birthdays (name, birth_date, calendar_event_id, created_by) VALUES (?, '2000-01-01', ?, ?)").run(name, series, AUTHOR).lastInsertRowid;
+    for (const person of people) db.prepare('INSERT INTO birthday_people (birthday_id, user_id) VALUES (?, ?)').run(birthday, person);
+  }
+  const out = outlets();
+  await run(out);
+  db.prepare('DELETE FROM birthdays').run();
+  assert.equal(out.pushed[0].payload.body, '10:00 Meine Feier\n10:00 Feier');
+});
+
 test('a module that is off or denied to the member stays out', async () => {
   clear();
   const me = freshUser();

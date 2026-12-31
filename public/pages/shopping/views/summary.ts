@@ -8,6 +8,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { priceReadText, itemPriceCents } from '../prices.ts';
+import { filterItemsByShop } from '../model.ts';
 
 /**
  * Ein geschaetzter Betrag (#1003): sichtbar "~ 3,00 €", gesprochen
@@ -70,7 +71,7 @@ export function renderShoppingSummary(container: Element) {
   let purchasedEstimated = false;
   let anyPriced = false;
   /** @type {ShoppingPriceItem[]} */
-  const items = state.items;
+  const items = filterItemsByShop(state.items, state.shopFilter);
   for (const item of items) {
     const price = itemPriceCents(item);
     if (price == null) continue;

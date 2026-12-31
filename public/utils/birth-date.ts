@@ -30,7 +30,7 @@ function monthDayText(month: unknown, day: unknown): string {
   const m = Number(month);
   const d = Number(day);
   if (!m || !d) return '';
-  return new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', day: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(YEAR_UNKNOWN_PLACEHOLDER, m - 1, d)));
 }
 
@@ -54,7 +54,7 @@ export function birthDateShort(date: string | null | undefined, yearUnknown: unk
 }
 
 function monthOptions(selected: string): string {
-  const formatter = new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' });
+  const formatter = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long', timeZone: 'UTC' });
   return Array.from({ length: 12 }, (_, index) => {
     const value = String(index + 1).padStart(2, '0');
     const label = formatter.format(new Date(Date.UTC(YEAR_UNKNOWN_PLACEHOLDER, index, 1)));

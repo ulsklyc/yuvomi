@@ -15,7 +15,7 @@
  *        Regel "ein Ehemaliger kommt auf keinem Weg mehr hinein" ist eine
  *        Aussage ueber jeden Weg, und jeder Weg ist deshalb ein eigener Test -
  *        Passwort, SSO (per `sub` und per Adresse), API-Token, bestehende
- *        Sitzung, die sechs Abo-Adressen, die Stellvertretung am Wandtablett,
+ *        Sitzung, die sieben Abo-Adressen, die Stellvertretung am Wandtablett,
  *        der Passwort-Reset. Dazu die Zustellung: Push, Mail, Kanaele.
  *
  *        Wie der Anbieter hineinkommt: `openid-client` wird per `mock.module`
@@ -500,11 +500,11 @@ test('bestehende Sitzung, auch wenn ihre Zeile noch dasteht: 401', async () => {
   assert.equal((await u.call('POST', '/tasks', { title: 'von einem Ehemaligen' })).status, 401);
   // Und keine der Routen, die ein Abo-Token ausstellen, laesst sich damit
   // erreichen: die geloeschten Adressen entstehen nicht neu.
-  for (const path of ['/calendar/feed', '/birthdays/feed', '/schedule/feed', '/inventory/deadlines-feed', '/health/cycle/feed', '/waste/feed']) {
+  for (const path of ['/calendar/feed', '/birthdays/feed', '/schedule/feed', '/inventory/deadlines-feed', '/health/cycle/feed', '/waste/feed', '/meals/feed']) {
     assert.equal((await u.call('GET', path)).status, 401, path);
     assert.equal((await u.call('POST', `${path}/regenerate`)).status, 401, `${path}/regenerate`);
   }
-  for (const column of ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'waste_feed_token']) {
+  for (const column of ['calendar_feed_token', 'birthday_feed_token', 'inventory_deadlines_feed_token', 'cycle_feed_token', 'schedule_feed_token', 'waste_feed_token', 'meal_feed_token']) {
     assert.equal(row(u.id)[column], null, column);
   }
 });
@@ -803,6 +803,7 @@ const FEEDS = [
   ['cycle', 'cycle_feed_token'],
   ['schedule', 'schedule_feed_token'],
   ['waste', 'waste_feed_token'],
+  ['meals', 'meal_feed_token'],
 ];
 
 for (const [path, column] of FEEDS) {

@@ -6,8 +6,10 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { withTransaction } from './helpers/schema-db.js';
-import { toICSDatetime, sync, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount } from '../server/services/caldav-sync.js';
+import { withTransaction, openSchemaDb } from './helpers/schema-db.js';
+import { toICSDatetime, sync, flushOutbound, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount, listAccounts, getStatus } from '../server/services/caldav-sync.js';
+import { sync as syncReminders, getStatus as reminderStatus } from '../server/services/caldav-reminders-sync.js';
+import { upsertExternalCalendar } from '../server/services/external-calendars.js';
 import { pruneDeletedEvents } from '../server/services/calendar-prune.js';
 import { _setTestDatabase, _resetTestDatabase, get as getDb } from '../server/db.js';
 
@@ -884,7 +886,7 @@ describe('CalDAV: No-op-Syncs bleiben im Standard-Log-Level still', () => {
     try {
       const lines = await captureConsole(async () => {
         const res = await sync();
-        assert.deepStrictEqual(res, { success: true, syncedAccounts: 0, syncedEvents: 0 });
+        assert.deepStrictEqual(res, { success: true, syncedAccounts: 0, syncedEvents: 0, failedAccounts: [] });
       });
       assert.deepStrictEqual(lines.info, []);
     } finally {
@@ -1244,6 +1246,147 @@ describe('CalDAV: eine Bearbeitung friert die Farbe nicht mehr ein (#899)', () =
       assert.strictEqual(colourless.color_modified, 0, 'ohne Farbe bleibt der Zustand offen');
     } finally {
       _resetTestDatabase();
+      d.close();
+    }
+  });
+});
+
+// --------------------------------------------------------
+// Upload preserves stored external calendar colour (#3942)
+// --------------------------------------------------------
+
+describe('CalDAV: upload leaves stored calendar colour intact (#3942)', () => {
+  const CALENDAR_URL = 'https://dav.example/cal-1/';
+
+  function setupDb(calendarColor = '#4A90E2') {
+    const d = openSchemaDb();
+    d.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner', 'Owner', 'x', 'admin')`).run();
+    d.prepare(`INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Radicale', 'https://dav.example/', 'u', 'p')`).run();
+    d.prepare(`
+      INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled)
+      VALUES (1, ?, 'Cal 1', ?, 1)
+    `).run(CALENDAR_URL, calendarColor);
+    return d;
+  }
+
+  /** @param {ReturnType<typeof openSchemaDb>} d @param {string} title */
+  function insertLocalEvent(d, title) {
+    d.prepare(`
+      INSERT INTO calendar_events
+        (title, start_datetime, end_datetime, color, external_source, created_by,
+         target_caldav_account_id, target_caldav_calendar_url)
+      VALUES (?, '2026-02-01T09:00', '2026-02-01T10:00', NULL, 'local', 1, 1, ?)
+    `).run(title, CALENDAR_URL);
+  }
+
+  it('uploading a new event during sync preserves the stored calendar colour', async () => {
+    const d = setupDb('#ff0000');
+    insertLocalEvent(d, 'New upload');
+    const makeClient = async () => ({
+      fetchCalendars: async () => [{ url: CALENDAR_URL, displayName: 'Cal 1' }],
+      fetchCalendarObjects: async () => [{
+        url: `${CALENDAR_URL}evt-1.ics`,
+        data: [
+          'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
+          'UID:evt-1@test', 'SUMMARY:Neighbour',
+          'DTSTART:20260101T100000Z', 'DTEND:20260101T110000Z',
+          'END:VEVENT', 'END:VCALENDAR',
+        ].join('\r\n'),
+      }],
+      createCalendarObject: async () => ({}),
+    });
+    _setTestDatabase(d);
+    try {
+      await sync({ createClient: makeClient });
+
+      const cal = d.prepare(
+        `SELECT name, color FROM external_calendars WHERE source = 'caldav' AND external_id = ?`
+      ).get(CALENDAR_URL);
+      assert.deepStrictEqual({ ...cal }, { name: 'Cal 1', color: '#ff0000' });
+    } finally {
+      _resetTestDatabase();
+      d.close();
+    }
+  });
+
+  it('uploading when inbound is skipped preserves existing colour and updates display name', async () => {
+    const d = setupDb('#4A90E2');
+    d.prepare(`
+      INSERT INTO external_calendars (source, external_id, name, color)
+      VALUES ('caldav', ?, 'Old Name', '#ff0000')
+    `).run(CALENDAR_URL);
+    insertLocalEvent(d, 'Immediate upload');
+    const makeClient = async () => ({
+      fetchCalendars: async () => [{ url: CALENDAR_URL, displayName: ' Renamed Cal \n' }],
+      createCalendarObject: async () => ({}),
+    });
+    _setTestDatabase(d);
+    try {
+      await flushOutbound({ createClient: makeClient });
+
+      const uploaded = d.prepare(
+        `SELECT external_source FROM calendar_events WHERE title = 'Immediate upload'`
+      ).get();
+      assert.ok(uploaded, 'precondition: event row exists');
+      assert.strictEqual(uploaded.external_source, 'caldav', 'precondition: event was uploaded');
+
+      const cal = d.prepare(
+        `SELECT name, color FROM external_calendars WHERE source = 'caldav' AND external_id = ?`
+      ).get(CALENDAR_URL);
+      assert.deepStrictEqual({ ...cal }, { name: 'Renamed Cal', color: '#ff0000' });
+    } finally {
+      _resetTestDatabase();
+      d.close();
+    }
+  });
+
+  it('uploading to a brand-new external calendar inserts a row with null colour', async () => {
+    const d = setupDb('#4A90E2');
+    insertLocalEvent(d, 'First upload');
+    const makeClient = async () => ({
+      fetchCalendars: async () => [{ url: CALENDAR_URL, displayName: 'Brand New\n' }],
+      createCalendarObject: async () => ({}),
+    });
+    _setTestDatabase(d);
+    try {
+      await flushOutbound({ createClient: makeClient });
+
+      const cal = d.prepare(
+        `SELECT name, color FROM external_calendars WHERE source = 'caldav' AND external_id = ?`
+      ).get(CALENDAR_URL);
+      assert.deepStrictEqual({ ...cal }, { name: 'Brand New', color: null });
+    } finally {
+      _resetTestDatabase();
+      d.close();
+    }
+  });
+
+  it('upsertExternalCalendar preserves colour when omitted and clears it on explicit null', () => {
+    const d = setupDb();
+    try {
+      const id = upsertExternalCalendar(d, 'caldav', CALENDAR_URL, 'Initial', '#ff0000');
+
+      const idAfterOmit = upsertExternalCalendar(d, 'caldav', CALENDAR_URL, 'Team &amp; Family');
+      assert.strictEqual(idAfterOmit, id);
+      assert.deepStrictEqual(
+        { ...d.prepare('SELECT name, color FROM external_calendars WHERE id = ?').get(id) },
+        { name: 'Team & Family', color: '#ff0000' }
+      );
+
+      const idAfterUndefined = upsertExternalCalendar(d, 'caldav', CALENDAR_URL, 'Still Coloured', undefined);
+      assert.strictEqual(idAfterUndefined, id);
+      assert.deepStrictEqual(
+        { ...d.prepare('SELECT name, color FROM external_calendars WHERE id = ?').get(id) },
+        { name: 'Still Coloured', color: '#ff0000' }
+      );
+
+      const idAfterNull = upsertExternalCalendar(d, 'caldav', CALENDAR_URL, 'Cleared', null);
+      assert.strictEqual(idAfterNull, id);
+      assert.deepStrictEqual(
+        { ...d.prepare('SELECT name, color FROM external_calendars WHERE id = ?').get(id) },
+        { name: 'Cleared', color: null }
+      );
+    } finally {
       d.close();
     }
   });
@@ -2830,4 +2973,132 @@ describe('CalDAV: neue Kalender sind opt-in (#732)', () => {
       d.close();
     }
   });
+});
+
+// A run that fails for an account answers 200 and stood in the server log only (#3530).
+describe('CalDAV: how the last run ended stands at the account, per direction (#3530)', () => {
+  const URL_1 = 'https://dav.example/cal-1/';
+  const URL_2 = 'https://dav.example/cal-2/';
+  const LIST = 'https://dav.example/todo/';
+
+  /** @param {(d: ReturnType<typeof openSchemaDb>) => Promise<void>} run */
+  async function withAccount(run) {
+    const d = openSchemaDb();
+    d.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner', 'Owner', 'x', 'admin')`).run();
+    d.prepare(`INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Radicale', 'https://dav.example/', 'u', 'p')`).run();
+    const select = d.prepare(`INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled) VALUES (1, ?, 'Cal', '#4A90E2', 1)`);
+    select.run(URL_1);
+    select.run(URL_2);
+    d.prepare(`INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled) VALUES (1, ?, 'Todo', 'tasks', 1)`).run(LIST);
+    _setTestDatabase(d);
+    try { await run(d); } finally { _resetTestDatabase(); d.close(); }
+  }
+
+  /** The refusal of a server, with its address in the text as tsdav writes it. @param {number} status */
+  const refusal = (status) => Object.assign(new Error(`PROPFIND https://dav.example/ returned ${status}`), { status });
+  const refuses = (/** @type {Error} */ err) => async () => { throw err; };
+  /** @param {{ listed?: string[], unreadable?: string }} [opts] */
+  const answers = ({ listed = [URL_1, URL_2, LIST], unreadable } = {}) => async () => ({
+    fetchCalendars: async () => listed.map((url) => ({ url, displayName: 'x', components: url === LIST ? ['VTODO'] : ['VEVENT'] })),
+    fetchCalendarObjects: async (/** @type {{ calendar: { url: string } }} */ { calendar }) => {
+      if (calendar.url === unreadable) throw refusal(500);
+      return [];
+    },
+    createCalendarObject: async () => ({}),
+  });
+  /** What the card of an account reads. @param {any} account */
+  const outcome = ({ lastErrorReason, lastErrorParams }) => [lastErrorReason, lastErrorParams];
+  const events = (/** @type {any} */ d) => outcome(listAccounts(d)[0]);
+  const reminders = (/** @type {any} */ d) => outcome(reminderStatus(d).accounts[0]);
+
+  it('names a refused sign-in in the answer and at the account, without the words of the server', () => withAccount(async (d) => {
+    const answer = await sync({ createClient: refuses(refusal(401)) });
+    assert.deepEqual(answer.failedAccounts, [{ id: 1, name: 'Radicale', reason: 'remote_auth_failed' }]);
+    assert.equal(answer.syncedAccounts, 0);
+    assert.deepEqual(events(d), ['remote_auth_failed', null]);
+    assert.ok(listAccounts(d)[0].lastErrorAt);
+    assert.deepEqual(outcome(getStatus(d).accounts[0]), ['remote_auth_failed', null]);
+    assert.ok(!JSON.stringify(d.prepare('SELECT * FROM caldav_accounts').all()).includes('PROPFIND'), 'the text of the server is not stored');
+
+    await sync({ createClient: refuses(refusal(503)) });
+    assert.deepEqual(events(d), ['remote_http_status', { status: 503 }]);
+    await sync({ createClient: refuses(Object.assign(new Error('locked'), { code: 'SQLITE_BUSY' })) });
+    assert.deepEqual(events(d), ['caldav_sync_failed', null], 'an error of this server is no answer of the remote one');
+  }));
+
+  it('a clean run clears it, in its own direction only', () => withAccount(async (d) => {
+    await sync({ createClient: refuses(refusal(401)) });
+    const answer = await syncReminders({ createClient: refuses(refusal(503)) });
+    assert.deepEqual(answer.failedAccounts, [{ id: 1, name: 'Radicale', reason: 'remote_http_status', params: { status: 503 } }]);
+    assert.deepEqual([events(d), reminders(d)], [['remote_auth_failed', null], ['remote_http_status', { status: 503 }]]);
+
+    assert.deepEqual((await syncReminders({ createClient: answers() })).failedAccounts, []);
+    assert.deepEqual([events(d), reminders(d)], [['remote_auth_failed', null], [null, null]]);
+    assert.deepEqual((await sync({ createClient: answers() })).failedAccounts, []);
+    assert.deepEqual(events(d), [null, null]);
+    assert.equal(listAccounts(d)[0].lastErrorAt, null);
+  }));
+
+  it('one calendar or list that cannot be read counts, and so does an answer that names none', () => withAccount(async (d) => {
+    const part = await sync({ createClient: answers({ unreadable: URL_2 }) });
+    assert.equal(part.syncedAccounts, 1, 'the rest of the account went through');
+    assert.deepEqual(events(d), ['caldav_sync_calendar_unreadable', null]);
+    await syncReminders({ createClient: answers({ unreadable: LIST }) });
+    assert.deepEqual(reminders(d), ['remote_http_status', { status: 500 }], 'the only list: nothing was read');
+
+    const none = await sync({ createClient: answers({ listed: [] }) });
+    assert.equal(none.syncedAccounts, 0);
+    assert.deepEqual(events(d), ['caldav_sync_nothing_listed', null]);
+    assert.equal((await syncReminders({ createClient: answers({ listed: [] }) })).syncedAccounts, 0);
+    assert.deepEqual(reminders(d), ['caldav_sync_nothing_listed', null]);
+  }));
+
+  it('with every calendar unreadable the card names the error, not a part', () => withAccount(async (d) => {
+    const listing = answers();
+    const none = async () => ({ ...await listing(), fetchCalendarObjects: refuses(refusal(503)) });
+    await sync({ createClient: none });
+    assert.deepEqual(events(d), ['remote_http_status', { status: 503 }]);
+    await syncReminders({ createClient: none });
+    assert.deepEqual(reminders(d), ['remote_http_status', { status: 503 }]);
+  }));
+
+  // The answer names the account all the same: a missing entry reads as a success (#4083).
+  for (const [ended, end] of /** @type {const} */ ([['was refused', refuses(refusal(401))], ['went through', answers()]])) {
+    it(`a run that waited while the account got a new sign-in and ${ended} leaves its outcome alone, but is no success`, () => withAccount(async (d) => {
+      const old = async () => {
+        await updateAccount(d, 1, { password: 'new', createClient: answers() });
+        return end();
+      };
+      const failed = [{ id: 1, name: 'Radicale', reason: 'caldav_sync_failed' }];
+      assert.deepEqual((await sync({ createClient: old })).failedAccounts, failed);
+      assert.deepEqual(events(d), [null, null]);
+      d.prepare("UPDATE caldav_accounts SET password = 'p'").run();
+      assert.deepEqual((await syncReminders({ createClient: old })).failedAccounts, failed);
+      assert.deepEqual(reminders(d), [null, null]);
+    }));
+  }
+
+  it('an account deleted while the run waited is not named', () => withAccount(async (d) => {
+    const gone = async () => {
+      d.exec('DELETE FROM caldav_accounts');
+      throw refusal(401);
+    };
+    assert.deepEqual((await sync({ createClient: gone })).failedAccounts, []);
+  }));
+
+  it('switching everything off clears it, and so does a sign-in the server accepts', () => withAccount(async (d) => {
+    const fail = async () => {
+      await sync({ createClient: refuses(refusal(401)) });
+      await syncReminders({ createClient: refuses(refusal(401)) });
+    };
+    await fail();
+    await updateAccount(d, 1, { password: 'new', createClient: answers() });
+    assert.deepEqual([events(d), reminders(d)], [[null, null], [null, null]], 'the new password was just accepted');
+    await fail();
+    await updateAccount(d, 1, { name: 'Other name' });
+    assert.deepEqual(events(d), ['remote_auth_failed', null], 'a new name proves nothing');
+    d.exec('UPDATE caldav_calendar_selection SET enabled = 0; UPDATE caldav_reminder_selection SET enabled = 0');
+    await fail();
+    assert.deepEqual([events(d), reminders(d)], [[null, null], [null, null]]);
+  }));
 });

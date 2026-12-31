@@ -235,6 +235,9 @@
 .budget-plan-row__amounts { font-size: var(--type-caption); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .budget-plan-row__amounts strong { font-size: var(--text-base); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
 
+/* The row opens its form and says so like the savings goal next to it (#1505). */
+.budget-plan-row__edit { flex-shrink: 0; align-self: center; color: var(--color-text-tertiary, var(--color-text-secondary)); }
+
 .budget-plan-row__track {
   height: var(--space-2);
   /* Mulde statt Loch (R19, siehe .budget-loan-card__progress). */

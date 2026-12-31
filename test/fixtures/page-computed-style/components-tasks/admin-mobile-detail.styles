@@ -1122,6 +1122,18 @@ main#component-root
       padding-right: max(16px, 50% - 640px)
       padding-bottom: 24px
       padding-left: max(16px, 50% - 640px)
+      div#tasks-due-row.page-chip-row.tasks-due-row
+        display: none
+        box-sizing: border-box
+        min-height: 64px
+        padding-top: 8px
+        padding-bottom: 8px
+        overflow-x: auto
+        overflow-y: hidden
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
       div#tasks-reorder-announce.sr-only
         position: absolute
         box-sizing: border-box

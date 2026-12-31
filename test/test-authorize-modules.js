@@ -314,6 +314,22 @@ test("administer household: 'manage' without scopes; a scoped token of an admin 
   assert.throws(() => authorize(actorForUser(db, ADMIN), 'administer', { module: 'tasks' }), /not implemented/);
 });
 
+test("appoint household: an admin's browser session alone; every other credential of an admin gets 'browser_session_required'", () => {
+  /** @param {any} fields */
+  const verdict = (fields) => authorize(requestActor(fields), 'appoint', { household: true });
+  const BROWSER = { allowed: false, reason: 'browser_session_required' };
+  assert.deepEqual(verdict({ authMethod: 'session', authUserId: ADMIN, authRole: 'admin', authScopes: null }), { allowed: true, reason: null });
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'admin', authScopes: null }), BROWSER);
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'admin', authScopes: TOKEN_SCOPES }), { allowed: false, reason: 'scope' });
+  assert.deepEqual(verdict({ authMethod: 'session', authUserId: MEMBER_WRITE, authScopes: null }), { allowed: false, reason: 'admin_required' });
+  assert.deepEqual(verdict({ authMethod: 'api_token', authUserId: ADMIN, authRole: 'member', authDeviceId: 7, authScopes: null }), { allowed: false, reason: 'device_credential' });
+  // Without a request nobody is signed in, and a request requireAuth never saw stays closed.
+  assert.deepEqual(authorize(actorForUser(db, ADMIN), 'appoint', { household: true }), BROWSER);
+  assert.deepEqual(authorize(actorFromRequest({ authMethod: 'session', authUserId: ADMIN, authRole: 'admin' }), 'appoint', { household: true }), BROWSER);
+  assert.deepEqual(authorize(null, 'appoint', { household: true }), { allowed: false, reason: 'no_actor' });
+  assert.throws(() => authorize(actorForUser(db, ADMIN), 'appoint', { module: 'tasks' }), /not implemented/);
+});
+
 test("'manage' on a module, and any action on the household other than 'manage', still throw", () => {
   const actor = actorForUser(db, ADMIN);
   assert.throws(() => authorize(actor, 'manage', { module: 'tasks' }), /not implemented/);

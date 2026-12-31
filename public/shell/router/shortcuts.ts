@@ -7,7 +7,7 @@ import { getLastHealthRoute } from '/utils/health-tabs.ts';
 import { getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
 import { buildHelpRows } from '/utils/help.ts';
 import { esc } from '/utils/html.ts';
-import { openModal, closeModal } from '/components/modal.js';
+import { openModal, closeModal } from '/components/modal/index.ts';
 
 /** Apple-Tastatur? Entscheidet nur, welches Kuerzel die Suche NENNT. */
 export function isApplePlatform() {
