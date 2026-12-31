@@ -409,7 +409,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'dms_account_not_found', 'dms_document_not_found',
     'recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found',
     'pantry_target_not_found',
-    'meals_selected_recipe_not_found',
+    'meals_selected_recipe_not_found', 'meals_meal_not_found',
     'subscriptions_subscription_not_found', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
     'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
     'subscriptions_account_not_found',

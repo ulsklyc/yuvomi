@@ -1074,7 +1074,15 @@
         "durationLabel": "Durada (minuts)",
         "durationReadLabel": "Durada",
         "startTimeInvalid": "Introdueix una hora vàlida.",
-        "durationInvalid": "Introdueix una durada d'1 a 1440 minuts."
+        "durationInvalid": "Introdueix una durada d'1 a 1440 minuts.",
+        "logWhoAte": "Qui ho ha menjat?",
+        "logAlreadyLogged": "Ja registrat",
+        "logAlreadyLoggedCount": "Registrat {{count}} vegades",
+        "logAlreadyLoggedCount_one": "Registrat {{count}} vegada",
+        "logLoggedByLabel": "Ja registrat per",
+        "logSelectPerson": "Selecciona almenys una persona.",
+        "logNoRecipe": "Aquest àpat no té cap recepta enllaçada.",
+        "errorMealGone": "Aquest àpat ja no existeix."
     },
     "calendar": {
         "searchOpen": "Cerca esdeveniments",

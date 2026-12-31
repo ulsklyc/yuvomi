@@ -70,6 +70,15 @@ export interface Recipe {
   provider_has_image?: number | boolean | null;
   provider_account_name?: string | null;
   provider_updated_at?: string | null;
+  nutrition_energy_kcal?: number | null;
+  nutrition_fat_g?: number | null;
+  nutrition_saturated_fat_g?: number | null;
+  nutrition_carbs_g?: number | null;
+  nutrition_sugar_g?: number | null;
+  nutrition_protein_g?: number | null;
+  nutrition_salt_g?: number | null;
+  nutrition_fiber_g?: number | null;
+  [key: string]: unknown;
 }
 
 /** A shopping list, the target of a transfer. */
@@ -119,6 +128,8 @@ export interface MealsPageState {
 
 export interface MealsPageVars {
   _container: HTMLElement | null;
+  _userId: number | null;
+  _userName: string | null;
   _railSettled: boolean;
   _dragRecipeId: number | null;
   _suppressNextClick: boolean;

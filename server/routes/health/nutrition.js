@@ -20,6 +20,7 @@
 
 import express from 'express';
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
 import * as v from '../../api/formats.ts';
 import { todayKey } from '../../utils/timezone.js';
 import { defaultVisibilityFor } from './visibility-defaults.js';
@@ -131,6 +132,7 @@ router.get('/nutrition/entries', validateRequest(), (req, res) => {
   if (req.query.from) { sql += ' AND substr(e.consumed_at, 1, 10) >= ?'; params.push(String(req.query.from)); }
   if (req.query.to)   { sql += ' AND substr(e.consumed_at, 1, 10) <= ?'; params.push(String(req.query.to)); }
   if (req.query.meal_type) { sql += ' AND e.meal_type = ?'; params.push(String(req.query.meal_type)); }
+  if (req.query.source_recipe_id) { sql += ' AND e.source_recipe_id = ?'; params.push(parseInt(String(req.query.source_recipe_id), 10)); }
 
   sql += ' ORDER BY e.consumed_at DESC, e.id DESC';
   res.json({ data: db.get().prepare(sql).all(...params) });
@@ -199,6 +201,73 @@ function requireMealsRead(req, res, next) {
 }
 
 /**
+ * `portions` times each per-portion value of a recipe; "not stated" stays null.
+ * Returns null if any product exceeds MAX_NUTRIENT.
+ * @param {any} recipe
+ * @param {number} portions
+ * @returns {(number|null)[]|null}
+ */
+function recipeIntakeValues(recipe, portions) {
+  const values = RECIPE_NUTRITION_COLUMNS.map((/** @type {string} */ column) => portionsOf(recipe[column], portions));
+  // Dieselbe Obergrenze wie beim Eintippen: eine Zeile darueber liesse sich
+  // nachher nicht mehr speichern.
+  if (values.some((value) => value !== null && value > MAX_NUTRIENT)) return null;
+  return values;
+}
+
+/**
+ * Loads a recipe with its per-portion nutrition columns, or sends the matching
+ * 404/400 refusal and returns null.
+ * @param {any} database
+ * @param {number} recipeId
+ * @param {any} res
+ */
+function loadLoggableRecipe(database, recipeId, res) {
+  const recipe = /** @type {any} */ (database.prepare(
+    `SELECT id, title, servings, ${RECIPE_NUTRITION_COLUMNS.join(', ')} FROM recipes WHERE id = ?`,
+  ).get(recipeId));
+  if (!recipe) {
+    res.status(404).json({ error: 'Recipe not found.', code: 404, reason: 'recipes_recipe_not_found' });
+    return null;
+  }
+  // Ohne Portionenzahl sagt "eine Portion" nicht, wovon: der Haushalt wird
+  // gefragt (Rezept bearbeiten), statt dass hier etwas angenommen wird.
+  if (recipe.servings === null) {
+    res.status(400).json({
+      error: 'This recipe does not say how many portions it makes.',
+      code: 400,
+      reason: 'health_nutrition_recipe_no_servings',
+    });
+    return null;
+  }
+  return recipe;
+}
+
+/**
+ * Inserts one intake entry copied from a recipe, recording source_recipe_id
+ * for meal-plan read-back (#1328) and using the OWNER's default visibility.
+ * @param {any} database
+ * @param {{ ownerId: number, viewer: number, recipe: any, values: (number|null)[], consumedAt: string, mealType: string|null }} input
+ */
+function insertRecipeIntake(database, { ownerId, viewer, recipe, values, consumedAt, mealType }) {
+  const result = database.prepare(`
+    INSERT INTO health_nutrition_entries (
+      user_id, consumed_at, meal_type, title, ${NUTRIENT_KEYS.join(', ')}, source_recipe_id, visibility, created_by
+    ) VALUES (@userId, @consumedAt, @mealType, @title, @${NUTRIENT_KEYS.join(', @')}, @sourceRecipeId, @visibility, @viewer)
+  `).run({
+    userId: ownerId,
+    consumedAt,
+    mealType,
+    title: recipe.title,
+    ...Object.fromEntries(NUTRIENT_KEYS.map((/** @type {string} */ key, /** @type {number} */ i) => [key, values[i]])),
+    sourceRecipeId: recipe.id,
+    visibility: defaultVisibilityFor(database, ownerId, 'nutrition'),
+    viewer,
+  });
+  return database.prepare('SELECT * FROM health_nutrition_entries WHERE id = ?').get(result.lastInsertRowid);
+}
+
+/**
  * POST /nutrition/entries/from-recipe - "I ate this" (#1327).
  * Body: { recipe_id, portions, consumed_at, meal_type?, user_id? }
  *
@@ -207,56 +276,91 @@ function requireMealsRead(req, res, next) {
  * darf sein eigenes Essen erfassen. Das Rezept wird dabei nur gelesen, und
  * dafuer fragt die Route `meals` selbst (requireMealsRead).
  *
- * DIE ZEILE BEKOMMT ZAHLEN, KEINEN VERWEIS: ein spaeter geaendertes Rezept
- * aendert nicht, was jemand schon gegessen hat.
+ * DIE ZEILE BEKOMMT ZAHLEN (und source_recipe_id nur zum Nachlesen im
+ * Essensplan, #1328): ein spaeter geaendertes oder geloeschtes Rezept aendert
+ * nicht, was jemand schon gegessen hat.
  */
 router.post('/nutrition/entries/from-recipe', requireMealsRead, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
   const viewer = viewerId(req);
   const b = req.body;
 
   const consumedAt = v.datetime(b.consumed_at, 'consumed_at', true, wallClockInput());
-  if (consumedAt.error) return badRequest(res, [consumedAt.error]);
+  if (consumedAt.error || !consumedAt.value) return badRequest(res, [consumedAt.error || 'consumed_at is required.']);
 
   const owner = /** @type {any} */ (resolveOwner(req, viewer));
   if (owner.error) return res.status(owner.status).json({ error: owner.error, code: owner.status });
 
-  const recipe = /** @type {any} */ (db.get().prepare(
-    `SELECT title, servings, ${RECIPE_NUTRITION_COLUMNS.join(', ')} FROM recipes WHERE id = ?`,
-  ).get(b.recipe_id));
-  if (!recipe) return res.status(404).json({ error: 'Recipe not found.', code: 404, reason: 'recipes_recipe_not_found' });
-  // Ohne Portionenzahl sagt "eine Portion" nicht, wovon: der Haushalt wird
-  // gefragt (Rezept bearbeiten), statt dass hier etwas angenommen wird.
-  if (recipe.servings === null) {
+  const database = db.get();
+  const recipe = loadLoggableRecipe(database, b.recipe_id, res);
+  if (!recipe) return;
+
+  const values = recipeIntakeValues(recipe, b.portions);
+  if (!values) return badRequest(res, [`A nutrient must not exceed ${MAX_NUTRIENT}.`]);
+
+  const row = insertRecipeIntake(database, {
+    ownerId: owner.ownerId,
+    viewer,
+    recipe,
+    values,
+    consumedAt: consumedAt.value,
+    mealType: b.meal_type ?? null,
+  });
+  res.status(201).json({ data: row });
+});
+
+/**
+ * POST /nutrition/entries/from-meal - log a planned meal for one or more people (#1328).
+ * Body: { meal_id, entries: [{ user_id?, portions }] }
+ *
+ * Reads the meal's own `date`, `meal_type` and `start_time` on the server (never
+ * `new Date()`), checks care grants for every person before writing anything,
+ * and writes one copied intake row per person in one transaction using the
+ * shared helper from #1327. No unique constraint: logging twice writes twice.
+ */
+router.post('/nutrition/entries/from-meal', requireMealsRead, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const viewer = viewerId(req);
+  const b = req.body;
+  const database = db.get();
+
+  const meal = /** @type {any} */ (database.prepare(
+    'SELECT id, date, meal_type, start_time, recipe_id FROM meals WHERE id = ?',
+  ).get(b.meal_id));
+  if (!meal) return res.status(404).json({ error: 'Meal not found.', code: 404, reason: 'meals_meal_not_found' });
+  if (meal.recipe_id === null) {
     return res.status(400).json({
-      error: 'This recipe does not say how many portions it makes.',
+      error: 'This planned meal has no recipe.',
       code: 400,
-      reason: 'health_nutrition_recipe_no_servings',
+      reason: 'health_nutrition_meal_no_recipe',
     });
   }
 
-  const values = RECIPE_NUTRITION_COLUMNS.map((/** @type {string} */ column) => portionsOf(recipe[column], b.portions));
-  // Dieselbe Obergrenze wie beim Eintippen: eine Zeile darueber liesse sich
-  // nachher nicht mehr speichern.
-  if (values.some((value) => value !== null && value > MAX_NUTRIENT)) {
-    return badRequest(res, [`A nutrient must not exceed ${MAX_NUTRIENT}.`]);
+  const recipe = loadLoggableRecipe(database, meal.recipe_id, res);
+  if (!recipe) return;
+
+  /** @type {{ ownerId: number, values: (number|null)[] }[]} */
+  const prepared = [];
+  for (const entry of b.entries) {
+    const owner = /** @type {any} */ (resolveOwner({ body: { user_id: entry.user_id } }, viewer));
+    if (owner.error) return res.status(owner.status).json({ error: owner.error, code: owner.status });
+
+    const values = recipeIntakeValues(recipe, entry.portions);
+    if (!values) return badRequest(res, [`A nutrient must not exceed ${MAX_NUTRIENT}.`]);
+
+    prepared.push({ ownerId: owner.ownerId, values });
   }
 
-  const result = db.get().prepare(`
-    INSERT INTO health_nutrition_entries (
-      user_id, consumed_at, meal_type, title, ${NUTRIENT_KEYS.join(', ')}, visibility, created_by
-    ) VALUES (@userId, @consumedAt, @mealType, @title, @${NUTRIENT_KEYS.join(', @')}, @visibility, @viewer)
-  `).run({
-    userId: owner.ownerId,
-    consumedAt: consumedAt.value,
-    mealType: b.meal_type ?? null,
-    title: recipe.title,
-    ...Object.fromEntries(NUTRIENT_KEYS.map((/** @type {string} */ key, /** @type {number} */ i) => [key, values[i]])),
-    visibility: defaultVisibilityFor(db.get(), owner.ownerId, 'nutrition'),
+  // The day comes strictly from the meal row's own date key.
+  const consumedAt = `${meal.date}T${meal.start_time || '12:00'}`;
+  const rows = withTx(database, () => prepared.map(({ ownerId, values }) => insertRecipeIntake(database, {
+    ownerId,
     viewer,
-  });
+    recipe,
+    values,
+    consumedAt,
+    mealType: meal.meal_type ?? null,
+  })));
 
-  const row = db.get().prepare('SELECT * FROM health_nutrition_entries WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json({ data: row });
+  res.status(201).json({ data: rows });
 });
 
 // PATCH /nutrition/entries/:id

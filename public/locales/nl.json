@@ -1074,7 +1074,15 @@
         "durationLabel": "Duur (minuten)",
         "durationReadLabel": "Duur",
         "startTimeInvalid": "Voer een geldige tijd in.",
-        "durationInvalid": "Voer een duur van 1 tot 1440 minuten in."
+        "durationInvalid": "Voer een duur van 1 tot 1440 minuten in.",
+        "logWhoAte": "Wie heeft dit gegeten?",
+        "logAlreadyLogged": "Al vastgelegd",
+        "logAlreadyLoggedCount": "{{count}} keer vastgelegd",
+        "logAlreadyLoggedCount_one": "{{count}} keer vastgelegd",
+        "logLoggedByLabel": "Al vastgelegd door",
+        "logSelectPerson": "Selecteer minstens een persoon.",
+        "logNoRecipe": "Deze maaltijd heeft geen gekoppeld recept.",
+        "errorMealGone": "Deze maaltijd bestaat niet meer."
     },
     "calendar": {
         "searchOpen": "Afspraken zoeken",

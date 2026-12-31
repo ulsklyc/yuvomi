@@ -1074,7 +1074,15 @@
         "durationLabel": "所要時間（分）",
         "durationReadLabel": "所要時間",
         "startTimeInvalid": "有効な時刻を入力してください。",
-        "durationInvalid": "1～1440分の所要時間を入力してください。"
+        "durationInvalid": "1～1440分の所要時間を入力してください。",
+        "logWhoAte": "誰が食べましたか？",
+        "logAlreadyLogged": "記録済み",
+        "logAlreadyLoggedCount": "{{count}}回記録済み",
+        "logAlreadyLoggedCount_one": "{{count}}回記録済み",
+        "logLoggedByLabel": "記録済みの人",
+        "logSelectPerson": "少なくとも1人選択してください。",
+        "logNoRecipe": "この食事にはレシピが紐付いていません。",
+        "errorMealGone": "この食事はもう存在しません。"
     },
     "calendar": {
         "searchOpen": "予定を検索",

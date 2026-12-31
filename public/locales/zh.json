@@ -1074,7 +1074,15 @@
         "durationLabel": "时长（分钟）",
         "durationReadLabel": "时长",
         "startTimeInvalid": "请输入有效的时间。",
-        "durationInvalid": "请输入 1 到 1440 分钟的时长。"
+        "durationInvalid": "请输入 1 到 1440 分钟的时长。",
+        "logWhoAte": "谁吃了这道餐？",
+        "logAlreadyLogged": "已记录",
+        "logAlreadyLoggedCount": "已记录 {{count}} 次",
+        "logAlreadyLoggedCount_one": "已记录 {{count}} 次",
+        "logLoggedByLabel": "已由以下成员记录",
+        "logSelectPerson": "请至少选择一位成员。",
+        "logNoRecipe": "这道餐点没有关联的食谱。",
+        "errorMealGone": "这道餐点已不存在。"
     },
     "calendar": {
         "searchOpen": "搜索日程",

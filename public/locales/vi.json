@@ -1074,7 +1074,15 @@
         "durationLabel": "Thời lượng (phút)",
         "durationReadLabel": "Thời lượng",
         "startTimeInvalid": "Nhập giờ hợp lệ.",
-        "durationInvalid": "Nhập thời lượng từ 1 đến 1440 phút."
+        "durationInvalid": "Nhập thời lượng từ 1 đến 1440 phút.",
+        "logWhoAte": "Ai đã ăn món này?",
+        "logAlreadyLogged": "Đã ghi lại",
+        "logAlreadyLoggedCount": "Đã ghi {{count}} lần",
+        "logAlreadyLoggedCount_one": "Đã ghi {{count}} lần",
+        "logLoggedByLabel": "Đã ghi bởi",
+        "logSelectPerson": "Chọn ít nhất một người.",
+        "logNoRecipe": "Bữa ăn này không có công thức liên kết.",
+        "errorMealGone": "Bữa ăn này không còn tồn tại."
     },
     "calendar": {
         "searchOpen": "Tìm sự kiện",

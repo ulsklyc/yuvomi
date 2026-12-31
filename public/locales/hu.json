@@ -1074,7 +1074,15 @@
         "durationLabel": "Időtartam (perc)",
         "durationReadLabel": "Időtartam",
         "startTimeInvalid": "Adj meg érvényes időpontot.",
-        "durationInvalid": "Adj meg 1 és 1440 perc közötti időtartamot."
+        "durationInvalid": "Adj meg 1 és 1440 perc közötti időtartamot.",
+        "logWhoAte": "Ki ette ezt?",
+        "logAlreadyLogged": "Már rögzítve",
+        "logAlreadyLoggedCount": "{{count}} alkalommal rögzítve",
+        "logAlreadyLoggedCount_one": "{{count}} alkalommal rögzítve",
+        "logLoggedByLabel": "Már rögzítette",
+        "logSelectPerson": "Válassz legalább egy személyt.",
+        "logNoRecipe": "Ehhez az étkezéshez nincs recept társítva.",
+        "errorMealGone": "Ez az étkezés már nem létezik."
     },
     "calendar": {
         "searchOpen": "Események keresése",

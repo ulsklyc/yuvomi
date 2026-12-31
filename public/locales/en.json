@@ -1074,7 +1074,15 @@
         "durationLabel": "Duration (minutes)",
         "durationReadLabel": "Duration",
         "startTimeInvalid": "Enter a valid time.",
-        "durationInvalid": "Enter a duration from 1 to 1440 minutes."
+        "durationInvalid": "Enter a duration from 1 to 1440 minutes.",
+        "logWhoAte": "Who ate this?",
+        "logAlreadyLogged": "Already logged",
+        "logAlreadyLoggedCount": "Logged {{count}} times",
+        "logAlreadyLoggedCount_one": "Logged {{count}} time",
+        "logLoggedByLabel": "Already logged by",
+        "logSelectPerson": "Select at least one person.",
+        "logNoRecipe": "This meal has no linked recipe.",
+        "errorMealGone": "This meal no longer exists."
     },
     "calendar": {
         "searchOpen": "Search events",

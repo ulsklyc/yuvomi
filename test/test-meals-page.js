@@ -582,3 +582,160 @@ test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen sch
     } finally { delete g.__confirmModal; }
   });
 });
+
+// ---------------------------------------------------------------------------
+// #1328: Log a planned meal as eaten from the meal read view
+// ---------------------------------------------------------------------------
+
+test('#1328: meal read view shows log-as-eaten only for recipe meals with nutrition and health write', async () => {
+  const fedRecipe = { id: 9, title: 'Curry', source: 'native', servings: 4, nutrition_energy_kcal: 650, ingredients: [], meal_types: [] };
+  const plainRecipe = { id: 10, title: 'Plain', source: 'native', servings: 4, ingredients: [], meal_types: [] };
+  const fedMeal = mealRow({ id: 30, title: 'Curry Night', recipe_id: 9, date: MONDAY });
+  const plainRecipeMeal = mealRow({ id: 31, title: 'Plain Meal', recipe_id: 10, date: MONDAY });
+  const noRecipeMeal = mealRow({ id: 32, title: 'Takeout', recipe_id: null, date: MONDAY });
+
+  const openReadActions = async (/** @type {any} */ meal, /** @type {any} */ opts = {}) => {
+    /** @type {any[]} */
+    const captured = [];
+    const g = /** @type {any} */ (globalThis);
+    const prev = g.__openDetailView;
+    g.__openDetailView = (/** @type {any} */ spec) => {
+    captured.push(spec);
+    if (spec?.sections?.[0]?.node) g.document.body.appendChild(spec.sections[0].node);
+  };
+    try {
+      await withMeals({
+        meals: [meal],
+        recipes: [fedRecipe, plainRecipe],
+        answers: {
+          '/health/nutrition/entries': { data: [] },
+          '/family/members': { data: [{ id: 1, display_name: 'Ada' }] },
+          ...opts.answers,
+        },
+        access: opts.access ?? 'write',
+      }, async (page) => {
+        if (opts.setRights) {
+          const { setPermissions } = await import('../public/permissions.ts');
+          setPermissions({ admin: false, modules: opts.setRights, widgets: {}, capabilities: {} });
+        }
+        await page.tap(`.meal-card__open[data-meal-id="${meal.id}"]`);
+      });
+    } finally {
+      g.__openDetailView = prev;
+    }
+    return captured[0]?.actions ?? [];
+  };
+
+  const withFed = await openReadActions(fedMeal);
+  assert.ok(withFed.some((/** @type {any} */ a) => a && a.id === 'meal-read-log-eaten'), 'recipe meal with nutrition offers log-as-eaten');
+
+  const withPlain = await openReadActions(plainRecipeMeal);
+  assert.ok(!withPlain.some((/** @type {any} */ a) => a && a.id === 'meal-read-log-eaten'), 'recipe without nutrition hides log-as-eaten');
+
+  const withoutRecipe = await openReadActions(noRecipeMeal);
+  assert.ok(!withoutRecipe.some((/** @type {any} */ a) => a && a.id === 'meal-read-log-eaten'), 'meal without recipe hides log-as-eaten');
+
+  // meals: read + health: write must still offer log-as-eaten.
+  const mealsReadHealthWrite = await openReadActions(fedMeal, {
+    access: 'read',
+    setRights: { meals: 'read', health: 'write' },
+  });
+  assert.ok(mealsReadHealthWrite.some((/** @type {any} */ a) => a && a.id === 'meal-read-log-eaten'), 'meals:read with health:write still offers log-as-eaten');
+
+  // health: read must NOT offer log-as-eaten.
+  const healthRead = await openReadActions(fedMeal, {
+    setRights: { meals: 'write', health: 'read' },
+  });
+  assert.ok(!healthRead.some((/** @type {any} */ a) => a && a.id === 'meal-read-log-eaten'), 'health:read hides log-as-eaten');
+});
+
+test('#1328: meal read view displays who already logged the recipe on that day', async () => {
+  const fedRecipe = { id: 9, title: 'Curry', source: 'native', servings: 4, nutrition_energy_kcal: 650, ingredients: [], meal_types: [] };
+  const fedMeal = mealRow({ id: 30, title: 'Curry Night', recipe_id: 9, date: MONDAY });
+  /** @type {any[]} */
+  const captured = [];
+  const g = /** @type {any} */ (globalThis);
+  const prev = g.__openDetailView;
+  g.__openDetailView = (/** @type {any} */ spec) => {
+    captured.push(spec);
+    if (spec?.sections?.[0]?.node) g.document.body.appendChild(spec.sections[0].node);
+  };
+  try {
+    await withMeals({
+      meals: [fedMeal],
+      recipes: [fedRecipe],
+      answers: {
+        '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] },
+        '/health/nutrition/entries': {
+          data: [
+            { id: 101, user_id: 1, consumed_at: `${MONDAY}T12:00`, source_recipe_id: 9 },
+            { id: 102, user_id: 2, consumed_at: `${MONDAY}T12:00`, source_recipe_id: 9 },
+            { id: 103, user_id: 2, consumed_at: `${MONDAY}T19:00`, source_recipe_id: 9 },
+          ],
+        },
+      },
+    }, async (page) => {
+      await page.tap('.meal-card__open[data-meal-id="30"]');
+      await settle(20);
+      const node = captured[0]?.sections?.[0]?.node;
+      assert.ok(node, 'detail view node captured');
+      assert.ok(node.textContent.includes('Ada'), 'shows Ada logged it');
+      assert.ok(node.textContent.includes('Bo'), 'shows Bo logged it');
+      assert.ok(page.asked.some((p) => p.includes(`/health/nutrition/entries?from=${MONDAY}&to=${MONDAY}&source_recipe_id=9`)));
+    });
+  } finally {
+    g.__openDetailView = prev;
+  }
+});
+
+test('#1328: log-as-eaten dialog shows already-logged badge and submits one from-meal request for two people', async () => {
+  const fedRecipe = { id: 9, title: 'Curry', source: 'native', servings: 4, nutrition_energy_kcal: 650, ingredients: [], meal_types: [] };
+  const fedMeal = mealRow({ id: 30, title: 'Curry Night', recipe_id: 9, date: MONDAY });
+  const { __test } = await import('../public/pages/meals/index.ts');
+  await withMeals({
+    meals: [fedMeal],
+    recipes: [fedRecipe],
+    answers: {
+      '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }, { id: 3, display_name: 'Cy' }] },
+      '/health/caregivers/me': { data: [2] },
+      '/health/nutrition/entries': { data: [{ id: 101, user_id: 2, consumed_at: `${MONDAY}T12:00`, source_recipe_id: 9 }] },
+    },
+  }, async ({ opened, openDialog, asked, toasts }) => {
+    const g = /** @type {any} */ (globalThis);
+    /** @type {{ path: string, body: any }[]} */
+    const posts = [];
+    g.__apiStub.post = async (/** @type {string} */ path, /** @type {any} */ body) => {
+      posts.push({ path, body });
+      return { data: [{ id: 1 }, { id: 2 }] };
+    };
+    assert.equal(typeof __test.openMealLogEatenModal, 'function', 'openMealLogEatenModal exported in __test');
+    __test.openMealLogEatenModal(fedMeal, fedRecipe);
+    await settle(20);
+    assert.equal(opened.length, 1);
+    const { panel } = await openDialog();
+    // Only Ada (self) and Bo (cared for) are listed; Cy is NOT shown as a disabled checkbox.
+    const boxes = panel.querySelectorAll('input[type="checkbox"][data-log-person-id]');
+    assert.equal(boxes.length, 2);
+    assert.equal(panel.querySelector('input[data-log-person-id="3"]'), null);
+    assert.ok(panel.textContent.includes(pageT('meals.logAlreadyLoggedCount', { count: 1 })), 'shows Bo already logged');
+
+    // Select Bo too, with 1.5 portions.
+    const boBox = one(panel, 'input[data-log-person-id="2"]');
+    boBox.checked = true;
+    one(panel, 'input[data-log-portions="2"]').value = '1,5';
+
+    const confirm = one(panel, '#meal-log-confirm');
+    const click = () => confirm.dispatchEvent({ type: 'click', target: confirm, currentTarget: confirm, bubbles: true, preventDefault() {}, stopPropagation() {} });
+    click();
+    click();
+    await settle(20);
+
+    assert.equal(posts.length, 1, 'double click posts only once');
+    assert.equal(posts[0].path, '/health/nutrition/entries/from-meal');
+    assert.equal(posts[0].body.meal_id, 30);
+    assert.equal(posts[0].body.entries.length, 2);
+    assert.ok(posts[0].body.entries.some((/** @type {any} */ e) => e.user_id === 2 && e.portions === 1.5));
+    assert.ok(toasts.length >= 1);
+    void asked;
+  });
+});

@@ -1074,7 +1074,15 @@
         "durationLabel": "Längd (minuter)",
         "durationReadLabel": "Längd",
         "startTimeInvalid": "Ange en giltig tid.",
-        "durationInvalid": "Ange en längd från 1 till 1440 minuter."
+        "durationInvalid": "Ange en längd från 1 till 1440 minuter.",
+        "logWhoAte": "Vem åt detta?",
+        "logAlreadyLogged": "Redan registrerad",
+        "logAlreadyLoggedCount": "Registrerad {{count}} gånger",
+        "logAlreadyLoggedCount_one": "Registrerad {{count}} gång",
+        "logLoggedByLabel": "Redan registrerad av",
+        "logSelectPerson": "Välj minst en person.",
+        "logNoRecipe": "Den här måltiden har inget kopplat recept.",
+        "errorMealGone": "Den här måltiden finns inte längre."
     },
     "calendar": {
         "searchOpen": "Sök händelser",

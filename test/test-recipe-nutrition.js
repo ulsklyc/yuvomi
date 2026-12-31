@@ -293,3 +293,168 @@ test('another member sees neither the log nor a trace of it on the recipe', asyn
   }
   assert.deepEqual(await readRecipe(recipe.id), before);
 });
+
+// ---------------------------------------------------------------------------
+// #1328: Log a planned meal as eaten, per person, without columns on `meals`
+// ---------------------------------------------------------------------------
+
+/** @param {Record<string, unknown>} over */
+function createMeal(over = {}) {
+  const row = {
+    date: '2026-12-01',
+    meal_type: 'dinner',
+    title: 'Planned Curry',
+    recipe_id: null,
+    start_time: null,
+    ...over,
+  };
+  return Number(db.prepare(`
+    INSERT INTO meals (date, meal_type, title, recipe_id, start_time, created_by)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(row.date, row.meal_type, row.title, row.recipe_id, row.start_time, ALICE).lastInsertRowid);
+}
+
+const logMeal = (/** @type {Record<string, unknown>} */ body) => call('POST', '/health/nutrition/entries/from-meal', body);
+
+test('#1328: health_nutrition_entries carries source_recipe_id and meals carries no owner/eaten column', () => {
+  const entryCols = db.prepare('PRAGMA table_info(health_nutrition_entries)').all().map((/** @type {any} */ c) => c.name);
+  assert.ok(entryCols.includes('source_recipe_id'), 'health_nutrition_entries.source_recipe_id is missing');
+  const indexes = db.prepare('PRAGMA index_list(health_nutrition_entries)').all();
+  assert.ok(!indexes.some((/** @type {any} */ idx) => idx.unique), 'must not enforce uniqueness on intake rows');
+
+  const mealCols = db.prepare('PRAGMA table_info(meals)').all().map((/** @type {any} */ c) => c.name);
+  for (const forbidden of ['user_id', 'eaten', 'eaten_at', 'logged', 'logged_by']) {
+    assert.ok(!mealCols.includes(forbidden), `meals must not carry ${forbidden}`);
+  }
+});
+
+test('#1328: from-recipe records source_recipe_id and recipe deletion clears only the link', async () => {
+  const recipe = await createRecipe(recipeValues(VALUES));
+  const res = await log({ recipe_id: recipe.id, portions: 1, meal_type: 'lunch' });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.data.source_recipe_id, recipe.id);
+
+  await call('DELETE', `/recipes/${recipe.id}`);
+  const row = db.prepare('SELECT source_recipe_id, energy_kcal, fat_g FROM health_nutrition_entries WHERE id = ?').get(res.body.data.id);
+  assert.equal(row.source_recipe_id, null);
+  assert.equal(row.energy_kcal, VALUES.energy_kcal);
+  assert.equal(row.fat_g, VALUES.fat_g);
+});
+
+test('#1328: logging a planned meal for two people writes two rows with each owner default and all eight multiplied', async () => {
+  // Bob opens nutrition to the household ('all'); Carer keeps default 'private'.
+  db.prepare("INSERT OR REPLACE INTO health_visibility_defaults (user_id, scope_key, visibility) VALUES (?, 'nutrition', 'family')").run(BOB);
+  db.prepare("DELETE FROM health_visibility_defaults WHERE user_id = ? AND scope_key = 'nutrition'").run(CARER);
+
+  const recipe = await createRecipe(recipeValues(VALUES));
+  const mealId = createMeal({ date: '2026-06-15', meal_type: 'dinner', recipe_id: recipe.id, start_time: '19:15' });
+
+  actor = CARER;
+  const res = await logMeal({
+    meal_id: mealId,
+    entries: [
+      { portions: 1 },
+      { user_id: BOB, portions: 1.5 },
+    ],
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.data.length, 2);
+
+  const carerRow = res.body.data.find((/** @type {any} */ r) => r.user_id === CARER);
+  const bobRow = res.body.data.find((/** @type {any} */ r) => r.user_id === BOB);
+  assert.ok(carerRow && bobRow);
+
+  assert.equal(carerRow.visibility, 'private');
+  assert.equal(bobRow.visibility, 'all');
+  assert.equal(carerRow.created_by, CARER);
+  assert.equal(bobRow.created_by, CARER);
+  assert.equal(carerRow.source_recipe_id, recipe.id);
+  assert.equal(bobRow.source_recipe_id, recipe.id);
+  assert.equal(carerRow.meal_type, 'dinner');
+  assert.equal(bobRow.meal_type, 'dinner');
+  // Day comes from the meal row's own date key, not today / UTC.
+  assert.equal(carerRow.consumed_at, '2026-06-15T19:15');
+  assert.equal(bobRow.consumed_at, '2026-06-15T19:15');
+
+  assert.deepEqual(pick(carerRow, NUTRIENTS), VALUES);
+  assert.deepEqual(pick(bobRow, NUTRIENTS), {
+    energy_kcal: 975, fat_g: 32.25, saturated_fat_g: 10.875, carbs_g: 120, sugar_g: 18, protein_g: 45, salt_g: 1.875, fiber_g: 9,
+  });
+
+  db.prepare("DELETE FROM health_visibility_defaults WHERE user_id = ? AND scope_key = 'nutrition'").run(BOB);
+});
+
+test('#1328: without start_time, consumed_at uses the meal date key at noon', async () => {
+  const recipe = await createRecipe(recipeValues(VALUES));
+  const mealId = createMeal({ date: '2025-01-03', meal_type: 'breakfast', recipe_id: recipe.id, start_time: null });
+  const res = await logMeal({ meal_id: mealId, entries: [{ portions: 1 }] });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.data[0].consumed_at, '2025-01-03T12:00');
+  assert.equal(res.body.data[0].meal_type, 'breakfast');
+});
+
+test('#1328: logging twice writes two rows and GET filters by source_recipe_id and day respecting visibility', async () => {
+  const recipe = await createRecipe(recipeValues(VALUES));
+  const otherRecipe = await createRecipe({ title: 'Other' });
+  const mealId = createMeal({ date: '2026-08-10', meal_type: 'lunch', recipe_id: recipe.id });
+  const otherDayMealId = createMeal({ date: '2026-08-11', meal_type: 'lunch', recipe_id: recipe.id });
+
+  const first = await logMeal({ meal_id: mealId, entries: [{ portions: 1 }] });
+  const second = await logMeal({ meal_id: mealId, entries: [{ portions: 0.5 }] });
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.notEqual(first.body.data[0].id, second.body.data[0].id);
+
+  // Another day and another recipe must not leak into this read-back.
+  await logMeal({ meal_id: otherDayMealId, entries: [{ portions: 1 }] });
+  await log({ recipe_id: otherRecipe.id, portions: 1, consumed_at: '2026-08-10T12:00' });
+
+  const ownRead = await call('GET', `/health/nutrition/entries?from=2026-08-10&to=2026-08-10&source_recipe_id=${recipe.id}`);
+  assert.equal(ownRead.status, 200);
+  assert.equal(ownRead.body.data.length, 2);
+  assert.ok(ownRead.body.data.every((/** @type {any} */ e) => e.source_recipe_id === recipe.id && e.consumed_at.startsWith('2026-08-10')));
+
+  // Alice's rows are private: Bob must see none of them.
+  actor = BOB;
+  const bobRead = await call('GET', `/health/nutrition/entries?from=2026-08-10&to=2026-08-10&source_recipe_id=${recipe.id}`);
+  assert.equal(bobRead.status, 200);
+  assert.equal(bobRead.body.data.length, 0);
+});
+
+test('#1328: logging for another member without a caregiver grant returns 403 and writes nothing', async () => {
+  const recipe = await createRecipe(recipeValues(VALUES));
+  const mealId = createMeal({ date: '2026-09-01', recipe_id: recipe.id });
+  const before = entryCount();
+
+  actor = ALICE;
+  const res = await logMeal({
+    meal_id: mealId,
+    entries: [
+      { portions: 1 },
+      { user_id: BOB, portions: 1 },
+    ],
+  });
+  assert.equal(res.status, 403);
+  assert.equal(entryCount(), before);
+});
+
+test('#1328: meal without a recipe, missing meal, and recipe without servings are refused with nothing written', async () => {
+  const noRecipeMeal = createMeal({ date: '2026-09-02', recipe_id: null });
+  const noServingsRecipe = await createRecipe({ servings: null, nutrition_energy_kcal: 300 });
+  const noServingsMeal = createMeal({ date: '2026-09-03', recipe_id: noServingsRecipe.id });
+  const before = entryCount();
+
+  const r1 = await logMeal({ meal_id: noRecipeMeal, entries: [{ portions: 1 }] });
+  assert.equal(r1.status, 400);
+  assert.equal(r1.body.reason, 'health_nutrition_meal_no_recipe');
+
+  const r2 = await logMeal({ meal_id: 999999, entries: [{ portions: 1 }] });
+  assert.equal(r2.status, 404);
+  assert.equal(r2.body.reason, 'meals_meal_not_found');
+
+  const r3 = await logMeal({ meal_id: noServingsMeal, entries: [{ portions: 1 }] });
+  assert.equal(r3.status, 400);
+  assert.equal(r3.body.reason, 'health_nutrition_recipe_no_servings');
+
+  assert.equal(entryCount(), before);
+});

@@ -1234,7 +1234,17 @@
         "durationLabel": "Длительность (минуты)",
         "durationReadLabel": "Длительность",
         "startTimeInvalid": "Введите правильное время.",
-        "durationInvalid": "Введите длительность от 1 до 1440 минут."
+        "durationInvalid": "Введите длительность от 1 до 1440 минут.",
+        "logWhoAte": "Кто это ел?",
+        "logAlreadyLogged": "Уже записано",
+        "logAlreadyLoggedCount": "Записано {{count}} раз",
+        "logAlreadyLoggedCount_one": "Записано {{count}} раз",
+        "logLoggedByLabel": "Уже записал",
+        "logSelectPerson": "Выберите хотя бы одного человека.",
+        "logNoRecipe": "К этому приему пищи не привязан рецепт.",
+        "errorMealGone": "Этот прием пищи больше не существует.",
+        "logAlreadyLoggedCount_few": "Записано {{count}} раза",
+        "logAlreadyLoggedCount_many": "Записано {{count}} раз"
     },
     "calendar": {
         "searchOpen": "Поиск событий",

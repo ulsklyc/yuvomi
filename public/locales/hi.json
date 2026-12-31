@@ -1074,7 +1074,15 @@
         "durationLabel": "अवधि (मिनट)",
         "durationReadLabel": "अवधि",
         "startTimeInvalid": "मान्य समय डालें।",
-        "durationInvalid": "1 से 1440 मिनट की अवधि डालें।"
+        "durationInvalid": "1 से 1440 मिनट की अवधि डालें।",
+        "logWhoAte": "इसे किसने खाया?",
+        "logAlreadyLogged": "पहले से दर्ज",
+        "logAlreadyLoggedCount": "{{count}} बार दर्ज",
+        "logAlreadyLoggedCount_one": "{{count}} बार दर्ज",
+        "logLoggedByLabel": "पहले से दर्ज किया गया",
+        "logSelectPerson": "कम से कम एक व्यक्ति चुनें।",
+        "logNoRecipe": "इस भोजन से कोई रेसिपी जुड़ी नहीं है।",
+        "errorMealGone": "यह भोजन अब मौजूद नहीं है।"
     },
     "calendar": {
         "searchOpen": "इवेंट खोजें",

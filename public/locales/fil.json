@@ -1093,7 +1093,15 @@
         "durationLabel": "Tagal (minuto)",
         "durationReadLabel": "Tagal",
         "startTimeInvalid": "Maglagay ng wastong oras.",
-        "durationInvalid": "Maglagay ng tagal mula 1 hanggang 1440 minuto."
+        "durationInvalid": "Maglagay ng tagal mula 1 hanggang 1440 minuto.",
+        "logWhoAte": "Sino ang kumain nito?",
+        "logAlreadyLogged": "Naitala na",
+        "logAlreadyLoggedCount": "Naitala nang {{count}} beses",
+        "logAlreadyLoggedCount_one": "Naitala nang {{count}} beses",
+        "logLoggedByLabel": "Naitala na ni",
+        "logSelectPerson": "Pumili ng kahit isang tao.",
+        "logNoRecipe": "Walang nakalink na recipe ang pagkaing ito.",
+        "errorMealGone": "Wala na ang pagkaing ito."
     },
     "calendar": {
         "searchOpen": "Maghanap ng kaganapan",

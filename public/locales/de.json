@@ -1093,7 +1093,15 @@
         "durationLabel": "Dauer (Minuten)",
         "durationReadLabel": "Dauer",
         "startTimeInvalid": "Gib eine gültige Uhrzeit ein.",
-        "durationInvalid": "Gib eine Dauer von 1 bis 1440 Minuten ein."
+        "durationInvalid": "Gib eine Dauer von 1 bis 1440 Minuten ein.",
+        "logWhoAte": "Wer hat mitgegessen?",
+        "logAlreadyLogged": "Bereits erfasst",
+        "logAlreadyLoggedCount": "{{count}} Mal erfasst",
+        "logAlreadyLoggedCount_one": "{{count}} Mal erfasst",
+        "logLoggedByLabel": "Bereits erfasst von",
+        "logSelectPerson": "Wähle mindestens eine Person aus.",
+        "logNoRecipe": "Diese Mahlzeit hat kein verknüpftes Rezept.",
+        "errorMealGone": "Diese Mahlzeit existiert nicht mehr."
     },
     "calendar": {
         "searchOpen": "Termine suchen",

@@ -1157,7 +1157,16 @@
         "durationLabel": "Doba trvání (minuty)",
         "durationReadLabel": "Doba trvání",
         "startTimeInvalid": "Zadejte platný čas.",
-        "durationInvalid": "Zadejte dobu trvání od 1 do 1440 minut."
+        "durationInvalid": "Zadejte dobu trvání od 1 do 1440 minut.",
+        "logWhoAte": "Kdo to jedl?",
+        "logAlreadyLogged": "Již zapsáno",
+        "logAlreadyLoggedCount": "Zapsáno {{count}}x",
+        "logAlreadyLoggedCount_one": "Zapsáno {{count}}x",
+        "logLoggedByLabel": "Již zapsal",
+        "logSelectPerson": "Vyberte alespoň jednu osobu.",
+        "logNoRecipe": "Toto jídlo nemá propojený recept.",
+        "errorMealGone": "Toto jídlo již neexistuje.",
+        "logAlreadyLoggedCount_few": "Zapsáno {{count}}x"
     },
     "calendar": {
         "searchOpen": "Hledat události",

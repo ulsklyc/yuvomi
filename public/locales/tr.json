@@ -1074,7 +1074,15 @@
         "durationLabel": "Süre (dakika)",
         "durationReadLabel": "Süre",
         "startTimeInvalid": "Geçerli bir saat girin.",
-        "durationInvalid": "1 ile 1440 dakika arasında bir süre girin."
+        "durationInvalid": "1 ile 1440 dakika arasında bir süre girin.",
+        "logWhoAte": "Bunu kim yedi?",
+        "logAlreadyLogged": "Zaten kaydedildi",
+        "logAlreadyLoggedCount": "{{count}} kez kaydedildi",
+        "logAlreadyLoggedCount_one": "{{count}} kez kaydedildi",
+        "logLoggedByLabel": "Zaten kaydeden",
+        "logSelectPerson": "En az bir kişi seçin.",
+        "logNoRecipe": "Bu öğünün bağlı bir tarifi yok.",
+        "errorMealGone": "Bu öğün artık mevcut değil."
     },
     "calendar": {
         "searchOpen": "Etkinlik ara",
