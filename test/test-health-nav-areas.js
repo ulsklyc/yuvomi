@@ -246,7 +246,38 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
   },
   writes: { post: async () => ({ data: { active: { ...LAUFEND } } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) },
 });
-const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+/** Das "..." des Rings; jede Verlaufszeile hat ihr eigenes (#1800). */
+const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('#fasting-more-menu .popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+
+test('#1506: a list without rows speaks one form in every area - the quiet row of the card', async () => {
+  const report = (/** @type {number} */ id, /** @type {number} */ age, /** @type {unknown[]} */ results) => ({ id, user_id: 1, report_date: addLocalDays(heuteKey(), -age), results });
+  const one = { id: 5, analyte: 'Ferritin', value: 41, unit: 'ng/ml' };
+  /** @param {FakeEl} panel @param {string} text @param {string} where */
+  const quietRow = (panel, text, where) => {
+    const rows = panel.querySelectorAll('.card-empty-row').filter((el) => el.textContent.trim() === text);
+    assert.equal(rows.length, 1, `${where}: the quiet row says it`);
+    assert.equal(panel.querySelectorAll('.empty-state--compact, .empty-hint').length, 0, `${where}: no second form`);
+  };
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.noAnalytes', 'a report without results');
+  });
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [one])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.trend.tooFew', 'a trend of one report');
+  });
+  // The filter of the history leaves no row: the history itself is there.
+  const seite = fastenSeite();
+  await withHealth(seite, async ({ container }) => {
+    await zug();
+    const panel = panelVon(container, '/health/fasting');
+    assert.equal(panel.querySelectorAll('.fasting-history__row').length, 1, 'reach: a history to filter');
+    seite.answers['/health/fasting/state'].data.history = [];
+    const from = /** @type {FakeEl} */ (panel.querySelector('[data-fasting-from]'));
+    from.value = '2026-07-01';
+    /** @type {FakeEl} */ (panel.querySelector('[data-fasting-filters]')).dispatchEvent({ type: 'change', bubbles: true });
+    await zug();
+    quietRow(panel, 'health.fasting.noHistory', 'a filter without a hit');
+  });
+});
 
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
@@ -296,7 +327,7 @@ test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Bl
     const ziel = panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]');
     assert.equal(ziel.length, 1, 'ohne laufendes Fasten traegt die Karte die Ziel-Leiste');
     assert.ok(ziel[0].closest('.fasting-hero'), 'in der Bereit-Karte');
-    const blatt = parseHtml(`<div>${fastingPreferencesHtml({})}</div>`).children[0];
+    const blatt = parseHtml(`<div>${markupOf(fastingPreferencesHtml({}))}</div>`).children[0];
     assert.ok(presets(blatt).length >= 3, 'Reichweite: das Blatt traegt eine Leiste');
     assert.deepEqual(presets(ziel[0]), presets(blatt), 'dieselbe Leiste wie im Blatt');
     /** @type {FakeEl} */ (ziel[0].querySelector('[data-fasting-preset="16"]')).click();
@@ -408,6 +439,14 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         await zug();
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
+      // Die Art der Aktivitaet ist eine Pflicht-AUSWAHL: der Dialog nennt sie, die Regel suchte Tippfelder.
+      health.openActivityModal(null);
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, '#activity-type');
+      assert.equal(formular(opened).panel.querySelector('#activity-type')?.tagName, 'SELECT', 'Reichweite: das genannte Feld steht im Dialog');
+      health.openActivityModal(/** @type {Parameters<typeof health.openActivityModal>[0]} */ (/** @type {unknown} */ ({ id: 5, user_id: 1, type: 'walk', performed_at: `${heuteKey()}T08:00` })));
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', 'Aktivitaet bearbeiten: am Finger der Titel');
     });
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
@@ -417,6 +456,28 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
       assert.equal(panel.querySelectorAll('.health-area-empty').length, 1, `${fall}: der Leerzustand des Bereichs`);
       assert.equal(panel.querySelectorAll('.health-nutrition-progress, .health-nutrition-today__none').length, abschnitt, `${fall}: der Ziel-Abschnitt ${abschnitt ? 'steht' : 'faellt weg'}`);
     });
+  }
+});
+
+test('ein neuer Eintrag beginnt mit "jetzt" in der Haushaltszone, nicht in der des Geraets (#829)', async (t) => {
+  // Der Server liest den Wert als Wanduhr des Haushalts: aus der Geraeteuhr gebaut
+  // stuende der Eintrag auf Reisen um die Zonendifferenz daneben, oft am falschen Tag.
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-15T10:30:00Z') });
+  const oeffner = { vital: () => health.openVitalModal({}), activity: () => health.openActivityModal(null), nutrition: () => health.openNutritionModal(null) };
+  for (const [zone, jetzt] of [['Pacific/Kiritimati', '2026-06-16T00:30'], ['Pacific/Pago_Pago', '2026-06-14T23:30']]) {
+    setDisplayTimeZone(zone);
+    try {
+      await withHealth({ route: '/health/meds', width: 1280, answers: {} }, async ({ opened }) => {
+        for (const [name, oeffne] of Object.entries(oeffner)) {
+          const vorher = opened.length;
+          oeffne();
+          await zug();
+          assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
+          assert.equal(formular(opened).panel.querySelector('yuvomi-datepicker[type="datetime"]')?.getAttribute('value'), jetzt, `${name} in ${zone}`);
+        }
+      });
+    } finally { setDisplayTimeZone(null); }
   }
 });
 
@@ -749,4 +810,158 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
   const zeile = { label: 'A', labelFor: 'x-feld', control: steuer };
   assert.equal(norm(markupOf(formRowsTemplate([formRowTemplate({ ...zeile, control: foreign(steuer) })], { className: 'x-traeger' }))),
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
+});
+
+test('R19: Aktivitaet und Naehrwerte stehen in Formularzeilen, hoechstens die Notiz als Feld; das Medikament schaltet mit Schaltern', async () => {
+  await withHealth({ route: '/health/meds', width: 1280 }, async ({ opened }) => {
+    const gezeichnet = async (/** @type {() => unknown} */ oeffne) => {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, 'Reichweite: der Dialog oeffnet');
+      return formular([{ .../** @type {ModalOpts} */ (opened.at(-1)), onSave: undefined }]).panel;
+    };
+    for (const [name, oeffne] of /** @type {[string, () => unknown][]} */ ([
+      ['activity', () => health.openActivityModal(null)], ['nutrition', () => health.openNutritionModal(null)], ['nutrition-target', () => health.openNutritionTargetModal()],
+    ])) {
+      const panel = await gezeichnet(oeffne);
+      assert.ok(panel.querySelectorAll('.form-rows > .form-row').length >= 2, `${name}: Zeilen im Traeger`);
+      assert.equal(panel.querySelectorAll('.modal-grid').length, 0, `${name}: kein Raster gestapelter Felder`);
+      const felder = panel.querySelectorAll('.form-field').filter((el) => !el.closest('.form-rows'));
+      assert.ok(felder.length <= 1, `${name}: ${felder.length} Felder unter ihrem Etikett`);
+    }
+    const med = await gezeichnet(() => health.openMedModal(null));
+    assert.deepEqual(med.querySelectorAll('input[type="checkbox"]').map((el) => `${el.id} ${el.getAttribute('role')}`).sort(), ['med-active switch', 'med-prn switch']);
+  });
+});
+
+// #3501: the status lines of the area list are about the signed-in account
+// --------------------------------------------------------
+/**
+ * A household of two as the area routes answer it (#3501): with `user_id` the rows of
+ * that person, without it the own rows and what the other member shares - and the
+ * shared rows are the newer ones in every area.
+ * @param {{ shares?: boolean }} [options]
+ */
+function twoMembers({ shares = true } = {}) {
+  const today = heuteKey();
+  /** @param {number} id @param {number} age @param {Record<string, unknown>} fields */
+  const row = (id, age, fields) => {
+    const day = addLocalDays(today, -age);
+    return { id, user_id: id, measured_at: `${day}T07:00`, performed_at: `${day}T07:00`, report_date: day, start_date: day, end_date: day, ...fields };
+  };
+  /** @param {object} own @param {object} shared */
+  const route = (own, shared) => (/** @type {string} */ path) => {
+    const person = new URLSearchParams(path.split('?')[1] ?? '').get('user_id');
+    const rows = person === '1' ? [own] : person === '2' ? [shared] : shares ? [own, shared] : [own];
+    return { data: structuredClone(rows) };
+  };
+  return {
+    '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Ben' }] },
+    '/health/vitals': route(row(1, 40, { type: 'weight', value_num: 70, unit: 'kg' }), row(2, 2, { type: 'weight', value_num: 95, unit: 'kg' })),
+    '/health/medications': route(row(1, 40, { name: 'Ownol', active: 1, end_date: null, schedules: [], logs: [] }), row(2, 2, { name: 'Foreignol', active: 1, end_date: null, schedules: [], logs: [] })),
+    '/health/cycle/periods': route(row(1, 20, {}), row(2, 2, {})),
+    '/health/cycle/logs': route(row(1, 20, { flow: 'medium' }), row(2, 2, { flow: 'medium' })),
+    '/health/cycle/settings': { data: {} },
+    '/health/labs': route(row(1, 40, { results: [] }), row(2, 2, { results: [] })),
+    '/health/activities': route(row(1, 40, { type: 'running' }), row(2, 2, { type: 'cycling' })),
+  };
+}
+
+const OWN_AREAS = ['vitals', 'cycle', 'meds', 'labs', 'activity'];
+/** The list routes behind those five lines; the cycle settings are own by themselves. */
+const OWN_LISTS = /^\/health\/(vitals|cycle\/periods|cycle\/logs|medications|labs|activities)(\?|$)/;
+const KEINE_ZEILEN = Object.fromEntries(OWN_AREAS.map((area) => [area, '']));
+/** @param {FakeEl} container */
+const statusLines = (container) => Object.fromEntries(OWN_AREAS.map((area) => [area,
+  /** @type {FakeEl} */ (container.querySelector(`[data-health-area-status="${area}"]`)).textContent]));
+
+/** The five lines while the other member shares nothing: what they have to say. */
+async function ownStatusLines() {
+  healthState._activeArea = null;
+  const lines = await withHealth({ route: '/health/nutrition', width: 1280, answers: twoMembers({ shares: false }) },
+    ({ container }) => statusLines(container));
+  assert.ok(Object.values(lines).every(Boolean), `every line says something: ${JSON.stringify(lines)}`);
+  return lines;
+}
+
+test('#3501: the area list shows the own entry, not the newer one another member shares', async () => {
+  const own = await ownStatusLines();
+  // /health/nutrition: the list asks for all five itself. /health: three come from the overview.
+  for (const route of ['/health/nutrition', '/health']) {
+    healthState._activeArea = null;
+    await withHealth({ route, width: 1280, answers: twoMembers() }, ({ container, asked }) => {
+      assert.deepEqual(statusLines(container), own, route);
+      // The text does not turn on every read (cycle logs), so the requests are held too.
+      const lists = asked.filter((path) => OWN_LISTS.test(path));
+      assert.equal(new Set(lists.map((path) => path.split('?')[0])).size, 6, `${route}: all six lists asked`);
+      assert.deepEqual(lists.filter((path) => !/[?&]user_id=1(&|$)/.test(path)), [], `${route}: each with the own id`);
+    });
+  }
+});
+
+test('#3501: another person in the switcher empties the lines, back to myself they are my own again', async () => {
+  const own = await ownStatusLines();
+  const { writeHealthPerson, HEALTH_PERSON_EVENT } = await import('../public/utils/health-person.ts');
+  healthState._activeArea = null;
+  await withHealth({ route: '/health/nutrition', width: 1280, answers: twoMembers() }, async ({ container }) => {
+    // In a browser window is globalThis; on this stage the event has to be handed to it.
+    const choose = async (/** @type {number} */ person) => {
+      writeHealthPerson(1, person);
+      window.dispatchEvent(/** @type {any} */ ({ type: HEALTH_PERSON_EVENT }));
+      await zug();
+    };
+    await choose(2);
+    assert.deepEqual(statusLines(container), KEINE_ZEILEN);
+    await choose(1);
+    assert.deepEqual(statusLines(container), own);
+  });
+});
+
+test('#3501: without the own id the five lines stay empty instead of asking for everyone', async () => {
+  const user = /** @type {any} */ ({ display_name: 'Ada' });
+  for (const route of ['/health/nutrition', '/health']) {
+    healthState._activeArea = null;
+    await withHealth({ route, width: 1280, user, answers: twoMembers() }, ({ container, asked }) => {
+      assert.deepEqual(statusLines(container), KEINE_ZEILEN, route);
+      if (route !== '/health') {
+        assert.deepEqual(asked.filter((path) => OWN_LISTS.test(path)), [], 'no list request');
+      }
+    });
+  }
+});
+
+test('Zyklus: jedes Zeichnen ordnet die Tages-Logs genau einmal ihren Zyklen zu, und das naechste neu (#2361)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-04-05T10:00:00Z') });
+  const { renderCycleShell } = await import('../public/pages/health/views/cycle.ts');
+  const perioden = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'].map((start, i) => ({ id: i + 1, user_id: 1, start_date: start, end_date: addLocalDays(start, 4) }));
+  // Gezaehlt wird, nicht gestoppt: jede Rechnung liest die Symptome dieses Logs
+  // einmal, und der Aufrufstapel sagt, dass es die Zuordnung war.
+  let rechnungen = 0;
+  const logs = perioden.map((p, i) => ({
+    id: 90 + i, user_id: 1, log_date: addLocalDays(p.start_date, 1),
+    get symptoms() {
+      if (i === 0 && String(new Error().stack).includes('cycleHistory')) rechnungen += 1;
+      return [{ key: 'cramps', intensity: 2 }, { key: 'headache' }];
+    },
+  }));
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { '/health/cycle/periods': { data: perioden }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } } }, async ({ container }) => {
+    const zeichnen = async (/** @type {Record<string, unknown>} */ stand) => { health.setViewStateForTest('cycle', stand); rechnungen = 0; renderCycleShell(); await settle(); };
+    await zeichnen({ logs });
+    assert.ok(container.querySelector('[data-likelihood-symptom]'), 'Reichweite: die Auswahl unter dem Kalender steht');
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die Trends zeigen ein Muster');
+    assert.equal(rechnungen, 1, 'PMS-Fenster, Blase, Auswahl, Trends und Schmerzkachel lesen aus derselben Rechnung');
+    await zeichnen({ likelihoodSymptom: 'cramps' });
+    assert.ok(container.querySelector('.cycle-likelihood__sentence'), 'Reichweite: ein Symptom ist gewaehlt');
+    assert.equal(rechnungen, 1, 'auch mit gewaehltem Symptom, und wieder frisch gerechnet');
+    assert.ok(container.querySelector('[data-action="cycle-settings"]'), 'Reichweite: eigene Ansicht, PMS-Fenster und Blase rechnen mit');
+    await zeichnen({ settings: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2026-10-01' } });
+    assert.ok(container.querySelector('.cycle-preg__week'), 'Reichweite: die Schwangerschaft zeichnet ihren eigenen Zweig');
+    assert.equal(rechnungen, 1, 'der Zweig der Schwangerschaft reicht dieselbe Rechnung weiter');
+    await zeichnen({ settings: { enabled: 1 }, personId: 2 });
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die fremde Ansicht zeigt Muster');
+    assert.equal(rechnungen, 1, 'fremde Ansicht');
+    await zeichnen({ logs: [], likelihoodSymptom: null, personId: 1 });
+    assert.equal(container.querySelector('[data-likelihood-symptom]'), null, 'kein Rest vom vorigen Stand');
+  });
 });

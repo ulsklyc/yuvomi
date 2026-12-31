@@ -82,6 +82,8 @@
         </div>
       </div>
     </div>
+    <div class="filter-chips recipes-cookable-filters" hidden id="recipes-cookable-filters">
+    </div>
     <div class="split-view">
       <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
         <ul class="row-carrier">
@@ -754,6 +756,25 @@
       </div>
     </div>
     <div class="modal-panel__body">
+      <div class="form-group recipe-import-group">
+        <label class="form-label" for="recipe-import-url">
+          Von URL importieren
+        </label>
+        <div class="recipe-import-row">
+          <input :value class="form-input" id="recipe-import-url" placeholder="https://…" type="url">
+          <button class="btn btn--secondary" id="recipe-import-btn" type="button">
+            Importieren
+          </button>
+        </div>
+        <p aria-live="polite" class="form-hint" hidden id="recipe-import-status" role="status">
+        </p>
+        <p class="form-error" hidden id="recipe-import-error" role="alert">
+        </p>
+        <p class="form-hint form-hint--warning" hidden id="recipe-import-truncated" role="status">
+        </p>
+        <p class="form-hint form-hint--warning" hidden id="recipe-import-duplicate" role="status">
+        </p>
+      </div>
       <div class="form-group">
         <label class="form-label" for="recipe-title">
           Name
@@ -818,13 +839,71 @@
               Weitere Angaben
             </span>
             <span class="form-advanced__hint">
-              Notizen, Bild, Link
+              Nährwerte, Notizen, Bild, Link
             </span>
           </span>
           <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
           </i>
         </summary>
         <div class="form-advanced__body">
+          <fieldset aria-describedby="recipe-nutrition-hint" class="recipe-nutrition-field">
+            <legend class="form-label">
+              Nährwerte je Portion
+            </legend>
+            <p class="form-hint" id="recipe-nutrition-hint">
+              Für eine Portion, wie auf der Packung oder in der Quelle angegeben. Feld leer lassen, wenn unbekannt; 0 heißt keine.
+            </p>
+            <div class="recipe-nutrition-fields">
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-energy_kcal">
+                  Energie (kcal)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="energy_kcal" id="recipe-nutrition-energy_kcal" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-fat_g">
+                  Fett (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="fat_g" id="recipe-nutrition-fat_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-saturated_fat_g">
+                  davon gesättigte Fettsäuren (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="saturated_fat_g" id="recipe-nutrition-saturated_fat_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-carbs_g">
+                  Kohlenhydrate (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="carbs_g" id="recipe-nutrition-carbs_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-sugar_g">
+                  davon Zucker (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="sugar_g" id="recipe-nutrition-sugar_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-protein_g">
+                  Eiweiß (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="protein_g" id="recipe-nutrition-protein_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-salt_g">
+                  Salz (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="salt_g" id="recipe-nutrition-salt_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-fiber_g">
+                  Ballaststoffe (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="fiber_g" id="recipe-nutrition-fiber_g" inputmode="decimal" type="text">
+              </div>
+            </div>
+          </fieldset>
           <div class="form-group">
             <label class="form-label" for="recipe-notes">
               Notizen
@@ -833,7 +912,7 @@
             </textarea>
           </div>
           <div class="form-group" id="recipe-image-group">
-            <label class="form-label">
+            <label class="form-label" for="recipe-image">
               Bild
             </label>
             <div class="recipe-image-editor">
@@ -845,7 +924,7 @@
               <button class="btn btn--secondary btn--sm" id="recipe-image-pick" type="button">
                 Bild wählen
               </button>
-              <button class="btn btn--ghost btn--sm" id="recipe-image-remove" type="button">
+              <button class="btn btn--ghost btn--sm" hidden id="recipe-image-remove" type="button">
                 Bild entfernen
               </button>
             </div>

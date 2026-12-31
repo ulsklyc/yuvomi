@@ -1,4 +1,5 @@
 import { api } from '/api.js';
+import { setAiAppsVisible } from '/settings/ai-apps-visibility.ts';
 
 /**
  * Shared preferences access for the settings sheets.
@@ -20,6 +21,13 @@ type WidgetPreference = { id: string; visible: boolean; order: number; size?: st
  * defaults: server/settings/registry.ts). Every field is optional: a wall display gets only
  * the display part. An answer without `data` is a failed load (#3553), not `{}`.
  */
+export type HolidayExtraRegion = {
+  country: string;
+  subdivision: string | null;
+  group: string | null;
+  color: string;
+};
+
 export type Preferences = {
   visible_meal_types?: string[];
   meal_type_names?: Record<string, string>;
@@ -27,6 +35,7 @@ export type Preferences = {
   date_format?: string;
   time_format?: string;
   week_start?: string;
+  contact_name_order?: string;
   region?: string | null;
   timezone?: string | null;
   timezone_effective?: string;
@@ -47,8 +56,10 @@ export type Preferences = {
   module_order?: string[];
   module_colors?: Record<string, { light?: string; dark?: string }>;
   mobile_nav_order?: string[];
+  large_text?: boolean;
   housekeeping_payment_tasks?: boolean;
   budget_mode?: string;
+  budget_month_start?: number;
   calendar_default_duration?: number;
   calendar_default_reminders?: number[];
   calendar_rule_reminders_disabled?: string[];
@@ -83,8 +94,11 @@ export type Preferences = {
   holiday_show_school?: boolean;
   holiday_public_color?: string;
   holiday_school_color?: string;
+  holiday_extra_regions?: HolidayExtraRegion[];
   holiday_last_sync?: string | null;
   screensaver_enabled?: boolean;
+  ai_connect_enabled?: boolean;
+  ai_apps_visible?: boolean;
 };
 
 let pending: Promise<Preferences> | null = null;
@@ -102,6 +116,7 @@ export function getPreferences(): Promise<Preferences> {
       // ausgeblendeten Modulen und ihrer Reihenfolge.
       .then((response) => {
         if (!response?.data) throw new Error('preferences_unreadable');
+        setAiAppsVisible(response.data.ai_apps_visible);
         return response.data;
       })
       .catch((error) => {

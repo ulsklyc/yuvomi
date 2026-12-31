@@ -16,6 +16,7 @@
 
 import { runSerializedDb } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
+import { announceReauthNeeded } from './calendar-reauth-notice.js';
 const log = createLogger('Outlook');
 
 import crypto from 'node:crypto';
@@ -346,9 +347,12 @@ async function ensureAccessToken(conn, account, fetchImpl = fetch) {
     );
   } catch (err) {
     if (err instanceof ReauthRequiredError) {
-      conn.prepare(`
-        UPDATE outlook_accounts SET needs_reauth = 1, last_error = ? WHERE id = ?
-      `).run(`Reconnect required: ${err.message}`, account.id);
+      // Only the token that was refused: a reconnect in the meantime has stored another one.
+      const marked = conn.prepare(`
+        UPDATE outlook_accounts SET needs_reauth = 1, last_error = ? WHERE id = ? AND refresh_token = ?
+      `).run(`Reconnect required: ${err.message}`, account.id, account.refresh_token).changes > 0;
+      // Right away (#3663); not awaited, a slow push service must not hold the sync.
+      if (marked) announceReauthNeeded(conn);
     }
     throw err;
   }
@@ -541,7 +545,8 @@ const GRAPH_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'fri
 
 /**
  * Yuvomi-RRULE-Subset → Graph-recurrence ({pattern, range}).
- * MONTHLY mit BYDAY degradiert bewusst zum absoluten Monatstag (PoC-Grenze).
+ * MONTHLY am n-ten Wochentag wird relativeMonthly (#2876); jedes andere BYDAY
+ * unter MONTHLY degradiert bewusst zum absoluten Monatstag (PoC-Grenze).
  * @param {string} rrule - RRULE-Body (mit oder ohne "RRULE:"-Prefix)
  * @param {string} startDate - 'YYYY-MM-DD' (DTSTART-Datum)
  * @param {string} tz - Haushaltszone für `recurrenceTimeZone`
@@ -573,7 +578,11 @@ function rruleToGraphRecurrence(rrule, startDate, tz) {
     // Also lieber GAR KEINE Wiederholung als eine andere: ein Einzeltermin ist
     // sichtbar unvollstaendig, eine Serie am falschen Tag nicht.
     if (parsed.bymonthday === -1) return null;
-    pattern = { type: 'absoluteMonthly', interval: parsed.interval, dayOfMonth: start.getUTCDate() };
+    const nth = parsed.bydayOrdinal;
+    pattern = nth
+      ? { type: 'relativeMonthly', interval: parsed.interval, daysOfWeek: [GRAPH_DAYS[nth.weekday]],
+        index: nth.ordinal === -1 ? 'last' : ['first', 'second', 'third', 'fourth'][nth.ordinal - 1] }
+      : { type: 'absoluteMonthly', interval: parsed.interval, dayOfMonth: start.getUTCDate() };
   } else if (parsed.freq === 'YEARLY') {
     pattern = {
       type: 'absoluteYearly',

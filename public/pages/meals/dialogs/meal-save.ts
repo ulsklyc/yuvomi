@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal as closeSharedModal, reportFieldErrors, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { closeModal as closeSharedModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors } from '/components/form-feedback.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -14,6 +15,8 @@ import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
 import { selectedCookId } from './meal-cook.ts';
+import { readMealReminderForm, saveMealReminder } from './meal-reminder.ts';
+import { readMealTime, storedMealTime } from './meal-time.ts';
 import type { ModalContext } from '../types.ts';
 
 /**
@@ -23,7 +26,7 @@ import type { ModalContext } from '../types.ts';
  * Mahlzeit-Dialog stuende sonst ohne sie da, und sein Speichern liefe ins Leere.
  */
 export function closeModal({ force = false, context = null }: { force?: boolean; context?: ModalContext | null } = {}) {
-  const own = !context || isOwnModalOpen(context);
+  const own = !context || context.isOpen();
   closeSharedModal({ force, context });
   if (own) state.modal = null;
 }
@@ -58,15 +61,23 @@ export async function saveModal(overlay: HTMLElement) {
   // unterscheidet das ausdrücklich vom fehlenden Feld (Ende bleibt unverändert).
   const repeat_until = repeatUntilRaw ? parseDateInput(repeatUntilRaw) : '';
 
+  const reminderForm = readMealReminderForm(overlay);
+
   // Alle Feldfehler auf einmal, Fokus aufs erste im Bild (Critique R19):
   // der Titel steht oben, wurde aber zuletzt geprueft.
   const dateValid = Boolean(date) && isDateInputValid(dateRaw);
   const untilInvalid = Boolean(repeatUntilRaw) && (!repeat_until || !isDateInputValid(repeatUntilRaw));
+  const editedMeal = state.modal?.mode === 'edit' ? state.modal.meal : null;
+  const storedTime = storedMealTime(overlay, editedMeal);
+  const { invalid: timeInvalid, ...time } = readMealTime(overlay, storedTime, meal_type);
   if (reportFieldErrors([
     !title && [overlay.querySelector('#modal-title'), t('common.nameRequired')],
     !dateValid && [overlay.querySelector('#modal-date'), t('calendar.invalidDate')],
     untilInvalid && [repeatUntilEl, t('calendar.invalidDate')],
+    timeInvalid && [timeInvalid.field, timeInvalid.message],
     (dateValid && !untilInvalid && repeat_until && repeat_until < date && [repeatUntilEl, t('meals.recurrenceUntilBeforeStart')]) as NonNullable<Parameters<typeof reportFieldErrors>[0]>[number],
+    reminderForm.dateInvalid && [reminderForm.dateEl, t('calendar.invalidDate')],
+    reminderForm.timeInvalid && [reminderForm.timeEl, t('calendar.invalidDate')],
   ])) return;
 
   const ingredients = collectModalIngredients(overlay);
@@ -79,9 +90,15 @@ export async function saveModal(overlay: HTMLElement) {
 
   try {
     const { mode, meal } = state.modal!;
+    // The meal is saved by then, so a reminder that fails only says so: a dialog
+    // left open would add the new ingredients a second time on the next save.
+    let reminderError: unknown = null;
+    const writeReminder = (id: number, movedDays = 0) => saveMealReminder(id, reminderForm, movedDays)
+      .catch((err) => { reminderError = err; return false; });
 
     if (mode === 'create') {
-      const res     = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ingredients, repeat_weekly, repeat_until });
+      const res = await api.post('/meals', { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ...time, ingredients, repeat_weekly, repeat_until });
+      res.data.has_reminder = await writeReminder(res.data.id);
       state.meals.push(res.data);
     } else {
       if (scope === 'series') {
@@ -93,10 +110,14 @@ export async function saveModal(overlay: HTMLElement) {
         // Serie; ein fehlendes Feld laesst alle, wie sie sind.
         const seriesBody: Record<string, unknown> = { meal_type, title, notes, recipe_url, recipe_id, ingredients, repeat_until };
         if (state.modal!.cookTouched) seriesBody.cook_user_id = cook_user_id;
+        // Like the cook: only a time changed in this dialog reaches the series (#2676).
+        for (const key of ['start_time', 'duration_minutes'] as const) {
+          if (time[key] !== storedTime[key]) seriesBody[key] = time[key];
+        }
         await api.put(`/meals/${meal.id}?scope=series`, seriesBody);
       } else {
         // Nur diese Instanz
-        await api.put(`/meals/${meal.id}`, { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id });
+        await api.put(`/meals/${meal.id}`, { date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, ...time });
 
         // Zutaten synchronisieren
         const existingIds = new Set((meal.ingredients ?? []).map((i) => i.id));
@@ -112,6 +133,10 @@ export async function saveModal(overlay: HTMLElement) {
         }
       }
 
+      // Per-instance reminder stays attached to `meal.id` even when editing the series (#1702).
+      const movedDays = scope === 'series' ? 0 : Math.round((Date.parse(date) - Date.parse(meal.date)) / 86400000);
+      await writeReminder(meal.id, movedDays);
+
       // Aktualisierte Woche laden
       await reloadAfterSave(() => loadWeek(state.currentWeek!));
     }
@@ -120,7 +145,8 @@ export async function saveModal(overlay: HTMLElement) {
     mealsHooks.renderWeekGrid!();
     // Das Ergebnis, nicht der Dialogtitel: „Mahlzeit hinzufügen" als
     // Erfolgsmeldung liest sich wie eine Aufforderung (R16).
-    showToast(mode === 'create' ? t('meals.mealSaved') : t('meals.mealUpdated'), 'success');
+    if (reminderError) showToast(errorSentence(reminderError), 'danger');
+    else showToast(mode === 'create' ? t('meals.mealSaved') : t('meals.mealUpdated'), 'success');
   } catch (err) {
     // Der Satz der App, nie der Text des Servers (#1909): ein inzwischen
     // geloeschtes Rezept nennt der Server `meals_selected_recipe_not_found`.

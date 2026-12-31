@@ -50,6 +50,10 @@ const i18n = await import('/i18n.js');
 await i18n.initI18n();
 const tz = await import('/shared/timezone.ts');
 const fmt = await import('/utils/date-format.ts');
+const { monthLabel } = await import('../public/components/datepicker/dates.ts');
+const { dayHeading } = await import('../public/utils/day-label.ts');
+const { birthDateText } = await import('../public/utils/birth-date.ts');
+const { monthLabel: subscriptionMonth } = await import('../public/pages/subscriptions/dates.ts');
 
 const ZONE = process.env.TZ || 'UTC';
 const NBSP = /[  ]/g;
@@ -69,6 +73,31 @@ async function as({ locale = 'de', time = '24h', date = 'dmy', region = null }, 
     await i18n.setLocale('de');
   }
 }
+
+test('month grid headers keep the Gregorian year and local month names', () => {
+  for (const locale of i18n.getSupportedLocales()) {
+    const expected = new Intl.DateTimeFormat(locale, {
+      month: 'long', year: 'numeric', timeZone: 'UTC', calendar: 'gregory',
+    });
+    for (const month of [0, 11]) {
+      assert.equal(monthLabel(locale, 2026, month), expected.format(new Date(Date.UTC(2026, month, 1))), locale);
+    }
+  }
+});
+
+test('Persian day headings, leap birthdays and subscription months match the Gregorian grid', async () => {
+  await as({ locale: 'fa' }, () => {
+    /** @type {(month: number, day: number, options: Intl.DateTimeFormatOptions) => string} */
+    const label = (month, day, options) => new Intl.DateTimeFormat('fa', {
+      calendar: 'gregory', timeZone: 'UTC', ...options,
+    }).format(new Date(Date.UTC(2000, month - 1, day)));
+    assert.equal(dayHeading('2000-01-01').full, label(1, 1, {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    }));
+    assert.equal(birthDateText('2000-02-29', true), label(2, 29, { day: 'numeric', month: 'long' }));
+    assert.equal(subscriptionMonth('2000-12'), label(12, 1, { month: 'short' }));
+  });
+});
 
 test(`TZ=${ZONE}: Spanne "06:00 - 14:00", Zeitwort einmal, 12 h ohne "Uhr"`, async () => {
   await as({ locale: 'de' }, () => {

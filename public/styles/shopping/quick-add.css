@@ -1,0 +1,282 @@
+/* Part of shopping.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Quick-Add Eingabe
+ * -------------------------------------------------------- */
+.quick-add {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  flex-shrink: 0;
+  position: relative;
+  /* Teilt das Lesemaß der Liste darunter (siehe .items-list), damit Eingabezeile
+   * und Artikel an derselben rechten Kante enden. */
+  max-width: var(--content-max-width-narrow);
+}
+
+/* Auf Touch eingeklappt; der FAB öffnet es (utils/… bzw. syncQuickAddDisclosure
+ * in shopping.js).
+ *
+ * WARUM `hover: none` UND NICHT EINE BREITE: das Kriterium ist, ob der FAB
+ * überhaupt das primäre Erstell-Muster ist. Auf Zeigergeräten ist das sichtbare
+ * Feld schneller als jeder Knopf, und Platz ist dort nicht das Problem.
+ *
+ * WAS ES EINSPART: 126px von 439px Chrome über der ersten Datenzeile bei 393px.
+ * WAS ES KOSTET: einen Tap pro Einkaufszettel-Eintrag - aber der FAB tut damit
+ * dasselbe wie in den drei Geschwistertabs (Critique 2026-07-30, P1).
+ *
+ * `display: none`, nicht `height: 0`: ein eingeklapptes Feld darf keinen
+ * Tabstop und keine Autocomplete-Flaeche hinterlassen.
+ *
+ * WARUM DAS FELD OBEN AUFGEHT UND NICHT IM DAUMENBEREICH (geprueft Critique
+ * 2026-10-16, D5): der FAB oeffnet es unter dem Kopf (y~129 bei 390px). Unten
+ * angedockt stuende es nach dem Tipp hinter der Bildschirmtastatur: die
+ * Mittel, ein festes Feld ueber ihr zu halten (`interactive-widget` im
+ * Viewport-Meta, VirtualKeyboard-API mit `keyboard-inset-*`), kennt nur
+ * Chromium - Safari auf dem iPhone verschiebt den sichtbaren Ausschnitt und
+ * laesst `position: fixed; bottom` unter der Tastatur. Dazu klappt die
+ * Vorschlagsliste (#autocomplete-dropdown) nach unten auf. Sobald das Feld
+ * fokussiert ist, IST die Tastatur der Daumenbereich; das Feld steht direkt
+ * ueber der Liste, in die der Artikel faellt. */
+@media (hover: none) {
+  .quick-add {
+    display: none;
+  }
+
+  .shopping-page--adding .quick-add {
+    display: block;
+  }
+}
+
+@media (hover: hover) {
+  /* Kein SCHWEBENDER FAB neben der offenen Eingabezeile: am Zeigergeraet unter 1024px,
+   * wo er nicht in den Kopf andockt, waere er neben ihrem „Hinzufügen" der
+   * zweite Weg fuer dieselbe Handlung. Den angedockten Knopf trifft die Regel
+   * nicht, er liegt nicht in `#fab-layer` (shell/router/fab-dock.ts).
+   *
+   * DIE BEDINGUNG IST DIESELBE, DIE DIE ZEILE OEFFNET, keine zweite Grenze:
+   * `hover: none` klappt die Zeile ein, `hover: hover` klappt sie auf - und
+   * genau dann ist der FAB der zweite Knopf. Eine Breite waere eine unabhaengige
+   * Zahl, die irgendwann neben der Zeile steht statt mit ihr.
+   *
+   * Die Zeile sitzt AUSSERHALB des Scrollports und steht bei jedem Scrollstand im
+   * Blick. Ohne aktive Liste greifen der Leerzustands-Knopf und das `+` der
+   * Listenleiste - dieser FAB legt dort ohnehin eine LISTE an, nicht einen
+   * Artikel.
+   *
+   * `display: none`, der Knoten bleibt im DOM: der Kurzbefehl `n`
+   * (triggerPageFab, utils/fab.ts) und „+ Neu" der Uebersicht (openNewTarget,
+   * pages/dashboard/fab.ts) loesen die Primaeraktion ueber .click() an ihm aus,
+   * und ein JS-Klick feuert auch auf einem versteckten Knopf. Wer den Knoten
+   * hier abraeumte, machte beide still tot. */
+  #fab-layer #fab-new-item {
+    display: none;
+  }
+
+  /* UND DAMIT SEIN NACHLAUF (Etappe 6): `--fab-tail` haengt an
+   * `.page-fab:not([hidden])` (layout/mobile-frame.css), und das unterlaeuft ein
+   * `display: none` - ein ausgeblendeter Knopf hielte seine Zone weiter frei.
+   * Unter 1024px ist die Zone schon 0 (tokens/glass.css), ab 1024px liegt der
+   * angedockte Knopf nicht in `#fab-layer`: die Regel sichert den Fall ab, dass
+   * eine der beiden Bedingungen faellt. Die Pillenzone bleibt: sie haengt an
+   * `.list-bulkbar`, nicht am FAB.
+   * Gefragt wird ueber `body:has()`, weil das Token an einem VORFAHREN von
+   * `.app-content` stehen muss - eine Deklaration am Knopf erreicht ihn nicht. */
+  body:has(#fab-layer #fab-new-item) {
+    --fab-safe-zone: 0px;
+  }
+}
+
+/* Menge und Kategorie teilen sich die zweite Zeile 2:3, nicht halbe-halbe
+ * (#1372). Die Menge traegt ein paar Zeichen („2", „500 g"), die Kategorie ein
+ * Wort - und das laengste steht als Vorauswahl da: „Miscellaneous" braucht in
+ * einem Select mit Chevron rund 150px, die Haelfte bekam bei 375px 140px und
+ * schnitt es mitten im Wort ab. Gemessen ueber alle 24 Sprachen bei 375px:
+ * mit 2:3 passen jeder Mengen-Platzhalter (laengster „Hoeveelheid", 90px) und
+ * jede Vorauswahl ganz hinein.
+ *
+ * KEINE feste Spur fuer ein uebersetztes Feld: die Breite, die eine Sprache
+ * braucht, kennt keine Zahl in diesem Blatt. Fest ist nur der Knopf. */
+.quick-add__form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: var(--space-2);
+  align-items: stretch;
+  /* EINE HOEHE FUER FELDER UND KNOPF (R24 S14). Die Felder trugen eine
+   * Mindesthoehe UND ihr Polster obendrauf, der Knopf nur seine: am Finger
+   * 50px Name neben 48px Menge, Kategorie und "Hinzufuegen", am Zeiger 41,5
+   * neben 40. Jetzt nennt die Zeile ihre Hoehe einmal - die Zielgroesse der
+   * Geraetewelt (`--target-base`: 48 am Finger), am Zeiger die 40px der Shell
+   * (unten) -, die Felder tragen kein Polster in der Hoehe, und der Knopf
+   * nimmt dieselbe statt der seines Bausteins. */
+  --quick-add-height: var(--target-base);
+}
+
+.quick-add__input-wrap {
+  grid-column: 1 / -1;
+  position: relative;
+  min-width: 0;
+}
+
+.quick-add__input {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  /* HAUT, ECKE UND FOKUS SIND DIE DER SUCHE (page-search.css, D5 2026-10-16):
+   * gefuellte Kapsel statt Kante auf Feldgrund. Hier bleiben nur Mass und
+   * Polster der Schnellzeile. */
+  font-size: var(--text-base);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  min-height: var(--quick-add-height);
+  padding-block: 0;
+}
+
+/* DER FOKUS IST DIE EINE STIMME (R18, 2026-10-07): die Felder der
+ * Schnellzeile zogen ihren Fokus aus dem Kuechenton (Orange). Seit D5 kommt er
+ * mit der Haut aus page-search.css - violett wie jede Suche. */
+
+/* Nur `min-height`, keine `height` (#1372): eine feste Hoehe nahm die Menge
+ * als einziges Feld aus der Dehnung des Grids - sie stand 6px niedriger
+ * daneben (44 gegen 50 bei 1280px). Seit R24 S14 tragen alle drei Felder
+ * dieselbe Mindesthoehe ohne Polster in der Hoehe (`--quick-add-height`).
+ *
+ * Seitlich `--space-2` statt `--space-3`: der Inhalt steht mittig und ist kurz,
+ * das gesparte Polster geht an den Platzhalter. Reicht die Breite trotzdem
+ * nicht (320px), endet er mit Auslassungspunkten statt mitten im Wort. */
+.quick-add__qty {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-overflow: ellipsis;
+  min-height: var(--quick-add-height);
+  padding-block: 0;
+}
+
+
+.quick-add__cat {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  /* Eine eigene, laengere Kategorie endet sichtbar vor dem Chevron statt
+   * darunter (wie `select.input` in layout.css). */
+  text-overflow: ellipsis;
+  cursor: pointer;
+  min-height: var(--quick-add-height);
+  padding-block: 0;
+  /* Das Zeichen der Auswahl wie am Feldkanon (select.form-input, layout.css). */
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: var(--space-8);
+  background-image: var(--field-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: var(--icon-md) var(--icon-md);
+}
+
+[dir="rtl"] .quick-add__cat {
+  background-position: left var(--space-3) center;
+}
+
+
+@media (min-width: 1024px) {
+  .quick-add__form {
+    /* Das Namensfeld behaelt die Haelfte, Menge und Kategorie teilen sich den
+     * Rest wieder 2:3. Keine feste Spur fuer die Menge: in 80px passte der
+     * Platzhalter in 12 von 24 Sprachen nicht hinein („Quantit", #1372).
+     * DIE KATEGORIE BEHAELT IHR WORT (R22 S9, Critique a2): ohne Untergrenze
+     * blieben ihr in der ersten der zwei Spalten (1280) 116px, „Sonstig..." -
+     * die 8.5rem tragen „Sonstiges" samt Chevron, das Namensfeld gibt dafuer
+     * nach. */
+    grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(8.5rem, 3fr) auto;
+  }
+
+  .quick-add__input-wrap {
+    grid-column: auto;
+  }
+
+  .quick-add__input { font-size: var(--text-base); }
+  .quick-add__qty   { font-size: var(--text-base); }
+  .quick-add__cat   { font-size: var(--text-base); }
+}
+
+/* AM ZEIGER IN DER HOEHE DER SHELL (R24, Critique G3-Einkauf-P3-1): drei
+ * gefuellte 50px-Kapseln (44 Mindesthoehe plus Polster) standen unter einem
+ * Kopf, dessen Felder und Knoepfe 40px messen. Die Fingergroesse bleibt dem
+ * Touch-Fall, wo das Feld per FAB aufgeht. */
+@media (hover: hover) {
+  .quick-add__form {
+    --quick-add-height: var(--target-md);
+  }
+}
+
+/* DER ABSENDER IST EIN RUHIGER KNOPF MIT WORT (R24, Critique G3-Einkauf-P3-1).
+ * Bis R24 eine nackte Return-Glyphe im 44px-Kreis (Re-Critique 2026-09-28: das
+ * „+" gehoert der Kopf-Pille). Jetzt `btn--secondary btn--sm` mit „Hinzufuegen":
+ * kein zweites Plus, keine zweite gefuellte Stimme, und das Ziel nennt seine
+ * Handlung. Die Haut kommt vom Knopf-Baustein, die Hoehe von der Zeile. */
+.quick-add .quick-add__btn {
+  align-self: center;
+  min-height: var(--quick-add-height);
+  white-space: nowrap;
+}
+
+/* Autocomplete-Dropdown */
+.autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  z-index: var(--z-modal);
+  overflow: hidden;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.autocomplete-item {
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  font-size: var(--text-base);
+  transition: background-color var(--transition-fast);
+}
+
+/* „Abgehakt" hinter einem Vorschlag, der auf dieser Liste schon steht (#1816):
+ * der Name fuehrt, der Zustand tritt zurueck und bleibt am Zeilenende. */
+.autocomplete-item:has(> .autocomplete-item__state) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.autocomplete-item__state {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.autocomplete-item:hover,
+.autocomplete-item--active {
+  background-color: var(--color-accent-light);
+  color: var(--color-accent);
+}
+
+/* Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt, bis der neue steht. */
+/* Inhaltsfläche unter der Listen-Auswahl: trägt die gemeinsame Content-Spalte,
+ * damit die 720er-Lesespalte darin an derselben Stelle sitzt wie zuvor. */
+#list-content {
+  padding-inline: var(--page-inline-pad);
+}
+
+#list-content[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity var(--transition-fast);
+}
+}

@@ -7,7 +7,7 @@
  * Abstände folgen weiter den Tokens.
  */
 
-@layer legacy {
+@layer components {
 .photo-screensaver {
   position: fixed;
   inset: 0;
@@ -81,4 +81,4 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
-} /* @layer legacy */
+} /* @layer components */

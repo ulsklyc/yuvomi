@@ -4,6 +4,7 @@ import { dateText } from '/utils/date-format.ts';
 import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
+  isScreensaverNightOnly,
   syncScreensaverIdleFromStorage,
 } from '/utils/screensaver-idle.ts';
 import { ensureStyle } from '/utils/component-style.ts';
@@ -17,13 +18,18 @@ const STYLE = '/styles/screensaver.css';
 // Read on every arming, not once at load: the delay is a per-device choice
 // (utils/screensaver-idle.ts, #885) that theme-init.js applies before this
 // module loads and the appearance settings change while the page is open.
+// 0 is "never" (#2590): no idle timer at all.
 function idleMs(): number {
+  if (document.documentElement.dataset.screensaverIdle === '0') return 0;
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
+// A small batch goes round until this many slides (ten minutes) have passed: for an album, one
+// request here can be many requests to Immich, and one of five photos would ask every 100 seconds.
+const SLIDES_PER_BATCH = 30;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
-type Photo = { id: string; takenAt?: string | null; city?: string | null; country?: string | null };
+type Photo = { id: string; takenAt?: string | null; takenOn?: string | null; city?: string | null; country?: string | null };
 
 let idleTimer: Timer;
 let slideTimer: Timer;
@@ -61,12 +67,31 @@ function stop(): void {
   overlay = undefined;
 }
 
+function scheduleIdle(atLeast = 0): void {
+  clearTimeout(idleTimer);
+  const delay = idleMs();
+  if (delay) idleTimer = setTimeout(startUnattended, Math.max(delay, atLeast));
+}
+
+// WHAT THE IDLE TIMER MAY DO WITHOUT A HAND ON THE SCREEN (#2590): not on a
+// device set to "never", and with "only during the night hours" not by day.
+function mayRunUnattended(): boolean {
+  return idleMs() > 0 && (!isScreensaverNightOnly() || isNightHours());
+}
+
+// Outside its hours it knocks again after the next idle period, so the night
+// needs no touch to begin.
+function startUnattended(): void {
+  if (mayRunUnattended()) void start();
+  else scheduleIdle();
+}
+
 function resetIdle(event?: Event): void {
   const wasVisible = Boolean(overlay);
   if (event?.type === 'pointerdown') endedByPress = wasVisible;
   stop();
   clearTimeout(idleTimer);
-  if (armed) idleTimer = setTimeout(start, idleMs());
+  if (armed) scheduleIdle();
   // A dismissing gesture belongs to the overlay and must not activate the
   // dashboard control underneath it (particularly important on wall tablets).
   if (wasVisible && event) {
@@ -75,13 +100,16 @@ function resetIdle(event?: Event): void {
   }
 }
 
+/** The day it was at the place of the photo; only UTC, which names no day, is read in the household's zone (#4117). */
+function takenText({ takenOn, takenAt }: Photo): string {
+  if (takenOn) return dateText(takenOn);
+  const date = new Date(takenAt || '');
+  return Number.isNaN(date.getTime()) ? '' : dateText(date);
+}
+
 function caption(photo: Photo): string {
   const place = [photo.city, photo.country].filter(Boolean).join(', ');
-  if (!photo.takenAt) return place;
-  const date = new Date(photo.takenAt);
-  // Follows the date-format preference like every other date in the app.
-  const formatted = Number.isNaN(date.getTime()) ? '' : dateText(date);
-  return [formatted, place].filter(Boolean).join(' · ');
+  return [takenText(photo), place].filter(Boolean).join(' · ');
 }
 
 // The household's time in the household's format and zone (formatTime), on the
@@ -93,16 +121,8 @@ function tickClock(clock: HTMLElement): void {
   clockTimer = setTimeout(() => tickClock(clock), 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
 }
 
-// Knock again after one more idle period without waiting for input. `start()`
-// runs from a one-shot idle timeout, and on a wall tablet "the next pointer,
-// key or visibility event" can be hours away - the same trap the kitchen-timer
-// branch in `start()` avoids with the same two lines.
-function rearm(): void {
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(start, idleMs());
-}
-
-async function start(): Promise<boolean> {
+/** @param byHand started from the wall footer or the admin preview: works at any hour. */
+async function start(byHand = false): Promise<boolean> {
   // A running kitchen timer (#844) keeps the screensaver away. A countdown that
   // disappears behind a photo is not a timer, and the wall tablet is exactly
   // where both of these live. The attribute is the one source, set by
@@ -114,17 +134,22 @@ async function start(): Promise<boolean> {
     // left the screensaver off until the next pointer, key or visibility event -
     // and on a wall tablet, "the next event" can be hours away. This way the
     // timer only postpones the screensaver, it does not switch it off.
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(start, idleMs());
+    scheduleIdle();
     return false;
   }
 
   const currentRun = ++run;
+  let night = isNightHours();
   try {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
-    const photos: Photo[] = payload?.data?.photos || [];
-    if (!payload?.data?.enabled || !photos.length) return false;
+    let photos: Photo[] = payload?.data?.photos || [];
+    if (!payload?.data?.enabled) return false;
+    if (!photos.length) {
+      // Random photos: a later request may find some, in an album of mostly videos for one.
+      scheduleIdle(SLIDES_PER_BATCH * SLIDE_MS);
+      return false;
+    }
 
     overlay = document.createElement('div');
     overlay.className = 'photo-screensaver';
@@ -141,7 +166,7 @@ async function start(): Promise<boolean> {
     image.onerror = () => {
       if (currentRun !== run) return;
       stop();
-      rearm();
+      scheduleIdle();
     };
     const label = document.createElement('p');
     overlay.append(image, label);
@@ -164,14 +189,35 @@ async function start(): Promise<boolean> {
     // ohne eigenen Takt; die Dimmung selbst steht in screensaver.css.
     const markNight = () => {
       if (!overlay) return;
-      if (isNightHours()) overlay.dataset.night = '';
+      night = isNightHours();
+      if (night) overlay.dataset.night = '';
       else delete overlay.dataset.night;
     };
     markNight();
+    // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865), always in full rounds.
+    // It is asked for with the last photo and taken over by the next change
+    // after the answer. Until then the current batch goes on, however slow
+    // Immich is: a photo that stands still is what burns in. Without an
+    // answer, or with an empty one, it goes on for another round.
+    let shown = 0;
+    let loading = false;
+    const loadNextBatch = async () => {
+      loading = true;
+      try {
+        const next = await api.get('/screensaver/photos');
+        if (next?.data?.photos?.length) photos = next.data.photos;
+      } catch {
+        // The current batch goes on.
+      }
+      shown = 0;
+      loading = false;
+    };
     const show = () => {
       if (!overlay) return;
       markNight();
       const photo = photos[index++ % photos.length];
+      shown += 1;
+      if (!loading && shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) void loadNextBatch();
       image.classList.remove('photo-screensaver__visible');
       image.onload = () => image.classList.add('photo-screensaver__visible');
       image.src = `/api/v1/screensaver/photos/${encodeURIComponent(photo.id)}`;
@@ -184,15 +230,27 @@ async function start(): Promise<boolean> {
       if (clock) clock.dataset.position = String((index + 2) % 4);
     };
     show();
-    slideTimer = setInterval(show, SLIDE_MS);
+    // THE NIGHT IS OVER, OR THIS DEVICE WAS SET OTHERWISE MEANWHILE (#2590, an
+    // administrator changes a paired display from afar): the screensaver ends
+    // here instead of standing until somebody touches it. One started by hand
+    // ends only with a night it has seen; by day it was asked for.
+    slideTimer = setInterval(() => {
+      const nightEnded = night && !isNightHours();
+      if (byHand ? isScreensaverNightOnly() && nightEnded : !mayRunUnattended()) {
+        stop();
+        scheduleIdle();
+        return;
+      }
+      show();
+    }, SLIDE_MS);
     return true;
   } catch {
-    // Screensaver is optional; try again after one more idle period, without
+    // Screensaver is optional; knock again after one more idle period, without
     // waiting for input. A paired display that an administrator switches on
     // (#1766) gets its photos on the next knock instead of on the next touch,
     // and one that stays off asks once per idle period and gets its 403. Only
     // for the current run: a start() retired by stop() is not ours to re-arm.
-    if (currentRun === run) rearm();
+    if (currentRun === run) scheduleIdle();
     return false;
   }
 }
@@ -238,7 +296,7 @@ export async function preview(): Promise<boolean> {
   stop();
   clearTimeout(idleTimer);
   lastMove = Infinity;
-  const opened = await start();
+  const opened = await start(true);
   lastMove = Date.now();
   if (!opened) resetIdle();
   return opened;

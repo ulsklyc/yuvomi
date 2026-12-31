@@ -5,7 +5,13 @@ const DEFAULT_CALENDAR_NAME = 'Yuvomi';
 const DEFAULT_CALENDAR_COLOR = '#007AFF';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-function serializeCalendar(req, row, feedUrl, { includeFeedToken = false } = {}) {
+/**
+ * @param {any} req
+ * @param {any} row
+ * @param {any} feedUrl
+ * @param {{ includeFeedToken?: boolean, assignees?: number[] }} [options]
+ */
+function serializeCalendar(req, row, feedUrl, { includeFeedToken = false, assignees = [] } = {}) {
   if (!row) return null;
   const token = includeFeedToken ? (row.feed_token ?? null) : null;
   return {
@@ -16,6 +22,8 @@ function serializeCalendar(req, row, feedUrl, { includeFeedToken = false } = {})
     sort_order: row.sort_order ?? 0,
     feed_token: token,
     feed_url: token ? feedUrl(req, token) : null,
+    default_assignee_user_ids: assignees,
+    default_visibility: row.default_visibility,
   };
 }
 
@@ -47,17 +55,13 @@ function localCalendarById(conn, id) {
 
 // Ein gewaehlter Kalender, den es inzwischen nicht mehr gibt, ist ein Fall, den
 // ein Nutzer im Termin-Dialog erreicht (jemand hat ihn in der Verwaltung
-// geloescht): er traegt `reason` (#1909). Eine Kennung, die keine Zahl ist,
-// schickt nur ein Aufrufer der API.
+// geloescht): er traegt `reason` (#1909). Die Form der Kennung prueft das
+// Schema der Route.
 function validateCalendarId(conn, raw, { required = false } = {}) {
   if (raw === undefined || raw === null || raw === '') {
     return { value: required ? null : undefined, error: required ? 'Calendar: choose a valid calendar.' : null };
   }
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
-    return { value: null, error: 'Calendar: choose a valid calendar.' };
-  }
-  const row = localCalendarById(conn, id);
+  const row = localCalendarById(conn, raw);
   if (!row) {
     return { value: null, error: 'Calendar: this calendar no longer exists.', reason: 'calendar_selected_calendar_not_found' };
   }
@@ -129,15 +133,26 @@ export {
 /** The single membership resolver: authored events only, default applied on read.
  * SQL form lets feeds, counts and event projections use the exact same rule.
  */
-export function localCalendarIdSql(alias = 'e') {
+export function localCalendarIdSql(alias = 'e', ownedByNobody = `NOT EXISTS (SELECT 1 FROM birthdays b
+      WHERE b.calendar_event_id = ${alias}.id OR b.name_day_calendar_event_id = ${alias}.id)
+    AND NOT EXISTS (SELECT 1 FROM housekeeping_work_sessions h WHERE h.calendar_event_id = ${alias}.id)`) {
   return `(CASE WHEN ${alias}.external_source = 'local'
     AND ${alias}.target_google_calendar_id IS NULL
     AND ${alias}.target_caldav_account_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM birthdays b
-      WHERE b.calendar_event_id = ${alias}.id OR b.name_day_calendar_event_id = ${alias}.id)
-    AND NOT EXISTS (SELECT 1 FROM housekeeping_work_sessions h WHERE h.calendar_event_id = ${alias}.id)
+    AND ${ownedByNobody}
     THEN COALESCE(${alias}.local_calendar_id,
       (SELECT id FROM local_calendars WHERE is_default = 1)) END)`;
+}
+
+/**
+ * localCalendarIdSql() for a read over ALL events: the events that birthdays and
+ * work sessions own are listed once per statement, not looked up per event.
+ */
+export function localCalendarIdForAllSql(alias = 'e') {
+  return localCalendarIdSql(alias, `${alias}.id NOT IN (
+    SELECT calendar_event_id FROM birthdays WHERE calendar_event_id IS NOT NULL
+    UNION ALL SELECT name_day_calendar_event_id FROM birthdays WHERE name_day_calendar_event_id IS NOT NULL
+    UNION ALL SELECT calendar_event_id FROM housekeeping_work_sessions WHERE calendar_event_id IS NOT NULL)`);
 }
 
 /** Preserve the original event colours until a household has multiple local calendars. */

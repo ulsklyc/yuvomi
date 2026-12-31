@@ -77,6 +77,24 @@ test('Liste + Detail: die Zeile waehlt ueber den Baustein, die Spalte zeigt den 
   });
 });
 
+test('Name order: list, search and detail show the name the server hands over (#3791)', async () => {
+  const contacts = [
+    contactRow({ id: 5, name: 'Taro Yamada', display_name: 'Yamada Taro', first_name: 'Taro', last_name: 'Yamada', category: 'family' }),
+    contactRow({ id: 6, name: 'Ben Brandt', first_name: 'Ben', last_name: 'Brandt', category: 'family' }),
+  ];
+  await withContacts({ contacts }, async ({ container, sheets, tap }) => {
+    const names = () => [...container.querySelectorAll('#contacts-rows .contact-item__name')].map((el) => el.textContent.trim());
+    assert.deepEqual(names(), ['Ben Brandt', 'Yamada Taro'], 'an answer without the field shows the stored name');
+    sheets.length = 0;
+    await tap('.contact-item[data-id="5"] [data-open]');
+    assert.equal(sheets.at(-1)?.title, 'Yamada Taro', 'the detail view carries the same title');
+    await typeSearch(container, 'yamada ta');
+    assert.deepEqual(names(), ['Yamada Taro'], 'the search finds the name as it reads');
+    await typeSearch(container, 'taro ya');
+    assert.deepEqual(names(), ['Yamada Taro'], 'and the stored one');
+  });
+});
+
 test('Liste + Detail: unter der Schwelle oeffnet die Zeile die Leseansicht im Blatt', async () => {
   await withContacts({ split: false }, async ({ sheets, tap }) => {
     sheets.length = 0;
@@ -230,6 +248,21 @@ test('Auswahlmodus: das Menue tritt ab und bekommt beim Verlassen den Fokus - er
   });
 });
 
+test('Auswahlmodus: Loeschen nennt die Zahl, sieht anders aus als sein Nachbar und fragt vorher', async () => {
+  await withContacts({ width: 390, split: false }, async ({ doc, tap, asked }) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="bulk-pill-layer"></div>');
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    await tap('.select-circle:not([disabled])');
+    const layer = at(doc.body, '#bulk-pill-layer');
+    const remove = at(layer, '.list-bulkbar__action--danger');
+    assert.equal(at(remove, '.list-bulkbar__action-count').textContent, '1');
+    remove.click();
+    assert.ok(at(layer, '.list-bulkbar').classList.contains('list-bulkbar--confirming'));
+    assert.equal(at(layer, '.list-bulkbar__subject').textContent, 'contacts.bulkDeleteConfirm{"count":1}');
+    assert.deepEqual(asked.filter((/** @type {string} */ path) => path.startsWith('DELETE')), [], 'geloescht ist noch nichts');
+  });
+});
+
 test('Loeschen: der Kontakt eines Ehemaligen bietet es ueberall an, der eines aktiven Mitglieds nirgends (#3402)', async () => {
   const contacts = [
     contactRow({ id: 1, name: 'Aktiv', category: 'family', family_user_id: 11, family_active: 1 }),
@@ -369,6 +402,28 @@ test('Kontakt-Dialog: Namensteile gehen nur mit, wenn es sie gab oder jemand sie
   });
 });
 
+test('Kontakt-Dialog: das Einzelfeld nimmt die erste E-Mail, die es fasst (#3804)', async () => {
+  const long = `${'a'.repeat(210)}@example.com`;
+  const mail = (/** @type {string} */ value) => ({ label: 'home', value });
+  for (const { emails, email, primary } of [
+    { emails: [long, 'anna@example.com'], email: 'anna@example.com', primary: [false, true] },
+    { emails: [long, `b${long}`], email: null, primary: [true, false] },
+    { emails: ['anna@example.com', 'weber@example.com'], email: 'anna@example.com', primary: [true, false] },
+  ]) {
+    const contact = contactRow({ emails: emails.map(mail) });
+    await withContacts({ answers: { [`/contacts/${contact.id}`]: { data: contact } } }, async ({ contacts, openDialog, bodies }) => {
+      await contacts.openContactModal({ mode: 'edit', contact });
+      const { panel } = await openDialog();
+      at(panel, '#cm-save').click();
+      await settle(20);
+      const body = /** @type {any} */ (bodies.at(-1));
+      assert.equal(body.email, email);
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.value), emails, 'die Liste geht ganz mit');
+      assert.deepEqual(body.emails.map((/** @type {any} */ e) => e.isPrimary), primary);
+    });
+  }
+});
+
 // ── Laden, Sortierung, Import ──────────────────────────────────────────────
 
 test('Nach dem Laden sortiert die Seite nach Kategorie und Locale, nicht nach der Server-Reihenfolge', async () => {
@@ -413,5 +468,167 @@ test('vCard-Import: ohne Wahl ist der Knopf bedienbar und sagt am Dialog, was fe
     assert.equal(reason.hidden, false);
     assert.equal(reason.textContent, 'birthdays.importNothingSelected');
     assert.ok(!asked.some((a) => a.startsWith('POST')), 'nichts angelegt');
+  });
+});
+
+test('a new category icon is drawn on the chips without a reload (#1991)', async () => {
+  const categories = CATEGORIES.map((c) => ({ ...c }));
+  await withContacts({ categories }, async ({ container }) => {
+    const { state } = await import('../public/pages/contacts/state.ts');
+    const { renderCategoryFilters } = await import('../public/pages/contacts/views/filters.ts');
+    const chip = () => at(container, '#contacts-filters [data-cat="doctor"]').innerHTML;
+    assert.match(chip(), /stethoscope/);
+    state.categories = categories.map((c) => (c.key === 'doctor' ? { ...c, icon: 'bike' } : c));
+    renderCategoryFilters();
+    assert.match(chip(), /bike/);
+  });
+});
+
+test('the contact in the pane draws the new category icon once the manager reports a change (#1991)', async () => {
+  const answers = { '/contacts/categories': { data: CATEGORIES.map((c) => (c.key === 'doctor' ? { ...c, icon: 'bike' } : c)) } };
+  await withContacts({ answers }, async ({ opened, sheets, tap }) => {
+    await tap('.contact-item[data-id="42"] [data-open]');
+    const { openContactCategoryManager } = await import('../public/pages/contacts/dialogs/category-manager.ts');
+    openContactCategoryManager();
+    /** @type {() => Promise<void>} */
+    let changed = async () => {};
+    const manager = { addEventListener: (/** @type {string} */ _n, /** @type {() => Promise<void>} */ fn) => { changed = fn; }, configure: () => {} };
+    opened.at(-1).onSave({ querySelector: () => manager });
+    const before = sheets.length;
+    await changed();
+    await settle(20);
+    assert.equal(sheets.length, before + 1, 'the pane is drawn again');
+    assert.equal(sheets.at(-1).sections.flatMap((/** @type {any} */ s) => s?.rows ?? [s]).find((/** @type {any} */ row) => row?.label === 'contacts.categoryLabel')?.icon, 'bike');
+  });
+});
+
+test('the filter sheet chips carry each category icon (#1991)', async () => {
+  await withContacts({ contacts: fiveContacts(), categories: FIVE_CATEGORIES.map((c) => ({ ...c, icon: c.key === 'school' ? 'bike' : 'tag' })) }, async ({ opened, tap }) => {
+    await tap('#contacts-category-filter');
+    assert.match(opened.at(-1).content, /data-lucide="bike"/);
+  });
+});
+
+test('"/" springt in die Suche, nicht waehrend des Tippens und nicht mehr nach dem Verlassen der Seite', async () => {
+  await withContacts({}, async ({ container, doc }) => {
+    const search = at(container, '#contacts-search');
+    const press = (/** @type {any} */ target) => {
+      const e = /** @type {any} */ (Object.assign(new PlainEvent('keydown', { bubbles: true }), { key: '/' }));
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    assert.equal(press(at(container, '#contacts-list')), true);
+    assert.equal(doc.activeElement, search);
+    assert.equal(press(search), false, 'im Feld ist "/" ein Zeichen');
+    doc.activeElement?.blur?.();
+    container.remove();
+    assert.equal(press(doc.body), false, 'die Seite ist weg, der Lauscher auch');
+  });
+});
+
+test('die Trefferzahl einer Suche wird angesagt', async () => {
+  await withContacts({}, async ({ container }) => {
+    const status = at(container, '#contacts-status');
+    assert.deepEqual([status.getAttribute('role'), status.getAttribute('aria-live')], ['status', 'polite']);
+    const before = status.textContent;
+    await typeSearch(container, 'zzz-niemand');
+    assert.notEqual(status.textContent, before);
+    assert.equal(rowIds(container).length, 0);
+  });
+});
+
+test('Auswahlmodus: er ist aus, bis ihn jemand waehlt, und Loeschen hat einen Rueckweg', async () => {
+  const contacts = [contactRow({ id: 42 }), contactRow({ id: 7, name: 'Mitglied', family_user_id: 3, family_active: 1 })];
+  await withContacts({ contacts }, async ({ container, tap, state, asked }) => {
+    const cancel = at(container, '#contacts-select-cancel');
+    assert.equal(cancel.hidden, true);
+    assert.equal(container.querySelector('[data-select]'), null, 'keine Haken in Ruhe');
+    await tap('#contacts-tools-menu [data-action="select-mode"]');
+    assert.equal(cancel.hidden, false);
+    assert.equal(at(container, '[data-select="7"]').hasAttribute('disabled'), true, 'ein aktives Mitglied ist nicht waehlbar');
+    await tap('[data-select="42"]');
+    assert.deepEqual([...state.selected], [42]);
+    const { deleteSelected } = await import('../public/pages/contacts/select-mode.ts');
+    await deleteSelected();
+    assert.deepEqual(rowIds(container), ['7'], 'sofort weg');
+    assert.ok(!asked.some((/** @type {string} */ a) => a.startsWith('DELETE')), 'am Server bis zum Ende der Frist nichts');
+    assert.equal(cancel.hidden, true, 'und der Modus ist zu Ende');
+  });
+});
+
+// --------------------------------------------------------
+// Leseansicht eines Kontakts
+// --------------------------------------------------------
+
+/** Der volle Kontakt, wie nur GET /contacts/:id ihn liefert: mehrere Werte und die Felder aus CardDAV. */
+const FULL = {
+  phones: [{ value: '+49 231 1', label: 'work' }, { value: '+49 171 2', label: 'other' }],
+  emails: [{ value: 'a@example.org', label: '' }, { value: 'b@example.org', label: 'home' }],
+  addresses: [{ street: 'Markt 1', postalCode: '44135', city: 'Dortmund', label: 'home' }, { street: 'Weg 2', city: 'Hagen' }],
+  organization: 'Praxis', job_title: 'Aerztin', nickname: 'Anni', website: 'https://weber.example',
+};
+/** @param {any[]} sections @param {string} icon */
+const linksOf = (sections, icon) => [...(sections.find((row) => row?.icon === icon)?.node?.querySelectorAll('.contact-detail__value') ?? [])]
+  .map((line) => ({ text: line.firstChild.textContent, href: line.firstChild.href, sub: line.querySelector('.contact-detail__sub')?.textContent }));
+
+test('Leseansicht: sie steht sofort mit dem Einzelwert, dann mit allen Nummern, Mails und Adressen; das Formular wartet', async () => {
+  const row = contactRow({ address: 'Markt 1' });
+  /** @type {() => void} */
+  let arrive = () => {};
+  const answer = new Promise((resolve) => { arrive = () => resolve({ data: { ...row, ...FULL } }); });
+  await withContacts({ split: false, contacts: [row], answers: { '/contacts/42': () => answer } }, async ({ sheets, updates, opened, tap, doc }) => {
+    await tap('.contact-item[data-id="42"] [data-open]');
+    const view = sheets.at(-1);
+    assert.deepEqual([linksOf(view.sections, 'phone').length, linksOf(view.sections, 'mail').length, linksOf(view.sections, 'map-pin').length], [1, 1, 1],
+      'was die Liste traegt, steht vor der Antwort');
+    assert.equal(opened.length, 0, 'Antippen liest, es bearbeitet nicht');
+    let ready = false;
+    view.edit.ready.then(() => { ready = true; });
+    await settle(20);
+    assert.equal(ready, false, 'ein Formular vor der Antwort schriebe genau eine Nummer zurueck');
+    arrive();
+    await view.edit.ready;
+    const rows = updates.at(-1) ?? [];
+    assert.deepEqual(linksOf(rows, 'phone'), [
+      { text: '+49 231 1', href: 'tel:+49 231 1', sub: 'work' }, { text: '+49 171 2', href: 'tel:+49 171 2', sub: undefined }]);
+    assert.deepEqual(linksOf(rows, 'mail').map((l) => l.href), ['mailto:a@example.org', 'mailto:b@example.org']);
+    assert.deepEqual(linksOf(rows, 'map-pin').map((l) => l.text), ['Markt 1, 44135 Dortmund', 'Weg 2, Hagen']);
+    const value = (/** @type {string} */ icon) => rows.find((r) => r?.icon === icon)?.value;
+    assert.deepEqual([value('quote'), value('building-2')], ['Anni', 'Praxis · Aerztin'], 'die Felder, die das Formular nicht fuehrt');
+
+    doc.body.insertAdjacentHTML('beforeend', '<div class="modal-panel" id="form-panel"><div id="form-pane"></div></div>');
+    view.edit.mount(at(doc, '#form-panel'), at(doc, '#form-pane'));
+    assert.match(at(doc, '#form-pane').outerHTML, /\+49 171 2/, 'das Formular bekommt den vollen Kontakt, nicht den der Liste');
+  });
+});
+
+test('Leseansicht: Werte aus CardDAV stehen als Text, und nur eine Web-Adresse wird zum Link', async () => {
+  const markup = '<img src=x onerror=alert(1)>';
+  for (const [website, href] of [['https://weber.example', 'https://weber.example'], ['javascript:alert(1)', undefined]]) {
+    const row = contactRow({ phone: markup, website });
+    await withContacts({ split: false, contacts: [row] }, async ({ sheets, tap }) => {
+      await tap('.contact-item[data-id="42"] [data-open]');
+      const { sections } = sheets.at(-1);
+      const phone = sections.find((/** @type {any} */ r) => r?.icon === 'phone').node;
+      assert.equal(phone.querySelector('img'), null);
+      assert.equal(phone.querySelector('.contact-detail__link').textContent, markup);
+      const [site] = linksOf(sections, 'globe');
+      assert.equal(site.text, website);
+      assert.equal(site.href || undefined, href, website);
+    });
+  }
+});
+
+test('Leseansicht: ihre Aktionen schliessen ohne Verwerfen-Frage, "Neuer Kontakt" geht direkt ins Formular', async () => {
+  await withContacts({ split: false }, async ({ sheets, opened, tap, container }) => {
+    await tap('.contact-item[data-id="42"] [data-open]');
+    /** @type {unknown[]} */
+    const closed = [];
+    await sheets.at(-1).actions.find((/** @type {any} */ a) => a.id === 'contact-detail-delete').onClick({ close: async (/** @type {unknown} */ how) => { closed.push(how); } });
+    assert.deepEqual(closed, [{ force: true }], 'das Formular steckt versteckt dahinter und zaehlte sonst mit');
+    const before = sheets.length;
+    at(container, '#contacts-add-btn, .page-fab, [data-action="add-contact"]').click();
+    await settle(20);
+    assert.deepEqual([opened.at(-1)?.title, sheets.length], ['contacts.newContact', before]);
   });
 });

@@ -123,7 +123,7 @@ export function buildInventoryFrame(): InventoryFrame {
   fab.type = 'button';
   fab.setAttribute('aria-label', t('inventory.addItem'));
   // Am Zeigergeraet dockt der FAB als beschrifteter Knopf in den Modulkopf; ohne
-  // dockLabel bleibt er dort still leer (Guard in test-frontend-audit.js). Das
+  // dockLabel bleibt er dort still leer (Guard in test-control-cascade-pages.js). Das
   // Substantiv kommt aus dem gemeinsamen newLabel-Register, damit alle Module
   // ihre primaere Aktion gleich benennen. Regel aus v2.8.0, also nach der Basis
   // dieses Zweigs.

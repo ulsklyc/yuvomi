@@ -30,7 +30,7 @@ import { readOnlyBannerMarkup, wirePersonSwitcher } from '../ui-parts.ts';
 import { beginLoad, withoutPendingDeletes } from '../undo-delete.ts';
 import { openNutritionModal, openNutritionTargetModal } from '../dialogs/nutrition.ts';
 import { refreshHealthFab } from '../fab.ts';
-import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adoptSessionPerson, beginPersonRead, loadHealthMembers } from './vitals.ts';
 
 export function maybeMountNutrition(activeRoute: string) {
   if (activeRoute !== '/health/nutrition') return;
@@ -47,7 +47,9 @@ async function mountNutrition() {
 
   try {
     await loadHealthMembers(nutrition, healthState.healthUser);
-    await loadNutritionData();
+    const current = await loadNutritionData();
+    nutrition.loaded = true;
+    if (!current) return;
     nutrition.error = false;
   } catch (err) {
     console.error('[Health] nutrition mount error:', err);
@@ -57,6 +59,7 @@ async function mountNutrition() {
   renderNutritionShell();
 }
 
+/** @returns false when a newer read or another person came meanwhile; the newer read draws */
 async function loadNutritionData() {
   const query = nutrition.personId ? `?user_id=${encodeURIComponent(nutrition.personId)}` : '';
   // Der Tag fuer die Bilanz wird NICHT hier bestimmt: `todayKey()` im Browser
@@ -64,17 +67,26 @@ async function loadNutritionData() {
   // im Tagebuch traegt die Haushaltszone. Ohne `date` antwortet die Route mit
   // ihrem eigenen `todayKey()`, und das ist der richtige Tag.
   const load = beginLoad('nutrition');
-  const [entries, summary] = await Promise.all([
-    api.get(`/health/nutrition/entries${query}`),
-    api.get(`/health/nutrition/summary${query}`),
-  ]);
+  const isCurrent = beginPersonRead(nutrition);
+  let entries, summary;
+  try {
+    [entries, summary] = await Promise.all([
+      api.get(`/health/nutrition/entries${query}`),
+      api.get(`/health/nutrition/summary${query}`),
+    ]);
+  } catch (err) {
+    if (!isCurrent()) return false;
+    throw err;
+  }
+  if (!isCurrent()) return false;
   nutrition.entries = withoutPendingDeletes('nutrition', entries.data || [], load);
   nutrition.summary = summary.data || null;
+  return true;
 }
 
 async function switchNutritionPerson() {
   try {
-    await loadNutritionData();
+    if (!await loadNutritionData()) return;
     nutrition.error = false;
   } catch (err) {
     console.error('[Health] nutrition load error:', err);
@@ -85,7 +97,7 @@ async function switchNutritionPerson() {
 
 export async function reloadNutrition() {
   try {
-    await loadNutritionData();
+    if (!await loadNutritionData()) return;
     nutrition.error = false;
   } catch (err) {
     console.error('[Health] nutrition reload error:', err);

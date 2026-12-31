@@ -296,7 +296,7 @@ test('categories: name and icon are text, the key stays text, `other` stays prot
     assertRefused(await call(method, route, { json: { name: 'x'.repeat(101) } }), [{ path: 'body/name', rule: 'maxLength' }]);
   }
   // 400 before 404.
-  assertRefused(await call('PUT', '/categories/nope', { json: {} }), [{ path: 'body/name', rule: 'required' }]);
+  assertRefused(await call('PUT', '/categories/nope', { json: {} }), [{ path: 'body', rule: 'minProperties' }]);
   assertHandlerRefused(await call('DELETE', '/categories/other'));
   assertPassed(await call('POST', '/categories', { json: { name: 'Werkzeug' } }), 201);
 });

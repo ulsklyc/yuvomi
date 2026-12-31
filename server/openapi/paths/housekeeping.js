@@ -385,7 +385,8 @@ const CASE_REASONS = {
   '/api/v1/housekeeping/supply-requests': { post: SHOPPING_WRITE_REQUIRED },
   '/api/v1/housekeeping/worker': {
     post: `${WORKER_GONE}, \`housekeeping_username_invalid\` (400, the username breaks the naming rule), `
-      + '`housekeeping_username_taken` (409, another account uses the username)',
+      + '`housekeeping_username_taken` (409, another account uses the username), '
+      + '`browser_session_required` (403, the housekeeper is an administrator and an API token changes the email address; that needs a signed-in browser session)',
   },
   '/api/v1/housekeeping/work-sessions/check-in': {
     post: `${WORKER_GONE}, \`housekeeping_already_checked_in\` (409, the housekeeper has an open session)`,

@@ -44,7 +44,8 @@ const CONTACT_ADDRESS_ENTRY = {
  */
 const CONTACT_PROPERTIES = {
   id: { type: 'integer' },
-  name: { type: 'string' },
+  name: { type: 'string', description: 'The stored name; an export and a CardDAV sync carry this one.' },
+  display_name: { type: 'string', description: 'The name as the household wants contacts shown (`contact_name_order` in the preferences, #3791): `name`, or the family name first when it was built from its parts. Read-only.' },
   first_name: { type: ['string', 'null'] },
   last_name: { type: ['string', 'null'] },
   middle_name: { type: ['string', 'null'] },
@@ -75,7 +76,7 @@ const CONTACT_PROPERTIES = {
   carddav_origin: {
     type: ['string', 'null'],
     enum: ['remote', 'merged', null],
-    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced, and cleared when the contact disappears from the server and the sync keeps it as a local contact (a `remote` one is deleted instead).',
+    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced, and cleared when the contact disappears from the server and the sync keeps it as a local contact (a `remote` one without `family_user_id` is deleted instead).',
   },
   birthday_id: {
     type: ['integer', 'null'],
@@ -97,7 +98,7 @@ export const contactsSchemas = {
     type: 'object',
     description: 'A contact as the list answers it (no `phones`, `emails` or `addresses` - GET /contacts/{id} loads those).',
     properties: CONTACT_PROPERTIES,
-    required: ['id', 'name', 'category', 'birthday_year_unknown', 'has_photo', 'family_active', 'created_at', 'updated_at'],
+    required: ['id', 'name', 'display_name', 'category', 'birthday_year_unknown', 'has_photo', 'family_active', 'created_at', 'updated_at'],
   },
   Contact: {
     type: 'object',

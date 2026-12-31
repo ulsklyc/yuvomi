@@ -424,13 +424,19 @@
         </p>
         <div class="schedule-days" data-pattern-days>
           <div class="form-field schedule-day-group" data-day-group="0">
-            <span class="form-label" data-day-group-label>
-              1 · Mo 01.06.
-            </span>
+            <div class="schedule-day-group__head">
+              <span class="form-label" data-day-group-label id="schedule-day-label-0">
+                1 · Mo 01.06.
+              </span>
+              <button aria-label="Schicht an Zyklustag 1 hinzufügen" class="row-action" data-action="add-pattern-day-row" data-position="0" type="button">
+                <i aria-hidden="true" data-lucide="plus">
+                </i>
+              </button>
+            </div>
             <div class="schedule-day-rows">
               <div class="schedule-day-row" data-day-row>
                 <div class="schedule-day-row__main">
-                  <select class="form-input" data-day="0">
+                  <select aria-labelledby="schedule-day-label-0" class="form-input" data-day="0">
                     <option value>
                       Freier Tag
                     </option>
@@ -457,18 +463,21 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn--secondary" data-action="add-pattern-day-row" data-position="0" type="button">
-              Hinzufügen
-            </button>
           </div>
           <div class="form-field schedule-day-group" data-day-group="1">
-            <span class="form-label" data-day-group-label>
-              2 · Di 02.06.
-            </span>
+            <div class="schedule-day-group__head">
+              <span class="form-label" data-day-group-label id="schedule-day-label-1">
+                2 · Di 02.06.
+              </span>
+              <button aria-label="Schicht an Zyklustag 2 hinzufügen" class="row-action" data-action="add-pattern-day-row" data-position="1" type="button">
+                <i aria-hidden="true" data-lucide="plus">
+                </i>
+              </button>
+            </div>
             <div class="schedule-day-rows">
               <div class="schedule-day-row" data-day-row>
                 <div class="schedule-day-row__main">
-                  <select class="form-input" data-day="1">
+                  <select aria-labelledby="schedule-day-label-1" class="form-input" data-day="1">
                     <option value>
                       Freier Tag
                     </option>
@@ -495,18 +504,21 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn--secondary" data-action="add-pattern-day-row" data-position="1" type="button">
-              Hinzufügen
-            </button>
           </div>
           <div class="form-field schedule-day-group" data-day-group="2">
-            <span class="form-label" data-day-group-label>
-              3 · Mi 03.06.
-            </span>
+            <div class="schedule-day-group__head">
+              <span class="form-label" data-day-group-label id="schedule-day-label-2">
+                3 · Mi 03.06.
+              </span>
+              <button aria-label="Schicht an Zyklustag 3 hinzufügen" class="row-action" data-action="add-pattern-day-row" data-position="2" type="button">
+                <i aria-hidden="true" data-lucide="plus">
+                </i>
+              </button>
+            </div>
             <div class="schedule-day-rows">
               <div class="schedule-day-row" data-day-row>
                 <div class="schedule-day-row__main">
-                  <select class="form-input" data-day="2">
+                  <select aria-labelledby="schedule-day-label-2" class="form-input" data-day="2">
                     <option value>
                       Freier Tag
                     </option>
@@ -541,18 +553,21 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn--secondary" data-action="add-pattern-day-row" data-position="2" type="button">
-              Hinzufügen
-            </button>
           </div>
           <div class="form-field schedule-day-group" data-day-group="3">
-            <span class="form-label" data-day-group-label>
-              4 · Do 04.06.
-            </span>
+            <div class="schedule-day-group__head">
+              <span class="form-label" data-day-group-label id="schedule-day-label-3">
+                4 · Do 04.06.
+              </span>
+              <button aria-label="Schicht an Zyklustag 4 hinzufügen" class="row-action" data-action="add-pattern-day-row" data-position="3" type="button">
+                <i aria-hidden="true" data-lucide="plus">
+                </i>
+              </button>
+            </div>
             <div class="schedule-day-rows">
               <div class="schedule-day-row" data-day-row>
                 <div class="schedule-day-row__main">
-                  <select class="form-input" data-day="3">
+                  <select aria-labelledby="schedule-day-label-3" class="form-input" data-day="3">
                     <option :selected value>
                       Freier Tag
                     </option>
@@ -579,9 +594,6 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn--secondary" data-action="add-pattern-day-row" data-position="3" type="button">
-              Hinzufügen
-            </button>
           </div>
         </div>
       </form>

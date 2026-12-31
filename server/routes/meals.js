@@ -8,10 +8,22 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } from '../api/formats.ts';
-import { addDays, mealWeekday, datesForTemplateInRange } from '../services/meal-recurrence.js';
+import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
-import { mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource } from '../services/kitchen-handover.js';
+import { moveMealReminders } from '../services/meal-reminders.js';
+import { asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
+import { tokenAllows } from '../scopes.js';
+import {
+  handOverToShoppingList,
+  handoverTooLarge,
+  handoverTooLargeAnswer,
+  leaveOut,
+  materializeRecipeIngredients,
+  mealPlanSource,
+  namesLeftOut,
+  shoppingNameKey,
+  usualIngredientKeys,
+} from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
@@ -21,8 +33,6 @@ import { sqlInList } from '../utils/sql-in-list.ts';
 // Mahlzeit-Typen und die `scope`-Werte prueft seit #2810 allein das Schema
 // (`enum` aus server/services/meals-fields.js), bevor ein Handler laeuft.
 const router  = express.Router();
-
-const VALID_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]; // 0 = Monday, 6 = Sunday
 
 // Haushaltsweit gültige Wochenstartag-Werte, gespiegelt aus preferences.js.
 const WEEK_START_DAY = { monday: 1, sunday: 0, saturday: 6 };
@@ -92,12 +102,56 @@ function weekEnd(dateStr) {
 
 function insertMealIngredients(mealId, ingredients) {
   const insertIng = db.get().prepare(`
-    INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, ?)
+    INSERT INTO meal_ingredients (meal_id, name, quantity, category, position) VALUES (?, ?, ?, ?, ?)
   `);
 
-  for (const ing of ingredients) {
-    insertIng.run(mealId, ing.name, ing.quantity, ing.category || 'Sonstiges');
+  ingredients.forEach((/** @type {any} */ ing, /** @type {number} */ position) => {
+    insertIng.run(mealId, ing.name, ing.quantity, ing.category || 'Sonstiges', position);
+  });
+}
+
+/**
+ * Gives a meal these ingredients, in this order. One that stays keeps its row, so
+ * an undo still open on it finds it by id (#3814, #3856), and its mark: the dialog
+ * sends every ingredient again, and an unmarked one would raise the list twice
+ * (#2877). Of two with one name, the one with the same amount goes first.
+ *
+ * A renamed one takes the row at its place, unmarked, if that is free; else it gets a new one.
+ * @param {number} mealId
+ * @param {{ name: string, quantity: string | null, category: string }[]} ingredients  of sanitizedIngredients()
+ */
+function replaceMealIngredients(mealId, ingredients) {
+  /** @type {{ id: number, name: string, quantity: string | null, on_shopping_list: number }[]} */
+  const present = db.get().prepare('SELECT id, name, quantity, on_shopping_list FROM meal_ingredients WHERE meal_id = ? ORDER BY position, id').all(mealId);
+  const old = present.map((row) => ({ ...row, key: shoppingNameKey(row.name), free: true }));
+  /** @type {{ ing: typeof ingredients[number], id: number | null, marked: number }[]} */
+  const rows = ingredients.map((ing) => ({ ing, id: null, marked: 0 }));
+  const take = (/** @type {typeof rows[number]} */ row, /** @type {typeof old[number] | undefined} */ from) => {
+    if (!from) return;
+    from.free = false;
+    row.id = from.id;
+  };
+
+  for (const sameAmount of [true, false]) {
+    for (const row of rows) {
+      if (row.id !== null) continue;
+      const same = old.find((o) => o.free && o.key === shoppingNameKey(row.ing.name) && (!sameAmount || o.quantity === row.ing.quantity));
+      take(row, same);
+      if (same) row.marked = same.on_shopping_list;
+    }
   }
+  rows.forEach((/** @type {typeof rows[number]} */ row, /** @type {number} */ i) => {
+    if (row.id === null && old[i]?.free) take(row, old[i]);
+  });
+
+  const remove = db.get().prepare('DELETE FROM meal_ingredients WHERE id = ?');
+  for (const row of old) if (row.free) remove.run(row.id);
+  const update = db.get().prepare('UPDATE meal_ingredients SET name = ?, quantity = ?, category = ?, on_shopping_list = ?, position = ? WHERE id = ?');
+  const insert = db.get().prepare('INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list, position) VALUES (?, ?, ?, ?, ?, ?)');
+  rows.forEach(({ ing, id, marked }, position) => {
+    if (id !== null) update.run(ing.name, ing.quantity, ing.category, marked, position, id);
+    else insert.run(mealId, ing.name, ing.quantity, ing.category, marked, position);
+  });
 }
 
 function sanitizedIngredients(ingredients) {
@@ -114,7 +168,8 @@ function loadMealWithIngredients(id) {
   const meal = db.get().prepare(`
     SELECT m.*, u.display_name AS creator_name, u.avatar_color AS creator_color,
            mrt.end_date AS recurrence_end_date,
-           mrt.cook_user_id AS recurrence_cook_user_id,${MEAL_COOK_COLUMNS_SQL}
+           mrt.cook_user_id AS recurrence_cook_user_id,
+           mrt.start_time AS recurrence_start_time, mrt.duration_minutes AS recurrence_duration_minutes,${MEAL_COOK_COLUMNS_SQL}
     FROM meals m
     LEFT JOIN users u ON u.id = m.created_by
     ${MEAL_COOK_JOIN_SQL}
@@ -122,70 +177,32 @@ function loadMealWithIngredients(id) {
     WHERE m.id = ?
   `).get(id);
   if (!meal) return null;
-  const ingredients = db.get().prepare('SELECT * FROM meal_ingredients WHERE meal_id = ? ORDER BY id ASC').all(id);
+  const ingredients = db.get().prepare('SELECT * FROM meal_ingredients WHERE meal_id = ? ORDER BY position, id').all(id);
   return { ...meal, ingredients }; 
 }
 
 function deleteMealOccurrence(meal, actorId) {
   if (!meal) return;
   if (meal.recurrence_template_id) {
-    db.get().prepare(`
+    const skipDay = db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, actorId);
+    `);
+    skipDay.run(meal.recurrence_template_id, meal.date, actorId);
+    // The day the series had for it as well, or a moved meal comes back there (#4101).
+    if (meal.recurrence_date) skipDay.run(meal.recurrence_template_id, meal.recurrence_date, actorId);
   }
   db.get().prepare('DELETE FROM meals WHERE id = ?').run(meal.id);
 }
 
-function createMealRecord({ date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id = null, ingredients = [] }, actorId) {
+function createMealRecord({ date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id = null, start_time = null, duration_minutes = null, ingredients = [] }, actorId) {
   const cleanIngredients = sanitizedIngredients(ingredients);
   const result = db.get().prepare(`
-    INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, actorId);
+    INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(date, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, actorId);
   insertMealIngredients(result.lastInsertRowid, cleanIngredients);
   return loadMealWithIngredients(result.lastInsertRowid);
-}
-
-/**
- * Die Vorkommen von Wochenserien im Zeitraum from..to (einschliesslich), die
- * noch keine Zeile haben und angelegt werden muessten: `[{ template, date }]`,
- * nach Vorlage und Datum sortiert. EINE Regel fuer den Materialisierer und fuer
- * die Belegt-Pruefung von apply-plan - eine Kopie liefe beim naechsten
- * Randfall (Serienende, Ausnahme) still auseinander. Ein Vorkommen faellt weg,
- * wenn eine Ausnahme es streicht (geloescht oder weggeschoben) oder die Serie
- * an dem Tag schon eine Zeile hat; die zaehlt dann selbst, mit ihrem heutigen
- * meal_type. Liest nur.
- */
-function pendingOccurrences(from, to) {
-  const templates = db.get().prepare(`
-    SELECT *
-    FROM meal_recurrence_templates
-    WHERE start_date <= ?
-      AND (end_date IS NULL OR end_date >= ?)
-    ORDER BY id ASC
-  `).all(to, from);
-  if (!templates.length) return [];
-
-  const hasException = db.get().prepare(`
-    SELECT 1
-    FROM meal_recurrence_exceptions
-    WHERE template_id = ? AND date = ?
-  `);
-  const hasMeal = db.get().prepare(`
-    SELECT 1
-    FROM meals
-    WHERE recurrence_template_id = ? AND date = ?
-  `);
-  const pending = [];
-  for (const template of templates) {
-    if (!VALID_WEEKDAYS.includes(template.weekday)) continue;
-    for (const date of datesForTemplateInRange(template, from, to)) {
-      if (hasException.get(template.id, date) || hasMeal.get(template.id, date)) continue;
-      pending.push({ template, date });
-    }
-  }
-  return pending;
 }
 
 /**
@@ -204,13 +221,23 @@ function slotOccupancyChecker() {
   const pendingByDate = new Map();
   return (date, mealType) => {
     if (hasMeal.get(date, mealType)) return true;
-    if (!pendingByDate.has(date)) pendingByDate.set(date, pendingOccurrences(date, date));
+    if (!pendingByDate.has(date)) pendingByDate.set(date, pendingOccurrences(db.get(), date, date));
     return pendingByDate.get(date).some((occurrence) => occurrence.template.meal_type === mealType);
   };
 }
 
+/**
+ * Has this series a meal on `day`, stored or still to be created (#4102)? A
+ * pending one counts: the moved meal would take its place, and the meal of that
+ * week would never appear.
+ */
+function seriesFillsDay(templateId, day) {
+  return Boolean(db.get().prepare('SELECT 1 FROM meals WHERE recurrence_template_id = ? AND date = ?').get(templateId, day))
+    || pendingOccurrences(db.get(), day, day).some(({ template }) => template.id === templateId);
+}
+
 function materializeRecurringMeals(from, to) {
-  const pending = pendingOccurrences(from, to);
+  const pending = pendingOccurrences(db.get(), from, to);
   if (!pending.length) return;
 
   withTx(db.get(), () => {
@@ -229,8 +256,8 @@ function materializeRecurringMeals(from, to) {
     // `cookForNewOccurrence()` fragt dasselbe Praedikat wie die Schreibrouten;
     // die Vorlage selbst und die schon bestehenden Mahlzeiten bleiben unberuehrt.
     const insertMeal = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const ingredientsByTemplate = new Map();
@@ -248,7 +275,10 @@ function materializeRecurringMeals(from, to) {
         template.recipe_url,
         template.recipe_id,
         template.id,
+        date,
         cookByTemplate.get(template.id),
+        template.start_time,
+        template.duration_minutes,
         template.created_by
       );
       insertMealIngredients(result.lastInsertRowid, ingredientsByTemplate.get(template.id));
@@ -319,7 +349,8 @@ router.get('/', validateRequest(), (req, res) => {
   const meals = db.get().prepare(`
     SELECT m.*, u.display_name AS creator_name, u.avatar_color AS creator_color,
            mrt.end_date AS recurrence_end_date,
-         mrt.cook_user_id AS recurrence_cook_user_id,${MEAL_COOK_COLUMNS_SQL},
+         mrt.cook_user_id AS recurrence_cook_user_id,
+           mrt.start_time AS recurrence_start_time, mrt.duration_minutes AS recurrence_duration_minutes,${MEAL_COOK_COLUMNS_SQL},
            -- Hat das verknuepfte Rezept ein Bild (#1059)? Der Planer stellt
            -- damit den Platzhalter ODER das Vorschaubild, ohne je Karte
            -- nachzufragen - und ohne einen Request, der fuer ein bildloses
@@ -355,7 +386,7 @@ router.get('/', validateRequest(), (req, res) => {
     const ingredients  = db.get().prepare(`
       SELECT * FROM meal_ingredients
       WHERE meal_id IN (${mealList.sql})
-      ORDER BY id ASC
+      ORDER BY position, id
     `).all(mealList.param);
 
     for (const ing of ingredients) {
@@ -384,10 +415,30 @@ router.get('/', validateRequest(), (req, res) => {
     for (const m of fromRecipe) recipeCountMap[m.id] = byRecipe[m.recipe_id] ?? 0;
   }
 
+  const reminderSet = new Set();
+  const userId = req.authUserId || req.session?.userId;
+  const showReminders = mealIds.length > 0
+    && Boolean(userId)
+    && !asksHouseholdAudience(req.query)
+    && !deniedModules(req.sessionModuleAccess).has('calendar')
+    && tokenAllows(req.authScopes, 'calendar', 'read');
+  if (showReminders) {
+    const mealList = sqlInList(mealIds);
+    const reminderRows = db.get().prepare(`
+      SELECT DISTINCT entity_id FROM reminders
+      WHERE entity_type = 'meal'
+        AND created_by = ?
+        AND dismissed = 0
+        AND entity_id IN (${mealList.sql})
+    `).all(userId, mealList.param);
+    for (const row of reminderRows) reminderSet.add(row.entity_id);
+  }
+
   const result = meals.map((m) => ({
     ...m,
     ingredients: ingredientMap[m.id] || [],
     recipe_ingredient_count: recipeCountMap[m.id] ?? 0,
+    has_reminder: reminderSet.has(m.id),
   }));
 
   res.json({ data: result, weekStart: from, weekEnd: to });
@@ -414,6 +465,9 @@ router.post('/', validateRequest(), (req, res) => {
   const recipeId    = recipeIdOf(req.body.recipe_id);
   const vCook       = cookField(req.body.cook_user_id);
   const repeatWeekly = req.body.repeat_weekly === true;
+  // Own time and duration (#2676): the form is the schema's; `""` is none.
+  const startTime   = req.body.start_time || null;
+  const duration    = req.body.duration_minutes ?? null;
   // Leeres/fehlendes repeat_until heißt „ohne Ende" - die Serie bleibt dann
   // unbegrenzt, wie vor #619, aber jetzt als bewusste Wahl statt als einziger Zustand.
   const vRepeatUntil = repeatWeekly
@@ -446,8 +500,8 @@ router.post('/', validateRequest(), (req, res) => {
     if (repeatWeekly) {
       const template = db.get().prepare(`
         INSERT INTO meal_recurrence_templates
-          (start_date, end_date, weekday, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (start_date, end_date, weekday, meal_type, title, notes, recipe_url, recipe_id, cook_user_id, start_time, duration_minutes, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         vDate.value,
         vRepeatUntil.value,
@@ -458,6 +512,8 @@ router.post('/', validateRequest(), (req, res) => {
         vRecipeUrl.value,
         recipeId,
         vCook.value,
+        startTime,
+        duration,
         req.authUserId || req.session.userId
       );
       recurrenceTemplateId = template.lastInsertRowid;
@@ -472,9 +528,9 @@ router.post('/', validateRequest(), (req, res) => {
     }
 
     const result = db.get().prepare(`
-      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, vCook.value, req.authUserId || req.session.userId);
+      INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, recurrence_date, cook_user_id, start_time, duration_minutes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(vDate.value, req.body.meal_type, vTitle.value, vNotes.value, vRecipeUrl.value, recipeId, recurrenceTemplateId, recurrenceTemplateId ? vDate.value : null, vCook.value, startTime, duration, req.authUserId || req.session.userId);
 
     const mealId = result.lastInsertRowid;
 
@@ -535,6 +591,8 @@ router.post('/apply-plan', validateRequest(), (req, res) => {
       recipe_url: vRecipeUrl.value,
       recipe_id: recipeId,
       cook_user_id: vCook.value,
+      start_time: assignment.start_time || null,
+      duration_minutes: assignment.duration_minutes ?? null,
       ingredients: assignment.ingredients || [],
     });
   }
@@ -633,6 +691,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     const nRecipeUrl = req.body.recipe_url !== undefined ? (req.body.recipe_url || null)       : tpl.recipe_url;
     const nRecipeId  = req.body.recipe_id  !== undefined ? (req.body.recipe_id  || null)       : tpl.recipe_id;
 
+    // Own time and duration (#2676), like the cook below: sent, they reach the
+    // series and every meal; left out, each meal keeps its own.
+    const timeSets = [
+      ['start_time', req.body.start_time === undefined ? undefined : (req.body.start_time || null)],
+      ['duration_minutes', req.body.duration_minutes],
+    ].filter(([, value]) => value !== undefined);
+
     // DER KOCH DER SERIE (#1679). Mitgeschickt, gilt er fuer die Vorlage und
     // fuer jede Mahlzeit der Serie; fehlt das Feld, bleibt er UEBERALL, wie
     // er ist - auch an den Mahlzeiten, die einzeln einen anderen bekommen
@@ -676,18 +741,21 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Ein neu gesetztes (oder vorgezogenes) Ende muss die bereits
       // materialisierten Instanzen dahinter mitnehmen - sonst bliebe die Serie
       // sichtbar über ihr eigenes Ende hinaus bestehen.
-      if (nEndDate) {
-        db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date > ?')
-          .run(templateId, nEndDate);
-      }
+      // Only an earlier end: a meal moved behind the end stays when the end
+      // stays or moves to a later day (#4101).
+      if (nEndDate && (!tpl.end_date || nEndDate < tpl.end_date)) cutSeriesAfter(db.get(), templateId, nEndDate);
 
       db.get().prepare(`
         UPDATE meals
         SET meal_type = ?, title = ?, notes = ?, recipe_url = ?, recipe_id = ?
         WHERE recurrence_template_id = ?
       `).run(nMealType, nTitle, nNotes, nRecipeUrl, nRecipeId, templateId);
+
+      for (const [column, value] of timeSets) {
+        // `column` is one of the two literals above, never request text.
+        db.get().prepare(`UPDATE meal_recurrence_templates SET ${column} = ? WHERE id = ?`).run(value, templateId);
+        db.get().prepare(`UPDATE meals SET ${column} = ? WHERE recurrence_template_id = ?`).run(value, templateId);
+      }
 
       if (vCook.given) {
         db.get().prepare('UPDATE meal_recurrence_templates SET cook_user_id = ? WHERE id = ?')
@@ -711,11 +779,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         }
 
         const instances = db.get().prepare('SELECT id FROM meals WHERE recurrence_template_id = ?').all(templateId);
-        const deleteIng  = db.get().prepare('DELETE FROM meal_ingredients WHERE meal_id = ?');
-        for (const inst of instances) {
-          deleteIng.run(inst.id);
-          insertMealIngredients(inst.id, cleanIngredients);
-        }
+        for (const inst of instances) replaceMealIngredients(inst.id, cleanIngredients);
       }
     });
 
@@ -730,32 +794,44 @@ router.put('/:id', validateRequest(), (req, res) => {
   }
 
   if (meal.recurrence_template_id && req.body.date !== undefined && req.body.date !== meal.date) {
+    // One meal per series and day (migration 64). Before the exception is written:
+    // a refused move must not skip the day the meal stays on.
+    if (seriesFillsDay(meal.recurrence_template_id, req.body.date)) {
+      return res.status(409).json({ error: 'The series already has a meal on this day.', code: 409, reason: 'meals_series_day_taken' });
+    }
     db.get().prepare(`
       INSERT OR IGNORE INTO meal_recurrence_exceptions (template_id, date, created_by)
       VALUES (?, ?, ?)
-    `).run(meal.recurrence_template_id, meal.date, req.authUserId || req.session.userId);
+    `).run(meal.recurrence_template_id, meal.recurrence_date ?? meal.date, req.authUserId || req.session.userId);
   }
 
-  db.get().prepare(`
-    UPDATE meals
-    SET date       = COALESCE(?, date),
-        meal_type  = COALESCE(?, meal_type),
-        title      = COALESCE(?, title),
-        notes      = ?,
-        recipe_url = ?,
-        recipe_id  = ?,
-        cook_user_id = ?
-    WHERE id = ?
-  `).run(
-    req.body.date      ?? null,
-    req.body.meal_type ?? null,
-    req.body.title?.trim() ?? null,
-    req.body.notes       !== undefined ? (req.body.notes || null)       : meal.notes,
-    req.body.recipe_url  !== undefined ? (req.body.recipe_url || null)  : meal.recipe_url,
-    req.body.recipe_id   !== undefined ? (req.body.recipe_id || null)   : meal.recipe_id,
-    vCook.given ? vCook.value : meal.cook_user_id,
-    id
-  );
+  withTx(db.get(), () => {
+    db.get().prepare(`
+      UPDATE meals
+      SET date       = COALESCE(?, date),
+          meal_type  = COALESCE(?, meal_type),
+          title      = COALESCE(?, title),
+          notes      = ?,
+          recipe_url = ?,
+          recipe_id  = ?,
+          cook_user_id = ?,
+          start_time = ?,
+          duration_minutes = ?
+      WHERE id = ?
+    `).run(
+      req.body.date      ?? null,
+      req.body.meal_type ?? null,
+      req.body.title?.trim() ?? null,
+      req.body.notes       !== undefined ? (req.body.notes || null)       : meal.notes,
+      req.body.recipe_url  !== undefined ? (req.body.recipe_url || null)  : meal.recipe_url,
+      req.body.recipe_id   !== undefined ? (req.body.recipe_id || null)   : meal.recipe_id,
+      vCook.given ? vCook.value : meal.cook_user_id,
+      req.body.start_time       !== undefined ? (req.body.start_time || null) : meal.start_time,
+      req.body.duration_minutes !== undefined ? req.body.duration_minutes     : meal.duration_minutes,
+      id
+    );
+    if (req.body.date) moveMealReminders(db.get(), id, meal.date, req.body.date);
+  });
 
   res.json({ data: loadMealWithIngredients(id) });
 });
@@ -790,23 +866,21 @@ router.delete('/:id', validateRequest(), (req, res) => {
   // schon wieder ein neues erzeugte (#619).
   if (req.query.scope === 'future' && meal.recurrence_template_id) {
     const templateId = meal.recurrence_template_id;
-    const tpl = db.get().prepare('SELECT start_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
+    const tpl = db.get().prepare('SELECT start_date, end_date FROM meal_recurrence_templates WHERE id = ?').get(templateId);
     const newEnd = addDays(meal.date, -1);
 
     withTx(db.get(), () => {
-      db.get().prepare('DELETE FROM meals WHERE recurrence_template_id = ? AND date >= ?')
-        .run(templateId, meal.date);
+      cutSeriesAfter(db.get(), templateId, newEnd);
 
       // Endet die Serie vor ihrem eigenen Beginn, bleibt kein Termin übrig -
       // dann ist die Vorlage selbst überflüssig (CASCADE räumt Zutaten und
       // Ausnahmen ab).
       if (!tpl || newEnd < tpl.start_date) {
         db.get().prepare('DELETE FROM meal_recurrence_templates WHERE id = ?').run(templateId);
-      } else {
+      } else if (!tpl.end_date || newEnd < tpl.end_date) {
+        // A meal moved behind the end never makes the series longer (#4101).
         db.get().prepare('UPDATE meal_recurrence_templates SET end_date = ? WHERE id = ?')
           .run(newEnd, templateId);
-        db.get().prepare('DELETE FROM meal_recurrence_exceptions WHERE template_id = ? AND date >= ?')
-          .run(templateId, meal.date);
       }
     });
     return res.status(204).end();
@@ -839,8 +913,9 @@ router.post('/:id/ingredients', validateRequest(), (req, res) => {
     return res.status(400).json({ error: 'name is required.', code: 400 });
 
   const result = db.get().prepare(`
-    INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, ?)
-  `).run(mealId, name.trim(), quantity?.trim() || null, String(category || '').trim() || 'Sonstiges');
+    INSERT INTO meal_ingredients (meal_id, name, quantity, category, position)
+    VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM meal_ingredients WHERE meal_id = ?))
+  `).run(mealId, name.trim(), quantity?.trim() || null, String(category || '').trim() || 'Sonstiges', mealId);
 
   const ing = db.get().prepare(
     'SELECT * FROM meal_ingredients WHERE id = ?'
@@ -930,10 +1005,27 @@ function requireShoppingWrite(req, res, next) {
 }
 
 /**
+ * Prepare open ingredients of a meal or range, leaving out names marked as
+ * usually at home (#3792) without marking them transferred or materializing
+ * recipe meals whose ingredients are all usual.
+ * @param {any} range
+ */
+function prepareMealHandover(range) {
+  const usual = usualIngredientKeys(db.get());
+  const whole = mealPlanSource(db.get(), range, { materialize: false });
+  const dryRun = leaveOut(whole, [], { usual });
+  const usualSkipped = namesLeftOut(whole.ingredients, dryRun.ingredients);
+  if (!dryRun.ingredients.length) return { rows: [], usualSkipped };
+  materializeRecipeIngredients(db.get(), [...new Set(dryRun.ingredients.map((i) => i.meal_id))]);
+  const { rows } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), [], { usual });
+  return { rows, usualSkipped };
+}
+
+/**
  * POST /api/v1/meals/:id/to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
  * Body: { listId: number, category?: string }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
  * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
@@ -962,16 +1054,20 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
   // echte meal_ingredients (materializeRecipeIngredients, dort begruendet) -
   // seit R23 derselbe Weg wie im Wochen- und im Listenimport. Passt das
   // Rueckgaengig nicht in eine Anfrage, 400 vor dem Schreiben (#2810, Folge 5b).
-  if (handoverTooLarge(mealPlanSource(db.get(), /** @type {any} */ ({ mealId }), { materialize: false }).ingredients.length)) {
+  const usualBefore = usualIngredientKeys(db.get());
+  const counted = leaveOut(mealPlanSource(db.get(), /** @type {any} */ ({ mealId }), { materialize: false }), [], { usual: usualBefore });
+  if (handoverTooLarge(counted.ingredients.length)) {
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows } = mealPlanSource(db.get(), { mealId });
-    if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    const { rows, usualSkipped } = prepareMealHandover({ mealId });
+    if (!rows.length) {
+      return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
+    }
+    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });
@@ -980,7 +1076,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
  * POST /api/v1/meals/week-to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer ganzen Woche auf eine Einkaufsliste übernehmen.
  * Body: { listId, week: YYYY-MM-DD, category? }
- * Response: { data: { transferred: number, skipped: number, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) mit den Rezept-Mahlzeiten der Woche (ihre Zutaten werden wie
  * beim Einzel-Transfer materialisiert) und unter der Dublettenregel der Kueche.
@@ -1005,16 +1101,20 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
   const to   = weekEnd(week);
 
   // Wie beim Einzel-Transfer: das Rueckgaengig muss in eine Anfrage passen (#2810, Folge 5b).
-  if (handoverTooLarge(mealPlanSource(db.get(), { from, to }, { materialize: false }).ingredients.length)) {
+  const usualBefore = usualIngredientKeys(db.get());
+  const counted = leaveOut(mealPlanSource(db.get(), { from, to }, { materialize: false }), [], { usual: usualBefore });
+  if (handoverTooLarge(counted.ingredients.length)) {
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows } = mealPlanSource(db.get(), { from, to });
-    if (!rows.length) return null;
-    return handOverToShoppingList(db.get(), listId, rows);
+    const { rows, usualSkipped } = prepareMealHandover({ from, to });
+    if (!rows.length) {
+      return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
+    }
+    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
-  if (!result) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [], ingredient_ids: [] } });
+  if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
   res.json({ data: { transferred: result.added_ids.length, ...result } });
 });

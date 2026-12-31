@@ -300,8 +300,8 @@ const patternAnswers = (/** @type {Record<string, unknown>[]} */ patterns) => ({
 });
 /** Die Gruppen des Anlege-Dialogs: data-field -> 'an' | 'aus' (aus = hidden UND disabled). @param {any} form */
 const groups = (form) => Object.fromEntries([...form.querySelectorAll('fieldset[data-field]')].map((fs) => [fs.dataset.field, fs.disabled && fs.hidden ? 'aus' : (!fs.disabled && !fs.hidden ? 'an' : 'halb')]));
-/** Was der Verwerfen-Vergleich des Modals sieht: dessen eigenes serializeForm (components/modal.js, `__test`), keine Kopie. @param {any} form */
-const dirtySnapshot = async (form) => (await import('../public/components/modal.js')).__test.serializeForm(form);
+/** Was der Verwerfen-Vergleich des Modals sieht: dessen eigenes serializeForm (components/modal/dirty.ts), keine Kopie. @param {any} form */
+const dirtySnapshot = async (form) => (await import('./modal-internals.js')).modalInternals.serializeForm(form);
 
 // Muster, Ausnahmen und Zusatzschichten sind EIN Reiter mit EINEM Anlege-Dialog
 // in drei Arten. Jede nicht gewaehlte Gruppe ist verborgen UND gesperrt (nur
@@ -510,6 +510,24 @@ test('eine Schichtart ist eine Zeile; ihr Dialog speichert Art und Felder mit ei
     const start = page.asked.length;
     await submit((await page.dialog()).querySelector('form'));
     assert.ok(!page.asked.slice(start).includes('/schedule/shift-types'), 'nichts gespeichert: kein Nachladen');
+  });
+});
+
+test('#1773: each cycle day has one small plus that names its day, and the new row takes the focus', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    const plus = [...form.querySelectorAll('[data-action="add-pattern-day-row"]')];
+    assert.deepEqual(plus.map((el) => el.getAttribute('aria-label')), Array.from({ length: 7 }, (_, i) => `schedule.addCycleDayShift{"day":${i + 1}}`));
+    assert.ok(plus.every((el) => el.classList.contains('row-action') && !el.classList.contains('btn')), 'the row action of the app, no full button per day');
+    const group = form.querySelector('[data-day-group="2"]');
+    assert.equal(plus[2].parentElement, group.querySelector('[data-day-group-label]').parentElement, 'next to the name of its day');
+    assert.equal(group.querySelector('select[data-day]').getAttribute('aria-labelledby'), group.querySelector('[data-day-group-label]').id, 'the field that takes the focus is named after its day');
+    const before = group.querySelectorAll('[data-day-row]').length;
+    plus[2].click();
+    const rows = group.querySelectorAll('[data-day-row]');
+    assert.equal(rows.length, before + 1);
+    assert.equal(page.doc.activeElement, rows[rows.length - 1].querySelector('select[data-day]'));
   });
 });
 

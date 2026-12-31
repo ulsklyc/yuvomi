@@ -13,10 +13,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDocuments, documentRow, settle } from './documents-harness.js';
+import { withDocuments, documentRow, looseRejections, settle } from './documents-harness.js';
 import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } from './css-cascade.js';
 
 const css = sheet('documents.css');
+const shellCss = sheet('layout.css');
 /** `:empty` rechnet die Kaskade nicht selbst; hier wie im Browser. @type {(el: FakeEl, name: string) => boolean} */
 const emptyState = (el, name) => name === 'empty' && el.children.length === 0 && !String(el.textContent ?? '').trim();
 
@@ -319,6 +320,14 @@ test('die Liste traegt Datum und Groesse als Spalte, schmal in der Metazeile - n
   });
 });
 
+/** Das `toggle` der Popover-API; die Attrappe setzt nur den Zustand. @param {FakeEl} panel @param {'open' | 'closed'} newState */
+function toggled(panel, newState) {
+  const g = /** @type {any} */ (globalThis);
+  const before = g.HTMLElement;
+  g.HTMLElement = panel.constructor;
+  try { panel.dispatchEvent({ type: 'toggle', newState }); } finally { g.HTMLElement = before; }
+}
+
 test('das Zeilen-Menue ist ein natives Popover, angekuendigt wie das Ordner-Menue, und "Bearbeiten" heisst so', async () => {
   await withDocuments({ documents: DOCS, folders: FOLDERS }, async (page) => {
     const kebab = /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]'));
@@ -329,22 +338,71 @@ test('das Zeilen-Menue ist ein natives Popover, angekuendigt wie das Ordner-Menu
     }
     kebab.click();
     await settle();
-    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
     assert.ok(menu, 'das Menue haengt im Body (Top-Layer), nicht in der Zeile');
     assert.equal(menu.getAttribute('popover'), 'auto', 'Light-Dismiss und Escape bringt die Plattform');
     assert.equal(menu.getAttribute('role'), 'menu');
     assert.equal(menu.hasAttribute('data-popover-open'), true, 'showPopover() oeffnet es');
+    toggled(menu, 'open');
     assert.equal(kebab.getAttribute('aria-expanded'), 'true');
     const isOpen = (/** @type {FakeEl} */ el, /** @type {string} */ name) => name === 'popover-open' && el.hasAttribute('data-popover-open');
-    assert.equal(css.value(menu, 'display', { env: DESKTOP, state: isOpen }), 'flex', 'offen steht es als Spalte');
-    const edit = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="edit"]'));
+    assert.equal(menu.className, 'popover-menu', 'das geteilte Menue (#1506), keine eigene Bauart der Dokumente');
+    assert.equal(shellCss.value(menu, 'display', { env: DESKTOP, state: isOpen }), 'flex', 'offen steht es als Spalte');
+    const edit = /** @type {FakeEl} */ (menu.querySelector('[data-action="edit"]'));
     assert.equal(edit.textContent?.trim(), 'common.edit', 'Bearbeiten heisst wie ueberall, nicht "Einstellungen"');
-    assert.equal(page.doc.activeElement === menu.querySelector('[data-menu-action]'), true, 'der Fokus steht auf dem ersten Eintrag');
+    assert.equal(page.doc.activeElement === menu.querySelector('[data-action]'), true, 'der Fokus steht auf dem ersten Eintrag');
     const before = page.opened.length;
     edit.click();
     await settle();
     assert.equal(menu.hasAttribute('data-popover-open'), false, 'die Wahl schliesst das Menue');
     assert.equal(page.opened.length, before + 1, 'und oeffnet den Bearbeiten-Dialog');
+    toggled(menu, 'closed');
+    await settle();
+    assert.equal(kebab.getAttribute('aria-expanded'), 'false');
+    assert.equal(page.doc.body.querySelector('#documents-context-menu'), null, 'das Panel geht mit dem Schliessen');
+  });
+});
+
+test('#1506: one row menu at a time - another button moves it, the same button, a resize and leaving the page close it', async () => {
+  await withDocuments({ documents: DOCS, folders: FOLDERS }, async (page) => {
+    const kebab = /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]'));
+    const folderKebab = /** @type {FakeEl} */ (page.container.querySelector('[data-folder-menu="10"]'));
+    const current = () => /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
+    const isOpen = (/** @type {FakeEl | null} */ el) => Boolean(el?.hasAttribute('data-popover-open'));
+    const open = async (/** @type {FakeEl} */ btn) => {
+      btn.click();
+      const focusedFirst = page.doc.activeElement === btn;
+      const menu = current();
+      toggled(menu, 'open');
+      await settle();
+      return { menu, focusedFirst };
+    };
+    const first = await open(kebab);
+    assert.equal(first.focusedFirst, true, 'the button holds the focus when the menu opens: that is where the browser returns it');
+    const second = await open(folderKebab);
+    assert.equal(second.menu === first.menu, false, 'reach: a menu of its own');
+    let faded = () => {};
+    first.menu.getAnimations = /** @type {any} */ (() => [{ finished: new Promise((resolve) => { faded = () => resolve(undefined); }) }]);
+    toggled(first.menu, 'closed');
+    await settle();
+    assert.equal(first.menu.isConnected, true, 'the closed menu stays until it has faded out');
+    faded();
+    await settle();
+    assert.deepEqual([isOpen(first.menu), first.menu.isConnected, isOpen(second.menu)], [false, false, true], 'the late toggle of the first leaves the second alone');
+    assert.equal(folderKebab.getAttribute('aria-expanded'), 'true');
+    folderKebab.click();
+    toggled(second.menu, 'closed');
+    await settle();
+    assert.equal(Boolean(current()), false, 'a second tap on the same button closes');
+    const third = await open(kebab);
+    window.dispatchEvent(/** @type {any} */ ({ type: 'resize' }));
+    assert.equal(isOpen(third.menu), false, 'a turned phone closes it');
+    toggled(third.menu, 'closed');
+    await settle();
+    const { docState } = await import('../public/pages/documents/state.ts');
+    const fourth = await open(kebab);
+    docState._pageController?.abort();
+    assert.equal(isOpen(fourth.menu), false, 'leaving the page takes the menu along');
   });
 });
 
@@ -462,17 +520,15 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     const at = { env: { ...DESKTOP, containers: { 'document-card': 362 } } };
     assert.deepEqual(['aspect-ratio', 'padding-top', 'background-color', 'border-radius'].map((prop) => css.value(media, prop, at)),
       ['4 / 3', token('--space-3'), token('--color-fill-well'), token('--radius-sm')], 'feste Form: ein spaet ankommendes Bild schiebt nichts');
-    // Der Paperless-Pfad: das Vorschaubild kommt vom Server und oeffnet die Vorschau.
-    const img = /** @type {FakeEl} */ (media.querySelector('img.document-thumb__img'));
-    assert.deepEqual([img.getAttribute('src'), img.dataset.thumb, img.hasAttribute('hidden')], ['/api/v1/documents/7/thumbnail', 'clickable', true]);
-    assert.deepEqual(['object-fit', 'width', 'max-width', 'max-height', 'box-shadow', 'opacity'].map((prop) => css.value(img, prop, at)),
+    const loaded = /** @type {FakeEl} */ (parseHtml('<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img"></div></div>').querySelector('img'));
+    assert.deepEqual(['object-fit', 'width', 'max-width', 'max-height', 'box-shadow', 'opacity'].map((prop) => css.value(loaded, prop, at)),
       ['contain', 'auto', '100%', '100%', token('--shadow-sm'), token('--media-sheet-opacity')], 'das ganze Blatt mit Schatten am Blattrand');
-    assert.equal(css.value(img, 'filter', at), null, 'kein filter: .app-content * setzt ihn per !important zurueck');
+    assert.equal(css.value(loaded, 'filter', at), null, 'kein filter: .app-content * setzt ihn per !important zurueck');
     // Einblenden nur frisch angekommen und ohne abbestellte Bewegung. Die
     // Kaskade merkt sich ihr Ergebnis je Element: das alte Bild ist ein
     // eigener Knoten mit demselben Markup ohne die Markierung.
     const motion = (/** @type {string} */ pref) => ({ env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': pref } } });
-    const sheetOf = (/** @type {boolean} */ fresh) => /** @type {FakeEl} */ (parseHtml(`<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img" data-thumb="clickable"${fresh ? ' data-thumb-fresh' : ''}></div></div>`).querySelector('img'));
+    const sheetOf = (/** @type {boolean} */ fresh) => /** @type {FakeEl} */ (parseHtml(`<div class="document-card"><div class="document-card__media document-thumb"><img class="document-thumb__img"${fresh ? ' data-thumb-fresh' : ''}></div></div>`).querySelector('img'));
     assert.equal(css.value(sheetOf(false), 'animation', motion('no-preference')), null, 'ein Bild aus dem Seitenspeicher blendet nicht ein');
     assert.match(String(css.value(sheetOf(true), 'animation', motion('no-preference'))), /^document-thumb-in /);
     assert.equal(css.value(sheetOf(true), 'animation', motion('reduce')), null, 'nicht bei reduzierter Bewegung');
@@ -484,7 +540,7 @@ test('die Karte: Blatt ganz in fester Mulde, Titel zweizeilig, Meta einzeilig, B
     assert.equal(card.querySelector('.document-card__description')?.textContent, 'Maerz');
     const plain = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"]'));
     assert.equal(plain.querySelector('.document-card__description'), null, 'ohne Beschreibung kein Absatz - der Dateiname wiederholte nur den Titel');
-    assert.equal(plain.querySelector('img[data-thumb]') === null, true, 'kein Serverbild ohne Paperless');
+    assert.equal(plain.querySelector('img') === null, true, 'das Bild bringt erst wireLocalThumbs()');
   });
 });
 
@@ -582,21 +638,20 @@ test('vor "Loeschen" steht in beiden Kontextmenues ein Trenner, und die Pfeiltas
     for (const selector of ['.document-row [data-action="menu"]', '[data-folder-menu="10"]']) {
       /** @type {FakeEl} */ (page.container.querySelector(selector)).click();
       await settle();
-      const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+      const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
       const kids = [...menu.children];
-      const del = kids.findIndex((el) => el.getAttribute('data-menu-action') === 'delete');
+      const del = kids.findIndex((el) => el.getAttribute('data-action') === 'delete');
       assert.equal(del, kids.length - 1, `${selector}: Loeschen steht zuletzt`);
       assert.equal(kids[del - 1].getAttribute('role'), 'separator', `${selector}: davor der Trenner`);
-      assert.equal(kids[del].classList.contains('documents-context-menu__item--danger'), true);
-      const items = [...menu.querySelectorAll('[data-menu-action]')];
+      assert.equal(kids[del].classList.contains('popover-menu__item--danger'), true);
+      const items = [...menu.querySelectorAll('[data-action]')];
       items.at(-1)?.focus();
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowDown', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowDown', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items[0], true, `${selector}: vom letzten Eintrag zum ersten, nie auf den Trenner`);
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items.at(-1), true);
-      menu.dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
+      /** @type {FakeEl} */ (page.doc.activeElement).dispatchEvent({ type: 'keydown', key: 'ArrowUp', bubbles: true, preventDefault() {} });
       assert.equal(page.doc.activeElement === items.at(-2), true, `${selector}: ueber den Trenner hinweg`);
-      menu.remove();
     }
   });
 });
@@ -656,9 +711,9 @@ test('Zeile: kein Auge in jeder Breite, die Zeile oeffnet den Betrachter, und da
     eye.getClientRects = () => [];
     /** @type {FakeEl} */ (row.querySelector('[data-action="menu"]')).click();
     await settle();
-    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
-    const first = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action]'));
-    assert.equal(first.getAttribute('data-menu-action'), 'view', 'wer per Tastatur kommt, landet auf dem Kebab - und dort steht Ansehen');
+    const menu = /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
+    const first = /** @type {FakeEl} */ (menu.querySelector('[data-action]'));
+    assert.equal(first.getAttribute('data-action'), 'view', 'wer per Tastatur kommt, landet auf dem Kebab - und dort steht Ansehen');
     first.click();
     await settle();
     assert.equal(page.opened.length, before + 2, 'und oeffnet den Betrachter');
@@ -807,6 +862,7 @@ test('Mehrfachauswahl ist opt-in, ihre Leiste ist die Pille der Shell: ohne Wahl
     assert.equal(menuItem('select-archive').disabled, false);
     const del = /** @type {FakeEl} */ ([...(pill()?.querySelectorAll('.list-bulkbar__action') ?? [])].find((el) => el.textContent?.includes('common.delete')));
     assert.equal(del.querySelector('.list-bulkbar__action-count')?.textContent, '1', 'Loeschen traegt die Zahl');
+    assert.ok(del.classList.contains('list-bulkbar__action--danger'), 'und sieht nicht aus wie Verschieben daneben');
     del.click();
     await settle();
     assert.equal(pill()?.querySelector('.list-bulkbar__subject')?.textContent, 'documents.bulkDeleteConfirm{"count":1}', 'die Rueckfrage steht in der Pille, kein Modal');
@@ -1019,6 +1075,32 @@ test('?open= oeffnet das Dokument aus der Kachel im Betrachter', async () => {
   });
 });
 
+test('die Seite wird verlassen, waehrend die geloeschte Zeile einklappt - in die abgehaengte Seite wird nichts gezeichnet (#3192)', async () => {
+  for (const leave of [true, false]) {
+    /** @type {string[]} */
+    const collapsing = [];
+    /** @type {any} */
+    let shown = null;
+    await withDocuments({ documents: DOCS, hooks: {
+      __motionStub: (/** @type {string} */ name) => {
+        if (name !== 'collapseRow') return;
+        collapsing.push(name);
+        if (leave) shown.container.remove();
+      },
+    } }, async (page) => {
+      shown = page;
+      const before = page.container.querySelectorAll('.document-row').length;
+      /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="1"] [data-action="menu"]')).click();
+      await settle();
+      /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu [data-action="delete"]')).click();
+      await settle(20);
+      assert.equal(collapsing.length, 1, 'die Zeile klappt ein');
+      assert.equal(page.container.querySelectorAll('.document-row').length, leave ? before : before - 1,
+        leave ? 'die verlassene Seite wurde neu gezeichnet' : 'ohne Verlassen zeichnet die Liste neu');
+    });
+  }
+});
+
 test('Rueckgaengig nach dem Loeschen stellt die Sortierung der Liste wieder her, nicht die Namensfolge', async () => {
   const docs = [
     documentRow({ id: 61, name: 'Zebra', original_name: 'z.pdf', updated_at: '2026-09-03T10:00:00' }),
@@ -1031,7 +1113,7 @@ test('Rueckgaengig nach dem Loeschen stellt die Sortierung der Liste wieder her,
     assert.deepEqual(texts(page.container, '.document-row__title'), ['Zebra', 'Apfel', 'Mango'], 'Neueste zuerst');
     /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="62"] [data-action="menu"]')).click();
     await settle();
-    /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu [data-menu-action="delete"]')).click();
+    /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu [data-action="delete"]')).click();
     await settle(20);
     assert.equal(undos.length, 1, 'das Loeschen ist rueckgaengig zu machen');
     assert.deepEqual(texts(page.container, '.document-row__title'), ['Zebra', 'Mango']);
@@ -1050,23 +1132,11 @@ test('die Probe auf die andere Ansicht schluckt eine API-Antwort, aber keinen Pr
     assert.ok(page.container.querySelector('#documents-list .empty-state, #documents-list [class*="empty"]'), 'der Leerzustand der Suche steht');
     await page.search('');
   });
-  /** @type {unknown[]} */
-  const loose = [];
-  const keep = (/** @type {unknown} */ reason) => { loose.push(reason); };
-  const listeners = process.listeners('unhandledRejection');
-  process.removeAllListeners('unhandledRejection');
-  process.on('unhandledRejection', keep);
-  try {
-    await withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
-      await page.search('kassenbon');
-      await settle(20);
-      await page.search('');
-    });
-    await new Promise((resolve) => setImmediate(resolve));
-  } finally {
-    process.off('unhandledRejection', keep);
-    for (const fn of listeners) process.on('unhandledRejection', /** @type {any} */ (fn));
-  }
+  const loose = await looseRejections(() => withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => { throw new TypeError('kaputt'); } } }, async (page) => {
+    await page.search('kassenbon');
+    await settle(20);
+    await page.search('');
+  }));
   assert.equal(loose.some((reason) => reason instanceof TypeError), true, 'ein Programmierfehler bleibt sichtbar');
 });
 
@@ -1113,10 +1183,25 @@ test('in der Karte steht die Glyphe als Platzhalter vor dem Vorschaubild - lokal
     const media = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media'));
     const glyph = /** @type {FakeEl} */ (media.querySelector('.document-thumb__glyph[data-thumb-icon]'));
     assert.ok(glyph?.querySelector('i[data-lucide]'), 'die Glyphe im Platzhalter');
-    assert.equal(media.querySelector('img.document-thumb__img')?.getAttribute('src'), '/api/v1/documents/7/thumbnail');
+    assert.equal(media.hasAttribute('data-local-thumb'), true);
     const local = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"] .document-card__media'));
     assert.ok(local.querySelector('.document-thumb__glyph[data-thumb-icon] i[data-lucide]'), 'die lokale PDF: die Glyphe, die ihr Bild spaeter verdeckt');
-    assert.equal(local.querySelector('img'), null, 'ihr Bild bringt erst wireLocalThumbs()');
+    assert.equal(page.container.querySelector('.document-card__media img') === null, true, 'das Bild bringt erst wireLocalThumbs(), kein <img> fragt selbst eine Route an');
+    await page.tap('.documents-view-toggle__btn[data-view="list"]');
+  });
+});
+
+test('im Raster bekommen Drive-Bilder und -PDFs eine Vorschau wie lokale, WebDAV bleibt bei der Glyphe (#2061)', async () => {
+  const stored = (/** @type {Record<string, unknown>} */ over) => documentRow({ storage_provider: 'external', ...over });
+  const drive = stored({ id: 7, name: 'Scan', original_name: 's.pdf', storage_backend: 'google_drive' });
+  const text = stored({ id: 8, name: 'Notiz', original_name: 'n.txt', mime_type: 'text/plain', storage_backend: 'google_drive' });
+  const dav = stored({ id: 9, name: 'Plan', original_name: 'p.pdf', storage_backend: 'webdav' });
+  await withDocuments({ documents: [drive, text, dav] }, async (page) => {
+    await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+    const media = (/** @type {number} */ id) => /** @type {FakeEl} */ (page.container.querySelector(`.document-card[data-id="${id}"] .document-card__media`));
+    assert.deepEqual([7, 8, 9].map((id) => media(id).hasAttribute('data-local-thumb')), [true, false, false]);
+    assert.ok(media(7).querySelector('.document-thumb__glyph[data-thumb-icon]'), 'die Glyphe, bis das Bild da ist');
+    assert.equal(page.container.querySelector('.document-card__media img'), null, 'kein <img>, das selbst eine Route anfragt');
     await page.tap('.documents-view-toggle__btn[data-view="list"]');
   });
 });
@@ -1202,20 +1287,20 @@ test('das Zeilen-Menue: Wiederherstellen im Archiv, An DMS senden nur fuer lokal
   const menuOf = async (/** @type {any} */ page) => {
     /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]')).click();
     await settle();
-    return /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+    return /** @type {FakeEl} */ (page.doc.body.querySelector('#documents-context-menu'));
   };
   const base = { is_admin: true, max_file_size: 5242880, allowed_mime_types: ['application/pdf'], active_upload_backend: 'local' };
   await withDocuments({ documents: DOCS, options: { ...base, dms_accounts: [{ id: 3, name: 'Paperless', provider: 'paperless' }] } }, async (page) => {
     const menu = await menuOf(page);
-    assert.equal(menu.querySelector('[data-menu-action="push-dms"]')?.textContent?.trim(), 'documents.pushToDms');
-    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.equal(menu.querySelector('[data-action="push-dms"]')?.textContent?.trim(), 'documents.pushToDms');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-action="archive"]'));
     assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive', 'documents.archiveAction']);
   });
   await withDocuments({ documents: [], archived: DOCS.map((doc) => ({ ...doc, status: 'archived' })) }, async (page) => {
     await page.tap('#documents-status [data-tab-id="archived"]');
     const menu = await menuOf(page);
-    assert.equal(menu.querySelector('[data-menu-action="push-dms"]'), null, 'ohne Konto kein DMS-Eintrag');
-    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.equal(menu.querySelector('[data-action="push-dms"]'), null, 'ohne Konto kein DMS-Eintrag');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-action="archive"]'));
     assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive-restore', 'documents.restoreAction']);
     await page.tap('#documents-status [data-tab-id="active"]');
   });

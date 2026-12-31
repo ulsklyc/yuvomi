@@ -34,22 +34,31 @@ import * as appleCalendar from './services/apple-calendar.js';
 import * as icsSubscription from './services/ics-subscription.js';
 import * as caldavReminders from './services/caldav-reminders-sync.js';
 import * as caldavSync from './services/caldav-sync.js';
+import { announceReauthNeeded } from './services/calendar-reauth-notice.js';
 import * as outlookCalendar from './services/outlook-calendar.js';
 import * as carddavSync from './services/cardav-sync.js';
 import * as holidays from './services/holidays.js';
 import { startScheduler as startBackupScheduler, stopScheduler as stopBackupScheduler } from './services/backup-scheduler.js';
 import { startScheduler as startSplitExpenseScheduler } from './services/split-expenses-scheduler.js';
 import { startRewardMoneyScheduler } from './services/reward-money-scheduler.js';
+import { startSubscriptionRenewalScheduler } from './services/subscription-renewal-scheduler.js';
 import { startScheduler as startPushScheduler } from './services/push-scheduler.js';
 import { startScheduler as startMedicationScheduler } from './services/medication-scheduler.js';
 import { startScheduler as startRecipeProviderScheduler } from './services/recipe-provider-sync.js';
 import { startWasteSourceScheduler } from './services/waste-source-scheduler.js';
+import { startOAuthCleanup } from './oauth/cleanup.ts';
+import { oauthHandler } from './oauth/http.ts';
+import { hasGoodInternalPass } from './oauth/internal-pass.ts';
+import { createMcpAccess } from './oauth/mcp-access.ts';
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
+import { ssoProviderNotice } from './auth/sso-provider.ts';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks/index.ts';
+import { routineGate } from './services/routines.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
+import mealsFeedRouter from './routes/meals-feed.js';
 import recipesRouter from './routes/recipes.js';
 import pantryRouter from './routes/pantry.js';
 import inventoryRouter from './routes/inventory/index.js';
@@ -62,6 +71,8 @@ import cardavRouter from './routes/cardav.js';
 import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
+import { bookDueSubscriptions } from './routes/subscriptions.js';
+import subscriptionHistoryRouter from './routes/subscription-history.ts';
 import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
@@ -88,6 +99,7 @@ import displaysRouter from './routes/displays.js';
 import { pairingRouter } from './routes/displays.js';
 import { peopleRouter } from './routes/displays.js';
 import { displayMayAct } from './display-scopes.js';
+import { liveReceipt } from './middleware/live-receipt.ts';
 import { splitGuestMayReach } from './split-guest-scope.js';
 import { actorFromRequest } from './authorize/index.ts';
 import { DISPLAY_PASSWORD_SENTINEL } from './services/display-accounts.js';
@@ -103,6 +115,7 @@ import notificationsRouter from './routes/notifications.js';
 import healthRouter from './routes/health.js';
 import rewardsRouter from './routes/rewards.js';
 import permissionsRouter from './routes/permissions.js';
+import oauthRouter from './routes/oauth.ts';
 import changelogRouter from './routes/changelog.js';
 import systemRouter from './routes/system.js';
 import mcpRouter from './mcp/server.js';
@@ -269,7 +282,7 @@ app.use('/api/', (req, res, next) => {
 // sie bekommen deshalb einen eigenen, groesseren Topf (`imageLimiter`). Ein
 // 429 dort kostet ein Vorschaubild (der Platzhalter springt ein), nie die
 // Navigation. Die Anmelde-Limiter in server/auth.js bleiben, wie sie sind.
-const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo)\/?$/i;
+const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo|documents\/\d+\/thumbnail)\/?$/i;
 function isImageRead(req) {
   return (req.method === 'GET' || req.method === 'HEAD') && IMAGE_READ_PATH.test(req.path);
 }
@@ -280,8 +293,10 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests. Please wait a moment.', code: 429 },
-  // Health-Check ausgenommen; Bildabrufe zaehlt der imageLimiter.
-  skip: (req) => req.path === '/health' || isImageRead(req),
+  // Health-Check ausgenommen; Bildabrufe zaehlt der imageLimiter. The internal
+  // call of a connected AI app was counted at /mcp for its connection (#4197);
+  // the header alone is not enough, a guess counts.
+  skip: (req) => req.path === '/health' || isImageRead(req) || hasGoodInternalPass(req),
 });
 
 // 1200 je Minute und Adresse: ein kalter Durchlauf durch eine Liste mit 500
@@ -313,6 +328,8 @@ if (process.env.NODE_ENV === 'production' && process.env.ENABLE_API_DOCS !== 'tr
 //
 // HTML + JS + CSS: no-cache (Browser revalidiert via ETag/304, kein stale Content
 //   nach Deployment). Bei unverändertem File → 304 Not Modified ohne Übertragung.
+// Blaetter, Skripte und Sprachdateien unter `?v=<Hash ihres Inhalts>`: ein Jahr
+//   immutable, jede andere Version wie ohne (utils/static-assets.js, Punkt 5).
 // Bilder + Icons + Fonts: 30 Tage immutable (ändern sich praktisch nie).
 // manifest.json: no-cache (PWA-Updates sollen sofort greifen).
 // /sw.js wird direkt darunter als no-store-Antwort gerendert.
@@ -346,6 +363,19 @@ const HASHED_DIR = path.join(STATIC_DIR, 'assets') + path.sep;
 function setStaticHeaders(res, filePath, stat) {
   const ext = path.extname(filePath).toLowerCase();
   const isPwaIcon = /\/icons\/(icon-|apple-touch-icon|favicon)/.test(filePath);
+  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
+  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
+  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
+  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
+  let etag = null;
+  try {
+    etag = staticAssets.etagFor(filePath, stat);
+    res.setHeader('ETag', etag);
+  } catch { /* siehe oben */ }
+  const versioned = etag !== null
+    && ['.js', '.mjs', '.css', '.json'].includes(ext)
+    && path.basename(filePath) !== 'sw.js'
+    && staticAssets.isCurrentVersion(res.req.query.v, etag);
   if (filePath.startsWith(HASHED_DIR)) {
     // Gehashte Chunks (und ihre Sourcemaps): der Name wechselt mit dem Inhalt,
     // ein Jahr unveraenderlich. Fassaden (/api.js, /i18n.js, /utils/html.js),
@@ -356,6 +386,10 @@ function setStaticHeaders(res, filePath, stat) {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   } else if (['.png', '.jpg', '.jpeg', '.ico', '.svg', '.webp', '.woff2', '.woff'].includes(ext)) {
     res.setHeader('Cache-Control', 'public, max-age=2592000, immutable'); // 30 Tage
+  } else if (versioned) {
+    // `private`: ein CDN, das die Abfrage nicht in seinen Schluessel nimmt,
+    // gaebe sonst diesen Inhalt auch unter der naechsten Version aus.
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
   } else {
     // HTML, JS, CSS, JSON und manifest immer revalidieren.
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -369,13 +403,6 @@ function setStaticHeaders(res, filePath, stat) {
   if (ext === '.mjs') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
   }
-  // ETag aus dem Inhalt statt aus Groesse und Aenderungszeit (Begruendung in
-  // utils/static-assets.js): der Service Worker revalidiert beim Precache und
-  // verlaesst sich darauf, dass ein gleicher ETag gleichen Inhalt heisst.
-  // Scheitert das Lesen, setzt express.static seinen eigenen wie bisher.
-  try {
-    res.setHeader('ETag', staticAssets.etagFor(filePath, stat));
-  } catch { /* siehe oben */ }
 }
 
 // STATIC_BROTLI=off schaltet nur die vorkomprimierte Auslieferung ab; die
@@ -531,6 +558,17 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // (#F5F3ED = --neutral-100, warmes Papier).
     theme_color: '#F5F3ED',
     background_color: '#F5F3ED',
+    // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
+    // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
+    // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
+    // selbst folgt dem heute, so weit bekannt, noch nicht - der Streifen aus
+    // #3291 bleibt also vorerst. Derselbe #191816-Wert wie die dunkle
+    // theme-color-Meta in index.html und --_neutral-100 im Dark-Block von
+    // tokens.css.
+    color_scheme_dark: {
+      theme_color: '#191816',
+      background_color: '#191816',
+    },
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
     icons: [
@@ -559,14 +597,20 @@ app.get('/openapi.json', apiLimiter, requireAuth, requireAdmin, validateRequest(
 // --------------------------------------------------------
 // Öffentlicher read-only ICS-Feed (Discussion #387)
 // Außerhalb /api/v1: keine Session/CSRF - Token in URL ist das Geheimnis. Die
-// sechs Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
+// sieben Feeds, ihr gemeinsamer Limiter und validateRequest() stehen in
 // server/routes/ics-feeds.js (#2810, Gruppe 13).
 // --------------------------------------------------------
 app.use('/feed', icsFeedsRouter);
 
 // MCP-Endpoint (Streamable HTTP, stateless): Auth über bestehende Bearer-API-Tokens.
 // Eigener Namespace außerhalb von /api/v1 → kein CSRF, kein Guest-Guard.
-app.use('/mcp', apiLimiter, requireAuth, trackAdmittedWrite, mcpRouter);
+app.use('/mcp', apiLimiter, createMcpAccess(requireAuth), trackAdmittedWrite, mcpRouter);
+
+// OAuth server for AI app connections (#4175): exact addresses only, with its own
+// limiter, switch and restore gate (server/oauth/http.ts). Before the 404 rule for
+// /.well-known below.
+app.use('/oauth', oauthHandler);
+app.use('/.well-known', oauthHandler);
 
 // Alle weiteren API-Routen erfordern Authentifizierung + CSRF-Schutz
 // Kopplung eines Wandtabletts (#1208): VOR requireAuth, wie /auth/login. Ein
@@ -578,6 +622,9 @@ app.use('/api/v1/displays', pairingRouter);
 app.use('/api/v1', requireAuth);
 // Ab hier steht die Identitaet fest: schreibende Anfragen wartet ein Restore ab (#1431).
 app.use('/api/v1', trackAdmittedWrite);
+// Routines whose turn has passed move on before anything reads or writes a task
+// (#1713). One indexed query when there is nothing to do.
+app.use('/api/v1', routineGate(() => db.get(), db.isRestoreRunning));
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);
@@ -720,9 +767,14 @@ app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   res.json = (body) => json(inlineAvatarUrls(body, lookup));
   return next();
 });
+// Behind everything that can refuse or replay a write, and right before the
+// routers: the receipt needs the handler to run in the same tick (#2994).
+app.use('/api/v1', liveReceipt);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/shopping', shoppingRouter);
+// In front of mealsRouter: its `/:id` routes would take `feed` for a meal.
+app.use('/api/v1/meals/feed', mealsFeedRouter);
 app.use('/api/v1/meals', mealsRouter);
 app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/recipe-providers', recipeProvidersRouter);
@@ -737,6 +789,7 @@ app.use('/api/v1/contacts/cardav', cardavRouter);
 app.use('/api/v1/contacts', contactsRouter);
 app.use('/api/v1/birthdays', birthdaysRouter);
 app.use('/api/v1/budget/subscriptions', subscriptionsRouter);
+app.use('/api/v1/budget/subscriptions', subscriptionHistoryRouter);
 app.use('/api/v1/budget', budgetRouter);
 app.use('/api/v1/documents/storage/google-drive', googleDriveStorageRouter);
 app.use('/api/v1/documents/dms', dmsRouter);
@@ -777,6 +830,7 @@ app.use('/api/v1/schedule/preferences', schedulePreferencesRouter);
 app.use('/api/v1/schedule/extras', scheduleExtrasRouter);
 app.use('/api/v1/schedule', scheduleRouter);
 app.use('/api/v1/permissions', permissionsRouter);
+app.use('/api/v1/oauth', oauthRouter);
 
 // --------------------------------------------------------
 // Health-Check (für Docker)
@@ -788,6 +842,15 @@ app.get('/health', (req, res, next) => {
   // damit der Container-Healthcheck nicht mit der SPA-Wurzelroute kollidiert.
   if (req.headers.accept && req.headers.accept.includes('text/html')) return next();
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// --------------------------------------------------------
+// /.well-known ohne eigenen Handler: 404 statt App-Shell (#4165). Ein Client,
+// der dort Metadaten sucht, läse aus der Shell mit 200 eine kaputte Antwort.
+// Handler für einzelne Adressen gehören DAVOR.
+// --------------------------------------------------------
+app.use('/.well-known', (/** @type {unknown} */ _req, /** @type {any} */ res) => {
+  res.status(404).json({ error: 'Not found.', code: 404 });
 });
 
 // --------------------------------------------------------
@@ -840,6 +903,10 @@ const SYNC_INTERVAL_MS = (parseInt(process.env.SYNC_INTERVAL_MINUTES, 10) || 15)
 
 /** @param {ReturnType<typeof db.get>} conn */
 async function runSync(conn) {
+  // Tells the admins about a refused Google or Outlook sign-in that has not been said yet
+  // (#3663): broken before this version, or nobody reachable until now.
+  announceReauthNeeded(conn);
+
   // Ein abgelehntes Token (#2019) steht auf der Karte; jeder Takt schriebe
   // sonst denselben Fehler ins Log, ohne dass ein Lauf etwas ändern könnte.
   const { connected: googleConnected, needsReauth: googleNeedsReauth } = googleCalendar.getStatus(conn);
@@ -910,6 +977,12 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   } catch { /* ohne Antwort lieber keine falsche Entwarnung */ }
   const loginWarning = passwordLoginWarning({ hasLinkedSsoAccount: linkedSso });
   if (loginWarning) logYuvomi.warn(loginWarning);
+  // Accounts linked to another provider address, before a later release refuses them.
+  try {
+    for (const line of ssoProviderNotice(db.get())) logYuvomi.warn(line);
+  } catch (err) {
+    logYuvomi.warn('The SSO provider of the accounts could not be checked at the start:', err);
+  }
 
   // Erster Sync nach 10 Sekunden (warten bis DB vollständig initialisiert)
   //
@@ -945,10 +1018,12 @@ const server = app.listen(PORT, BIND_ADDRESS, () => {
   startBackupScheduler();
   startSplitExpenseScheduler();
   startRewardMoneyScheduler();
+  startSubscriptionRenewalScheduler(bookDueSubscriptions);
   startPushScheduler();
   startMedicationScheduler();
   startRecipeProviderScheduler();
   startWasteSourceScheduler();
+  startOAuthCleanup();
 });
 
 // --------------------------------------------------------

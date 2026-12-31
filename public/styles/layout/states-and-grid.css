@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Skeleton-Loading
  *
@@ -244,8 +244,8 @@
   margin-top: var(--space-4);
 }
 
-/* Der Eigenabstand der Buttons entfällt in der Reihe: ihn trägt dort der
- * gemeinsame margin-top oben. */
+/* In der Reihe haben die Buttons keinen Eigenabstand: ihn trägt der gemeinsame
+ * margin-top oben. */
 .empty-state__actions > .empty-state__cta {
   margin-top: 0;
 }
@@ -309,11 +309,8 @@
  * Karte ist ein Satz und hoechstens eine Aktion - die Gesundheit und die
  * Kacheln der Uebersicht sprechen dieselbe Zeile.
  *
- * DIE AKTION STEHT IMMER AM ZEILENENDE. Hier stand `flex-wrap: wrap`, und auf
- * der Uebersicht brach "Abfallart anlegen" am Telefon und bei 1440 unter den
- * Satz (gemessen: Entsorgung 104-108px statt einer Zeile). Jetzt gibt der
- * SATZ nach: er schrumpft und bricht in sich um, der Knopf behaelt seine
- * Breite. */
+ * DIE AKTION STEHT IMMER AM ZEILENENDE, ohne `flex-wrap`: der SATZ gibt nach,
+ * er schrumpft und bricht in sich um, der Knopf behaelt seine Breite. */
 .card-empty-row {
   display: flex;
   align-items: center;
@@ -511,15 +508,4 @@
   padding-bottom: var(--space-3);
   margin-bottom: var(--space-4);
 }
-
-/* Hier stand ein prefers-reduced-transparency-Fallback für fünf Modul-Köpfe -
- * der letzte Rest einer Annahme, die seit Issue #577 nicht mehr gilt. Er
- * schaltete ein `backdrop-filter` ab, das keiner von ihnen mehr trägt (der
- * Vier-Modul-Override entfiel mit dem Canonical Page Head, glass.css Sektion 28),
- * und färbte sie dabei auf `--color-surface` um, während `.page-toolbar`
- * überall sonst auf `--color-bg` steht. Ein Fallback für eine Eigenschaft, die
- * niemand setzt, ist keine Absicherung, sondern eine zweite Antwort auf eine
- * Frage, die die Regel darüber schon beantwortet: der Modulkopf ist opak, in
- * jedem Medienzustand. */
-
 }

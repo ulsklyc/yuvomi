@@ -24,6 +24,8 @@ export type Actor = Readonly<{
   /** null = unrestricted (admin, or nothing restricted). */
   moduleAccess: ModuleAccess | null;
   deviceId: number | null;
+  /** Only on a request of a connected AI app (#4197): the id in `oauth_connections`. */
+  connectionId?: number;
   /**
    * A lookup that decides the kind failed, the two lookups contradict each other
    * (a split guest that is also a display), or the request carries no account /

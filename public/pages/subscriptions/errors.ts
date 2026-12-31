@@ -3,7 +3,8 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
-import { closeModal, refocusAfterRender, isOwnModalOpen } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { isCurrentOwner, state } from './state.ts';
@@ -88,7 +89,7 @@ export async function reportError(
   if (!isGone(err)) return;
   // Ohne die vor dem Request festgehaltene Instanz wird nichts nachgezogen.
   if (!isCurrentOwner(owner)) return;
-  const wasOpen = Boolean(dialog) && isOwnModalOpen(dialog);
+  const wasOpen = Boolean(dialog?.isOpen());
   if (wasOpen) await closeModal({ force: true, context: dialog });
   if (!isCurrentOwner(owner)) return;
   resetGoneFilter((err as ApiErrorLike).data!.reason!, goneId);

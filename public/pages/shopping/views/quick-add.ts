@@ -17,6 +17,9 @@ import { byRank } from '../model.ts';
 import { shown } from '../access.ts';
 import { renderTabs } from './tabs.ts';
 import type { ShoppingItem } from '../types.ts';
+import { PANTRY_UNITS } from '/shared/pantry-units.ts';
+import { parseQuickShopping } from '/utils/quick-add/index.ts';
+import { pantryUnitWords } from '../quantity.ts';
 
 // --------------------------------------------------------
 // Autocomplete
@@ -26,6 +29,15 @@ import type { ShoppingItem } from '../types.ts';
 /** Gleicher Name, Gross-/Kleinschreibung egal - wie der Vorschlag selbst sucht (COLLATE NOCASE). */
 function sameName(a: unknown, b: unknown) {
   return String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+}
+
+/**
+ * Was eine Neuanlage aus der Ansicht mitnimmt (#2825): unter dem Filter eines
+ * Ladens plant man fuer diesen Laden - ohne das verschwaende die eben
+ * eingegebene Zeile sofort aus der Ansicht.
+ */
+export function plannedStoreForNewItem(): { planned_store_id?: number } {
+  return typeof state.shopFilter === 'number' ? { planned_store_id: state.shopFilter } : {};
 }
 
 /**
@@ -61,7 +73,10 @@ export function tickedItemNamed(name: string | null | undefined) {
  */
 export async function reviveTickedItem(container: HTMLElement, item: ShoppingItem, { quantity, category }: { quantity?: string | null; category?: string }) {
   const id = item.id;
-  const changes: { quantity?: string; category?: string } = {};
+  const changes: { quantity?: string; category?: string; planned_store_id?: number } = {};
+  // Ein Plan, den die Zeile schon traegt, bleibt - nur eine ohne bekommt den des Filters.
+  // Roh gelesen: auch einen Laden, den dieses Geraet noch nicht kennt.
+  if (item.planned_store_id == null) Object.assign(changes, plannedStoreForNewItem());
   if (quantity && quantity !== (item.quantity ?? null)) changes.quantity = quantity;
   if (category && category !== item.category) changes.category = category;
   const hatAenderung = Object.keys(changes).length > 0;
@@ -81,7 +96,8 @@ export async function reviveTickedItem(container: HTMLElement, item: ShoppingIte
     // Den Haken traegt die Absicht bzw. die Bestaetigung von eben - die
     // Antwort hier kann ihn nicht besser kennen.
     Object.assign(current, antwort.data, { is_checked: current.is_checked });
-    if ('category' in changes) shopHooks.updateItemsList!(container);
+    // Ein neuer Plan kommt vom Filter: die Zeile war bis eben ausgeblendet und hat keinen Knoten.
+    if ('category' in changes || 'planned_store_id' in changes) shopHooks.updateItemsList!(container);
     else shopHooks.refreshItemName!(container, current);
   }
   return true;
@@ -109,6 +125,8 @@ export function applyAutocompleteSuggestion(container: HTMLElement, el: HTMLElem
   // Merker ist dafuer nicht noetig - das Absenden gleicht den Namen selbst ab,
   // gewaehlt oder getippt.
   const ticked = tickedItemNamed(el.dataset.name);
+  // A chosen name is settled: only an edited one is split into amount and name (#3829).
+  shopState.quickAddSettledName = ticked?.name ?? el.dataset.name ?? null;
   if (ticked) {
     nameInput.value = ticked.name;
     if (catSelect && [...catSelect.options].some((o) => o.value === ticked.category)) {
@@ -377,6 +395,28 @@ export function wireQuickAdd(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
+  shopState.quickAddSettledName = null;
+  const tryPrefillShopping = (nameInput: HTMLInputElement | null, qtyInput: HTMLInputElement | null): boolean => {
+    if (!nameInput || !qtyInput) return false;
+    if (qtyInput.value.trim() || nameInput.value === shopState.quickAddSettledName) return false;
+    const parsed = parseQuickShopping(nameInput.value, { unitWords: pantryUnitWords(PANTRY_UNITS) });
+    if (!parsed.changed || !parsed.quantity) return false;
+    shopState.quickAddSettledName = nameInput.value;
+    nameInput.value = parsed.name;
+    qtyInput.value = parsed.quantity;
+    return true;
+  };
+
+  container.querySelector<HTMLInputElement>('#item-name-input')?.addEventListener?.('blur', () => {
+    const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
+    const qtyInput = container.querySelector<HTMLInputElement>('#item-qty-input');
+    tryPrefillShopping(nameInput, qtyInput);
+  });
+
+  // Pressing "+" must not blur the name first: the blur would split it and the
+  // click would save at once, before anyone saw the two fields.
+  form.querySelector<HTMLButtonElement>('.quick-add__btn')?.addEventListener?.('mousedown', (e) => e.preventDefault());
+
   // EIN ABSENDEN ZUR ZEIT. Enter zweimal schnell hintereinander schickte sonst
   // zweimal: das erste holt die abgehakte Zeile zurueck, das zweite findet sie
   // schon offen und legt eine zweite an.
@@ -388,6 +428,14 @@ export function wireQuickAdd(container: HTMLElement) {
     const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
     const qtyInput  = container.querySelector<HTMLInputElement>('#item-qty-input');
     const catSelect = container.querySelector<HTMLSelectElement>('#item-cat-select');
+
+    // The parser proposes, the form decides: split quantity+unit into the form
+    // fields and pause this submit once so the person sees both before saving.
+    if (tryPrefillShopping(nameInput, qtyInput)) {
+      showToast(t('quickAdd.shoppingPrefilled', { qty: qtyInput!.value, name: nameInput!.value }), 'info');
+      form.querySelector<HTMLButtonElement>('.quick-add__btn')?.focus();
+      return;
+    }
 
     const name     = nameInput!.value.trim();
     const quantity = qtyInput!.value.trim() || null;
@@ -413,7 +461,7 @@ export function wireQuickAdd(container: HTMLElement) {
         // ein Satz sagt, was aus der Eingabe geworden ist.
         showToast(t('shopping.itemBackToast', { name: revive.name }), 'info', 3000, null, { scope });
       } else {
-        const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category });
+        const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category, ...plannedStoreForNewItem() });
         shopHooks.acknowledgeOwnChange!(data);
         state.items.push(data.data);
         // Einfügen in DOM ohne komplettes Re-Render
@@ -424,6 +472,7 @@ export function wireQuickAdd(container: HTMLElement) {
       }
       nameInput!.value = '';
       qtyInput!.value  = '';
+      shopState.quickAddSettledName = null;
       resetQuickAddCategory(catSelect!);
       // Erfolgs-Feedback auf dem +-Button (DOM-API, kein innerHTML)
       _flashAddBtn(form.querySelector<HTMLButtonElement>('.quick-add__btn'));

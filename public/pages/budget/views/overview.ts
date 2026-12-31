@@ -8,9 +8,10 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { sharePercent, roundToCurrency } from '/utils/money.ts';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { glanceLeadClass } from '/utils/metric-glance.ts';
+import { expandIn } from '/utils/collapse.ts';
 import { state, budgetMod } from '../state.ts';
 import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expenseCategories } from '../categories.ts';
-import { viewCurrency } from '../accounts.ts';
+import { viewCurrency, summableAmount, sumText } from '../accounts.ts';
 import { amountByRole, trendTemplate } from '../format.ts';
 import { visibleEntries } from './ledger.ts';
 import { optionalAttr } from '../attrs.ts';
@@ -168,7 +169,10 @@ export function chartMoreLabel(count: number): string {
 export function toggleCategoryChart(): void {
   state.categoriesExpanded = !state.categoriesExpanded;
   const section = budgetMod._container?.querySelector('.budget-chart-section');
+  // Folded away entirely only on a phone; the wide view shows its first rows already (#1508).
+  const appears = section && state.categoriesExpanded && getComputedStyle(section).display === 'none';
   section?.classList.toggle('is-expanded', state.categoriesExpanded);
+  if (appears) void expandIn(section);
   for (const btn of budgetMod._container?.querySelectorAll('#budget-chart-more, #budget-categories-more') ?? []) {
     btn.setAttribute('aria-expanded', state.categoriesExpanded ? 'true' : 'false');
     const label = btn.querySelector('.budget-chart-more__label');
@@ -231,7 +235,10 @@ export function balanceGlance(s: BudgetSummary, { expensesOnly, forecast, balanc
 /* Wie toggleCategoryChart: ohne Neuaufbau, der Knopf behaelt den Fokus. */
 export function toggleBalanceDetails(): void {
   state.balanceExpanded = !state.balanceExpanded;
-  budgetMod._container?.querySelector('#budget-balance-details')?.classList.toggle('is-expanded', state.balanceExpanded);
+  const details = budgetMod._container?.querySelector('#budget-balance-details');
+  details?.classList.toggle('is-expanded', state.balanceExpanded);
+  // Unfolds like every region that opens (utils/collapse.ts) instead of snapping (#1508).
+  if (state.balanceExpanded) void expandIn(details);
   budgetMod._container?.querySelector('#budget-balance-more')?.setAttribute('aria-expanded', state.balanceExpanded ? 'true' : 'false');
 }
 
@@ -309,7 +316,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | n
 
   const rows = [...groups.entries()].map(([key, items]) => {
     const amount = items.reduce(
-      (sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0),
+      (sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : summableAmount(entry) ?? 0),
       0
     );
     const label = key
@@ -352,7 +359,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | n
                 style="--bar-scale:${scale}" ${optionalAttr('data-texture', parentTexture || '')}></span>
         </span>
         <span class="budget-bar-row__amount">
-          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? categoryShare(row.amount, categoryTotal) : nothing}
+          ${sumText(row.items.filter((entry) => !entry.is_pending), 'flow')}${kind === 'expenses' && row.amount !== 0 ? categoryShare(row.amount, categoryTotal) : nothing}
         </span>
       </button>`;
   });
@@ -365,9 +372,7 @@ export function renderSubcategoryBreakdowns(): Markup {
 
   const category = state.categoryFilter;
   const rows = subcategoryRows(category, entries);
-  const total = entries
-    .filter((entry) => entry.category === category)
-    .reduce((sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0), 0);
+  const total = sumText(entries.filter((entry) => entry.category === category && !entry.is_pending), 'total');
   const titleId = `budget-subcategory-${category}`;
 
   return rows
@@ -375,7 +380,7 @@ export function renderSubcategoryBreakdowns(): Markup {
                 aria-labelledby="${titleId}">
           <h3 class="budget-chart-block__title" id="${titleId}">
             <span>${categoryLabel(category)}</span>
-            <span class="budget-chart-block__total">${amountByRole(total, 'total', { currency: viewCurrency() }).text}</span>
+            <span class="budget-chart-block__total">${total}</span>
           </h3>
           <div class="budget-chart-block__rows">
             ${rows}

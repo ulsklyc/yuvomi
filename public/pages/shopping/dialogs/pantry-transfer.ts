@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.ts';
 import { PANTRY_UNITS } from '/shared/pantry-units.ts';
@@ -21,6 +21,7 @@ import { readOnly } from '../access.ts';
 import { clearCheckedUndoable } from '../bulk.ts';
 import { reportError } from '../errors.ts';
 import type { ShoppingItem } from '../types.ts';
+import { openPantryTransferSteps } from './pantry-transfer-steps.ts';
 
 /**
  * Übernahme-Dialog „Einkauf → Vorrat". Menge, Einheit und Lagerort je Zeile,
@@ -76,6 +77,10 @@ export async function openPantryTransfer(container: HTMLElement) {
         for (const select of panel.querySelectorAll('.pantry-transfer__loc')) select.value = value;
       });
 
+      panel.querySelector('#pantry-transfer-stepwise')?.addEventListener('click', () => {
+        openPantryTransferSteps(checked, pantry, container, locationLabel);
+      });
+
       panel.querySelector('#pantry-transfer-confirm').addEventListener('click', (e: any) =>
         transferToPantry(panel, e.currentTarget, container, pantry.locations, locationLabel));
     },
@@ -118,7 +123,10 @@ function pantryTransferMarkup(checked: ShoppingItem[], pantry: PantryStock, loca
   // Orte trugen - das Feld wirkte gesetzt, war es aber nicht. Bis zur
   // Wahl steht ein Platzhalter; erst die Wahl gilt fuer alle Zeilen.
   return html`
-      <p class="pantry-transfer__intro">${t('shopping.toPantryDescription', { count: checked.length })}</p>
+      <div class="pantry-transfer__head">
+        <p class="pantry-transfer__intro">${t('shopping.toPantryDescription', { count: checked.length })}</p>
+        <button type="button" class="btn btn--secondary btn--sm pantry-transfer__mode-btn" id="pantry-transfer-stepwise">${t('shopping.toPantryStepMode')}</button>
+      </div>
       <div class="form-group pantry-transfer__all">
         <label class="form-label" for="pantry-transfer-location">${t('shopping.toPantryAllTo')}</label>
         <select id="pantry-transfer-location" class="form-input">
@@ -160,7 +168,9 @@ async function transferToPantry(panel: HTMLElement, btn: any, container: HTMLEle
   }));
 
   const modalContext = captureModalContext();
-  btn.disabled = true;
+  // The step mode would book the same items a second time.
+  const stepwise = panel.querySelector<HTMLButtonElement>('#pantry-transfer-stepwise')!;
+  btn.disabled = stepwise.disabled = true;
   try {
     const res = await api.post('/pantry/import-shopping', { list_id: listId, items });
     const stored = (res.data?.added ?? 0) + (res.data?.merged ?? 0);
@@ -201,7 +211,7 @@ async function transferToPantry(panel: HTMLElement, btn: any, container: HTMLEle
       scheduleUndoableDelete({ message, commit: async () => {}, restore: (err) => { if (!err) undoPantry(); } });
     }
   } catch (err) {
-    btn.disabled = false;
+    btn.disabled = stepwise.disabled = false;
     reportError(err, container);
   }
 }

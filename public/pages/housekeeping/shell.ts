@@ -158,5 +158,4 @@ export function renderCurrentTab(container: HTMLElement, { direction = null }: {
   // Der Zeitraum gehoert nur dem Berichte-Tab; renderReports() setzt ihn selbst.
   if (state.tab !== 'reports') syncReportPeriod(content);
   updateHousekeepingFab();
-  if (window.lucide) window.lucide.createIcons({ el: container });
 }

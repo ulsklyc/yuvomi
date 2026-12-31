@@ -153,6 +153,8 @@ export async function renderOverview({ user = null, dashboard = {}, prefs = {}, 
     },
     /** Gibt die zurueckgehaltene Antwort von /dashboard frei und wartet den Aufbau ab. */
     loaded: async () => { release(); await done; await settle(); },
+    /** Die Seite wird verlassen: ihr Signal faellt, Buehne und gemerkter Stand bleiben. */
+    leave: () => route.abort(),
     restore,
   };
 }

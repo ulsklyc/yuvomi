@@ -26,6 +26,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
+import { CONNECT_ID } from './connect-ids.js';
 
 // ---------------------------------------------------------------------------
 // Nachgestelltes Home Assistant: /auth/token, /auth/revoke, /api/websocket
@@ -293,6 +294,26 @@ test('Rueckweg: unbekannter HA-Benutzer bekommt ein Konto (Signup erlaubt), Toke
   const link = await (await fetch(`${base}/api/v1/auth/oidc/link`, { headers: { cookie: cookiesOf(cb, cookie) } })).json();
   assert.equal(link.linked, true);
   assert.equal(link.provider, 'Home Assistant', 'die Kontokarte zeigt den Namen, nicht den Schluessel');
+});
+
+test('eine Verbindungsanfrage ueberlebt die Anmeldung mit Home Assistant (#4166)', async () => {
+  haUser = { id: 'ha-user-connect', name: 'Connect', is_owner: false, is_admin: false };
+  for (const [query, done, failed] of [
+    [`?connect=${CONNECT_ID}`, `/connect?request=${CONNECT_ID}`, `/login?error=oidc_state_mismatch&connect=${CONNECT_ID}`],
+    ['?connect=%2F%2Fevil.example%2Faaaaaaaa', '/', '/login?error=oidc_state_mismatch'],
+    ['', '/', '/login?error=oidc_state_mismatch'],
+  ]) {
+    for (const good of [true, false]) {
+      const start = await fetch(`${base}/api/v1/auth/oidc/start${query}`, { redirect: 'manual' });
+      assert.equal(start.status, 302, query);
+      const authorize = new URL(start.headers.get('location') ?? '');
+      const state = good ? authorize.searchParams.get('state') : 'falsch';
+      const cb = await quiet(() => fetch(`${base}/api/v1/auth/oidc/callback?code=${haIssuesCode(authorize)}&state=${state}`, {
+        redirect: 'manual', headers: { cookie: cookiesOf(start) },
+      }));
+      assert.equal(cb.headers.get('location'), good ? done : failed, query);
+    }
+  }
 });
 
 test('Rueckweg mit falschem state wird abgewiesen, ohne Home Assistant zu fragen', async () => {

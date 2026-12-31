@@ -3,7 +3,7 @@
  * Purpose: Tab, Enter, the on-screen keyboard and where the focus starts.
  * Dependencies: components/dialog-focus.ts, ./state.ts.
  */
-import { firstEntryField, FOCUSABLE } from '/components/dialog-focus.ts';
+import { firstEntryField, FOCUSABLE } from '../dialog-focus.ts';
 import { modal, type ModalOverlay, type ModalPanel } from './state.ts';
 import { isImeComposing } from '/utils/tactile.ts';
 

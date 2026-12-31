@@ -13,6 +13,7 @@ import {
   countMirroredEvents, deleteMirroredEvents, countAccountEvents as countEventsOfAccount,
   deleteAccountEvents,
 } from '../calendar-prune.js';
+import { outcomeFields, recordOutcome } from '../caldav-outcome.js';
 import { dropUploadAttemptsOf } from '../caldav-upload-attempts.js';
 import { detachAccountRows } from '../caldav-todo-outbound.js';
 import { accountGoneError, sameConnection } from '../../utils/caldav-account-check.js';
@@ -128,6 +129,11 @@ async function testConnection(caldavUrl, username, password, { createClient } = 
 // Account Management
 // --------------------------------------------------------
 
+/** One row per address and username. */
+const accountExistsError = () => Object.assign(
+  new Error('Account with this URL and username already exists.'), { code: 'caldav_account_exists' },
+);
+
 /**
  * @param {Connection} conn
  * @param {string} name
@@ -155,11 +161,7 @@ export async function addAccount(conn, name, caldavUrl, username, password, { cr
     'SELECT id FROM caldav_accounts WHERE caldav_url = ? AND username = ?'
   ).get(caldavUrl, username);
 
-  if (existing) {
-    const duplicate = new Error('Account with this URL and username already exists.');
-    duplicate.code = 'caldav_account_exists';
-    throw duplicate;
-  }
+  if (existing) throw accountExistsError();
 
   // Warn if DB_ENCRYPTION_KEY not set
   if (!process.env.DB_ENCRYPTION_KEY) {
@@ -212,7 +214,8 @@ export async function addAccount(conn, name, caldavUrl, username, password, { cr
 /** @param {Connection} conn */
 export function listAccounts(conn) {
   const accounts = conn.prepare(`
-    SELECT id, name, caldav_url, username, created_at, last_sync
+    SELECT id, name, caldav_url, username, created_at, last_sync,
+           last_sync_error_reason, last_sync_error_params, last_sync_error_at
     FROM caldav_accounts
     ORDER BY created_at DESC
   `).all();
@@ -225,6 +228,7 @@ export function listAccounts(conn) {
     username: acc.username,
     createdAt: acc.created_at,
     lastSync: acc.last_sync,
+    ...outcomeFields(acc, 'sync'),
     // Für die Rückfrage vor dem Löschen des Kontos (#732) - dieselbe Zahl, die
     // der Nutzer danach vermissen würde.
     eventCount: countAccountEvents(conn, acc.id),
@@ -326,6 +330,10 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
   withTx(conn, () => {
     // Die Gates der Route (Admin, Modul) gelten am Schreiben (#2947).
     assertStillAllowed();
+    // Another account already has this address and username: the unique index
+    // would refuse the UPDATE below, and the route could only answer 500 (#3531).
+    if (conn.prepare('SELECT 1 FROM caldav_accounts WHERE caldav_url = ? AND username = ? AND id <> ?')
+      .get(caldavUrl || account.caldav_url, username || account.username, accountId)) throw accountExistsError();
     // If credentials changed, refresh calendar list
     if (calendars) {
       // Wie in getCalendars({ refresh: true }): neue Zugangsdaten heißen neue
@@ -354,6 +362,12 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
     conn.prepare(`
       UPDATE caldav_accounts SET ${updates.join(', ')} WHERE id = ?
     `).run(...values);
+
+    // The new sign-in was just accepted: what the old one failed with is over (#3530).
+    if (calendars) {
+      recordOutcome(conn, accountId, 'sync', null);
+      recordOutcome(conn, accountId, 'reminders', null);
+    }
 
     if (rehomed) {
       // Die Termine bleiben am Konto: liefert der neue Server ihre UIDs,

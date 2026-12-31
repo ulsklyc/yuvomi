@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Layout: Mobile (Standard, < 1024px)
  * -------------------------------------------------------- */
@@ -29,56 +29,32 @@
 /* Der Scrollport endet über dem FAB.
  *
  * Der FAB ist `position: fixed` über einem Scrollport und überdeckt damit
- * zwangsläufig, was gerade unter ihm steht - bei `scrollTop = 0` gemessen bis
- * 80,6% einer Zeilenaktion (phoneSm /pantry, Critique P1 2026-07-30). Die
- * beiden bisherigen Antworten griffen beide zu kurz: eine reservierte Spur pro
- * Zeile kostete bei 320px 24% der Viewportbreite (zurückgebaut), und
- * `padding-bottom` am Listenende scrollt mit, wirkt also nur, wenn der Nutzer
- * schon unten ist.
+ * zwangsläufig, was gerade unter ihm steht. Am SCROLL-ENDE lässt sich nichts
+ * mehr wegscrollen; dort legt diese Reserve einen leeren Nachlauf unter die
+ * letzte Zeile. Die Invariante heißt „nichts ist UNERREICHBAR", nicht „bei
+ * keinem Scrollstand liegt etwas unter dem Knopf": mitten im Scrollen läuft
+ * Inhalt unter ihm durch und lässt sich in beide Richtungen freischieben.
  *
- * PADDING, NICHT MARGE - und hier stand bis 2026-08-12 das Gegenteil, mit
- * derselben Emphase. Die Marge verkürzte den Scrollport um 96px über die volle
- * Breite. Der Preis dafür war nicht abstrakt: das Dashboard-Raster brach 96px
- * über der Fensterkante mitten in einer Widget-Reihe ab, mit totem Band
- * darunter - 12 % eines 900er-Fensters und 25 % zusätzlicher Scrollweg auf dem
- * Standard-Board, gemessen. Ein Raster, dessen Zusage bündige, gleich hohe
- * Karten sind, kann seine Unterkante nicht an eine unsichtbare Reserve
- * abgeben.
+ * PADDING, NICHT MARGE: eine Marge verkürzte den Scrollport um 96px über die
+ * volle Breite, und das Dashboard-Raster bräche über der Fensterkante mitten in
+ * einer Widget-Reihe ab, mit totem Band darunter.
  *
- * WAS DER WECHSEL WIRKLICH ÄNDERT, IST DIE INVARIANTE, und das ist die
- * eigentliche Korrektur. Die Marge sicherte zu: „bei KEINEM Scrollstand liegt
- * etwas Bedienbares unter dem Knopf". Nötig ist: „nichts ist UNERREICHBAR".
- * Der gemessene Schaden lag beide Male am SCROLL-ENDE (`.pantry-stepper__btn`
- * und `.contact-more-menu`, 2026-08-10 mobil; 8 Ziele mit verdecktem Zentrum
- * am Desktop, 2026-08-12) - dort, wo sich nichts mehr wegscrollen lässt. Genau
- * dort legt ein Padding 96px leeren Nachlauf unter die letzte Zeile. Mitten im
- * Scrollen läuft Inhalt unter dem Knopf durch, und das ist kein Mangel, sondern
- * was ein schwebender Knopf ist: er lässt sich in beide Richtungen
- * freischieben.
+ * DIE GEFAHRENRICHTUNG STIMMT: der FAB liegt oben, ein Fehlgriff landet also
+ * auf ihm und nicht auf der Zeilenaktion darunter - auf „Neu" statt auf
+ * „Löschen".
  *
- * UND DIE GEFAHRENRICHTUNG STIMMT. Der FAB liegt oben, ein Fehlgriff landet
- * also auf ihm und nicht auf der Zeilenaktion darunter - auf „Neu" statt auf
- * „Löschen". Läge es umgekehrt, wäre die strenge Invariante ihren Preis wert.
- *
- * ALS SUMMAND, NICHT ALS FERTIGES PADDING (2026-08-20). Bis dahin schrieb
- * diese Regel den Nachlauf direkt an `.app-content` - mit der Begründung, die
- * App habe zwei Scrollport-Architekturen und das Padding treffe beide richtig,
- * nur auf zwei Wegen. Der zweite Weg war der falsche: wo der Modul-Root
- * `height: 100%; overflow: hidden` trägt, verkürzt ein Padding an
- * `.app-content` dessen Bezugshöhe, statt am Inhaltsende zu reiten. Die
- * Sichtfläche geht verloren UND der Streifen ist nicht scrollbar. Was dort
- * gebraucht wird, ist ein Nachlauf im echten Scrollport, und den kennt nur die
- * Seite - deshalb `.page-scrollport` (Regel weiter unten).
- *
- * Sieben `padding-bottom: *-fab-clearance` in vier Dateien bleiben abgeschafft,
- * samt der drei auseinandergedrifteten Kopien des Tokens.
+ * ALS SUMMAND, NICHT ALS FERTIGES PADDING an `.app-content`: wo der Modul-Root
+ * `height: 100%; overflow: hidden` trägt, verkürzte es dessen Bezugshöhe, statt
+ * am Inhaltsende zu reiten - die Sichtfläche ginge verloren UND der Streifen
+ * wäre nicht scrollbar. Den echten Scrollport kennt nur die Seite, deshalb
+ * `.page-scrollport` (Regel weiter unten).
  *
  * NUR MIT FAB: `:has()` fragt die Seite, statt eine Klasse zu verlangen, die
  * beim nächsten neuen Modul vergessen wird. `:not([hidden])`, weil eine Seite
  * ihren FAB zeitweise verbergen kann - dann gehört ihr der Platz.
  *
- * Gefragt wird an der SHELL, nicht am Scrollport: der FAB hängt seit #634 in
- * `.fab-layer` neben `.app-content`, nicht mehr darin. */
+ * Gefragt wird an der SHELL, nicht am Scrollport: der FAB hängt in `.fab-layer`
+ * neben `.app-content` (#634). */
 .app-shell:has(.fab-layer .page-fab:not([hidden])) {
   --fab-tail: var(--fab-safe-zone);
 }
@@ -133,21 +109,15 @@
   --nav-tail: 0px;
 }
 
-/* AM ZUSTAND, NICHT AN DER ANWESENHEIT - und das ist gemessen, nicht
- * vorsorglich. Hier stand `:root:has(yuvomi-install-prompt)`, also die blosse
- * Existenz des Elements. Das Element steht statisch in index.html und ist
- * damit NIE abwesend: es rendert 0x0 mit leerem Shadow-Root, solange keine
- * seiner Anzeigebedingungen erfuellt ist, und auf iOS feuert
- * `beforeinstallprompt` ueberhaupt nie. Der Fallback von 89px sprang damit
- * dauerhaft an, und jeder Scrollport der App reservierte 105px fuer ein
- * Banner, das keiner je gesehen hat - gemessen im Kalender (21,2% der
- * Rasterhoehe bei 390px, 23,9% bei 320px) und in den Notizen.
+/* AM ZUSTAND, NICHT AN DER ANWESENHEIT: das Element steht statisch in
+ * index.html und ist damit NIE abwesend. Es rendert 0x0 mit leerem Shadow-Root,
+ * solange keine seiner Anzeigebedingungen erfuellt ist, und auf iOS feuert
+ * `beforeinstallprompt` ueberhaupt nie. `:root:has(yuvomi-install-prompt)`
+ * reservierte deshalb in jedem Scrollport dauerhaft Platz fuer ein Banner, das
+ * keiner sieht.
  *
- * Der Kommentar drei Absaetze weiter oben versprach das Gegenteil: „jeder 0,
- * solange seine Flaeche fehlt". Genau das tat der Selektor nicht.
- *
- * `[data-shown]` setzt das Bauteil selbst, wenn das Banner im Shadow-Root
- * steht (yuvomi-install-prompt.ts). Spezifitaet bleibt ueber der `:root`-Basis:
+ * `[data-shown]` setzt das Bauteil selbst, wenn das Banner im Shadow-Root steht
+ * (yuvomi-install-prompt.ts). Spezifitaet bleibt ueber der `:root`-Basis:
  * `:has()` zaehlt sein staerkstes Argument, hier Typ+Attribut. */
 :root:has(yuvomi-install-prompt[data-shown]) {
   --install-prompt-tail: calc(var(--install-prompt-height, 89px) + var(--space-4));
@@ -227,9 +197,9 @@
  * `.page-scrollport` ist die Rolle „ich bin der Scrollport meiner Seite". Sie
  * steht bewusst nicht als Liste von Modul-Selektoren hier: eine Allowlist über
  * N Dateien deckt keine Regel ab, und dieses Repo hat das schon dreimal
- * bezahlt. Jeder Scrollport trägt sie selbst, und zwei Guards prüfen beide
- * Richtungen (test-frontend-audit.js): jede Seite mit eigenem Scrollport
- * vergibt sie, und keine `.app-content`-Regel setzt den Nachlauf mehr selbst.
+ * bezahlt. Jeder Scrollport trägt sie selbst, und test-control-cascade-pages.js
+ * misst beide Richtungen: jede Seite mit eigenem Scrollport vergibt sie, und
+ * an `.app-content` kommt der Nachlauf dann nicht mehr an.
  *
  * `:not(:has(.page-scrollport))` an BEIDEN Selektoren, und das ist keine
  * Symmetrie um ihrer selbst willen. Am Default-Port beantwortet es „bringt die
@@ -266,7 +236,7 @@
  * Rolle bringt die Positionierung deshalb selbst mit, statt sie jedem Modul
  * einzeln abzuverlangen. Gemessen auf allen Seiten mit eigenem Scrollport
  * (Kalender in allen vier Ansichten, 390 und 1440): kein Element verschiebt
- * sich. Guard: test-frontend-audit.js. */
+ * sich. Guard: test-control-cascade-pages.js. */
 .page-scrollport {
   position: relative;
 }

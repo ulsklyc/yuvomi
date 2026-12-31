@@ -2,9 +2,9 @@ import { op, idParam, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIME_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  CYCLE_SETTING_RANGES, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
+  CYCLE_SETTING_RANGES, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT, FEED_RETENTION_DAYS, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
   MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
-  SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, VISIBILITIES,
+  SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, SUMMARY_AREAS, VISIBILITIES,
 } from '../../services/health-fields.js';
 import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
@@ -124,7 +124,7 @@ const PERSON_QUERY = {
  */
 const boundQuery = (name, column) => ({
   name, in: 'query', required: false, schema: { type: 'string' },
-  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`. ${QUERY_NOTE}`,
+  description: `${name === 'from' ? 'Lower' : 'Upper'} bound (inclusive) on \`${column}\`, compared as text: a day \`YYYY-MM-DD\` or a wall-clock time \`YYYY-MM-DDTHH:MM\`.${name === 'to' && column.endsWith('_at') ? ' A bare day sorts before every time of that day; `YYYY-MM-DD~` takes the whole day in.' : ''} ${QUERY_NOTE}`,
 });
 /** @param {string} column */
 const boundQueries = (column) => [boundQuery('from', column), boundQuery('to', column)];
@@ -135,6 +135,28 @@ const DAY_QUERIES = ['from', 'to'].map((name) => ({
 }));
 /** @param {string} what */
 const typeQuery = (what) => ({ name: 'type', in: 'query', required: false, schema: { type: 'string' }, description: `Only ${what} of this type. ${QUERY_NOTE}` });
+
+// The change feed of vitals and activities (#1002).
+const FEED_QUERIES = [
+  { name: 'updated_since', in: 'query', required: false, schema: { type: 'string' }, description: `Change feed: every row written or removed at or after this time (record time, not event time). ISO 8601 with \`Z\` or an offset, whole seconds; encode \`+\` as \`%2B\`. Start of a feed only, then follow \`next_cursor\`. ${QUERY_NOTE}` },
+  { name: 'cursor', in: 'query', required: false, schema: { type: 'string' }, description: `Change feed: the \`next_cursor\` of an earlier answer, opaque. Bound to the caller, the list and \`user_id\`. ${QUERY_NOTE}` },
+  { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: FEED_MAX_LIMIT }, 'x-accepts': {}, description: `Change feed: entries per page (rows and removals together), default ${FEED_DEFAULT_LIMIT}. Ignored without \`updated_since\` or \`cursor\`.` },
+];
+const feedNote = (/** @type {string} */ list) => `**Change feed.** With \`updated_since\` or \`cursor\` the answer is \`{ data, deleted, next_cursor, has_more }\`: \`data\` holds the rows of this list that were written since (in the order of the writes, in their current form), \`deleted\` holds \`{ id, deleted_at }\` for rows the caller could read and no longer can, either deleted or no longer shared. No health values are in a removal. Apply both; repeats are possible, so upsert by \`id\`. Repeat with \`next_cursor\` while \`has_more\`, and keep the last one for the next poll. \`type\`, \`from\`, \`to\` and \`latest\` cannot be combined with it (400).\n\n**Full sweep.** 410 \`health_sync_sweep_required\` means the changes since that position are no longer complete: removals are kept ${FEED_RETENTION_DAYS} days, so an \`updated_since\` or a last poll older than that, a restored backup or a change of the caller's care grants ends here. Store the \`next_cursor\` of the 410, load \`${list}\` without these parameters, drop local rows it does not contain, then continue from that cursor. A first sync is such a sweep: send \`updated_since=1970-01-01T00:00:00Z\` to get the cursor. Only a cursor notices a change of care grants, so use \`updated_since\` to start a feed, not to poll it.`;
+/**
+ * A list with a feed: its operation plus the 410.
+ * @param {ReturnType<typeof checked>} operation
+ */
+const withFeed = (operation) => ({
+  ...operation,
+  responses: {
+    ...operation.responses,
+    410: {
+      description: 'Change feed only: a full sweep is needed.',
+      content: { 'application/json': { schema: { type: 'object', properties: { error: { type: 'string' }, code: { type: 'integer' }, reason: { type: 'string' }, next_cursor: { type: 'string' } } } } },
+    },
+  },
+});
 
 const ORDER_NOTE = 'A request outside the schema (a value that is not of its type, a number or a list in a text field, a value outside its list, '
   + 'a path id that is not plain decimal digits) answers 400 with `fields` before anything is looked up, so it comes before the 404, 403 and 409 of the route.';
@@ -452,8 +474,47 @@ const CYCLE_IMPORT_RESPONSES = {
 /** `/api/v1/health/vitals` to `/api/v1/health/export/meds-logs`. */
 function healthRecordPaths() {
   return {
+    '/api/v1/health/summary': {
+      get: checked({
+        summary: 'Read all health areas in one request',
+        tag: 'Health',
+        params: [
+          PERSON_QUERY,
+          {
+            name: 'areas',
+            in: 'query',
+            required: false,
+            style: 'form',
+            explode: false,
+            schema: { type: 'array', minItems: 1, items: { type: 'string', enum: [...SUMMARY_AREAS] } },
+            'x-accepts': {
+              anyOf: [
+                { type: 'array', minItems: 1, items: { type: 'string', enum: [...SUMMARY_AREAS] } },
+                { type: 'array', minItems: 1, maxItems: 1, items: { type: 'string', enum: [''] } },
+              ],
+            },
+            description: `Comma-separated summary keys to read (\`${SUMMARY_AREAS.join('`, `')}\`). Duplicates are ignored. Omitted or empty reads all areas; an unknown key is 400. A repeated parameter reads as one list.`,
+          },
+          { name: 'include', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`: \`schedules\`, \`logs\`. ${QUERY_NOTE}` },
+          { name: 'logs_from', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'logs_to', in: 'query', required: false, schema: { type: 'string' }, description: `As on \`GET /health/medications\`. ${QUERY_NOTE}` },
+          { name: 'vitals_latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 }, description: `\`latest\` of \`GET /health/vitals\`: without it \`vitals\` holds every reading of the period, or the whole history when no period is given. ${QUERY_NOTE}` },
+          { name: 'vitals_from', in: 'query', required: false, schema: { type: 'string' }, description: `\`from\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+          { name: 'vitals_to', in: 'query', required: false, schema: { type: 'string' }, description: `\`to\` of \`GET /health/vitals\`. ${QUERY_NOTE}` },
+        ],
+        description: 'Each key of `data` is the `data` of one area route for the same caller and the same `user_id`, under that route\'s own visibility and permission rules: `vitals`, `medications`, `cycle_periods`, `cycle_logs`, `cycle_settings`, `fasting` (`/fasting/state`), `prevention_due`, `labs`, `activities`, `nutrition` (`/nutrition/summary` for today). With `vitals_latest` it also holds `vital_unit_counts`, the `unit_counts` of `/vitals`. When `areas` is given, only those readers run; duplicates are ignored and empty reads all areas. If one area reader throws, the healthy areas are still answered with 200 and the optional top-level `failed` array names the failed keys (never in `data`); if every attempted reader throws, the request answers 500. Two keys can be missing without failing: `fasting` where its route refuses, without the fasting right of the caller or the person, and `cycle_settings` for another person (they are always the caller\'s own). Without the Health module the whole request is 403. A preference that hides the cycle area in the app does not change the answer, as it does not on the cycle routes.',
+      }),
+    },
     '/api/v1/health/vitals': {
-      get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
+      get: withFeed(checked({
+        summary: 'List vital measurements',
+        tag: 'Health',
+        params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at'), {
+          name: 'latest', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 },
+          description: `Answer only the newest readings, this many of every type, plus those between \`from\` and \`to\` when one of the two is given. The answer then also holds \`unit_counts\`: \`{ type, unit, count }\` over all readings the other filters match, whatever \`from\` and \`to\` say. ${QUERY_NOTE}`,
+        }, ...FEED_QUERIES],
+        description: `Scoped to the viewer; \`?user_id=\` filters to a family member (only their \`family\`-visible rows).\n\n${feedNote('/api/v1/health/vitals')}`,
+      })),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
@@ -573,7 +634,7 @@ function healthRecordPaths() {
       delete: checked({ summary: 'Delete an analyte result', tag: 'Health', params: [RESULT_ID], stateChanging: true }),
     },
     '/api/v1/health/activities': {
-      get: checked({ summary: 'List activities', tag: 'Health', params: [PERSON_QUERY, typeQuery('activities'), ...boundQueries('performed_at')], description: 'Scoped to the viewer.' }),
+      get: withFeed(checked({ summary: 'List activities', tag: 'Health', params: [PERSON_QUERY, typeQuery('activities'), ...boundQueries('performed_at'), ...FEED_QUERIES], description: `Scoped to the viewer.\n\n${feedNote('/api/v1/health/activities')}` })),
       post: checked({ summary: 'Create an activity', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'performed_at'], properties: { ...ACTIVITY_FIELDS, user_id: OWNER } }), description: WALL_CLOCK_INPUT.trim() }),
     },
     '/api/v1/health/activities/{id}': {
@@ -783,6 +844,9 @@ function healthPreventionAndNutritionPaths() {
     '/api/v1/health/nutrition/entries': {
       get: checked({ summary: 'List logged nutrition entries', tag: 'Health', params: [PERSON_QUERY, ...DAY_QUERIES, { name: 'meal_type', in: 'query', required: false, schema: { type: 'string', enum: [...MEAL_TYPES] }, description: `Only this meal. ${QUERY_NOTE}` }], description: 'Scoped to the viewer; `?user_id=` filters to a family member (their `all`-visible rows, or every row if the viewer is a caregiver for that person). `from`/`to` compare the DATE part of `consumed_at`, which is household wall-clock time rather than an instant.' }),
       post: checked({ summary: 'Log a nutrition entry', tag: 'Health', stateChanging: true, requestBody: body({ required: ['title', 'consumed_at'], properties: { ...nutritionEntryFields(), user_id: OWNER } }), description: 'The eight nutrients are stored as VALUES, never as a reference to a recipe: editing a recipe next month must not rewrite what somebody ate last week (docs/DECISIONS.md entry 8). A nutrient left out stays null ("not stated") and is not zero. Without `visibility` the row takes the OWNER\'s default, not the caller\'s.' }),
+    },
+    '/api/v1/health/nutrition/entries/from-recipe': {
+      post: checked({ summary: 'Log portions of a recipe as eaten', tag: 'Health', stateChanging: true, requestBody: body({ required: ['recipe_id', 'portions', 'consumed_at'], properties: { recipe_id: { type: 'integer', minimum: 1, description: 'The recipe that was eaten.' }, portions: { type: 'number', minimum: 0.01, maximum: MAX_LOG_PORTIONS, description: 'How many portions were eaten; fractions such as 1.5 are fine.' }, consumed_at: wallClock, meal_type: oneOf(MEAL_TYPES, 'The meal; `null` or left out means none.', { nullable: true }), user_id: OWNER } }), description: 'Writes one intake entry: the recipe title, and each per-portion value of the recipe times `portions` (a value the recipe does not state stays null, 0 stays 0). The numbers are COPIED: editing or deleting the recipe later does not change the entry. The visibility is the OWNER\'s default. Needs write access to `health` and read access to `meals` (403 otherwise, for the recipe with `reason: cross_module_access`). 404 `recipes_recipe_not_found`; 400 `health_nutrition_recipe_no_servings` for a recipe without a number of portions; 400 when a product exceeds ' + MAX_NUTRIENT + '.' }),
     },
     '/api/v1/health/nutrition/entries/{id}': {
       patch: checked({ summary: 'Update a nutrition entry', tag: 'Health', params: [NUTRITION_ENTRY_ID], stateChanging: true, requestBody: body({ properties: nutritionEntryFields({ create: false }) }), description: 'Only the fields present are changed. Sending a nutrient as null clears it back to "not stated"; sending 0 states zero.' + WALL_CLOCK_INPUT }),

@@ -29,6 +29,7 @@
 
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { showToast } from '/utils/toast-show.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { iconNames, iconElement } from '/utils/lucide-icons.ts';
@@ -139,7 +140,7 @@ function buildDialog(current: string | null, resolve: ResolveChoice, suggestions
       <div class="icon-picker__results" id="icon-picker-results" role="group"
            aria-label="${t('iconPicker.resultsLabel')}"></div>
       <p class="icon-picker__empty" id="icon-picker-empty" hidden>${t('iconPicker.noResults')}</p>
-      <footer class="icon-picker__footer">
+      <footer class="icon-picker__footer" data-dialog-actions>
         <button type="button" class="btn btn--ghost" id="icon-picker-clear">${t('iconPicker.clear')}</button>
         <button type="button" class="btn btn--secondary" id="icon-picker-cancel">${t('common.cancel')}</button>
       </footer>
@@ -273,7 +274,7 @@ export function openIconPicker(
     if (!iconNames().length) {
       // Lucide ist noch nicht da (oder ausgefallen): ein leerer Dialog wäre die
       // schlechtere Antwort als keiner.
-      window.yuvomi?.showToast(t('iconPicker.unavailable'), 'danger');
+      showToast(t('iconPicker.unavailable'), 'danger');
       resolve(undefined);
       return;
     }

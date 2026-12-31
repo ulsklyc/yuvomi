@@ -594,3 +594,25 @@ test('ein unbrauchbarer Waehrungscode faellt auf die Haushaltswaehrung zurueck',
     setFallbackCurrency('EUR');
   }
 });
+
+// Drei eigene Formatierer bedeuteten vier Vorzeichenkonventionen: dieselbe Zahl stand in zwei Reitern verschieden da.
+// Wer einen Betrag zeichnet, waehlt eine Rolle; ein unbekannter Rollenname ist ein Typfehler (MoneyRole).
+test('formatSignedAmount: die Rolle bestimmt Vorzeichen, Ton und Klasse gemeinsam', () => {
+  const as = (/** @type {number} */ amount, /** @type {Parameters<typeof formatSignedAmount>[1]} */ options) => {
+    const { text, tone, className } = formatSignedAmount(amount, { currency: 'EUR', block: 'b', ...options });
+    assert.equal(className, `b--${tone}`);
+    return [text.replace(/[^+\-\u22120-9,]/g, '').replace('\u2212', '-'), tone];
+  };
+  assert.deepEqual([5, -5, 0].map((n) => as(n, { role: 'flow' })), [['+5,00', 'positive'], ['-5,00', 'negative'], ['0,00', 'neutral']], 'Bewegung: immer mit Vorzeichen, ausser null');
+  assert.deepEqual([5, -5].map((n) => as(n, { role: 'balance' })), [['5,00', 'positive'], ['-5,00', 'negative']], 'Stand: nur das Minus');
+  assert.deepEqual([5, -5].map((n) => as(n, { role: 'total' })), [['5,00', 'neutral'], ['5,00', 'neutral']], 'Summe: die Richtung steht im Label');
+  assert.deepEqual(as(-5, { role: 'total', tone: 'negative' }), ['5,00', 'negative']);
+  assert.deepEqual(as(-5, { role: 'plain', tone: 'negative' }), ['5,00', 'neutral'], 'schlicht: nie ein Ton');
+});
+
+// 131072.02 * 100 ist als Gleitkomma 13107201.999999998: gezaehlt werden die Stellen am Text.
+test('amountInputProblem: die Stellen zaehlen am Text, nicht an einer Toleranz', () => {
+  for (const good of ['131072,02', '1,10', '0,29', '99999999,99']) assert.equal(amountInputProblem(good, 'EUR'), null, good);
+  assert.equal(amountInputProblem('0,000000000001', 'EUR'), 'precision');
+  assert.equal(amountInputProblem('131072,020000001', 'EUR'), 'precision', 'naeher am Raster als jede Toleranz');
+});

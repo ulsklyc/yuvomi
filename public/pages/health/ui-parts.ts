@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { wireWhoSees } from '/utils/health-person-switcher.ts';
 import { symptomIntensityLabelKey } from '/shared/health-cycle/vocabulary.ts';
-import { writeHealthPerson } from '/utils/health-person.ts';
+import { dropPersonFromAddress, writeHealthPerson } from '/utils/health-person.ts';
 import type { AreaState, HealthMember } from './types.ts';
 
 // Der Personen-Umschalter (`personSwitcherMarkup`) wohnt seit Runde 7 in
@@ -39,6 +39,7 @@ export function wirePersonSwitcher(view: AreaState, onSwitch: () => void | Promi
       view.personId = id;
       // Die Wahl gilt fuer das ganze Modul (R23, D4).
       writeHealthPerson(view.meId, id);
+      dropPersonFromAddress();
       await onSwitch();
       // Die neue Pille steht womoeglich schon im Kopf (health-hoist.js):
       // ueber ihr Menue finden, nicht nur im Panel.
@@ -162,7 +163,7 @@ export function symptomIntensityDotsHTML(level: number) {
 
 /**
  * Das Aufklappelement "Weitere Angaben" als lit-html-Template: dasselbe Markup
- * wie `advancedSection()` (components/modal.js), dessen Inhalt ein String sein
+ * wie `advancedSection()` (components/modal/advanced-section.ts), dessen Inhalt ein String sein
  * muss. modal.js bleibt ohne lit-html (es liegt im Kern-Bundle); die Gleichheit
  * der beiden haelt test:health-cycle fest.
  */

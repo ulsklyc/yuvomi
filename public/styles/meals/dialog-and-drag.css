@@ -10,7 +10,8 @@
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background-color: var(--glass-bg-card);
+  /* Opaque like every menu (.popover-menu): the form behind it showed through (#1507). */
+  background-color: var(--color-surface);
   border: 1px solid var(--glass-border-subtle);
   border-radius: var(--radius-glass-inner);
   box-shadow: var(--glass-shadow-md);
@@ -88,9 +89,8 @@
  * Container .ingredient-list und der Add-Button. */
 
 /* EIN DIALEKT FUER "ZUTAT HINZUFUEGEN" (Re-Critique 2026-09-28, A4 P2-10):
- * hier stand ein orangefarbener Textlink, im Rezeptdialog eine violette
- * Kapsel - beide vor derselben Zeile (ingredientRowHTML). Beide sind jetzt
- * `btn btn--secondary` mit Plus; hier bleibt nur die Lage. */
+ * hier und im Rezeptdialog `btn btn--secondary` mit Plus, unter denselben
+ * Zeilen (ingredientRowHTML). Hier steht nur die Lage. */
 .add-ingredient-btn {
   align-self: flex-start;
 }
@@ -301,4 +301,10 @@
   }
 }
 
+.meal-reminder__fields {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
 }

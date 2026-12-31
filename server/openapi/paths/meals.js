@@ -1,5 +1,5 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
+import { OPTIONAL_DATE_PATTERN, OPTIONAL_TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import { MEAL_DELETE_SCOPES, MEAL_TYPES, MEAL_UPDATE_SCOPES } from '../../services/meals-fields.js';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_MEAL_ASSIGNMENTS } from '../array-limits.js';
 
@@ -44,9 +44,19 @@ const COOK_PROPERTY = {
   description: `The household member who cooks this meal, or \`null\` for nobody. The id is a positive integer; ${LEGACY_NOTE} An empty string, a fraction or any other form is refused with 400. Only a household member can be chosen: housekeeping staff, split-expense guests, wall tablets and deactivated accounts are refused with 400, and an id that belongs to no account gets the same answer. A cook that is already stored on the meal stays valid; for \`scope=series\` that is the cook stored on the series.`,
 };
 
-const COOK_READ_NOTE = 'A meal carries its cook next to `created_by`: `cook_user_id` (or `null`), `cook_name` and `cook_color`. The picture of the cook is not repeated on every meal; it is on the member (`GET /api/v1/family/members`; a scoped token needs `family:read` for it, `meals:read` alone is refused there with 403). A meal of a weekly series also names the cook stored on the series as `recurrence_cook_user_id`, which can differ from its own.';
+const COOK_READ_NOTE = 'A meal carries its cook next to `created_by`: `cook_user_id` (or `null`), `cook_name` and `cook_color`. The picture of the cook is not repeated on every meal; it is on the member (`GET /api/v1/family/members`; a scoped token needs `family:read` for it, `meals:read` alone is refused there with 403). A meal of a weekly series also names the cook stored on the series as `recurrence_cook_user_id`, and the time of the series as `recurrence_start_time` and `recurrence_duration_minutes`; each can differ from its own.';
 
 const MEAL_TYPE = { type: 'string', enum: [...MEAL_TYPES] };
+
+// Own time and duration of a meal (#2676, public/shared/meal-time.ts).
+const START_TIME = {
+  type: ['string', 'null'], pattern: OPTIONAL_TIME_PATTERN,
+  description: 'Own start time of the meal, `HH:MM` in the household time zone; `null` or `""` means none, then the meal counts at the default of its type (breakfast 08:00, lunch 12:30, snack 15:30, dinner 18:30). On an update a missing field keeps the stored time.',
+};
+const DURATION_MINUTES = {
+  type: ['integer', 'null'], minimum: 1, maximum: 1440,
+  description: 'Own duration in minutes; `null` means none, then the meal takes 30 minutes. It may run past midnight. On an update a missing field keeps the stored duration.',
+};
 const TITLE = { type: 'string', description: 'Checked by the route after trimming.' };
 const NOTES = { type: ['string', 'null'], description: '`null` or `""` means none.' };
 const RECIPE_URL = { type: ['string', 'null'], description: '`null` or `""` means none.' };
@@ -86,6 +96,8 @@ function mealBody({ required = [], create = false } = {}) {
       recipe_url: RECIPE_URL,
       recipe_id: RECIPE_ID,
       cook_user_id: COOK_PROPERTY,
+      start_time: START_TIME,
+      duration_minutes: DURATION_MINUTES,
       ...(create ? {
         repeat_weekly: { type: 'boolean', default: false, description: 'Create a weekly series from this meal. The series stores the cook as well, and every meal created from it starts with that cook.' },
         repeat_until: { ...REPEAT_UNTIL, description: 'Last date of the series as `YYYY-MM-DD`; empty, `null` or missing means it never ends. Read only with `repeat_weekly: true`.' },
@@ -132,7 +144,7 @@ export function mealsPaths() {
       get: withValidationRefusal(op({
         summary: 'List meal plan entries',
         tag: 'Meals',
-        description: `Returns the meals of one week (\`?week=YYYY-MM-DD\`, any date of that week; default: the current week) with their ingredients. ${COOK_READ_NOTE}`,
+        description: `Returns the meals of one week (\`?week=YYYY-MM-DD\`, any date of that week; default: the current week) with their ingredients. Each meal also includes \`has_reminder\` for the caller (always \`false\` with \`audience=household\` or without \`calendar:read\`). ${COOK_READ_NOTE}`,
         params: [{
           name: 'week', in: 'query', required: false, schema: { type: 'string', format: 'date' },
           description: `Any day of the wanted week, \`YYYY-MM-DD\`; left out: the current week of the household. A day that does not exist (\`2026-02-30\`, \`2026-13-45\`), another form or an empty value is 400; until #2810 another form fell back silently to the current week, a month or day out of range answered 500, and \`2026-02-30\` rolled over into March. ${QUERY_NOTE}`,
@@ -146,6 +158,17 @@ export function mealsPaths() {
         requestBody: mealBody({ required: ['date', 'meal_type', 'title'], create: true }),
       })),
     },
+    '/api/v1/meals/feed': {
+      get: op({
+        summary: "Get the calling user's own meal plan ICS feed status",
+        tag: 'Meals',
+        description: 'Response: `{ data: { token, url } }`, `data` null when the feed was never enabled. The feed content is household-wide; the token is personal, so revoking it affects only this one subscription.',
+      }),
+      delete: op({ summary: "Revoke the calling user's own meal plan feed subscription", tag: 'Meals', stateChanging: true }),
+    },
+    '/api/v1/meals/feed/regenerate': {
+      post: op({ summary: 'Issue a new meal plan feed token, invalidating the previous URL', tag: 'Meals', stateChanging: true }),
+    },
     '/api/v1/meals/suggestions': {
       get: withValidationRefusal(op({
         summary: 'Get meal suggestions',
@@ -157,7 +180,7 @@ export function mealsPaths() {
       put: withValidationRefusal(op({
         summary: 'Update meal plan entry',
         tag: 'Meals',
-        description: 'Every field is optional: a field left out stays as it is. Changes this meal alone. With `?scope=series` on a meal of a weekly series, the content fields are written to the series and to every meal created from it. `cook_user_id` follows the same choice: without `scope` it changes the cook of this meal and leaves the series untouched; with `scope=series` it reaches the series and all its meals. A missing `cook_user_id` leaves every cook as it is - in a series edit as well, so a meal whose cook was changed on its own keeps it. `repeat_until` and `ingredients` are read with `scope=series` only; there `ingredients`, when sent, replaces the whole list. A request outside the schema is a 400 before the meal is looked up, so it comes before a 404.',
+        description: 'Every field is optional: a field left out stays as it is. Changes this meal alone. With `?scope=series` on a meal of a weekly series, the content fields are written to the series and to every meal created from it. `start_time` and `duration_minutes`, when sent with `scope=series`, reach the series and all its meals; left out, every meal keeps its own. `cook_user_id` follows the same choice: without `scope` it changes the cook of this meal and leaves the series untouched; with `scope=series` it reaches the series and all its meals. A missing `cook_user_id` leaves every cook as it is - in a series edit as well, so a meal whose cook was changed on its own keeps it. `repeat_until` and `ingredients` are read with `scope=series` only; there `ingredients`, when sent, replaces the whole list. A request outside the schema is a 400 before the meal is looked up, so it comes before a 404.',
         params: [mealId(), scopeQuery(MEAL_UPDATE_SCOPES, '`single` (this meal; the same as leaving it out) or `series` (the whole weekly series; on a meal outside a series it changes this meal alone).')],
         stateChanging: true,
         requestBody: mealBody(),
@@ -203,7 +226,7 @@ export function mealsPaths() {
       post: op({
         summary: 'Transfer meal ingredients to shopping list',
         tag: 'Meals',
-        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - means the ingredient is skipped and counted in `skipped` instead of being added twice; rows of one name in one transfer become one item. This is the one rule of every kitchen path to the shopping list (recipe, meal, meal-plan import, pantry). A meal planned from a recipe gets the recipe ingredients as its own on the first transfer. The response carries `added_ids` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. ' + 'Creates shopping items, so it requires write access to the `shopping` module in addition to `meals` - a credential scoped to the meal plan alone is refused with 403. ' + TRANSFER_ORDER + HANDOVER_LIMIT_NOTE,
+        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - gets the amount of the ingredient added: the same unit is summed, anything else is joined (`2 + 1 pieces`). It is counted in `updated` and named in `updated_items` (`id`, `before`, `after`). An ingredient without an amount, or whose joined amount would exceed 100 characters, leaves the item as it is and is counted in `skipped`. Rows of one name in one transfer become one item. Transfers from a recipe or the pantry do not add amounts, they skip. Ingredient names marked as usually at home (#3792) are left out without being marked transferred; when at least one is left out, `usual_skipped` carries their count. A meal planned from a recipe gets the recipe ingredients as its own on the first transfer. The response carries `added_ids`, `updated_items` and `ingredient_ids` for POST /api/v1/shopping/items/undo-transfer. ' + 'Creates shopping items, so it requires write access to the `shopping` module in addition to `meals` - a credential scoped to the meal plan alone is refused with 403. ' + TRANSFER_ORDER + HANDOVER_LIMIT_NOTE,
         params: [mealId()],
         stateChanging: true,
         requestBody: body({ required: ['listId'], properties: { listId: LIST_ID } }),
@@ -214,7 +237,7 @@ export function mealsPaths() {
       post: op({
         summary: 'Transfer weekly meal ingredients to shopping list',
         tag: 'Meals',
-        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - means the ingredient is skipped and counted in `skipped` instead of being added twice; rows of one name in one transfer become one item. This is the one rule of every kitchen path to the shopping list (recipe, meal, meal-plan import, pantry). Meals planned from a recipe are included (their recipe ingredients become their own). ' + 'Creates shopping items, so it requires write access to the `shopping` module in addition to `meals` - a credential scoped to the meal plan alone is refused with 403. ' + TRANSFER_ORDER + HANDOVER_LIMIT_NOTE,
+        description: 'An open (unchecked) item of the same name on the list - compared trimmed, with whitespace collapsed and case-insensitive - gets the amount of the ingredient added: the same unit is summed, anything else is joined (`2 + 1 pieces`). It is counted in `updated` and named in `updated_items` (`id`, `before`, `after`). An ingredient without an amount, or whose joined amount would exceed 100 characters, leaves the item as it is and is counted in `skipped`. Rows of one name in one transfer become one item. Transfers from a recipe or the pantry do not add amounts, they skip. Ingredient names marked as usually at home (#3792) are left out without being marked transferred; when at least one is left out, `usual_skipped` carries their count. Meals planned from a recipe are included (their recipe ingredients become their own). ' + 'Creates shopping items, so it requires write access to the `shopping` module in addition to `meals` - a credential scoped to the meal plan alone is refused with 403. ' + TRANSFER_ORDER + HANDOVER_LIMIT_NOTE,
         stateChanging: true,
         requestBody: body({
           required: ['listId', 'week'],
@@ -230,7 +253,7 @@ export function mealsPaths() {
       post: op({
         summary: 'Apply a set of planned meals at once',
         tag: 'Meals',
-        description: 'Body: { assignments, replace_existing?, skip_occupied? }. Creates one meal per assignment (`date`, `meal_type`, `title`, optional `notes`, `recipe_url`, `recipe_id`, `cook_user_id`, `ingredients`) in a single transaction and returns them. Without `replace_existing` or `skip_occupied`, nothing is skipped or overwritten: the new meals are added next to any meal already planned for the same date and meal type. With `replace_existing: true`, every meal already planned for a date and meal type pair named in `assignments` is deleted first (an occurrence of a weekly series is excepted from the series, so it does not come back); other slots stay untouched. With `skip_occupied: true`, an assignment whose date and meal type pair already holds a meal before the call is not created and is listed in `skipped` instead, with its position in `assignments` as `index`; an occurrence of a weekly series counts as a meal even if its week was never opened, a deleted occurrence does not. Several assignments for the same pair that was empty before the call are all created. `skip_occupied` and `replace_existing` together are refused with 400. If any assignment is invalid or names an unknown recipe, the request is refused with 400 and nothing is written.',
+        description: 'Body: { assignments, replace_existing?, skip_occupied? }. Creates one meal per assignment (`date`, `meal_type`, `title`, optional `notes`, `recipe_url`, `recipe_id`, `cook_user_id`, `start_time`, `duration_minutes`, `ingredients`) in a single transaction and returns them. Without `replace_existing` or `skip_occupied`, nothing is skipped or overwritten: the new meals are added next to any meal already planned for the same date and meal type. With `replace_existing: true`, every meal already planned for a date and meal type pair named in `assignments` is deleted first (an occurrence of a weekly series is excepted from the series, so it does not come back); other slots stay untouched. With `skip_occupied: true`, an assignment whose date and meal type pair already holds a meal before the call is not created and is listed in `skipped` instead, with its position in `assignments` as `index`; an occurrence of a weekly series counts as a meal even if its week was never opened, a deleted occurrence does not. Several assignments for the same pair that was empty before the call are all created. `skip_occupied` and `replace_existing` together are refused with 400. If any assignment is invalid or names an unknown recipe, the request is refused with 400 and nothing is written.',
         stateChanging: true,
         requestBody: body({
           required: ['assignments'],
@@ -251,6 +274,8 @@ export function mealsPaths() {
                   recipe_url: RECIPE_URL,
                   recipe_id: RECIPE_ID,
                   cook_user_id: COOK_PROPERTY,
+                  start_time: START_TIME,
+                  duration_minutes: DURATION_MINUTES,
                   ingredients: INGREDIENTS,
                 },
               },
@@ -302,7 +327,7 @@ const SELECTED_RECIPE_GONE = '`meals_selected_recipe_not_found` (400, the chosen
 const SHOPPING_WRITE_REQUIRED = '`cross_module_access` (403, the caller has no write access to the shopping module - for API tokens a `shopping:write` scope)';
 const CASE_REASONS = {
   '/api/v1/meals': { post: SELECTED_RECIPE_GONE },
-  '/api/v1/meals/{id}': { put: SELECTED_RECIPE_GONE },
+  '/api/v1/meals/{id}': { put: `${SELECTED_RECIPE_GONE}, \`meals_series_day_taken\` (409, a meal of a weekly series cannot move to a day on which its series has a meal, also one not listed yet)` },
   '/api/v1/meals/apply-plan': { post: SELECTED_RECIPE_GONE },
   '/api/v1/meals/{id}/to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },
   '/api/v1/meals/week-to-shopping-list': { post: SHOPPING_WRITE_REQUIRED },

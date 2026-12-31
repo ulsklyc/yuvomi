@@ -26,6 +26,7 @@ import type { TodayTimeline } from './timeline.ts';
 export interface WidgetEntry {
   id: string;
   visible?: boolean;
+  options?: { scope?: string };
 }
 
 /** The window as the shell exposes it to this module (only the call made here). */
@@ -95,6 +96,7 @@ function groupOverdueRows(rows: TodayRow[]): TodayRow[] {
 /** Der Blatt-Kontext - Cockpit, Wand und Kennzahlreihe fragen denselben. */
 function todaySheetContextFor(cfg: WidgetEntry[], now: Date, existing: TodayRow[] = [], { isDisplay = false }: { isDisplay?: boolean } = {}) {
   const todayKey = zonedDateKey(now);
+  const healthScope = cfg.find((w) => w.id === 'health')?.options?.scope ?? null;
   return todaySheetContext({
     todayKey,
     tomorrowKey: addLocalDays(todayKey, 1),
@@ -103,6 +105,7 @@ function todaySheetContextFor(cfg: WidgetEntry[], now: Date, existing: TodayRow[
     isModuleDisabled: (module: string) => Boolean(isModuleDisabled(module)),
     existing,
     isDisplay,
+    healthScope,
   });
 }
 

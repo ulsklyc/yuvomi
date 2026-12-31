@@ -393,7 +393,7 @@
               Kontakte
             </h1>
             <p class="settings-leaf-header__description">
-              CardDAV-Konten und Adressbücher verwalten.
+              Festlegen, wie Kontakte angezeigt werden, und CardDAV-Adressbücher verbinden.
             </p>
           </header>
           <div class="settings-leaf">
@@ -409,6 +409,27 @@
                 </i>
               </a>
             </div>
+            <div class="settings-sheet-section" data-part="contacts" data-section-id="options-contacts" id="settings-section-options-contacts">
+              <section class="settings-section">
+                <div class="row-carrier settings-group">
+                  <div class="settings-setting-row settings-setting-row--switch">
+                    <label class="toggle-row toggle-row--switch">
+                      <span class="toggle-row__label">
+                        Bei Kontakten den Nachnamen zuerst anzeigen
+                      </span>
+                      <span class="toggle">
+                        <input aria-describedby="contacts-family-name-first-hint" id="contacts-family-name-first" role="switch" type="checkbox">
+                        <span aria-hidden="true" class="toggle__track">
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                <p class="form-hint settings-group__footer" id="contacts-family-name-first-hint">
+                  Gilt für alle im Haushalt, überall wo ein Kontakt steht. Gespeicherte Namen, der Export und CardDAV bleiben, wie sie sind.
+                </p>
+              </section>
+            </div>
             <div class="settings-sheet-section" data-section-id="sync-contacts" id="settings-section-sync-contacts">
               <section aria-label="CardDAV Kontakte" class="settings-section">
                 <div class="settings-card">
@@ -418,9 +439,9 @@
                   <div class="settings-sync-accounts" id="cardav-accounts">
                     <article class="caldav-account-item">
                       <section class="settings-status-summary settings-status-summary--success">
-                        <h3 class="settings-status-summary__title">
+                        <h2 class="settings-status-summary__title">
                           golden.carddav.family
-                        </h3>
+                        </h2>
                         <p aria-live="polite" class="settings-status-summary__status" id="cardav-status-911">
                           Verbunden
                         </p>

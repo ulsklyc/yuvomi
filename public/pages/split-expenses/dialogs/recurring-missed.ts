@@ -3,17 +3,13 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import { openModal as openSharedModal, closeModal, askOverModal } from '/components/modal.js';
+import { askOverModal } from '/components/modal/index.ts';
+import { missedDatesChoice, type MissedAnswer } from '/components/missed-dates-choice.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { html } from 'lit-html';
 import { todayKey } from '/shared/date.ts';
 import { nextRunNotBefore } from '/shared/interval-date.ts';
-import { dialogBody } from '../common.ts';
 import type { SplitRecurring } from '../types.ts';
-
-/** The answer of the question about missed dates; null when cancelled. */
-type MissedAnswer = 'skip' | 'book' | null;
 
 /**
  * DIE FRAGE BEIM FORTSETZEN - ein eigener Dialog mit zwei beschrifteten
@@ -48,38 +44,10 @@ export function recurringResumeChoice(recurring: SplitRecurring): Promise<Missed
  * heute (`recurringPastDateChoice`, #1748). Gleich gebaut, damit dieselbe
  * Entscheidung gleich aussieht: der Satz, "ab dem naechsten Termin" als
  * Hauptknopf (die Vorgabe `missed: skip`), "ab `from` nachbuchen", Abbrechen.
+ * Der Dialog selbst: components/missed-dates-choice.ts, auch fuer Abos (#1233).
  */
 function recurringMissedChoice({ title, detail, skipLabel, from }: { title: string, detail: string, skipLabel: string, from: string }): Promise<MissedAnswer> {
-  return new Promise((resolve) => {
-    let resolved = false;
-    const finish = (value: MissedAnswer) => {
-      if (resolved) return;
-      resolved = true;
-      closeModal({ force: true });
-      resolve(value);
-    };
-    openSharedModal({
-      pointerDeadTime: true,
-      title,
-      size: 'sm',
-      mount: dialogBody(html`
-        <p class="modal-confirm__detail" id="split-resume-detail">${detail}</p>
-        <div class="modal-actions modal-actions--stack">
-          <div class="modal-actions modal-actions--stack split-resume-choices" role="group" aria-labelledby="split-resume-detail">
-            <button type="button" class="btn btn--primary" data-resume="skip">${skipLabel}</button>
-            <button type="button" class="btn btn--secondary" data-resume="book">${t('splitExpenses.recurring.missedBook', { date: dateText(from) })}</button>
-          </div>
-          <button type="button" class="btn btn--secondary" id="split-resume-cancel">${t('common.cancel')}</button>
-        </div>`),
-      onClose: () => finish(null),
-      onSave(panel: HTMLElement) {
-        for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-resume]')) {
-          button.addEventListener('click', () => finish(button.dataset.resume as MissedAnswer));
-        }
-        panel.querySelector('#split-resume-cancel')?.addEventListener('click', () => finish(null));
-      },
-    });
-  });
+  return missedDatesChoice({ title, detail, skipLabel, bookLabel: t('splitExpenses.recurring.missedBook', { date: dateText(from) }) });
 }
 
 /**

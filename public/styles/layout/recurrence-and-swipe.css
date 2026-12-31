@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * RRULE-Felder (Wiederholungs-Formular, shared Tasks + Kalender)
  * -------------------------------------------------------- */
@@ -119,6 +119,8 @@
 .rrule-day--active:hover {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
+  /* `.rrule-day:hover` wiegt schwerer als `--active` und gaebe sonst Akzent auf Akzent (1,24:1). */
+  color: var(--color-ink-on-vivid);
 }
 
 @media (max-width: 1023px) {

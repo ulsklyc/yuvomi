@@ -44,7 +44,7 @@ export function historyDayLabel(dayKey: string): string {
   const proxy = zonedUTCProxy(`${dayKey}T12:00:00`);
   if (!proxy) return formatDate(dayKey);
   return new Intl.DateTimeFormat(getLocale(), {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory',
   }).format(proxy);
 }
 
@@ -84,7 +84,7 @@ function headingFormatter(withYear: boolean): Intl.DateTimeFormat {
   const key = `${getLocale()}|${withYear ? 'y' : ''}`;
   let fmt = _headingFormatters.get(key);
   if (!fmt) {
-    const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' };
+    const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory' };
     if (withYear) options.year = 'numeric';
     fmt = new Intl.DateTimeFormat(getLocale(), options);
     _headingFormatters.set(key, fmt);

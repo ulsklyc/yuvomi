@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Monat auf Mobile: ZWEI FASSUNGEN, und der Schalter dazwischen wohnt im
  * Filter-Blatt (Darstellung -> "Termintitel", calendar.js).
@@ -91,14 +91,12 @@
    * die Fläche.
    *
    * AUFGABE UND TERMIN UNTERSCHEIDET DIE FORM, NICHT EINE RINGFARBE (Critique
-   * 2026-09-24, P2). Hier stand ein Ring in `--color-surface-work`, und der war
-   * die einzige Unterscheidung - ein Ring in der Farbe der Flaeche, auf der er
-   * steht: im Light kaum, im Dark gar nicht zu sehen, und auf dem Wochenende
-   * ein zweiter Ton. Jetzt ist die Aufgabe ein Quadrat mit 2px-Rundung (das
-   * Kaestchen, das sie in der Liste darunter als Checkbox-Glyph traegt), der
-   * Termin bleibt rund. Der Ring ist fuer beide derselbe: `--color-text-tertiary`,
-   * die Fassung aus der Ring-Regel oben - er haelt die 3:1, die Form sagt, was
-   * es ist. */
+   * 2026-09-24, P2). Ein Ring in der Farbe der Flaeche, auf der er steht, taugt
+   * nicht als Unterscheidung: im Light ist er kaum, im Dark gar nicht zu
+   * sehen. Die Aufgabe ist ein Quadrat mit 2px-Rundung (das Kaestchen, das sie
+   * in der Liste darunter als Checkbox-Glyph traegt), der Termin bleibt rund.
+   * Der Ring ist fuer beide derselbe: `--color-text-tertiary`, die Fassung aus
+   * der Ring-Regel oben - er haelt die 3:1, die Form sagt, was es ist. */
   .month-view:not(.month-view--titles) .cal-task-chip {
     background: var(--prio-color, var(--color-text-secondary));
     border-radius: var(--radius-2xs);
@@ -175,6 +173,13 @@
    * der Ellipsis. Sie bleibt die Kante, nicht ein Rahmen. */
   .month-view--titles .month-day .month-day__event {
     border-inline-start-width: var(--space-0h);
+  }
+
+  /* Die Personenkante deckt die unteren 3px der 15px-Zeile und schnitte den
+   * Titeln die Unterlaengen ab (g, p, y). Dieselbe Polstersumme, nach unten
+   * verschoben: der Titel steht 1px hoeher, die Zeile bleibt gleich hoch. */
+  .month-view--titles .month-day__event:has(.cal-person-marks) {
+    padding-block: 0 var(--space-0h);
   }
 
   /* Die EINE Stelle ohne Glyphen: in der Titelfassung hat der Titel auf
@@ -403,6 +408,19 @@
     margin-inline: auto;
   }
 
+  /* Markierungen (#2501) am unteren Zellrand statt in der Folge: die 48px-Zeile
+   * hat unter den Punkten ~5px, im Fluss kostete der Streifen zwei Punkte. */
+  .month-view--split:not(.month-view--titles) .month-day:has(> .month-day__visual > .month-day__markers) {
+    position: relative;
+  }
+
+  .month-view--split:not(.month-view--titles) .month-day__markers {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    margin-block-end: 0;
+  }
+
   .month-view--split:not(.month-view--titles) .month-day__more {
     display: none;
   }
@@ -469,7 +487,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  /* An der Kante von Datum und Karte, wie die Aufgaben (.agenda-tasks). */
+  /* An der Kante von Datum und Karte. */
   padding: var(--space-1) 0;
 }
 

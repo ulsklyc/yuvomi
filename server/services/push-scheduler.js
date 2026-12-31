@@ -1,11 +1,13 @@
 /**
  * Modul: Push-Scheduler
  * Zweck: Kompatibilitaets-Scheduler fuer faellige Reminder-Notifications.
- * Abhängigkeiten: server/services/notifications.js
+ *        Im selben Takt danach die persoenliche Tagesuebersicht (#3798).
+ * Abhängigkeiten: server/services/notifications.js, server/services/daily-summary.ts
  */
 import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
 import { processDueNotifications } from './notifications.js';
+import { processDailySummaries } from './daily-summary.ts';
 
 const log = createLogger('PushScheduler');
 
@@ -23,7 +25,15 @@ export async function processDuePushes(database, options = {}) {
  * @param {Parameters<typeof processDueNotifications>[1]} [options]
  */
 export function runDuePushes(options) {
-  return runDbJob((database) => processDuePushes(database, options));
+  return runDbJob(async (database) => {
+    try {
+      return await processDuePushes(database, options);
+    } finally {
+      // Its own failure: neither run takes the other one down.
+      await processDailySummaries(database, /** @type {any} */ (options))
+        .catch((err) => log.error('Daily summary run failed:', err?.message || err));
+    }
+  });
 }
 
 /** @param {{ job?: () => Promise<unknown> }} [opts] - `job` is for tests. */

@@ -9,9 +9,13 @@ import type { BirthdaysHooks, BirthdaysState } from './types.ts';
 
 export const state: BirthdaysState = {
   birthdays: [],
+  members: [],
+  onlyMine: false,
   query: '',
   loading: true,
   _container: null,
+  /** Wer angemeldet ist - fuer die Frage, ob ein Geburtstag der eigene ist. */
+  _userId: null,
   // Liste + Detail (R10 L5): ab der Schwelle steht rechts der gewaehlte
   // Geburtstag. Ein Aufbau je Seitenaufbau (render), abgebaut mit dem Signal.
   _md: null,

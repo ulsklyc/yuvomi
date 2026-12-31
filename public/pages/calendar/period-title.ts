@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
-import { addDays, dayHeadingText, getAgendaRange, isMonthSplit, mobileWeekDays, syncPeriodArrows, visibleDayRange } from './dates.ts';
+import { addDays, dayHeadingText, getAgendaRange, getRangeForView, isMonthSplit, mobileWeekDays, offeredViews, startOfWeekOf, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
 
 /**
@@ -85,8 +85,11 @@ export function periodLabelFallbacks() {
     ? getAgendaRange(state.cursor!)
     : state.view === 'week' && window.matchMedia(MOBILE_MEDIA_QUERY).matches
       ? { from: mobileWeekDays(state.cursor!)[0], to: mobileWeekDays(state.cursor!)[2] }
-      : null;
-  if (!span || span.from.slice(0, 4) !== year || span.to.slice(0, 4) !== year) return [];
+      : state.view === 'blocks' || state.view === 'people'
+        ? getRangeForView(state.view, state.cursor!)
+        : null;
+  // Over the year end the days themselves say which years are meant.
+  if (!span || (span.from.slice(0, 4) !== year && span.to.slice(0, 4) !== year)) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
 }
 
@@ -130,13 +133,50 @@ function setPeriodTitle(lbl: HTMLElement, text: string): void {
   lbl.replaceChildren(parts.before, year, parts.after);
 }
 
-function periodTitleCandidates(year: number): string[] | null {
-  if (state.view === 'month') return Array.from({ length: 12 }, (_, i) => formatMonthYear(year, i + 1));
-  if (state.view === 'week') return MONTH_NAMES().map((month) => t('calendar.weekNumberLabel', { week: 52, month, year }));
-  if (state.view === 'day') {
+function periodTitleCandidates(view: CalendarView, year: number): string[] {
+  if (view === 'month') return Array.from({ length: 12 }, (_, i) => formatMonthYear(year, i + 1));
+  if (view === 'week') return MONTH_NAMES().map((month) => t('calendar.weekNumberLabel', { week: 52, month, year }));
+  if (view === 'day') {
     return Array.from({ length: 7 }, (_, i) => dayHeadingText(addDays(state.cursor!, i), { long: true, year: true }));
   }
-  return null;
+  // Agenda, Blocks, People: a span. Two digits on both days are its widest form.
+  return Array.from({ length: 12 }, (_, i) => {
+    const from = `${year}-${String(i + 1).padStart(2, '0')}-28`;
+    return rangeTitle(from, view === 'agenda' ? getAgendaRange(from).to : addDays(from, 6));
+  });
+}
+
+/** Views whose title keeps the width of its widest form; a span stands in its own. */
+const STEADY_TITLES: CalendarView[] = ['month', 'week', 'day'];
+
+/**
+ * The widest title of every offered view, measured in one go: a change of view then
+ * measures nothing, and the head can keep room for the widest of them (#2358).
+ */
+function measurePeriodTitles(lbl: HTMLElement): Partial<Record<CalendarView, number>> {
+  const year = Number(state.cursor!.slice(0, 4));
+  const key = `${offeredViews().join()}|${document.documentElement.lang}|${year}`;
+  if (calState.periodTitleMeasure.key === key) return calState.periodTitleMeasure.px;
+  const probes = offeredViews().map((view) => ({ view, spans: periodTitleCandidates(view, year).map((text) => {
+    const probe = document.createElement('span');
+    probe.className = `${lbl.className} page-toolbar__period-probe`;
+    probe.setAttribute('aria-hidden', 'true');
+    setPeriodTitle(probe, text);
+    return probe;
+  }) }));
+  const all = probes.flatMap(({ spans }) => spans);
+  lbl.after(...all);
+  const px: Partial<Record<CalendarView, number>> = {};
+  for (const { view, spans } of probes) px[view] = Math.ceil(Math.max(...spans.map((p) => p.getBoundingClientRect().width)));
+  all.forEach((p) => p.remove());
+  calState.periodTitleMeasure = { key, px };
+  return px;
+}
+
+/** The widest title any offered view can show here, 0 without a layout. */
+export function widestPeriodTitle(lbl: HTMLElement | null): number {
+  if (!lbl?.style || !lbl.isConnected) return 0;
+  return Math.max(0, ...Object.values(measurePeriodTitles(lbl)));
 }
 
 function syncPeriodTitleWidth(lbl: HTMLElement): void {
@@ -146,27 +186,26 @@ function syncPeriodTitleWidth(lbl: HTMLElement): void {
     lbl.style.removeProperty('--period-title-min');
     return;
   }
-  const year = Number(state.cursor!.slice(0, 4));
-  const key = `${state.view}|${document.documentElement.lang}|${year}`;
-  if (calState.periodTitleMeasure.key !== key) {
-    const texts = periodTitleCandidates(year);
-    let px = 0;
-    if (texts) {
-      const probes = texts.map((text) => {
-        const probe = document.createElement('span');
-        probe.className = `${lbl.className} page-toolbar__period-probe`;
-        probe.setAttribute('aria-hidden', 'true');
-        setPeriodTitle(probe, text);
-        lbl.after(probe);
-        return probe;
-      });
-      px = Math.ceil(Math.max(...probes.map((p) => p.getBoundingClientRect().width)));
-      probes.forEach((p) => p.remove());
-    }
-    calState.periodTitleMeasure = { key, px };
-  }
-  if (calState.periodTitleMeasure.px > 0) lbl.style.setProperty('--period-title-min', `${calState.periodTitleMeasure.px}px`);
+  const px = STEADY_TITLES.includes(state.view) ? measurePeriodTitles(lbl)[state.view] ?? 0 : 0;
+  if (px > 0) lbl.style.setProperty('--period-title-min', `${px}px`);
   else lbl.style.removeProperty('--period-title-min');
+}
+
+/**
+ * Blocks and People name their seven days: an ISO week number would not fit a
+ * week that starts on Sunday or Saturday. Across the year end both years show.
+ */
+function sevenDaysTitle(): string {
+  const { from, to } = getRangeForView(state.view, state.cursor!);
+  return rangeTitle(from, to);
+}
+
+/** Two days as one title; the first names its year only where it differs. */
+function rangeTitle(from: string, to: string): string {
+  return t('calendar.dayRangeLabel', {
+    from: from.slice(0, 4) === to.slice(0, 4) ? formatDayMonth(from) : dateText(from, { year: true }),
+    to: dateText(to, { year: true }),
+  });
 }
 
 export function updateLabel(): void {
@@ -185,13 +224,14 @@ export function updateLabel(): void {
     // ist (Audit A1-19). Das Label nennt stattdessen den sichtbaren Bereich.
     setPeriodTitle(lbl, window.matchMedia(MOBILE_MEDIA_QUERY).matches
       ? t('calendar.dayRangeLabel', { from: formatDayMonth(mobileWeekDays(state.cursor!)[0]), to: dateText(mobileWeekDays(state.cursor!)[2], { year: true }) })
-      : t('calendar.weekNumberLabel', { week: getWeekNumber(state.cursor!), month: mon, year }));
+      : t('calendar.weekNumberLabel', { week: getRowWeekNumber(state.cursor!), month: mon, year }));
   }
   // Mobil der kurze Wochentag: „Donnerstag, 24.09.2026" brauchte 186px und
   // lief damit ueber die feste Breite des Labels hinaus - der Weiter-Pfeil
   // stand in der Tagesansicht 30px weiter rechts als in den drei anderen
   // (Critique 2026-09-24). „Do, 24.09.2026" traegt dieselbe Auskunft.
   if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor!, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
+  if (state.view === 'blocks' || state.view === 'people') lbl.textContent = sevenDaysTitle();
   // DIE AGENDA NENNT IHRE SPANNE, nicht nur ihren Anfang. „Ab 24.09.2026"
   // sagte nicht, wie weit die Liste reicht, und „Weiter" sprang dann still
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die
@@ -306,6 +346,17 @@ function getWeekNumber(dateStr: string): number {
   const firstDayNr = (firstThursday.getUTCDay() + 6) % 7;
   firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNr + 3);
   return 1 + Math.round((target - firstThursday) / (7 * 86400000));
+}
+
+/**
+ * Die Kalenderwoche der WOCHE, in der `dateStr` nach dem Wochenstart des
+ * Haushalts liegt - eine Regel fuer den Titel der Wochenansicht und die Zeilen
+ * des Monats (#2878). Beginnt die Woche sonntags oder samstags, reicht sie in
+ * zwei ISO-Wochen; es zaehlt die ihres Donnerstags, also die der Mehrzahl ihrer
+ * Tage. Mit Montag als Wochenstart ist es schlicht die ISO-Woche des Tags.
+ */
+export function getRowWeekNumber(dateStr: string, weekStart = state.weekStart): number {
+  return getWeekNumber(addDays(startOfWeekOf(dateStr, weekStart), (4 - weekStart + 7) % 7));
 }
 
 /**

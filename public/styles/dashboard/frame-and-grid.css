@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 
 /**
  * Modul: Dashboard
@@ -64,20 +64,13 @@
   --dashboard-grid-gap: var(--space-4);
   gap: var(--dashboard-grid-gap);
   grid-template-columns: 1fr;
-  /* IMMER DICHT, AUCH MIT EIGENER REIHENFOLGE UND IM BEARBEITEN-MODUS
-   * (Critique 2026-09-23, Entscheidung Ulas) - und in jeder Breite mit mehr
-   * als einer Spalte; bei 768px liess die Quellordnung zwei Loecher. Ab 1024px
-   * stand hier `.dashboard__grid--preserve-order` mit `grid-auto-flow: row`:
-   * wer seine Kacheln umsortiert hatte oder gerade bearbeitete, bekam die
-   * Quellordnung statt der Lueckenfuellung. Der Zweck war richtig - eine
-   * Kachel, die man nach hinten gestellt hat, soll nicht vorn auftauchen -,
-   * der Preis war zu hoch: gemessen 18 % leere Flaeche bei 1440px, und beim
-   * Umschalten in den Bearbeiten-Modus sprangen die Karten auf andere Plaetze.
-   *
-   * Was vom Zweck bleibt, traegt `dense` selbst: die gespeicherte Reihenfolge
-   * ist die RANGFOLGE, in der jede Kachel ihren fruehesten freien Platz
-   * bekommt. Nach vorn wandert nur, was in ein Loch passt, das sonst leer
-   * bliebe. Bleibt trotzdem eines, liegt es an den Groessen, und dafuer hat
+  /* IMMER DICHT, AUCH MIT EIGENER REIHENFOLGE UND IM BEARBEITEN-MODUS (Critique
+   * 2026-09-23, Entscheidung Ulas) - und in jeder Breite mit mehr als einer
+   * Spalte. Die gespeicherte Reihenfolge ist die RANGFOLGE, in der jede Kachel
+   * ihren fruehesten freien Platz bekommt. Nach vorn wandert nur, was in ein
+   * Loch passt, das sonst leer bliebe; ohne `dense` waren bei 1440px 18 % der
+   * Flaeche leer, und beim Umschalten in den Bearbeiten-Modus sprangen die
+   * Karten. Bleibt trotzdem ein Loch, liegt es an den Groessen, und dafuer hat
    * der Bearbeiten-Modus seinen Hinweis (`.dashboard-grid-hint`). */
   grid-auto-flow: row dense;
 }
@@ -222,19 +215,11 @@
 
 /* DIE SPALTENZAHL FOLGT DER BREITE, NICHT EINER ZAHL (Critique 2026-08-13, P1).
  *
- * Hier standen zwei feste Spalten - richtig, solange die Reihe als 2x2-Block
- * gedacht war. Als Zeile (der neue Default, siehe defaultWidgetSize) ergaben
- * vier Kacheln damit weiter zwei Zeilen: gemessen 753x220px auf dem Desktop,
- * wo vier Kacheln zu je 178px nebeneinander in eine Zeile von 105px passen.
- *
- * `auto-fit` fragt dieselbe Breite, die der Container-Block darunter abgefragt
- * hat, nur ohne die Zahl dazwischen - und deckt dessen Fall mit ab: unter 260px
- * Wrapper passen zwei Spalten a 160px nicht mehr, also bleibt eine. Der
- * @container-Block dafuer ist damit entfallen, nicht vergessen.
- *
- * 160px ist die gemessene Untergrenze der Kachel: darunter bricht
- * „Haushaltshilfe" ueber dem Siegel um und die Kachel wird hoeher als ihre
- * Zahl. Auf dem Telefon stehen damit zwei Kacheln zu 178px, auf 753px vier. */
+ * `auto-fit` fragt die Breite des Wrappers: passen zwei Spalten a 160px samt
+ * Luecke nicht hinein, bleibt eine. 160px ist die gemessene Untergrenze der
+ * Kachel: darunter bricht „Haushaltshilfe" ueber dem Siegel um und die Kachel
+ * wird hoeher als ihre Zahl. Auf dem Telefon stehen damit zwei Kacheln zu
+ * 178px, auf 753px vier. */
 .metric-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -296,6 +281,29 @@
     grid-template-rows: subgrid;
     align-items: start;
   }
+
+  /* The rows of cared-for people (#1951) stand in a fourth row of their own: inside the first
+   * three they pushed the values of the cards beside them 61px down. */
+  .metric-tiles:has(> .metric-card--health-care) {
+    grid-auto-rows: auto auto auto minmax(auto, 1fr);
+  }
+
+  .metric-tiles:has(> .metric-card--health-care) > .metric-card {
+    grid-row: span 4;
+  }
+
+  .metric-tiles .metric-card__main {
+    display: grid;
+    grid-row: 1 / span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .metric-tiles .metric-card__care {
+    grid-row: 4;
+    margin-block-start: var(--space-1);
+  }
 }
 
 .metric-tiles .metric-card__label {
@@ -335,12 +343,10 @@
   }
 }
 
-/* DIE KENNZAHLREIHE IST SO HOCH WIE IHRE KACHELN (DW-P2-7, U1 b). Hier stand
- * ein Zeilenminimum (`--dashboard-row-min`, 132px), damit die Reihe genau eine
- * Rasterzeile fuellte statt 21px darunter zu enden. Seit die Kacheln so hoch
- * sind wie ihr Inhalt (`contentSpanRows`, utils/dashboard-widgets.ts), gibt es
- * keine Rasterzeile mehr, an der sie sich messen muesste - die Reihe meldet
- * ihre Kachelzeilen wie jede Liste ihre Zeilen. */
+/* DIE KENNZAHLREIHE IST SO HOCH WIE IHRE KACHELN (DW-P2-7, U1 b), ohne
+ * Zeilenminimum: die Kacheln sind so hoch wie ihr Inhalt (`contentSpanRows`,
+ * utils/dashboard-widgets.ts), es gibt keine Rasterzeile, an der sich die Reihe
+ * messen muesste - sie meldet ihre Kachelzeilen wie jede Liste ihre Zeilen. */
 
 @media (min-width: 768px) {
   .dashboard__grid {
@@ -511,14 +517,9 @@
  * stufenlos ab — die frühere feste 3-→4-Spalten-Stufe war die Quelle der starren
  * halbleeren Spalte. Breite Widgets kappen bei span 3 (siehe 1024px-Block). */
 
-/* HIER STAND DIE 2px-MODUL-HAARLINIE AN DER OBERKANTE JEDER KARTE - entfallen
- * mit der Widget-Kopf-Kur (2026-08-17, Etappe 2 der Modernisierung). Sie war
- * die dritte von drei gestapelten Farbaussagen im Kopfbereich (Linie + Band +
- * getoente Trennlinie) und zugleich die schwaechste: eine 50-%-Toenung auf
- * zwei Pixeln traegt im Dark fast keine Buntheit (dark-chroma.mjs). Der
- * Absender der Karte ist jetzt GENAU EINES: das Vollton-Siegel im Kopf
- * (.module-seal--sm, siehe den Kopf-Abschnitt unten). Der zugehoerige
- * ignore.md-Eintrag `border-accent-on-rounded` ist mit dieser Regel gegangen. */
+/* KEINE MODUL-HAARLINIE AN DER OBERKANTE EINER KARTE: der Absender der Karte
+ * ist GENAU EINES, das Vollton-Siegel im Kopf (.module-seal--sm, siehe den
+ * Kopf-Abschnitt unten). */
 
 /* --------------------------------------------------------
  * Widget-Modul-Akzentfarben
@@ -588,15 +589,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  /* DIE TITELZEILE IST DAS MASS DES KOPFES, und sie ist es an EINER Stelle.
-   * Vorher setzte `.dashboard .widget__header` dafuer `min-height:
-   * var(--target-base)` - eine Zielgroesse als Kopfhoehe, und dazu eine, die
-   * die tatsaechliche Hoehe gar nicht bestimmte: die kam aus der 48px-Box des
-   * „Alle"-Links und ergab 73px (12 + 48 + 12 + 1). Mit 32px hier landen BEIDE
-   * Bauformen auf derselben Kopfhoehe: die Karte mit Link (Link 32px) und die
-   * Fehlerkachel ohne ihn (Siegel 24px, renderWidgetError). Das Band, das
-   * diese Zeile frueher mass, ist 2026-08-17 zurueckgebaut (siehe den
-   * Kopf-Abschnitt unten); das Mass selbst gilt unveraendert. */
+  /* DIE TITELZEILE IST DAS MASS DES KOPFES, und sie ist es an EINER Stelle. Mit
+   * 32px landen BEIDE Bauformen auf derselben Kopfhoehe: die Karte mit Link
+   * (Link 32px) und die Fehlerkachel ohne ihn (Siegel 24px, renderWidgetError). */
   min-height: var(--target-sm);
 }
 
@@ -616,25 +611,19 @@
   gap: var(--space-0h);
   transition: opacity var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
   /* KOMPAKT AUSSEHEN, VOLL TREFFEN - das Rezept der Zielgroessen-Regel
-   * (tokens.css §11b), hier zum zweiten Mal angewandt.
+   * (tokens.css §11b).
    *
-   * Hier stand `min-height: var(--target-base)`, also 48px am Finger, und damit
-   * bestimmte ein 15px-Textlink die Hoehe des ganzen Kopfbandes: gemessen 73px
-   * (12 Polster + 48 Box + 12 + 1 Kante) fuer einen 17px-Titel und ein
-   * 24px-Siegel. Der Kopfanteil einer Karte lag dadurch zwischen 18 % und
-   * 29,9 % (Belohnungen, 390x844).
-   *
-   * Die Regel verlangt das nicht. Ein FREISTEHENDES Ziel - und mehr als einen
+   * Mit `--target-base` (48px am Finger) bestimmte ein 15px-Textlink die Hoehe
+   * des ganzen Kopfes. Ein FREISTEHENDES Ziel - und mehr als einen
    * `.widget__link` gibt es je Kopf nicht - haelt die Zielgroesse „in
    * MINDESTENS EINER Achse" und in der anderen WCAG 2.5.8 (24px). Die Achse ist
-   * jetzt die BREITE: `--target-sm` ist ausdruecklich die visuelle Groesse und
-   * kein Touch-Mass, `min-width: var(--target-lg)` hebt die kurzen Labels
-   * („Alle", 42,2px gemessen) auf die volle Zielbreite, und die 32px Hoehe
-   * liegen ueber den 24px der zweiten Achse.
+   * die BREITE: `--target-sm` ist ausdruecklich die visuelle Groesse und kein
+   * Touch-Mass, `min-width: var(--target-lg)` hebt die kurzen Labels („Alle",
+   * 42,2px gemessen) auf die volle Zielbreite, und die 32px Hoehe liegen ueber
+   * den 24px der zweiten Achse.
    *
-   * Die TREFFERflaeche bleibt trotzdem 48px hoch: das `::before` unten dehnt
-   * sie in das Kopfpolster, wo kein zweites Ziel liegt. Gemessen nach der
-   * Aenderung, getastet wie Sonde 4 es tut: Box 32px, Treffer 49px. */
+   * Die TREFFERflaeche ist trotzdem 48px hoch: das `::before` unten dehnt sie
+   * in das Kopfpolster, wo kein zweites Ziel liegt. */
   min-height: var(--target-sm);
   min-width: var(--target-lg);
   position: relative;
@@ -667,15 +656,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* NEUTRAL, UND ZWAR SEIT DER KOPF EIN SIEGEL HAT.
-   *
-   * Hier stand eine Modultönung mit modulgemischter Schrift darauf, begründet
-   * als „ruhiger Zähler; die Identität tragen Icon + Haarlinie". Beide Träger
-   * dieser Begründung sind seit v2.19.0 weg: das Kopfband ist gestrichen, und
-   * die Herkunft nennt jetzt genau EIN Element, das Vollton-Siegel neben dem
-   * Titel. Was blieb, war die zurückgenommene Fassung derselben Aussage - die
-   * Farbe zweimal blass, an einem Element, das gar keine Identität nennt,
-   * sondern ZÄHLT (Skalen-Regel, Gegenrichtung). */
+  /* NEUTRAL: der Zaehler nennt keine Identitaet, er ZÄHLT (Skalen-Regel,
+   * Gegenrichtung). Die Herkunft nennt genau EIN Element, das Vollton-Siegel
+   * neben dem Titel. */
   background-color: var(--color-fill-well);
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
@@ -691,13 +674,12 @@
   flex: 1;
   padding: var(--space-2) var(--space-4) var(--space-4);
   min-height: 0;
-  /* overflow:auto removed — created up to 4 nested scroll containers inside .app-content
-   * (one per task/event/birthday/shopping widget), which is dashboard-specific. iOS WebKit
-   * and Android Blink promote each overflow:auto child to its own compositor layer; multiple
-   * such nested vertical scroll containers in one viewport trigger the blank-screen-on-scroll
-   * symptom (Issue #166) even with prefers-reduced-transparency:reduce active, ruling out
-   * the earlier backdrop-filter/color-mix theories. Widget content (3–7 list items) fits
-   * naturally; .widget already has overflow:hidden for rounded-corner clipping. */
+  /* No overflow:auto here: nested scroll containers inside .app-content (one
+   * per widget) are each promoted to their own compositor layer by iOS WebKit
+   * and Android Blink, and several of them in one viewport trigger the
+   * blank-screen-on-scroll symptom (Issue #166), even with
+   * prefers-reduced-transparency:reduce. Widget content fits naturally; .widget
+   * has overflow:hidden for rounded-corner clipping. */
   overflow: visible;
 }
 

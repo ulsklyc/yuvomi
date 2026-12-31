@@ -8,7 +8,7 @@ import { activeAccountSql } from './account-state.js';
 import { pushService as defaultPushService } from './push.js';
 import { createNotificationChannelStore } from './notification-channels.js';
 import { defaultProviders, sendToChannel } from './channel-delivery.js';
-import { syncAllBirthdayReminders } from './birthdays.js';
+import { syncAllBirthdayReminders, withYearlyDayCounts } from './birthdays.js';
 import { resolveHouseholdFormats, formatDateKey, translate } from '../utils/i18n.js';
 import { moveNoticeFields } from './shopping-move-notices.js';
 import { warrantyEndDate } from './inventory-deadlines.js';
@@ -17,12 +17,16 @@ import { syncAllCycleReminders } from './cycle-reminders.js';
 import { syncAllScheduleReminders } from './schedule-reminders.js';
 import { syncAllWasteReminders } from './waste-reminders.js';
 import { withoutModulesDeniedToRecipient, withoutSwitchedOffModules } from './reminder-origins.js';
-import { reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
+import { actorForUser, authorize, reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
+import { householdDisabledModules } from './household-modules.js';
+import { isHouseholdMember } from './household-members.js';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
 import { syncAllEventRuleReminders } from './event-rule-reminders.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { todayKey } from '../utils/timezone.js';
+import { moveRoutinesOn } from './routines.ts';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -91,14 +95,14 @@ function subscriptionBody(reminder) {
  * der ersten wegdriften kann. Push ist der zeitkritischste Pfad der App: wer
  * eine Erinnerung antippt, will an das Ding, nicht an eine Uebersicht.
  *
- * Abonnements zeigen auf `/budget` und nicht auf ihren Tab darin - einen
- * Deep-Link auf `budget.activeTab` gibt es nicht (geprueft). Das Modul ist die
- * genaueste Antwort, die das Ziel heute geben kann, und immer noch eine.
+ * Abonnements zeigen auf ihren Reiter: `/budget` allein oeffnet den zuletzt
+ * benutzten. Der Toast fuehrt auf dieselben Seiten (REMINDER_ORIGINS in
+ * public/reminders.ts, verglichen in test:fasting-reminders).
  */
 export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },
   event:                  { titleKey: 'nav.calendar',           url: '/calendar' },
-  subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget' },
+  subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget?tab=subscriptions' },
   inventory_item:         { titleKey: 'nav.inventory',          url: '/inventory' },
   inventory_tracked_date: { titleKey: 'nav.inventory',          url: '/inventory' },
   pantry_item:            { titleKey: 'nav.pantry',             url: '/pantry' },
@@ -108,8 +112,7 @@ export const REMINDER_ORIGINS = {
   cycle_period:           { titleKey: 'health.cycle.title',     url: '/health' },
   cycle_log_nudge:        { titleKey: 'health.cycle.title',     url: '/health' },
   // '/schedule/patterns', nicht bloss '/schedule' (S-10, UX-Audit): Schedule
-  // hat inzwischen einen Tab-Deep-Link (public/utils/schedule-tabs.ts), anders
-  // als die obige Budget-Begruendung das fuer Abonnements noch feststellt -
+  // hat einen Tab-Deep-Link (public/utils/schedule-tabs.ts) -
   // die Planung ist der Tab, auf dem sowohl die eigene Schicht (Heute-Karte)
   // als auch ihre Ausnahmen/Zusatzschichten stehen.
   schedule_entry:         { titleKey: 'nav.schedule',           url: '/schedule/patterns' },
@@ -127,6 +130,7 @@ export const REMINDER_ORIGINS = {
   // (reminderPayload), sonst auf den Einkauf.
   shopping_move_returned: { titleKey: 'nav.shopping',           url: '/shopping' },
   event_rule:             { titleKey: 'nav.calendar',           url: '/calendar' },
+  meal:                   { titleKey: 'nav.meals',              url: '/meals' },
 };
 
 /**
@@ -263,6 +267,12 @@ function moveReturnedBody(reminder, locale) {
   });
 }
 
+/** @param {any} reminder */
+function mealBody(reminder) {
+  if (!reminder.note) return reminder.entity_title;
+  return `${reminder.entity_title} - ${reminder.note}`;
+}
+
 function reminderPayload(reminder, locale, dateFormat) {
   const title = reminder.entity_title || FALLBACK_BODY;
   const origin = REMINDER_ORIGINS[reminder.entity_type];
@@ -289,6 +299,8 @@ function reminderPayload(reminder, locale, dateFormat) {
     body = fastingBody(reminder, locale);
   } else if (reminder.entity_type === 'shopping_move_returned') {
     body = moveReturnedBody(reminder, locale);
+  } else if (reminder.entity_type === 'meal' && reminder.entity_title) {
+    body = mealBody(reminder);
   }
   // Waste is the one entity_type with a real per-occurrence deep link
   // (?type=<id>&date=<date_key>, the same contract every other Waste
@@ -299,7 +311,9 @@ function reminderPayload(reminder, locale, dateFormat) {
     ? `/waste?type=${reminder.waste_type_id}&date=${reminder.waste_date_key}`
     : (reminder.entity_type === 'shopping_move_returned' && reminder.move_notice?.back_list_id)
       ? `/shopping?list=${reminder.move_notice.back_list_id}`
-      : (origin ? origin.url : '/');
+      : reminder.entity_type === 'meal'
+        ? `/meals?open=${reminder.entity_id}&date=${reminder.meal_date}`
+        : (origin ? origin.url : '/');
   return {
     // Ohne bekannte Herkunft bleibt der App-Name: er ist nichtssagend, aber nie
     // falsch - und ein roher `entity_type` im Titel waere beides. Das Ziel
@@ -309,6 +323,10 @@ function reminderPayload(reminder, locale, dateFormat) {
     body,
     url,
     tag: `reminder-${reminder.id}`,
+    // The row keeps its id when its time moves (#3734): the message for the new
+    // time replaces the one still on screen, and has to alert again. A time that
+    // was served is not sent twice, so nothing rings again for the same one.
+    renotify: true,
     priority: 'default',
   };
 }
@@ -466,7 +484,8 @@ function syncBirthdayAndFastingReminders(activeDb, now) {
 /** @param {any} activeDb @param {string} nowIso @param {boolean} fastingSyncFailed */
 function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
   const dueStatement = activeDb.prepare(`
-    SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from,
+    SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from, r.note,
+       CASE WHEN r.entity_type = 'meal' THEN (SELECT date FROM meals WHERE id = r.entity_id) END AS meal_date,
       -- Sieht JEDER das Ziel dieser Zeile? Davon haengt ab, ob sie in einen
       -- Kanal des ganzen Haushalts darf (siehe die Kanalwahl in der Schleife).
       CASE WHEN ${reminderTargetPublicSql(activeDb, 'r')} THEN 1 ELSE 0 END AS target_public,
@@ -511,6 +530,7 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
           )
           WHERE a.id = r.entity_id
         )
+        WHEN 'meal' THEN (SELECT title FROM meals WHERE id = r.entity_id)
       END AS entity_title,
       -- Unterscheidet die eigene Perioden-Erinnerung von der an eine
       -- Partnerperson weitergereichten (gleicher entity_type, siehe
@@ -583,6 +603,7 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
         JOIN calendar_events ce ON ce.id = a.event_id
         WHERE a.id = r.entity_id
       ))
+      AND (r.entity_type != 'meal' OR EXISTS (SELECT 1 FROM meals WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).
       -- Die Zeile bleibt ausstehend (pushed_at leer) und geht raus, sobald
@@ -629,10 +650,10 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
   // diese Zeile noch einmal - synchron, ohne `await` bis zum Festhalten der
   // Zustellung. Eine Funktion fuer beide Fragen, damit sie nie auseinanderlaufen.
   /** @param {number | null} [onlyId] */
-  const dueNow = (onlyId = null) => withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
+  const dueNow = (onlyId = null) => withYearlyDayCounts(activeDb, withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
     activeDb,
     withoutSwitchedOffModules(activeDb, dueStatement.all(remindAtCompareKey(nowIso), onlyId, onlyId)),
-  )).filter((row) => !fastingSyncFailed
+  ))).filter((row) => !fastingSyncFailed
     || (row.entity_type !== 'fasting_goal' && row.entity_type !== 'fasting_next_start'));
   return dueNow;
 }
@@ -811,6 +832,15 @@ export async function processDueNotifications(activeDb, {
     log.error('Event rule reminder sync failed:', err instanceof Error ? err.message : err);
   }
 
+  // A routine whose turn has passed takes its reminders along (#1713), with or
+  // without anybody opening the app. One that is due and not sent yet goes out
+  // first, in this run; its routine moves on in the next.
+  try {
+    moveRoutinesOn(activeDb, todayKey(activeDb, now), now);
+  } catch (err) {
+    log.error('Moving routines on failed:', err instanceof Error ? err.message : err);
+  }
+
   // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die
   // faellig wurde, waehrend die Aufgabe zu war, gilt als verpasst: sie wird hier
   // verworfen (`dismissed`, wie vom Aufrufer per Hand), nicht nur uebersprungen.
@@ -846,6 +876,11 @@ export async function processDueNotifications(activeDb, {
 
   for (const reminder of due) {
     const payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat);
+    // The note of a meal reminder is its owner's text (#1702). A household channel
+    // may name the meal, which everybody sees, and leaves the note out.
+    const householdPayload = reminder.note
+      ? prepareReminderPayload(activeDb, { ...reminder, note: null }, locale, dateFormat)
+      : payload;
     const targets = planReminderTargets(activeDb, store, reminder);
 
     // Ziele, die beim Senden nicht mehr zaehlen (#2942): der Vermerk `pushed_at`
@@ -893,7 +928,7 @@ export async function processDueNotifications(activeDb, {
             counters.skipped += 1;
           }
         } else {
-          await sendToChannel({ db: activeDb, channel: target.channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: activeDb, channel: target.channel, payload: target.channel.scope === 'user' ? payload : householdPayload, fetchImpl, providers });
           markSent(activeDb, delivery.id, nowIso);
           counters.sent += 1;
         }
@@ -917,6 +952,39 @@ export async function processDueNotifications(activeDb, {
 
   if (counters.sent) log.info(`Sent ${counters.sent} notification target(s).`);
   return counters;
+}
+
+/**
+ * One message to one person, now and outside the reminder table (#1749): Web
+ * Push and the person's OWN channels - never one the household shares, the rest
+ * of the household must not learn of it (same rule as the medication
+ * scheduler, #2598).
+ *
+ * The recipient check is here, beside the send: a household member (no display,
+ * guest, staff or deactivated account) who may receive the module, in a
+ * household that has it switched on. It runs before the first `await`.
+ *
+ * Best effort and without retry: a failing target is logged and stops nothing.
+ *
+ * @param {any} activeDb
+ * @param {number} userId
+ * @param {{ module: string, payload: Record<string, string | boolean> }} message
+ */
+export async function sendPersonalNotice(activeDb, userId, { module, payload }) {
+  if (householdDisabledModules(activeDb).has(module)) return;
+  if (!isHouseholdMember(activeDb, userId)) return;
+  if (!authorize(actorForUser(activeDb, userId), 'receive', { module }).allowed) return;
+
+  const channels = createNotificationChannelStore({ db: activeDb })
+    .listEnabledChannelsForUser(userId)
+    .flatMap((channel) => (channel?.scope === 'user' ? [channel] : []));
+  const results = await Promise.allSettled([
+    (async () => defaultPushService.sendPushToUser(activeDb, userId, payload))(),
+    ...channels.map((channel) => sendToChannel({ db: activeDb, channel, payload, providers: defaultProviders })),
+  ]);
+  for (const result of results) {
+    if (result.status === 'rejected') log.warn(`Notice delivery failed (${payload.tag}):`, safeError(result.reason));
+  }
 }
 
 export const notificationService = createNotificationService();

@@ -21,6 +21,11 @@ type CaldavAccount = {
   name: string;
   caldavUrl: string | null;
   lastSync: string | null;
+  /** How the reminder run ended; the account itself carries the outcome of the calendar run. */
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
+  /** Why nothing is known about the last run: the request for it failed (#4083). */
+  outcomeError?: unknown;
 };
 
 type ReminderList = {
@@ -124,10 +129,11 @@ function buildReminderRow(account: CaldavAccount, list: ReminderList) {
     const previous = list.targetModule;
     select.disabled = true;
     try {
-      await patchList(account, list, { targetModule: select.value });
+      const saved = await patchList(account, list, { targetModule: select.value });
       list.targetModule = select.value;
       assignees.hidden = list.targetModule !== 'tasks';
-      showToast(t('settings.reminderMapUpdated'), 'success');
+      // Eintraege des alten Moduls bleiben, gleichen aber nicht mehr ab (#3111).
+      showToast(t(saved?.data?.released > 0 ? 'settings.reminderMapReleased' : 'settings.reminderMapUpdated'), 'success');
     } catch (err) {
       select.value = previous ?? 'tasks';
       showToast(errorSentence(err), 'danger');
@@ -204,13 +210,27 @@ function accountCard(account: CaldavAccount, reminderLists: ReminderList[], refr
     }
   };
 
+  const unknown = account.outcomeError !== undefined;
+  const summary = createStatusSummary({
+    title: account.name,
+    status: unknown ? t('settings.diagnosticsUnknown')
+      : account.lastErrorReason ? t('settings.syncPartiallyFailed')
+        : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    details,
+    tone: unknown ? 'warning' : account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+  });
+  if (unknown) {
+    summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
+      loadErrorSentence(account.outcomeError) ?? t('settings.loadError'),
+    ));
+  } else if (account.lastErrorReason) {
+    summary.querySelector('.settings-status-summary__status')?.after(createInlineError(
+      errorSentence({ data: { reason: account.lastErrorReason, params: account.lastErrorParams } }, 'settings.reminderSyncFailed'),
+    ));
+  }
+
   const [card] = elementsOf(html`<article class="caldav-account-item"
-    >${createStatusSummary({
-      title: account.name,
-      status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
-      details,
-      tone: account.lastSync ? 'success' : 'neutral',
-    })}${isICloudAccount(account.caldavUrl)
+    >${summary}${isICloudAccount(account.caldavUrl)
       ? html`<p class="settings-card-description caldav-reminder-note">${t('settings.caldavRemindersAppleNote')}</p>`
       : nothing
     }<div class="caldav-calendars-list"
@@ -240,9 +260,21 @@ function unreachableCard(account: CaldavAccount, err: unknown): HTMLElement {
   return card;
 }
 
+/**
+ * The number of the latest load per list (#3625). Saving, syncing and reading the
+ * remote server all reload the list, and two of them can overlap: the load that
+ * started last draws, an earlier one stops at its next answer and draws nothing,
+ * neither cards nor a failure. Counted per list element, so that a late reload of
+ * a sheet already left takes nothing from the one that is open.
+ */
+const latestLoad = new WeakMap<HTMLElement, number>();
+
 async function loadAccounts(container: HTMLElement) {
   const listEl = container.querySelector<HTMLElement>('#reminders-accounts');
   if (!listEl) return;
+  const load = (latestLoad.get(listEl) ?? 0) + 1;
+  latestLoad.set(listEl, load);
+  const overtaken = () => latestLoad.get(listEl) !== load;
   listEl.replaceChildren();
 
   const reload = () => loadAccounts(container);
@@ -252,6 +284,7 @@ async function loadAccounts(container: HTMLElement) {
     const res = await api.get('/calendar/caldav/accounts');
     accounts = res.data || [];
   } catch (err) {
+    if (overtaken()) return;
     listEl.append(createRetryState({
       message: loadErrorSentence(err) ?? t('settings.caldavConnectionFailed'),
       onRetry: reload,
@@ -259,9 +292,28 @@ async function loadAccounts(container: HTMLElement) {
     return;
   }
 
+  if (overtaken()) return;
+
   if (accounts.length === 0) {
     draw(listEl, html`<p class="form-hint">${t('settings.caldavEmptyState')}</p>`, 'beforeend');
     return;
+  }
+
+  // `/caldav/accounts` tells how the calendar run ended; this page shows its own (#3530).
+  // Without an answer the cards say that it is unknown, neither a failure nor a clean run (#4083).
+  let outcomes: CaldavAccount[] = [];
+  let outcomeError: unknown;
+  try {
+    outcomes = (await api.get('/calendar/caldav/reminders/status')).data?.accounts ?? [];
+  } catch (err) {
+    outcomeError = err ?? new Error('no answer');
+  }
+  if (overtaken()) return;
+  for (const account of accounts) {
+    const outcome = outcomes.find(({ id }) => id === account.id);
+    account.lastErrorReason = outcome?.lastErrorReason ?? null;
+    account.lastErrorParams = outcome?.lastErrorParams;
+    account.outcomeError = outcomeError;
   }
 
   for (const account of accounts) {
@@ -270,9 +322,11 @@ async function loadAccounts(container: HTMLElement) {
       const remindersRes = await api.get(`/calendar/caldav/accounts/${account.id}/reminder-lists`);
       reminderLists = remindersRes.data || [];
     } catch (err) {
+      if (overtaken()) return;
       listEl.append(unreachableCard(account, err));
       continue;
     }
+    if (overtaken()) return;
     listEl.append(accountCard(account, reminderLists, reload));
   }
 }
@@ -283,8 +337,10 @@ function bindSyncButton(container: HTMLElement) {
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
     try {
-      await api.post('/calendar/caldav/reminders/sync');
-      showToast(t('settings.reminderSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/reminders/sync');
+      // The run answers 200 even when an account failed (#3530); the card says which and why.
+      if (res.data?.failedAccounts?.length) showToast(t('settings.reminderSyncFailed'), 'danger');
+      else showToast(t('settings.reminderSyncSuccess'), 'success');
       await reloadAfterSave(() => loadAccounts(container));
     } catch (err) {
       showToast(errorSentence(err, 'settings.reminderSyncFailed'), 'danger');

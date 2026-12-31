@@ -77,7 +77,7 @@ const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.ts';
 const { openModal } = await import(MODAL);
 /** Der Griff des offenen Formulars, wie openRecipeModal() ihn an saveRecipe() gibt: gebunden an den Dialog von jetzt. */
 const griff = () => openModal({});
@@ -198,7 +198,18 @@ test('Server: der deutsche Satz zur Rezept-ID ist englisch', async () => {
 
 const SERVER_REASONS = ['recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found', 'meals_selected_recipe_not_found'];
 // Gruende, die KEIN "gibt es nicht mehr" sind: das Ziel steht, nur anders.
-const SERVER_CHANGED = ['recipes_ingredients_changed'];
+const SERVER_CHANGED = [
+  'recipes_ingredients_changed',
+  'meals_series_day_taken',
+  'recipes_import_blocked',
+  'recipes_import_http_status',
+  'recipes_import_no_recipe',
+  'recipes_import_not_html',
+  'recipes_import_timeout',
+  'recipes_import_too_large',
+  'recipes_import_unreachable',
+  'recipes_import_url_invalid',
+];
 
 test('Server: jeder Grund der Rezepte hat einen Satz, und jeder "gibt es nicht mehr" ist als solcher bekannt', () => {
   for (const reason of [...SERVER_REASONS, 'shopping_list_not_found']) {
@@ -376,7 +387,7 @@ const ZUORDNEN_FAELLE = [
   [fehler(404, 'recipes_recipe_not_found'), 'recipes.errorRecipeGone', 'gone', 'rezept'],
   [fehler(404, 'recipes_ingredient_not_found'), 'recipes.errorIngredientGone', 'gone', 'zutat'],
   [fehler(404, 'recipes_selected_pantry_item_not_found'), 'recipes.errorSelectedPantryItemGone', 'selected', null],
-  [fehler(403, 'cross_module_access'), 'common.errorNoPermission', 'stay', null],
+  [fehler(403, 'cross_module_access'), 'common.errorCrossModuleAccess', 'stay', null],
   [fehler(400), 'common.errorGeneric', 'stay', null],
   [fehler(500), 'common.errorGeneric', 'stay', null],
 ];
@@ -561,7 +572,7 @@ test('Seite: auf die Einkaufsliste - Rezept oder Liste weg nimmt genau das aus d
   for (const [err, expected, was] of [
     [fehler(404, 'recipes_recipe_not_found'), 'recipes.errorRecipeGone', 'rezept'],
     [fehler(404, 'shopping_list_not_found'), 'shopping.errorListGone', 'liste'],
-    [fehler(403, 'cross_module_access'), 'common.errorNoPermission', null],
+    [fehler(403, 'cross_module_access'), 'common.errorCrossModuleAccess', null],
     [fehler(500), 'common.errorGeneric', null],
   ]) {
     const { gets, stand } = await mitSeite({}, () => mit({
@@ -974,7 +985,7 @@ test('Seite: das letzte Rezept der gewaehlten Quelle ist weg - der Quellenfilter
 // #1997: die ERFOLGSWEGE. Eine Antwort, die erst kommt, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, darf nur den EIGENEN
 // schliessen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (dort am echten Modul
+// closeModal({ context }) in components/modal/ (dort am echten Modul
 // gemessen, test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder
 // Erfolgsweg reicht den VOR der Anfrage gemerkten Kontext hinein, und die
 // Zuordnen-Wege zeichnen nur auf der Seite, die noch steht, und tragen den
@@ -1057,9 +1068,12 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
           isConnected: true,
         };
         globalThis.__isOwnModalOpen = () => eigenerOffen;
+        // Spalte und offenes Blatt: gesucht wird im Dokument (#3816), nicht nur in der Seite.
+        const imDokument = document.querySelectorAll;
         try {
           await mitSeite({}, async () => {
             page.setContainerForTest(seite);
+            document.querySelectorAll = /** @type {any} */ (seite.querySelectorAll);
             await mit({
               get: (path) => (path === '/pantry' ? PANTRY : { data: [] }),
               put: async () => {
@@ -1070,6 +1084,7 @@ test('Seite: Zuordnen-Erfolg - gezeichnet nur auf der Seite, die noch steht; Fok
             }, lauf);
           });
         } finally {
+          document.querySelectorAll = imDokument;
           delete globalThis.__isOwnModalOpen;
         }
         const label = `${name}, ${fall}`;

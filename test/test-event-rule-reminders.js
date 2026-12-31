@@ -2,7 +2,7 @@
  * Test: per-synced-calendar reminder rules (#1408)
  *
  * Covers:
- * - Migration 0301 (columns, anchor table, reminders CHECK rebuild with foreignKeysOff + triggers)
+ * - Migration 0336 (columns, anchor table, reminders CHECK rebuild with foreignKeysOff + triggers)
  * - Reconciler (single, recurring, all-day 09:00, past skip, dismissed stays dismissed,
  *   unassign removes pending, move re-arms only when future changed, override keeps anchor,
  *   cancelled skip, visibility & module permission gates, household disabled switch,
@@ -165,11 +165,11 @@ function reset() {
   setConfig('disabled_modules', '[]');
 }
 
-describe('migration 0301 & registration', () => {
-  it('registers event_rule origin and migration 0301 with foreignKeysOff', () => {
-    const m0301 = MIGRATIONS.find((m) => m.version === 301);
-    assert.ok(m0301, 'migration 0301 must exist');
-    assert.equal(m0301.foreignKeysOff, true);
+describe('migration 0336 & registration', () => {
+  it('registers event_rule origin and migration 0336 with foreignKeysOff', () => {
+    const m0336 = MIGRATIONS.find((m) => m.version === 336);
+    assert.ok(m0336, 'migration 0336 must exist');
+    assert.equal(m0336.foreignKeysOff, true);
     assert.ok(VALID_ENTITY_TYPES.includes('event_rule'), 'event_rule must be in VALID_ENTITY_TYPES');
     assert.equal(ORIGIN_MODULE.event_rule, 'calendar');
   });
@@ -180,7 +180,7 @@ describe('migration 0301 & registration', () => {
     pre.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version INTEGER PRIMARY KEY, description TEXT NOT NULL,
       applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`);
-    for (const m of MIGRATIONS.filter((x) => x.version < 301)) {
+    for (const m of MIGRATIONS.filter((x) => x.version < 336)) {
       if (m.foreignKeysOff) pre.pragma('foreign_keys = OFF');
       if (typeof m.up === 'function') m.up(pre); else pre.exec(m.up);
       if (typeof m.afterUp === 'function') m.afterUp(pre);
@@ -191,10 +191,10 @@ describe('migration 0301 & registration', () => {
     const rid = Number(pre.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, pushed_at) VALUES ('task', 7, '2026-06-20T09:00', ?, '2026-06-20T09:00:05Z') RETURNING id`).get(uid).id);
     pre.prepare(`INSERT INTO notification_deliveries (reminder_id, provider, target_key, status, sent_at) VALUES (?, 'webpush', 'user:1', 'sent', '2026-06-20T09:00:06Z')`).run(rid);
 
-    const m0301 = MIGRATIONS.find((m) => m.version === 301);
-    assert.ok(m0301, 'migration 0301 must exist');
+    const m0336 = MIGRATIONS.find((m) => m.version === 336);
+    assert.ok(m0336, 'migration 0336 must exist');
     pre.pragma('foreign_keys = OFF');
-    pre.exec(m0301.up);
+    pre.exec(m0336.up);
     pre.pragma('foreign_keys = ON');
 
     assert.equal(pre.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(rid)?.pushed_at, '2026-06-20T09:00:05Z');

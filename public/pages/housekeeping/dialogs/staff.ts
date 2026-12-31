@@ -10,7 +10,8 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, dialogInitialFocus } from '/components/modal/index.ts';
+import { btnLoading, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
@@ -143,7 +144,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
         event.preventDefault();
         if (!mayManageWorkers()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const form = event.currentTarget as HTMLFormElement;
         const fields = form.elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
@@ -168,6 +169,8 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
           showToast(t('birthdays.yearlessIncomplete'), 'warning');
           return;
         }
+        const submit = form.querySelector<HTMLButtonElement>('[type="submit"]');
+        const stopLoading = submit ? btnLoading(submit) : () => {};
         const modalContext = captureModalContext();
         try {
           await api.post('/housekeeping/worker', {
@@ -196,6 +199,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
           if (typeof options.afterSave === 'function') options.afterSave();
           else renderStaff(content!);
         } catch (err) {
+          stopLoading();
           await reportWriteError(err);
         }
       });

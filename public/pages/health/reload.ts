@@ -3,7 +3,8 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { closeModal, refocusAfterRender } from '/components/modal.js';
+import { closeModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { loadCareGrants } from './access.ts';
 import { showToast } from '/utils/toast-show.ts';

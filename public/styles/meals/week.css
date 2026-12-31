@@ -45,7 +45,7 @@
 }
 
 /* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
- * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
  * gewaenne `.meals-page { height: 100% }` jede Spezifitaet, also steht die
  * Regel jetzt bei ihrer Seite (Phase 4, Mahlzeiten PR 2). */
 .has-kitchen-tabs .meals-page {
@@ -132,20 +132,11 @@
  * weiter. Die geteilte Variante `.btn--icon` traegt ihre Farbe selbst. */
 
 /* „Heute" trägt .btn.btn--secondary - die Kapsel und die Outline-Grammatik, die
- * auch „Aktuell" im Budget und „Heute" im Kalender führen. Vorher war es eine
- * getönte Fläche mit --radius-sm: dieselbe Funktion in einer dritten Form, und
- * auf getöntem Grund brauchte der Text zusätzlich einen eigenen Ink-Mix, um AA
- * zu halten (#C2410C auf 12 % #C2410C ergab roh nur 3.92:1). Die transparente
- * Kapsel stellt die Frage nicht mehr. (Finish-Review Runde 4, Befund 4.)
- * Die Kontrastmessungen, die hier standen, galten dem Modulton auf dem
- * Seitengrund - sie sind mit der Farbzeile entfallen, der Knopf traegt die
- * Stimme und damit den app-weit gemessenen Wert. */
+ * auch „Aktuell" im Budget und „Heute" im Kalender führen (Finish-Review Runde
+ * 4, Befund 4). Auch die Farbe kommt aus der Variante (Eine-Stimme-Regel), wie
+ * bei `.budget-nav__today`. Hier steht nur die Verdichtung für den Kopf. */
 .week-nav__today {
   padding: var(--space-1) var(--space-3);
-  /* Die Farbzeile ist 2026-08-10 entfallen - sie faerbte eine geteilte Variante
-   * unter einem eigenen Klassennamen um (Eine-Stimme-Regel). Derselbe Fall wie
-   * `.budget-nav__today`, und die beiden waren ausdruecklich als Zwillinge
-   * gebaut: jetzt sind sie es auch in der Farbe. */
   /* Gemessen 57x29 und damit unter --target-md, der projekteigenen
    * Desktop-Untergrenze (Critique 2026-07-29). */
   min-height: var(--target-md);
@@ -216,14 +207,10 @@
  * `.week-view__day-num--today`). Kapsel statt Kreis, weil hier „19.08." steht
  * und nicht eine Ziffer - dieselbe --radius-full-Form, nur breiter.
  *
- * Hier stand `color: var(--module-accent)` auf Name UND Datum. Drei Dinge auf
- * einmal daneben: eine Marke nannte ihre Identität als getönte SCHRIFT statt im
- * Vollton (Vollton-Regel), sie nahm dafür den MODULTON im eigenen Modul, wo die
- * Herkunft längst im Kopf steht (Herkunfts-Regel), und sie war die dritte
- * Fassung von „heute" neben den zwei, die der Kalender schon führt. Der Name
- * daneben markiert die Spalte ohne Farbe mit - ein zweiter Kanal für dieselbe
- * Aussage, wie ihn die Skalen-Regel für alles verlangt, was nicht allein an
- * einer Tönung hängen darf. */
+ * Nicht im Modulton: im eigenen Modul steht die Herkunft im Kopf
+ * (Herkunfts-Regel). Der Name daneben markiert die Spalte ohne Farbe mit - ein
+ * zweiter Kanal für dieselbe Aussage, wie ihn die Skalen-Regel für alles
+ * verlangt, was nicht allein an einer Tönung hängen darf. */
 .day-header--today .day-header__name {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
@@ -385,8 +372,8 @@
 }
 
 /* Die opake Slotflaeche (glass.css, Abschnitt 30, bis Mahlzeiten PR 2). Dort
- * gewann sie in `legacy` per Spezifitaet gegen `.meal-slot`; in `pages` gewinnt
- * dieses Blatt gegen jede `legacy`-Regel, also steht sie hier, mit derselben
+ * gewann sie per Spezifitaet gegen `.meal-slot`; in `pages` gewinnt
+ * dieses Blatt gegen jede Regel aus `components`, also steht sie hier, mit derselben
  * Spezifitaet: `.week-grid .meal-slot--empty` und `.day-slots > .meal-slot--has-meal`
  * folgen weiter unten und behalten das letzte Wort. */
 .meals-page .meal-slot {
@@ -429,18 +416,17 @@
 
 /* EIN WORT BRICHT NUR MIT STRICH (Re-Critique 2026-09-27, W1).
  *
- * Hier stand `hyphens: manual` neben `overflow-wrap: break-word`, mit der
- * Begruendung, die Labels wuerden sonst „MITTAG-ESSEN" zeigen. Die Kombination
- * verbietet aber nicht den Bruch, sondern nur den STRICH: passt ein Wort nicht,
- * bricht break-word es trotzdem, und zwar an einer beliebigen Stelle. Die
- * Mindestbreite der Spalten (Scroll-Fenster unter 1440px, Typ-Label in der
- * Gutter-Spalte) sorgt dafuer, dass das im Normalfall gar nicht passiert; wo es
- * doch passiert, trennt das Silbenwoerterbuch der Dokumentsprache, und
- * `hyphenate-limit-chars` haelt mindestens vier Zeichen auf jeder Seite
- * (dieselbe Untergrenze wie `.more-item__label`, layout.css). break-word bleibt
- * die letzte Stufe fuer Woerter ohne Trennstelle. Eigener Span, weil die
- * Umbruch-Regeln nicht auf anonyme Flex-Textknoten wirken. Die Regel haelt
- * test:typography („wer ein Wort brechen laesst, schaltet den Strich nicht ab"). */
+ * `hyphens: manual` neben `overflow-wrap: break-word` verbietet nicht den Bruch,
+ * sondern nur den STRICH: passt ein Wort nicht, bricht break-word es trotzdem,
+ * und zwar an einer beliebigen Stelle. Die Mindestbreite der Spalten
+ * (Scroll-Fenster unter 1440px, Typ-Label in der Gutter-Spalte) sorgt dafuer,
+ * dass das im Normalfall gar nicht passiert; wo es doch passiert, trennt das
+ * Silbenwoerterbuch der Dokumentsprache, und `hyphenate-limit-chars` haelt
+ * mindestens vier Zeichen auf jeder Seite (dieselbe Untergrenze wie
+ * `.more-item__label`, layout/module-seal.css). break-word bleibt die letzte
+ * Stufe fuer Woerter ohne Trennstelle. Eigener Span, weil die Umbruch-Regeln
+ * nicht auf anonyme Flex-Textknoten wirken. Die Regel haelt test:typography
+ * („ein brechendes Wort wird silbengetrennt, nicht zerhackt"). */
 .meal-slot__type-text {
   min-width: 0;
   hyphens: auto;
@@ -575,7 +561,8 @@
   -webkit-hyphenate-limit-after: 4;
 }
 
-.meal-card__recurrence {
+.meal-card__recurrence,
+.meal-card__reminder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -912,7 +899,8 @@
     display: inline;
   }
 
-  .meal-card__title .meal-card__recurrence {
+  .meal-card__title .meal-card__recurrence,
+  .meal-card__title .meal-card__reminder {
     display: inline-flex;
     margin-inline-start: var(--space-1);
     vertical-align: middle;

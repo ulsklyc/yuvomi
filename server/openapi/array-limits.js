@@ -37,6 +37,17 @@ export const MAX_ORDER_ROWS = 500;
  */
 export const MAX_SHOPPING_ITEMS = 1000;
 
+/** One part of a joined amount: a field of 100 characters with a count in front ('2 x ...'). */
+export const MAX_QUANTITY_PART = 120;
+
+/**
+ * The longest amount a transfer can leave on an item: the ones of a name are
+ * joined with ' + ', at most one per source ingredient. Its undo sends it back
+ * (#3814). What does not look like that is stored, but never taken apart
+ * (`addedQuantity()`, services/kitchen-handover.js).
+ */
+export const MAX_JOINED_QUANTITY = MAX_SHOPPING_ITEMS * (MAX_QUANTITY_PART + 3);
+
 /**
  * The sentence every kitchen handover to a shopping list carries: its
  * `added_ids` (and `ingredient_ids`) go back unchanged in one undo request,
@@ -115,3 +126,6 @@ export const MAX_BACKFILL_MOVES = 5000;
 
 /** Quick links in one reorder; the route caps creation at 24, older installs may hold more. */
 export const MAX_QUICK_LINK_ORDER = 100;
+
+/** Rows of one bank file import (#1000); the client reads no more (MAX_IMPORT_ROWS in public/utils/bank-csv.ts). */
+export const MAX_BUDGET_IMPORT_ROWS = 3000;

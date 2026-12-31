@@ -1,6 +1,6 @@
 /**
  * Test: request validation in split expenses, backup and the core routes (#2810, phase 2 section E, group 5)
- * Purpose: server/routes/split-expenses/ (28 routes), server/routes/backup.js
+ * Purpose: server/routes/split-expenses/ (29 routes), server/routes/backup.js
  *          (10), server/routes/system.js (1) and server/routes/changelog.js (1)
  *          check every request against the schema of its operation in the
  *          OpenAPI document (`validateRequest()` in every route) before the
@@ -53,6 +53,7 @@ import express from 'express';
 import { pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { default: backupRouter } = await import('../server/routes/backup.js');
 const { default: systemRouter } = await import('../server/routes/system.js');
@@ -98,6 +99,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authMethod = 'session';
   req.authScopes = null;
   req.session = { userId: actor.id, role: actor.role };
+  resolveRequestModuleAccess(dbmod.get(), req);
   req.sessionModuleAccess = null;
   next();
 });
@@ -260,9 +262,9 @@ const GUEST = guest.body.data.id;
 // SPLIT EXPENSES
 // ════════════════════════════════════════════════════════════════════════════
 
-test('split expenses: every route carries validateRequest(), 28 in all', () => {
+test('split expenses: every route carries validateRequest(), 31 in all', () => {
   const routes = splitRouter.stack.filter((/** @type {any} */ l) => l.route);
-  assert.equal(routes.length, 28);
+  assert.equal(routes.length, 31);
   for (const layer of routes) {
     assert.ok(layer.route.stack.some((/** @type {any} */ l) => l.name === 'validateRequestMiddleware'), layer.route.path);
   }

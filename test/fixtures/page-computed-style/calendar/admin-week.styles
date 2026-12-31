@@ -54,6 +54,7 @@ main#component-root
       div.cal-toolbar__month.page-toolbar__center
         display: flex
         box-sizing: border-box
+        min-width: 415px
         min-height: auto
         flex-shrink: 0
         align-items: center
@@ -261,6 +262,12 @@ main#component-root
             span.cal-toolbar__view-menu-sizer
               box-sizing: border-box
               user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
           i.icon-sm
             box-sizing: border-box
             flex-shrink: 0
@@ -400,6 +407,102 @@ main#component-root
               user-select: none
               color: rgb(99, 97, 91)
               font-style: italic
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+              visibility: hidden
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+              visibility: hidden
           button.popover-menu__item
             display: flex
             min-height: 40px
@@ -670,6 +773,72 @@ main#component-root
             column-gap: 4px
             user-select: none
             color: color(srgb 0.0341177 0.311765 0.419608)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button#cal-view-tab-blocks.cal-toolbar__view-btn.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button#cal-view-tab-people.cal-toolbar__view-btn.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
             font-size: 14px
             font-weight: 500
             line-height: 20.58px
@@ -1601,8 +1770,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -1615,9 +1786,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -1627,6 +1796,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -2620,8 +2792,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2634,9 +2808,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2646,6 +2818,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -2700,8 +2875,10 @@ main#component-root
                       text-overflow: ellipsis
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2714,9 +2891,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.981176 0.858196 0.885176)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2726,6 +2901,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 i.event-icon.event-icon--compact
                   display: block
                   box-sizing: border-box
@@ -2849,8 +3027,10 @@ main#component-root
               grid-row-start: 1
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 2.1875px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2863,9 +3043,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.843137 0.934118 0.905882)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2875,6 +3053,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -2956,8 +3137,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -2970,9 +3153,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.929098 0.929098 0.932235)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -2982,6 +3163,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3012,8 +3196,10 @@ main#component-root
                       text-overflow: ellipsis
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3026,9 +3212,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.843137 0.934118 0.905882)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3038,6 +3222,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3119,8 +3306,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3133,9 +3322,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.976157 0.914667 0.843765)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3145,6 +3332,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3226,8 +3416,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3240,9 +3432,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.917804 0.876392 0.988706)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3252,6 +3442,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box
@@ -3329,8 +3522,10 @@ main#component-root
                         line-height: 16.17px
               div.allday-event
                 display: flex
+                position: relative
                 box-sizing: border-box
-                margin-bottom: 2px
+                margin-top: 4.375px
+                margin-bottom: 2.1875px
                 padding-top: 1px
                 padding-right: 4px
                 padding-bottom: 1px
@@ -3343,9 +3538,7 @@ main#component-root
                 border-bottom-right-radius: 4px
                 border-bottom-left-radius: 4px
                 background-color: color(srgb 0.902118 0.904 0.991216)
-                overflow-x: hidden
-                overflow-y: hidden
-                text-overflow: ellipsis
+                overflow-x: clip
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
@@ -3355,6 +3548,9 @@ main#component-root
                 line-height: 17.64px
                 white-space: nowrap
                 cursor: pointer
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
                 span.allday-event__line
                   display: flex
                   box-sizing: border-box

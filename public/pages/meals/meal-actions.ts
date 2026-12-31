@@ -4,16 +4,17 @@
  */
 
 import { api } from '/api.js';
-import { selectModal, refocusAfterRender } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
-import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { resolveShoppingTarget, announceTransfer, transferMessage, nothingTransferredMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { state, mealsState, mealsHooks } from './state.ts';
-import { readOnly } from './access.ts';
+import { readOnly, reminderAccess } from './access.ts';
 import { loadWeek } from './data.ts';
 import type { Meal, Recipe } from './types.ts';
 
@@ -23,6 +24,8 @@ interface MealMoves {
   tail: Promise<unknown>;
   latest: number;
   pending: number;
+  /** A move to another day was saved, and the server moved the reminder with it. */
+  otherDay: boolean;
 }
 
 export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: string, { replaceMeals = [] }: { replaceMeals?: Meal[] } = {}) {
@@ -66,7 +69,7 @@ export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: st
  * @param {string} targetType
  * @param {{ rerender?: () => void }} [opts]  nur fuer Tests
  */
-const _mealMoves = new Map<number, MealMoves>(); // mealId -> { confirmed, tail, latest, pending }
+const _mealMoves = new Map<number, MealMoves>(); // mealId -> its moves under way
 
 export async function moveMeal(
   mealId: number,
@@ -86,6 +89,7 @@ export async function moveMeal(
       tail: Promise.resolve(),
       latest: 0,
       pending: 0,
+      otherDay: false,
     };
     _mealMoves.set(mealId, moves);
   }
@@ -102,6 +106,7 @@ export async function moveMeal(
   moves.tail = request.catch(() => {});
   try {
     await request;
+    if (moves.confirmed?.date !== targetDate) moves.otherDay = true;
     moves.confirmed = { date: targetDate, meal_type: targetType };
     if (!meal) rerender();
   } catch (err) {
@@ -112,8 +117,29 @@ export async function moveMeal(
     rerender();
     showToast(errorSentence(err), 'danger');
   } finally {
+    if (moves.otherDay && moves.latest === turn) await refreshBell(mealId, moves, turn, rerender);
     moves.pending -= 1;
     if (moves.pending === 0) _mealMoves.delete(mealId);
+  }
+}
+
+/**
+ * The bell after a drag (#1702): a dismissed reminder that a move puts back into
+ * the future is active again, and card and dialog go by `has_reminder`. The last
+ * move of a card asks, also when it failed itself. The move is saved either way,
+ * so a failed answer only leaves the bell as it was.
+ */
+async function refreshBell(mealId: number, moves: MealMoves, turn: number, rerender: () => void) {
+  if (reminderAccess() === 'none') return;
+  try {
+    const res = await api.get(`/reminders?entity_type=meal&entity_id=${mealId}`);
+    const meal = state.meals.find((m) => m.id === mealId);
+    const has = Boolean(res?.data);
+    if (!meal || moves.latest !== turn || Boolean(meal.has_reminder) === has) return;
+    meal.has_reminder = has;
+    rerender();
+  } catch (err) {
+    console.error('[Meals] refreshBell error:', err);
   }
 }
 
@@ -206,7 +232,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
   if (btn) btn.disabled = true;
   try {
     const res = await api.post(`/meals/${mealId}/to-shopping-list`, { listId: target.id });
-    if (res.data.transferred > 0) {
+    if (res.data.transferred > 0 || res.data.updated > 0) {
       await reloadAfterSave(() => loadWeek(state.currentWeek!));
       mealsHooks.renderWeekGrid!();
       // Der Toast nennt die ZIEL-Liste. „5 Zutaten übernommen." sagte nicht, wohin -
@@ -219,10 +245,11 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
       // Kachel zeigt den Übernahme-Knopf wieder an.
       announceTransfer({
         message: transferMessage('meals.transferSuccess', {
-          added: res.data.transferred, skipped: res.data.skipped ?? 0, list: target.name,
+          added: res.data.transferred, updated: res.data.updated ?? 0, skipped: res.data.skipped ?? 0, usual: res.data.usual_skipped ?? 0, list: target.name,
         }),
         addedIds: res.data.added_ids ?? [],
         ingredientIds: res.data.ingredient_ids ?? [],
+        updatedItems: res.data.updated_items ?? [],
         onUndone: async () => {
           await loadWeek(state.currentWeek!);
           mealsHooks.renderWeekGrid!();
@@ -235,7 +262,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
         await reloadAfterSave(() => loadWeek(state.currentWeek!));
         mealsHooks.renderWeekGrid!();
       }
-      showToast(t('kitchen.transferAllPresent'), 'info');
+      showToast(nothingTransferredMessage({ skipped: res.data.skipped, usual: res.data.usual_skipped }), 'info');
     }
   } catch (err) {
     showToast(errorSentence(err), 'danger');

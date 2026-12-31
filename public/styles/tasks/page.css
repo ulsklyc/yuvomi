@@ -96,10 +96,8 @@
   --scrollport-pad: var(--space-6);
 }
 
-/* DIE LISTENBAHN ZEIGT IHREN MEHR-KNOPF (R18, D6). Bis 2026-10-16 stand hier
- * `display: none` - aus der Zeit, als drei 44px-Knoepfe den Titel in der
- * 420-520px-Bahn auf 116px quetschten. Seit R18 ist es EIN Knopf, und "nur
- * im Detail" ist genau der versteckte Weg, den D6 ausschliesst. */
+/* DIE LISTENBAHN ZEIGT IHREN MEHR-KNOPF (R18, D6): "nur im Detail" ist genau
+ * der versteckte Weg, den D6 ausschliesst. */
 
 /* Platzhalter, solange eine Aufgabe fuer die Spalte laedt (tasks.js,
  * renderTaskPane) - erst nach 150ms, ein schneller Wechsel blinkt nicht. */

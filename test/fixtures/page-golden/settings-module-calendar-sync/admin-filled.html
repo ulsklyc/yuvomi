@@ -565,7 +565,7 @@
                                 </i>
                               </button>
                             </div>
-                            <label class="caldav-calendar-item">
+                            <label class="caldav-calendar-item caldav-calendar-item--pickers">
                               <input :checked aria-labelledby="caldav-calendar-name-1" class="caldav-calendar-checkbox" type="checkbox">
                               <span class="caldav-calendar-color" style="background-color: rgb(74, 144, 226);">
                               </span>
@@ -712,7 +712,7 @@
                                 </i>
                               </button>
                             </div>
-                            <label class="caldav-calendar-item">
+                            <label class="caldav-calendar-item caldav-calendar-item--pickers">
                               <input aria-labelledby="caldav-calendar-name-2" class="caldav-calendar-checkbox" type="checkbox">
                               <span class="caldav-calendar-color" style="background-color: rgb(74, 144, 226);">
                               </span>
@@ -750,6 +750,9 @@
                       <div class="caldav-account-actions">
                         <button class="btn btn--ghost btn--sm" type="button">
                           Kalender aktualisieren
+                        </button>
+                        <button class="btn btn--ghost btn--sm" type="button">
+                          Bearbeiten
                         </button>
                         <button class="btn btn--danger-outline btn--sm" type="button">
                           Löschen
@@ -910,7 +913,7 @@
                                 </i>
                               </button>
                             </div>
-                            <label class="caldav-calendar-item">
+                            <label class="caldav-calendar-item caldav-calendar-item--pickers">
                               <input aria-labelledby="caldav-calendar-name-3" class="caldav-calendar-checkbox" type="checkbox">
                               <span class="caldav-calendar-color" style="background-color: rgb(74, 144, 226);">
                               </span>
@@ -949,6 +952,9 @@
                         <button class="btn btn--ghost btn--sm" type="button">
                           Kalender aktualisieren
                         </button>
+                        <button class="btn btn--ghost btn--sm" type="button">
+                          Bearbeiten
+                        </button>
                         <button class="btn btn--danger-outline btn--sm" type="button">
                           Löschen
                         </button>
@@ -974,9 +980,9 @@
                       <div class="settings-providers">
                         <div class="settings-card settings-provider" id="sync-provider-google-panel">
                           <div class="settings-provider__header">
-                            <h4 class="settings-provider__name">
+                            <h3 class="settings-provider__name">
                               Google Calendar
-                            </h4>
+                            </h3>
                             <span class="badge badge--neutral settings-provider__badge">
                               Anbieterspezifisch
                             </span>
@@ -1058,9 +1064,9 @@
                         </div>
                         <div class="settings-card settings-provider" id="sync-provider-outlook-panel">
                           <div class="settings-provider__header">
-                            <h4 class="settings-provider__name">
+                            <h3 class="settings-provider__name">
                               Outlook
-                            </h4>
+                            </h3>
                             <span class="badge badge--neutral settings-provider__badge">
                               Anbieterspezifisch
                             </span>
@@ -1074,9 +1080,9 @@
                         </div>
                         <div class="settings-card settings-provider" id="sync-provider-apple-panel">
                           <div class="settings-provider__header">
-                            <h4 class="settings-provider__name">
+                            <h3 class="settings-provider__name">
                               Apple Calendar (iCloud)
-                            </h4>
+                            </h3>
                             <span class="badge badge--warning settings-legacy-badge settings-provider__badge">
                               Veraltet
                             </span>
@@ -1134,9 +1140,11 @@
                             </div>
                             <div class="form-error" hidden id="apple-connect-error" role="alert">
                             </div>
-                            <button class="btn btn--primary" id="apple-connect-btn" type="submit">
-                              Verbinden &amp; testen
-                            </button>
+                            <div class="settings-form-actions">
+                              <button class="btn btn--primary" id="apple-connect-btn" type="submit">
+                                Verbinden &amp; testen
+                              </button>
+                            </div>
                           </form>
                         </div>
                       </div>

@@ -95,6 +95,25 @@ const immichServer = http.createServer((req, res) => {
     return;
   }
   if (immich.mode === 'text') { answer(200, 'text/html', '<html></html>'); return; }
+  // #2968: GET /timeline/buckets then GET /timeline/bucket, the shape the
+  // shared-album path reads instead of /search/random. Only one asset has a
+  // photo id, so /photos always has exactly one entry: no shuffle order to
+  // pin down.
+  if (url.startsWith('/api/timeline/buckets')) {
+    answer(200, 'application/json', JSON.stringify([{ timeBucket: '2026-06-01T00:00:00.000Z', count: 3 }]));
+    return;
+  }
+  if (url.startsWith('/api/timeline/bucket')) {
+    answer(200, 'application/json', JSON.stringify({
+      id: [PHOTO, 'not-a-uuid-either', 'still-not-a-uuid'],
+      isImage: [true, true, true],
+      fileCreatedAt: Array(3).fill('2026-06-01T08:00:00.000'),
+      localOffsetHours: [2, 2, 2],
+      city: ['Berlin', null, null],
+      country: ['Germany', null, null],
+    }));
+    return;
+  }
   answer(200, 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 });
 await new Promise((r) => { immichServer.listen(0, '127.0.0.1', () => r(undefined)); });
@@ -514,9 +533,9 @@ const EXPECTED = {
   "ss put empty": {"status":200,"body":{"data":{"enabled":false,"apiKeySet":false}}},
   "ss put all": {"status":200,"body":{"data":{"enabled":true,"apiKeySet":true}}},
   "ss config set": {"status":200,"body":{"data":{"url":"IMMICH_BASE","albumId":"1C5A6B3F-7A2B-4D4E-8F9A-2B3C4D5E6F70","apiKeySet":true,"enabled":true,"envControlled":{"url":false,"apiKey":false,"albumId":false}}}},
-  "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":3}}},
-  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
-  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
+  "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":1}}},
+  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00.000Z","takenOn":"2026-06-01","city":"Berlin","country":"Germany"}]}}},
+  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00.000Z","takenOn":"2026-06-01","city":"Berlin","country":"Germany"}]}}},
   "ss photo": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo upper": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo bad id": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"pattern"}]}},
@@ -551,8 +570,8 @@ const EXPECTED = {
   "disp create long": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/display_name","rule":"maxLength"}]}},
   "disp create emoji": {"status":400,"body":{"error":"A display name is required.","code":400}},
   "disp patch screensaver": {"status":200,"body":{"data":{"id":3,"show_screensaver":true}}},
-  "disp patch settings": {"status":200,"body":{"data":{"id":3,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false}}}},
-  "disp patch both": {"status":200,"body":{"data":{"id":4,"show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false}}}},
+  "disp patch settings": {"status":200,"body":{"data":{"id":3,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false,"night_only":false}}}},
+  "disp patch both": {"status":200,"body":{"data":{"id":4,"show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false,"night_only":false}}}},
   "disp patch member": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
   "disp patch no body": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body","rule":"required"}]}},
   "disp patch empty": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/show_screensaver","rule":"required"},{"path":"body/device_settings","rule":"required"},{"path":"body","rule":"anyOf"}]}},
@@ -577,7 +596,7 @@ const EXPECTED = {
   "disp patch exponent": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"type"}]}},
   "disp patch hex": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"type"}]}},
   "disp patch letters": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"type"}]}},
-  "disp list": {"status":200,"body":{"data":[{"id":4,"display_name":"Flur","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false},"devices":[]},{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false},"devices":[]}],"area_modules":["calendar","tasks","rewards","weather"]}},
+  "disp list": {"status":200,"body":{"data":[{"id":4,"display_name":"Flur","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false,"night_only":false},"devices":[]},{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false,"night_only":false},"devices":[]}],"area_modules":["calendar","tasks","rewards","weather"]}},
   "disp code": {"status":201,"body":{"data":{"code":"<code>","expires_at":"2026-11-18T12:15:00Z"}}},
   "disp code no body": {"status":201,"body":{"data":{"code":"<code>","expires_at":"2026-11-18T12:15:00Z"}}},
   "disp code unknown": {"status":404,"body":{"error":"Display not found.","code":404,"reason":"displays_display_not_found"}},
@@ -596,7 +615,7 @@ const EXPECTED = {
   "pair ok": {"status":201,"body":{"data":{"paired":true}}},
   "pair ok null label": {"status":201,"body":{"data":{"paired":true}}},
   "pair ok emoji label": {"status":201,"body":{"data":{"paired":true}}},
-  "disp list paired": {"status":200,"body":{"data":[{"id":4,"display_name":"Flur","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false},"devices":[{"id":3,"label":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","last_seen_at":null,"revoked_at":null,"created_at":"<clock>"}]},{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false},"devices":[{"id":2,"label":null,"last_seen_at":null,"revoked_at":null,"created_at":"<clock>"},{"id":1,"label":"Küchentablett","last_seen_at":null,"revoked_at":"2026-11-18T12:00:00Z","created_at":"<clock>"}]}],"area_modules":["calendar","tasks","rewards","weather"]}},
+  "disp list paired": {"status":200,"body":{"data":[{"id":4,"display_name":"Flur","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":false,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":false,"cover_photo":false,"night_only":false},"devices":[{"id":3,"label":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","last_seen_at":null,"revoked_at":null,"created_at":"<clock>"}]},{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false,"night_only":false},"devices":[{"id":2,"label":null,"last_seen_at":null,"revoked_at":null,"created_at":"<clock>"},{"id":1,"label":"Küchentablett","last_seen_at":null,"revoked_at":"2026-11-18T12:00:00Z","created_at":"<clock>"}]}],"area_modules":["calendar","tasks","rewards","weather"]}},
   "disp revoke": {"status":200,"body":{"data":{"id":2,"revoked":true}}},
   "disp revoke again": {"status":200,"body":{"data":{"id":2,"revoked":true}}},
   "disp revoke other display": {"status":404,"body":{"error":"Device not found.","code":404,"reason":"displays_device_not_found"}},
@@ -619,7 +638,7 @@ const EXPECTED = {
   "disp delete huge": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"type"}]}},
   "disp delete exponent": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"type"}]}},
   "disp delete member": {"status":403,"body":{"error":"Admin access required.","code":403,"reason":"admin_required"}},
-  "disp list end": {"status":200,"body":{"data":[{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false},"devices":[{"id":1,"label":"Küchentablett","last_seen_at":null,"revoked_at":"2026-11-18T12:00:00Z","created_at":"<clock>"}]}],"area_modules":["calendar","tasks","rewards","weather"]}},
+  "disp list end": {"status":200,"body":{"data":[{"id":3,"display_name":"Küche","avatar_color":"#007AFF","created_at":"<clock>","show_screensaver":true,"device_settings":{"night_from":22,"night_until":6,"idle_seconds":300,"show_clock":true,"cover_photo":false,"night_only":false},"devices":[{"id":1,"label":"Küchentablett","last_seen_at":null,"revoked_at":"2026-11-18T12:00:00Z","created_at":"<clock>"}]}],"area_modules":["calendar","tasks","rewards","weather"]}},
 };
 
 test('every answer of the table is the one before the refactor (status and whole body)', async () => {

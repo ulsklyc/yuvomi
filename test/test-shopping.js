@@ -342,6 +342,14 @@ test('parseQuantity laesst einen Bruch dem Rohtext-Pfad', () => {
   assert(summe[0].quantity === '2 x ١/٢ kg', `erhalten ${summe[0].quantity}`);
 });
 
+test('meal-plan import: a grouped amount is not summed within one transfer either', () => {
+  const rows = aggregateMealIngredients([
+    { id: 1, meal_id: 10, name: 'Mehl', quantity: '1.000 g', category: 'Sonstiges' },
+    { id: 2, meal_id: 11, name: 'Mehl', quantity: '500 g', category: 'Sonstiges' },
+  ]);
+  assert(JSON.stringify(rows.map((r) => r.quantity)) === '["1.000 g","500 g"]', JSON.stringify(rows));
+});
+
 test('Essensplan-Import fasst gleiche Mengen mit Zahlen IM Rest zusammen', () => {
   // Die Einheit bleibt fuer die Anzeige im Original, aber der Schluessel nutzt
   // ihre umgeschriebene Fassung: „۲ x ۵۰۰ g" und „2 x 500 g" sind dieselbe Menge
@@ -475,7 +483,7 @@ test('shopping-Route validiert und persistiert notes/url', () => {
   const source = readFileSync(new URL('../server/routes/shopping/items.ts', import.meta.url), 'utf8');
   assert(/import\s*\{[^}]*\burl\b[^}]*\}\s*from\s*'\.\.\/\.\.\/api\/formats\.ts'/.test(source), 'Route muss den url()-Validator importieren');
   assert(/url\(req\.body\.url,\s*'URL'\)/.test(source), 'POST muss req.body.url über url() validieren');
-  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url\)/.test(source), 'INSERT muss notes/url enthalten');
+  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url(, [a-z_]+)*\)/.test(source), 'INSERT muss notes/url enthalten');
   assert(/SET is_checked = \?, name = \?, quantity = \?, category = \?, notes = \?, url = \?/.test(source), 'UPDATE muss notes/url enthalten');
 });
 
@@ -486,7 +494,7 @@ test('shopping-Route bietet einen Datumsbereich-Import aus dem Essensplan an', (
   // Kueche und schreibt ueber die eine Dublettenregel; das Verhalten belegt
   // test:shopping-routes, hier steht nur die Verdrahtung.
   const service = readFileSync(new URL('../server/services/kitchen-handover.js', import.meta.url), 'utf8');
-  assert(/mealPlanSource\(db\.get\(\), range\)/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
+  assert(/mealPlanSource\(db\.get\(\), range[,)]/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
   assert(/handOverToShoppingList\(/.test(source), 'Import-Route muss ueber die geteilte Dublettenregel schreiben');
   assert(/aggregateMealIngredients/.test(service), 'die Quelle muss aggregierte Zutaten liefern');
   assert(/date BETWEEN \? AND \?/.test(service), 'die Quelle muss Mahlzeiten nach Datumsbereich filtern');

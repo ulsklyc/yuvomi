@@ -181,6 +181,246 @@ test('Import aus dem Essensplan: ein Menueeintrag, Von heute bis heute+6, die Vo
   });
 });
 
+test('#3792: Zutaten abwaehlen - der Import laesst sie weg, die Vorschau zaehlt mit, ein neuer Zeitraum vergisst es nicht', async () => {
+  const items = [
+    { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
+    { name: '<b>Salz</b>', quantity: null, outcome: 'updated' },
+    { name: 'Brot', quantity: null, outcome: 'skipped' },
+  ];
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (!path.endsWith('/import-meal-plan')) return { data: {} };
+    const left = items.filter((item) => !(body.exclude ?? []).includes(item.name));
+    const n = (/** @type {string} */ outcome) => left.filter((item) => item.outcome === outcome).length;
+    const counts = { transferred: left.length, added: n('added'), updated: n('updated'), skipped: n('skipped'), meals: 1 };
+    return { data: body.preview ? { ...counts, preview: true, items } : { ...counts, added_ids: [], updated_items: [], ingredient_ids: [] } };
+  };
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const boxes = () => /** @type {any[]} */ ([...panel.querySelectorAll('#shopping-import-items input[type="checkbox"]')]);
+    const text = () => String(panel.querySelector('#shopping-import-preview')?.textContent);
+    const toggle = async (/** @type {any} */ box, /** @type {boolean} */ on) => {
+      box.checked = on;
+      box.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await page.quiet();
+    };
+    assert.deepEqual(boxes().map((box) => box.checked), [true, true], 'was schon auf der Liste steht, ist keine Wahl');
+    assert.match(String(panel.querySelector('#shopping-import-items')?.textContent), /Kartoffeln\s*800 g/);
+    assert.equal(panel.querySelector('#shopping-import-items b'), null, 'ein Name ist Text');
+
+    await toggle(boxes()[0], false);
+    assert.match(text(), /importMealsPreviewUpdated/);
+    assert.doesNotMatch(text(), /importMealsPreview\{/, 'die abgewaehlte Zutat zaehlt nicht mehr mit');
+
+    const from = /** @type {any} */ (panel.querySelector('#shopping-import-from'));
+    // Der andere Zeitraum nennt dieselbe Zutat in anderer Schreibweise.
+    items[0].name = 'kartoffeln';
+    from.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change'));
+    await page.quiet();
+    assert.deepEqual(boxes().map((box) => box.checked), [false, true]);
+    items[0].name = 'Kartoffeln';
+
+    await toggle(boxes()[1], false);
+    const posts = () => sent(page.bodies, 'POST', '/shopping/1/import-meal-plan');
+    const before = posts().length;
+    const submit = async () => {
+      panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+      await page.quiet();
+    };
+    await submit();
+    assert.match(text(), /importMealsNoneChosen/);
+    assert.equal(posts().length, before, 'nichts gewaehlt: es wird nichts geschickt');
+
+    await toggle(boxes()[1], true);
+    await submit();
+    assert.deepEqual(posts().filter((/** @type {any} */ body) => !body.preview).map((/** @type {any} */ body) => body.exclude), [['Kartoffeln']]);
+  });
+});
+
+test('Import aus dem Essensplan: die Meldung nennt die Liste, und Rueckgaengig nimmt genau das Angelegte zurueck', async () => {
+  // R23 D2: hier stand ein Toast ohne Ruecknahme und mit leerem Listennamen.
+  const counts = { transferred: 2, added: 2, updated: 0, skipped: 0, meals: 1 };
+  const write = (/** @type {string} */ _m, /** @type {string} */ path, /** @type {any} */ body) => (path.endsWith('/import-meal-plan')
+    ? { data: body.preview ? { ...counts, preview: true, items: [] } : { ...counts, added_ids: [31, 32], updated_items: [], ingredient_ids: [7] } } : { data: {} });
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.equal(page.toasts.length, 1);
+    const [message, , , undo] = /** @type {any[]} */ (page.toasts[0]);
+    assert.match(message, /^meals\.transferSuccess\{.*"list":"[^"]+"/, 'die Meldung nennt die Liste');
+    assert.equal(typeof undo, 'function', 'und bietet Rueckgaengig an');
+    await undo();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/items/undo-transfer'), [{ ids: [31, 32], ingredient_ids: [7] }]);
+  });
+});
+
+test('#3792 part 2: usual ingredients appear unchecked with indicator, can be re-included once, and keep state across range changes', async () => {
+  const items = [
+    { name: 'Kartoffeln', quantity: '800 g', outcome: 'added' },
+    { name: 'Salz', quantity: '1 TL', outcome: 'added', usual: true },
+  ];
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (!path.endsWith('/import-meal-plan')) return { data: {} };
+    const exclude = new Set((body.exclude ?? []).map((/** @type {string} */ s) => s.trim().toLowerCase()));
+    const include = new Set((body.include ?? []).map((/** @type {string} */ s) => s.trim().toLowerCase()));
+    const left = items.filter((item) => {
+      const k = item.name.trim().toLowerCase();
+      if (exclude.has(k)) return false;
+      if (item.usual && !include.has(k)) return false;
+      return true;
+    });
+    const counts = { transferred: left.length, added: left.length, updated: 0, skipped: 0, meals: 1 };
+    return { data: body.preview ? { ...counts, preview: true, items } : { ...counts, added_ids: [], updated_items: [], ingredient_ids: [] } };
+  };
+  await withShopping({ items: [BROT], write }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const boxes = () => /** @type {any[]} */ ([...panel.querySelectorAll('#shopping-import-items input[type="checkbox"]')]);
+    const text = () => String(panel.querySelector('#shopping-import-preview')?.textContent);
+    const toggle = async (/** @type {any} */ box, /** @type {boolean} */ on) => {
+      box.checked = on;
+      box.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await page.quiet();
+    };
+    assert.deepEqual(boxes().map((box) => box.checked), [true, false], 'usual ingredient starts unchecked');
+    assert.match(String(panel.querySelector('#shopping-import-items')?.textContent), /usuallyAtHome/);
+    assert.match(text(), /importMealsPreview\{"count":1/);
+
+    // Re-check Salz for this one time.
+    await toggle(boxes()[1], true);
+    assert.match(text(), /importMealsPreview\{"count":2/);
+
+    // Changing the date range keeps Salz checked even with different casing.
+    items[1].name = 'salz';
+    const from = /** @type {any} */ (panel.querySelector('#shopping-import-from'));
+    from.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change'));
+    await page.quiet();
+    assert.deepEqual(boxes().map((box) => box.checked), [true, true]);
+    items[1].name = 'Salz';
+
+    panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    const real = sent(page.bodies, 'POST', '/shopping/1/import-meal-plan').filter((/** @type {any} */ b) => !b.preview);
+    assert.deepEqual(real.map((/** @type {any} */ b) => b.include), [['Salz']]);
+  });
+});
+
+test('#3792: the import says what stays at home, also when nothing else is left', async () => {
+  /** @type {any} */
+  let answer = {};
+  const none = { transferred: 0, added: 0, updated: 0, skipped: 0, meals: 0 };
+  const write = (/** @type {string} */ _m, /** @type {string} */ path, /** @type {any} */ body) => (
+    path.endsWith('/import-meal-plan') ? { data: body.preview ? { ...none, ...answer, preview: true, items: answer.items ?? [] } : { ...none, added_ids: [], updated_items: [], ingredient_ids: [], ...answer } } : { data: {} });
+  const run = async (/** @type {any} */ given, /** @type {(page: any, panel: any, text: () => string) => Promise<void> | void} */ check) => {
+    answer = given;
+    await withShopping({ items: [BROT], write }, async (page) => {
+      page.menu('list-actions-menu');
+      await page.tap('[data-action="import-meals"]');
+      const { panel } = await page.openDialog();
+      await page.quiet();
+      const submit = async () => {
+        panel.querySelector('#shopping-import-meals-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+        await page.quiet();
+      };
+      await check(page, Object.assign(panel, { submit }), () => String(panel.querySelector('#shopping-import-preview')?.textContent));
+    });
+  };
+  // The marked name is on the list already: no choice to draw, and still not "nothing found".
+  await run({ usual_skipped: 1, items: [{ name: 'Salz', quantity: null, outcome: 'skipped', usual: true }] }, async (_page, panel, text) => {
+    assert.match(text(), /transferAllUsual/);
+    await panel.submit();
+    assert.match(text(), /transferAllUsual/);
+  });
+  await run({}, (_page, _panel, text) => assert.match(text(), /importMealsEmpty/));
+});
+
+test('#3792 part 2: manage usual ingredients dialog lists, adds, and removes marked names', async () => {
+  /** @type {Array<{ id: number, ingredient_key: string, name: string }>} */
+  let usual = [{ id: 10, ingredient_key: 'salz', name: 'Salz' }];
+  let nextId = 11;
+  /** @param {string} m @param {string} path @param {any} body */
+  const write = (m, path, body) => {
+    if (m === 'POST' && path === '/shopping/usual-ingredients') {
+      const name = String(body.name ?? '').trim();
+      const key = name.replace(/\s+/g, ' ').toLowerCase();
+      const existing = usual.find((r) => r.ingredient_key === key);
+      if (existing) return { data: existing };
+      const row = { id: nextId++, ingredient_key: key, name };
+      usual.push(row);
+      return { data: row };
+    }
+    if (m === 'DELETE' && path.startsWith('/shopping/usual-ingredients/')) {
+      const id = Number(path.split('/').pop());
+      usual = usual.filter((r) => r.id !== id);
+      return {};
+    }
+    return { data: {} };
+  };
+  await withShopping({
+    items: [BROT],
+    answers: { '/shopping/usual-ingredients': () => ({ data: [...usual] }) },
+    write,
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-usual-ingredients"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Salz/);
+
+    const input = /** @type {any} */ (panel.querySelector('#shopping-usual-input'));
+    input.value = 'Pfeffer';
+    panel.querySelector('#shopping-usual-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Pfeffer/);
+    assert.equal(input.value, '');
+
+    const removeBtn = /** @type {any} */ (panel.querySelector('[data-remove-usual="10"]'));
+    assert.ok(removeBtn);
+    removeBtn.click();
+    await page.quiet();
+    assert.doesNotMatch(String(panel.querySelector('#shopping-usual-list')?.textContent), /Salz/);
+    assert.match(String(panel.querySelector('#shopping-usual-list')?.textContent), /Pfeffer/);
+  });
+});
+
+test('#3792 part 2: a list that did not load is not called empty, and adding a name loads it', async () => {
+  let fails = true;
+  const rows = [{ id: 10, ingredient_key: 'salz', name: 'Salz' }];
+  await withShopping({
+    items: [BROT],
+    answers: { '/shopping/usual-ingredients': () => { if (fails) throw Object.assign(new Error('down'), { status: 500, data: {} }); return { data: [...rows] }; } },
+    write: (/** @type {string} */ _m, /** @type {string} */ path) => {
+      if (path !== '/shopping/usual-ingredients') return { data: {} };
+      const row = { id: 11, ingredient_key: 'pfeffer', name: 'Pfeffer' };
+      rows.push(row);
+      return { data: row };
+    },
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-usual-ingredients"]');
+    const { panel } = await page.openDialog();
+    await page.quiet();
+    const text = () => String(panel.querySelector('#shopping-usual-list')?.textContent);
+    assert.doesNotMatch(text(), /usualIngredientsEmpty/);
+    fails = false;
+    /** @type {any} */ (panel.querySelector('#shopping-usual-input')).value = 'Pfeffer';
+    panel.querySelector('#shopping-usual-form')?.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true }));
+    await page.quiet();
+    assert.match(text(), /Pfeffer/);
+    assert.match(text(), /Salz/, 'the names from before are there too');
+  });
+});
+
 test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Knoten (#276)', async () => {
   await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
     const list = /** @type {any} */ (page.container.querySelector('#items-list'));
@@ -192,6 +432,22 @@ test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Kn
     assert.equal(page.container.querySelector('.shopping-item[data-item-id="6"]'), neighbour, 'die Nachbarzeile wurde nicht neu gezeichnet');
     assert.equal(page.container.querySelector('.items-lanes'), lanes, 'der Listentraeger bleibt stehen');
     assert.ok(list.isConnected);
+  });
+});
+
+test('Sammel-Pille: Loeschen nennt die Zahl und fragt, bevor es die abgehakten Artikel nimmt', async () => {
+  await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    const layer = /** @type {any} */ (page.doc.querySelector('#bulk-pill-layer'));
+    const remove = layer.querySelector('.list-bulkbar__action--danger');
+    assert.ok(remove, 'Loeschen sieht nicht aus wie "In den Vorrat"');
+    const count = remove.querySelector('.list-bulkbar__action-count');
+    assert.deepEqual([count?.textContent, count?.getAttribute('aria-hidden')], ['1', 'true'], 'die Zahl ist fuers Auge, der Name nennt sie schon');
+    remove.click();
+    assert.ok(layer.querySelector('.list-bulkbar--confirming'), 'der erste Tipp fragt');
+    assert.match(layer.querySelector('.list-bulkbar__subject').textContent, /shopping\.clearCheckedConfirm/);
+    assert.ok(page.container.querySelector('.shopping-item[data-item-id="5"]'), 'und loescht noch nichts');
   });
 });
 
@@ -342,6 +598,27 @@ test('Schnellfeld: der Vorschlag zeigt den Namen des Vorschlags, nicht das Objek
     assert.equal(input.value, 'Milch');
     assert.equal(/** @type {any} */ (page.container.querySelector('#item-cat-select')).value, 'Milchprodukte');
     assert.equal(/** @type {any} */ (page.container.querySelector('#item-qty-input')).value, '1 l');
+  });
+});
+
+test('Schnellfeld: Freitext mit Menge und Einheit fuellt zuerst die Felder vor, statt direkt zu speichern (#1410)', async () => {
+  await withShopping({
+    items: [BROT],
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: 31, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    const qty = /** @type {any} */ (c.querySelector('#item-qty-input'));
+    input.value = '2 kg Kartoffeln';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [], 'erster Submit speichert noch nicht direkt');
+    assert.equal(input.value, 'Kartoffeln');
+    assert.equal(qty.value, '2 kg');
+
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [{ name: 'Kartoffeln', quantity: '2 kg', category: 'Sonstiges' }]);
   });
 });
 
@@ -754,6 +1031,34 @@ test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrisc
   });
 });
 
+test('Ladefehler der Liste: „Erneut versuchen" ist auf jedem Geraet zu sehen und laedt neu; die leere Liste bietet keinen Knopf', async () => {
+  // Der Leerzustand kommt aus layout/states-and-grid.css, die Abweichungen aus shopping.css.
+  const zustand = stylesheet('../public/styles/shopping.css', `${blatt('layout/states-and-grid.css')}\n${blatt('shopping.css')}`);
+  let kaputt = true;
+  const items = () => {
+    if (kaputt) throw Object.assign(new Error('HTTP 500'), { status: 500 });
+    return { data: [], list: listRow(), categories: [], version: 1 };
+  };
+  await withShopping({ answers: { '/shopping/1/items': items } }, async (page) => {
+    const liste = () => /** @type {FakeEl} */ (page.container.querySelector('#items-list'));
+    const fehler = liste().querySelector('.empty-state[role="alert"]');
+    assert.ok(fehler, 'Vorbedingung: der Ladefehler steht in der Liste');
+    const knoepfe = [...fehler.querySelectorAll('button')];
+    assert.equal(knoepfe.length, 1, 'der Fehler bietet genau einen Weg');
+    assert.ok(zustand.value(knoepfe[0], 'margin-top', { env: DESKTOP }), 'Vorbedingung: die Blaetter erreichen den Knopf');
+    for (const [name, env] of /** @type {const} */ ([['Touch', PHONE], ['Zeiger', DESKTOP], ['Zeiger, schmal', at(DESKTOP, { width: 800 })]])) {
+      for (const el of [knoepfe[0], fehler, liste()]) {
+        assert.notEqual(zustand.value(el, 'display', { env }), 'none', `${name}: „Erneut versuchen" ist zu sehen (.${el.className})`);
+      }
+    }
+
+    kaputt = false;
+    knoepfe[0].click();
+    await until(() => !liste().querySelector('[role="alert"]') && liste().querySelector('.empty-state'), 'die leere Liste steht nach dem Neuladen');
+    assert.equal(liste().querySelector('button'), null, 'die Schnelleingabe und der FAB genuegen (R23 D14)');
+  });
+});
+
 test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst zoomt iOS beim Fokus)', async () => {
   await withShopping({ items: [BROT] }, (page) => {
     for (const sel of ['#item-name-input', '#item-qty-input', '#item-cat-select']) {
@@ -902,5 +1207,281 @@ test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategor
     await until(() => order()[0] === 5, 'die Liste baut neu');
     assert.equal(errors(), before + 1, 'der Fehler wird gemeldet');
     assert.deepEqual(order(), [5, 14], 'und die Liste steht wieder wie der Stand');
+  });
+});
+
+// --------------------------------------------------------------------------
+// Geplanter Laden (#2825): Leiste, Dialog und Schnellfeld auf der gezeichneten Seite
+// --------------------------------------------------------------------------
+
+const LAEDEN = { '/shopping/stores': { data: [{ id: 10, name: 'Bäcker' }, { id: 20, name: 'Markt' }] } };
+const BEIM_BAECKER = itemRow({ id: 5, name: 'Brot', category: 'Backwaren', planned_store_id: 10, price_cents: 200 });
+const AM_MARKT = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', planned_store_id: 20, price_cents: 300 });
+
+/** Die Ids der gezeichneten Zeilen. @param {any} c */
+const rowIds = (c) => [...c.querySelectorAll('.shopping-item[data-item-id]')].map((/** @type {any} */ el) => Number(el.getAttribute('data-item-id'))).sort();
+
+test('Laden-Filter (#2825): zeigt nur dessen Zeilen und Summe, plant neue Artikel dafuer und oeffnet sich fuer einen Treffer', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT, SALZ],
+    answers: LAEDEN,
+    write: (m, path, body) => (m === 'POST' ? { data: itemRow({ id: 30, .../** @type {any} */ (body) }) } : { data: { ...SALZ, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    const total = () => String(c.querySelector('[data-summary="total"]')?.textContent);
+    assert.match(total(), /5[.,]00/);
+    await page.tap('[data-shop-filter="10"]');
+    assert.deepEqual(rowIds(c), [5]);
+    assert.match(total(), /2[.,]00/, 'die Summe folgt dem Filter');
+
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    input.value = 'Brezel';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.equal(/** @type {any} */ (sent(page.bodies, 'POST', '/shopping/1/items')[0]).planned_store_id, 10);
+
+    input.value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.equal(/** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]).planned_store_id, 10, 'ein zurueckgeholter Artikel ohne Plan bekommt den des Filters');
+
+    page.shop.revealHighlightedItem(c, 6);
+    assert.ok(rowIds(c).includes(6), 'der Treffer steht trotz Filter');
+  });
+});
+
+test('Nach Laden (#2825): der Umschalter gruppiert, der Dialog haelt Plan und Kaufladen getrennt und sortiert neu', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT],
+    answers: LAEDEN,
+    write: (m, path, body) => (m === 'PATCH' ? { data: { ...AM_MARKT, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const groupOf = () => c.querySelector('.shopping-item[data-item-id="6"]')?.closest('.list-group')?.getAttribute('data-shop-group');
+    /** @type {any[]} */
+    const sortables = [];
+    /** @type {any} */ (globalThis).__sortableCalls = sortables;
+    await page.tap('[data-group-mode="shop"]');
+    delete (/** @type {any} */ (globalThis).__sortableCalls);
+    assert.equal(sortables.length, 0, 'keine Laden-Gruppe wird ziehbar');
+    assert.equal(groupOf(), 'store:20');
+    assert.ok(c.querySelector('.item-shop-group .list-row__drag')?.hasAttribute('disabled'), 'in der Laden-Ansicht wird nicht gezogen');
+    await page.tap('[data-shop-toggle="store:20"]');
+    assert.equal(c.querySelector('[data-shop-toggle="store:20"]')?.getAttribute('aria-expanded'), 'false');
+
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => {
+      /** @type {any} */ (p.querySelector('#item-details-planned-store')).value = 'bäcker';
+      /** @type {any} */ (p.querySelector('#item-details-store')).value = 'Markt';
+    });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/6').at(-1));
+    assert.equal(body.planned_store_id, 10);
+    assert.equal(body.store_id, 20);
+    assert.equal(groupOf(), 'store:10', 'die Zeile steht bei ihrem neuen Laden');
+  });
+});
+
+test('Laeden (#2825): kennt das Geraet einen Laden nicht, laesst Speichern und Zurueckholen Plan und Kaufladen stehen', async () => {
+  const FREMD = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', planned_store_id: 77, store_id: 78 });
+  const FREMD_AB = { ...SALZ, planned_store_id: 77 };
+  await withShopping({
+    items: [BEIM_BAECKER, FREMD, FREMD_AB],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...(path.endsWith('/7') ? FREMD_AB : FREMD), .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-qty')).value = '2'; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/6').at(-1));
+    assert.equal(body.quantity, '2');
+    assert.ok(!('planned_store_id' in body), 'der unbekannte Plan wird nicht geleert');
+    assert.ok(!('store_id' in body), 'der unbekannte Kaufladen auch nicht');
+
+    await page.tap('[data-shop-filter="10"]');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    const back = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/7')[0]);
+    assert.ok(back, 'Reichweite: Salz kommt zurueck');
+    assert.ok(!('planned_store_id' in back), 'der Filter ueberschreibt keinen Plan, den er nicht kennt');
+  });
+});
+
+test('Laden-Filter (#2825): ein zurueckgeholter Artikel ohne Laden steht sofort in der gefilterten Liste', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER, AM_MARKT, SALZ],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...SALZ, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    const c = page.container;
+    await page.tap('[data-shop-filter="10"]');
+    assert.deepEqual(rowIds(c), [5], 'Reichweite: der Filter blendet Salz aus');
+    /** @type {any} */ (c.querySelector('#item-name-input')).value = 'Salz';
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(rowIds(c), [5, 7]);
+  });
+});
+
+test('Laeden (#2825): ein Laden, den ein anderes Geraet auf einer anderen Liste vergab, ist nach dem Listenwechsel da', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) },
+  }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    const before = asked();
+    await page.shop.switchList(2, c);
+    await page.quiet();
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden hat seinen Filter');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/, 'die Zeile nennt ihn');
+    await page.tap('[data-group-mode="shop"]');
+    assert.equal(c.querySelector('.shopping-item[data-item-id="8"]')?.closest('.list-group')?.getAttribute('data-shop-group'), 'store:30');
+    assert.equal(asked(), before + 1, 'einmal nachgefragt');
+
+    await page.shop.switchList(1, c);
+    await page.quiet();
+    assert.equal(asked(), before + 1, 'bekannte Laeden kosten keine Anfrage');
+  });
+});
+
+test('Laeden (#2825): meldet der Feed einen Artikel mit neuem Laden, laedt die offene Liste die Laeden genau einmal nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {any[]} */
+  const items = [{ ...BEIM_BAECKER }];
+  await withShopping({ items, answers: { '/shopping/stores': () => ({ data: structuredClone(stores) }) } }, async (page) => {
+    const c = page.container;
+    const asked = () => page.asked.filter((/** @type {string} */ p) => p === '/shopping/stores').length;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    items[0].planned_store_id = 30;
+    const before = asked();
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'));
+    assert.equal(asked(), before + 1);
+
+    // Der Laden faellt anderswo weg: der Plan geht, und die Auswahl vergisst ihn.
+    stores.pop();
+    items[0].planned_store_id = null;
+    await page.shop.refreshFromFeed(c, 1, new AbortController().signal);
+    assert.deepEqual(page.state.stores.map((/** @type {any} */ st) => st.id), [10]);
+  });
+});
+
+test('Listenwechsel (#2825): die Zeilen warten nicht auf die Laeden, und eine gescheiterte Ladenanfrage holt der Feed nach', async () => {
+  const stores = [{ id: 10, name: 'Bäcker' }];
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  let fails = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => {
+      await hold;
+      if (fails) throw new Error('kein Netz');
+      return { data: structuredClone(stores) };
+    } },
+  }, async (page) => {
+    const c = page.container;
+    stores.push({ id: 30, name: 'Eisenwaren' });
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    fails = true;
+    page.shop.switchList(2, c);
+    await until(() => rowIds(c).includes(8), 'die Zeilen stehen, bevor die Laeden antworten');
+    release();
+    await page.quiet();
+    assert.ok(!c.querySelector('[data-shop-filter="30"]'), 'Reichweite: die Ladenanfrage ist gescheitert');
+
+    fails = false;
+    await page.shop.refreshFromFeed(c, 2, new AbortController().signal);
+    assert.ok(c.querySelector('[data-shop-filter="30"]'), 'der Laden steht, obwohl sich kein Artikel bewegt hat');
+    assert.match(String(c.querySelector('.shopping-item[data-item-id="8"]')?.textContent), /Eisenwaren/);
+  });
+});
+
+test('Liste loeschen (#2825): das Rueckgaengig wartet nicht auf die Laeden der Nachbarliste', async () => {
+  /** @type {null | Promise<void>} */
+  let hold = null;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    items: [BEIM_BAECKER, itemRow({ id: 8, list_id: 2, name: 'Schrauben', planned_store_id: 30 })],
+    answers: { '/shopping/stores': async () => { await hold; return { data: [{ id: 10, name: 'Bäcker' }] }; } },
+  }, async (page) => {
+    /** @type {() => void} */
+    let release = () => {};
+    hold = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.tap('[data-action="delete-list"]');
+      await until(() => rowIds(page.container).includes(8), 'die Nachbarliste steht');
+      await until(() => page.undos.length === 1, 'das Loeschen ist vorgemerkt, bevor die Laeden antworten');
+    } finally {
+      release();
+    }
+  });
+});
+
+test('Listenwechsel: ein ueberholter Wechsel nimmt dem juengeren die Fehlerkarte nicht weg', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise((resolve) => { release = () => resolve(undefined); });
+  let broken = false;
+  await withShopping({
+    lists: [listRow(), listRow({ id: 2, name: 'Baumarkt' })],
+    answers: {
+      '/shopping/1/items': () => { if (broken) throw new Error('kein Netz'); return { data: [{ ...BEIM_BAECKER }], list: listRow(), categories: [], version: 1 }; },
+      '/shopping/2/items': async () => { await held; return { data: [], list: listRow({ id: 2 }), categories: [], version: 1 }; },
+    },
+  }, async (page) => {
+    const c = page.container;
+    const slow = page.shop.switchList(2, c);
+    broken = true;
+    await page.shop.switchList(1, c);
+    assert.ok(page.state.itemsError, 'Reichweite: der juengere Wechsel ist gescheitert');
+    release();
+    await slow;
+    assert.ok(page.state.itemsError, 'der Fehler steht noch');
+  });
+});
+
+test('Laeden (#2825): ein geleertes Ladenfeld nimmt den Plan weg', async () => {
+  await withShopping({
+    items: [BEIM_BAECKER],
+    answers: LAEDEN,
+    write: (m, path, body) => ({ data: { ...BEIM_BAECKER, .../** @type {any} */ (body) } }),
+  }, async (page) => {
+    page.menu('shopping-item-menu-5');
+    await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+    const { panel } = await page.openDialog((p) => { /** @type {any} */ (p.querySelector('#item-details-planned-store')).value = ''; });
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const body = /** @type {any} */ (sent(page.bodies, 'PATCH', '/shopping/items/5').at(-1));
+    assert.equal(body.planned_store_id, null);
+  });
+});
+
+test('R22-F F2.1: ein Suchtreffer kommt an, auch wenn seine Zeile noch nicht gezeichnet ist', async () => {
+  const { beginRowFill } = await import('../public/utils/row-fill.ts');
+  await withShopping({}, async ({ doc, shop }) => {
+    const page = doc.createElement('div');
+    page.insertAdjacentHTML('beforeend', '<div id="items-list"></div>');
+    doc.body.append(page);
+    const list = /** @type {any} */ (page.querySelector('#items-list'));
+    const fill = beginRowFill(list);
+    list.insertAdjacentHTML('beforeend', fill.rows([40, 41], (id) => `<div class="shopping-item" data-item-id="${id}"></div>`));
+    fill.start();
+    assert.equal(list.querySelector('.shopping-item'), null, 'Vorbedingung: noch Platzhalter');
+    shop.revealHighlightedItem(page, 41);
+    assert.ok(list.querySelector('.shopping-item[data-item-id="41"]'), 'die Zeile steht, bevor nach ihr gesucht wird');
+    page.remove();
   });
 });

@@ -15,7 +15,7 @@ import { matchesDocumentQuery } from '/utils/document-facets.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { closeContextMenu } from '../context-menu.ts';
-import { renderListItem, renderGridCard, wireThumbnails, wireLocalThumbs } from './card.ts';
+import { renderListItem, renderGridCard, wireLocalThumbs } from './card.ts';
 import type { FamilyDocument } from '../types.ts';
 
 export function filteredDocuments(): FamilyDocument[] {
@@ -243,6 +243,5 @@ function drawDocuments(): void {
   draw(list, html`${docs.map((doc) => state.view === 'list' ? renderListItem(doc) : renderGridCard(doc))}`);
   wireRovingToolbars(list);
   repairRovingStops(list);
-  wireThumbnails(list);
   wireLocalThumbs(list);
 }

@@ -37,6 +37,11 @@ describe('Outlook-Push-Ziel an Events', () => {
       `INSERT INTO outlook_accounts (name, ms_user_id, email, access_token, refresh_token)
        VALUES ('Papa', 'ms-user-t', 'papa@example.com', 'tok', 'ref')`
     ).run().lastInsertRowid;
+    // Nur ein eingeschalteter, beschreibbarer Kalender wird als neues Ziel angenommen.
+    d.prepare(
+      `INSERT INTO outlook_calendar_selection (account_id, calendar_id, calendar_name, can_edit, enabled)
+       VALUES (?, ?, 'Papa', 1, 1)`
+    ).run(accountId, calId);
 
     const app = await createCalendarApp({
       mount: ['calendar'],

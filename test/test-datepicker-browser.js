@@ -5,7 +5,10 @@
  *          (components/datepicker/). Value contract and form, mouse vs. finger (#2671),
  *          "type in", Esc and a finished choice return the focus, the grid keys are bound once
  *          per popover, the month swap keeps the grid element, the time columns, the label of
- *          the inner field, and the clean-up of popover and document listeners.
+ *          the inner field, and the clean-up of popover and document listeners. Since #3453 also
+ *          that a blur fires input+change only when the ISO value or the validity actually
+ *          changed across it - a focus change with no typing (arrow-down into the calendar, a
+ *          day click) blurred the field unchanged but used to fire both with the stale value.
  * Run: npm run test:datepicker-browser (in CI in the job renderer-browser, by hand in test:document-guards; no build needed:
  *      the raw public/ tree through serveTs()).
  */
@@ -451,6 +454,75 @@ test('time: hour and minute columns named by Intl; the hour keeps the sheet open
     await page.click('.ydp-popover .ydp-time__list[data-part="minute"] [data-value="5"]');
     assert.equal(await openPopover(page), null, 'the minute closes it');
     assert.equal(await page.$eval('#clock', (el) => /** @type {Picker} */ (el).value), '18:05');
+  });
+});
+
+test('a blur with no real change (empty -> empty) fires neither input nor change (#3453)', async () => {
+  await withPage(async (page) => {
+    await page.evaluate(() => { /** @type {any} */ (window).__dueEvents = []; });
+    await page.evaluate(() => {
+      const due = document.getElementById('due');
+      due?.addEventListener('input', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('input'); });
+      due?.addEventListener('change', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('change'); });
+    });
+    await page.focus('#due .ydp__input');
+    await page.click('#outside'); // blurs without typing anything
+    const events = await page.evaluate(() => /** @type {any} */ (window).__dueEvents);
+    assert.deepEqual(events, [], 'a blank field left untyped must fire nothing');
+  });
+});
+
+test('a fully typed, valid value already emits on the last keystroke; the blur that only normalises its display fires nothing more (#3453)', async () => {
+  await withPage(async (page) => {
+    const typed = await page.evaluate(() => /** @type {ProbeWindow} */ (/** @type {unknown} */ (window)).__formatDate('2027-03-15'));
+    await page.evaluate(() => {
+      const due = document.getElementById('due');
+      due?.addEventListener('input', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('input'); });
+      due?.addEventListener('change', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('change'); });
+      /** @type {any} */ (window).__dueEvents = [];
+    });
+    await page.focus('#due .ydp__input');
+    await page.keyboard.type(typed);
+    const isoAfterTyping = await page.$eval('#due', (el) => /** @type {Picker} */ (el).value);
+    assert.equal(isoAfterTyping, '2027-03-15', 'the last keystroke already delivers the full ISO value');
+
+    await page.evaluate(() => { /** @type {any} */ (window).__dueEvents.length = 0; });
+    await page.click('#outside');
+    const afterBlur = await page.evaluate(() => /** @type {any} */ (window).__dueEvents);
+    assert.deepEqual(afterBlur, [], 'the blur only normalises the display; the ISO value and validity do not change, so it fires nothing');
+
+    // Back into the field and out again without any further change: the same
+    // value, so no event again - this is the actual bug (#3453).
+    await page.evaluate(() => { /** @type {any} */ (window).__dueEvents.length = 0; });
+    await page.focus('#due .ydp__input');
+    await page.click('#outside');
+    const events = await page.evaluate(() => /** @type {any} */ (window).__dueEvents);
+    assert.deepEqual(events, [], 'a repeated blur of the same, already-normalised value fires nothing');
+  });
+});
+
+test('an invalid entry marks itself on blur exactly once (no double emission); a further blur after that fires nothing more (#3453)', async () => {
+  await withPage(async (page) => {
+    await page.evaluate(() => {
+      const due = document.getElementById('due');
+      due?.addEventListener('input', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('input'); });
+      due?.addEventListener('change', (e) => { if (e.target === due) /** @type {any} */ (window).__dueEvents.push('change'); });
+      /** @type {any} */ (window).__dueEvents = [];
+    });
+    await page.focus('#due .ydp__input');
+    await page.keyboard.type('not-a-date');
+    await page.evaluate(() => { /** @type {any} */ (window).__dueEvents.length = 0; });
+    await page.click('#outside');
+    const invalid = await page.$eval('#due .ydp__sub', (el) => el.classList.contains('is-invalid'));
+    assert.equal(invalid, true, 'an unreadable entry stays marked invalid on blur');
+    const afterBlur = await page.evaluate(() => /** @type {any} */ (window).__dueEvents);
+    assert.deepEqual(afterBlur, ['input', 'change'], 'the switch into the invalid state fires exactly once');
+
+    await page.evaluate(() => { /** @type {any} */ (window).__dueEvents.length = 0; });
+    await page.focus('#due .ydp__input');
+    await page.click('#outside');
+    const events = await page.evaluate(() => /** @type {any} */ (window).__dueEvents);
+    assert.deepEqual(events, [], 'a repeated blur of the same invalid entry fires nothing more');
   });
 });
 

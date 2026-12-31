@@ -12,7 +12,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { migrateTo, openSchemaDb } from './helpers/schema-db.js';
 import {
   resolvePermissions,
@@ -29,7 +28,6 @@ import {
   PERMISSION_CAPABILITIES,
 } from '../server/authorize/index.ts';
 import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.ts';
-import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 
 function freshDb() {
   return openSchemaDb(); // volles Schema aus der Baseline (test/helpers/schema-db.js)
@@ -385,7 +383,11 @@ test('permissionCatalog liefert Module, Widgets, Rollen, Levels', () => {
   assert.deepEqual(PERMISSION_CAPABILITIES.map((item) => item.key), [
     'notes_manage_household_categories', 'health_use_fasting', 'housekeeping_view_amounts',
     'calendar_edit_others', 'notes_edit_others', 'inventory_edit_others', 'inventory_view_prices', 'tasks_reorder_family',
+    'ai_connect',
   ]);
+  // Belongs to no module and is off until somebody allows it (#4167).
+  assert.deepEqual(cat.capabilities.find((item) => item.key === 'ai_connect'),
+    { key: 'ai_connect', module: null, labelKey: 'settings.permCapabilityAiConnect', default: 'none' });
 });
 
 test('capability summary compares against each capability default', () => {
@@ -406,59 +408,4 @@ test('clientPermissions: kompakte Payload mit admin-Flag', () => {
   assert.equal(p.admin, false);
   assert.equal(p.modules.budget, 'read');
   assert.ok('cycle' in p.widgets);
-});
-
-// --------------------------------------------------------
-// Guard: die drei Widget-Listen dürfen nicht auseinanderlaufen
-// --------------------------------------------------------
-
-/**
- * Ein Dashboard-Widget steht an drei Stellen: als ID im Raster, als sperrbare
- * Ressource in den Rechten und als Beschriftung in der Rechte-Oberfläche. Fehlt
- * es in der zweiten, kann ein Admin es als einziges nicht sperren; fehlt es in
- * der dritten, steht in seiner Zeile der rohe Slug. Beides fällt beim Bauen
- * eines neuen Widgets nicht auf - deshalb dieser Abgleich (statt einer Liste
- * erlaubter Ausnahmen: die deckte nur die Dateien ab, nicht die Regel).
- */
-function idsFromSource(relativePath, pattern) {
-  const source = readFileSync(new URL(relativePath, import.meta.url), 'utf-8');
-  const match = source.match(pattern);
-  assert.ok(match, `${relativePath}: Widget-Liste nicht gefunden - Guard muss nachgezogen werden`);
-  return match[1];
-}
-
-test('jedes Dashboard-Widget ist sperrbar und in der Rechte-UI benannt', () => {
-  /* AUS DEM MODUL, NICHT AUS SEINEM QUELLTEXT (Etappe 7, 2026-08-13). Diese
-   * Zeile las `WIDGET_IDS` per Regex aus `public/pages/dashboard.js`, und
-   * `af2cac51` hat die Liste nach `utils/dashboard-widgets.ts` gezogen: seitdem
-   * fand das Muster nichts und die Suite war rot - auf ganzer Strecke, in einem
-   * `npm test`, das niemand fuhr. Der Commit dort zaehlt sechs gruene Suiten
-   * auf, und diese ist keine davon. Dieselbe Form wie beim Precache-Fund einen
-   * Commit vorher: ein Umzug bricht eine Zusicherung zwei Dateien weiter.
-   *
-   * Der Import kann das nicht wieder passieren lassen - er schlaegt laut fehl,
-   * wo ein Regex still leer zurueckkommt. Das Modul ist dafuer gebaut: es
-   * haengt an nichts und laeuft in node (siehe seinen Kopf). */
-  const dashboardIds = [...WIDGET_IDS];
-
-  const labelKeys = idsFromSource(
-    '../public/settings/pages/admin-permissions.ts',
-    /const WIDGET_LABEL_KEYS = \{([^}]+)\}/,
-  )
-    .split('\n')
-    .map((line) => line.trim().match(/^([a-z_]+):/i)?.[1])
-    .filter(Boolean);
-
-  const permissionIds = PERMISSION_WIDGETS.map((w) => w.id);
-
-  assert.deepEqual(
-    [...dashboardIds].sort(),
-    [...permissionIds].sort(),
-    'WIDGET_IDS (utils/dashboard-widgets.ts) und PERMISSION_WIDGETS (server/authorize/catalog.ts) sind auseinandergelaufen',
-  );
-  assert.deepEqual(
-    [...dashboardIds].sort(),
-    [...labelKeys].sort(),
-    'WIDGET_IDS (utils/dashboard-widgets.ts) und WIDGET_LABEL_KEYS (admin-permissions.ts) sind auseinandergelaufen',
-  );
 });

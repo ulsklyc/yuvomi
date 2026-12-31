@@ -7,6 +7,7 @@ import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/util
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { moduleAccess } from '/permissions.ts';
 import { findPageFab } from '/utils/fab.ts';
+import { BIRTHDAY_IMPORT_MARK } from '/utils/account-storage.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
@@ -96,6 +97,13 @@ export function renderPage() {
       content: listSectionFrame({
         className: 'birthdays-list-section',
         content: html`
+            ${state._userId != null ? html`
+            <div class="birthdays-filters">
+              <button type="button" class="filter-chip filter-chip--sm${state.onlyMine ? ' filter-chip--active' : ''}"
+                      id="birthdays-only-mine" aria-pressed="${state.onlyMine ? 'true' : 'false'}">
+                ${t('birthdays.onlyMine')}
+              </button>
+            </div>` : ''}
             <div class="split-view birthdays-split">
               <div class="split-view__list birthdays-split__list">
                 <div class="row-carrier birthdays-list" id="birthdays-list"></div>
@@ -133,8 +141,8 @@ export function bindEvents() {
   // Deep-Link aus dem Kontakt-Import („Zu Geburtstagen"): Kandidaten-Modal direkt
   // öffnen, statt den Nutzer den Import-Button selbst suchen zu lassen.
   try {
-    if (sessionStorage.getItem('yuvomi:birthdays:autoImport')) {
-      sessionStorage.removeItem('yuvomi:birthdays:autoImport');
+    if (sessionStorage.getItem(BIRTHDAY_IMPORT_MARK)) {
+      sessionStorage.removeItem(BIRTHDAY_IMPORT_MARK);
       // Dieselbe Bedingung wie am Knopf: ein stehen gebliebenes Flag oeffnete
       // sonst ein Modal, das nur noch einen 403-Toast zeigen kann.
       if (!readOnly() && moduleAccess('contacts') !== 'none') openImportModal();
@@ -148,6 +156,14 @@ export function bindEvents() {
       state.query = value;
       renderList();
     },
+  });
+
+  state._container!.querySelector('#birthdays-only-mine')?.addEventListener('click', (e) => {
+    state.onlyMine = !state.onlyMine;
+    const btn = e.currentTarget as HTMLElement;
+    btn.classList.toggle('filter-chip--active', state.onlyMine);
+    btn.setAttribute('aria-pressed', String(state.onlyMine));
+    renderList();
   });
 
   (state._container!.querySelector('#birthdays-list') as HTMLElement).addEventListener('click', onListClick);

@@ -82,6 +82,8 @@
         </div>
       </div>
     </div>
+    <div class="filter-chips recipes-cookable-filters" hidden id="recipes-cookable-filters">
+    </div>
     <div class="split-view">
       <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
         <ul class="row-carrier">
@@ -811,9 +813,18 @@
         </label>
         <div class="recipe-ingredient-list" id="recipe-ingredient-list">
           <div class="ingredient-row" data-ing-id>
-            <input :value="golden.ingredient.beef" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="500 g" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
-            <select aria-label="Kategorie" class="form-input ingredient-row__cat">
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
+            <input :value="golden.ingredient.beef" aria-label="Zutat 1" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
+            <input :value="500 g" aria-label="Menge, Zutat 1" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
+            <select aria-label="Kategorie, Zutat 1" class="form-input ingredient-row__cat">
               <option value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse
               </option>
@@ -842,9 +853,18 @@
             </button>
           </div>
           <div class="ingredient-row" data-ing-id>
-            <input :value="golden.ingredient.carrot" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="3" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
-            <select aria-label="Kategorie" class="form-input ingredient-row__cat">
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
+            <input :value="golden.ingredient.carrot" aria-label="Zutat 2" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
+            <input :value="3" aria-label="Menge, Zutat 2" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
+            <select aria-label="Kategorie, Zutat 2" class="form-input ingredient-row__cat">
               <option :selected value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse
               </option>
@@ -873,9 +893,18 @@
             </button>
           </div>
           <div class="ingredient-row" data-ing-id>
-            <input :value="golden.ingredient.onion" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
-            <input :value="2" class="form-input ingredient-row__qty" placeholder="Menge" type="text">
-            <select aria-label="Kategorie" class="form-input ingredient-row__cat">
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--name">
+              Zutat
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--qty">
+              Menge
+            </span>
+            <span aria-hidden="true" class="form-label ingredient-row__label ingredient-row__label--cat">
+              Kategorie
+            </span>
+            <input :value="golden.ingredient.onion" aria-label="Zutat 3" class="form-input ingredient-row__name" placeholder="Zutat" type="text">
+            <input :value="2" aria-label="Menge, Zutat 3" class="form-input ingredient-row__qty" placeholder="z. B. 500 g" type="text">
+            <select aria-label="Kategorie, Zutat 3" class="form-input ingredient-row__cat">
               <option :selected value="Obst &amp; Gemüse">
                 Obst &amp; Gemüse
               </option>
@@ -924,13 +953,71 @@
               Weitere Angaben
             </span>
             <span class="form-advanced__hint">
-              Notizen, Bild, Link
+              Nährwerte, Notizen, Bild, Link
             </span>
           </span>
           <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
           </i>
         </summary>
         <div class="form-advanced__body">
+          <fieldset aria-describedby="recipe-nutrition-hint" class="recipe-nutrition-field">
+            <legend class="form-label">
+              Nährwerte je Portion
+            </legend>
+            <p class="form-hint" id="recipe-nutrition-hint">
+              Für eine Portion, wie auf der Packung oder in der Quelle angegeben. Feld leer lassen, wenn unbekannt; 0 heißt keine.
+            </p>
+            <div class="recipe-nutrition-fields">
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-energy_kcal">
+                  Energie (kcal)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="energy_kcal" id="recipe-nutrition-energy_kcal" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-fat_g">
+                  Fett (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="fat_g" id="recipe-nutrition-fat_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-saturated_fat_g">
+                  davon gesättigte Fettsäuren (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="saturated_fat_g" id="recipe-nutrition-saturated_fat_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-carbs_g">
+                  Kohlenhydrate (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="carbs_g" id="recipe-nutrition-carbs_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-sugar_g">
+                  davon Zucker (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="sugar_g" id="recipe-nutrition-sugar_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-protein_g">
+                  Eiweiß (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="protein_g" id="recipe-nutrition-protein_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-salt_g">
+                  Salz (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="salt_g" id="recipe-nutrition-salt_g" inputmode="decimal" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="recipe-nutrition-fiber_g">
+                  Ballaststoffe (g)
+                </label>
+                <input :value autocomplete="off" class="form-input" data-nutrition="fiber_g" id="recipe-nutrition-fiber_g" inputmode="decimal" type="text">
+              </div>
+            </div>
+          </fieldset>
           <div class="form-group">
             <label class="form-label" for="recipe-notes">
               Notizen
@@ -939,7 +1026,7 @@
             </textarea>
           </div>
           <div class="form-group" id="recipe-image-group">
-            <label class="form-label">
+            <label class="form-label" for="recipe-image">
               Bild
             </label>
             <div class="recipe-image-editor">
@@ -951,7 +1038,7 @@
               <button class="btn btn--secondary btn--sm" id="recipe-image-pick" type="button">
                 Bild wählen
               </button>
-              <button class="btn btn--ghost btn--sm" id="recipe-image-remove" type="button">
+              <button class="btn btn--ghost btn--sm" hidden id="recipe-image-remove" type="button">
                 Bild entfernen
               </button>
             </div>

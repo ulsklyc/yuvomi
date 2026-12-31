@@ -14,16 +14,15 @@
  *   deckt Safari < 18 (nur webkit-Prefix) und moderne Browser ab.
  */
 
-@layer legacy {
+@layer components {
 
 /* ================================================================
  * 1. Bottom Navigation — Glass Bar
  * ================================================================ */
 
 /* Immer aktiv: Glass-Hintergrund auf der schwebenden Kapsel
- * (.nav-bottom__items), nicht mehr auf der Bar-Zone (Liquid Glass).
- * Der Schatten der Kapsel steht vollstaendig in §41 - hier stand er ein
- * zweites Mal, wortgleich, und wurde von dort ohnehin ueberschrieben. */
+ * (.nav-bottom__items), nicht auf der Bar-Zone. Der Schatten der Kapsel steht
+ * vollstaendig in Abschnitt 41. */
 /* Ausserhalb von @supports der DECKENDERE Grund: ohne backdrop-filter liefe
  * der Inhalt ungefiltert durch das duenne Kapselglas, also traegt die Kapsel
  * dort die Deckung der uebrigen Chrome-Flaechen. Der Lichtfang steht ebenfalls
@@ -119,28 +118,16 @@
     background-color: var(--color-accent);
   }
 
-  /* ANGEDOCKT IST ER KEIN GLAS MEHR, und der Grund ist eine abgelaufene
-   * Messung direkt darüber: „Der Tint bleibt bei 78 %: darunter fällt das
-   * Plus-Glyph auf hellen Modul-Tints unter die 3:1-Grenze." 3:1 ist die
-   * Grafikschwelle - sie galt, solange der FAB ein Kreis mit einem Zeichen
-   * darin war.
+  /* ANGEDOCKT IST ER KEIN GLAS: auf dem Zeigergerät steht derselbe Knoten in der
+   * Kopfleiste und trägt ein sichtbares WORT. Die 3:1 darüber sind die
+   * Grafikschwelle für das Plus-Glyph, für Text gilt 4,5:1 - und weiß auf 78 %
+   * Violett über Weiß hat nur 4,0:1. Er ist dort auch kein Chrome, sondern
+   * ein Knopf im Inhalt, und für den gilt die Primärknopf-Form aus DESIGN.md:
+   * deckende Fläche, kein Blur, kein Sheen.
    *
-   * Seit Etappe 2 (dc23972f) wandert derselbe Knoten auf dem Zeigergerät in
-   * die Kopfleiste, und seit db49cd48 trägt er dort ein sichtbares WORT. Für
-   * Text gilt 4,5:1. Gemessen am gerenderten Dokument (Sonde 2, light/desktop):
-   * 78 % Violett auf Weiß ergibt #8A63ED, weiß darauf 4.13:1 - auf allen fünf
-   * andockenden Routen (Mahlzeiten, Rezepte, Vorrat, Geburtstage, Dokumente).
-   *
-   * Er ist dort auch kein Chrome mehr, sondern ein Knopf im Inhalt, und für
-   * den gilt die Primärknopf-Form aus DESIGN.md: deckende Fläche, kein Blur,
-   * kein Sheen. Dieselbe Regel, die Glas ohnehin auf die Shell beschränkt.
-   *
-   * EINE EIGENE REGEL BRAUCHT ER DAFÜR NICHT. Fläche, Hover und Schatten
-   * kommen von `.btn--primary` (layout.css und Abschnitt 4 unten): dieselbe
-   * 88-%/76-%-Mischung gegen `--neutral-950`, das im Dunkelmodus mitkippt.
-   * Bis 2026-10-22 stand hier eine `.page-fab--docked`-Regel, die Fläche und
-   * Hover wortgleich wiederholte; ihr Schatten verlor gegen `.btn--primary` in
-   * Abschnitt 4 (test:page-fab-docked-browser). */
+   * EINE EIGENE REGEL BRAUCHT ER DAFÜR NICHT: Fläche, Hover und Schatten kommen
+   * von `.btn--primary` (layout/buttons.css und Abschnitt 4 unten). Guard:
+   * test:page-fab-docked-browser. */
 }
 
 /* ================================================================
@@ -148,8 +135,7 @@
  * ================================================================ */
 @media (min-width: 1024px) {
   /* Die schwebende Tafel (R18): Glas rundum gefasst statt einer rechten
-   * Kante. Der Schatten samt Lichtkante steht in Abschnitt 41 - dort gewann
-   * er ohnehin, und hier stand er ein zweites Mal. */
+   * Kante. Der Schatten samt Lichtkante steht in Abschnitt 41. */
   .nav-sidebar {
     background: var(--glass-bg-elevated);
     border-color: var(--glass-border);
@@ -162,11 +148,9 @@
     }
   }
 
-  /* Active-State in Sidebar: die Flaeche traegt die Pille (Abschnitt 38,
-   * auch am gepinnten Eintrag). Hier stand eine eigene statische Toenung mit
-   * Glanzkante - in der Liste per `--liquid` abgeschaltet, an Einstellungen
-   * blieb sie stehen (Critique 2026-10-16). Uebrig bleibt die Ecke, die auch
-   * die Hover-Flaeche des gepinnten Eintrags rundet. */
+  /* Active-State in Sidebar: die Flaeche traegt die Pille (Abschnitt 38, auch
+   * am gepinnten Eintrag). Hier steht nur die Ecke, die auch die Hover-Flaeche
+   * des gepinnten Eintrags rundet. */
   .nav-sidebar .nav-item[aria-current="page"] {
     border-radius: var(--radius-sm);
   }
@@ -219,10 +203,9 @@
   }
 }
 
-/* Die Kopflinie kommt aus layout.css (`--color-border-subtle`, dieselbe wie
- * am Fuss). Hier stand sie auf `--glass-border`: Glas-Weiss, hell also weiss
- * auf weisser Tafel - getrennt hat nur der Graustreifen des Kopfs, und der ist
- * mit R18 entfallen. */
+/* Die Kopflinie kommt aus layout/modal.css (`--color-border-subtle`, dieselbe
+ * wie am Fuss): `--glass-border` ist Glas-Weiss, hell also weiss auf weisser
+ * Tafel. */
 
 /* Blur nur wenn unterstützt */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -238,26 +221,16 @@
 
   /* No backdrop-filter on .modal-panel: it breaks async scrolling on the inner scroll container. Blur lives on .modal-overlay. */
 
-  /* Hier bekam `.modal-panel__header` das Chrome-Glas als Flaeche. Ohne
-   * Blur darunter war es kein Material, nur eine zweite Farbe im Dialog
-   * (hell ein kuehler Streifen ueber der weissen Tafel) - gestrichen mit R18,
-   * Begruendung an der Regel in layout.css. */
+  /* Auch `.modal-panel__header` bekommt kein Chrome-Glas: ohne Blur darunter
+   * ist es kein Material, nur eine zweite Farbe im Dialog. */
 }
-
-/* Bottom-Sheet-Griff: hier stand `--modal-handle-color: var(--glass-border)`
- * fuer JEDES Theme - Glas-Weiss 65 % auf der weissen Tafel, im hellen Theme
- * also unsichtbar (Re-Critique 2026-09-27, P1 #1). Die Farbe ist jetzt ein
- * Token mit zwei Werten (`--sheet-grabber`, tokens.css): hell die kraeftigere
- * Kante, dunkel weiter das Glas-Weiss. Gezeichnet wird der Griff in
- * layout.css (Dialog-Sheet) und an `.more-sheet__handle`. */
 
 /* ================================================================
  * 4. Buttons — Specular Highlight
  *
- * Die Kapselform steht seit Runde 3 in der Basisregel (.btn in layout.css) und
- * gilt damit für ALLE Buttons. Hier stand sie nur für --primary und
- * --secondary und gewann allein über die Ladereihenfolge - Ghost- und
- * Danger-Buttons blieben deshalb eckig.
+ * Die Kapselform steht in der Basisregel (.btn, layout/buttons.css) und gilt
+ * damit für ALLE Buttons. Ghost-Buttons bekommen hier nichts: sie stehen in
+ * Karten und Zeilen, also auf INHALT, und Glas gehört dem Chrome (DESIGN.md).
  * ================================================================ */
 .btn--primary {
   box-shadow:
@@ -270,21 +243,6 @@
     var(--shadow-md),
     var(--glass-inset-soft);
 }
-
-/* Ghost-Buttons: hier stand ihr Hover mit einem backdrop-filter. Ein
- * Ghost-Button steht in Karten und Zeilen, also auf INHALT, und Glas gehört dem
- * Chrome (DESIGN.md) - damit hatte er in dieser Datei nichts mehr zu suchen.
- * Seine Tönung steht jetzt in layout.css bei der Basisregel, wo sie vorher
- * doppelt und mit einem zweiten Farbwert danebenstand. */
-
-/* ================================================================
- * 5. FAB - entfallen (2026-09-26)
- *
- * Hier standen Specular-Kanten fuer `.fab`. Diese Klasse vergibt seit dem
- * Umbau auf `.page-fab` (utils/fab.ts) niemand mehr; der FAB traegt seine
- * Kanten in Abschnitt 1b an `.page-fab`. Abschnitt 23 (Ring-Pulse) fiel aus
- * demselben Grund - er lief nie.
- * ================================================================ */
 
 /* ================================================================
  * 6. Cards — Glass auf hover (nur interaktive Cards)
@@ -341,9 +299,8 @@
   }
 }
 
-/* Hier stand ein eigener reduced-motion-Block mit `0.01ms !important` - eine
- * zweite "aus"-Konvention neben reset.css, das in diesem Medienzustand jede
- * Transition auf 0s nimmt. Es gilt die eine dort. */
+/* Hier kein reduced-motion-Block: reset.css nimmt Transitions in diesem
+ * Medienzustand auf 0s, ausser den dort gelisteten Ersatz-Blenden. */
 
 /* ================================================================
  * PHASE 2 — Modul-Komponenten
@@ -482,9 +439,8 @@ textarea.form-input {
 /* ================================================================
  * 15. Modal-Inputs
  * ================================================================ */
-/* Hier stand bis R18 (2026-10-07) eine zweite Feldfuellung fuer den Dialog
- * (--color-surface-2, im Dark #0F0E0D). Es gibt EINE Feldhaut:
- * --color-field-bg, Abschnitt 31. */
+/* Der Dialog hat keine eigene Feldfuellung: es gibt EINE Feldhaut,
+ * --color-field-bg (Abschnitt 31). */
 
 /* ================================================================
  * 16. Accessibility — Phase 2
@@ -573,7 +529,7 @@ textarea.form-input {
  * stand beim Schliessen 400ms still (die Einfahrt war laengst durch) und
  * verschwand dann hart, weil `animationend` nie kam und der Timer in modal.js
  * abraeumte. Die Einfahrt gilt nur, solange die Tafel NICHT schliesst - dann
- * haengt der Ausgang an keiner Ladereihenfolge. Guard: test-motion.js. */
+ * haengt der Ausgang an keiner Ladereihenfolge. Guard: test:motion-computed. */
 @media (min-width: 768px) {
   .modal-panel:not(.modal-panel--closing) {
     animation: glass-modal-scale-in var(--duration-xl) var(--ease-glass) forwards;
@@ -631,16 +587,6 @@ textarea.form-input {
   }
 }
 
-/* ================================================================
- * 19. Seitentransitionen - entfallen (2026-09-26)
- *
- * Hier gab die Feder `--ease-glass` dem Seiteninhalt einen Ueberschwinger
- * (gemessen x = -1,95px bei 148ms) - Feder gehoert dem Glas, nicht dem Inhalt
- * (DESIGN.md, Motion). Der Seitenwechsel ist jetzt eine View Transition
- * (utils/view-transition.ts, Regeln in layout.css); die `--out-*`-Klassen,
- * die hier auch noch standen, vergab nie jemand.
- * ================================================================ */
-
 /* Blank-Screen-on-Scroll Prevention (iOS 26+ WebKit + Android Blink):
  * Jedes Element mit backdrop-filter ODER filter innerhalb von overflow:auto wird
  * vom Browser als eigenständige Compositor-GPU-Layer gerendert. Bei vielen solchen
@@ -657,23 +603,16 @@ textarea.form-input {
   filter: none !important;
 }
 
-/* Performance: backdrop-filter deaktivieren während Seitenübergängen.
- * (Superset der obigen Regel — bleibt für semantische Klarheit erhalten.) */
-html.navigating .app-content *,
-html.navigating .app-content *::before,
-html.navigating .app-content *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
+/* Seitenuebergaenge brauchen keine eigene Regel: die darueber schaltet Blur und
+ * Filter im Inhalt immer ab. Die Kopie unter `html.navigating` aenderte keinen
+ * Stil, liess aber jeden Klassenwechsel den ganzen Inhalt neu berechnen. */
 
 /* ================================================================
  * 21. Focus-Ring — Scale-In Animation
  * ================================================================ */
-/* Nur die Animation. Der `outline-offset: 3px`, der hier stand, war die zweite
- * globale Fokus-Spezifikation neben reset.css und überschrieb dessen 2px überall
- * dort, wo keine Komponente lokal etwas sagte - der 3px-Ring am Filter-Chip war
- * genau dieser Durchgriff (Critique P1, 2026-07-30). Der Offset kommt jetzt aus
- * `--focus-ring-offset`; hier bleibt, was hierher gehört: das Timing. */
+/* Nur das Timing. Der Offset kommt aus `--focus-ring-offset` (reset.css): ein
+ * zweiter globaler `outline-offset` hier überschriebe ihn überall dort, wo keine
+ * Komponente lokal etwas sagt (Critique P1, 2026-07-30). */
 :focus-visible {
   transition:
     box-shadow var(--transition-fast),
@@ -716,48 +655,10 @@ html.navigating .app-content *::after {
  * ================================================================ */
 
 /* ================================================================
- * 25.–27. Widget-, Greeting- und Wetter-Karten
- *
- * ENTFALLEN mit dem HIG-Rollout (Glas-ist-Chrome-Regel, DESIGN.md).
- *
- * Hier stand ein Drei-Block-Satz, der Dashboard-Karten auf
- * `--glass-bg-card` (62 % deckendes Weiß) plus blur-sm/saturate(180 %)
- * und einen 3 %-Modul-Tint setzte. Der Selektor `.dashboard .widget`
- * (0-2-0) schlug dabei das `.widget { background-color: var(--color-surface) }`
- * aus dashboard.css (0-1-0) — die als "opake HIG-Karte" gebaute Fläche war
- * live also nie opak, sie sah auf dem hellen Grouped-Grund nur so aus.
- *
- * backdrop-filter gehört ausschließlich dem Chrome (Tab-Bar, Sidebar,
- * Sheets, Toolbar, FAB); Inhalte sind opak. Die Widget-Fläche kommt jetzt
- * ungestört aus dashboard.css.
- * ================================================================ */
-
-/* ================================================================
- * 28. Page-Toolbars
- *
- * Entfallen mit Issue #577. Hier stand ein Vier-Modul-Override
- * (.tasks-page .tasks-toolbar, .notes-page .notes-toolbar,
- * .contacts-page .contacts-toolbar, .calendar-page .cal-toolbar), das
- * Hintergrund und 3px-Akzentstreifen exakt so wiederholte, wie
- * .page-toolbar sie in layout.css ohnehin setzt — ein Relikt aus der
- * Zeit vor der Vereinheitlichung des Canonical Page Head ("Eltern-
- * Selektoren fuer Spezifitaet").
- *
- * Genau diese höhere Spezifität (0-2-0 gegen 0-1-0) hielt aber auch das
- * alte `padding-left/right: var(--space-4)` fest und hebelte damit den
- * Full-bleed-Rail in vier Modulen aus: Kopf-Inhalt saß 16px vom Rand,
- * der Seiten-Body bei --page-inline-pad. Der Trennstrich kommt jetzt
- * ebenfalls einheitlich aus .page-toolbar (--color-border statt
- * --glass-border-subtle).
- * ================================================================ */
-
-/* ================================================================
  * 29. Note-Items — opake Karten
  *
- * Der Dashboard-Zweig trug bis zum HIG-Rollout Glas (glass-bg-card +
- * blur-xs) und lief damit gegen die Glas-ist-Chrome-Regel. Beide Zweige
- * teilen jetzt dieselbe opake Kartenfläche; der @supports-Rahmen ist
- * entfallen, weil hier nichts mehr an backdrop-filter hängt.
+ * backdrop-filter gehört ausschließlich dem Chrome, Inhalte sind opak
+ * (Glas-ist-Chrome-Regel samt Liste, DESIGN.md).
  * ================================================================ */
 .notes-page .note-item {
   background-color: var(--color-surface-work);
@@ -812,18 +713,12 @@ html.navigating .app-content *::after {
 }
 
 /* ================================================================
- * 30. Meal-Slots — opake Grid-Zellen
+ * 30. Meal-Slots
  *
- * Gleiche Bereinigung wie bei den Note-Items: der Dashboard-Zweig war
- * geglast, der Modul-Zweig nicht. Eine Fläche für beide.
+ * Keine Regel hier: die Flaeche der Seite steht in meals.css (`@layer pages`),
+ * der Slot der Uebersicht ist eine neutrale Mulde in dashboard.css - ein
+ * Ton aus --module-accent waere dort der violette der Uebersicht (DW-P2-8).
  * ================================================================ */
-/* Die Flaeche der Seite steht seit Mahlzeiten PR 2 in meals.css (`@layer
- * pages`). `.meals-page .meal-slot--filled` fiel dabei weg: die Seite setzt
- * die Klasse nicht (ihr belegter Slot heisst `--has-meal`), die Regel traf nie. */
-
-/* Die Uebersicht stand hier mit im Selektor (`.dashboard .meal-slot*`) und
- * wusch ihre gefuellten Slots damit in IHREM Akzent, also violett (DW-P2-8).
- * Ihr Slot ist seither eine neutrale Mulde und steht in dashboard.css. */
 
 /* ================================================================
  * 31. Form-Inputs — Arbeitsfläche
@@ -851,10 +746,6 @@ textarea.form-input {
 /* Nur am echten Zeiger (R18): auf Touch klebte die Toenung nach dem Tipp an
  * der Zeile. Den Druck quittiert der Press-Baustein in list-row.css. */
 @media (hover: hover) {
-  .tasks-page .task-card:hover {
-    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
-  }
-
   .shopping-page .shopping-item:hover {
     background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
     border-radius: var(--radius-sm);
@@ -905,16 +796,13 @@ textarea.form-input {
 /* ================================================================
  * 35. Buehne - eine Flaeche, kein Verlauf
  *
- * Hier stand ein radialer Akzentverlauf auf .app-shell ("Vibrancy-Basis"),
- * und der Kommentar sagte, er scheine durch .app-content. Er schien nie durch:
- * der Scrollport ist opak (--color-bg, hier und in layout.css) und deckt die
- * Shell vollstaendig. Der Verlauf ist mit dem Backdrop gestrichen (R18,
- * Entscheidung 07.10.2026): Glas bricht in der App nur INHALT - was unter der
- * Tab-Kapsel, der Seitenleiste oder einem Blatt durchlaeuft.
+ * Der Scrollport ist opak und deckt die Shell, wo Inhalt steht: ein Verlauf auf
+ * .app-shell laege unter ihm und kaeme hoechstens im Streifen der Seitenleiste
+ * durch. Glas bricht in der App nur INHALT (R18, Entscheidung 07.10.2026) - was
+ * unter der Tab-Kapsel, der Seitenleiste oder einem Blatt durchlaeuft.
  *
- * Opak bleibt der Scrollport aus dem alten Grund: ein Verlauf oder Filter auf
- * einem overflow:auto-Element rastert in WebKit und Blink beim Scrollen
- * unzuverlaessig (leerer Bildschirm, Issue #166).
+ * Ein Verlauf oder Filter auf einem overflow:auto-Element rastert in WebKit und
+ * Blink beim Scrollen ausserdem unzuverlaessig (leerer Bildschirm, Issue #166).
  * Guard: test:material.
  * ================================================================ */
 .app-content {
@@ -924,9 +812,8 @@ textarea.form-input {
 /* ================================================================
  * 36. Skeleton — Platzhalter der Widget-Karte
  *
- * Der Platzhalter muss dieselbe Fläche zeigen wie das Widget, das ihn
- * ablöst: opak, randlos. Vorher stand hier Glas plus sichtbare Kante -
- * beim Einschwenken wechselte die Karte damit zweimal ihr Material.
+ * Der Platzhalter muss dieselbe Fläche zeigen wie das Widget, das ihn ablöst:
+ * opak, randlos. Sonst wechselt die Karte beim Einschwenken ihr Material.
  * ================================================================ */
 .widget-skeleton {
   background-color: var(--color-surface);
@@ -937,25 +824,20 @@ textarea.form-input {
  * 37. Accessibility — Phase 4
  * ================================================================ */
 @media (prefers-reduced-transparency: reduce) {
-  /* Inhalte sind seit dem HIG-Rollout ohnehin opak (Sektionen 25-33); die
-   * frühere Liste aus Widgets, Task-Cards, Note-Items, Meal-Slots und
-   * Skeletons schaltete hier ein Glas ab, das es nicht mehr gibt.
-   * Zurück bleibt, was echtes Chrome-Material ist. */
-  /* Hier wurde .app-content durchsichtig, damit der Grund der Shell den
-   * Verlauf ersetzt. Die Shell traegt keinen Verlauf mehr (Abschnitt 35), der
-   * Scrollport bleibt in jedem Zustand selbst opak. */
+  /* Nur, was echtes Chrome-Material ist: Inhalte und der Scrollport sind in
+   * jedem Zustand selbst opak (Abschnitte 29 und 35). */
   .fab-action__label,
   .fab-action__btn {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 
-  /* Modul-Köpfe brauchen hier nichts mehr: .page-toolbar (layout.css) ist
-   * ohnehin opak (--color-bg) und trägt bewusst KEIN backdrop-filter. Hier
-   * stand bis #577 der Zwilling des gelöschten Section-28-Blocks — dieselbe
-   * Vier-Modul-Liste, die vier von dreizehn Köpfen unter dieser Präferenz auf
-   * --color-surface umfärbte, plus ein backdrop-filter:none, das nichts mehr
-   * abzuschalten hatte. */
+  /* Modul-Köpfe brauchen hier nichts: .page-toolbar (layout/page-toolbar.css) ist
+   * opak (--color-bg) und trägt bewusst KEIN backdrop-filter. Auch keine
+   * Liste einzelner Module (#577): sie faerbte nur einen Teil der Koepfe um, und
+   * ein `.x-page .x-toolbar` (0-2-0) mit eigenem Polster schluege
+   * `--page-inline-pad` und braeche den Full-bleed-Rail. Guard:
+   * test:frontend-audit. */
 }
 
 /* ================================================================
@@ -1020,24 +902,17 @@ textarea.form-input {
  * ================================================================ */
 
 /* ================================================================
- * 40. Lebender Backdrop - gestrichen (R18, 2026-10-07)
+ * 40. Scrollport
  *
- * Hier standen vier driftende, weichgezeichnete Farbfelder (.lg-backdrop /
- * .lg-blob) als "das Fluessige, das die Glasflaechen brechen". Gemessen in
- * drei Laeufen: sie liefen endlos und lagen vollstaendig unter der opaken
- * .app-content - sichtbar wurden sie erst, wenn man die Flaeche in der
- * Sichtprobe durchsichtig schaltete. Vier Compositor-Ebenen von 30-46vw fuer
- * ein Bild, das niemand sah (und zwei Issues, #443 und #716, um sie bezahlbar
- * zu halten).
+ * .app-content ist positioniert: absolut gesetzte Nachfahren des Scrollports
+ * messen sich an ihm. z-index bewusst weggelassen - .app-content wird KEIN
+ * Stacking-Context, damit Nachfahren (FAB etc.) ihre z-Ebene behalten.
  *
- * Das Marken-Lichtfeld lebt dort, wo nichts Opakes darueber liegt: auf den
- * Zugangsseiten und im Ladebild (`--brand-field`, tokens.css) - stehend, ohne
- * Filter, ohne Dauer-Animation.
- *
- * .app-content bleibt positioniert: die Regel kam mit dem Backdrop, aber seit
- * sie steht, messen sich absolut gesetzte Nachfahren des Scrollports an ihm.
- * z-index bewusst weggelassen - .app-content wird KEIN Stacking-Context,
- * damit Nachfahren (FAB etc.) ihre z-Ebene behalten.
+ * Kein bewegter Backdrop darunter (R18): er laege vollstaendig unter der opaken
+ * Flaeche und kostete nur Compositor-Ebenen (#443, #716). Das Marken-Lichtfeld
+ * (`--brand-field`, tokens.css) steht auf den Zugangsseiten, im Ladebild und
+ * hinter "Sitzung nicht pruefbar" (layout/shell.css), wo nichts Opakes darueber
+ * liegt.
  * ================================================================ */
 .app-content {
   position: relative;
@@ -1067,9 +942,7 @@ textarea.form-input {
 
 @media (min-width: 1024px) {
   /* Lichtkante der schwebenden Tafel: dieselbe Stufe wie Dialog und Blatt
-   * (`--glass-inset-elevated`), am selben Schalter. Hier stand eine freie
-   * color-mix-Formel mit eigener Staerke (0.22) fuer eine Leiste, die bis an die
-   * Fensterkante reichte und oben gar keine sichtbare Kante hatte. */
+   * (`--glass-inset-elevated`), am selben Schalter. */
   .nav-sidebar {
     box-shadow:
       var(--glass-inset-elevated),
@@ -1077,4 +950,4 @@ textarea.form-input {
       var(--glass-shadow-md);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

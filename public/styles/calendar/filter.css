@@ -1,5 +1,5 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Waste-Ebene (#1063 Phase 5)
  *
@@ -337,11 +337,11 @@
   color: var(--color-text-secondary);
 }
 
-/* Ganztagszeile (Woche/Tag): „F · LJ" steht vor der Uhrzeit und gibt nie
- * nach. Die Uhrzeit steht ganz oder gar nicht: der Chip ist eine Zeile hoch
- * und bricht um, was nicht mehr daneben passt - die Uhrzeit landet in einer
- * zweiten Zeile, die der Chip abschneidet. Gemessen an der Breite, nicht an
- * einer Zahl: in einer Sprache mit langer Uhrzeit faellt sie frueher weg. */
+/* Ganztagszeile (Woche/Tag): „F · LJ" steht vor der Uhrzeit und gibt nie nach.
+ * Die Uhrzeit steht ganz oder gar nicht: der Chip ist eine Zeile hoch und
+ * bricht um, was nicht mehr daneben passt - die Uhrzeit landet in einer zweiten
+ * Zeile, die der Chip abschneidet. Gemessen an der Breite, nicht an einer Zahl:
+ * in einer Sprache mit langer Uhrzeit faellt sie bei groesserer Breite weg. */
 .allday-holiday.schedule-entry {
   flex-wrap: wrap;
   row-gap: 0;
@@ -389,6 +389,8 @@
  * bleiben unveraendert. */
 .schedule-entry[role='button'] {
   cursor: pointer;
+  /* The all-day line it stands in (.allday-holiday) takes no clicks. */
+  pointer-events: auto;
 }
 
 /* S-17: read-only Detail-Modal-Inhalt (renderScheduleEntryDetailContent) -

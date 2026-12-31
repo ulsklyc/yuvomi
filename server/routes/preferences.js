@@ -24,7 +24,8 @@ import { pickDisplayPreferences } from '../display-scopes.js';
 import express from 'express';
 import * as db from '../db.js';
 import * as holidays from '../services/holidays.js';
-import { refuseAdmin, isAdminRequest } from '../middleware/require-admin.js';
+import { refuseAdmin, isAdminRequest, requireAdmin } from '../middleware/require-admin.js';
+import { isDisplayAccount } from '../services/display-accounts.js';
 import { actorFromRequest } from '../authorize/index.ts';
 import { supportedLocaleFor } from '../utils/i18n.js';
 import { retitleBirthdayEvents } from '../services/birthdays.js';
@@ -33,8 +34,9 @@ import { listVisibleCategories } from '../services/note-categories.js';
 import { syncPreventionRemindersForSubject } from '../services/prevention-reminders.js';
 import { syncAllFastingReminders } from '../services/fasting-reminders.js';
 import { isScreensaverEnabled } from './screensaver.js';
+import { seesAiApps } from '../oauth/connections.ts';
 import { rekeyForHouseholdZoneChange } from '../services/calendar-occurrence-overrides.js';
-import { readSetting, readSettings, writeSettings } from '../settings/registry.ts';
+import { readSetting, readSettings, resetMemberLayout, writeSettings } from '../settings/registry.ts';
 import { remoteFailure } from '../utils/http.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { withTx } from '../db/tx.ts';
@@ -147,6 +149,8 @@ router.get('/', validateRequest(), (req, res) => {
   // A derived flag (#1766): true when Immich is configured and, for a
   // paired display, when an admin has switched the screensaver on for it.
   data.screensaver_enabled = isScreensaverEnabled() && (req.authMethod !== 'display' || req.displayShowsScreensaver === true);
+  // Derived like the flag above (#4201): does this person need the sheet "AI apps"?
+  data.ai_apps_visible = seesAiApps(db.get(), req.authUserId);
   // EIN WANDTABLETT BEKOMMT NUR DEN DARSTELLUNGSTEIL (#1208). Diese Antwort
   // ist die Sammelstelle des ganzen Haushalts - Wohnkoordinaten,
   // Budget-Betriebsart, Zyklus-Einstellungen, Sync-Ziele -, und sie steht dem
@@ -317,6 +321,27 @@ router.post('/holidays/sync', validateRequest(), async (req, res) => {
     log.error('POST /holidays/sync', err);
     return res.status(502).json({ error: 'Holiday sync failed.', code: 502, ...failure });
   }
+});
+
+// POST /api/v1/preferences/users/:id/reset-layout  (admin only)
+router.post('/users/:id/reset-layout', requireAdmin, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const userId = Number(req.params.id);
+  const database = db.get();
+  const target = database.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+  if (!target || isDisplayAccount(database, userId)) {
+    return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
+  }
+  resetMemberLayout(database, userId);
+  res.json({
+    data: {
+      user_id: userId,
+      dashboard_follows_default: true,
+      dashboard_follows_phone_default: true,
+      module_order: [],
+      mobile_nav_order: [],
+      hidden_modules: [],
+    },
+  });
 });
 
 export default router;

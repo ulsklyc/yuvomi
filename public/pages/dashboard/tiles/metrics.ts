@@ -1,5 +1,7 @@
 import { html, nothing } from 'lit-html';
-import { t, formatTime, getNumberFormat } from '/i18n.js';
+import { t, getNumberFormat } from '/i18n.js';
+import { formatNextDoseText, healthPersonRoute, visibleCaredFor } from './health.ts';
+import type { HealthCaredFor } from './health.ts';
 import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { daysFromTodayText } from '/utils/date-format.ts';
 import { safeUrl } from '/utils/safe-url.ts';
@@ -22,6 +24,7 @@ interface MetricTile {
   note: string;
   noteTone?: string | null;
   tone?: string;
+  careRows?: HealthCaredFor[];
 }
 
 interface SplitPosition {
@@ -54,6 +57,7 @@ interface MetricsHealth {
   dosesSkipped?: number | null;
   lowStockCount: number;
   nextDose?: { time?: string | null; name: string } | null;
+  caredFor?: HealthCaredFor[];
 }
 
 /** The health block: the figures the tile reads, or the empty block `{}` of a household without health data. */
@@ -103,7 +107,7 @@ export function shoppingSoleListRoute(data: MetricsData | null | undefined) {
   return `/shopping?list=${encodeURIComponent(String(lists[0].id))}`;
 }
 
-function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpeaks = new Set<string>()): MetricTile | null {
+function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpeaks = new Set<string>(), healthOptions?: { scope?: string }): MetricTile | null {
   const route = ({ tasks: '/tasks', shopping: '/shopping', birthdays: '/birthdays', meals: '/meals', notes: '/notes', rewards: '/rewards', health: '/health', housekeeping: '/housekeeping' } as Record<string, string>)[id];
   switch (id) {
     case 'tasks': {
@@ -192,15 +196,24 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
     }
     case 'health': {
       const h = data.health ?? ({} as MetricsHealth);
-      // Ohne Medikamente hat die Kachel keine Kennzahl - und der Zyklus ist
-      // bewusst NICHT ihr Ersatz: er haengt an expliziten Grants (#584), und
-      // eine Kachel, die je nach Berechtigung etwas anderes zeigt, ist zwei
-      // Kacheln mit einem Namen.
-      if (!h.hasMeds || !(h.dosesTotal > 0)) return null;
+      const caredFor = visibleCaredFor(h, healthOptions);
+      const ownDue = Boolean(h.hasMeds && h.dosesTotal > 0);
+      // Ohne eigene Medikamente und ohne offene Dosen betreuter Personen hat die
+      // Kachel keine Kennzahl - und der Zyklus ist bewusst NICHT ihr Ersatz: er
+      // haengt an expliziten Grants (#584), und eine Kachel, die je nach
+      // Berechtigung etwas anderes zeigt, ist zwei Kacheln mit einem Namen.
+      if (!ownDue && !caredFor.length) return null;
       // Nennt das Heute-Blatt die offenen Dosen schon, waere „2 offen" hier
       // dieselbe Zahl ein zweites Mal - ausser eine Packung muss nachbestellt
       // werden, das sagt das Blatt nicht.
       if (sheetSpeaks.has('doses') && !(h.lowStockCount > 0)) return null;
+      if (!ownDue) {
+        return {
+          id, route, icon: widgetIcon('health'), label: t('nav.health'),
+          value: '', note: '',
+          careRows: caredFor,
+        };
+      }
       const offen = h.dosesTotal - (h.dosesTaken ?? 0) - (h.dosesSkipped ?? 0);
       return {
         id, route, icon: widgetIcon('health'), label: t('nav.health'),
@@ -217,8 +230,9 @@ function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpe
           ? t('dashboard.healthRefill', { count: h.lowStockCount })
           : offen <= 0 || !h.nextDose?.name
             ? t('dashboard.healthAllTaken')
-            : `${h.nextDose.time ? `${formatTime(h.nextDose.time)} ` : ''}${h.nextDose.name}`,
+            : formatNextDoseText(h.nextDose),
         noteTone: h.lowStockCount > 0 ? 'danger' : null,
+        careRows: caredFor.length ? caredFor : undefined,
       };
     }
     case 'housekeeping': {
@@ -325,8 +339,7 @@ function splitBalanceTile(balance: SplitBalance | null | undefined): MetricTile 
 function renderMetricTile(tile: MetricTile) {
   const noteClass = tile.noteTone === 'danger' ? ' metric-card__note--danger' : '';
   const toneClass = tile.tone ? ` metric-card--${tile.tone}` : '';
-  return html`
-    <a class="metric-card metric-card--tile${toneClass}" href=${safeUrl(tile.route)} data-route=${tile.route}>
+  const head = html`
       <span class="metric-card__tile-head">
         <!-- Der Ton gehoert AUF das Siegel, nicht auf die Karte darum: .module-seal
              deklariert --seal-accent in seiner eigenen Regel, und eine Deklaration
@@ -339,7 +352,32 @@ function renderMetricTile(tile: MetricTile) {
         <span class="module-seal module-seal--sm" aria-hidden="true"
               style="--seal-accent: var(--module-${tile.id}, var(--color-accent))">${foreign(moduleIconHTML(tile.icon))}</span>
         <span class="metric-card__label">${tile.label}</span>
-      </span>
+      </span>`;
+  if (tile.careRows?.length) {
+    return html`
+      <div class="metric-card metric-card--tile metric-card--health-care${toneClass}">
+        <a class="metric-card__main" href=${safeUrl(tile.route)} data-route=${tile.route}>
+          ${head}
+          ${tile.value ? html`<span class="metric-card__value">${tile.value}</span>` : nothing}
+          ${tile.note ? html`<span class="metric-card__note${noteClass}">${tile.note}</span>` : nothing}
+        </a>
+        <div class="metric-card__care">
+          ${tile.careRows.map((entry) => {
+            const careRoute = healthPersonRoute(entry.userId);
+            const nextText = formatNextDoseText(entry.nextDose);
+            return html`<a class="metric-card__care-row" href=${safeUrl(careRoute)} data-route=${careRoute}>
+              <span class="metric-card__care-name">${entry.displayName}</span>
+              <span class="metric-card__care-count">${t('dashboard.metricDoses', { count: entry.openCount })}</span>
+              ${nextText ? html`<span class="metric-card__care-next">${nextText}</span>` : nothing}
+            </a>`;
+          })}
+        </div>
+      </div>
+    `;
+  }
+  return html`
+    <a class="metric-card metric-card--tile${toneClass}" href=${safeUrl(tile.route)} data-route=${tile.route}>
+      ${head}
       <span class="metric-card__value">${tile.value}</span>
       <span class="metric-card__note${noteClass}">${tile.note}</span>
     </a>
@@ -369,25 +407,43 @@ function renderMetricTile(tile: MetricTile) {
  * dessen Kachel - und wer es wieder einblendet, verliert sie. Die Reihe folgt
  * dem Layout, statt eine eigene Vorstellung davon zu pflegen.
  */
-export function selectMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>()) {
+export function selectMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), healthOptions?: { scope?: string }) {
   const tiles = (METRIC_TILE_ORDER
     .filter((id) => isWidgetModuleEnabled(id))
     .filter((id) => !COCKPIT_COVERED_WIDGETS.has(id))
     .filter((id) => !shown.has(id))
-    .map((id) => metricTileFor(id, data, currency, sheetSpeaks))
+    .map((id) => metricTileFor(id, data, currency, sheetSpeaks, healthOptions))
     .filter(Boolean) as MetricTile[])
     .slice(0, METRIC_TILE_COUNT);
 
   // Weniger als zwei Kacheln sind keine Kachelreihe, sondern eine einsame
-  // Karte - dann traegt das Modul-Widget die Zahl besser.
-  return tiles.length < 2 ? [] : tiles;
+  // Karte - dann traegt das Modul-Widget die Zahl besser. Die geteilten
+  // Ausgaben haben keines: ihre offene Forderung steht auch allein.
+  return tiles.length > 1 || tiles[0]?.id === 'split-expenses' ? tiles : [];
+}
+
+/**
+ * The height of each row of cards, `columns` wide. A card with care rows (#1951) makes its row
+ * taller, and gives every card of the grid a fourth grid row (`:has()`, frame-and-grid.css).
+ */
+function metricRowHeights(tiles: MetricTile[], columns: number): number[] {
+  const fourth = tiles.some((tile) => tile.careRows?.length) ? TILE_PARTS.metricCareGap : 0;
+  const heights: number[] = [];
+  for (let i = 0; i < tiles.length; i += columns) {
+    const row = tiles.slice(i, i + columns);
+    const figure = row.some((tile) => tile.value || tile.note) ? 0 : TILE_PARTS.metricFigure;
+    const people = Math.max(...row.map((tile) => tile.careRows?.length ?? 0));
+    const care = people ? TILE_PARTS.metricCareGap + people * TILE_PARTS.healthCareRow + (people - 1) * TILE_PARTS.healthCareGap : 0;
+    heights.push(TILE_PARTS.metricCard - figure + fourth + care);
+  }
+  return heights;
 }
 
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,
  * ohne ein Dokument zu bauen: was die Reihe zeigt, ist die Aussage - dass sie es
  * in einem <a> zeigt, ist ihre Form. */
-export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1') {
-  const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks);
+export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1', healthOptions?: { scope?: string }) {
+  const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks, healthOptions);
   if (!tiles.length) return nothing;
   /* Keine Karte, kein Kopf: vier Kacheln je Reihe breit, zwei schmal (U1 b).
    * SPALTEN UND HOEHE AUS EINER REGEL (U15, Review p11): das Stylesheet legte
@@ -398,8 +454,8 @@ export function renderMetricTiles(data: MetricsData, currency: string, shown = n
    * die Kachel ist 119px hoch, wie breit sie auch ist. */
   const metricColumns = (s: string) => Math.min(tiles.length, tileColumns(s) >= 2 ? 4 : 2);
   const span = tileSpan((s: string) => {
-    const rows = Math.ceil(tiles.length / metricColumns(s));
-    return { bare: true, body: rows * TILE_PARTS.metricCard + (rows - 1) * TILE_PARTS.metricGap };
+    const rows = metricRowHeights(tiles, metricColumns(s));
+    return { bare: true, body: rows.reduce((sum, row) => sum + row, (rows.length - 1) * TILE_PARTS.metricGap) };
   }, size);
   // Die Reihe war das einzige Widget ohne Ueberschrift: per H-Taste sprang man
   // an ihr vorbei, und ihre vier Zahlen hingen unter der vorigen Kachel. Die
