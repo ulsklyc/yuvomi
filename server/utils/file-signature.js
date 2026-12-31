@@ -161,3 +161,47 @@ export function dataUrlContentMatches(dataUrl) {
   const head = Buffer.from(b64.slice(0, b64.length - (b64.length % 4)), 'base64');
   return contentMatchesMime(head, mime);
 }
+
+/*
+ * ONE PICTURE PER RECORD, AS A DATA URL IN ITS ROW: the upload check and the
+ * delivery that the recipe picture and the reward picture share.
+ */
+
+/** ~5 MB of raw picture in base64, like inventory and birthdays. */
+export const MAX_PICTURE_LENGTH = 6_990_507;
+const PICTURE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * The content has to match the declared type (#937): the prefix comes from the
+ * sender's browser and says nothing by itself. `undefined` means "not sent" and
+ * keeps the stored picture, `null` or `""` remove it.
+ * @param {unknown} val
+ * @returns {{ value: string | null | undefined, error: string | null }}
+ */
+export function checkPictureDataUrl(val) {
+  if (val === undefined) return { value: undefined, error: null };
+  if (val === null || val === '') return { value: null, error: null };
+  const s = String(val).trim();
+  if (s.length > MAX_PICTURE_LENGTH) return { value: null, error: 'Image is too large.' };
+  if (!PICTURE_RE.test(s)) return { value: null, error: 'Image must be a valid image data URL.' };
+  if (!dataUrlContentMatches(s)) return { value: null, error: 'Image content does not match its image type.' };
+  return { value: s, error: null };
+}
+
+/**
+ * Sends a stored data URL as the file it is. `nosniff` and the narrow CSP keep
+ * the browser from guessing a type, `no-store` keeps no copy past a logout.
+ * @param {any} res
+ * @param {string} dataUrl
+ */
+export function sendPictureDataUrl(res, dataUrl) {
+  const match = /^data:(image\/[a-z+]+);base64,(.+)$/i.exec(dataUrl);
+  if (!match) return res.status(415).json({ error: 'Stored image is not readable.', code: 415 });
+  const buffer = Buffer.from(match[2], 'base64');
+  res.setHeader('Content-Type', match[1]);
+  res.setHeader('Content-Length', String(buffer.length));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+  return res.end(buffer);
+}

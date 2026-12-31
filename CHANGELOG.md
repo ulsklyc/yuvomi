@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A reward can have a picture** (#1755). Children who cannot read yet recognise it on the card,
+  in the request dialog, on their goal and on the wall display. A request keeps the picture it was
+  made with: changing or deleting the reward later does not change it.
 - **A repeating task can be a routine** (#1713). A routine keeps its people, points, reminder,
   lock and history, but a missed turn does not leave it overdue: a daily or weekly one moves on to
   its next turn, with no entry for the days skipped, and a longer interval waits, counted from the

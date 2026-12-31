@@ -1,3 +1,4 @@
+import { MAX_PICTURE_LENGTH } from '../../utils/file-signature.js';
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
@@ -35,8 +36,8 @@ const PANTRY_MATCH_FIELDS = 'Every ingredient carries `pantry_product_id` and `p
   + 'Each recipe also carries `cookability`: `{ status, in_stock_count, out_of_stock_count, unknown_count }`, where `status` is `ready` (every ingredient confirmed in stock), `missing` (at least one confirmed out of stock), `unknown` (none confirmed out, at least one unmatched) or `no_ingredients`. '
   + '`pantry_item_id` and `pantry_item_name` are deprecated and will be removed in the first minor release on or after 2027-04-01: until then they name one batch of the matched product (the one with the lowest id), and are `null` when there is no match or the product has no batch left.';
 
-// Die Grenze von validateRecipeImage() in server/routes/recipes.js (~5 MB Rohbild in base64).
-const MAX_RECIPE_IMAGE_LENGTH = 6_990_507;
+// Die Grenze von checkPictureDataUrl() (server/utils/file-signature.js), die POST und PUT pruefen.
+const MAX_RECIPE_IMAGE_LENGTH = MAX_PICTURE_LENGTH;
 
 /**
  * The request body of POST /recipes and PUT /recipes/{id} (#2810): what the

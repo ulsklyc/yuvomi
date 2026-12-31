@@ -9,7 +9,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { state } from '../state.ts';
-import { isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, emptyState, icons, balances, redeemVerb } from '../common.ts';
+import { isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, emptyState, icons, balances, redeemVerb, withPicture } from '../common.ts';
 import { openRedeemModal } from '../dialogs/redeem.ts';
 import { openRewardModal } from '../dialogs/reward.ts';
 import type { RewardItem } from '../types.ts';
@@ -46,7 +46,7 @@ export function renderRewardCard(item: RewardItem): Markup {
     ? html`<p class="rw-reward-card__units">${t('rewards.unitsLeft', { n: fmtPoints(item.remaining) })}</p>` : nothing;
   return html`
     <article class="rw-reward-card${inactive ? ' rw-reward-card--inactive' : ''}">
-      <div class="rw-reward-card__icon" aria-hidden="true">${item.icon ? item.icon : html`<i data-lucide="gift"></i>`}</div>
+      <div class="rw-reward-card__icon" aria-hidden="true">${withPicture(item.picture_id, item.icon ? item.icon : html`<i data-lucide="gift"></i>`)}</div>
       <div class="rw-reward-card__body">
         <p class="rw-reward-card__name">${item.name}${inactive ? html` <span class="rw-tag">${t('rewards.inactive')}</span>` : nothing}${soldOut ? html` <span class="rw-tag">${t('rewards.soldOut')}</span>` : nothing}</p>
         ${item.description ? html`<p class="rw-reward-card__desc">${item.description}</p>` : nothing}

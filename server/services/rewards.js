@@ -88,7 +88,7 @@ export function ledgerBalance(d, userId, unit) {
  * Einloesung gibt ihre Einheit damit von selbst wieder frei.
  */
 export const CATALOG_SELECT = `
-  SELECT c.id, c.name, c.cost, c.icon, c.description, c.is_active, c.sort_order, c.quantity,
+  SELECT c.id, c.name, c.cost, c.icon, c.picture_id, c.description, c.is_active, c.sort_order, c.quantity,
          CASE WHEN c.quantity IS NULL THEN NULL
               ELSE MAX(0, c.quantity - (SELECT COUNT(*) FROM reward_redemptions r
                                          WHERE r.catalog_id = c.id AND r.status = 'fulfilled'))

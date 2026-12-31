@@ -14,7 +14,7 @@ import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
 import { isRedeemable, rewardGoal } from '/utils/reward-goal.ts';
 import { state } from '../state.ts';
 import { openLedgerRoute } from '../route.ts';
-import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, goalBar, goalPicker, wireGoalPickers, redeemVerb } from '../common.ts';
+import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, goalBar, goalPicker, wireGoalPickers, redeemVerb, withPicture } from '../common.ts';
 import { isMoneyRequest, fmtMoney } from '../money/format.ts';
 import { renderRecentLedger, requestNoteHtml } from './ledger.ts';
 import { openRedeemModal, decideRedemption } from '../dialogs/redeem.ts';
@@ -93,7 +93,7 @@ export function renderOwnCard(member: RewardMember): Markup {
   const startVal = typeof prev === 'number' ? prev : member.balance;
   const targetHtml = target ? html`
         <p class="rw-own__target">
-          <span class="rw-own__target-icon" aria-hidden="true">${target.icon ? target.icon : html`<i data-lucide="gift" class="icon-md"></i>`}</span>
+          <span class="rw-own__target-icon" aria-hidden="true">${withPicture(target.picture_id, target.icon ? target.icon : html`<i data-lucide="gift" class="icon-md"></i>`)}</span>
           <span class="rw-own__target-name">${target.name}</span>
           <span class="rw-own__target-cost">${pointsLabel(target.cost)}</span>
         </p>` : nothing;
@@ -177,7 +177,7 @@ export function renderPendingPanel(): Markup {
    * wechselt. */
   const title = (r: Redemption) => (isMoneyRequest(r)
     ? t(r.kind === 'deposit' ? 'rewards.money.ledgerDeposit' : 'rewards.money.ledgerWithdrawal')
-    : `${r.reward_icon ? `${r.reward_icon} ` : ''}${r.reward_name}`);
+    : `${r.reward_icon && !r.picture_id ? `${r.reward_icon} ` : ''}${r.reward_name}`);
   const amount = (r: Redemption) => (isMoneyRequest(r) ? fmtMoney(r.cost, r) : pointsLabel(r.cost));
   const moneyBalance = (r: Redemption) => (isMoneyRequest(r) && isAdmin() && r.user_balance != null
     ? html`<p class="rw-pending__meta">${t('rewards.money.title')}: ${fmtMoney(r.user_balance, r)}</p>`
@@ -185,6 +185,7 @@ export function renderPendingPanel(): Markup {
   const rows = state.redemptions.map((r) => html`
     <li class="rw-pending" data-redemption=${r.id}>
       ${avatar(r, 32)}
+      ${r.picture_id ? html`<span class="rw-pending__picture" aria-hidden="true">${withPicture(r.picture_id, r.reward_icon)}</span>` : nothing}
       <div class="rw-pending__text">
         <p class="rw-pending__title">${title(r)}</p>
         <p class="rw-pending__meta">${isAdmin() ? r.user_name : ''}${isAdmin() ? ' · ' : ''}${amount(r)} · ${dateText(r.created_at)}${requestNoteHtml(r.note)}</p>
