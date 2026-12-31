@@ -3593,7 +3593,9 @@ any asset id without checking the album. `/screensaver/config` and `/screensaver
 `PATCH /api/v1/displays/{id}`: `night_from` and `night_until` are distinct integer
 hours 0-23 in household time, `idle_seconds` is 60/120/300/600/900 or 0 for never,
 `show_clock`, `cover_photo` and the optional `night_only` (#2590, missing = false, also in
-values stored before it) are booleans. The complete object is validated before any field
+values stored before it) are booleans, as is the optional `slow_zoom` (#2126, missing =
+false), which is stored and sent only when true so that older builds keep reading settings
+without it. The complete object is validated before any field
 is changed, including a simultaneous `show_screensaver` update. Migration 278 adds
 a nullable JSON column on `display_accounts`; NULL preserves existing tablet-local
 choices until the administrator saves. Re-pairing the display keeps its configuration.
@@ -3601,7 +3603,7 @@ Only that display receives it in `/preferences` as `display_device_settings`; me
 preferences contain no override. The scoped tablet gets no new write permission.
 The visible online display refreshes every 30 seconds and on resume/reconnection,
 retaining its last configuration while offline. Night/idle apply without reload;
-clock and photo fill apply at the next screensaver start; `night_only` and never also end a
+clock, photo fill and slow zoom apply at the next screensaver start; `night_only` and never also end a
 running screensaver at the next photo change. Overrides live in the
 browser session, never over a member’s localStorage; ending the session clears them.
 

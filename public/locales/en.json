@@ -2420,6 +2420,8 @@
         "screensaverClockHint": "The current time, in the corner opposite the photo caption. Applies to this device only.",
         "screensaverCoverLabel": "Fill the screen with the photo",
         "screensaverCoverHint": "Photos fill the whole screen instead of fitting inside it. The edges are cropped, most of all on portrait photos. Applies to this device only.",
+        "screensaverZoomLabel": "Zoom slowly into the photos",
+        "screensaverZoomHint": "Each photo grows a little while it is shown. There is no motion when this device asks for reduced motion. Applies to this device only.",
         "screensaverDeviceSaved": "Saved for this device. Applies the next time the screensaver starts.",
         "sectionModuleColors": "Module colours",
         "moduleColorsHint": "Choose a custom accent colour for each module - one for light and one for dark. Applies only to you.",

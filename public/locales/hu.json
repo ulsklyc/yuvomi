@@ -2420,6 +2420,8 @@
         "screensaverClockHint": "Az aktuális idő, a fotó feliratával szemközti sarokban. Csak erre az eszközre vonatkozik.",
         "screensaverCoverLabel": "A fotó kitölti a képernyőt",
         "screensaverCoverHint": "A fotók a teljes képernyőt kitöltik ahelyett, hogy beleférnének. A szélek levágódnak, főleg az álló fotóknál. Csak erre az eszközre vonatkozik.",
+        "screensaverZoomLabel": "Lassú ráközelítés a fotókra",
+        "screensaverZoomHint": "Minden fotó kissé megnő, amíg látható. Ha ezen az eszközön a mozgás csökkentése van beállítva, semmi sem mozog. Csak erre az eszközre vonatkozik.",
         "screensaverDeviceSaved": "Mentve ehhez az eszközhöz. A képernyővédő következő indulásától érvényes.",
         "sectionModuleColors": "Modulszínek",
         "moduleColorsHint": "Válassz egyéni kiemelőszínt minden modulhoz - egyet a világos és egyet a sötét megjelenéshez. Csak rád vonatkozik.",

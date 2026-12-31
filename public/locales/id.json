@@ -2469,6 +2469,8 @@
         "screensaverClockHint": "Waktu saat ini, di sudut yang berseberangan dengan keterangan foto. Hanya berlaku untuk perangkat ini.",
         "screensaverCoverLabel": "Foto memenuhi layar",
         "screensaverCoverHint": "Foto memenuhi seluruh layar alih-alih muat di dalamnya. Tepinya terpotong, terutama pada foto potret. Hanya berlaku untuk perangkat ini.",
+        "screensaverZoomLabel": "Perbesar foto secara perlahan",
+        "screensaverZoomHint": "Setiap foto sedikit membesar selama ditampilkan. Tidak ada gerakan jika perangkat ini meminta pengurangan gerakan. Hanya berlaku untuk perangkat ini.",
         "screensaverDeviceSaved": "Disimpan untuk perangkat ini. Berlaku saat screensaver dimulai berikutnya.",
         "sectionModuleColors": "Warna modul",
         "moduleColorsHint": "Pilih warna aksen khusus untuk setiap modul - satu untuk desain terang dan satu untuk gelap. Hanya berlaku untukmu.",

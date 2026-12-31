@@ -176,7 +176,7 @@ test('a display deleted elsewhere says so and reloads the list', async () => {
   }
 });
 
-const remoteSettings = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true};
+const remoteSettings = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true, slow_zoom:true};
 function settingsForm() {
   const fields = Object.fromEntries(Object.entries(remoteSettings).map(([key,value]) => [key, {value:String(value), checked:value, disabled:false}]));
   const status = {textContent:''}; const button = {disabled:false};
@@ -198,7 +198,7 @@ test('the card renders remote values in distinct accessible controls for each ta
   assert.match(html, /data-display-device-settings="7"/);
   assert.match(html, /value="21" selected/); assert.match(html, /value="7" selected/);
   assert.match(html, /value="60" selected/);
-  assert.match(html, /id="display-options-7-clock"/); assert.match(html, /id="display-options-7-cover"/);
+  assert.match(html, /id="display-options-7-clock"/); assert.match(html, /id="display-options-7-cover"/); assert.match(html, /id="display-options-7-zoom"/);
   assert.match(html, /<option value="0"[^>]*>settings\.screensaverIdleNever/); // #2590
   assert.match(html, /id="display-options-7-night-only"/);
   assert.doesNotMatch(html, /data-display-local-hint/);

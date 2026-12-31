@@ -2420,6 +2420,8 @@
         "screensaverClockHint": "L'hora actual, al cantó oposat al peu de foto. Només s'aplica a aquest dispositiu.",
         "screensaverCoverLabel": "Omple la pantalla amb la foto",
         "screensaverCoverHint": "Les fotos omplen tota la pantalla en comptes d'ajustar-s'hi a dins. Se'n retallen les vores, sobretot en les fotos verticals. Només s'aplica a aquest dispositiu.",
+        "screensaverZoomLabel": "Amplia les fotos a poc a poc",
+        "screensaverZoomHint": "Cada foto creix una mica mentre es mostra. No hi ha moviment si aquest dispositiu demana reduir-lo. S'aplica només a aquest dispositiu.",
         "screensaverDeviceSaved": "S'ha desat per a aquest dispositiu. S'aplicarà el pròxim cop que s'iniciï l'estalvi de pantalla.",
         "sectionModuleColors": "Colors dels mòduls",
         "moduleColorsHint": "Tria un color d'accent personalitzat per a cada mòdul: un per al mode clar i un altre per al mode fosc. Només s'aplica a tu.",

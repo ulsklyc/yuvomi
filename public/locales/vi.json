@@ -2420,6 +2420,8 @@
         "screensaverClockHint": "Giờ hiện tại, ở góc đối diện với chú thích ảnh. Chỉ áp dụng cho thiết bị này.",
         "screensaverCoverLabel": "Ảnh lấp đầy màn hình",
         "screensaverCoverHint": "Ảnh lấp đầy toàn bộ màn hình thay vì vừa khít bên trong. Các cạnh bị cắt, nhất là với ảnh dọc. Chỉ áp dụng cho thiết bị này.",
+        "screensaverZoomLabel": "Phóng to ảnh từ từ",
+        "screensaverZoomHint": "Mỗi ảnh lớn dần một chút trong lúc hiển thị. Không có chuyển động khi thiết bị này yêu cầu giảm chuyển động. Chỉ áp dụng cho thiết bị này.",
         "screensaverDeviceSaved": "Đã lưu cho thiết bị này. Áp dụng từ lần khởi động tiếp theo của trình bảo vệ màn hình.",
         "sectionModuleColors": "Màu sắc mô-đun",
         "moduleColorsHint": "Chọn màu nhấn tùy chỉnh cho mỗi mô-đun - một cho giao diện sáng và một cho giao diện tối. Chỉ áp dụng cho bạn.",

@@ -72,6 +72,45 @@
    portrait photo hard on a landscape screen. */
 .photo-screensaver--cover img { object-fit: cover; }
 
+/* SLOW ZOOM (#2126), per device, off by default. `transform` only, so the
+   compositor moves the photo that is already painted. Never below 1, so no edge
+   shows. The rule exists only while motion is allowed, which also stops a
+   running zoom the moment that setting changes. It runs a little longer than
+   one photo stays (SLIDE_MS), so it has not stopped when the next one is due. */
+@media (prefers-reduced-motion: no-preference) {
+  .photo-screensaver--zoom img.photo-screensaver__zoom {
+    animation: photo-screensaver-zoom 22s linear both;
+  }
+}
+
+@keyframes photo-screensaver-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+/* No filter on a photo that moves (#716): with the zoom on, the night dims it
+   with a black plate over it instead, which gives the same colours as
+   `brightness`. The text stays above the plate and dims as before. */
+.photo-screensaver--zoom[data-night] img { filter: none; }
+
+.photo-screensaver--zoom::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 2s ease;
+}
+
+.photo-screensaver--zoom[data-night]::after { opacity: calc(1 - var(--screensaver-night-brightness)); }
+
+.photo-screensaver--zoom p { z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-screensaver--zoom::after { transition: none; }
+}
+
 /* The clock shares the caption's plate and corners (it sits diagonally
    opposite), and like the caption it is not themed. tabular-nums keeps it from
    shifting sideways at every minute, as on the overview clock. */

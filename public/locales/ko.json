@@ -2469,6 +2469,8 @@
         "screensaverClockHint": "현재 시간을 사진 설명의 반대쪽 모서리에 표시합니다. 이 기기에만 적용됩니다.",
         "screensaverCoverLabel": "사진으로 화면 채우기",
         "screensaverCoverHint": "사진을 화면 안에 맞추는 대신 화면 전체를 채웁니다. 가장자리가 잘리며, 세로 사진에서 특히 그렇습니다. 이 기기에만 적용됩니다.",
+        "screensaverZoomLabel": "사진을 천천히 확대",
+        "screensaverZoomHint": "사진이 표시되는 동안 조금씩 커집니다. 이 기기에서 동작 줄이기를 설정하면 움직이지 않습니다. 이 기기에만 적용됩니다.",
         "screensaverDeviceSaved": "이 기기에 저장했습니다. 다음에 화면 보호기가 시작될 때부터 적용됩니다.",
         "sectionModuleColors": "모듈 색상",
         "moduleColorsHint": "각 모듈에 대해 맞춤 강조 색상을 선택하세요 - 밝은 디자인용과 어두운 디자인용 각각 하나씩. 본인에게만 적용됩니다.",

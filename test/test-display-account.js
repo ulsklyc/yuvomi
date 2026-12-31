@@ -1422,6 +1422,12 @@ test('an admin manages this display’s night hours and screensaver without chan
   const { night_only: _, ...five } = settings;
   assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...five, idle_seconds:0}})).status, 200);
   assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, {...settings, idle_seconds:0, night_only:false});
+  // #2126: the slow zoom reaches its tablet, and only a choice that is on is carried.
+  assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...settings, slow_zoom:true}})).status, 200);
+  assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, {...settings, slow_zoom:true});
+  assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...settings, slow_zoom:'true'}})).status, 400);
+  assert.equal((await admin('PATCH', `/displays/${id}`, {device_settings:{...settings, slow_zoom:false}})).status, 200);
+  assert.deepEqual((await device('GET', '/preferences')).body.data.display_device_settings, settings);
   const other = (await admin('POST', '/displays', { display_name:'Other display' })).body.data;
   assert.equal((await admin('GET', '/displays')).body.data.find(d => d.id === other.id).device_settings, null);
 });

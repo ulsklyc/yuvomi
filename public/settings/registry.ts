@@ -333,6 +333,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.screensaverNightOnlyLabel',
       'settings.screensaverClockLabel',
       'settings.screensaverCoverLabel',
+      'settings.screensaverZoomLabel',
     ],
     adminOnly: false,
     loader: () => import('/settings/pages/personal-appearance.ts'),
