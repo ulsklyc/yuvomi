@@ -40,7 +40,8 @@ const { __test, disconnect, sync, flushOutbound } = await import('../server/serv
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { writeDefaultAssignees } = await import('../server/services/default-assignees.js');
-const { shiftDateKey, todayKey } = await import('../server/utils/timezone.js');
+const { localToUTCOccurrence, shiftDateKey, todayKey, utcToWall } = await import('../server/utils/timezone.js');
+const { uploadLocalEvents } = await import('../server/services/google-calendar/outbound.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
 
@@ -950,7 +951,7 @@ test('die Wiederholungsregel wird gezielt gegriffen, auch wenn ein EXDATE davor 
 
   const [row] = googleRows();
   assert.equal(row.recurrence_rule, 'RRULE:FREQ=WEEKLY', 'sonst stünde ein EXDATE als Regel in der DB');
-  assert.deepEqual(exceptionDates(row.id), ['2035-03-10'], 'das EXDATE wird zur Ausnahme');
+  assert.deepEqual(exceptionDates(row.id), ['2035-03-10T18:00:00Z'], 'das EXDATE wird zur Ausnahme');
 });
 
 test('ein verschobenes Vorkommen wird eigener Termin, sein alter Slot fällt weg', () => {
@@ -972,7 +973,7 @@ test('ein verschobenes Vorkommen wird eigener Termin, sein alter Slot fällt weg
   const moved  = rows.find((r) => r.external_calendar_id === 'yoga_20350310T180000Z');
   assert.equal(moved.title, 'Yoga (später)');
   assert.equal(moved.recurrence_rule, null, 'ein Einzelvorkommen ist keine Serie');
-  assert.deepEqual(exceptionDates(master.id), ['2035-03-10'],
+  assert.deepEqual(exceptionDates(master.id), ['2035-03-10T18:00:00Z'],
     'ohne die Ausnahme stünde der 10.03. zweimal: aus der Serie und als verschobener Termin');
 });
 
@@ -987,7 +988,7 @@ test('ein abgesagtes Vorkommen nimmt sein Datum aus der Serie, ohne sie zu lösc
 
   const rows = googleRows();
   assert.equal(rows.length, 1, 'die Serie selbst bleibt bestehen');
-  assert.deepEqual(exceptionDates(rows[0].id), ['2035-03-17']);
+  assert.deepEqual(exceptionDates(rows[0].id), ['2035-03-17T18:00:00Z']);
 });
 
 test('die Reihenfolge in Googles Antwort spielt keine Rolle', () => {
@@ -1001,7 +1002,7 @@ test('die Reihenfolge in Googles Antwort spielt keine Rolle', () => {
   ], calRefId);
 
   const master = googleRows().find((r) => r.external_calendar_id === 'yoga');
-  assert.deepEqual(exceptionDates(master.id), ['2035-03-17']);
+  assert.deepEqual(exceptionDates(master.id), ['2035-03-17T18:00:00Z']);
 });
 
 test('ein Einzeltermin bleibt ein Einzeltermin', () => {
@@ -2150,7 +2151,7 @@ test('#3529: eine nachgeholte Serie loest einen ganzen Abruf aus, damit ihre Aus
   items.push(series, changed);
   await run();
   const dates = db.prepare('SELECT exception_date FROM calendar_event_exceptions WHERE event_id = ?').all(mirrored(series.id).id);
-  assert.deepEqual(dates.map((/** @type {any} */ r) => r.exception_date), ['2035-03-11']);
+  assert.deepEqual(dates.map((/** @type {any} */ r) => r.exception_date), ['2035-03-11T09:00:00Z']);
 });
 
 test('#3529: einzeln nachgeholt wird, was in der Antwort fehlt, hoechstens 20 je Lauf, das am seltensten versuchte zuerst', async () => {
@@ -2228,7 +2229,7 @@ test('#3529: wiederholte ganze Abrufe ueber mehrere Seiten lassen ein geaenderte
     await sync({ createCalendar: () => calendar });
     assert.equal(mirrored(MOVED.id).id, id, 'dieselbe Zeile');
     assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) c FROM calendar_events').get()).c, 2, 'keine Kopie');
-    assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11'], 'auch wenn die Serie spaeter kommt');
+    assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11T09:00:00Z'], 'auch wenn die Serie spaeter kommt');
   }
 });
 
@@ -2258,7 +2259,7 @@ test('#3529: eine aufgegebene Serie, die Google geaendert wieder schickt, loest 
   assert.equal(__test.getSyncToken(db, 'primary'), null);
   items.push(MOVED);
   await run();
-  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11']);
+  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11T09:00:00Z']);
   assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529', 'genau einer');
   await run();
   assert.equal(calendar.lists.at(-1).syncToken, 'token-3529');
@@ -2301,7 +2302,7 @@ test('#3529: die nachgeholte Serie bekommt ihren ganzen Abruf, auch wenn im selb
   assert.deepEqual(failedEvents(), { primary: { [BROKEN.id]: 1 } }, 'der andere behaelt seine Versuche');
   items.push(MOVED);
   await run();
-  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11']);
+  assert.deepEqual(exceptionDates(mirrored(SERIES.id).id), ['2035-03-11T09:00:00Z']);
 });
 
 test('#3529: ein Delta oder ein Einzelabruf nur mit der Serie laesst ihr geaendertes Vorkommen stehen', async () => {
@@ -3871,7 +3872,7 @@ test('#3762: Google-importiertes verschobenes Vorkommen wird NICHT als EXDATE ge
     ], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
 
     const master = googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'yoga');
-    assert.deepEqual(exceptionDates(master.id), ['2035-03-10', '2035-03-17']);
+    assert.deepEqual(exceptionDates(master.id), ['2035-03-10T18:00:00Z', '2035-03-17T18:00:00Z']);
     assert.deepEqual(
       /** @type {any} */ (__test.localEventToGoogle(db, master, {}, 'Europe/Berlin')).recurrence,
       ['RRULE:FREQ=WEEKLY;COUNT=5', 'EXDATE;TZID=Europe/Berlin:20350317T190000'],
@@ -3904,7 +3905,7 @@ test('#3762: Google-Override ueber Mitternacht (UTC vs Ortsdatum) wird NICHT als
     ], calRefId, '#4285F4', {}, { calTimeZone: 'Europe/Berlin' });
 
     const master = googleRows().find((/** @type {any} */ r) => r.external_calendar_id === 'late');
-    assert.deepEqual(exceptionDates(master.id), ['2035-07-11']);
+    assert.deepEqual(exceptionDates(master.id), ['2035-07-10T22:30:00Z']);
     assert.deepEqual(
       /** @type {any} */ (__test.localEventToGoogle(db, master, {}, 'Europe/Berlin')).recurrence,
       ['RRULE:FREQ=DAILY;COUNT=4'],
@@ -4141,4 +4142,177 @@ test('#3762: Serie mit _R-ID findet Vorkommen mit langer und kurzer ID', () => i
   insertException(master.id, '2035-02-24T18:00:00Z');
   insertGoogleEvent({ googleId: 'abc_20350224T180000Z' });
   assert.match(recurrenceOf(master.id)[1], /20350224T190000/);
+}));
+
+// ── #3762: die ganze Runde Upload → Abruf → Bearbeitung → Push ──────────────────
+
+/** `2035-03-16T21:00:00` in `zone` als RFC-3339 mit dem Versatz der Kalenderzone, wie Google antwortet. */
+function asGoogleTime(/** @type {string} */ wall, /** @type {string} */ zone, /** @type {string} */ calZone) {
+  const instant = /(Z|[+-]\d\d:\d\d)$/.test(wall) ? wall : localToUTCOccurrence(wall, zone);
+  const shown = /** @type {{date: string, time: string}} */ (utcToWall(instant, calZone));
+  const offset = (Date.parse(`${shown.date}T${shown.time}Z`) - Date.parse(instant)) / 60000;
+  const pad = (/** @type {number} */ n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  return `${shown.date}T${shown.time}${offset < 0 ? '-' : '+'}${pad(offset / 60)}:${pad(offset % 60)}`;
+}
+
+/** Was Google beim Abruf fuer einen gesendeten Body liefert. */
+function googleAnswer(/** @type {any} */ body, /** @type {string} */ id, /** @type {string} */ calZone) {
+  const when = (/** @type {any} */ v) => v.date ? { date: v.date }
+    : { dateTime: asGoogleTime(v.dateTime, v.timeZone, calZone), timeZone: v.timeZone };
+  return { id, status: 'confirmed', summary: body.summary, recurrence: body.recurrence, start: when(body.start), end: when(body.end) };
+}
+
+/** Ein in Google abgesagtes Vorkommen mit Originalstart `wall` (Zone der Serie). */
+function googleCancellation(/** @type {string} */ id, /** @type {string} */ wall, /** @type {string} */ zone, /** @type {string} */ calZone) {
+  const instant = localToUTCOccurrence(wall, zone);
+  return {
+    id: `${id}_${instant.replace(/[-:]/g, '')}`,
+    recurringEventId: id,
+    status: 'cancelled',
+    originalStartTime: { dateTime: asGoogleTime(wall, zone, calZone), timeZone: zone },
+  };
+}
+
+const exdatesSent = (/** @type {any} */ body) => (body.recurrence || [])
+  .filter((/** @type {string} */ line) => line.startsWith('EXDATE'))
+  .flatMap((/** @type {string} */ line) => line.slice(line.indexOf(':') + 1).split(','))
+  .map((/** @type {string} */ value) => value.slice(0, 8)).sort();
+
+/**
+ * Eine eigene Serie: Upload, Abruf des Gesendeten, dann dreimal Titel aendern,
+ * pushen und wieder abrufen. Liefert die EXDATE-Tage jedes gesendeten Bodys.
+ */
+async function roundTrip(/** @type {{household: string, calZone: string, start: string, tzid?: string|null, rule?: string, remove?: string[], cancelInGoogle?: string[]}} */ {
+  household, calZone, start, tzid = null, rule = 'FREQ=DAILY;COUNT=10', remove = [], cancelInGoogle = [],
+}) {
+  reset();
+  setHouseholdTz(household);
+  offer('family');
+  const series = insertLocalSeries({ start_datetime: start, end_datetime: start, recurrence_rule: rule, tzid });
+  for (const key of remove) {
+    const res = await callRoute('POST', `/${series.id}/exceptions`, { recurrence_id: key });
+    assert.equal(res.status, 201);
+  }
+  /** @type {any} */ let body;
+  const calendar = fakeCalendar({ calendars: writableCalendars(['family'], { timeZone: calZone }), onPatch: (/** @type {any} */ p) => { body = p.requestBody; } });
+  /** @type {any} */ (calendar.events).insert = async (/** @type {any} */ p) => { body = p.requestBody; return { data: { id: 'round' } }; };
+  const pull = (/** @type {any[]} */ extra = []) => __test.upsertGoogleEvents(db, [googleAnswer(body, 'round', calZone), ...extra],
+    reload(series.id).calendar_ref_id, '#4285F4', {}, { calTimeZone: calZone });
+
+  await uploadLocalEvents(db, /** @type {any} */ (calendar), ['family'], {}, new Map());
+  const sent = [exdatesSent(body)];
+  const zone = body.start.timeZone;
+  pull(cancelInGoogle.map((wall) => googleCancellation('round', wall, zone, calZone)));
+  for (let round = 1; round <= 3; round++) {
+    await putEvent(series.id, { title: `Runde ${round}` });
+    await __test.processPendingUpdates(db, /** @type {any} */ (calendar), {});
+    sent.push(exdatesSent(body));
+    pull();
+  }
+  assert.deepEqual(exceptionDates(series.id).filter((/** @type {string} */ key) => key.length === 10), [],
+    'der Abruf legt Schluessel ab, keine Tage');
+  setHouseholdTz(null);
+  return sent;
+}
+
+for (const [tzid, key] of [[null, '2035-03-16T21:00:00'], ['America/New_York', '2035-03-17T01:00:00Z']]) {
+  test(`#3762: Runde in New York 21:00 mit UTC-Kalender nennt nur den geloeschten Tag (tzid ${tzid})`, async () => {
+    const sent = await roundTrip({
+      household: 'America/New_York', calZone: 'UTC', start: '2035-03-12T21:00', tzid, remove: [/** @type {string} */ (key)],
+    });
+    assert.deepEqual(sent, Array(4).fill(['20350316']));
+  });
+}
+
+test('#3762: Runde in Berlin 00:30 mit UTC-Kalender nennt nur den geloeschten Tag', async () => {
+  const sent = await roundTrip({
+    household: 'Europe/Berlin', calZone: 'UTC', start: '2035-03-12T00:30', remove: ['2035-03-16T00:30:00'],
+  });
+  assert.deepEqual(sent, Array(4).fill(['20350316']));
+});
+
+test('#3762: Serie in New York, Haushalt in Sydney: in Google abgesagt bleibt genau dieser Tag', async () => {
+  reset();
+  setHouseholdTz('Australia/Sydney');
+  try {
+    const { master } = importSeries('nysyd', {
+      zone: 'America/New_York', rule: 'FREQ=DAILY;COUNT=20',
+      start: '2035-07-10T23:30:00-04:00', end: '2035-07-10T23:45:00-04:00',
+    }, [googleCancellation('nysyd', '2035-07-15T23:30:00', 'America/New_York', 'America/New_York')]);
+    assert.deepEqual(exdatesSent(__test.localEventToGoogle(db, reload(master.id))), ['20350716']);
+  } finally {
+    setHouseholdTz(null);
+  }
+});
+
+test('#3762: ein reines Datum geht an der noch lokalen Serie hinaus, an der Google-Serie nicht mehr', () => inHousehold(async () => {
+  setHouseholdTz('America/New_York');
+  const series = insertLocalSeries({ start_datetime: '2035-03-12T21:00', end_datetime: '2035-03-12T22:00', recurrence_rule: 'FREQ=DAILY;COUNT=10', tzid: 'America/New_York' });
+  // Die alte Form: der UTC-Tag des Vorkommens vom 16.03.
+  insertException(series.id, '2035-03-17');
+  assert.deepEqual(exdatesSent(__test.localEventToGoogle(db, series)), ['20350316']);
+
+  db.prepare("UPDATE calendar_events SET external_source = 'google', external_calendar_id = 'old' WHERE id = ?").run(series.id);
+  assert.deepEqual(exdatesSent(__test.localEventToGoogle(db, reload(series.id))), [],
+    'derselbe Wert kann auch der Ortstag aus einem frueheren Abruf sein');
+}));
+
+for (const [what, time] of /** @type {const} */ ([['unveraendert', null], ['nach neuer Uhrzeit', '19']])) {
+  test(`#3762: ein verschobenes Vorkommen, das der volle Abgleich nicht mehr nennt, wird nicht abgesagt (${what})`, () => inHousehold(async () => {
+    const { master, calRefId } = importYoga();
+    if (time) {
+      await putEvent(master.id, { start_datetime: `2035-03-03T${time}:00:00Z`, end_datetime: '2035-03-03T20:00:00Z' });
+      db.prepare('UPDATE calendar_events SET outbound_dirty = 0 WHERE id = ?').run(master.id);
+    }
+    const hour = time ?? '18';
+    __test.upsertGoogleEvents(db, [
+      seriesMaster('yoga', {
+        recurrence: ['RRULE:FREQ=WEEKLY;COUNT=5'],
+        start: { dateTime: `2035-03-03T${hour}:00:00Z`, timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2035-03-03T20:00:00Z', timeZone: 'Europe/Berlin' },
+      }),
+      occurrence('yoga', '20350317T180000Z', { status: 'cancelled' }),
+    ], calRefId, '#4285F4', {}, { fullResync: true, calTimeZone: 'Europe/Berlin' });
+
+    assert.equal(googleRows().length, 1, 'die Zeile des verschobenen Vorkommens ist fort');
+    assert.deepEqual(exdatesSent(__test.localEventToGoogle(db, reload(master.id))), ['20350317']);
+  }));
+}
+
+test('#3762: Runden ueber Zonen und Uhrzeiten nennen nie einen Tag, den niemand geloescht hat', async () => {
+  // Ueber die Zeitumstellungen beider Seiten (11.03. und 25.03.2035); in der
+  // ausgelassenen Stunde gibt es die Wanduhr nicht, sie steht nicht dabei.
+  for (const household of ['America/New_York', 'Europe/Berlin', 'Australia/Sydney']) {
+    for (const calZone of ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      for (const time of ['00:30', '12:00', '23:30']) {
+        for (const tzid of [null, household]) {
+          const day = '2035-03-27';
+          const wall = `${day}T${time}:00`;
+          const sent = await roundTrip({
+            household, calZone, tzid, start: `2035-03-08T${time}`, rule: 'FREQ=DAILY;COUNT=30',
+            remove: [tzid ? localToUTCOccurrence(wall, tzid) : wall],
+            cancelInGoogle: [`2035-03-12T${time}:00`],
+          });
+          const label = `${household}, ${calZone}, ${time}, tzid ${tzid}`;
+          assert.deepEqual(sent, [['20350327'], ...Array(3).fill(['20350312', '20350327'])], label);
+        }
+      }
+    }
+  }
+});
+
+test('#3762: eine im selben Abgleich gemeldete Absage am Tag einer verschwundenen Zeile bleibt', () => inHousehold(() => {
+  const { master, calRefId } = importYoga();
+  __test.upsertGoogleEvents(db, [
+    seriesMaster('yoga', {
+      recurrence: ['RRULE:FREQ=WEEKLY;COUNT=5'],
+      start: { dateTime: '2035-03-03T19:00:00Z', timeZone: 'Europe/Berlin' },
+      end: { dateTime: '2035-03-03T20:00:00Z', timeZone: 'Europe/Berlin' },
+    }),
+    occurrence('yoga', '20350310T190000Z', {
+      originalStartTime: { dateTime: '2035-03-10T19:00:00Z' }, status: 'cancelled',
+    }),
+  ], calRefId, '#4285F4', {}, { fullResync: true, calTimeZone: 'Europe/Berlin' });
+
+  assert.ok(exceptionDates(master.id).includes('2035-03-10T19:00:00Z'));
 }));

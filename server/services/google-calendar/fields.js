@@ -8,13 +8,13 @@
 import { nearestColorId } from '../../utils/ical-color.js';
 import {
   configuredHouseholdTimeZone, hasExplicitZone, householdTimeZone, isValidTimeZone,
-  localToUTCOccurrence, localToUTCPrecise, shiftDateKey, storedDayDiffersFromSeriesDay,
-  storedToInstantIso, utcToWall,
+  localToUTCOccurrence, localToUTCPrecise, utcToWall,
 } from '../../utils/timezone.js';
 import { anchorZone } from '../../utils/ics-datetime.js';
 import { localDayEndUtc, utcStamp } from '../../utils/rrule-until.js';
 import { formatWall } from '../../utils/vtimezone.js';
 import { isOccurrenceKey, occurrenceClock } from '../calendar-events.js';
+import { instantKey } from '../imported-occurrence-key.js';
 import { outboundEvent, outboundRecurrenceRule } from '../outbound-dtstart.js';
 import { alignmentMoved, googleReading, sentSnapshot } from '../outbound-echo.js';
 import { rruleValue } from '../recurrence.js';
@@ -52,31 +52,47 @@ export function recurrenceRuleOf(item) {
   return item.recurrence.find((line) => /^RRULE[:;]/i.test(line)) || null;
 }
 
-/** Die EXDATE-Daten (YYYY-MM-DD) aus Googles `recurrence`-Liste. */
-export function exdatesOf(item) {
+/**
+ * Die EXDATE-Werte aus Googles `recurrence`-Liste in der Form, die
+ * `storeImportedExceptions` liest. `legacy` ist das reine Datum, das fuer eine
+ * Ausnahme stehen bleibt, die die Serie keinem Vorkommen zuordnen kann.
+ */
+export function exdateRawsOf(item) {
   if (!Array.isArray(item.recurrence)) return [];
-  const dates = [];
+  const raws = [];
   for (const line of item.recurrence) {
     if (!/^EXDATE[:;]/i.test(line)) continue;
-    const values = line.slice(line.indexOf(':') + 1).split(',');
-    for (const value of values) {
-      const digits = value.trim().replace(/[^0-9]/g, '');
-      if (digits.length >= 8) {
-        dates.push(`${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`);
-      }
+    const colon = line.indexOf(':');
+    const params = line.slice(0, colon);
+    const tzid = /;TZID=([^;]+)/i.exec(params)?.[1] ?? null;
+    const isDate = /;VALUE=DATE(?=;|$)/i.test(params);
+    for (const value of line.slice(colon + 1).split(',').map((/** @type {string} */ v) => v.trim())) {
+      const m = /^(\d{4})(\d{2})(\d{2})/.exec(value);
+      if (m) raws.push({ value, tzid, isDate, legacy: `${m[1]}-${m[2]}-${m[3]}` });
     }
   }
-  return dates;
+  return raws;
 }
 
 /**
- * Datum, an dem ein Ausnahme-Vorkommen ursprünglich lag - das ist der Slot, den
- * die Serienexpansion überspringen muss, nicht der (womöglich verschobene) neue
- * Termin.
+ * Wo ein Ausnahme-Vorkommen urspruenglich lag, in derselben Form - das ist der
+ * Slot, den die Serienexpansion ueberspringen muss, nicht der (womoeglich
+ * verschobene) neue Termin. Google nennt ihn als Zeitpunkt mit dem Versatz der
+ * Kalenderzone; der Tag im Text ist deshalb nicht der Tag der Serie.
  */
-export function originalStartDate(item) {
-  const raw = item.originalStartTime?.dateTime || item.originalStartTime?.date || null;
-  return raw ? String(raw).slice(0, 10) : null;
+export function originalStartRaw(item) {
+  const { dateTime, date, timeZone } = item.originalStartTime ?? {};
+  const raw = String(dateTime || date || '');
+  if (!raw) return null;
+  const legacy = raw.slice(0, 10);
+  if (!dateTime) return { value: legacy.replaceAll('-', ''), tzid: null, isDate: true, legacy };
+  const instant = hasExplicitZone(raw) ? instantKey(raw) : null;
+  return {
+    value: (instant ?? raw).replace(/\.\d+|[-:]/g, ''),
+    tzid: instant ? null : (timeZone ?? null),
+    isDate: false,
+    legacy,
+  };
 }
 
 /**
@@ -217,7 +233,6 @@ export function buildGoogleRequest(conn, rawEvent, colorMap = {}, timeZone = out
 
 const GOOGLE_OVERRIDE_SUFFIX_RE = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i;
 const EXACT_UTC_KEY_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-const FLOATING_KEY_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** @param {string} iso */
@@ -228,7 +243,7 @@ function compactUtcStamp(iso) {
 
 /**
  * Aktive Google-Einzelvorkommen (verschobene/bearbeitete Overrides) zu einer
- * Serie. Google-Inbound legt fuer diese dasselbe Datum in
+ * Serie. Google-Inbound legt fuer diese denselben Schluessel in
  * `calendar_event_exceptions` ab wie fuer abgesagte Vorkommen, damit die
  * lokale Expansion nicht doppelt rendert (`sync.js`). Ein EXDATE fuer ein
  * aktives Override wuerde es bei Google jedoch absagen.
@@ -245,14 +260,12 @@ function compactUtcStamp(iso) {
  * @param {Connection} conn
  * @param {any} rawEvent
  * @param {string} timeZone
- * @returns {{ days: Set<string>, dates: Set<string> }} `days` fuer Schluessel
- *   mit Uhrzeit, `dates` (dazu der UTC-Tag) fuer reine Datums-Schluessel
+ * @returns {Set<string>} Tage der Serie, an denen ein solches Vorkommen lag
  */
 function googleOverrideKeys(conn, rawEvent, timeZone) {
   const days = new Set();
-  const dates = new Set();
   if (rawEvent?.external_source !== 'google' || !rawEvent.external_calendar_id) {
-    return { days, dates };
+    return days;
   }
   const masterId = String(rawEvent.external_calendar_id);
   // Eine in Google geteilte Serie heisst `<basis>_R<stamp>`. Ihre Vorkommen
@@ -270,9 +283,7 @@ function googleOverrideKeys(conn, rawEvent, timeZone) {
       AND id <> ?
   `);
 
-  // Serienzone zuerst. `dates` nimmt auch den Tag der Kalenderzone: in ihr kann
-  // Google `originalStartTime` liefern, aus dem der Datums-Schluessel stammt.
-  const zones = [rawEvent.tzid, timeZone].filter((z) => isValidTimeZone(z));
+  const zone = [rawEvent.tzid, timeZone].find((z) => isValidTimeZone(z));
   for (const { prefix, from } of prefixes) {
     const rows = find.all(`${prefix.replace(/([%_\\])/g, '\\$1')}%`, Number(rawEvent.id));
     for (const row of rows) {
@@ -283,14 +294,13 @@ function googleOverrideKeys(conn, rawEvent, timeZone) {
       const [, y, mo, d, hh, mi, ss, z] = m;
       if (`${y}${mo}${d}` < from) continue;
       const rawDate = `${y}-${mo}-${d}`;
-      const walls = hh !== undefined && z
-        ? zones.map((zone) => utcToWall(`${rawDate}T${hh}:${mi}:${ss}Z`, zone)?.date ?? rawDate)
-        : [];
-      days.add(walls[0] ?? rawDate);
-      for (const date of [rawDate, ...walls]) dates.add(date);
+      const wall = hh !== undefined && z && zone
+        ? utcToWall(`${rawDate}T${hh}:${mi}:${ss}Z`, zone)
+        : null;
+      days.add(wall?.date ?? rawDate);
     }
   }
-  return { days, dates };
+  return days;
 }
 
 /**
@@ -336,88 +346,53 @@ function linkedOverrideMatch(conn, rawEvent, householdZone) {
 /**
  * @param {string} key
  * @param {(key: string) => boolean} isLinked
- * @param {{ days: Set<string>, dates: Set<string> }} googleOverrides
+ * @param {Set<string>} googleDays
  * @param {string|null} zone  Zone der Serie fuer Schluessel mit Zeitpunkt
  */
-function isOverriddenException(key, isLinked, googleOverrides, zone) {
+function isOverriddenException(key, isLinked, googleDays, zone) {
   if (isLinked(key)) return true;
-  if (EXACT_UTC_KEY_RE.test(key)) {
-    const day = (zone && utcToWall(key, zone)?.date) || key.slice(0, 10);
-    return googleOverrides.days.has(day);
-  }
-  if (FLOATING_KEY_RE.test(key)) return googleOverrides.days.has(key.slice(0, 10));
-  if (DATE_KEY_RE.test(key)) return googleOverrides.dates.has(key);
-  return false;
+  const day = EXACT_UTC_KEY_RE.test(key) && zone ? utcToWall(key, zone)?.date : null;
+  return googleDays.has(day ?? key.slice(0, 10));
 }
 
 /**
  * Formatiert einen gespeicherten Ausnahmen-Schluessel passend zu `gEvent.start`
  * (`VALUE=DATE`, `TZID=<zone>` oder UTC `Z`).
  *
+ * Ein reines Datum an einer getimten Serie geht nur an einer noch lokalen Serie
+ * hinaus: dort ist es das, was die Expansion darunter ausblendet. An einer
+ * Google-Serie kann es auch der Tag aus Googles Antwort sein, in deren Zone, und
+ * welches Vorkommen gemeint war, ist nicht mehr zu sehen. Ein falsches EXDATE
+ * sagt einen Termin ab, ein fehlendes nicht.
+ *
  * @param {string} key
- * @param {any} event          ausgerichtetes Event (`outboundEvent`)
  * @param {any} rawEvent       unveraenderte DB-Zeile
  * @param {boolean} allDay
  * @param {string|null} exdateZone  `anchorZone(timeZone)` (null bei UTC)
  * @param {string} householdZone
  * @returns {string|null}
  */
-function formatGoogleExdateValue(key, event, rawEvent, allDay, exdateZone, householdZone) {
+function formatGoogleExdateValue(key, rawEvent, allDay, exdateZone, householdZone) {
   if (!isOccurrenceKey(key)) return null;
-  if (allDay) return key.slice(0, 10).replace(/-/g, '');
+  if (allDay) return DATE_KEY_RE.test(key) ? key.replace(/-/g, '') : null;
 
-  if (EXACT_UTC_KEY_RE.test(key)) {
-    return exdateZone ? formatWall(key, exdateZone) : compactUtcStamp(key);
+  let exact = key;
+  if (DATE_KEY_RE.test(key)) {
+    if (rawEvent.external_source === 'google') return null;
+    const clock = occurrenceClock(rawEvent, householdZone);
+    const days = clock.dayCandidatesOfKey(key);
+    if (days.length !== 1) return null;
+    exact = clock.keyFor(days[0]);
+  } else if (!key.endsWith('Z') && (rawEvent.tzid || hasExplicitZone(rawEvent.start_datetime))) {
+    // Eine Wanduhr an einer Serie, die ihre Vorkommen als Zeitpunkt schluesselt,
+    // blendet hier nichts aus (sie stammt von vor dem Abruf, der die Zone gab).
+    return null;
   }
-  if (FLOATING_KEY_RE.test(key)) {
-    if (!exdateZone) return `${key.replace(/[-:]/g, '')}Z`;
-    return formatWall(localToUTCOccurrence(key, exdateZone), exdateZone);
+  if (EXACT_UTC_KEY_RE.test(exact)) {
+    return exdateZone ? formatWall(exact, exdateZone) : compactUtcStamp(exact);
   }
-
-  // Alte/importierte Datumsform YYYY-MM-DD an einer getimten Serie.
-  const targetZone = exdateZone ?? 'UTC';
-  const startRaw = String(event.start_datetime ?? '');
-  if (!hasExplicitZone(startRaw)) {
-    const rawStart = String(rawEvent.start_datetime ?? '');
-    if (rawEvent.tzid && isValidTimeZone(rawEvent.tzid)
-        && storedDayDiffersFromSeriesDay(rawStart, rawEvent.tzid, householdZone)) {
-      const startIso = storedToInstantIso(rawStart, householdZone);
-      const wall = startIso ? utcToWall(startIso, targetZone) : null;
-      if (wall) {
-        const instant = resolveUtcDayInstant(key, wall.time, targetZone);
-        return exdateZone ? formatWall(instant, exdateZone) : compactUtcStamp(instant);
-      }
-    }
-    const timeMatch = /T(\d{2}:\d{2}(?::\d{2})?)/.exec(startRaw);
-    const time = timeMatch
-      ? (timeMatch[1].length === 5 ? `${timeMatch[1]}:00` : timeMatch[1])
-      : '00:00:00';
-    if (!exdateZone) return `${key.replace(/-/g, '')}T${time.replace(/:/g, '')}Z`;
-    return formatWall(localToUTCOccurrence(`${key}T${time}`, exdateZone), exdateZone);
-  }
-
-  const wall = utcToWall(startRaw, targetZone);
-  if (!wall) return null;
-  const instant = wall.date === startRaw.slice(0, 10)
-    ? localToUTCOccurrence(`${key}T${wall.time}`, targetZone)
-    : resolveUtcDayInstant(key, wall.time, targetZone);
-  return exdateZone ? formatWall(instant, exdateZone) : compactUtcStamp(instant);
-}
-
-/**
- * Findet zu einem UTC-Tages-Schluessel `YYYY-MM-DD` das Vorkommen mit derselben
- * Wanduhr in `targetZone` (wie `exceptionSlotProp` in `ics-export.js`, nur mit
- * `localToUTCOccurrence` statt `localToUTC`).
- * @param {string} dateKey
- * @param {string} wallTime
- * @param {string} targetZone
- */
-function resolveUtcDayInstant(dateKey, wallTime, targetZone) {
-  for (const offset of [0, -1, 1]) {
-    const candidate = localToUTCOccurrence(`${shiftDateKey(dateKey, offset)}T${wallTime}`, targetZone);
-    if (candidate.slice(0, 10) === dateKey) return candidate;
-  }
-  return localToUTCOccurrence(`${dateKey}T${wallTime}`, targetZone);
+  if (!exdateZone) return `${exact.replace(/[-:]/g, '')}Z`;
+  return formatWall(localToUTCOccurrence(exact, exdateZone), exdateZone);
 }
 
 /**
@@ -425,14 +400,13 @@ function resolveUtcDayInstant(dateKey, wallTime, targetZone) {
  * `recurrence`-Liste - oder null, wenn keine wirksamen Loeschungen vorliegen.
  *
  * @param {Connection} conn
- * @param {any} event
  * @param {any} rawEvent
  * @param {boolean} allDay
  * @param {string} timeZone
  * @param {string} householdZone
  * @returns {string|null}
  */
-function buildGoogleExdateLine(conn, event, rawEvent, allDay, timeZone, householdZone) {
+function buildGoogleExdateLine(conn, rawEvent, allDay, timeZone, householdZone) {
   const id = Number(rawEvent?.id);
   if (!Number.isInteger(id) || id < 1) return null;
   const exRows = conn.prepare(
@@ -448,7 +422,7 @@ function buildGoogleExdateLine(conn, event, rawEvent, allDay, timeZone, househol
   for (const row of exRows) {
     const key = String(row.exception_date ?? '');
     if (isOverriddenException(key, isLinked, googleOverrides, seriesZone)) continue;
-    const formatted = formatGoogleExdateValue(key, event, rawEvent, allDay, exdateZone, householdZone);
+    const formatted = formatGoogleExdateValue(key, rawEvent, allDay, exdateZone, householdZone);
     if (formatted) values.add(formatted);
   }
   if (values.size === 0) return null;
@@ -535,7 +509,7 @@ function googleBody(conn, rawEvent, colorMap, timeZone) {
   if (event.recurrence_rule) {
     const rule = outboundRecurrenceRule(event);
     const recurrence = [`RRULE:${normalizeRecurrenceUntil(rruleValue(rule), allDay, timeZone, event.tzid)}`];
-    const exdateLine = buildGoogleExdateLine(conn, event, rawEvent, allDay, timeZone, householdZone);
+    const exdateLine = buildGoogleExdateLine(conn, rawEvent, allDay, timeZone, householdZone);
     if (exdateLine) recurrence.push(exdateLine);
     gEvent.recurrence = recurrence;
   }
