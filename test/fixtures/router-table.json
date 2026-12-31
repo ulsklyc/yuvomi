@@ -200,6 +200,7 @@
  "GET /api/v1/meals [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/meals [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/meals/apply-plan [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/meals/import-plan [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/meals/:id [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/meals/:id [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/meals/:id/ingredients [validateRequestMiddleware, <anonymous>]",

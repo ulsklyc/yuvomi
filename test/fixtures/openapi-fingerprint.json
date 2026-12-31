@@ -168,6 +168,7 @@
 ["paths /api/v1/meals/{id}/to-shopping-list","ed8b743898c195cbe5ef0f77d1155c25448429b807dcb6fda424cb11f3a62707"],
 ["paths /api/v1/meals/week-to-shopping-list","6918347098f1bd0b94a3097cc05f2fbfa84a87894b94b31865cbd0e26412c3d5"],
 ["paths /api/v1/meals/apply-plan","965dcafc403821b5cfeb4fd32b12a40c8d628a64fa60bba84ed9fe5971c6b844"],
+["paths /api/v1/meals/import-plan","2040954b431f9c38c62b4c104f205a8ccfc61cb909f9644e7724ecfe66dd9f8e"],
 ["paths /api/v1/recipes","dd1a44312bd5a87dd654eb55691581640f24c98752b31446bf0214f080fa788d"],
 ["paths /api/v1/recipes/from-url","e7f2fa2ae9e3a75a2b3578bc481fcd4466e3f42e1e169ec2a83409e7fbfe10ad"],
 ["paths /api/v1/recipes/{id}","c8e6e4be40a320b16c1b46d3dfc48c6d272fd969fd3e26d684ba4b1b675176b7"],

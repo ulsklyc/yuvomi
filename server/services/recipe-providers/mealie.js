@@ -260,6 +260,41 @@ export class MealieAdapter {
     };
   }
 
+  /**
+   * The household's meal plan of a date range, both ends included (#1411). An
+   * entry has a recipe, or a title and text of its own; `entryType` stays
+   * Mealie's word (breakfast, lunch, dinner, side, snack, drink, dessert).
+   * `wholeWeek`: planned for a week without a day (`endDate`, newer Mealie
+   * versions). Mealie hands these over only on request; an older one ignores
+   * the parameter and has none.
+   * @param {string} from
+   * @param {string} to
+   */
+  async listMealPlan(from, to) {
+    const entries = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const query = new URLSearchParams({ start_date: from, end_date: to, page: String(page), perPage: String(PAGE_SIZE), include_week_entries: 'true' });
+      const res = await this.#request(`/api/households/mealplans?${query}`);
+      const body = await readJson(res);
+      for (const item of body.items || []) {
+        entries.push({
+          date: item.date,
+          entryType: item.entryType,
+          title: item.title || '',
+          text: item.text || '',
+          recipeId: item.recipeId || null,
+          recipeName: item.recipe?.name || '',
+          wholeWeek: Boolean(item.endDate),
+        });
+      }
+      totalPages = body.total_pages || 1;
+      page += 1;
+    } while (page <= totalPages);
+    return entries;
+  }
+
   recipeUrl(linkContext, { slug }) {
     if (!linkContext?.groupSlug) return null;
     return `${this.linkBase}/g/${encodeURIComponent(linkContext.groupSlug)}/r/${encodeURIComponent(slug)}`;

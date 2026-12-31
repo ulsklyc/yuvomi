@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A week can be imported from Mealie into the meal plan** (#1411). With an active Mealie connection,
+  the menu of the meal plan offers "Import from Mealie" for the week on screen. It refreshes the
+  recipes first and fills only slots that are empty, so it can be repeated; meals whose recipe is
+  mirrored are linked and bring their ingredients. Side dishes, desserts, drinks, meal types the
+  household does not show and entries planned for a whole week are left out and counted. Nothing is
+  written to Mealie. The API has it as `POST /api/v1/meals/import-plan` (`from`, `to`, at most 31 days).
+
 ## [2.104.0] - 2026-12-29
 
 ### Added
