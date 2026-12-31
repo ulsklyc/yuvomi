@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Kiểm tra ngay",
         "sourceUnchangedToast": "Không có thay đổi kể từ lần kiểm tra trước.",
         "sourceNeedsMappingToast": "Đã tìm thấy nội dung mới; hãy xem lại ánh xạ để áp dụng.",
+        "sourceNeedsMappingPushTitle": "Nguồn rác cần ánh xạ",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" đã tìm thấy một nhãn chưa biết cách phân loại, vì vậy đã tạm dừng. Hãy xem lại tại {{path}}.",
         "reminderSettingsAction": "Nhắc nhở",
         "reminderSettingsModalTitle": "Nhắc nhở thu gom",
         "reminderOffsetDaysLabel": "Nhắc (số ngày trước)",

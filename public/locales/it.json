@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Controlla ora",
         "sourceUnchangedToast": "Nessuna modifica dall'ultimo controllo.",
         "sourceNeedsMappingToast": "Trovato nuovo contenuto; rivedi la mappatura per applicarlo.",
+        "sourceNeedsMappingPushTitle": "La fonte dei rifiuti richiede una mappatura",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" ha trovato un'etichetta che non sa ancora come classificare, quindi è in pausa. Verificalo in {{path}}.",
         "reminderSettingsAction": "Promemoria",
         "reminderSettingsModalTitle": "Promemoria di ritiro",
         "reminderOffsetDaysLabel": "Ricorda (giorni prima)",

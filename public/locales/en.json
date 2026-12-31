@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Check now",
         "sourceUnchangedToast": "No changes since the last check.",
         "sourceNeedsMappingToast": "New content was found; review the mapping to apply it.",
+        "sourceNeedsMappingPushTitle": "Waste source needs mapping",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" found a label it does not know how to sort yet, so it is paused. Review it under {{path}}.",
         "reminderSettingsAction": "Reminders",
         "reminderSettingsModalTitle": "Pickup reminders",
         "reminderOffsetDaysLabel": "Remind (days before)",

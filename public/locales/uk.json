@@ -7172,6 +7172,8 @@
         "refreshNowAction": "Перевірити зараз",
         "sourceUnchangedToast": "Змін із моменту останньої перевірки немає.",
         "sourceNeedsMappingToast": "Знайдено новий вміст; перевірте зіставлення, щоб застосувати його.",
+        "sourceNeedsMappingPushTitle": "Джерелу відходів потрібне зіставлення",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" знайшло мітку, яку ще не вміє сортувати, тому призупинено. Перевірте це в {{path}}.",
         "reminderSettingsAction": "Нагадування",
         "reminderSettingsModalTitle": "Нагадування про вивіз",
         "reminderOffsetDaysLabel": "Нагадати (днів до)",

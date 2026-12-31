@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Kontrollera nu",
         "sourceUnchangedToast": "Inga ändringar sedan senaste kontrollen.",
         "sourceNeedsMappingToast": "Nytt innehåll hittades; granska mappningen för att tillämpa det.",
+        "sourceNeedsMappingPushTitle": "Avfallskällan behöver mappning",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" hittade en etikett den ännu inte vet hur den ska sortera, så den är pausad. Granska den under {{path}}.",
         "reminderSettingsAction": "Påminnelser",
         "reminderSettingsModalTitle": "Hämtningspåminnelser",
         "reminderOffsetDaysLabel": "Påminn (dagar innan)",

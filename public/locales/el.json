@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Έλεγχος τώρα",
         "sourceUnchangedToast": "Καμία αλλαγή από τον τελευταίο έλεγχο.",
         "sourceNeedsMappingToast": "Βρέθηκε νέο περιεχόμενο· ελέγξτε την αντιστοίχιση για να το εφαρμόσετε.",
+        "sourceNeedsMappingPushTitle": "Η πηγή αποβλήτων χρειάζεται αντιστοίχιση",
+        "sourceNeedsMappingPushBody": "Το \"{{name}}\" βρήκε μια ετικέτα που δεν ξέρει ακόμα πώς να ταξινομήσει, γι' αυτό έχει παύσει. Ελέγξτε το στο {{path}}.",
         "reminderSettingsAction": "Υπενθυμίσεις",
         "reminderSettingsModalTitle": "Υπενθυμίσεις παραλαβής",
         "reminderOffsetDaysLabel": "Υπενθύμιση (ημέρες πριν)",

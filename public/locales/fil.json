@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Suriin ngayon",
         "sourceUnchangedToast": "Walang pagbabago mula noong huling pagsusuri.",
         "sourceNeedsMappingToast": "May nakitang bagong nilalaman; suriin ang mapping para ilapat ito.",
+        "sourceNeedsMappingPushTitle": "Kailangan ng mapping ang waste source",
+        "sourceNeedsMappingPushBody": "Nakahanap ang \"{{name}}\" ng label na hindi pa nito alam kung paano iuuri, kaya naka-pause ito. Suriin ito sa {{path}}.",
         "reminderSettingsAction": "Mga paalala",
         "reminderSettingsModalTitle": "Mga paalala sa kolekta",
         "reminderOffsetDaysLabel": "Paalalahanan (araw bago)",

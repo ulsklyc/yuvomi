@@ -7334,6 +7334,8 @@
         "refreshNowAction": "تحقق الآن",
         "sourceUnchangedToast": "لا توجد تغييرات منذ آخر تحقق.",
         "sourceNeedsMappingToast": "تم العثور على محتوى جديد؛ راجع التعيين لتطبيقه.",
+        "sourceNeedsMappingPushTitle": "مصدر النفايات يحتاج إلى تعيين",
+        "sourceNeedsMappingPushBody": "عثر \"{{name}}\" على تسمية لا يعرف كيفية تصنيفها بعد، لذا تم إيقافه مؤقتًا. راجعه ضمن {{path}}.",
         "reminderSettingsAction": "التذكيرات",
         "reminderSettingsModalTitle": "تذكيرات جمع النفايات",
         "reminderOffsetDaysLabel": "التذكير (أيام قبل)",

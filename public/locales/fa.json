@@ -6850,6 +6850,8 @@
         "refreshNowAction": "اکنون بررسی کن",
         "sourceUnchangedToast": "از آخرین بررسی تغییری وجود ندارد.",
         "sourceNeedsMappingToast": "محتوای جدیدی یافت شد؛ برای اعمال آن نگاشت را بررسی کنید.",
+        "sourceNeedsMappingPushTitle": "منبع زباله به نگاشت نیاز دارد",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" برچسبی پیدا کرده که هنوز نمی‌داند چگونه دسته‌بندی کند، بنابراین متوقف شده است. آن را در {{path}} بررسی کنید.",
         "reminderSettingsAction": "یادآوری‌ها",
         "reminderSettingsModalTitle": "یادآوری‌های جمع‌آوری",
         "reminderOffsetDaysLabel": "یادآوری (روز قبل)",

@@ -6850,6 +6850,8 @@
         "refreshNowAction": "立即檢查",
         "sourceUnchangedToast": "自上次檢查以來沒有變化。",
         "sourceNeedsMappingToast": "發現新內容；請檢視對映以應用它。",
+        "sourceNeedsMappingPushTitle": "廢棄物來源需要對映",
+        "sourceNeedsMappingPushBody": "「{{name}}」找到一個尚不知道如何分類的標籤，因此已暫停。請在 {{path}} 中查看。",
         "reminderSettingsAction": "提醒",
         "reminderSettingsModalTitle": "收集提醒",
         "reminderOffsetDaysLabel": "提前提醒（天）",

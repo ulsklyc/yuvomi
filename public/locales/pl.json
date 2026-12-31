@@ -7172,6 +7172,8 @@
         "refreshNowAction": "Sprawdź teraz",
         "sourceUnchangedToast": "Brak zmian od ostatniego sprawdzenia.",
         "sourceNeedsMappingToast": "Znaleziono nową zawartość; sprawdź mapowanie, aby ją zastosować.",
+        "sourceNeedsMappingPushTitle": "Źródło odpadów wymaga mapowania",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" znalazło etykietę, której jeszcze nie potrafi posortować, więc zostało wstrzymane. Sprawdź to w {{path}}.",
         "reminderSettingsAction": "Przypomnienia",
         "reminderSettingsModalTitle": "Przypomnienia o odbiorze",
         "reminderOffsetDaysLabel": "Przypomnij (dni wcześniej)",

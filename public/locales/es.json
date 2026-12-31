@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Comprobar ahora",
         "sourceUnchangedToast": "Sin cambios desde la última comprobación.",
         "sourceNeedsMappingToast": "Se encontró contenido nuevo; revise la asignación para aplicarlo.",
+        "sourceNeedsMappingPushTitle": "La fuente de residuos necesita una asignación",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" encontró una etiqueta que aún no sabe cómo clasificar, por lo que está pausada. Revísela en {{path}}.",
         "reminderSettingsAction": "Recordatorios",
         "reminderSettingsModalTitle": "Recordatorios de recogida",
         "reminderOffsetDaysLabel": "Recordar (días antes)",

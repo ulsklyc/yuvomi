@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Verificar agora",
         "sourceUnchangedToast": "Sem alterações desde a última verificação.",
         "sourceNeedsMappingToast": "Foi encontrado novo conteúdo; reveja o mapeamento para o aplicar.",
+        "sourceNeedsMappingPushTitle": "A fonte de resíduos precisa de mapeamento",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" encontrou uma etiqueta que ainda não sabe como classificar, por isso está em pausa. Reveja em {{path}}.",
         "reminderSettingsAction": "Lembretes",
         "reminderSettingsModalTitle": "Lembretes de recolha",
         "reminderOffsetDaysLabel": "Lembrar (dias antes)",

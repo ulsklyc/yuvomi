@@ -7020,6 +7020,8 @@
         "refreshNowAction": "Zkontrolovat nyní",
         "sourceUnchangedToast": "Od poslední kontroly beze změny.",
         "sourceNeedsMappingToast": "Nalezen nový obsah; zkontrolujte mapování a použijte jej.",
+        "sourceNeedsMappingPushTitle": "Zdroj odpadu potřebuje mapování",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" našel štítek, který zatím neumí zařadit, a proto je pozastaven. Zkontrolujte to v {{path}}.",
         "reminderSettingsAction": "Připomenutí",
         "reminderSettingsModalTitle": "Připomenutí svozu",
         "reminderOffsetDaysLabel": "Připomenout (dní předem)",

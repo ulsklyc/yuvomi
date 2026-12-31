@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Comprova-ho ara",
         "sourceUnchangedToast": "Cap canvi des de l'última comprovació.",
         "sourceNeedsMappingToast": "S'ha trobat contingut nou; revisa l'assignació per aplicar-lo.",
+        "sourceNeedsMappingPushTitle": "La font de residus necessita una assignació",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" ha trobat una etiqueta que encara no sap com classificar, per això està en pausa. Revisa-ho a {{path}}.",
         "reminderSettingsAction": "Recordatoris",
         "reminderSettingsModalTitle": "Recordatoris de recollida",
         "reminderOffsetDaysLabel": "Recorda-m'ho (dies abans)",

@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Vérifier maintenant",
         "sourceUnchangedToast": "Aucun changement depuis la dernière vérification.",
         "sourceNeedsMappingToast": "Nouveau contenu trouvé ; vérifiez l'association pour l'appliquer.",
+        "sourceNeedsMappingPushTitle": "La source de déchets nécessite une association",
+        "sourceNeedsMappingPushBody": "« {{name}} » a trouvé une étiquette qu'elle ne sait pas encore classer, elle est donc en pause. Vérifiez-la dans {{path}}.",
         "reminderSettingsAction": "Rappels",
         "reminderSettingsModalTitle": "Rappels de collecte",
         "reminderOffsetDaysLabel": "Rappeler (jours avant)",

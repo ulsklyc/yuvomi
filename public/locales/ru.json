@@ -7172,6 +7172,8 @@
         "refreshNowAction": "Проверить сейчас",
         "sourceUnchangedToast": "Изменений с последней проверки нет.",
         "sourceNeedsMappingToast": "Обнаружено новое содержимое; проверьте сопоставление, чтобы применить его.",
+        "sourceNeedsMappingPushTitle": "Источнику отходов нужна привязка",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" обнаружил метку, которую пока не умеет сортировать, поэтому приостановлен. Проверьте это в {{path}}.",
         "reminderSettingsAction": "Напоминания",
         "reminderSettingsModalTitle": "Напоминания о вывозе",
         "reminderOffsetDaysLabel": "Напомнить (дней до)",
