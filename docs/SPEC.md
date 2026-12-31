@@ -4300,7 +4300,7 @@ budget months without a due day, in calendar months with one, #2063) but does no
 since a payment-free start or a deferral makes the computed number wrong.
 
 ### Housekeeping Workers
-Staff profiles for the Housekeeping module (migrations v34, v48, v307).
+Staff profiles for the Housekeeping module (migrations v34, v48, v336).
 
 | Column | Type | Constraint |
 |--------|------|-----------|

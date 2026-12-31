@@ -5060,6 +5060,7 @@
         "rateType": "Tipus de facturació",
         "rateDaily": "Tarifa diària",
         "rateHourly": "Tarifa per hora",
+        "rateNone": "Sense registre",
         "hourlyRate": "Tarifa per hora",
         "minutesWorked": "Minuts treballats",
         "hoursWorked": "Hores treballades",
