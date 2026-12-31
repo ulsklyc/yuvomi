@@ -39,6 +39,9 @@
  *                 noch visibility) - das Modulrecht ist dort die ganze Regel,
  *                 gefragt wird nur, ob es die Zeile gibt
  *
+ * One derived origin has a read filter nonetheless: the prevention reminder a
+ * caregiver inherited ends with the care grant (#1762).
+ *
  * WAS HIER NICHT STEHT, IST ABGELEITET. Die uebrigen Herkuenfte (Vorrat,
  * Zyklus, Schichtplan, Muell, Dokumentablauf, Vorsorge, Fasten) nimmt kein
  * Schreibweg von Hand an; ihre Zeilen stellt der jeweilige Sync je Empfaenger
@@ -52,6 +55,7 @@ import { icsSubscriptionVisibleWhere } from './ics-subscriptions.ts';
 import { budgetVisibilityWhere, resolveBudgetMode } from './budget.ts';
 import { documentVisibleSql } from './documents.ts';
 import { taskRowsVisibleWhere } from './tasks.ts';
+import { activeCareGrantSql } from '../care.ts';
 
 /** One origin a person can set: its table and the clause under which a viewer sees its row `x`. */
 type ReminderTarget = {
@@ -170,6 +174,11 @@ export function reminderTargetVisibleSql(database: Database, alias: string = 'r'
       WHERE x.id = ${alias}.entity_id
         AND COALESCE(${documentVisibleFor(viewer)}, 0) = 0
     ))`);
+  // The row a caregiver got for someone else's prevention date (assigned_from)
+  // shows only while the grant is active (#1762): the sync removes it on its next
+  // run, and until then no read and no delivery may name it.
+  hidden.push(`(${alias}.entity_type = 'health_prevention_due' AND ${alias}.assigned_from IS NOT NULL
+      AND NOT ${activeCareGrantSql(`${alias}.assigned_from`, viewer)})`);
   return `NOT (
     ${hidden.join('\n    OR ')}
   )`;

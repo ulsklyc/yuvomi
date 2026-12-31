@@ -157,6 +157,10 @@ function makeDb() {
   db.exec(MIGRATIONS.find((m) => m.version === 60).up);
   // Die Wand-Pause (#1904) kommt aus der echten Migration, nicht von Hand.
   MIGRATIONS.find((m) => m.version === 256).up(db);
+  // Delivery asks whether a care grant is still active (#1762): the real table.
+  for (const version of [130, 336]) {
+    db.exec(/** @type {string} */ (MIGRATIONS.find((m) => m.version === version)?.up));
+  }
   db.prepare("INSERT INTO users (id, username) VALUES (1,'alice'),(2,'bob')").run();
   return db;
 }

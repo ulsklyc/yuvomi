@@ -12,6 +12,8 @@ import { tempDir } from './tmp-dir.js';
 process.env.DB_PATH = ':memory:';
 const { MIGRATIONS } = await import('../server/db.js');
 const REMINDER_MIGRATION_VERSION = 220;
+// The care rule reads `ends_at` (#1762).
+const CARE_END_MIGRATION_VERSION = 336;
 
 function setup(path = join(tempDir('yuvomi-fasting-service-'), 'db.sqlite')) {
   const database = buildMigratedDatabase(
@@ -20,6 +22,7 @@ function setup(path = join(tempDir('yuvomi-fasting-service-'), 'db.sqlite')) {
     path,
   );
   applyMigration(database, MIGRATIONS.find((migration) => migration.version === REMINDER_MIGRATION_VERSION));
+  applyMigration(database, MIGRATIONS.find((migration) => migration.version === CARE_END_MIGRATION_VERSION));
   const insertUser = database.prepare(`INSERT INTO users
     (id, username, display_name, password_hash, role, family_role)
     VALUES (?, ?, ?, 'hash', ?, ?)`);

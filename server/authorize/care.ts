@@ -10,6 +10,11 @@
  *          The viewer stays a value bound positionally, as before; the functions
  *          that read the grant table take the connection as their first parameter.
  *
+ *          A grant can carry an end (#1762, `ends_at`). Every read of the table that
+ *          answers "who may" stands here and under ACTIVE_GRANT, so an ended
+ *          grant opens nothing from that moment on, without a job having to run.
+ *          test/test-care-grant-end.js fails on a query that leaves the rule out.
+ *
  * Dependencies: catalog.ts for the Database type only; never server/db.js. Erasable
  * TS syntax only (runs through type stripping, no build).
  */
@@ -44,10 +49,18 @@ export const OPEN_FAMILY = 'family';
 /** The open value of the canonical set (nutrition, #1326). */
 export const OPEN_ALL = 'all';
 
+/**
+ * The one rule for "this grant is active" (#1762): no end, or the end lies ahead.
+ * At the end moment itself it is over. `ends_at` is a UTC instant compared as text
+ * with SQLite's clock in the same form, so the rule takes no bind and holds at the
+ * moment a statement runs.
+ */
+const ACTIVE_GRANT = "(ends_at IS NULL OR ends_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))";
+
 // Betreute Personen als Subquery statt als aufgelöste ID-Liste: die Zahl der
 // Platzhalter bliebe sonst von den Daten abhängig, und jede aufrufende Route
 // müsste die Liste selbst beschaffen.
-const CARED_FOR_SUBQUERY = 'SELECT subject_id FROM health_care_grants WHERE caregiver_id = ?';
+const CARED_FOR_SUBQUERY = `SELECT subject_id FROM health_care_grants WHERE caregiver_id = ? AND ${ACTIVE_GRANT}`;
 
 // --------------------------------------------------------
 // The single questions on health_care_grants
@@ -59,7 +72,7 @@ const CARED_FOR_SUBQUERY = 'SELECT subject_id FROM health_care_grants WHERE care
  */
 export function hasCareGrant(database: Database, caregiverId: unknown, subjectId: unknown): boolean {
   return !!database.prepare(
-    'SELECT 1 FROM health_care_grants WHERE subject_id = ? AND caregiver_id = ?'
+    `SELECT 1 FROM health_care_grants WHERE subject_id = ? AND caregiver_id = ? AND ${ACTIVE_GRANT}`
   ).get(subjectId, caregiverId);
 }
 
@@ -78,15 +91,43 @@ export function caredForIds(database: Database, viewer: unknown): unknown[] {
  */
 export function caregiversOf(database: Database, subjectId: unknown): unknown[] {
   return database.prepare(
-    'SELECT caregiver_id FROM health_care_grants WHERE subject_id = ? ORDER BY caregiver_id'
+    `SELECT caregiver_id FROM health_care_grants WHERE subject_id = ? AND ${ACTIVE_GRANT} ORDER BY caregiver_id`
   ).all(subjectId).map((r) => (r as { caregiver_id: unknown }).caregiver_id);
 }
 
-/** Every care grant as `{ subject_id, caregiver_id }`, by subject, then caregiver. */
-export function allCareGrants(database: Database): { subject_id: number; caregiver_id: number }[] {
+/** A stored grant as the admin list shows it; `ended` is 1 once it opens nothing. */
+export type CareGrant = { subject_id: number; caregiver_id: number; ends_at: string | null; ended: 0 | 1 };
+
+/** Every stored care grant, ended ones too, by subject, then caregiver. */
+export function allCareGrants(database: Database): CareGrant[] {
   return database.prepare(
-    'SELECT subject_id, caregiver_id FROM health_care_grants ORDER BY subject_id, caregiver_id'
-  ).all() as { subject_id: number; caregiver_id: number }[];
+    `SELECT subject_id, caregiver_id, ends_at, CASE WHEN ${ACTIVE_GRANT} THEN 0 ELSE 1 END AS ended
+     FROM health_care_grants ORDER BY subject_id, caregiver_id`
+  ).all() as CareGrant[];
+}
+
+/**
+ * The stored grants of `subjectId`, ended ones too: caregiver id to end. For
+ * writing the list only - it says nothing about who may.
+ */
+export function storedCareEnds(database: Database, subjectId: unknown): Map<unknown, string | null> {
+  const rows = database.prepare(
+    'SELECT caregiver_id, ends_at FROM health_care_grants WHERE subject_id = ?'
+  ).all(subjectId) as { caregiver_id: unknown; ends_at: string | null }[];
+  return new Map(rows.map((r) => [r.caregiver_id, r.ends_at]));
+}
+
+/** Would a grant with this end open something now? */
+export function careEndAhead(endsAt: string | null): boolean {
+  return endsAt === null || endsAt > `${new Date().toISOString().slice(0, 19)}Z`;
+}
+
+/**
+ * EXISTS fragment for a query over another table: an active grant of
+ * `caregiver` for `subject` (SQL expressions, not values).
+ */
+export function activeCareGrantSql(subject: string, caregiver: string): string {
+  return `EXISTS (SELECT 1 FROM health_care_grants WHERE subject_id = ${subject} AND caregiver_id = ${caregiver} AND ${ACTIVE_GRANT})`;
 }
 
 /** A connection that reports its transaction state (server/db/tx.ts). */
@@ -94,16 +135,24 @@ type TransactionalDatabase = Database & TxDatabase;
 
 /**
  * Sets the caregivers of `subjectId` to exactly `caregiverIds`, in one transaction:
- * the stored grants go, one row per id is written in the given order. The caller
- * checks the ids (known, active, not the subject herself); this only writes.
+ * the stored grants go, one row per id is written in the given order. An id named
+ * in `ends` gets that end (null: none); any other keeps the end it had, so a list
+ * sent without ends never turns a limited or ended grant into a lasting one. The
+ * caller checks the ids (known, active, not the subject herself); this only writes.
  * The transaction is withTx() (server/db/tx.ts), as in the route before B9
  * (nested in an open transaction it becomes a savepoint).
  */
-export function replaceCaregivers(database: TransactionalDatabase, subjectId: unknown, caregiverIds: readonly unknown[]): void {
-  const insert = database.prepare('INSERT INTO health_care_grants (subject_id, caregiver_id) VALUES (?, ?)');
+export function replaceCaregivers(
+  database: TransactionalDatabase,
+  subjectId: unknown,
+  caregiverIds: readonly unknown[],
+  ends: ReadonlyMap<unknown, string | null> = new Map(),
+): void {
+  const insert = database.prepare('INSERT INTO health_care_grants (subject_id, caregiver_id, ends_at) VALUES (?, ?, ?)');
   withTx(database, () => {
+    const stored = storedCareEnds(database, subjectId);
     database.prepare('DELETE FROM health_care_grants WHERE subject_id = ?').run(subjectId);
-    for (const id of caregiverIds) insert.run(subjectId, id);
+    for (const id of caregiverIds) insert.run(subjectId, id, (ends.has(id) ? ends.get(id) : stored.get(id)) ?? null);
   });
 }
 

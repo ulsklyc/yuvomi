@@ -214,6 +214,10 @@ function makeDb({ withNotificationTables = true } = {}) {
       last_used_at TEXT
     );
   `);
+  // Delivery asks whether a care grant is still active (#1762): the real table.
+  for (const version of [130, 336]) {
+    db.exec(/** @type {string} */ (MIGRATIONS.find((m) => m.version === version)?.up));
+  }
   if (withNotificationTables) {
     db.exec(notificationMigration().up);
   }

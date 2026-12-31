@@ -12,7 +12,9 @@ import express from 'express';
 import * as db from '../../db.js';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { log, viewerId, pathId } from './helpers.js';
-import { allCareGrants, caredForIds, caregiversOf, replaceCaregivers } from '../../authorize/index.ts';
+import { allCareGrants, caredForIds, careEndAhead, replaceCaregivers, storedCareEnds } from '../../authorize/index.ts';
+import { datetime } from '../../api/formats.ts';
+import { hasExplicitZone } from '../../utils/timezone.js';
 import { syncPreventionRemindersForSubject } from '../../services/prevention-reminders.js';
 import { isActiveAccount } from '../../services/household-members.js';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -32,14 +34,18 @@ router.get('/caregivers/me', validateRequest(), (req, res) => {
 /**
  * GET /caregivers
  * Alle Beziehungen als { subject_id: [caregiver_id, ...] } für die Admin-UI.
+ * `ends` names the grants that carry an end, ended ones included (#1762).
  */
 router.get('/caregivers', requireAdmin, validateRequest(), (req, res) => {
   /** @type {Record<number, number[]>} */
   const bySubject = {};
-  for (const row of allCareGrants(db.get())) {
-    (bySubject[row.subject_id] ||= []).push(row.caregiver_id);
+  const ends = [];
+  for (const { subject_id, caregiver_id, ends_at, ended } of allCareGrants(db.get())) {
+    (bySubject[subject_id] ||= []).push(caregiver_id);
+    if (ends_at !== null) ends.push({ subject_id, caregiver_id, ends_at, ended: ended === 1 });
   }
-  res.json({ data: bySubject });
+  // `ends` appears only when some grant carries one.
+  res.json(ends.length ? { data: bySubject, ends } : { data: bySubject });
 });
 
 /**
@@ -47,6 +53,9 @@ router.get('/caregivers', requireAdmin, validateRequest(), (req, res) => {
  * Setzt die Betreuenden einer Person auf genau die übergebene Liste. Ein leeres
  * Array entzieht die Betreuung - Löschen ist damit derselbe Weg wie Ändern und
  * braucht keine eigene Route.
+ *
+ * `ends_at` (#1762) maps a caregiver id to the instant the grant ends, or null to
+ * take the end away. A caregiver it does not name keeps the stored end.
  */
 router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res) => {
   const subjectId = pathId(req, 'subjectId');
@@ -68,6 +77,19 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
   const ids = [...new Set(raw.map((x) => Number(x)).filter(Boolean))]
     .filter((id) => id !== subjectId);
 
+  // Stored as a UTC instant to the second. A time without a zone would leave open
+  // whose clock it is, so it is refused; an end in the past is an ended grant.
+  /** @type {Map<number, string | null>} */
+  const ends = new Map();
+  for (const [key, value] of Object.entries(req.body?.ends_at ?? {})) {
+    const instant = value !== null && typeof value === 'string' && hasExplicitZone(value)
+      ? datetime(value, 'ends_at', true, { to: 'instant' }).value : null;
+    if (value !== null && !instant) {
+      return res.status(400).json({ error: 'ends_at must be a date and time with Z or an offset, or null.', code: 400 });
+    }
+    ends.set(Number(key), instant && `${instant.slice(0, 19)}Z`);
+  }
+
   if (ids.length) {
     const idList = sqlInList(ids);
     const found = db.get().prepare(
@@ -79,7 +101,7 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
     // Ein ehemaliges Konto betreut niemanden NEU (#1381). Das Deaktivieren
     // nimmt ihm seine Betreuungen; ohne diese Zeile liesse sich die naechste
     // gleich wieder eintragen, fuer ein Konto, das nie mehr hereinkommt.
-    const stored = new Set(caregiversOf(db.get(), subjectId));
+    const stored = storedCareEnds(db.get(), subjectId);
     const former = ids.filter((id) => !stored.has(id) && !isActiveAccount(db.get(), id));
     if (former.length) {
       return res.status(400).json({
@@ -94,8 +116,14 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
     // Liste laesst sich auch kuerzen und leeren); eine NEUE Betreuung waere
     // ein neuer Leser fuer Daten, deren Eigentuemer nicht mehr widersprechen
     // kann. Was mit diesen Daten geschieht, ist offen (#1381).
-    const added = ids.filter((id) => !stored.has(id));
-    if (added.length && !isActiveAccount(db.get(), subjectId)) {
+    // The same holds for an end taken away or moved later (#1762).
+    const widened = ids.filter((id) => {
+      if (!stored.has(id)) return true;
+      const was = stored.get(id) ?? null;
+      const next = ends.has(id) ? ends.get(id) ?? null : was;
+      return was !== null && careEndAhead(next) && (next === null || next > was);
+    });
+    if (widened.length && !isActiveAccount(db.get(), subjectId)) {
       return res.status(400).json({
         error: 'A deactivated account cannot get new caregivers.',
         code: 400,
@@ -104,7 +132,7 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
     }
   }
 
-  replaceCaregivers(db.get(), subjectId, ids);
+  replaceCaregivers(db.get(), subjectId, ids, ends);
 
   // Wirkt sofort: eine entzogene Betreuung darf nicht bis zum naechsten
   // periodischen Lauf weiter eine Vorsorge-Erinnerung an die betroffene

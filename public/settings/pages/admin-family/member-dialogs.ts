@@ -25,6 +25,7 @@ import { draw, fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import type { FamilyMember } from '/settings/family-users.ts';
 import { avatarEditor, bindAvatarEditor } from './avatar.ts';
+import { bindCareEndFields, careChange, careEndFields, readCareEndFields, type Care, type CareBody } from './care-ends.ts';
 import {
   bindChildStartHint, childStartHint, clearError, familyRoleOptions, server, showError, switchRow, type Household,
 } from './common.ts';
@@ -183,20 +184,25 @@ export function openAddMemberDialog({ users, renderMembers }: Household) {
 // ------------------------------------------------------------------ editing
 
 /**
- * Who cares for a person (#584). `null` means "cannot be told" and is not "nobody": the dialog then
+ * Who cares for a person (#584), and until when (#1762). `null` means "cannot be told" and is not "nobody": the dialog then
  * leaves the field out and does not touch what is stored. An empty field would take the care away
  * without a word.
  */
-async function loadCaregiverIds(memberId: number): Promise<number[] | null> {
+async function loadCare(memberId: number): Promise<Care | null> {
   try {
     const res = await api.get('/health/caregivers');
-    return res?.data?.[memberId] ?? [];
+    const ends = (res?.ends ?? []) as { subject_id: number; caregiver_id: number; ends_at: string; ended: boolean }[];
+    return {
+      ids: res?.data?.[memberId] ?? [],
+      ends: new Map(ends.filter((end) => end.subject_id === memberId).map((end) => [end.caregiver_id, end])),
+    };
   } catch {
     return null;
   }
 }
 
-function editForm(member: FamilyMember, users: FamilyMember[], caregiverIds: number[] | null): Markup {
+function editForm(member: FamilyMember, users: FamilyMember[], care: Care | null): Markup {
+  const others = users.filter((u) => u.id !== member.id);
   return html`
     <form id="edit-member-form" class="settings-form" novalidate>
       <div class="settings-profile-editor">
@@ -216,10 +222,11 @@ function editForm(member: FamilyMember, users: FamilyMember[], caregiverIds: num
           </div>
         </div>
       </div>
-      ${caregiverIds === null ? nothing : html`
+      ${care === null ? nothing : html`
       <div class="settings-member-caregivers">
-        ${foreign(renderUserMultiSelect(users.filter((u) => u.id !== member.id), caregiverIds, 'member_caregivers', 'settings.healthCaregiversLabel'))}
+        ${foreign(renderUserMultiSelect(others, care.ids, 'member_caregivers', 'settings.healthCaregiversLabel'))}
         <p class="form-hint">${t('settings.healthCaregiversHint')}</p>
+        ${careEndFields(others, care)}
       </div>`}
       <div class="form-rows">
         ${formRowTemplate({
@@ -282,14 +289,14 @@ export async function openEditMemberDialog(member: FamilyMember, { users, curren
   // If the caregivers arrive only after another dialog has opened or the page was left, this one
   // does not open any more (#1997).
   const wish = beginModalOpen();
-  const caregiverIds = await loadCaregiverIds(member.id);
+  const care = await loadCare(member.id);
   if (wish.aborted) return;
 
   let avatarData = member.avatar_data ?? null;
   const dialog: DialogHandle = openModal({
     title: t('settings.editMemberTitle'),
     size: 'md',
-    mount: (body: HTMLElement) => draw(body, editForm(member, users, caregiverIds)),
+    mount: (body: HTMLElement) => draw(body, editForm(member, users, care)),
     onSave(panel: HTMLElement) {
       const error = panel.querySelector<HTMLElement>('#edit-member-error');
       wireColorPicker(panel);
@@ -301,7 +308,10 @@ export async function openEditMemberDialog(member: FamilyMember, { users, curren
         onChange: (next) => { avatarData = next; },
         onProblem: (sentence) => { if (sentence) showError(error, sentence); else clearError(error); },
       });
-      if (caregiverIds !== null) bindUserMultiSelect(panel, 'member_caregivers');
+      if (care !== null) {
+        bindUserMultiSelect(panel, 'member_caregivers');
+        bindCareEndFields(panel);
+      }
       const birthDate = wireBirthDateField(panel, 'edit-member-birth-date');
       wireSsoOnly(panel, member);
       panel.querySelector('#edit-member-cancel')!.addEventListener('click', () => dialog.close());
@@ -319,6 +329,16 @@ export async function openEditMemberDialog(member: FamilyMember, { users, curren
         if (!isDateInputValid(birth.raw)) {
           showError(error, t('settings.memberBirthDateInvalid'));
           return;
+        }
+        let careBody: CareBody | null = null;
+        if (care !== null) {
+          const change = careChange(care, getSelectedUserIds(panel, 'member_caregivers'), readCareEndFields(panel));
+          if ('incomplete' in change) {
+            showError(error, t('settings.healthCareEndIncomplete'));
+            panel.querySelector<HTMLElement>(`#care-end-${change.incomplete}`)?.focus();
+            return;
+          }
+          careBody = change.body;
         }
         const password = input(panel, 'edit-member-password')!.value;
         const ssoOnly = input(panel, 'edit-member-sso-only');
@@ -345,9 +365,7 @@ export async function openEditMemberDialog(member: FamilyMember, { users, curren
               ? { homeassistant_user_id: haUserId || null } : {}),
           });
           // The care lives in the health module, not in the account (#584).
-          if (caregiverIds !== null) {
-            await api.put(`/health/caregivers/${member.id}`, { caregiver_ids: getSelectedUserIds(panel, 'member_caregivers') });
-          }
+          if (careBody !== null) await api.put(`/health/caregivers/${member.id}`, careBody);
           if (place() !== -1) users[place()] = res.user;
           if (currentUser?.id === member.id) Object.assign(currentUser, res.user);
           dialog.close({ force: true });
