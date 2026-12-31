@@ -211,32 +211,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
 
   const panel = document.querySelector<HTMLElement>('.modal-panel');
 
-  // Wire rate_type toggle to show/hide daily/hourly rate fields
-  const scheduleField = panel?.querySelector<HTMLElement>('#housekeeping-field-payment-schedule');
-  const rateTypeSelect = panel?.querySelector<HTMLSelectElement>('[name="rate_type"]');
-  const dailyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-daily-rate');
-  const hourlyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-hourly-rate');
-  function updateRateFields() {
-    const isHourly = rateTypeSelect?.value === 'hourly';
-    const unbilled = rateTypeSelect?.value === 'none';
-    if (scheduleField) scheduleField.hidden = unbilled;
-    if (dailyRateField) dailyRateField.hidden = isHourly || unbilled;
-    if (hourlyRateField) hourlyRateField.hidden = !isHourly;
-    // Das Label zu verstecken genügt nicht: ein verstecktes Feld nimmt weiter an
-    // der Formularprüfung des Browsers teil. Ein liegengebliebener Tagessatz von
-    // 12,5 blockierte damit unter JPY (Schrittweite 1) das Speichern, ohne dass
-    // irgendwo etwas zu sehen war - der Absenden-Knopf tat schlicht nichts.
-    // `disabled` nimmt das Feld aus der Prüfung; sein Wert bleibt lesbar, und
-    // der Speicherpfad liest ihn direkt über form.elements, nicht über FormData.
-    const dailyInput = dailyRateField?.querySelector<HTMLInputElement>('input');
-    const hourlyInput = hourlyRateField?.querySelector<HTMLInputElement>('input');
-    if (dailyInput) dailyInput.disabled = isHourly || unbilled;
-    if (hourlyInput) hourlyInput.disabled = !isHourly;
-  }
-  rateTypeSelect?.addEventListener('change', updateRateFields);
-  // Einmal beim Öffnen: das Markup setzt zwar `hidden`, aber nicht `disabled` -
-  // ohne diesen Aufruf bliebe das inaktive Feld von Anfang an in der Prüfung.
-  updateRateFields();
+  wireRateFields(panel);
 
   const avatarFile = panel?.querySelector<HTMLInputElement>('#housekeeping-avatar-file');
   const avatarButton = panel?.querySelector<HTMLButtonElement>('#housekeeping-avatar-btn');
@@ -270,4 +245,34 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
     }
   });
   if (window.lucide) window.lucide.createIcons({ el: panel });
+}
+
+/** The rate type decides which of the rate fields and the payment schedule the form shows. */
+function wireRateFields(panel: HTMLElement | null) {
+  // Wire rate_type toggle to show/hide daily/hourly rate fields
+  const scheduleField = panel?.querySelector<HTMLElement>('#housekeeping-field-payment-schedule');
+  const rateTypeSelect = panel?.querySelector<HTMLSelectElement>('[name="rate_type"]');
+  const dailyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-daily-rate');
+  const hourlyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-hourly-rate');
+  function updateRateFields() {
+    const isHourly = rateTypeSelect?.value === 'hourly';
+    const unbilled = rateTypeSelect?.value === 'none';
+    if (scheduleField) scheduleField.hidden = unbilled;
+    if (dailyRateField) dailyRateField.hidden = isHourly || unbilled;
+    if (hourlyRateField) hourlyRateField.hidden = !isHourly;
+    // Das Label zu verstecken genügt nicht: ein verstecktes Feld nimmt weiter an
+    // der Formularprüfung des Browsers teil. Ein liegengebliebener Tagessatz von
+    // 12,5 blockierte damit unter JPY (Schrittweite 1) das Speichern, ohne dass
+    // irgendwo etwas zu sehen war - der Absenden-Knopf tat schlicht nichts.
+    // `disabled` nimmt das Feld aus der Prüfung; sein Wert bleibt lesbar, und
+    // der Speicherpfad liest ihn direkt über form.elements, nicht über FormData.
+    const dailyInput = dailyRateField?.querySelector<HTMLInputElement>('input');
+    const hourlyInput = hourlyRateField?.querySelector<HTMLInputElement>('input');
+    if (dailyInput) dailyInput.disabled = isHourly || unbilled;
+    if (hourlyInput) hourlyInput.disabled = !isHourly;
+  }
+  rateTypeSelect?.addEventListener('change', updateRateFields);
+  // Einmal beim Öffnen: das Markup setzt zwar `hidden`, aber nicht `disabled` -
+  // ohne diesen Aufruf bliebe das inaktive Feld von Anfang an in der Prüfung.
+  updateRateFields();
 }
