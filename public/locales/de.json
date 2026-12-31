@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Bestand",
                 "low": "Nachfüllen",
-                "out": "Leer"
+                "out": "Leer",
+                "noDose": "Dosen ohne Mengenangabe werden nicht abgezogen"
             },
             "field": {
                 "endDate": "Einnehmen bis",
@@ -5998,7 +5999,8 @@
                 "none": "Noch keine Zeitfenster.",
                 "delete": "Zeitfenster löschen",
                 "deleted": "Zeitfenster gelöscht",
-                "timeRequired": "Uhrzeit ist erforderlich."
+                "timeRequired": "Uhrzeit ist erforderlich.",
+                "doseHint": "Vom Bestand geht nur die Dosis ab. Ohne Angabe bleibt der Bestand unverändert."
             },
             "weekday": {
                 "mon": "Mo",

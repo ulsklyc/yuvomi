@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Existencias",
                 "low": "Reponer",
-                "out": "Agotado"
+                "out": "Agotado",
+                "noDose": "Las dosis sin cantidad no se descuentan"
             },
             "field": {
                 "endDate": "Tomar hasta",
@@ -5998,7 +5999,8 @@
                 "none": "Aún no hay franjas horarias.",
                 "delete": "Eliminar franja horaria",
                 "deleted": "Hora de dosis eliminada",
-                "timeRequired": "La hora es obligatoria."
+                "timeRequired": "La hora es obligatoria.",
+                "doseHint": "De las existencias solo se descuenta la dosis. Sin ella, no cambian."
             },
             "weekday": {
                 "mon": "Lu",

@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Estoque",
                 "low": "Redefinir",
-                "out": "Esgotado"
+                "out": "Esgotado",
+                "noDose": "Doses sem quantidade não são descontadas"
             },
             "field": {
                 "endDate": "Tomar até",
@@ -5998,7 +5999,8 @@
                 "none": "Ainda sem horários.",
                 "delete": "Eliminar horário",
                 "deleted": "Horário da dose excluído",
-                "timeRequired": "A hora é obrigatória."
+                "timeRequired": "A hora é obrigatória.",
+                "doseHint": "Só a dose é descontada do estoque. Sem ela, o estoque não muda."
             },
             "weekday": {
                 "mon": "Seg",

@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Lager",
                 "low": "Fyll på",
-                "out": "Slut"
+                "out": "Slut",
+                "noDose": "Doser utan mängd dras inte av"
             },
             "field": {
                 "endDate": "Tas till och med",
@@ -5998,7 +5999,8 @@
                 "none": "Inga tidpunkter ännu.",
                 "delete": "Ta bort tidpunkt",
                 "deleted": "Dostid borttagen",
-                "timeRequired": "Tid krävs."
+                "timeRequired": "Tid krävs.",
+                "doseHint": "Bara dosen dras från lagret. Utan dos ändras inte lagret."
             },
             "weekday": {
                 "mon": "Mån",

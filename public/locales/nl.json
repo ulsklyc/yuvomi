@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Voorraad",
                 "low": "Bijvullen",
-                "out": "Leeg"
+                "out": "Leeg",
+                "noDose": "Doses zonder hoeveelheid worden niet afgetrokken"
             },
             "field": {
                 "endDate": "Innemen tot en met",
@@ -5998,7 +5999,8 @@
                 "none": "Nog geen tijdstippen.",
                 "delete": "Tijdstip verwijderen",
                 "deleted": "Innametijd verwijderd",
-                "timeRequired": "Tijd is verplicht."
+                "timeRequired": "Tijd is verplicht.",
+                "doseHint": "Alleen de dosis gaat van de voorraad af. Zonder dosis blijft de voorraad gelijk."
             },
             "weekday": {
                 "mon": "ma",

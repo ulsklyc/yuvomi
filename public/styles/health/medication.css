@@ -431,6 +431,11 @@ button.health-med-card:hover {
   font-weight: var(--font-weight-medium, 500);
 }
 
+/* On a line of its own: it is about the number before it, not about the refill chip. */
+.health-med-card__nodose {
+  flex-basis: 100%;
+}
+
 /* Modal: Einnahmeplan-Editor. Die Checkbox-Zeile (`.health-check`) ist seit
  * der Re-Kritik 2026-10-17 die geteilte Schalterzeile (toggleRowHtml). */
 .health-sched {

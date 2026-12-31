@@ -312,9 +312,10 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
         </div>
         <div class="form-field">
           <label class="form-label" for="sched-dose">${t('health.meds.schedule.dose')}</label>
-          <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0">
+          <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0" aria-describedby="sched-dose-hint">
         </div>
       </div>
+      <p class="form-hint" id="sched-dose-hint">${t('health.meds.schedule.doseHint')}</p>
       <div class="form-field">
         <span class="form-label">${t('health.meds.schedule.days')}</span>
         <div class="health-weekday-toggle" id="sched-days">

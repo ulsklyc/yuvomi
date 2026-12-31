@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Készlet",
                 "low": "Feltöltés",
-                "out": "Elfogyott"
+                "out": "Elfogyott",
+                "noDose": "A mennyiség nélküli adagokat nem vonjuk le"
             },
             "field": {
                 "endDate": "Szedés vége",
@@ -5998,7 +5999,8 @@
                 "none": "Még nincsenek időpontok.",
                 "delete": "Időpont törlése",
                 "deleted": "Az adagolási idő törölve",
-                "timeRequired": "Az időpont kötelező."
+                "timeRequired": "Az időpont kötelező.",
+                "doseHint": "A készletből csak az adag kerül levonásra. Adag nélkül a készlet nem változik."
             },
             "weekday": {
                 "mon": "H",

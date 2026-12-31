@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Stock",
                 "low": "Refill",
-                "out": "Empty"
+                "out": "Empty",
+                "noDose": "Doses without an amount are not counted"
             },
             "field": {
                 "endDate": "Take until",
@@ -5998,7 +5999,8 @@
                 "none": "No time slots yet.",
                 "delete": "Delete time slot",
                 "deleted": "Dose time deleted",
-                "timeRequired": "Time is required."
+                "timeRequired": "Time is required.",
+                "doseHint": "Only the dose comes off the stock. Without one, the stock stays as it is."
             },
             "weekday": {
                 "mon": "Mon",

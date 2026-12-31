@@ -1318,3 +1318,31 @@ test('#3698: deleting a saved dose time offers undo and waits to delete on the s
     }
   }
 });
+
+// #4230: a dose without an amount takes nothing off the stock, and nothing on the
+// page said so.
+test('#4230: the card says so when a dose of a stocked medication has no amount', () => {
+  const card = (med, schedules = []) => {
+    healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1, schedulesByMed: { [med.id]: schedules } });
+    return markupOf(healthHelpers.medCardMarkup(med));
+  };
+  const med = { id: 3, name: 'Ibuprofen', active: 1, prn: 0, stock_qty: 30 };
+  const slot = (patch) => ({ id: 1, medication_id: 3, time_of_day: '08:00', days_mask: null, active: 1, dose_qty: null, ...patch });
+  try {
+    assert.match(card(med, [slot({})]), /health\.meds\.stock\.noDose/, 'a time slot without a dose');
+    assert.match(card(med, [slot({ dose_qty: 1 }), slot({ id: 2, dose_qty: 0 })]), /stock\.noDose/, 'one of two slots');
+    assert.match(card({ ...med, prn: 1, prn_dose_qty: null }), /stock\.noDose/, 'as needed without an amount');
+    for (const [why, markup] of [
+      ['every dose has an amount', card(med, [slot({ dose_qty: 0.5 })])],
+      ['as needed with an amount', card({ ...med, prn: 1, prn_dose_qty: 2 })],
+      ['no stock recorded', card({ ...med, stock_qty: null }, [slot({})])],
+      ['no plan, not as needed', card(med)],
+      ['switched off', card({ ...med, active: 0 }, [slot({})])],
+      ['course ended', card({ ...med, end_date: '2000-01-01' }, [slot({})])],
+      ['slot switched off', card(med, [slot({ active: 0 })])],
+      ['slot ended', card(med, [slot({ end_date: '2000-01-01' })])],
+    ]) assert.doesNotMatch(markup, /stock\.noDose/, why);
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, schedulesByMed: {} });
+  }
+});

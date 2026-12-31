@@ -6127,7 +6127,8 @@
             "stock": {
                 "label": "Zásoba",
                 "low": "Doplnit",
-                "out": "Prázdné"
+                "out": "Prázdné",
+                "noDose": "Dávky bez množství se neodečítají"
             },
             "field": {
                 "endDate": "Užívat do",
@@ -6157,7 +6158,8 @@
                 "none": "Zatím žádné časy.",
                 "delete": "Smazat čas",
                 "deleted": "Čas dávky smazán",
-                "timeRequired": "Čas je povinný."
+                "timeRequired": "Čas je povinný.",
+                "doseHint": "Ze zásoby se odečítá jen dávka. Bez ní zůstane zásoba beze změny."
             },
             "weekday": {
                 "mon": "Po",

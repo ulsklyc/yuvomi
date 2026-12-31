@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Stock",
                 "low": "Réapprovisionner",
-                "out": "Épuisé"
+                "out": "Épuisé",
+                "noDose": "Les prises sans quantité ne sont pas déduites"
             },
             "field": {
                 "endDate": "À prendre jusqu’au",
@@ -5998,7 +5999,8 @@
                 "none": "Aucun créneau horaire pour l'instant.",
                 "delete": "Supprimer le créneau horaire",
                 "deleted": "Horaire de prise supprimé",
-                "timeRequired": "L'heure est obligatoire."
+                "timeRequired": "L'heure est obligatoire.",
+                "doseHint": "Seule la dose est déduite du stock. Sans dose, le stock ne change pas."
             },
             "weekday": {
                 "mon": "Lu",

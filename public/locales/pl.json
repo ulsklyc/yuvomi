@@ -6268,7 +6268,8 @@
             "stock": {
                 "label": "Zapas",
                 "low": "Uzupełnij",
-                "out": "Brak"
+                "out": "Brak",
+                "noDose": "Dawki bez podanej ilości nie są odejmowane"
             },
             "field": {
                 "endDate": "Przyjmować do",
@@ -6298,7 +6299,8 @@
                 "none": "Brak pór.",
                 "delete": "Usuń porę",
                 "deleted": "Usunięto godzinę dawki",
-                "timeRequired": "Godzina jest wymagana."
+                "timeRequired": "Godzina jest wymagana.",
+                "doseHint": "Od zapasu odejmowana jest tylko dawka. Bez niej zapas się nie zmienia."
             },
             "weekday": {
                 "mon": "Pn",
