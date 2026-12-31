@@ -114,10 +114,10 @@ export function localDayContext(source: Record<string, any> = {}, now: Date = ne
 }
 
 /**
- * A worker or a visit without billing (#1704). The one question every payable
- * surface asks: such a row has no rate, no amount and no payment - `null`, never 0.
- * The visit keeps its own `rate_type`, so a later switch of the worker changes
- * nothing that is already recorded.
+ * A worker or a visit without billing (#1704). The serializers answer such a row
+ * with no rate, no amount and no payment (`null`, never 0), and the write routes
+ * take no amount for it. Its stored amounts are 0, so plain sums need no question.
+ * The visit keeps its own `rate_type`: switching the worker changes no record.
  */
 export function isUnbilled(row: any) {
   return row?.rate_type === 'none';
